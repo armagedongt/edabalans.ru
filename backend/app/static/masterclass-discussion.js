@@ -13,10 +13,20 @@
     return '/api/masterclass/discussion/day-' + String(number).padStart(2, '0');
   }
 
+  class DiscussionConnectionError extends Error {}
+
   async function requestForDay(number, path, options = {}) {
-    const response = await fetch(dayPath(number) + path, {cache:'no-store', ...options});
-    const data = await response.json();
-    if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Проверьте поля и повторите.');
+    let response;
+    try {
+      response = await fetch(dayPath(number) + path, {cache:'no-store', ...options});
+    } catch (error) {
+      throw new DiscussionConnectionError('Не удалось связаться с сайтом. Попробуйте ещё раз.', {cause:error});
+    }
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) {
+      const fallback = response.status === 413 ? 'Файл слишком большой.' : 'Не удалось выполнить запрос. Попробуйте ещё раз.';
+      throw new Error(typeof data?.detail === 'string' ? data.detail : fallback);
+    }
     return data;
   }
 
@@ -336,7 +346,7 @@
       const submit = composerButton('send', 'Отправить', send);
       const actions = element('div', 'day-discussion-actions');
       const context = element('div', 'day-discussion-note');
-      const status = element('div', 'day-discussion-note');
+      const status = element('div', 'day-discussion-note day-discussion-compose-status');
       status.setAttribute('role','status');
       const draftKey = 'masterclass-discussion-draft-v1:' + initial.viewerId + ':' + dayNumber;
       function loadDraft() {
@@ -373,16 +383,29 @@
       const audioFallback = button('Прикрепить аудиофайл', () => voiceFile.click(), 'day-discussion-text-action');
       audioFallback.hidden = true;
       let photoDraftUrl = '';
+      let preparedPhoto = null;
+      let photoSelection = 0;
+      let photoPreparing = false;
       let voiceDraftUrl = '';
       let recorder;
       let voiceRecording;
+      let voiceBusy = false;
       function validPhoto(file) {
-        return /\.(png|jpe?g|webp|heic|heif)$/i.test(file.name);
+        return /\.(png|jpe?g|webp|heic|heif)$/i.test(file.name) ||
+          /^image\/(png|jpeg|webp|hei[cf])$/i.test(file.type);
+      }
+
+      function syncComposerButtons() {
+        submit.disabled = sendInProgress || restoringReply || photoPreparing || voiceBusy;
+        attach.disabled = sendInProgress || voiceBusy;
       }
 
       function clearPhoto() {
+        photoSelection += 1;
         if (photoDraftUrl) URL.revokeObjectURL(photoDraftUrl);
         photoDraftUrl = '';
+        preparedPhoto = null;
+        photoPreparing = false;
         photo.value = '';
         photoDraft.replaceChildren();
       }
@@ -403,6 +426,7 @@
         voiceRecording = audio;
         voiceDraftUrl = URL.createObjectURL(preview);
         voiceDraft.append(player(voiceDraftUrl), button('Удалить запись', clearVoice, 'day-discussion-text-action'));
+        status.textContent = 'Голосовое прикреплено.';
       }
       voiceFile.onchange = () => {
         const file = voiceFile.files[0];
@@ -413,30 +437,57 @@
         voiceFile.value = '';
       };
 
-      photo.addEventListener('change', () => {
+      photo.addEventListener('change', async () => {
+        const selection = ++photoSelection;
         if (photoDraftUrl) URL.revokeObjectURL(photoDraftUrl);
         photoDraftUrl = '';
+        preparedPhoto = null;
+        photoPreparing = false;
         photoDraft.replaceChildren();
         status.textContent = '';
         const image = photo.files[0];
+        syncComposerButtons();
         if (!image) return;
-        if (!validPhoto(image) || image.size > 8_000_000) {
+        changeDraft();
+        if (!image.size || !validPhoto(image) || image.size > 8_000_000) {
           clearPhoto();
           status.textContent = 'Выберите фото JPEG, PNG, WebP или HEIC до 8 МБ.';
           return;
         }
-        photoDraftUrl = URL.createObjectURL(image);
-        const thumbnail = picture(photoDraftUrl);
-        thumbnail.onerror = () => thumbnail.replaceWith(element('span', '', image.name));
-        photoDraft.append(thumbnail, button('Убрать фото', clearPhoto, 'day-discussion-text-action'));
+        photoPreparing = true;
+        syncComposerButtons();
+        status.textContent = 'Подготавливаем фото…';
+        try {
+          // Read the picker file before sending so retries do not depend on the mobile file provider.
+          const bytes = await image.arrayBuffer();
+          if (selection !== photoSelection || !panel.isConnected) return;
+          preparedPhoto = {blob:new Blob([bytes], {type:image.type}), name:image.name || 'photo'};
+          photoDraftUrl = URL.createObjectURL(preparedPhoto.blob);
+          const thumbnail = picture(photoDraftUrl);
+          thumbnail.onerror = () => thumbnail.replaceWith(element('span', '', image.name));
+          photoDraft.append(thumbnail, button('Убрать фото', () => {
+            clearPhoto();
+            changeDraft();
+            status.textContent = 'Фото убрано.';
+          }, 'day-discussion-text-action'));
+          status.textContent = 'Фото прикреплено.';
+        } catch {
+          if (selection !== photoSelection || !panel.isConnected) return;
+          clearPhoto();
+          status.textContent = 'Не удалось прочитать фото. Сохраните его на устройстве и выберите заново.';
+        } finally {
+          if (selection === photoSelection) photoPreparing = false;
+          if (panel.isConnected) syncComposerButtons();
+        }
       });
 
       function finishCapture() {
+        voiceBusy = false;
         mic.disabled = !canAuthor;
         setIcon(mic, 'mic');
         mic.title = 'Записать голосовое';
         mic.setAttribute('aria-label', mic.title);
-        submit.disabled = false;
+        syncComposerButtons();
       }
 
       async function recordVoice() {
@@ -453,6 +504,8 @@
           return;
         }
         mic.disabled = true;
+        voiceBusy = true;
+        syncComposerButtons();
         status.textContent = 'Запрашиваем доступ к микрофону…';
         audioFallback.hidden = false;
         let stream;
@@ -495,7 +548,6 @@
             if (panel.isConnected) finishCapture();
           };
           recorder.start();
-          submit.disabled = true;
           mic.disabled = !canAuthor;
           setIcon(mic, 'stop');
           mic.title = 'Остановить запись';
@@ -668,7 +720,7 @@
 
       function finishRestoringReply() {
         restoringReply = false;
-        submit.disabled = false;
+        syncComposerButtons();
         context.replaceChildren();
       }
 
@@ -676,7 +728,7 @@
         if (!restoringReply) return;
         let item = posts.get(savedDraft.replyId) || related.get(savedDraft.replyId);
         if (!item) {
-          submit.disabled = true;
+          syncComposerButtons();
           context.textContent = 'Восстанавливаем цитату…';
           try {
             const result = await api('/thread?around=' + savedDraft.replyId);
@@ -873,9 +925,9 @@
       }
 
       async function send() {
-        if (sendInProgress || restoringReply) return;
+        if (sendInProgress || restoringReply || photoPreparing || voiceBusy) return;
         const text = textarea.value.trim();
-        const image = photo.files[0];
+        const image = preparedPhoto;
         const audio = voiceRecording;
         if (!text && !image && !audio) {
           status.textContent = 'Добавьте сообщение или вложение.';
@@ -890,15 +942,22 @@
         formData.set('text', text);
         if (replyTarget) formData.set('reply_to', replyTarget.id);
         if (authorAnswer) formData.set('featured', 'true');
-        if (image) formData.set('photo', image);
+        if (image) formData.set('photo', image.blob, image.name);
         if (audio) formData.set('voice', audio, 'voice');
-        submit.disabled = true;
+        syncComposerButtons();
         textarea.readOnly = true;
-        attach.disabled = true;
         mic.disabled = true;
-        status.textContent = 'Отправляем…';
+        status.textContent = image ? 'Загружаем фото…' : 'Отправляем…';
         try {
-          const data = await fetchTimeline('/posts', {method:'POST',body:formData});
+          const options = {method:'POST',body:formData};
+          let data;
+          try {
+            data = await fetchTimeline('/posts', options);
+          } catch (error) {
+            if (!image || !(error instanceof DiscussionConnectionError) || !panel.isConnected) throw error;
+            status.textContent = 'Повторяем загрузку фото…';
+            data = await fetchTimeline('/posts', options);
+          }
           try {
             if (loadDraft().nonce === sentNonce) localStorage.removeItem(draftKey);
           } catch { /* The message reached the server even when storage is unavailable. */ }
@@ -912,16 +971,17 @@
           textarea.value = '';
           clearPhoto();
           clearVoice();
-          status.textContent = '';
+          status.textContent = 'Сообщение отправлено.';
           renderTimeline();
           jump(posted.id);
         } catch (error) {
-          status.textContent = error.message;
+          status.textContent = image && error instanceof DiscussionConnectionError
+            ? 'Фото осталось прикреплённым. Нажмите «Отправить», чтобы повторить.'
+            : error.message;
         } finally {
           sendInProgress = false;
-          submit.disabled = false;
+          syncComposerButtons();
           textarea.readOnly = false;
-          attach.disabled = false;
           mic.disabled = !canAuthor;
         }
       }
@@ -1209,8 +1269,8 @@
       }
       const refreshTimer = setInterval(refresh, 15000);
 
-      actions.append(textarea, attach, mic, submit);
-      form.append(context, photo, voiceFile, photoDraft, voiceDraft, actions, status, audioFallback);
+      actions.append(textarea, status, attach, mic, submit);
+      form.append(context, photo, voiceFile, photoDraft, voiceDraft, audioFallback, actions);
       panel.append(form, contact, settings);
       positionComposer();
       renderTimeline();

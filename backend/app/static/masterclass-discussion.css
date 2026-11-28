@@ -146,6 +146,9 @@
   border-radius: 14px 14px 4px 14px;
   background: color-mix(in srgb,var(--card) 86%,var(--violet));
 }
+.course-shell .day-discussion-message.own:has(.day-discussion-avatar) {
+  margin-inline-end: var(--discussion-avatar-space);
+}
 .course-shell .day-discussion-message.by-author { background: color-mix(in srgb,#f97726 24%,var(--card)); }
 .course-shell .day-discussion-message.quoted-message { outline: 2px solid var(--violet); outline-offset: 2px; }
 .course-shell .day-discussion-message.day-discussion-removed { color: var(--muted); font-size: 13px; }
@@ -165,6 +168,7 @@
   background: color-mix(in srgb,var(--paper) 76%,var(--violet));
   font-size: 14px;
 }
+.course-shell .day-discussion-message.own .day-discussion-avatar { inset-inline: calc(100% + 8px) auto; }
 .course-shell .day-discussion-label { display: flex; align-items: center; gap: 9px; }
 .course-shell .day-discussion-count {
   position: absolute;
@@ -302,13 +306,27 @@
   color: var(--ink);
   font: inherit;
   font-size: 16px;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: stretch;
 }
 .course-shell .day-discussion-actions {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto auto auto;
   align-items: end;
-  gap: clamp(4px,1.25vw,10px);
+  column-gap: clamp(4px,1.25vw,10px);
 }
+.course-shell .day-discussion-actions > button { grid-row: 2; }
+.course-shell .day-discussion-actions .day-discussion-compose-status {
+  grid-column: 2 / -1;
+  grid-row: 1;
+  width: 0;
+  min-width: 100%;
+  margin: 0 0 3px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+.course-shell .day-discussion-compose-status:empty { margin: 0; }
 .course-shell .day-discussion-icon {
   width: 44px;
   height: 44px;
