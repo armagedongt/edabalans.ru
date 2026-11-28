@@ -1,4 +1,6 @@
 #strength-app{max-width:none;padding:8px 8px 55px;--st-history-width:232px;--st-history-gap:8px}
+/* Prefetch can mount this sheet before the fragment's legacy width limits. */
+#strength-app[data-journal-view]{max-width:none}
 #strength-app .st-header{padding:8px;margin-bottom:8px}
 #strength-app .st-top{display:flex;flex-wrap:nowrap;gap:8px;align-items:center}
 #strength-app .st-app-icon{width:24px;height:24px;flex:none}

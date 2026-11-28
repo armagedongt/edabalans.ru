@@ -1,22 +1,24 @@
 import assert from 'node:assert/strict';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
-const {chromium}=await import(process.env.PLAYWRIGHT_MODULE_URL || 'playwright');
+const {[process.env.QA_BROWSER||'chromium']:chromium}=await import(process.env.PLAYWRIGHT_MODULE_URL || 'playwright');
 const root=new URL('../../app/static/',import.meta.url),out=process.env.QA_OUT;assert(out);await mkdir(out,{recursive:true});
 const standalone=await readFile(new URL('standalone-app.html',root),'utf8');
+const fragment=await readFile(new URL('apps/strength.html',root),'utf8'),journalCss=fragment.match(/href="([^"]*strength-journal\.css[^"]*)"/)[1];
 const guide=JSON.parse(await readFile(new URL('../../app/strength_exercise_guides.json',import.meta.url),'utf8'))[0];
 const browser=await chromium.launch();const results=[];
-const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure])];
+const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[360,430,768,1440,1919].map(width=>[width,'prefetched','']),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure])];
 for(const [width,mode,failure] of cases){
  console.log('Strength entry case:',JSON.stringify({width,mode,failure}));
- const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage();let releaseInitial,releaseCatalog,timeoutIntercepted;
+ const context=await browser.newContext({viewport:{width,height:900},hasTouch:width<=700,isMobile:width<=700}),page=await context.newPage();let releaseInitial,releaseCatalog,timeoutIntercepted;
  let failedOnce=false,catalogFailures=2;
  const initialGate=new Promise(r=>{releaseInitial=r;}),catalogGate=new Promise(r=>{releaseCatalog=r;}),timeoutPhase=new Promise(r=>{timeoutIntercepted=r;});const reads=[],errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{
   const u=new URL(route.request().url());if(u.hostname!=='127.0.0.1')return route.abort();
   if(u.pathname==='/training'){
-   const body=mode==='direct'?standalone.replaceAll('{{APP_CODE}}','strength').replaceAll('{{APP_TITLE}}','Силовые тренировки').replaceAll('{{APP_FAVICON}}','/assets/strength-favicon.svg').replace('{{PWA_HEAD}}',''):'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div data-edabalans-app="account" data-edabalans-manual="true"><div data-edabalans-app="strength" data-edabalans-manual="true"></div></div><script src="/embed.js" data-edabalans-loader-only="true"></script><script>window.EdabalansIdentity={source:"native",email:"example@example.test"};window.EdabalansEmbed.load(document.querySelector(\'[data-edabalans-app="strength"]\'));</script>';
+   const shell=mode==='prefetched'?standalone.replace('</head>','<link rel="stylesheet" href="'+journalCss+'"></head>'):standalone;
+   const body=mode!=='cabinet'?shell.replaceAll('{{APP_CODE}}','strength').replaceAll('{{APP_TITLE}}','Силовые тренировки').replaceAll('{{APP_FAVICON}}','/assets/strength-favicon.svg').replace('{{PWA_HEAD}}',''):'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div data-edabalans-app="account" data-edabalans-manual="true"><div data-edabalans-app="strength" data-edabalans-manual="true"></div></div><script src="/embed.js" data-edabalans-loader-only="true"></script><script>window.EdabalansIdentity={source:"native",email:"example@example.test"};window.EdabalansEmbed.load(document.querySelector(\'[data-edabalans-app="strength"]\'));</script>';
    return route.fulfill({contentType:'text/html',body});
   }
   if(u.pathname==='/api/account-auth/session'){if(failure==='session-timeout'&&!failedOnce){failedOnce=true;timeoutIntercepted();return;}return route.fulfill({json:{authenticated:true,email:'example@example.test'}});}
@@ -26,6 +28,11 @@ for(const [width,mode,failure] of cases){
    if(action==='openUser')return route.fulfill({json:{ok:true,user}});
    if(u.searchParams.has('catalog_only')){if(failure==='catalog-failure'&&catalogFailures>0){catalogFailures--;failedOnce=true;return route.fulfill({status:503,json:{ok:false,error:'Временно не удалось загрузить каталог'}});}await catalogGate;}else{if((failure==='initial-network'||failure==='initial-timeout')&&!failedOnce){failedOnce=true;if(failure==='initial-network')return route.abort('failed');timeoutIntercepted();return;}await initialGate;}
    const type=u.searchParams.has('initial')?2:Number(u.searchParams.get('type'));
+   if(mode==='prefetched'){
+    const history=Array.from({length:12},(_,i)=>({session_id:'scale-'+i,session_number:i+1,workout_type:2,date:'2026-10-'+String(i+1).padStart(2,'0')}));
+    const workout={selected_type:type,version:1,workout_types:[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.full_name,source:'base',active:true,sort_order:1}],sessions:u.searchParams.has('catalog_only')?[]:history,session_exercises:history.map(session=>({session_id:session.session_id,exercise_id:guide.code,exercise_name:guide.full_name,sort_order:1})),sets:history.flatMap((session,i)=>Array.from({length:4},(_,n)=>({session_id:session.session_id,exercise_id:guide.code,set_number:n+1,plan_weight:60,plan_reps:10,fact_weight:i<11?60:'',fact_reps:i<11?10:'',rpe:i<11?8:''})))};
+    return route.fulfill({json:{ok:true,user,workout}});
+   }
    return route.fulfill({json:{ok:true,user,workout:{selected_type:type,version:1,workout_types:[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.name,short_name:guide.short_name,source:'base',active:true,sort_order:1,guide:guide.guide,media_url:guide.media_url}],sessions:u.searchParams.has('catalog_only')?[]:[{session_id:'last',session_number:7,workout_type:2,date:'2026-10-21'}],session_exercises:[{session_id:'last',exercise_id:guide.code,exercise_name:guide.name,sort_order:1}],sets:[{session_id:'last',exercise_id:guide.code,set_number:1,plan_weight:60,plan_reps:10}]}}});
   }
   const pathname=u.pathname.replace(/^\/(assets\/)?/,'');const asset=new URL(pathname,root);if(!asset.href.startsWith(root.href))return route.abort();
@@ -67,6 +74,20 @@ for(const [width,mode,failure] of cases){
  }
  releaseCatalog();await page.waitForTimeout(80);
  if(failure==='catalog-failure')await page.locator('.st-template-loading').waitFor({state:'detached'});
+ if(mode==='prefetched'){
+  for(const view of ['exercise','training']){
+   if(await page.locator('#strength-app').getAttribute('data-journal-view')!==view)await page.locator('.st-view-toggle').click();
+   const metrics={};
+   for(const scale of [100,60,50]){
+    await page.locator('.st-scale-button').selectOption(String(scale));await page.waitForTimeout(100);
+    metrics[scale]=await page.locator('#strength-app').evaluate(root=>{const box=root.getBoundingClientRect(),parent=root.parentElement.getBoundingClientRect(),axis=root.querySelector('[data-axis]'),frame=axis.getBoundingClientRect(),cards=[...axis.querySelectorAll('article')],card=cards.at(-1).getBoundingClientRect();return {width:box.width,left:box.left,parentWidth:parent.width,parentLeft:parent.left,cardWidth:card.width,cardHeight:card.height,capacity:frame.width/card.width,visible:cards.filter(c=>{const r=c.getBoundingClientRect();return r.right>frame.left&&r.left<frame.right;}).length,overflow:document.documentElement.scrollWidth>innerWidth};});
+    const m=metrics[scale];assert(Math.abs(m.width-m.parentWidth)<2&&Math.abs(m.left-m.parentLeft)<2,'zoom keeps the full available workspace after stylesheet prefetch');assert.equal(m.overflow,false,JSON.stringify({width,view,scale,m}));
+    if(scale===100||scale===60)await page.screenshot({path:out+'/prefetched-'+view+'-'+width+'-'+scale+'.png'});
+   }
+   assert(metrics[60].capacity>metrics[100].capacity*1.6,'zooming out exposes more columns');assert(metrics[60].visible>metrics[100].visible,'additional real workout cards become visible');assert(metrics[60].cardHeight<metrics[100].cardHeight*.65,'zooming out also exposes more exercises vertically');
+   results.push({width,mode,view,metrics});
+  }
+ }
  assert(reads.some(r=>r.catalog_only==='1'));assert.deepEqual(errors,[]);
  results.push({width,mode,failure,initialTemplates:reads.filter(r=>r.initial).length,backgroundCatalogues:reads.filter(r=>r.catalog_only).length});
  await context.close();
