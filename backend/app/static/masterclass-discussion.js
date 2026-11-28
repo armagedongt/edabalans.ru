@@ -398,6 +398,10 @@
       function syncComposerButtons() {
         submit.disabled = sendInProgress || restoringReply || photoPreparing || voiceBusy;
         attach.disabled = sendInProgress || voiceBusy;
+        for (const draft of [photoDraft, voiceDraft]) {
+          const remove = draft.querySelector('button');
+          if (remove) remove.disabled = sendInProgress;
+        }
       }
 
       function clearPhoto() {
