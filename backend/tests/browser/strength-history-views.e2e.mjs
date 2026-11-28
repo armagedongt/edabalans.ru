@@ -13,7 +13,7 @@ function fixture(manyExercises=false){
  const exercises=guide.slice(0,manyExercises?9:2).map((item,index)=>({exercise_id:item.code,exercise_name:item.name,short_name:item.short_name,full_name:item.full_name,source:'base',active:true,sort_order:index+1,guide:item.guide,media_url:item.media_url}));
  const sessions=[{session_id:'one',workout_type:1,session_number:1,date:'2026-10-01'},{session_id:'two',workout_type:2,session_number:2,date:'2026-10-02'},...Array.from({length:6},(_,i)=>({session_id:'middle-'+i,workout_type:1,session_number:i+3,date:'2026-10-03'})),{session_id:'three',workout_type:1,session_number:9,date:''}];
  const session_exercises=sessions.flatMap(s=>exercises.filter((_,index)=>!(s.session_id==='two'&&index===1)).map(e=>({session_id:s.session_id,exercise_id:e.exercise_id,exercise_name:e.exercise_name,sort_order:e.sort_order,note:''})));
- const sets=sessions.flatMap((s,si)=>exercises.flatMap(e=>Array.from({length:s.session_id==='two'?5:s.session_id==='three'?2:3},(_,i)=>({session_id:s.session_id,exercise_id:e.exercise_id,set_number:i+1,plan_weight:s.session_id==='three'?'':60,plan_reps:s.session_id==='three'?'':8,fact_weight:si===0?60:'',fact_reps:si===0?8:'',rpe:si===0?9:'',completed:si===0}))));
+ const sets=sessions.flatMap((s,si)=>exercises.flatMap(e=>Array.from({length:s.session_id==='two'?5:s.session_id==='three'?2:3},(_,i)=>({session_id:s.session_id,exercise_id:e.exercise_id,set_number:i+1,plan_weight:s.session_id==='three'?'':60,plan_reps:s.session_id==='three'?'':8,fact_weight:s.session_id!=='three'?60:'',fact_reps:s.session_id!=='three'?8:'',rpe:s.session_id!=='three'?9:'',completed:s.session_id!=='three'}))));
  return {version:1,workout_types:[1,2,3].map(n=>({workout_type:n,title:'Шаблон '+n,active:true,sort_order:n})),exercise_catalog:exercises,sessions,session_exercises,sets};
 }
 const browser=await chromium.launch();
@@ -83,8 +83,10 @@ async function open(width,managed=false,longNotes=false,manyExercises=false,same
  });
  await page.goto(base+(realAdmin?'/admin/strength?user=fixture':managed?'/strength-admin-local':'/strength-local'));
  await page.locator('.st-view-toggle').waitFor();await page.evaluate(()=>document.fonts.ready);
+ assert.equal(await page.locator('.st-view-toggle').getAttribute('aria-pressed'),'true','packed history is the initial view');await wholeView(page);
  return {context,page,writes,telegramWrites,readRequests,releaseCatalogueReads:()=>releaseCatalogueReads&&releaseCatalogueReads(),getOverlap:()=>overlap,getWorkoutReads:()=>workoutReads,state,holdNextCatalog:()=>{let release;catalogGate=new Promise(resolve=>{release=resolve;});return release;},failNextTemplate:()=>{failTemplate=true;},failNextDelivery:()=>{deliveryFailure=true;},holdNextDelivery:()=>{let release;deliveryGate=new Promise(resolve=>{release=resolve;});return release;},holdNextSessionSave:()=>{let release;sessionGate=new Promise(resolve=>{release=resolve;});return release;},failNextSessionSave:()=>{failSession=true;},failNextTransport:()=>{transportFailure=true;},timeoutNextSave:()=>{timeoutSession=true;}};
 }
+async function wholeView(page){await page.locator('.st-view-toggle').waitFor();if(await page.locator('.st-view-toggle').getAttribute('aria-pressed')==='true')await page.locator('.st-view-toggle').click();}
 async function assertDatesFollowColumns(page){
  await page.waitForFunction(()=>{const dates=document.querySelectorAll('.st-date-cell'),cards=document.querySelector('.st-history-row').querySelectorAll('article');return [...dates].every((e,i)=>Math.abs(e.getBoundingClientRect().left-cards[i].getBoundingClientRect().left)<1);});
 }
@@ -99,7 +101,7 @@ if(process.env.QA_FOCUS==='viewport'){
  for(const width of [430,1440])for(const view of ['training','exercise']){
   const trial=await open(width),page=trial.page;
   trial.state.sessions.slice(-2).forEach(session=>session.date='');
-  await page.reload();await page.locator('.st-view-toggle').waitFor();
+  await page.reload();await wholeView(page);await page.locator('.st-view-toggle').waitFor();
   if(view==='exercise')await page.locator('.st-view-toggle').click();
   const card=page.locator('.st-history-row').first().locator('article[data-session-index="0"]');
   const fact=card.locator('[data-field="factWeight"]').first();
@@ -145,7 +147,7 @@ if(process.env.QA_FOCUS==='date'){
   await page.screenshot({path:`${out}/date-${process.env.QA_BROWSER || 'chromium'}-${view}-${width}.png`});
   const writes=trial.writes.length;await dialog.getByRole('button',{name:'Отменить',exact:true}).click();assert.equal(trial.writes.length,writes);assert.equal(await field.locator('.st-journal-date-text').inputValue(),'28.02.2026');
   trial.state.sessions.find(s=>s.session_id===saved.session_id).date=saved.date;
-  await page.reload();await page.locator('.st-view-toggle').waitFor();assert.equal(await page.locator('.st-date-cell').last().locator('.st-journal-date-text').inputValue(),'28.02.2026','saved date survives reload');
+  await page.reload();await wholeView(page);await page.locator('.st-view-toggle').waitFor();assert.equal(await page.locator('.st-date-cell').last().locator('.st-journal-date-text').inputValue(),'28.02.2026','saved date survives reload');
   if(view==='exercise')await page.locator('.st-view-toggle').click();
   const releaseCreation=trial.holdNextSessionSave(),creationRequest=page.waitForRequest(request=>request.method()==='POST'&&request.postDataJSON()?.action==='saveSession');
   await page.getByRole('button',{name:'Новая тренировка',exact:true}).click();await creationRequest;
@@ -334,7 +336,7 @@ assert.equal(await rpeSource.textContent(),'—');
 assert.equal(scale.writes.filter(w=>w.action==='saveSession').at(-1).session.exercises[0].sets.at(-1).rpe,'','dash saves an absent rating, not zero');
 const savedRpeSession=scale.writes.filter(w=>w.action==='saveSession').at(-1).session;
 for(const exercise of savedRpeSession.exercises)for(const set of exercise.sets){const stored=scale.state.sets.find(row=>row.session_id===savedRpeSession.session_id&&row.exercise_id===exercise.exercise_id&&row.set_number===set.set_number);if(stored)stored.rpe=set.rpe;}
-await sp.reload();await rpeSource.waitFor();assert.equal(await rpeSource.textContent(),'—','cleared rating survives reloading');
+await sp.reload();await wholeView(sp);await rpeSource.waitFor();assert.equal(await rpeSource.textContent(),'—','cleared rating survives reloading');
 await scale.context.close();
 // The full-page editor stays inside the available admin content, beside the sidebar.
 for(const width of [430,1440]){
@@ -352,7 +354,7 @@ const stable=await open(430,false,true),vp=stable.page;await vp.setViewportSize(
 const target=vp.locator('.st-history-row').nth(1).locator('article').last();
 const add=target.getByRole('button',{name:'Добавить подход',exact:true});await add.scrollIntoViewIfNeeded();
 const initialSets=await target.locator('.st-grid-set').count();
-await vp.evaluate(()=>scrollBy(0,-110));
+await vp.evaluate(()=>scrollBy(0,-40));
 const y=await vp.evaluate(()=>scrollY),x=await vp.locator('[data-axis]').evaluate(e=>e.scrollLeft),top=(await add.boundingBox()).y;
 await add.click();await vp.waitForTimeout(550);
 assert.equal(await target.locator('.st-grid-set').count(),initialSets+1,'add creates a visible set');
@@ -378,7 +380,7 @@ await cp.locator('[data-board-list="4"] [data-board-handle]').last().focus();awa
 await cp.waitForFunction(()=>document.querySelector('#st-template-board-status')?.textContent==='Сохранено');
 const catalogSave=composition.writes.filter(w=>w.action==='saveWorkoutTypes').at(-1);
 assert.deepEqual(catalogSave.template_exercises.find(t=>t.workout_type===4).exercise_ids,[guide[1].code,guide[0].code]);
-await cp.reload();await cp.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
+await cp.reload();await wholeView(cp);await cp.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
 assert.deepEqual(await cp.locator('[data-board-list="4"] .st-template-exercise>span').allTextContents(),[guide[1].full_name,guide[0].full_name]);
 assert.equal(composition.writes.some(w=>w.action==='saveSession'),false,'composition edits never rewrite workout history');
 assert.equal(JSON.stringify([composition.state.sessions,composition.state.session_exercises,composition.state.sets]),historyBefore);
@@ -504,15 +506,15 @@ await viewing.context.close();
 // Five workouts with missing and explicitly blank exercises pack independently to the right.
 for(const width of [360,430,700,701,768,1440]){
  const gaps=await open(width,false,false,false,false,false,false,true),gp=gaps.page;
- assert.deepEqual(await gp.locator('.st-history-row').evaluateAll(rows=>rows.map(row=>row.querySelectorAll('article').length)),[5,5]);
+ assert.deepEqual(await gp.locator('.st-history-row').evaluateAll(rows=>rows.map(row=>row.querySelectorAll('article').length)),[4,4]);
  const blank=gp.locator('.st-history-row').first().locator('article').nth(1);
  assert(await blank.locator('input').evaluateAll(fields=>fields.every(field=>field.value==='')),'whole view preserves the missing workout position');
  await gp.screenshot({path:`${out}/five-workouts-${width}.png`});
  await gp.locator('.st-view-toggle').click();
- assert.deepEqual(await gp.locator('.st-history-row').evaluateAll(rows=>rows.map(row=>row.querySelectorAll('article').length)),[4,5]);
+ assert.deepEqual(await gp.locator('.st-history-row').evaluateAll(rows=>rows.map(row=>row.querySelectorAll('article').length)),[2,3]);
  const ends=await gp.locator('.st-history-row').evaluateAll(rows=>rows.map(row=>row.querySelector('article:last-child').getBoundingClientRect().right));
  assert(Math.max(...ends)-Math.min(...ends)<1,'packed rows are aligned at their newest record on the right');
- assert.equal(await gp.locator('.st-history-date').count(),9);
+ assert.equal(await gp.locator('.st-history-date').count(),5);
  assert.equal(gaps.writes.length,0);
  await gp.screenshot({path:`${out}/five-packed-${width}.png`});
  if(width===430){
@@ -584,19 +586,19 @@ for(const width of [430,1440]){
  assert.equal(await page.locator('.st-history-row article[data-session-index="9"]').first().locator('input[data-field=planWeight]').first().inputValue(),'45');
  await draft.context.close();
 }
-// Any meaningful recorded value survives packing, even without a plan.
+// Actual facts and effort survive packing; plan-only, note-only and completion-only history do not create gaps.
 {
  const templates=await open(768),page=templates.page;
  templates.state.sets.filter(set=>set.session_id==='two').forEach(set=>{for(const key of ['plan_weight','plan_reps','fact_weight','fact_reps','rpe'])set[key]='';set.completed=false;});
- await page.reload();await page.locator('.st-view-toggle').waitFor();
+ await page.reload();await wholeView(page);await page.locator('.st-view-toggle').waitFor();
  await page.getByRole('button',{name:'Шаблон 2',exact:true}).click();await page.locator('.st-view-toggle').click();
- assert.equal(await page.locator('.st-history-row article[data-session-index="1"]').count(),2,'latest of the active template remains visible even when a different template has newer workouts');
+ assert.equal(await page.locator('.st-history-row article[data-session-index="1"]').count(),1,'the saved exercise of the selected template remains visible without constructing its missing exercise');
  assert.equal(await page.locator('.st-history-row article[data-session-index="8"]').count(),0,'blank latest of a different template is not pinned');
  await page.getByRole('button',{name:'Шаблон 1',exact:true}).click();
  assert.equal(await page.locator('.st-history-row article[data-session-index="8"]').count(),2);
  assert.equal(await page.locator('.st-history-row article[data-session-index="1"]').count(),0,'old blank workout stops being pinned outside its template');
  await page.getByRole('button',{name:'Шаблон 2',exact:true}).click();
- assert.equal(await page.locator('.st-history-row article[data-session-index="1"]').count(),2);
+ assert.equal(await page.locator('.st-history-row article[data-session-index="1"]').count(),1);
  assert.equal(templates.writes.length,0,'showing the latest blank workout never materializes records');
  await templates.context.close();
 }
@@ -611,10 +613,11 @@ for(const width of [430,1440]){
  firstSet(3).completed=true;
  state.session_exercises.find(ex=>ex.session_id===state.sessions[4].session_id&&ex.exercise_id===id).note='Только примечание';
  state.session_exercises.find(ex=>ex.session_id===state.sessions[6].session_id&&ex.exercise_id===id).note='   ';
+ firstSet(5).fact_weight=0;
  firstSet(7).plan_reps=10;
  firstSet(8).fact_reps=12;
- await page.reload();await page.locator('.st-view-toggle').waitFor();await page.locator('.st-view-toggle').click();
- assert.deepEqual(await page.locator('.st-history-row').first().locator('article').evaluateAll(cards=>cards.map(card=>Number(card.dataset.sessionIndex))),[0,1,2,3,4,7,8],'zero weight, fact-only, RPE-only, completed-only, note-only and repetition-only records survive; blanks and whitespace do not');
+ await page.reload();await wholeView(page);await page.locator('.st-view-toggle').waitFor();await page.locator('.st-view-toggle').click();
+ assert.deepEqual(await page.locator('.st-history-row').first().locator('article').evaluateAll(cards=>cards.map(card=>Number(card.dataset.sessionIndex))),[1,2,5,8],'fact-only, RPE-only, zero factual weight and factual repetitions survive; unperformed plans, notes and completion marks do not create gaps');
  assert.equal(visibility.writes.length,0);await visibility.context.close();
 }
 // Rotation returns to the latest workout while preserving drafts in older records.
@@ -696,7 +699,7 @@ for(const width of [360,430,768,1440]){
  assert.equal(latest.session_id,'three','comments save into their own workout');
  const stored=comments.state.session_exercises.find(ex=>ex.session_id===latest.session_id&&ex.exercise_id===latest.exercises[0].exercise_id);
  stored.note=latest.exercises[0].note;stored.coach_note=latest.exercises[0].coach_note;
- await page.reload();await page.locator('.st-view-toggle').waitFor();
+ await page.reload();await wholeView(page);await page.locator('.st-view-toggle').waitFor();
  assert(await note.evaluate(e=>e.classList.contains('both-notes')),'both persisted categories are restored from getWorkout');
  assert(await note.evaluate(e=>{const spans=[...e.querySelectorAll('span')],r=e.getBoundingClientRect();return spans.every(s=>{const b=s.getBoundingClientRect();return b.left>=r.left&&b.right<=r.right&&getComputedStyle(s).textOverflow==='ellipsis';})}));
  await page.screenshot({path:`${out}/comments-both-${width}.png`});
@@ -749,7 +752,7 @@ for(const width of [360,430,701,768,1440]){
  assert(Math.abs(compactAfter.width/compactBefore.width-110/105)<.01,'compact columns scale proportionally');
  assert.equal(await page.locator('.st-scale-button').inputValue(),'110');
  await page.screenshot({path:`${out}/scale-packed-110-${width}.png`});
- await page.reload();assert.equal(await page.locator('.st-scale-button').inputValue(),'110','scale preference survives reload');
+ await page.reload();await wholeView(page);assert.equal(await page.locator('.st-scale-button').inputValue(),'110','scale preference survives reload');
  assert.equal(await page.locator('.st-scale-button option').count(),21);
  await page.locator('.st-view-toggle').click();
  const compactAt110=await column.boundingBox();
@@ -758,7 +761,7 @@ for(const width of [360,430,701,768,1440]){
  assert(Math.abs(compactAt50.width/compactAt110.width-50/110)<.01,'compact view really shrinks below100%');
  await page.screenshot({path:`${out}/scale-packed-before-reload-50-${width}.png`});
  assert.equal(await page.locator('.st-scale-button').inputValue(),'50');
- await page.reload();assert.equal(await page.locator('.st-scale-button').inputValue(),'50');
+ await page.reload();await wholeView(page);assert.equal(await page.locator('.st-scale-button').inputValue(),'50');
  const wholeAt50=await column.boundingBox(),rowAt50=await column.locator('.st-grid-set').first().boundingBox();
  assert(Math.abs(wholeAt50.width/before.width-.5)<.01,'shrinking whole view reveals more columns');
  assert(rowAt50.height<rowBefore.height,'whole view really shrinks vertically below100%');
@@ -766,11 +769,11 @@ for(const width of [360,430,701,768,1440]){
  await page.locator('.st-scale-button').selectOption('150');
  assert.equal(await page.locator('.st-scale-button').inputValue(),'150');
  await page.evaluate(()=>{localStorage.setItem('edabalans-strength-scale','200');});
- await page.reload();assert.equal(await page.locator('.st-scale-button').inputValue(),'150','old larger scale clamps to supported maximum');
+ await page.reload();await wholeView(page);assert.equal(await page.locator('.st-scale-button').inputValue(),'150','old larger scale clamps to supported maximum');
  await page.evaluate(()=>ST.resetScale());
  for(let i=0;i<3;i++){await page.getByRole('button',{name:'Новая тренировка',exact:true}).click();await page.waitForTimeout(150);}
  await page.locator('.st-view-toggle').click();
- for(const index of [9,10,11])assert.equal(await page.locator('.st-history-row article[data-session-index="'+index+'"]').count(),2,'every newly created empty workout stays available');
+ for(const index of [9,10,11])assert.equal(await page.locator('.st-history-row article[data-session-index="'+index+'"]').count(),index===11?2:0,'only the selected newest empty workout is pinned beside actual history');
  assert.equal(scaled.writes.filter(w=>w.action==='saveSession').length,3);
  await page.screenshot({path:`${out}/scale-and-blank-${width}.png`});
  await scaled.context.close();
@@ -847,8 +850,10 @@ for(const width of [360,430,700,701,768,1440]){
 // Plan field tint compares with the last actual execution across templates, not the old plan.
 {
  const trial=await open(430),page=trial.page;
- const previous=trial.state.sets.filter(s=>s.session_id==='two');previous.forEach(s=>{s.fact_weight=70;s.fact_reps=9;});
- await page.reload();await page.locator('.st-view-toggle').waitFor();
+ const previous=trial.state.sets.filter(s=>s.session_id==='two');
+ trial.state.sets.filter(s=>s.session_id!=='two').forEach(s=>{s.fact_weight='';s.fact_reps='';s.rpe='';s.completed=false;});
+ previous.forEach(s=>{s.fact_weight=70;s.fact_reps=9;});
+ await page.reload();await wholeView(page);await page.locator('.st-view-toggle').waitFor();
  const card=page.locator('.st-history-row').first().locator('article').last();
  const weight=card.locator('[data-field=planWeight]').first(),reps=card.locator('[data-field=planReps]').first();
  await weight.fill('72');await weight.press('Tab');await page.waitForTimeout(550);
@@ -859,7 +864,7 @@ for(const width of [360,430,700,701,768,1440]){
  await page.screenshot({path:`${out}/plan-comparison-430.png`});
  await weight.fill('70');await weight.press('Tab');await page.waitForTimeout(550);assert.equal(await weight.getAttribute('class'),'');
  await page.clock.setFixedTime(new Date(2026,9,28,12));
- await page.reload();await page.locator('.st-view-toggle').waitFor();
+ await page.reload();await wholeView(page);await page.locator('.st-view-toggle').waitFor();
  await page.evaluate(()=>ST.renameTemplate(1,'Верх'));await page.waitForTimeout(100);await page.evaluate(()=>ST.renameTemplate(2,'Низ'));await page.waitForTimeout(100);
  await page.getByRole('button',{name:'Статистика',exact:true}).click();
  const legend=await page.locator('.st-calendar-legend').textContent();assert(legend.includes('Верх')&&legend.includes('Низ'));
