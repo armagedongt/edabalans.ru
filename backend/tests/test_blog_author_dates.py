@@ -51,7 +51,7 @@ def test_profile_and_article_share_one_author_without_generated_copy(authoring):
     assert 'related-section' not in profile.text
     assert 'blog-cta' not in profile.text
     assert '{{' not in profile.text
-    assert '/blog/assets/sergey-author-channel.webp' in profile.text
+    assert '/media/reviews/site-images-v1/sergey-avatar-8072cb7bd602b741.webp' in profile.text
     article = client.get('/blog/pochemu-yapontsy-hudye')
     assert structured(article.text)[0]['author'] == person
     assert 'href="/blog/author/sergey-vorontsov"' in article.text

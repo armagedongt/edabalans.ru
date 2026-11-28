@@ -99,9 +99,9 @@ BLOG_ASSET_FILES = {
     "sergey-author-channel.webp",
 }
 FAVICON_TEST_PAGES = {
-    "black": ("Блог — чёрная П.", "favicon-test-black.svg"),
-    "blue": ("Личный кабинет — синяя П.", "favicon-test-blue.svg"),
-    "face": ("Главная — фотография", "favicon-test-face.png"),
+    "black": ("Блог — чёрная П.", "/blog/assets/favicon-test-black.svg"),
+    "blue": ("Личный кабинет — синяя П.", "/blog/assets/favicon-test-blue.svg"),
+    "face": ("Главная — фотография", "/media/reviews/site-images-v1/sergey-avatar-icon-16a99fcd2e81c677.png"),
 }
 FAVICON_TEST_VERSION = "20260831a"
 def _recommended_outline(catalog) -> str:
@@ -337,7 +337,7 @@ def favicon_test_page(variant: str) -> HTMLResponse:
   <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">
   <meta name=\"robots\" content=\"noindex, nofollow\">
   <title>{escape(title)}</title>
-  <link rel=\"icon\" href=\"/blog/assets/{favicon}?v={FAVICON_TEST_VERSION}\">
+  <link rel=\"icon\" href=\"{favicon}?v={FAVICON_TEST_VERSION}\">
 </head>
 <body></body>
 </html>"""

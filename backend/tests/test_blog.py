@@ -113,9 +113,9 @@ def test_blog_home_trailing_slash_is_supported() -> None:
 
 def test_favicon_test_pages_are_isolated_and_noindex() -> None:
     expected = {
-        "black": ("Блог — чёрная П.", "favicon-test-black.svg"),
-        "blue": ("Личный кабинет — синяя П.", "favicon-test-blue.svg"),
-        "face": ("Главная — фотография", "favicon-test-face.png"),
+        "black": ("Блог — чёрная П.", "/blog/assets/favicon-test-black.svg"),
+        "blue": ("Личный кабинет — синяя П.", "/blog/assets/favicon-test-blue.svg"),
+        "face": ("Главная — фотография", "/media/reviews/site-images-v1/sergey-avatar-icon-16a99fcd2e81c677.png"),
     }
 
     for variant, (title, favicon) in expected.items():
@@ -125,7 +125,7 @@ def test_favicon_test_pages_are_isolated_and_noindex() -> None:
         assert response.headers["x-robots-tag"] == "noindex, nofollow"
         assert f"<title>{title}</title>" in response.text
         assert '<meta name="robots" content="noindex, nofollow">' in response.text
-        assert f'/blog/assets/{favicon}?v=20260831a' in response.text
+        assert f'{favicon}?v=20260831a' in response.text
         assert "article-card" not in response.text
 
     assert client.get("/blog/favicon-tests/unknown").status_code == 404

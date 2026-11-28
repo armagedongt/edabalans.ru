@@ -1217,7 +1217,7 @@ def test_homepage_reviews_preview_uses_playable_voice_featured_order_and_21_wall
     assert 'data-voice-file' in response.text
     assert 'data-voice-seek' in response.text
     assert 'accept="audio/*"' in response.text
-    assert 'src="/blog/assets/favicon-test-face.png"' in response.text
+    assert 'src="/media/reviews/site-images-v1/sergey-avatar-8072cb7bd602b741.webp"' in response.text
     assert (
         '<div class="voice-widget__author" data-homepage-field="author">Анна К.</div>'
         in response.text

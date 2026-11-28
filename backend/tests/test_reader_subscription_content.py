@@ -41,7 +41,7 @@ def test_approved_seed_copy_preserves_author_buttons_without_counter(editor):
     assert html.index('reader-channel-actions') < html.index('reader-channel-footer')
     assert 'И не забудьте подписаться, чтобы не пропускать новые посты.' in html
     assert 'Сергей Воронцов 🍌' in html and 'Тренер по питанию' in html
-    assert '/blog/assets/sergey-author-channel.webp' in html
+    assert '/media/reviews/site-images-v1/sergey-avatar-8072cb7bd602b741.webp' in html
     assert 'href="https://t.me/Fitness_Talks_bot/channel?startapp=site"' in html
     assert 'href="https://max.ru/id230409966750_biz"' in html
     assert 'Нас уже' not in html and '{{READER_' not in html
