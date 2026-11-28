@@ -1,4 +1,4 @@
-"""Track edits and removals of discussion messages."""
+"""Add optional edit and removal timestamps without rewriting existing messages."""
 from alembic import op
 import sqlalchemy as sa
 

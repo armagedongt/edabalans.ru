@@ -9,6 +9,7 @@ from app.course_structure_service import (
     DOCUMENT_KEY,
     DOCUMENT_TYPE,
     active_course_version,
+    discussion_intro,
     prepare_restore_payload,
     publish_course_structure,
     runtime_manifest,
@@ -53,6 +54,9 @@ def editor_payload(db: Session, course_code: str = DOCUMENT_KEY) -> dict:
     active_data = serializer(active)
     active_data["manifest"] = manifest_builder(active.payload)
     manifest = active_data["manifest"]
+    if service is None:
+        for day in manifest["days"]:
+            day["discussionIntro"] = discussion_intro(day)
     unit_name = "день" if service is None else "этап"
     return {
         "ok": True,

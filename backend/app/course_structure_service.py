@@ -110,7 +110,9 @@ def discussion_intros() -> dict[str, str]:
 
 
 def discussion_intro(day: dict) -> str:
-    return day.get("discussionIntro", discussion_intros().get(str(day["number"]), ""))
+    if "discussionIntro" in day:
+        return day["discussionIntro"]
+    return discussion_intros().get(str(day["number"]), "")
 
 
 def normalize_seed(manifest: dict) -> dict:
@@ -124,7 +126,6 @@ def normalize_seed(manifest: dict) -> dict:
             day.pop(key, None)
         day.setdefault("afterLead", "")
         day_number = int(day["number"])
-        day["discussionIntro"] = discussion_intro(day)
         day["recipeDay"] = day_number in RECIPE_OUTLINE_ACCENT_DAYS
         day["checks"] = [
             item if isinstance(item, dict) else {
@@ -377,8 +378,12 @@ def normalize_editor_payload(proposed: dict, current: dict, next_version: int) -
                     day[key] = sanitize_fragment(day[key])
                 elif isinstance(day[key], str):
                     day[key] = day[key].strip()
-        if not isinstance(day["discussionIntro"], str) or len(day["discussionIntro"]) > 2000:
-            raise HTTPException(422, f"День {day_number}: вступление должно быть текстом до 2000 символов")
+        if "discussionIntro" in day:
+            intro = day["discussionIntro"]
+            if not isinstance(intro, str) or len(intro) > 2000:
+                raise HTTPException(422, f"День {day_number}: вступление должно быть текстом до 2000 символов")
+        elif "discussionIntro" in old_day:
+            day["discussionIntro"] = old_day["discussionIntro"]
         if day.get("media") not in {"none", "video", "image", None}:
             raise HTTPException(422, f"День {day_number}: неизвестный тип медиа")
         if day.get("video") is not None and (

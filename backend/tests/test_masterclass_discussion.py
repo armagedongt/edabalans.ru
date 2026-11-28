@@ -24,6 +24,7 @@ from app.account_security import token_hash
 from app.database import Base, get_db
 from app import masterclass_discussion as discussion
 from app import masterclass_discussion_push as push
+from app.course_structure_routes import editor_payload
 from app.course_structure_service import course_context, publish_course_structure
 from app.models import AccountCredential, AccountSession, MasterclassDiscussionPost, MasterclassDiscussionProfile, MessengerAccount, User, UserEmail
 
@@ -281,6 +282,8 @@ def test_discussion_intro_comes_from_each_day_and_can_be_cleared(pilot):
     assert "DQS" in owner.get(BASE + "/thread").json()["introduction"]
     with factory() as db:
         version = discussion.active_course_version(db)
+        editor_days = editor_payload(db)["active"]["manifest"]["days"]
+        assert len(editor_days) == 20 and all(day["discussionIntro"] for day in editor_days)
         manifest = {
             **version.payload,
             "days": [
@@ -289,6 +292,7 @@ def test_discussion_intro_comes_from_each_day_and_can_be_cleared(pilot):
             ],
         }
         publish_course_structure(db, manifest=manifest, expected_version=version.version_no, admin="test")
+        assert editor_payload(db)["active"]["manifest"]["days"][3]["discussionIntro"] == ""
         assert all("discussionIntro" not in day for day in course_context(db).manifest["days"])
     assert owner.get(discussion.day_path(1) + "/thread").json()["introduction"] == "Сохранённый текст"
     assert owner.get(BASE + "/thread").json()["introduction"] == ""
