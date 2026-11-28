@@ -30,6 +30,120 @@
     return data;
   }
 
+  function notificationSettings(api, {showInstallLink = true} = {}) {
+    const section = element('section', 'day-discussion-push');
+    section.append(element('h3', '', 'Уведомления:'));
+    const info = element('p', 'day-discussion-note');
+    info.setAttribute('role', 'status');
+    const options = element('div', 'day-discussion-push-options');
+    const choices = [
+      ['replies', 'Ответы на мои вопросы'],
+      ['new_posts', 'Новые сообщения от других участников'],
+    ].map(([key, caption]) => {
+      const label = element('label', '', caption);
+      const input = element('input');
+      input.type = 'checkbox';
+      input.checked = true;
+      input.onchange = () => subscription && enabled ? update(savePreferences) : sync();
+      label.prepend(input);
+      options.append(label);
+      return {key, input};
+    });
+    let registration, subscription;
+    let enabled = false;
+    let busy = true;
+    let savedChoices;
+    const preferences = () => Object.fromEntries(choices.map(({key,input}) => [key,input.checked]));
+    const toggle = button('', () => update(enabled ? disable : enable), 'day-discussion-push-switch');
+    const state = element('span', 'day-discussion-push-state');
+    const track = element('span', 'day-discussion-push-track');
+    state.setAttribute('aria-hidden', 'true');
+    track.setAttribute('aria-hidden', 'true');
+    toggle.setAttribute('role', 'switch');
+    toggle.setAttribute('aria-label', 'Уведомления на этом устройстве');
+    toggle.append(element('span', '', 'Уведомления на этом устройстве'), state, track);
+    function sync() {
+      toggle.setAttribute('aria-checked', String(enabled));
+      state.textContent = enabled ? 'Вкл' : 'Выкл';
+      toggle.disabled = busy || (!enabled && choices.every(({input}) => !input.checked));
+      for (const {input} of choices) input.disabled = busy;
+    }
+    async function update(action) {
+      if (busy) return;
+      busy = true;
+      sync();
+      try { await action(); }
+      catch (error) {
+        if (savedChoices) for (const {key,input} of choices) input.checked = savedChoices[key];
+        info.textContent = error.message;
+      } finally { busy = false; sync(); }
+    }
+    async function savePreferences() {
+      const prefs = preferences();
+      await api('/push/subscription', {
+        method:'PUT', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({...subscription.toJSON(), ...prefs}),
+      });
+      savedChoices = prefs;
+      enabled = true;
+      info.textContent = 'Настройки этого устройства сохранены.';
+    }
+    async function enable() {
+      if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator) ||
+          !window.isSecureContext || !location.pathname.startsWith('/lk')) {
+        throw new Error('Откройте кабинет в поддерживаемом браузере. На iPhone откройте его с иконки на экране «Домой».');
+      }
+      const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (permission !== 'granted') throw new Error('Разрешите уведомления для кабинета в настройках устройства или браузера.');
+      registration = await navigator.serviceWorker.register('/masterclass-discussion-sw.js', {scope:'/lk'});
+      registration = await navigator.serviceWorker.ready;
+      subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        const {key} = await api('/push/key', {method:'POST'});
+        const bytes = Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')), char => char.charCodeAt(0));
+        subscription = await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+      }
+      await savePreferences();
+    }
+    async function disable() {
+      await api('/push/subscription', {
+        method:'DELETE', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({endpoint:subscription.endpoint}),
+      });
+      enabled = false;
+      savedChoices = null;
+      info.textContent = 'Уведомления отключены.';
+      await subscription.unsubscribe();
+      subscription = null;
+    }
+    async function loadSettings() {
+      try {
+        if (!('serviceWorker' in navigator)) return;
+        const current = await navigator.serviceWorker.getRegistration('/lk');
+        subscription = await current?.pushManager?.getSubscription();
+        if (!subscription) return;
+        const stored = await api('/push/preferences', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({endpoint:subscription.endpoint}),
+        });
+        enabled = stored.enabled;
+        if (enabled) {
+          savedChoices = stored;
+          for (const {key,input} of choices) input.checked = stored[key];
+        }
+      } catch (error) { info.textContent = error.message; }
+      finally { busy = false; sync(); }
+    }
+    const install = element('a', 'day-discussion-text-action', 'Как установить кабинет');
+    install.href = '/lk/install';
+    section.append(toggle, options);
+    if (showInstallLink) section.append(install);
+    section.append(info);
+    sync();
+    loadSettings();
+    return section;
+  }
+
   function dateLabel(value) {
     return value ? new Intl.DateTimeFormat('ru', {day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Moscow'}).format(new Date(value)) : '';
   }
@@ -1090,7 +1204,7 @@
         const privacy = element('a', 'day-discussion-text-action', 'Политика обработки персональных данных');
         privacy.href = '/legal/privacy';
         formFields.append(element('span', '', 'Фотография'), file, photoActions, filename, privacy);
-        notifications ??= notificationSettings();
+        notifications ??= notificationSettings(api);
         settings.append(formFields, notifications);
         const feedback = element('p', 'day-discussion-note');
         feedback.setAttribute('role', 'status');
@@ -1132,117 +1246,6 @@
         settings.querySelector('h2').focus({preventScroll:true});
       }
 
-      function notificationSettings() {
-        const section = element('section', 'day-discussion-push');
-        section.append(element('h3', '', 'Уведомления:'));
-        const info = element('p', 'day-discussion-note');
-        info.setAttribute('role', 'status');
-        const options = element('div', 'day-discussion-push-options');
-        const choices = [
-          ['replies', 'Ответы на мои вопросы'],
-          ['new_posts', 'Новые сообщения от других участников'],
-        ].map(([key, caption]) => {
-          const label = element('label', '', caption);
-          const input = element('input');
-          input.type = 'checkbox';
-          input.checked = true;
-          input.onchange = () => subscription && enabled ? update(savePreferences) : sync();
-          label.prepend(input);
-          options.append(label);
-          return {key, input};
-        });
-        let registration, subscription;
-        let enabled = false;
-        let busy = true;
-        let savedChoices;
-        const preferences = () => Object.fromEntries(choices.map(({key,input}) => [key,input.checked]));
-        const toggle = button('', () => update(enabled ? disable : enable), 'day-discussion-push-switch');
-        const state = element('span', 'day-discussion-push-state');
-        const track = element('span', 'day-discussion-push-track');
-        state.setAttribute('aria-hidden', 'true');
-        track.setAttribute('aria-hidden', 'true');
-        toggle.setAttribute('role', 'switch');
-        toggle.setAttribute('aria-label', 'Уведомления на этом устройстве');
-        toggle.append(element('span', '', 'Уведомления на этом устройстве'), state, track);
-        function sync() {
-          toggle.setAttribute('aria-checked', String(enabled));
-          state.textContent = enabled ? 'Вкл' : 'Выкл';
-          toggle.disabled = busy || (!enabled && choices.every(({input}) => !input.checked));
-          for (const {input} of choices) input.disabled = busy;
-        }
-        async function update(action) {
-          if (busy) return;
-          busy = true;
-          sync();
-          try { await action(); }
-          catch (error) {
-            if (savedChoices) for (const {key,input} of choices) input.checked = savedChoices[key];
-            info.textContent = error.message;
-          } finally { busy = false; sync(); }
-        }
-        async function savePreferences() {
-          const prefs = preferences();
-          await api('/push/subscription', {
-            method:'PUT', headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({...subscription.toJSON(), ...prefs}),
-          });
-          savedChoices = prefs;
-          enabled = true;
-          info.textContent = 'Настройки этого устройства сохранены.';
-        }
-        async function enable() {
-          if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator) ||
-              !window.isSecureContext || !location.pathname.startsWith('/lk')) {
-            throw new Error('Откройте кабинет в поддерживаемом браузере. На iPhone откройте его с иконки на экране «Домой».');
-          }
-          const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-          if (permission !== 'granted') throw new Error('Разрешите уведомления для кабинета в настройках устройства или браузера.');
-          registration = await navigator.serviceWorker.register('/masterclass-discussion-sw.js', {scope:'/lk'});
-          registration = await navigator.serviceWorker.ready;
-          subscription = await registration.pushManager.getSubscription();
-          if (!subscription) {
-            const {key} = await api('/push/key', {method:'POST'});
-            const bytes = Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')), char => char.charCodeAt(0));
-            subscription = await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
-          }
-          await savePreferences();
-        }
-        async function disable() {
-          await api('/push/subscription', {
-            method:'DELETE', headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({endpoint:subscription.endpoint}),
-          });
-          enabled = false;
-          savedChoices = null;
-          info.textContent = 'Уведомления отключены.';
-          await subscription.unsubscribe();
-          subscription = null;
-        }
-        async function loadSettings() {
-          try {
-            if (!('serviceWorker' in navigator)) return;
-            const current = await navigator.serviceWorker.getRegistration('/lk');
-            subscription = await current?.pushManager?.getSubscription();
-            if (!subscription) return;
-            const stored = await api('/push/preferences', {
-              method:'POST', headers:{'Content-Type':'application/json'},
-              body:JSON.stringify({endpoint:subscription.endpoint}),
-            });
-            enabled = stored.enabled;
-            if (enabled) {
-              savedChoices = stored;
-              for (const {key,input} of choices) input.checked = stored[key];
-            }
-          } catch (error) { info.textContent = error.message; }
-          finally { busy = false; sync(); }
-        }
-        const install = element('a', 'day-discussion-text-action', 'Как установить кабинет');
-        install.href = '/lk/install';
-        section.append(toggle, options, install, info);
-        sync();
-        loadSettings();
-        return section;
-      }
 
       merge(initial);
       async function refresh() {
@@ -1371,5 +1374,31 @@
     }
   }
 
-  window.EdabalansMasterclassDiscussion = {mount};
+  async function mountNotifications(container) {
+    container.setAttribute('aria-busy', 'true');
+    try {
+      const response = await fetch('/api/account-auth/account', {cache:'no-store'});
+      if (response.status === 401 || response.status === 403) {
+        const login = element('a', '', 'Войти в личный кабинет');
+        login.href = '/lk';
+        container.replaceChildren(element('p', '', 'Войдите в кабинет и вернитесь сюда, чтобы включить уведомления.'), login);
+        return;
+      }
+      if (!response.ok) throw new Error('Не удалось проверить вход. Попробуйте ещё раз.');
+      const api = (path, options) => requestForDay(1, path, options);
+      const access = await api('/status');
+      if (access.mode !== 'owner') {
+        container.replaceChildren(element('p', '', access.notice || 'Уведомления станут доступны после открытия обсуждений.'));
+        return;
+      }
+      container.replaceChildren(notificationSettings(api, {showInstallLink:false}));
+    } catch (error) {
+      container.replaceChildren(element('p', '', error.message),
+        button('Повторить', () => mountNotifications(container)));
+    } finally {
+      container.removeAttribute('aria-busy');
+    }
+  }
+
+  window.EdabalansMasterclassDiscussion = {mount, mountNotifications};
 })();

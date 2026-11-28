@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="/assets/article-typography.css?v=20261018-typography">
   <link rel="stylesheet" href="/assets/course-visual.css">
   <link rel="stylesheet" href="/assets/account-theme.css?v=20261026-course-shell">
+  <link rel="stylesheet" href="/assets/masterclass-discussion.css?v=20261129-install-notifications">
+  <script src="/assets/masterclass-discussion.js?v=20261129-install-notifications" defer></script>
   <style>
     .account-install { max-width: 836px; margin-inline: auto; }
     .account-install .content { padding-bottom: 0; }
@@ -39,6 +41,7 @@
               <li><a href="#iphone">iPhone и iPad</a></li>
               <li><a href="#android">Android</a></li>
               <li><a href="#computer">Компьютер</a></li>
+              <li><a href="#notifications">Уведомления</a></li>
             </ul>
           </nav>
           <p>Перед установкой откройте <a href="/lk">главную личного кабинета</a> в браузере. Если ссылка открылась внутри мессенджера, выберите «Открыть в браузере».</p>
@@ -78,10 +81,22 @@
             <h2>После установки</h2>
             <p>Откройте значок и войдите, если кабинет попросит. Для работы нужен интернет. Если браузер не предлагает установку, добавьте кабинет в закладки и открывайте его во вкладке.</p>
           </section>
+          <section aria-labelledby="notifications">
+            <h2 id="notifications">Уведомления</h2>
+            <p>Здесь можно включить ответы Сергея на ваши вопросы и новые сообщения в обсуждениях Мастер-класса. Нажатие на уведомление откроет нужное сообщение.</p>
+            <p>Включите переключатель и разрешите уведомления в браузере. На iPhone и iPad откройте кабинет по значку на экране «Домой». Настройка действует на этом устройстве.</p>
+            <div id="notification-settings"><p role="status">Проверяю настройки уведомлений…</p></div>
+            <p>Эти же настройки доступны в обсуждении дня: «Мой профиль» → «Уведомления».</p>
+          </section>
         </article>
         <div data-edabalans-site-footer></div>
       </div>
     </div>
   </main>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      window.EdabalansMasterclassDiscussion.mountNotifications(document.getElementById('notification-settings'));
+    });
+  </script>
 </body>
 </html>

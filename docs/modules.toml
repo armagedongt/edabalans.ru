@@ -370,7 +370,7 @@ owns_routes = ["*/preview/app-visual-catalog*"]
 
 [[modules]]
 id = "products"
-reads_from = ["platform", "platform.crm", "platform.web_design", "products.masterclass.course", "messaging.telegram.attribution"]
+reads_from = ["platform", "platform.crm", "platform.web_design", "products.masterclass.course", "products.masterclass.runtime", "messaging.telegram.attribution"]
 card = "docs/knowledge-base/modules/catalog/products.md"
 depends_on = ["platform.auth", "platform.commerce"]
 owns_files = [
