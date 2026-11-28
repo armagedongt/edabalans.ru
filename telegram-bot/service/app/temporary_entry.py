@@ -323,7 +323,9 @@ def seed_permission_entry(session: Session) -> SequenceVersion:
     return version
 
 
-def schedule_permission_entry(session: Session, contact: Contact, receipt_id: str) -> SequenceRun | None:
+def schedule_permission_entry(
+    session: Session, contact: Contact, receipt_id: str, *, time_scale: float = 1.0
+) -> SequenceRun | None:
     if not contact.user_id:
         return None
     session.scalar(select(CrmUser).where(CrmUser.id == contact.user_id).with_for_update())
@@ -340,7 +342,7 @@ def schedule_permission_entry(session: Session, contact: Contact, receipt_id: st
         return existing
     now = datetime.now(UTC)
     run = SequenceRun(contact_id=contact.id, sequence_version_id=version.id,
-        current_step_key="wait", status="active", started_at=now, next_action_at=now,
+        current_step_key="wait", status="active", started_at=now, next_action_at=now, time_scale=time_scale,
         context={"delivery_intent": "explicit_exact", "permission_receipt": receipt_id,
                  "permission_granted_at": now.isoformat()})
     session.add(run)

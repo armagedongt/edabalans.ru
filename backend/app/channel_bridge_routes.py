@@ -44,6 +44,11 @@ def channel_bridge_preview() -> HTMLResponse:
     )
 
 
+@router.get("/c/test", include_in_schema=False)
+def channel_bridge_test_page() -> FileResponse:
+    return FileResponse(STATIC_DIR / "entry-test.html", headers=PRIVATE_HEADERS)
+
+
 @router.get("/apps/channel-bridge/bridge.js", include_in_schema=False)
 def channel_bridge_script() -> FileResponse:
     return FileResponse(STATIC_DIR / "bridge.js", headers=PRIVATE_HEADERS)

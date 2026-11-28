@@ -30,6 +30,7 @@ def server_observation(session, *, telegram_id, kind, key, contact=None, details
     if kind == 'channel_membership' and account:
         account.subscription_status = 'subscribed' if metadata['subscribed'] else 'not_subscribed'
         account.subscription_checked_at = datetime.now(UTC)
+    return metadata
 
 
 def pending_entry(session, telegram_id, messenger="telegram"):

@@ -1200,13 +1200,20 @@ def process_update(update: dict, session: Session, *, telegram_source_trusted: b
         contact = _upsert_contact(session, bot, message["from"], message["chat"], update_status=not write_access and command_name not in COMMAND_CONTENT)
         if write_access:
             from app.channel_entry import server_observation
-            server_observation(session, telegram_id=contact.telegram_user_id, contact=contact,
+            observation = server_observation(session, telegram_id=contact.telegram_user_id, contact=contact,
                 kind="channel_write_allowed", key=f"telegram:{update_id}:write_allowed",
                 details={"server_granted": True, "automatic_message_sent": False})
             if settings.temporary_intensive_entry_enabled:
                 from app.temporary_entry import schedule_permission_entry
-                schedule_permission_entry(session, contact, str(update_id))
-            # Permission is not /start: only a durable ten-minute follow-up is scheduled.
+                test_username, _, test_code = settings.telegram_permission_entry_test.partition(":")
+                accelerated = (
+                    bool(test_username and test_code)
+                    and (contact.username or "").casefold() == test_username.casefold()
+                    and observation.get("code") == test_code
+                    and observation.get("request_write_access") is True
+                )
+                schedule_permission_entry(session, contact, str(update_id), time_scale=0.2 if accelerated else 1.0)
+            # Permission schedules a follow-up; it is not /start.
             session.commit()
             return {"ok": True, "write_access_allowed": True}
         if command_name == "/guide":

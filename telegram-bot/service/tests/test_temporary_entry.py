@@ -529,11 +529,29 @@ def test_owned_channel_member_without_invite_is_observed_and_updates_known_accou
     assert sender.sent==[]
 
 
-def test_permission_followup_persists_delay_and_sends_only_entry(setup, monkeypatch):
+@pytest.mark.parametrize(("username", "link_code", "requested", "delay"), [
+    (None, None, False, 600),
+    ("TestReader", "test123", True, 120),
+    ("SomeoneElse", "test123", True, 600),
+    ("TestReader", "other123", True, 600),
+    ("TestReader", "test123", False, 600),
+])
+def test_permission_followup_persists_delay_and_sends_only_entry(
+    setup, monkeypatch, username, link_code, requested, delay
+):
     from datetime import UTC, timedelta
     import app.engine as engine
     session, sender = setup
+    monkeypatch.setattr(main.settings, "telegram_permission_entry_test", "testreader:test123")
+    if link_code:
+        session.add(TrackingEvent(
+            telegram_user_id="4101", event_type="channel_entry_open",
+            metadata_json={"messenger": "telegram", "code": link_code, "request_write_access": requested},
+        ))
+        session.commit()
     event = tg(990)
+    if username:
+        event["message"]["from"]["username"] = username
     event["message"].pop("text")
     event["message"]["write_access_allowed"] = {"web_app_name": "channel"}
     main.process_update(event, session)
@@ -541,11 +559,11 @@ def test_permission_followup_persists_delay_and_sends_only_entry(setup, monkeypa
     started = run.started_at.replace(tzinfo=UTC)
     advance_run(session, run, sender)
     assert run.current_step_key == "entry"
-    assert run.next_action_at.replace(tzinfo=UTC) == started + timedelta(seconds=600)
+    assert run.next_action_at.replace(tzinfo=UTC) == started + timedelta(seconds=delay)
     assert sender.sent == []
-    monkeypatch.setattr(engine, "utcnow", lambda: started + timedelta(seconds=599))
+    monkeypatch.setattr(engine, "utcnow", lambda: started + timedelta(seconds=delay - 1))
     assert engine.due_runs(session) == []
-    monkeypatch.setattr(engine, "utcnow", lambda: started + timedelta(seconds=600))
+    monkeypatch.setattr(engine, "utcnow", lambda: started + timedelta(seconds=delay))
     session.expire_all()
     runs = engine.due_runs(session)
     assert len(runs) == 1
