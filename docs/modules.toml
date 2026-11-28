@@ -753,6 +753,7 @@ sources = [
   { path = "backend/app/static/masterclass-first-days-preview.html", role = "runtime", shared = true, consumers = ["products", "products.masterclass.runtime", "products.calories", "products.recipes"] },
   { path = "backend/app/static/course-visual.css", role = "runtime", shared = true, consumers = ["products", "products.masterclass.runtime", "products.calories", "products.recipes"] },
   { path = "content/masterclass/course/course.json", role = "seed", shared = true, consumers = ["products.masterclass.runtime"] },
+  { path = "content/masterclass/course/discussion-intros.json", role = "seed", shared = true, consumers = ["products.masterclass.runtime"] },
     { path = "content/masterclass/source-current", role = "copy", shared = true, consumers = ["products.masterclass.runtime"] },
     { path = "backend/app/github_content_editor.py", role = "runtime", shared = true, consumers = ["platform.content", "products.intensive"] },
 ]
@@ -771,6 +772,7 @@ owns_files = [
   "backend/app/static/masterclass-discussion.*", "backend/app/static/masterclass-discussion-sw.js",
   "backend/tests/test_masterclass_discussion.py",
   "backend/migrations/versions/20261128_0054_masterclass_discussion.py",
+  "backend/migrations/versions/20261128_0055_discussion_message_changes.py",
   "backend/app/static/video-player-development/**",
   "backend/tests/test_masterclass_journey.py",
   "backend/tests/test_recipe_catalog_access.py",

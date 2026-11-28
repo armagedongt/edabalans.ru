@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass
+from functools import lru_cache
 from html import escape
 from html.parser import HTMLParser
 import json
@@ -35,7 +36,7 @@ SYSTEM_KINDS = {
 STEP_EDITABLE = {"title", "label", "summary", "hidden", "locked", "badge"}
 DAY_EDITABLE = {
     "title", "tocSummary", "lead", "media", "videoId", "image", "timings", "intro",
-    "afterLead", "afterTitle", "afterText",
+    "afterLead", "afterTitle", "afterText", "discussionIntro",
 }
 HTML_FIELDS = {"intro", "afterLead", "afterText"}
 REMOVED_DAY_FIELDS = {
@@ -102,6 +103,16 @@ def check_id(day: int, index: int) -> str:
     return f"day-{day}-check-{index + 1}"
 
 
+@lru_cache(maxsize=1)
+def discussion_intros() -> dict[str, str]:
+    path = COURSE_CONTENT_ROOT / "course" / "discussion-intros.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def discussion_intro(day: dict) -> str:
+    return day.get("discussionIntro", discussion_intros().get(str(day["number"]), ""))
+
+
 def normalize_seed(manifest: dict) -> dict:
     result = deepcopy(manifest)
     for day in result.get("days", []):
@@ -113,6 +124,7 @@ def normalize_seed(manifest: dict) -> dict:
             day.pop(key, None)
         day.setdefault("afterLead", "")
         day_number = int(day["number"])
+        day["discussionIntro"] = discussion_intro(day)
         day["recipeDay"] = day_number in RECIPE_OUTLINE_ACCENT_DAYS
         day["checks"] = [
             item if isinstance(item, dict) else {
@@ -203,6 +215,8 @@ def course_context(db: Session) -> CourseContext:
     revision = active_course_version(db)
     manifest = runtime_manifest(revision.payload)
     manifest["title"] = product_public(db, "masterclass")["name"]
+    for day in manifest["days"]:
+        day.pop("discussionIntro", None)
     days = {int(day["number"]): day for day in manifest["days"]}
     content_files = {
         "extracted-2026-08-23.json": (
@@ -363,6 +377,8 @@ def normalize_editor_payload(proposed: dict, current: dict, next_version: int) -
                     day[key] = sanitize_fragment(day[key])
                 elif isinstance(day[key], str):
                     day[key] = day[key].strip()
+        if not isinstance(day["discussionIntro"], str) or len(day["discussionIntro"]) > 2000:
+            raise HTTPException(422, f"День {day_number}: вступление должно быть текстом до 2000 символов")
         if day.get("media") not in {"none", "video", "image", None}:
             raise HTTPException(422, f"День {day_number}: неизвестный тип медиа")
         if day.get("video") is not None and (

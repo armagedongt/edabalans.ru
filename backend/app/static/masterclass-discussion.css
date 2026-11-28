@@ -110,7 +110,7 @@
   color: var(--ink);
 }
 .course-shell .day-discussion-intro h2 { margin: 0; font-size: 16px; }
-.course-shell .day-discussion-intro p { margin: 6px 0 0; }
+.course-shell .day-discussion-intro p { margin: 6px 0 0; white-space: pre-line; }
 .course-shell .day-discussion-unread-line {
   display: flex;
   align-items: center;
@@ -148,6 +148,7 @@
 }
 .course-shell .day-discussion-message.by-author { background: color-mix(in srgb,#f97726 24%,var(--card)); }
 .course-shell .day-discussion-message.quoted-message { outline: 2px solid var(--violet); outline-offset: 2px; }
+.course-shell .day-discussion-message.day-discussion-removed { color: var(--muted); font-size: 13px; }
 .course-shell .day-discussion-message p { margin: 0; }
 .course-shell .day-discussion-name { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .course-shell .day-discussion-name { margin-bottom: 2px; color: var(--muted); font-size: 13px; }
@@ -204,7 +205,38 @@
   overflow-wrap: anywhere;
 }
 .course-shell .day-discussion-profile { padding: 0 0 5px; color: var(--muted); }
-.course-shell .day-discussion-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 9px; color: var(--muted); font-size: 11px; }
+.course-shell .day-discussion-meta { position: relative; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 9px; color: var(--muted); font-size: 11px; }
+.course-shell .day-discussion-message-menu > summary {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  font-size: 18px;
+}
+.course-shell .day-discussion-message-menu > summary::-webkit-details-marker { display: none; }
+.course-shell .day-discussion-message-menu[open] > div {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 150px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+.course-shell .day-discussion-message-menu.opens-up > div {
+  inset-block: auto 100%;
+}
+.course-shell .day-discussion-message.own .day-discussion-message-menu > div {
+  inset-inline: auto 0;
+}
+.course-shell .day-discussion-message-menu button {
+  text-align: start;
+  padding: 7px;
+}
 .course-shell .day-discussion-text-action {
   padding: 4px 1px;
   border: 0;
@@ -323,6 +355,19 @@
 .course-shell .day-discussion-profile-dialog label { display: flex; align-items: center; gap: 8px; margin: 5px 0; flex-wrap: wrap; }
 .course-shell .day-discussion-profile-dialog input:not([type="checkbox"]) { max-width: 100%; }
 .course-shell .day-discussion-profile-dialog .back { margin: 4px 6px 4px 0; }
+.course-shell .day-discussion-edit { width: min(460px,calc(100% - 24px)); }
+.course-shell .day-discussion-edit h2 { margin: 0 0 10px; font-size: 18px; }
+.course-shell .day-discussion-edit textarea {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
 .course-shell .day-discussion-contact {
   display: flex;
   align-items: baseline;

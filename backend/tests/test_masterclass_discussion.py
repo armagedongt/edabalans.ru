@@ -24,6 +24,7 @@ from app.account_security import token_hash
 from app.database import Base, get_db
 from app import masterclass_discussion as discussion
 from app import masterclass_discussion_push as push
+from app.course_structure_service import course_context, publish_course_structure
 from app.models import AccountCredential, AccountSession, MasterclassDiscussionPost, MasterclassDiscussionProfile, MessengerAccount, User, UserEmail
 
 BASE = discussion.day_path(4)
@@ -196,6 +197,101 @@ def test_empty_thread_uses_zero_cursor_without_reloading_profile(pilot):
     update = owner.get(base + "/thread", params={"after": 0}).json()
     assert [post["text"] for post in update["posts"]] == ["Первое сообщение"]
     assert "profile" not in update and "player" not in update
+
+
+def test_own_message_can_be_edited_and_removed_in_first_24_hours(pilot, monkeypatch):
+    client, _, _ = pilot
+    owner = client("owner")
+    buffer = io.BytesIO()
+    Image.new("RGB", (20, 20), "blue").save(buffer, "PNG")
+    sent = owner.post(BASE + "/posts", data={"nonce": str(uuid.uuid4()), "text": "Исходный текст"},
+                      files={"photo": ("sample.png", buffer.getvalue(), "image/png")})
+    post = sent.json()["posts"][-1]
+    link = f"{BASE}/posts/{post['id']}"
+    reply = owner.post(BASE + "/posts", data={
+        "nonce": str(uuid.uuid4()), "text": "Ответ", "reply_to": post["id"],
+    }).json()["posts"][-1]
+    initial = owner.get(BASE + "/thread").json()
+    assert client("member").patch(link, json={"text": "Чужая правка"}).status_code == 403
+    assert owner.patch(link, headers={"Origin": "https://elsewhere.test"}, json={"text": "Правка"}).status_code == 403
+    assert owner.patch(f"{discussion.day_path(5)}/posts/{post['id']}", json={"text": "Правка"}).status_code == 404
+    edited = owner.patch(link, json={"text": "Исправленный текст"}).json()["posts"][0]
+    assert edited["text"] == "Исправленный текст" and edited["photo"] == post["photo"]
+    assert edited["changedAt"] and edited["editableUntil"] == post["editableUntil"]
+    poll = {"after": initial["latestId"], "changed_since": initial["checkedAt"]}
+    assert owner.get(BASE + "/thread", params=poll).json()["updates"] == [edited]
+
+    # The deadline is computed from publication, even after an edit.
+    deadline = datetime.fromisoformat(post["at"]) + timedelta(hours=24)
+    assert datetime.fromisoformat(post["editableUntil"]) == deadline
+
+    class Clock(datetime):
+        current = deadline
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current.astimezone(tz)
+
+    monkeypatch.setattr(discussion, "datetime", Clock)
+    assert owner.patch(link, json={"text": "Поздно"}).status_code == 403
+    assert owner.delete(link).status_code == 403
+    Clock.current = deadline - timedelta(seconds=1)
+    removed = owner.delete(link).json()
+    assert removed["posts"][0]["removed"] and removed["total"] == initial["total"] - 1
+    assert owner.delete(link).status_code == 200
+    assert owner.get(post["photo"]).status_code == 404
+    assert not (discussion.root() / f"post-{post['id']}.webp").exists()
+    assert owner.get(BASE + "/thread", params=poll).json()["updates"][0]["removed"]
+    messages = owner.get(BASE + "/thread", params={"around": reply["id"]}).json()["posts"]
+    assert next(item for item in messages if item["id"] == post["id"]).keys() == {
+        "id", "removed", "archived", "replyTo", "isOwn", "changedAt",
+    }
+    assert next(item for item in messages if item["id"] == reply["id"])["replyTo"] == post["id"]
+
+
+def test_owner_can_hide_an_archived_message_but_cannot_edit_it(pilot):
+    client, factory, _ = pilot
+    owner = client("owner")
+    assert owner.patch(BASE + "/posts/1", json={"text": "Правка"}).status_code == 403
+    assert client("member").delete(BASE + "/posts/1").status_code == 403
+    assert owner.delete(BASE + "/posts/1").status_code == 200
+    assert owner.get(BASE + "/status").json() == {"mode": "owner", "unread": 0, "total": 0}
+    with factory.begin() as db:
+        author = db.scalar(select(User).where(User.display_name == "member"))
+        post = MasterclassDiscussionPost(day_number=4, client_nonce="participant-post", body="Сообщение участника",
+                                        author_id=author.id, photo=True)
+        db.add(post)
+        db.flush()
+        post_id = post.id
+    (discussion.root() / f"post-{post_id}.webp").write_bytes(b"private attachment")
+    link = BASE + f"/posts/{post_id}"
+    assert owner.patch(link, json={"text": "Чужая правка"}).status_code == 403
+    hidden = owner.delete(link).json()["posts"][0]
+    assert hidden["removed"] and "text" not in hidden and "photo" not in hidden
+    assert owner.get(link + "/photo").status_code == 404
+    with factory() as db:
+        assert db.get(MasterclassDiscussionPost, post_id).body == "Сообщение участника"
+    assert (discussion.root() / f"post-{post_id}.webp").exists()
+
+
+def test_discussion_intro_comes_from_each_day_and_can_be_cleared(pilot):
+    client, factory, _ = pilot
+    owner = client("owner")
+    assert "Расскажите о себе" in owner.get(discussion.day_path(1) + "/thread").json()["introduction"]
+    assert "DQS" in owner.get(BASE + "/thread").json()["introduction"]
+    with factory() as db:
+        version = discussion.active_course_version(db)
+        manifest = {
+            **version.payload,
+            "days": [
+                {**day, "discussionIntro": "" if day["number"] == 4 else "Сохранённый текст"}
+                if day["number"] in {1, 4} else day for day in version.payload["days"]
+            ],
+        }
+        publish_course_structure(db, manifest=manifest, expected_version=version.version_no, admin="test")
+        assert all("discussionIntro" not in day for day in course_context(db).manifest["days"])
+    assert owner.get(discussion.day_path(1) + "/thread").json()["introduction"] == "Сохранённый текст"
+    assert owner.get(BASE + "/thread").json()["introduction"] == ""
 
 
 def test_profile_and_private_photo_are_bound_to_native_account(pilot):

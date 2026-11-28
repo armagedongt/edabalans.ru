@@ -21,6 +21,7 @@ COPY docs /app/docs
 COPY PROJECT_CONTEXT.md ARCHITECTURE.md /app/
 COPY content/masterclass/imported-draft/extracted-2026-08-23.json /app/content/masterclass/imported-draft/extracted-2026-08-23.json
 COPY content/masterclass/course/course.json /app/content/masterclass/course/course.json
+COPY content/masterclass/course/discussion-intros.json /app/content/masterclass/course/discussion-intros.json
 COPY content/masterclass/source-current /app/content/masterclass/source-current
 COPY content/masterclass/editorial /app/content/masterclass/editorial
 COPY content/masterclass/components /app/content/masterclass/components

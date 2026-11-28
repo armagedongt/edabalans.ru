@@ -88,6 +88,7 @@
   }
 
   function quoteText(item) {
+    if (item.removed) return 'Сообщение удалено';
     return item.text || (item.photo ? 'Фото' : 'Голосовое');
   }
 
@@ -109,11 +110,16 @@
     return node;
   }
 
-  function message(item, byId, answers, jump, reply, editProfile) {
+  function message(item, byId, answers, jump, reply, editProfile, manage) {
     const own = isOwnMessage(item);
     const card = element('article', 'day-discussion-message' + (own ? ' own' : '') + (item.isAuthor ? ' by-author' : ''));
     card.id = 'day-discussion-message-' + item.id;
     card.tabIndex = -1;
+    if (item.removed) {
+      card.classList.add('day-discussion-removed');
+      card.append(element('p', '', 'Сообщение удалено'));
+      return card;
+    }
     if (item.name) {
       const displayName = messageName(item);
       const author = element('div', 'day-discussion-name');
@@ -164,7 +170,7 @@
     if (item.photo) card.append(picture(item.photo));
     if (item.voice) card.append(player(item.voice, item.name));
     const markedReply = byId.get(answers[item.id]);
-    if (markedReply) {
+    if (markedReply && !markedReply.removed) {
       const answer = element('details', 'day-discussion-answer');
       answer.append(element('summary', '', markedReply.voice ? 'Ответ Сергея · голосовое' : 'Ответ Сергея'));
       if (markedReply.text) answer.append(element('p', '', markedReply.text));
@@ -176,8 +182,10 @@
     }
     {
       const footer = element('div', 'day-discussion-meta');
+      if (item.changedAt) footer.append(element('span', '', 'изменено'));
       footer.append(button('Ответить', () => reply(item), 'day-discussion-text-action'));
       if (item.at) footer.append(element('time', '', timeLabel(item.at)));
+      footer.append(manage(item));
       card.append(footer);
     }
     return card;
@@ -257,6 +265,9 @@
     themeObserver.observe(document.documentElement, {attributes:true, attributeFilter:['data-account-theme']});
     releaseComposer = () => themeObserver.disconnect();
     panel.addEventListener('click', event => {
+      for (const menu of panel.querySelectorAll('.day-discussion-message-menu[open]')) {
+        if (!menu.contains(event.target)) menu.open = false;
+      }
       const clickedMessage = event.target.closest('.day-discussion-profile-name, .day-discussion-profile')?.closest('article');
       for (const shown of panel.querySelectorAll('.day-discussion-profile:not([hidden])')) {
         if (shown.closest('article') === clickedMessage) continue;
@@ -285,21 +296,22 @@
       const answers = {};
       const renderedMessages = new Map();
       let unreadStart = initial.firstUnread;
+      let openingAtMessage = Boolean(wanted || unreadStart);
       let more = initial.more;
       let cursor = initial.posts.at(-1)?.id || 0;
       let liveCursor = Math.max(cursor, initial.latestId ?? 0);
+      let changesSince = initial.checkedAt;
       let refreshing = false;
       let pendingNonce = null;
       let replyTarget = null;
       let authorAnswer = false;
       const readIds = new Set();
       const timeline = element('div', 'day-discussion-timeline');
-      const introduction = dayNumber === 1 ? element('section', 'day-discussion-intro') : null;
-      introduction?.append(
-        element('h2', '', 'Давайте знакомиться'),
-        element('p', '', 'Расскажите о себе. Что привело вас сюда? С чем вам было труднее всего, что помогает двигаться дальше и чего вы хотите добиться за мастер-класс?'),
-        element('p', '', 'Если у вас уже что-то получилось, поделитесь этим. Ваш опыт может помочь кому-то сделать первый шаг. А если вам откликнулась чужая история, ответьте на сообщение.')
-      );
+      const introduction = initial.introduction ? element('section', 'day-discussion-intro') : null;
+      if (introduction) {
+        introduction.append(element('h2', '', dayNumber === 1 ? 'Давайте знакомиться' : 'Обсудим день'));
+        for (const paragraph of initial.introduction.split(/\n\s*\n/)) introduction.append(element('p', '', paragraph));
+      }
       const settings = element('section', 'day-discussion-settings');
       settings.hidden = true;
       const contact = element('div', 'day-discussion-contact');
@@ -326,6 +338,31 @@
       const context = element('div', 'day-discussion-note');
       const status = element('div', 'day-discussion-note');
       status.setAttribute('role','status');
+      const draftKey = 'masterclass-discussion-draft-v1:' + initial.viewerId + ':' + dayNumber;
+      function loadDraft() {
+        try { return JSON.parse(localStorage.getItem(draftKey)) || {}; }
+        catch { return {}; }
+      }
+      function saveDraft() {
+        try {
+          if (textarea.value || replyTarget || restoringReply || pendingNonce) {
+            localStorage.setItem(draftKey, JSON.stringify({
+              text:textarea.value, replyId:replyTarget?.id ?? (restoringReply ? savedDraft.replyId : null),
+              featured:restoringReply ? savedDraft.featured : authorAnswer, nonce:pendingNonce,
+            }));
+          } else localStorage.removeItem(draftKey);
+        } catch { /* The composer remains usable when browser storage is unavailable. */ }
+      }
+      let sendInProgress = false;
+      const savedDraft = loadDraft();
+      let restoringReply = Number.isSafeInteger(savedDraft.replyId) && savedDraft.replyId > 0;
+      if (typeof savedDraft.text === 'string') textarea.value = savedDraft.text.slice(0, textarea.maxLength);
+      if (typeof savedDraft.nonce === 'string') pendingNonce = savedDraft.nonce;
+      function changeDraft() {
+        if (!sendInProgress) pendingNonce = null;
+        saveDraft();
+      }
+      textarea.addEventListener('input', changeDraft);
       const photoDraft = element('div', 'day-discussion-draft');
       const voiceDraft = element('div', 'day-discussion-draft');
       const voiceFile = element('input');
@@ -512,7 +549,7 @@
         }
       }
       function recordVisibleMessages(entries) {
-        if (document.hidden || panel.querySelector('.day-discussion-guide[open]')) return;
+        if (openingAtMessage || document.hidden || panel.querySelector('.day-discussion-guide[open]')) return;
         for (const entry of entries) {
           const id = Number(entry.target.closest('.day-discussion-message').id.replace('day-discussion-message-', ''));
           if (!entry.isIntersecting || readIds.has(id)) continue;
@@ -535,7 +572,7 @@
       let readObserver = createReadObserver();
       function observeTimeline() {
         readObserver.disconnect();
-        if (document.hidden || timeline.hidden || panel.querySelector('.day-discussion-guide[open]')) return;
+        if (openingAtMessage || document.hidden || timeline.hidden || panel.querySelector('.day-discussion-guide[open]')) return;
         for (const messageName of timeline.querySelectorAll('.day-discussion-name')) readObserver.observe(messageName);
       }
       function updateReadObserver() {
@@ -576,25 +613,33 @@
         clearVoice();
       };
 
-      async function jump(id) {
+      async function jump(id, {highlight = true} = {}) {
         let target = panel.querySelector('#day-discussion-message-' + id);
         if (!target) {
           try {
-            merge(await fetchTimeline('/thread?around=' + encodeURIComponent(id)));
+            const result = await fetchTimeline('/thread?around=' + encodeURIComponent(id));
+            if (!panel.isConnected) return;
+            merge(result);
             renderTimeline();
           } catch (error) { status.textContent = error.message; }
           target = panel.querySelector('#day-discussion-message-' + id);
         }
         if (!target) return;
+        if (!highlight) {
+          target.scrollIntoView({block:'start',behavior:'instant'});
+          return;
+        }
         timeline.querySelector('.quoted-message')?.classList.remove('quoted-message');
         target.classList.add('quoted-message');
         target.scrollIntoView({block:'center',behavior:'instant'});
         target.focus({preventScroll:true});
       }
 
-      function selectReply(item) {
+      function selectReply(item, {restore = false, featured = false} = {}) {
+        if (item.removed || sendInProgress) return;
+        if (restoringReply) finishRestoringReply();
         replyTarget = item;
-        authorAnswer = false;
+        authorAnswer = canAuthor && !isOwnMessage(item) && featured;
         context.replaceChildren(
           quote(item, jump),
           button('Отменить ответ', () => {
@@ -602,26 +647,173 @@
             authorAnswer = false;
             context.replaceChildren();
             textarea.focus();
+            changeDraft();
           }, 'day-discussion-text-action')
         );
         if (canAuthor && !isOwnMessage(item)) {
           const label = element('label', 'day-discussion-mark', 'Пометить как ответ Сергея');
           const check = element('input');
           check.type = 'checkbox';
-          check.onchange = () => { authorAnswer = check.checked; };
+          check.checked = authorAnswer;
+          check.onchange = () => { authorAnswer = check.checked; changeDraft(); };
           label.prepend(check);
           context.append(label);
         }
-        textarea.focus();
+        if (restore) saveDraft();
+        else {
+          textarea.focus();
+          changeDraft();
+        }
+      }
+
+      function finishRestoringReply() {
+        restoringReply = false;
+        submit.disabled = false;
+        context.replaceChildren();
+      }
+
+      async function restoreReply() {
+        if (!restoringReply) return;
+        let item = posts.get(savedDraft.replyId) || related.get(savedDraft.replyId);
+        if (!item) {
+          submit.disabled = true;
+          context.textContent = 'Восстанавливаем цитату…';
+          try {
+            const result = await api('/thread?around=' + savedDraft.replyId);
+            item = result.posts.find(post => post.id === savedDraft.replyId);
+          } catch {
+            if (!panel.isConnected || !restoringReply) return;
+            context.replaceChildren(element('span', '', 'Не удалось восстановить цитату. '),
+              button('Повторить', restoreReply, 'day-discussion-text-action'),
+              button('Убрать цитату', () => {
+                finishRestoringReply();
+                changeDraft();
+              }, 'day-discussion-text-action'));
+            return;
+          }
+        }
+        if (!panel.isConnected || !restoringReply) return;
+        finishRestoringReply();
+        if (item && !item.removed) selectReply(item, {restore:true, featured:savedDraft.featured === true});
+        else changeDraft();
+      }
+
+      function rememberItem(store, item) {
+        const previous = store.get(item.id);
+        if (previous?.removed && !item.removed) return false;
+        if (previous?.changedAt && (!item.changedAt || previous.changedAt > item.changedAt)) return false;
+        store.set(item.id, item);
+        if (item.removed && answers[item.replyTo] === item.id) delete answers[item.replyTo];
+        return !previous || previous.changedAt !== item.changedAt;
       }
 
       function merge(data) {
-        for (const item of data.posts) posts.set(item.id, item);
-        for (const item of data.related) if (!posts.has(item.id)) related.set(item.id, item);
         Object.assign(answers, data.answers);
+        let changed = false;
+        for (const item of data.posts) {
+          const known = related.get(item.id);
+          const promoted = known?.changedAt && (!item.changedAt || known.changedAt > item.changedAt) ? known : item;
+          changed = rememberItem(posts, promoted) || changed;
+        }
+        for (const item of data.related) {
+          if (!posts.has(item.id)) changed = rememberItem(related, item) || changed;
+        }
+        for (const item of data.updates || []) {
+          if (posts.has(item.id)) changed = rememberItem(posts, item) || changed;
+          else changed = rememberItem(related, item) || changed;
+        }
+        if (replyTarget && (posts.get(replyTarget.id) || related.get(replyTarget.id))?.removed) {
+          replyTarget = null;
+          authorAnswer = false;
+          context.replaceChildren();
+          saveDraft();
+        }
         if (!unreadStart) unreadStart = data.firstUnread;
         updateCard(data.total,
           data.readRevision == null || data.readRevision === readRevision ? data.unread : null);
+        return changed;
+      }
+
+      function manageMessage(item) {
+        const menu = element('details', 'day-discussion-message-menu');
+        const trigger = element('summary', '', '⋯');
+        trigger.setAttribute('aria-label', 'Действия с сообщением');
+        const choices = element('div');
+        menu.append(trigger, choices);
+        function action(label, run) {
+          return button(label, () => { menu.open = false; run(); }, 'day-discussion-text-action');
+        }
+        const edit = action('Изменить', () => editMessage(item));
+        const remove = action(isOwnMessage(item) ? 'Удалить' : 'Скрыть', () => removeMessage(item));
+        choices.append(action('Скопировать ссылку', async () => {
+          const url = new URL('/lk', location.origin);
+          url.search = new URLSearchParams({
+            account_app:'masterclass-course', course_day:dayNumber, discussion_open:'1', discussion_post:item.id,
+          });
+          try {
+            await navigator.clipboard.writeText(url.href);
+            status.textContent = 'Ссылка скопирована.';
+          } catch { status.textContent = 'Не удалось скопировать ссылку.'; }
+        }), edit, remove);
+        function updateAvailability() {
+          const mayEdit = Boolean(item.editableUntil) && Date.now() < Date.parse(item.editableUntil);
+          edit.hidden = !mayEdit;
+          remove.hidden = !mayEdit && !(canAuthor && !isOwnMessage(item));
+        }
+        menu.addEventListener('toggle', () => {
+          if (!menu.open) return;
+          updateAvailability();
+          const triggerBounds = trigger.getBoundingClientRect();
+          const visibleTop = head.getBoundingClientRect().bottom;
+          const visibleBottom = Math.min(form.getBoundingClientRect().top, innerHeight);
+          const spaceBelow = visibleBottom - triggerBounds.bottom;
+          menu.classList.toggle('opens-up',
+            choices.offsetHeight > spaceBelow && triggerBounds.top - visibleTop > spaceBelow);
+        });
+        updateAvailability();
+        return menu;
+      }
+
+      function editMessage(item) {
+        const dialog = element('dialog', 'day-discussion-profile-dialog day-discussion-edit');
+        dialog.setAttribute('aria-label', 'Изменить сообщение');
+        const input = element('textarea');
+        input.value = item.text;
+        input.maxLength = 2000;
+        input.rows = 4;
+        input.setAttribute('aria-label', 'Текст сообщения');
+        const feedback = element('p', 'day-discussion-note');
+        feedback.setAttribute('role', 'status');
+        const cancel = button('Отмена', () => dialog.close());
+        const save = button('Сохранить', async () => {
+          save.disabled = cancel.disabled = true;
+          try {
+            const result = await fetchTimeline('/posts/' + item.id, {
+              method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text:input.value}),
+            });
+            if (!panel.isConnected) return;
+            merge(result);
+            renderTimeline();
+            dialog.close();
+          } catch (error) { feedback.textContent = error.message; }
+          finally { save.disabled = cancel.disabled = false; }
+        });
+        dialog.append(element('h2', '', 'Изменить сообщение'), input, feedback, save, cancel);
+        dialog.addEventListener('close', () => dialog.remove(), {once:true});
+        panel.append(dialog);
+        dialog.showModal();
+        input.focus();
+      }
+
+      async function removeMessage(item) {
+        const question = isOwnMessage(item) ? 'Удалить сообщение?' : 'Скрыть сообщение из обсуждения?';
+        if (!confirm(question)) return;
+        try {
+          const result = await fetchTimeline('/posts/' + item.id, {method:'DELETE'});
+          if (!panel.isConnected) return;
+          merge(result);
+          renderTimeline();
+        } catch (error) { status.textContent = error.message; }
       }
 
       const nextPage = button('Ещё сообщения', async () => {
@@ -648,7 +840,7 @@
           const content = JSON.stringify([item, byId.get(item.replyTo), byId.get(answers[item.id])]);
           let rendered = renderedMessages.get(item.id);
           if (rendered?.content !== content) {
-            rendered = {content, node:message(item, byId, answers, jump, selectReply, editProfile)};
+            rendered = {content, node:message(item, byId, answers, jump, selectReply, editProfile, manageMessage)};
             renderedMessages.set(item.id, rendered);
           }
           children.push(rendered.node);
@@ -662,8 +854,10 @@
         let lastDate = '';
         for (const item of items.filter(post => !post.archived)) {
           const date = dateLabel(item.at);
-          if (date && date !== lastDate) children.push(element('p', 'day-discussion-date', date));
-          lastDate = date;
+          if (date && date !== lastDate) {
+            children.push(element('p', 'day-discussion-date', date));
+            lastDate = date;
+          }
           appendMessage(item);
         }
         if (more && !children.includes(nextPage)) children.push(nextPage);
@@ -679,6 +873,7 @@
       }
 
       async function send() {
+        if (sendInProgress || restoringReply) return;
         const text = textarea.value.trim();
         const image = photo.files[0];
         const audio = voiceRecording;
@@ -687,6 +882,9 @@
           return;
         }
         pendingNonce ||= crypto.randomUUID();
+        const sentNonce = pendingNonce;
+        saveDraft();
+        sendInProgress = true;
         const formData = new FormData();
         formData.set('nonce', pendingNonce);
         formData.set('text', text);
@@ -701,6 +899,9 @@
         status.textContent = 'Отправляем…';
         try {
           const data = await fetchTimeline('/posts', {method:'POST',body:formData});
+          try {
+            if (loadDraft().nonce === sentNonce) localStorage.removeItem(draftKey);
+          } catch { /* The message reached the server even when storage is unavailable. */ }
           if (!panel.isConnected) return;
           merge(data);
           const posted = data.posts.at(-1);
@@ -717,6 +918,7 @@
         } catch (error) {
           status.textContent = error.message;
         } finally {
+          sendInProgress = false;
           submit.disabled = false;
           textarea.readOnly = false;
           attach.disabled = false;
@@ -986,11 +1188,13 @@
         try {
           let result;
           do {
-            result = await fetchTimeline('/thread?after=' + liveCursor);
+            const query = new URLSearchParams({after:liveCursor});
+            if (changesSince) query.set('changed_since', changesSince);
+            result = await fetchTimeline('/thread?' + query);
             if (!panel.isConnected) return;
-            changed ||= result.posts.some(item => !posts.has(item.id));
-            merge(result);
+            changed = merge(result) || changed;
             liveCursor = result.posts.at(-1)?.id || liveCursor;
+            changesSince = result.checkedAt;
           } while (result.more && !document.hidden);
         } catch { /* Keep the last loaded page and retry on the next interval. */ }
         finally {
@@ -1010,6 +1214,7 @@
       panel.append(form, contact, settings);
       positionComposer();
       renderTimeline();
+      restoreReply();
       try {
         if (!localStorage.getItem('masterclass-discussion-guide-v1')) {
           openGuide();
@@ -1020,8 +1225,13 @@
         if (matchMedia('(max-width: 900px)').matches) {
           document.querySelector('#sidebar.open #close')?.click();
         }
-        if (wanted) jump(wanted).then(() => {
-          if (panel.isConnected) writeDiscussionRoute(true);
+      }
+      if (openingAtMessage) {
+        jump(wanted || unreadStart, {highlight:Boolean(wanted)}).then(() => {
+          if (!panel.isConnected) return;
+          if (wanted) writeDiscussionRoute(true);
+          openingAtMessage = false;
+          observeTimeline();
         });
       }
       return;

@@ -1,10 +1,11 @@
 """Day discussions with separate read state and a shared account profile."""
 from __future__ import annotations
 
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from hashlib import sha256
 from io import BytesIO
+import logging
 from pathlib import Path
 import subprocess
 from uuid import UUID, uuid4
@@ -22,7 +23,7 @@ from sqlalchemy.orm import Session
 from app.account_auth_routes import ACCOUNT_MANAGER_EMAIL, ACCOUNT_VIEW_HEADER, native_session_actor, primary_email
 from app.config import get_settings
 from app.course_material_routes import component_asset
-from app.course_structure_service import active_course_version
+from app.course_structure_service import active_course_version, discussion_intro
 from app.database import get_db
 from app.masterclass_discussion_push import PUSH_TITLES, endpoint_hash, enqueue_post, enqueue_test, permitted_endpoint, public_key, valid_keys
 from app.models import MasterclassDiscussionPost as Post
@@ -33,6 +34,9 @@ from app.models import AccountCredential, AccountSession, MessengerAccount, User
 
 router = APIRouter(prefix="/api/masterclass/discussion", tags=["masterclass-discussion"])
 PAGE_SIZE = 30
+EDIT_WINDOW = timedelta(hours=24)
+DISCUSSION_LOCK_NAMESPACE = 694128103
+logger = logging.getLogger(__name__)
 PHOTO_LIMIT = 8_000_000
 VOICE_LIMIT = 16_000_000
 VOICE_SECONDS = 900
@@ -73,9 +77,11 @@ def day_path(day_number: int) -> str:
     return f"{router.prefix}/day-{day_number:02d}"
 
 
-def require_day(db: Session, day_number: int) -> None:
-    if not any(int(day["number"]) == day_number for day in active_course_version(db).payload["days"]):
-        raise HTTPException(404, "День курса недоступен.")
+def require_day(db: Session, day_number: int) -> dict:
+    for day in active_course_version(db).payload["days"]:
+        if int(day["number"]) == day_number:
+            return day
+    raise HTTPException(404, "День курса недоступен.")
 
 
 def discussion_author(db: Session) -> UUID | None:
@@ -105,9 +111,18 @@ def select_day(day_number: int):
     return select(Post).where(Post.day_number == day_number)
 
 
+def lock_message_changes(db: Session, day_number: int, *, exclusive: bool = False) -> None:
+    if db.get_bind().dialect.name == "postgresql":
+        lock = func.pg_advisory_xact_lock if exclusive else func.pg_advisory_xact_lock_shared
+        db.execute(select(lock(DISCUSSION_LOCK_NAMESPACE, day_number)))
+
+
 def unread_query(user_id: UUID, day_number: int):
     read = exists(select(Read.post_id).where(Read.user_id == user_id, Read.post_id == Post.id))
-    return select(Post.id).where(Post.day_number == day_number, or_(Post.author_id.is_(None), Post.author_id != user_id), ~read)
+    return select(Post.id).where(
+        Post.day_number == day_number, Post.removed_at.is_(None),
+        or_(Post.author_id.is_(None), Post.author_id != user_id), ~read,
+    )
 
 
 def count_unread(db: Session, user_id: UUID, day_number: int) -> int:
@@ -115,7 +130,9 @@ def count_unread(db: Session, user_id: UUID, day_number: int) -> int:
 
 
 def total_posts(db: Session, day_number: int) -> int:
-    return db.scalar(select(func.count()).select_from(Post).where(Post.day_number == day_number)) or 0
+    return db.scalar(select(func.count()).select_from(Post).where(
+        Post.day_number == day_number, Post.removed_at.is_(None),
+    )) or 0
 
 
 def profile_avatar(profile: Profile | None, day_number: int) -> str | None:
@@ -187,8 +204,17 @@ def participant_identities(db: Session, user_ids: set[UUID]) -> dict[UUID, dict]
     }
 
 
+def as_utc(value: datetime) -> datetime:
+    return value.astimezone(UTC) if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
 def serialize(post: Post, user_id: UUID, author_id: UUID | None, profile: Profile | None,
               identity: dict | None) -> dict:
+    if post.removed_at:
+        return {
+            "id": post.id, "removed": True, "archived": post.archived, "replyTo": post.reply_to_id,
+            "isOwn": post.author_id == user_id, "changedAt": as_utc(post.removed_at).isoformat(),
+        }
     is_author = post.author_id is not None and post.author_id == author_id
     card = public_profile(profile, post.author_id, post.day_number) if post.author_id else None
     if is_author:
@@ -206,7 +232,10 @@ def serialize(post: Post, user_id: UUID, author_id: UUID | None, profile: Profil
         "profile": card,
         "text": post.body,
         "archived": post.archived,
-        "at": post.created_at.astimezone(UTC).isoformat() if not post.archived else None,
+        "at": as_utc(post.created_at).isoformat() if not post.archived else None,
+        "changedAt": as_utc(post.edited_at).isoformat() if post.edited_at else None,
+        "editableUntil": (as_utc(post.created_at) + EDIT_WINDOW).isoformat()
+        if post.author_id == user_id and not post.archived else None,
         "photo": f"{base}/posts/{post.id}/photo" if post.photo else None,
         "voice": f"{base}/posts/{post.id}/voice" if post.voice else None,
         "replyTo": post.reply_to_id,
@@ -217,13 +246,15 @@ def serialize(post: Post, user_id: UUID, author_id: UUID | None, profile: Profil
     return message
 
 
-def payload(db: Session, request: Request, day_number: int, posts: list[Post], user_id: UUID, has_more: bool) -> dict:
-    known = {post.id for post in posts}
-    parent_ids = {post.reply_to_id for post in posts if post.reply_to_id and post.reply_to_id not in known}
+def payload(db: Session, request: Request, day_number: int, posts: list[Post], user_id: UUID,
+            has_more: bool, updates: list[Post] | None = None) -> dict:
+    visible = posts + (updates or [])
+    known = {post.id for post in visible}
+    parent_ids = {post.reply_to_id for post in visible if post.reply_to_id and post.reply_to_id not in known}
     related = list(db.scalars(
         select_day(day_number).where(or_(Post.id.in_(parent_ids), Post.featured.is_(True) & Post.reply_to_id.in_(known)))
     ))
-    authors = {post.author_id for post in [*posts, *related] if post.author_id}
+    authors = {post.author_id for post in [*visible, *related] if post.author_id and not post.removed_at}
     profiles = {profile.user_id: profile for profile in db.scalars(select(Profile).where(Profile.user_id.in_(authors)))}
     author_id = discussion_author(db)
     identities = (
@@ -234,10 +265,14 @@ def payload(db: Session, request: Request, day_number: int, posts: list[Post], u
     def serialize_message(post: Post) -> dict:
         return serialize(post, user_id, author_id, profiles.get(post.author_id), identities.get(post.author_id))
 
-    answers = {post.reply_to_id: post.id for post in sorted([*posts, *related], key=lambda row: row.id) if post.featured}
+    answers = {
+        post.reply_to_id: post.id for post in sorted([*visible, *related], key=lambda row: row.id)
+        if post.featured and not post.removed_at
+    }
     first_unread = db.scalar(unread_query(user_id, day_number).order_by(Post.id).limit(1))
     return {
         "posts": [serialize_message(post) for post in posts],
+        "updates": [serialize_message(post) for post in updates or []],
         "related": [serialize_message(post) for post in related if post.id not in known],
         "answers": answers,
         "more": has_more,
@@ -313,10 +348,13 @@ def status(day_number: int, request: Request, db: Session = Depends(get_db)) -> 
 
 @router.get("/day-{day_number}/thread")
 def thread(day_number: int, request: Request, response: Response, db: Session = Depends(get_db), after: int | None = Query(default=None, ge=0),
-           around: int | None = Query(default=None, ge=1)) -> dict:
+           around: int | None = Query(default=None, ge=1), changed_since: datetime | None = None) -> dict:
     actor = require_owner(request, db)
-    require_day(db, day_number)
+    day = require_day(db, day_number)
     initial = after is None and around is None
+    if initial or changed_since is not None:
+        lock_message_changes(db, day_number)
+    checked_at = datetime.now(UTC)
     # Capture the live cursor before fetching the archive so concurrent inserts are still picked up.
     latest_id = db.scalar(select(func.max(Post.id)).where(Post.day_number == day_number)) if initial else None
     if around is not None:
@@ -328,12 +366,21 @@ def thread(day_number: int, request: Request, response: Response, db: Session = 
     else:
         rows = list(db.scalars(select_day(day_number).where(Post.id > (after or 0)).order_by(Post.id).limit(PAGE_SIZE + 1)))
     response.headers.update(PRIVATE_HEADERS)
-    result = payload(db, request, day_number, rows[:PAGE_SIZE], actor.id, len(rows) > PAGE_SIZE)
+    updates = []
+    if changed_since is not None and after:
+        changed_since = as_utc(changed_since)
+        updates = list(db.scalars(select_day(day_number).where(
+            Post.id <= after, or_(Post.edited_at >= changed_since, Post.removed_at >= changed_since),
+        )))
+    result = payload(db, request, day_number, rows[:PAGE_SIZE], actor.id, len(rows) > PAGE_SIZE, updates)
+    result["checkedAt"] = checked_at.isoformat()
     if initial:
         profile = db.get(Profile, actor.id)
         result["profile"] = own_profile(profile, actor.id, day_number, result["canAuthor"])
         result["player"] = voice_template()
         result["latestId"] = latest_id or 0
+        result["viewerId"] = str(actor.id)
+        result["introduction"] = discussion_intro(day)
     return result
 
 
@@ -355,7 +402,7 @@ def create_post(
     if existing:
         return payload(db, request, day_number, [existing], actor.id, False)
     question = db.scalar(select_day(day_number).where(Post.id == reply_to)) if reply_to is not None else None
-    if reply_to is not None and question is None:
+    if reply_to is not None and (question is None or question.removed_at):
         raise HTTPException(404, "Исходное сообщение недоступно.")
     is_author = actor.id == discussion_author(db)
     if (featured or voice is not None) and not is_author:
@@ -396,6 +443,65 @@ def create_post(
     return payload(db, request, day_number, rows, actor.id, False)
 
 
+class PostEdit(BaseModel):
+    text: str = Field(max_length=2000)
+
+
+def managed_post(db: Session, day_number: int, post_id: int, actor: User, *, removing: bool) -> Post:
+    lock_message_changes(db, day_number, exclusive=True)
+    post = db.scalar(select_day(day_number).where(Post.id == post_id).with_for_update())
+    if post is None:
+        raise HTTPException(404, "Сообщение недоступно.")
+    if removing and post.author_id != actor.id and discussion_author(db) == actor.id:
+        return post
+    if post.author_id != actor.id or post.archived or datetime.now(UTC) >= as_utc(post.created_at) + EDIT_WINDOW:
+        raise HTTPException(403, "Своё сообщение можно изменить или удалить в течение 24 часов.")
+    return post
+
+
+@router.patch("/day-{day_number}/posts/{post_id}")
+def edit_post(day_number: int, post_id: int, body: PostEdit, request: Request, response: Response,
+              db: Session = Depends(get_db)) -> dict:
+    actor = require_owner(request, db)
+    require_day(db, day_number)
+    post = managed_post(db, day_number, post_id, actor, removing=False)
+    if post.removed_at:
+        raise HTTPException(404, "Сообщение удалено.")
+    text = body.text.strip()
+    if not text and not (post.photo or post.voice):
+        raise HTTPException(422, "Добавьте текст сообщения.")
+    if post.body != text:
+        post.body = text
+        post.edited_at = datetime.now(UTC)
+        db.commit()
+    response.headers.update(PRIVATE_HEADERS)
+    return payload(db, request, day_number, [post], actor.id, False)
+
+
+@router.delete("/day-{day_number}/posts/{post_id}")
+def remove_post(day_number: int, post_id: int, request: Request, response: Response,
+                db: Session = Depends(get_db)) -> dict:
+    actor = require_owner(request, db)
+    require_day(db, day_number)
+    post = managed_post(db, day_number, post_id, actor, removing=True)
+    own_post = post.author_id == actor.id
+    if not post.removed_at:
+        post.removed_at = datetime.now(UTC)
+        post.featured = False
+    if own_post:
+        post.body = ""
+        post.photo = post.voice = False
+    db.commit()
+    if own_post:
+        for suffix in ("webp", "mp3"):
+            try:
+                (root() / f"post-{post_id}.{suffix}").unlink(missing_ok=True)
+            except OSError:
+                logger.exception("Could not remove discussion attachment for post %s", post_id)
+    response.headers.update(PRIVATE_HEADERS)
+    return payload(db, request, day_number, [post], actor.id, False)
+
+
 class ReadBatch(BaseModel):
     ids: list[int] = Field(min_length=1, max_length=100)
 
@@ -416,9 +522,9 @@ def media(day_number: int, post_id: int, kind: str, request: Request, db: Sessio
     require_owner(request, db)
     require_day(db, day_number)
     post = db.scalar(select_day(day_number).where(Post.id == post_id))
-    if post and kind == "photo" and post.photo:
+    if post and not post.removed_at and kind == "photo" and post.photo:
         suffix, media_type = "webp", "image/webp"
-    elif post and kind == "voice" and post.voice:
+    elif post and not post.removed_at and kind == "voice" and post.voice:
         suffix, media_type = "mp3", "audio/mpeg"
     else:
         raise HTTPException(404, "Вложение недоступно.")
