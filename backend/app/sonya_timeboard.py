@@ -1,6 +1,7 @@
 """Public restricted calendar with one editable note per date."""
 from datetime import date, timedelta
 import json
+from hashlib import sha256
 from collections import deque
 from threading import Lock
 import time
@@ -24,6 +25,23 @@ def shared(entry):
         ("Через 7 дней · ", "Через 7 дней: ", "Завтра · "))
 
 
+def editable_text(schedule, comment):
+    note = comment.get('note', '') if comment else ''
+    full = bool(comment and comment.get('sonyaFullText'))
+    if full:
+        value = note
+    else:
+        lines = [' · '.join(str(part) for part in (
+            record.get('title'),
+            record.get('time') if record.get('time') and record['time'] not in (record.get('note') or '') else None,
+            record.get('note')) if part) for record in schedule]
+        value = '\n\n'.join(part for part in ('\n'.join(lines), note) if part)
+    version = sha256(json.dumps({'text': value, 'fullText': full,
+        'version': (comment.get('updatedAt') or comment.get('createdAt')) if comment else None},
+        ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    return value, version
+
+
 def public_projection(entries):
     relevant = [e for e in entries if e["cat"] == "sonya" or shared(e)]
     last = max([END] + [date.fromisoformat(e.get("endDate") or e["date"]) for e in relevant])
@@ -45,7 +63,8 @@ def public_projection(entries):
             if shared(e) and e["date"] <= key <= (e.get("endDate") or e["date"]):
                 meetings.append({"time": e.get("time") if e["date"] == key and e.get("sonyaTimeConfirmed") else None,
                                  "comment": e.get("sonyaComment", "")})
-        days.append({"date": key, "phase": phase,
+        text, text_version = editable_text(schedule, notes.get(key))
+        days.append({"date": key, "phase": phase, "text": text, "textVersion": text_version,
             "schedule": [{k: e.get(k) for k in ("title", "time", "duration", "note")} for e in schedule],
             "meetings": meetings,
             "comments": [{"note": notes[key].get("note", ""), "createdAt": notes[key].get("createdAt"), "version": notes[key].get("updatedAt") or notes[key].get("createdAt")}] if key in notes else []})
@@ -85,6 +104,7 @@ class Comment(BaseModel):
     date: date
     note: str = Field(max_length=2000)
     expectedVersion: str | None = Field(default=None, max_length=80)
+    fullText: bool = Field(default=False, strict=True)
 
 
 @router.post("/api/comments")
@@ -108,11 +128,15 @@ async def add_comment(request: Request):
     collision = next((e for e in entries if e['id']==comment.id),None)
     if collision and (collision['cat']!='sonya' or collision.get('sonyaRole')!='comment' or collision['date']!=key):
         raise HTTPException(409, "Повторите сохранение")
-    if key not in {d['date'] for d in public_projection(entries)}:
+    projected = next((day for day in public_projection(entries) if day['date']==key), None)
+    if projected is None:
         raise HTTPException(422, "Дата вне календаря")
     current = current_sonya_comments(entries).get(key)
     version = (current.get('updatedAt') or current.get('createdAt')) if current else None
-    if (current.get('note','') if current else '')==comment.note:
+    current_text = current.get('note','') if current else ''
+    if comment.fullText:
+        current_text, version = projected['text'], projected['textVersion']
+    if current_text==comment.note:
         return JSONResponse({'ok':True,'note':comment.note,'version':version},headers=HEADERS)
     if version!=comment.expectedVersion:
         raise HTTPException(409, "Примечание изменилось. Обновите страницу перед редактированием.")
@@ -128,6 +152,11 @@ async def add_comment(request: Request):
     else:
         op = {'op':'add','id':comment.id,'date':key,'cat':'sonya','title':'Комментарий Сони',
               'sonyaRole':'comment','note':comment.note}
+    if comment.fullText:
+        op['sonyaFullText'] = True
     result = apply(Packet(v=1,baseRevision=revision,ops=[op]))
     after = json.loads(result.body)['changes'][0]['after']
+    if comment.fullText:
+        _, version = editable_text(projected['schedule'], after)
+        return JSONResponse({'ok':True,'note':after['note'],'version':version},headers=HEADERS)
     return JSONResponse({'ok':True,'note':after['note'],'version':after.get('updatedAt') or after.get('createdAt')},headers=HEADERS)

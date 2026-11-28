@@ -1,7 +1,3 @@
-function heartIcon() {
-  return '<svg class="heart" aria-hidden="true" viewBox="0 0 24 24"><path class="heart-shape" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/><path class="heart-crack" d="m13 3-3 6 4 4-4 8"/></svg>';
-}
-
 const days = document.querySelector('#days'), dialog = document.querySelector('#editor'), status = document.querySelector('#status');
 const noteDialog = document.querySelector('#note-editor'), noteForm = document.querySelector('#note-form'), noteText = document.querySelector('#note-text');
 let data = [], past = false, editingDate = null;
@@ -17,9 +13,9 @@ function el(tag,text,cls) {
 }
 function draftFor(key) {
   if (!drafts.has(key)) {
-    const current = data.find(day=>day.date===key)?.comments[0];
-    const text = current?.note || '';
-    drafts.set(key,{text,saved:text,version:current?.version || current?.createdAt || null,id:null,pending:false});
+    const day = data.find(day=>day.date===key);
+    const text = day?.text ?? '';
+    drafts.set(key,{text,saved:text,version:day?.textVersion ?? null,id:null,pending:false});
   }
   return drafts.get(key);
 }
@@ -31,36 +27,37 @@ function commentField(day) {
   const draft = draftFor(day.date);
   if (mobile()) {
     const cell = el('button',draft.saved,'note-cell'); cell.type = 'button';
-    cell.setAttribute('aria-label','Примечание Сони · '+label(day.date));
+    cell.setAttribute('aria-label','Расписание и примечание · '+label(day.date));
     cell.onclick = () => openNote(day.date);
     return cell;
   }
   const form = el('form',null,'inline-note'), input = el('textarea'), save = el('button','Сохранить');
   input.rows = 1; input.maxLength = 2000; input.value = draft.text;
-  input.setAttribute('aria-label','Примечание Сони · '+label(day.date));
+  input.setAttribute('aria-label','Расписание и примечание · '+label(day.date));
   input.disabled = save.disabled = draft.pending;
   save.type = 'submit'; save.hidden = draft.text===draft.saved;
-  function fit() {input.style.height='36px'; input.style.height=Math.min(160,Math.max(36,input.scrollHeight+2))+'px';}
+  function fit() {input.style.height='auto'; input.style.height=Math.max(36,input.scrollHeight+2)+'px';}
   input.onfocus = fit;
-  input.onblur = () => {input.style.height='36px';};
   input.oninput = () => {changeDraft(draft,input.value); save.hidden=draft.text===draft.saved; fit();};
   form.onsubmit = event => {event.preventDefault(); saveNote(day.date,form);};
-  form.append(input,save); return form;
+  form.append(input,save);
+  requestAnimationFrame(()=>{if(input.isConnected) fit();});
+  return form;
 }
 function createDay(day) {
   const row = el('div',null,'day'); row.dataset.date = day.date;
   const weekend = [0,6].includes(new Date(day.date+'T12:00Z').getUTCDay());
-  const date = el('button',label(day.date),'date'+(weekend?' weekend':''));
-  const heart = el('button',null,'heart-button '+day.phase); heart.innerHTML=heartIcon();
-  heart.setAttribute('aria-label','Расписание '+label(day.date));
-  date.onclick = heart.onclick = () => openDay(day);
+  const date = el('div',null,'date '+day.phase);
+  date.append(el('span',day.date.slice(8)+'.'+day.date.slice(5,7)),
+    el('small',new Intl.DateTimeFormat('ru',{weekday:'short',timeZone:'Europe/Moscow'}).format(new Date(day.date+'T12:00Z')),'weekday'+(weekend?' weekend':'')));
+  date.setAttribute('aria-label',label(day.date)+(day.phase==='period'?' · метка цикла':day.phase==='ovulation'?' · метка овуляции':''));
   const content = el('div',null,'day-content'), events = el('div',null,'events');
   for (const meeting of day.meetings) {
     const button = el('button','Наша встреча'+(meeting.time?' · '+meeting.time:''),'meeting');
-    button.onclick = () => openDay(day,true); events.append(button);
+    button.onclick = () => openMeetings(day); events.append(button);
   }
   if (events.childElementCount) content.append(events);
-  content.append(commentField(day)); row.append(date,heart,content); return row;
+  content.append(commentField(day)); row.append(date,content); return row;
 }
 function render() {
   days.replaceChildren(...data.filter(day=>past || day.date>=today()).map(createDay));
@@ -69,13 +66,9 @@ function refreshRow(key) {
   const day = data.find(item=>item.date===key);
   if (day) days.querySelector('[data-date="'+key+'"]')?.replaceWith(createDay(day));
 }
-function openDay(day,meetingOnly=false) {
+function openMeetings(day) {
   document.querySelector('#date-title').textContent=label(day.date);
-  const schedule=document.querySelector('#schedule'); schedule.hidden=meetingOnly;
-  schedule.replaceChildren(el('h3','Работа и расписание'));
-  if (!day.schedule.length) schedule.append(el('p','График не указан'));
-  for (const record of day.schedule) schedule.append(el('p',[record.title,record.time && !record.note?.includes(record.time)?record.time:null,record.note].filter(Boolean).join(' · ')));
-  const meetings=document.querySelector('#meetings'); meetings.hidden=!meetingOnly; meetings.replaceChildren();
+  const meetings=document.querySelector('#meetings'); meetings.replaceChildren();
   for (const meeting of day.meetings) {
     meetings.append(el('h3','Наша встреча'+(meeting.time?' · '+meeting.time:'')));
     if (meeting.comment) meetings.append(el('p',meeting.comment));
@@ -103,11 +96,11 @@ async function saveNote(key,form) {
   errorOutput.textContent='';
   for (const control of form.querySelectorAll('textarea,button')) control.disabled=true;
   try {
-    const response=await fetch('api/comments',{method:'POST',headers:{'Content-Type':'application/json','X-Sonya-Request':'1'},body:JSON.stringify({id:draft.id,date:key,note,expectedVersion:draft.version})});
+    const response=await fetch('api/comments',{method:'POST',headers:{'Content-Type':'application/json','X-Sonya-Request':'1'},body:JSON.stringify({id:draft.id,date:key,note,expectedVersion:draft.version,fullText:true})});
     const result=await response.json().catch(()=>null);
     if (!response.ok || !result) throw Error(typeof result?.detail==='string'?result.detail:'Не удалось сохранить примечание');
     draft.saved=draft.text=result.note; draft.version=result.version; draft.id=null;
-    data.find(day=>day.date===key).comments=[{note:result.note,version:result.version}];
+    Object.assign(data.find(day=>day.date===key),{text:result.note,textVersion:result.version});
     status.textContent='Сохранено';
     if (noteDialog.open && editingDate===key) {noteDialog.close(); editingDate=null;}
   } catch(error) {errorOutput.textContent=error.message;}

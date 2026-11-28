@@ -194,7 +194,8 @@ def test_owner_note_edit_invalidates_public_version_but_mark_read_does_not(clien
     assert timeboard.state()[1][0]['updatedAt']==version
 
 
-def test_public_saves_reach_real_notification_queue_once_per_edit(client):
+@pytest.mark.parametrize('full_text', [False, True])
+def test_public_saves_reach_real_notification_queue_once_per_edit(client, full_text):
     from datetime import UTC,datetime
     from sqlalchemy import select
     from app.models import MasterclassNotification
@@ -203,9 +204,9 @@ def test_public_saves_reach_real_notification_queue_once_per_edit(client):
     _,factory=make_client()
     with factory() as db:
         add_user(db,'armagedongt@gmail.com','Владелец');db.commit()
-        version=None
+        version=next(d['textVersion'] for d in public_projection([]) if d['date']=='2026-12-04') if full_text else None
         for text in ['Первое','Второе','']:
-            response=client.post('/timeboard/sonya/api/comments',json={'id':'e'*32,'date':'2026-12-04','note':text,'expectedVersion':version},headers=HEADERS)
+            response=client.post('/timeboard/sonya/api/comments',json={'id':'e'*32,'date':'2026-12-04','note':text,'expectedVersion':version,'fullText':full_text},headers=HEADERS)
             assert response.status_code==200
             version=response.json()['version']
             assert enqueue_sonya_comments(db,datetime.now(UTC))==1
@@ -217,3 +218,70 @@ def test_public_saves_reach_real_notification_queue_once_per_edit(client):
         assert any('Второе' in r.payload['message_text'] for r in rows)
         assert any('Примечание очищено' in r.payload['message_text'] for r in rows)
         assert len(timeboard.state()[1])==1
+
+
+def test_full_day_text_preserves_legacy_notes_and_saves_only_selected_date(client):
+    timeboard.apply(timeboard.Packet(v=1,baseRevision=0,ops=[
+        {'op':'add',**entry('a',sonyaRole='weekly',date='2026-11-27',title='Студия',time='15:00',note='До 18:00')},
+        {'op':'add',**entry('b',sonyaRole='comment',note='Буду позже')},
+        {'op':'add',**entry('c',cat='finance',title='PRIVATE',note='SECRET')}]))
+    def day(key='2026-12-04'):
+        return next(d for d in client.get('/timeboard/sonya/api/state').json()['days'] if d['date']==key)
+    initial=day()
+    assert initial['text']=='Студия · 15:00 · До 18:00\n\nБуду позже'
+    before=timeboard.state()
+    payload={'id':'d'*32,'date':'2026-12-04','note':initial['text'],'expectedVersion':initial['textVersion'],'fullText':True}
+    assert client.post('/timeboard/sonya/api/comments',json=payload,headers=HEADERS).status_code==200
+    assert timeboard.state()==before and not sonya_timeboard._write_times
+    payload['note']='Работа 16:00–19:00'
+    response=client.post('/timeboard/sonya/api/comments',json=payload,headers=HEADERS)
+    assert response.status_code==200 and response.json()['version']==day()['textVersion']
+    saved=timeboard.state()
+    assert saved[1][0]==before[1][0] and saved[1][2]==before[1][2]
+    assert saved[1][1]['sonyaFullText'] and saved[1][1]['id']==before[1][1]['id']
+    assert day()['text']==payload['note'] and day('2026-12-11')['text']=='Студия · 15:00 · До 18:00'
+    assert client.post('/timeboard/sonya/api/comments',json=payload,headers=HEADERS).status_code==200
+    assert timeboard.state()==saved
+    cleared=client.post('/timeboard/sonya/api/comments',json={**payload,'note':'','expectedVersion':response.json()['version']},headers=HEADERS)
+    assert cleared.status_code==200 and day()['text']==''
+    # An older open browser can still update the same note without changing its mode.
+    current=timeboard.state()[1][1]
+    legacy={k:v for k,v in payload.items() if k!='fullText'}
+    legacy.update(note='Из старого браузера',expectedVersion=current['updatedAt'])
+    assert client.post('/timeboard/sonya/api/comments',json=legacy,headers=HEADERS).status_code==200
+    assert day()['text']=='Из старого браузера' and timeboard.state()[1][1]['sonyaFullText']
+
+
+def test_full_day_text_rejects_stale_schedule_and_owner_edits(client):
+    timeboard.apply(timeboard.Packet(v=1,baseRevision=0,ops=[{'op':'add',**entry('a',sonyaRole='override',title='Работа')}]))
+    def day():
+        return next(d for d in public_projection(timeboard.state()[1]) if d['date']=='2026-12-04')
+    payload={'id':'b'*32,'date':'2026-12-04','note':'Новая работа','expectedVersion':day()['textVersion'],'fullText':True}
+    timeboard.apply(timeboard.Packet(v=1,baseRevision=1,ops=[{'op':'update','id':'a'.zfill(32),'title':'Другое время'}]))
+    before=timeboard.state()
+    assert client.post('/timeboard/sonya/api/comments',json=payload,headers=HEADERS).status_code==409
+    assert timeboard.state()==before
+    payload['expectedVersion']=day()['textVersion']
+    assert client.post('/timeboard/sonya/api/comments',json=payload,headers=HEADERS).status_code==200
+    version=day()['textVersion']
+    rev,rows=timeboard.state()
+    timeboard.apply(timeboard.Packet(v=1,baseRevision=rev,ops=[{'op':'update','id':'b'*32,'done':True}]))
+    assert day()['textVersion']==version
+    timeboard.apply(timeboard.Packet(v=1,baseRevision=rev+1,ops=[{'op':'update','id':'b'*32,'note':'Правка владельца'}]))
+    assert day()['textVersion']!=version
+    assert client.post('/timeboard/sonya/api/comments',json={**payload,'note':'Перезаписать','expectedVersion':version},headers=HEADERS).status_code==409
+    assert not timeboard.state()[1][1]['done']
+
+
+def test_converting_read_legacy_note_to_full_text_advances_version(client):
+    timeboard.apply(timeboard.Packet(v=1,baseRevision=0,ops=[
+        {'op':'add',**entry('a',sonyaRole='weekly',title='Работа')},
+        {'op':'add',**entry('b',sonyaRole='comment',note='Позже',done=True,createdAt='2026-11-25T10:00:00Z')}]))
+    day=next(d for d in public_projection(timeboard.state()[1]) if d['date']=='2026-12-04')
+    response=client.post('/timeboard/sonya/api/comments',json={'id':'c'*32,'date':day['date'],'note':'Позже','fullText':True,'expectedVersion':day['textVersion']},headers=HEADERS)
+    assert response.status_code==200
+    current=timeboard.state()[1][1]
+    assert current['note']=='Позже' and current['sonyaFullText'] and not current['done']
+    assert current['updatedAt']!='2026-11-25T10:00:00Z'
+    projected=next(d for d in public_projection(timeboard.state()[1]) if d['date']==day['date'])
+    assert projected['text']=='Позже' and projected['textVersion']!=day['textVersion']

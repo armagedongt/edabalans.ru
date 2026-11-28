@@ -71,6 +71,7 @@ class EntryFields(BaseModel):
     endDate: CalendarDate | None = None
     createdAt: datetime | None = None
     updatedAt: datetime | None = None
+    sonyaFullText: bool = Field(default=False, strict=True)
 
     @field_validator("url")
     @classmethod
@@ -211,7 +212,8 @@ def prepare(packet: Packet, revision: int, entries: list[dict]) -> tuple[list[di
                 if not before and entry.createdAt is None:
                     entry=entry.model_copy(update={'createdAt':datetime.now(UTC)})
                 elif before and (before.get('cat')!='sonya' or before.get('sonyaRole')!='comment'
-                      or before.get('note','')!=entry.note or before['date']!=entry.date.isoformat()):
+                      or before.get('note','')!=entry.note or before['date']!=entry.date.isoformat()
+                      or before.get('sonyaFullText',False)!=entry.sonyaFullText):
                     entry=entry.model_copy(update={'updatedAt':datetime.now(UTC),'done':False})
             if entry.endDate and (entry.endDate < entry.date or (entry.endDate-entry.date).days > 366):
                 raise HTTPException(422, "Дата окончания должна быть в пределах года после начала.")

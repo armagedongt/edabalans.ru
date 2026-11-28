@@ -273,11 +273,15 @@ function openSonya(key) {
   const regular = state.entries.filter(entry=>entry.cat==='sonya' && entry.sonyaRole==='weekly' && entry.date<=key && weekday(entry.date)===weekday(key));
   const schedule = (dated.some(entry=>entry.sonyaRole==='override') ? [] : regular).concat(dated);
   const comments = currentSonyaComments(key);
+  const fullText = comments.find(entry=>entry.sonyaFullText);
   const line = entry=>[entry.title,entry.time && !entry.note?.includes(entry.time)?entry.time:null,entry.note].filter(Boolean).map(safe).join(' · ');
-  const work = schedule.map(entry=>'<p>'+line(entry)+'</p>').join('') || '<p class="details-empty">График не указан</p>';
+  const work = fullText ? '<p>'+safe(fullText.note || 'График не указан').replace(/\n/g,'<br>')+'</p>'+
+    (!fullText.done && canEdit?button('Прочитано','data-comment-read="'+fullText.id+'"'):'') :
+    schedule.map(entry=>'<p>'+line(entry)+'</p>').join('') || '<p class="details-empty">График не указан</p>';
   const notes = comments.map(entry=>'<p>'+safe(entry.note || 'Примечание очищено').replace(/\n/g,'<br>')+'</p>'+(!entry.done && canEdit?button('Прочитано','data-comment-read="'+entry.id+'"'):'' )).join('') || '<p class="details-empty">Комментариев пока нет</p>';
   const add = canEdit ? button('Добавить запись Сони','data-add data-key="'+key+'" data-cat="sonya"') : '';
-  openDialog('Соня · '+shortDate(key),'<div class="sonya-schedule"><section class="sonya-block"><h3>Работа и расписание</h3>'+work+'</section><section class="sonya-block sonya-notes"><h3>Комментарий Сони</h3>'+notes+'</section>'+add+'</div>','Закрыть');
+  openDialog('Соня · '+shortDate(key),'<div class="sonya-schedule"><section class="sonya-block"><h3>Работа и расписание</h3>'+work+'</section>'+
+    (fullText?'':'<section class="sonya-block sonya-notes"><h3>Комментарий Сони</h3>'+notes+'</section>')+add+'</div>','Закрыть');
   dialog.dataset.sonyaDate = key;
 }
 
