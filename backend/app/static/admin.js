@@ -911,18 +911,46 @@
     const metricLabels = ['Входы','Люди','Уже были в боте','Уже разрешено писать','Клиент: разрешено','Не получено','Нет ответа','Без запроса','Telegram подтвердил','Новые контакты: разрешили','Переход запрошен','Старт бота','Подписка подтверждена','Статья открыта','Прочитано >75%','Главная открыта'];
     const summary = rows => rows.map(r=>`<tr><td>${esc(data.platforms[r.platform]||r.platform||'Не определён')}</td><td>${esc(r.placement||'Все ссылки')}</td>${metricKeys.map(key=>`<td>${r[key]??'—'}</td>`).join('')}</tr>`).join('');
     const orderLabels = {channel_then_bot:'Подписка → старт бота',bot_then_channel:'Старт бота → подписка',channel_only:'Подписка; старт не замечен',bot_only:'Старт; подписка не замечена',not_observed:'Пока не наблюдалось'};
+    const modes = {ask:'Запрашивать',skip:'Не запрашивать',ab:'A/B-тест'};
+    const destinations = (row) => `<div class="channel-destinations">
+      <label>Куда в Telegram<input name="destination" type="url" required value="${esc(row.destination)}"></label>
+      <label>Куда в MAX<input name="max_destination" type="url" required value="${esc(row.max_destination)}"></label>
+    </div>`;
+    const linksTable = (links, label) => `<table class="marketing-table channel-links-table" aria-label="${esc(label)}">
+      <thead><tr><th>Площадка</th><th>Размещение</th><th>Код</th><th>Разрешение</th><th>Действия</th></tr></thead>
+      <tbody>${links.map(row => `<tr>
+        <td>${esc(data.platforms[row.platform])}</td><td><b>${esc(row.is_profile ? row.placement : row.name)}</b></td>
+        <td><code>${esc(row.code)}</code></td>
+        <td><select aria-label="Разрешение: ${esc(row.name)}" data-permission="${esc(row.id)}">
+          ${Object.entries(modes).map(([key,title]) => `<option value="${key}" ${key===row.permission_mode?'selected':''}>${title}</option>`).join('')}
+        </select></td>
+        <td><div class="channel-link-actions">
+          <button type="button" class="admin-action alt" data-copy="${esc(row.url)}">Telegram</button>
+          <button type="button" class="admin-action alt" data-copy="${esc(row.max_url)}">MAX</button>
+          <button type="button" class="admin-action alt" data-edit="${esc(row.id)}" aria-label="Настроить адреса: ${esc(row.name)}" title="Настроить адреса">⚙</button>
+        </div></td>
+      </tr>`).join('') || '<tr><td colspan="5">Ссылок пока нет</td></tr>'}</tbody></table>`;
     root.innerHTML = `
-      <p>Выберите площадку и впишите название поста. Все настройки сохранятся за одним коротким кодом.</p>
       <form id="channel-link-form" class="marketing-filters channel-link-form">
-        <label>Название поста или размещения<input name="name" required maxlength="255" placeholder="Например: Скорость похудения или Профиль YouTube"></label>
-        <label>Площадка<select name="platform">${options('pikabu')}</select></label>
-        <label>Пост канала<input name="destination" type="url" required value="https://t.me/Fitness_Talks/260"></label>
-        <label>Канал или пост MAX<input name="max_destination" type="url" required value="https://max.ru/id230409966750_biz"></label>
-        <label class="channel-permission"><input name="request_write_access" type="checkbox" checked><span>Запрашивать разрешение боту писать</span></label>
-        <div class="marketing-filter-actions"><button class="admin-action" id="channel-save">Создать ссылку</button><button type="reset" class="admin-action alt">Новая ссылка</button></div>
-        <p id="channel-form-status" role="status"></p>
+        <label>Площадка<select name="platform" required><option value="">Выбрать площадку</option>${options('')}</select></label>
+        ${destinations(data.defaults)}
+        <label>Название поста<input name="name" required maxlength="255" placeholder="Например: Пост о ресторанах"></label>
+        <button class="admin-action" type="submit">Создать ссылку</button>
       </form>
-      <div class="marketing-table-wrap"><table class="marketing-table"><thead><tr><th>Площадка / пост</th><th>Ссылка</th><th>Разрешение</th><th></th></tr></thead><tbody>${data.links.map(r=>`<tr><td><b>${esc(r.name)}</b><small>${esc(data.platforms[r.platform])} · ${esc(r.placement)}</small></td><td><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a><small><a href="${esc(r.max_url)}" target="_blank" rel="noopener">${esc(r.max_url)}</a></small></td><td>${r.request_write_access?'Запрашивать':'Без запроса'}</td><td><button class="admin-action alt" data-copy="${esc(r.url)}">Telegram</button> <button class="admin-action alt" data-copy="${esc(r.max_url)}">MAX</button> <button class="admin-action alt" data-edit="${esc(r.id)}">Настроить</button></td></tr>`).join('')}</tbody></table></div>
+      <p id="channel-form-status" role="status"></p>
+      ${linksTable(data.links.filter(row=>!row.is_profile), 'Ссылки на посты')}
+      <details class="channel-profile-links"><summary>Ссылки для шапок профилей</summary>
+        ${linksTable(data.links.filter(row=>row.is_profile), 'Ссылки для шапок профилей')}
+      </details>
+      <dialog id="channel-settings" class="channel-settings" aria-labelledby="channel-settings-title">
+        <form id="channel-settings-form">
+          <h3 id="channel-settings-title">Куда ведёт ссылка</h3>
+          ${destinations(data.defaults)}
+          <p id="channel-settings-status" role="status"></p>
+          <div class="channel-link-actions"><button class="admin-action" type="submit">Сохранить</button>
+            <button type="button" class="admin-action alt" data-close-channel-settings>Закрыть</button></div>
+        </form>
+      </dialog>
       <h2>Статистика</h2>
       <form id="channel-report-form" class="marketing-filters"><label>С<input type="date" name="from" value="${esc(from)}" required></label><label>По<input type="date" name="to" value="${esc(to)}" required></label><label>Площадка<select name="platform"><option value="">Все площадки</option>${options(platform)}</select></label><label>Ссылка<select name="link_id"><option value="">Все ссылки</option>${data.links.map(r=>`<option value="${esc(r.id)}" ${r.id===linkId?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label><button class="admin-action">Показать</button></form>
       <p>${esc(report.note)}</p>${report.truncated?'<p class="admin-error">Отчёт неполный: сузьте период.</p>':''}
@@ -932,22 +960,89 @@
       ${report.visits_truncated?'<p>Показаны первые500входов; сводные таблицы учитывают весь доступный срез.</p>':''}
       <div class="marketing-table-wrap"><table class="marketing-table"><thead><tr><th>Вход</th><th>Площадка / пост</th><th>Пользователь</th><th>Порядок действий</th><th>Сообщение само</th><th>Материал выдан</th><th>Статья</th><th>Главная</th></tr></thead><tbody>${report.visits.map(v=>`<tr><td>${marketingDate(v.at)}</td><td>${esc(data.platforms[v.platform]||v.platform||'Не определён')}<small>${esc(v.placement||v.code)}</small></td><td>${v.user_id?`<a href="/admin/marketing?user=${encodeURIComponent(v.user_id)}">Открыть путь</a>`:esc(v.telegram_user_id)}</td><td>${esc(orderLabels[v.order]||'Неизвестно')}</td><td>${v.automatic_message_sent===false?'Нет':v.automatic_message_sent===true?'Да':'Неизвестно'}</td><td>${v.article_message_at?marketingDate(v.article_message_at):'Не замечено'}</td><td>${v.article_read_percent===null?'Неизвестно':v.article_read_percent+'%'}<small>${v.article_opened_at?marketingDate(v.article_opened_at):''}</small></td><td>${v.homepage_opened_at?marketingDate(v.homepage_opened_at):'Не замечено'}<small>Глубина: ${v.homepage_read_percent == null ? 'неизвестна' : v.homepage_read_percent+'%'}</small><small>${esc(v.homepage_farthest_section?.name||'Блок не определён')}</small><small>${esc((v.homepage_seen_sections||[]).map(s=>s.name).join(', '))}</small></td></tr>`).join('')||'<tr><td colspan="8">Входов пока нет</td></tr>'}</tbody></table></div>
       <p><a href="/admin/marketing">Полная аналитика и пути людей</a> · <a href="/bot#links">Архивный конструктор</a></p>`;
-    root.querySelectorAll('[data-copy]').forEach(button=>button.onclick=async()=>{try{await navigator.clipboard.writeText(button.dataset.copy);button.textContent='Скопировано';}catch(_){root.querySelector('#channel-form-status').textContent='Скопируйте ссылку из строки рядом.';}});
+    const status = root.querySelector('#channel-form-status');
     const form = root.querySelector('#channel-link-form');
+    const dialog = root.querySelector('#channel-settings');
+    const settingsForm = root.querySelector('#channel-settings-form');
+    const settingsStatus = root.querySelector('#channel-settings-status');
+    const profiles = root.querySelector('.channel-profile-links');
     let editing = null;
-    root.querySelectorAll('[data-edit]').forEach(button=>button.onclick=()=>{
-      editing = data.links.find(r=>r.id===button.dataset.edit);
-      for(const key of ['name','platform','destination','max_destination']) form.elements[key].value=editing[key];
-      form.elements.request_write_access.checked=editing.request_write_access;
-      root.querySelector('#channel-save').textContent='Сохранить';
-      form.scrollIntoView({behavior:'smooth',block:'start'});
+    function fields(row) {
+      const {name, platform, placement, destination, max_destination, permission_mode} = row;
+      return {name, platform, placement, destination, max_destination, permission_mode};
+    }
+    function save(row, changes) {
+      const payload = {...fields(row), ...changes, expected_version: row.version};
+      return api('/admin/api/channel-links/' + row.id, {
+        method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+      });
+    }
+    root.querySelectorAll('[data-copy]').forEach(button => button.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy);
+        status.textContent = `Скопирована ссылка для ${button.textContent}.`;
+      } catch (_) {
+        status.textContent = button.dataset.copy;
+      }
     });
-    form.addEventListener('reset',()=>{editing=null;root.querySelector('#channel-save').textContent='Создать ссылку';});
-    form.onsubmit=async event=>{event.preventDefault();const status=root.querySelector('#channel-form-status');const button=root.querySelector('#channel-save');button.disabled=true;status.textContent='Сохраняю…';
-      try {const payload=Object.fromEntries(new FormData(form));payload.placement=editing&&editing.name===payload.name?editing.placement:payload.name;payload.request_write_access=form.elements.request_write_access.checked;if(editing)payload.expected_version=editing.version;
-        const saved=await api('/admin/api/channel-links'+(editing?'/'+editing.id:''),{method:editing?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-        await channelLinks();root.querySelector('#channel-form-status').textContent='Сохранено: '+saved.url;
-      } catch(error){status.textContent=error.message;button.disabled=false;}
+    root.querySelectorAll('[data-permission]').forEach(select => select.onchange = async () => {
+      const row = data.links.find(link => link.id === select.dataset.permission);
+      select.disabled = true;
+      try {
+        Object.assign(row, await save(row, {permission_mode:select.value}));
+        status.textContent = `Режим сохранён для ${row.code}.`;
+      } catch (error) {
+        select.value = row.permission_mode;
+        status.textContent = error.message;
+      } finally {
+        select.disabled = false;
+      }
+    });
+    root.querySelectorAll('[data-edit]').forEach(button => button.onclick = () => {
+      editing = data.links.find(row => row.id === button.dataset.edit);
+      settingsForm.elements.destination.value = editing.destination;
+      settingsForm.elements.max_destination.value = editing.max_destination;
+      settingsStatus.textContent = '';
+      dialog.showModal();
+    });
+    const settingsClose = root.querySelector('[data-close-channel-settings]');
+    const settingsSave = settingsForm.querySelector('[type="submit"]');
+    settingsClose.onclick = () => dialog.close();
+    dialog.addEventListener('cancel', event => {
+      if (settingsSave.disabled) event.preventDefault();
+    });
+    settingsForm.onsubmit = async event => {
+      event.preventDefault();
+      const row = editing;
+      settingsSave.disabled = settingsClose.disabled = true;
+      try {
+        Object.assign(row, await save(row, Object.fromEntries(new FormData(settingsForm))));
+        status.textContent = `Адреса сохранены для ${row.code}.`;
+        dialog.close();
+      } catch (error) {
+        settingsStatus.textContent = error.message;
+      } finally {
+        settingsSave.disabled = settingsClose.disabled = false;
+      }
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const button = form.querySelector('[type="submit"]');
+      button.disabled = true;
+      const payload = Object.fromEntries(new FormData(form));
+      payload.placement = payload.name;
+      try {
+        const saved = await api('/admin/api/channel-links', {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+        });
+        const open = profiles.open;
+        await channelLinks();
+        root.querySelector('.channel-profile-links').open = open;
+        root.querySelector('#channel-form-status').textContent = `Создана ссылка ${saved.code}.`;
+      } catch (error) {
+        status.textContent = error.message;
+        button.disabled = false;
+      }
     };
     root.querySelector('#channel-report-form').onsubmit=event=>{event.preventDefault();location.href='/admin/channel-links?'+new URLSearchParams(new FormData(event.currentTarget));};
   }

@@ -8,6 +8,7 @@ import secrets
 import string
 import uuid
 from datetime import datetime, timezone
+from typing import Literal
 from urllib.parse import parse_qsl, urlsplit
 
 from fastapi import HTTPException
@@ -22,9 +23,12 @@ from app.models import ManagedDocumentVersion, MessengerAccount, TelegramTrackin
 
 DOCUMENT_TYPE = "channel-entry-link"
 MAX_DESTINATION = "https://max.ru/id230409966750_biz"
+MAX_DESTINATION_PATH = re.compile(r"(?:id230409966750_biz(?:/[1-9][0-9]*)?|c/-[0-9]{1,20}/[A-Za-z0-9_-]{1,128})")
+PermissionMode = Literal["ask", "skip", "ab"]
 DEFAULT_DESTINATION = "https://t.me/Fitness_Talks/260"
 SOURCES = {"site": "website", "ig": "instagram", "yt": "youtube", "th": "threads",
            "pk": "pikabu", "dz": "dzen", "vk": "vk", "tt": "tiktok", "ya": "yandex"}
+PROFILE_CODES = frozenset(SOURCES) - {"site", "ya"}
 PLATFORMS = {"website": "Сайт", "instagram": "Instagram", "youtube": "YouTube",
              "threads": "Threads", "pikabu": "Пикабу", "dzen": "Дзен",
              "vk": "ВКонтакте", "tiktok": "TikTok", "yandex": "Яндекс.Директ", "other": "Другое"}
@@ -37,6 +41,7 @@ class LinkIn(BaseModel):
     placement: str = Field(default="Профиль", min_length=1, max_length=255)
     destination: str = Field(default=DEFAULT_DESTINATION, max_length=2048)
     request_write_access: bool = True
+    permission_mode: PermissionMode | None = None
     max_destination: str = Field(default=MAX_DESTINATION, max_length=2048)
 
     @field_validator("name", "placement")
@@ -69,12 +74,11 @@ class LinkIn(BaseModel):
     @classmethod
     def own_max_channel(cls, value):
         parsed = urlsplit(value.strip())
-        parts = parsed.path.strip("/").split("/")
+        path = parsed.path.strip("/")
         if (parsed.scheme != "https" or parsed.netloc != "max.ru" or parsed.query or parsed.fragment
-                or parts[0] != "id230409966750_biz" or len(parts) > 2
-                or (len(parts) == 2 and not re.fullmatch(r"[1-9][0-9]*", parts[1]))):
-            raise ValueError("Нужна ссылка на собственный канал MAX или его пост")
-        return "https://max.ru/" + "/".join(parts)
+                or not MAX_DESTINATION_PATH.fullmatch(path)):
+            raise ValueError("Укажите ссылку на ваш канал в MAX или скопированную ссылку на пост")
+        return "https://max.ru/" + path
 
 
 class LinkUpdateIn(LinkIn):
@@ -85,9 +89,13 @@ def link_payload(db: Session, link: TelegramTrackingLink, username: str) -> dict
     doc = active_document(db, DOCUMENT_TYPE, link.id)
     if not doc:
         raise HTTPException(404, "Настройки ссылки не найдены")
+    settings = LinkIn.model_validate(doc.payload)
+    mode = settings.permission_mode or ("ask" if settings.request_write_access else "skip")
     return {"id": link.id, "code": link.token, "version": doc.version_no,
-            **{"max_destination": MAX_DESTINATION, **doc.payload},
-            "max_url": f"https://max.ru/{get_settings().max_bot_username.lstrip('@')}?startapp={link.token}", "url": f"https://t.me/{username.lstrip('@')}/channel?startapp={link.token}"}
+            **settings.model_dump(), "permission_mode": mode, "request_write_access": mode != "skip",
+            "is_profile": link.token in PROFILE_CODES,
+            "max_url": f"https://max.ru/{get_settings().max_bot_username.lstrip('@')}?startapp={link.token}",
+            "url": f"https://t.me/{username.lstrip('@')}/channel?startapp={link.token}"}
 
 
 def create_link(db: Session, body: LinkIn, admin: str, *, code: str | None = None) -> TelegramTrackingLink:
@@ -133,9 +141,14 @@ def resolve_entry(db: Session, code: str) -> tuple[TelegramTrackingLink | None, 
             journey = None
     query = select(TelegramTrackingLink).where(TelegramTrackingLink.target_kind == "channel_entry",
         TelegramTrackingLink.status == "active", TelegramTrackingLink.is_active.is_(True))
-    row = db.scalar(query.where(TelegramTrackingLink.id == journey.tracking_link_id)) if journey else db.scalar(select(TelegramTrackingLink).where(TelegramTrackingLink.token == code,
-        TelegramTrackingLink.target_kind == "channel_entry", TelegramTrackingLink.status == "active",
-        TelegramTrackingLink.is_active.is_(True)))
+    if journey:
+        row = db.scalar(query.where(TelegramTrackingLink.id == journey.tracking_link_id))
+    else:
+        row = db.scalar(query.where(TelegramTrackingLink.token == code))
+        if row is None:
+            row = db.scalar(query.join(TelegramTrackingLinkAlias).where(
+                TelegramTrackingLinkAlias.token == code, TelegramTrackingLinkAlias.alias_kind == "channel_entry",
+                TelegramTrackingLinkAlias.status == "active"))
     if row is None and code in SOURCES:
         try:
             row = create_link(db, LinkIn(name=PLATFORMS[SOURCES[code]], platform=SOURCES[code]),
@@ -179,8 +192,7 @@ def known_bot_contact(db: Session, telegram_id: str, username: str, messenger: s
 def record_observation(db: Session, *, init_data: str, telegram_id: str, kind: str,
                        granted: bool | None = None, username: str = "Fitness_Talks_bot", messenger: str = "telegram") -> dict:
     code = dict(parse_qsl(init_data)).get("start_param", "")
-    skip_threads_permission = messenger == "telegram" and code == "n"
-    if messenger == "telegram" and code in {"t", "n"}:
+    if code in {"t", "n"}:
         code = "th"
     visit = hashlib.sha256(((messenger + ":") if messenger != "telegram" else "").encode() + init_data.encode()).hexdigest()
     dedup = f"channel-entry:{visit}:{kind}"
@@ -192,14 +204,20 @@ def record_observation(db: Session, *, init_data: str, telegram_id: str, kind: s
         snapshot = opening.metadata_json
         config = {"destination": snapshot["destination"], "request_write_access": snapshot["request_write_access"],
                   "platform": snapshot.get("source"), "placement": snapshot.get("placement"),
-                  **{key: snapshot[key] for key in ("journey_id", "raw_query", "journey_context", "session_tag_ids", "configuration_version") if key in snapshot}}
+                  **{key: snapshot[key] for key in ("journey_id", "raw_query", "journey_context", "session_tag_ids", "configuration_version",
+                                             "permission_mode", "permission_variant") if key in snapshot}}
         row = db.get(TelegramTrackingLink, opening.tracking_link_id) if opening.tracking_link_id else None
     else:
         row, config = resolve_entry(db, code)
+        mode = config.get("permission_mode") or ("ask" if config["request_write_access"] else "skip")
+        variant = mode
         if messenger == "max":
             config["destination"] = config.get("max_destination", MAX_DESTINATION)
-        if messenger == "max" or skip_threads_permission:
-            config["request_write_access"] = False
+            variant = "not_applicable"
+        elif mode == "ab":
+            bucket = hashlib.sha256(f"{row.id}:{telegram_id}".encode()).digest()[0]
+            variant = "ask" if bucket < 128 else "skip"
+        config.update(permission_mode=mode, permission_variant=variant, request_write_access=variant == "ask")
         if config.get("journey_id"):
             db.get(TelegramTrackingSession, config["journey_id"]).consumed_at = datetime.now(timezone.utc)
     account = entry_identity(db, telegram_id, messenger)
@@ -213,7 +231,8 @@ def record_observation(db: Session, *, init_data: str, telegram_id: str, kind: s
                     "request_write_access": config["request_write_access"],
                     "known_contact": known_bot_contact(db, telegram_id, username, messenger),
                     "already_allowed": json.loads(dict(parse_qsl(init_data)).get("user", "{}")).get("allows_write_to_pm")}
-        for key in ("journey_id", "raw_query", "journey_context", "session_tag_ids", "configuration_version"):
+        for key in ("journey_id", "raw_query", "journey_context", "session_tag_ids", "configuration_version",
+                    "permission_mode", "permission_variant"):
             if key in config:
                 metadata[key] = config[key]
         if kind == "channel_permission_result":

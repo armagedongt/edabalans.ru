@@ -1,4 +1,7 @@
 from datetime import datetime, timezone
+import hashlib
+import time
+from zoneinfo import ZoneInfo
 from urllib.parse import urlsplit, parse_qs
 
 import pytest
@@ -102,7 +105,7 @@ def test_existing_reserved_links_keep_edits_and_legacy_catalog_rows(entry):
 
 @pytest.mark.parametrize(
     ('code', 'configured_permission', 'expected_permission'),
-    [('t', True, True), ('t', False, False), ('n', True, False)],
+    [('t', True, True), ('n', True, True), ('th', False, False), ('n', False, False)],
 )
 def test_threads_short_alias_uses_configured_link_and_attribution(
     entry, code, configured_permission, expected_permission,
@@ -200,6 +203,107 @@ def test_report_counts_existing_write_access_without_an_unknown_permission_resul
     assert report['links'][0]['already_allowed'] == 1
     assert report['links'][0]['permission_unknown'] == 0
     assert report['links'][0]['server_allowed'] == 0
+
+
+def report_today(client, **filters):
+    day = datetime.now(ZoneInfo("Europe/Moscow")).date().isoformat()
+    response = client.get("/admin/api/channel-links/report", params={"from": day, "to": day, **filters})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_ab_group_is_sticky_and_mode_changes_keep_one_post_report(entry):
+    client, _, _ = entry
+    row = create(client, permission_mode="ab")
+    verify = "/apps/channel-bridge/verify"
+    now = int(time.time())
+    first = {}
+    groups = {}
+    for uid in range(1000, 10000):
+        bucket = int(hashlib.sha256(f"{row['id']}:{uid}".encode()).hexdigest()[:2], 16)
+        groups.setdefault(bucket, uid)
+        if {127, 128}.issubset(groups):
+            break
+    for uid, expected in ((groups[127], True), (groups[128], False)):
+        data = signed_data(entry_code=row["code"], user_id=uid, timestamp=now-2)
+        first[uid] = client.post(verify, json={"init_data": data}).json()["request_write_access"]
+        assert first[uid] is expected
+    member = groups[127]
+    same_person = signed_data(entry_code=row["code"], user_id=member, timestamp=now-1)
+    assert client.post(verify, json={"init_data": same_person}).json()["request_write_access"] is first[member]
+
+    patch = {key: row[key] for key in ("name", "platform", "placement", "destination", "max_destination")}
+    for version, mode, expected in ((1, "ask", True), (2, "skip", False)):
+        saved = client.put("/admin/api/channel-links/" + row["id"], json={
+            **patch, "expected_version": version, "permission_mode": mode
+        }).json()
+        assert saved["url"] == row["url"]
+        data = signed_data(entry_code=row["code"], user_id=20000+version, timestamp=now)
+        assert client.post(verify, json={"init_data": data}).json()["request_write_access"] is expected
+    assert client.post(verify, json={"init_data": same_person}).json()["request_write_access"] is first[member]
+    report = report_today(client, link_id=row["id"])
+    assert len(report["links"]) == 1 and report["links"][0]["entries"] == 5
+    assert report["links"][0]["unique_people"] == 4
+    assert report_today(client, permission_mode="ab")["links"][0]["entries"] == 3
+    assert report_today(client, permission_variant="ask", configuration_version=2)["links"][0]["entries"] == 1
+    assert report_today(client, permission_mode="skip")["visits"][0]["configuration_version"] == 3
+
+
+def test_owners_stay_available_for_diagnostics_only(entry):
+    client, engine, app = entry
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url="sqlite://", telegram_test_bot_token=TOKEN, channel_links_owner_telegram_ids="1000,1001")
+    row = create(client)
+    for uid in (1000, 1001, 1002):
+        client.post("/apps/channel-bridge/verify", json={"init_data": signed_data(entry_code=row["code"], user_id=uid)})
+    with Session(engine) as db:
+        owner = User(status="active")
+        db.add(owner)
+        db.flush()
+        db.add_all([
+            MessengerAccount(user_id=owner.id, platform="telegram", platform_user_id="1000", source="test"),
+            MessengerAccount(user_id=owner.id, platform="max", platform_user_id="9000", source="test"),
+            TelegramTrackingEvent(tracking_link_id=row["id"], telegram_user_id="9000", event_type="channel_entry_open",
+                metadata_json={"messenger": "max", "visit": "owner-max", "source": "pikabu",
+                               "code": row["code"], "request_write_access": False}),
+        ])
+        db.commit()
+    report = report_today(client, include_owner=True)
+    assert report["links"][0]["entries"] == report["platforms"][0]["entries"] == 1
+    assert {visit["telegram_user_id"] for visit in report["owner_visits"]} == {"1000", "1001", "9000"}
+    assert [visit["telegram_user_id"] for visit in report["visits"]] == ["1002"]
+    assert report_today(client)["owner_visits"] == []
+
+
+def test_archived_duplicate_code_keeps_opening_and_history_on_one_post(entry):
+    client, engine, _ = entry
+    original = create(client)
+    duplicate = create(client, request_write_access=False)
+    verify = "/apps/channel-bridge/verify"
+    old_data = signed_data(entry_code=duplicate["code"], user_id=1000)
+    assert client.post(verify, json={"init_data": old_data}).json()["request_write_access"] is False
+    with Session(engine) as db:
+        db.get(TelegramTrackingLink, duplicate["id"]).is_active = False
+        alias = db.scalar(select(TelegramTrackingLinkAlias).where(TelegramTrackingLinkAlias.token == duplicate["code"]))
+        alias.tracking_link_id = original["id"]
+        db.commit()
+    new_data = signed_data(entry_code=duplicate["code"], user_id=1001)
+    assert client.post(verify, json={"init_data": new_data}).json()["request_write_access"] is True
+    assert duplicate["code"] not in {row["code"] for row in client.get("/admin/api/channel-links").json()["links"]}
+    report = report_today(client, link_id=original["id"])
+    assert report["links"][0]["entries"] == 2 and report["links"][0]["permission_not_requested"] == 1
+    archive = report_today(client, link_id=original["id"], configuration_link_id=duplicate["id"], configuration_version=1)
+    assert archive["links"][0]["entries"] == 1
+    assert archive["visits"][0]["entry_code"] == duplicate["code"]
+
+
+def test_max_native_post_link_is_accepted_but_foreign_hosts_are_rejected(entry):
+    client, _, _ = entry
+    row = create(client, max_destination="https://max.ru/c/-123456/AZpost_42")
+    assert row["max_destination"] == "https://max.ru/c/-123456/AZpost_42"
+    assert client.post("/admin/api/channel-links", json={
+        "name": "Пост", "platform": "pikabu", "max_destination": "https://max.ru.example/c/-123/AZpost",
+    }).status_code == 422
 
 
 def test_constructor_mutations_require_existing_admin(entry):
@@ -378,15 +482,19 @@ def test_platform_totals_keep_historical_source_when_stable_link_is_edited(entry
     assert {row['platform']:row['entries'] for row in report['links']} == {'pikabu':1,'youtube':1}
 
 
-def test_max_and_telegram_entries_with_same_numeric_id_remain_distinct(entry):
+@pytest.mark.parametrize("destination", [
+    "https://max.ru/id230409966750_biz",
+    "https://max.ru/c/-123456/AZpost_42",
+])
+def test_max_and_telegram_entries_with_same_numeric_id_remain_distinct(entry, destination):
     client, engine, app = entry
     app.dependency_overrides[get_settings] = lambda: Settings(database_url="sqlite://", telegram_test_bot_token=TOKEN, max_bot_token="max-token")
-    row = create(client)
+    row = create(client, max_destination=destination)
     assert parse_qs(urlsplit(row["max_url"]).query) == {"startapp": [row["code"]]}
     data = signed_data(token="max-token", entry_code=row["code"])
     response = client.post("/apps/channel-bridge/max/verify", json={"init_data":data})
     assert response.status_code == 200, response.text
-    assert response.json()["destination"] == "https://max.ru/id230409966750_biz"
+    assert response.json()["destination"] == destination
     assert response.json()["request_write_access"] is False
     assert client.post("/apps/channel-bridge/verify", json={"init_data":data}).status_code == 401
     assert client.post("/apps/channel-bridge/verify", json={"init_data":signed_data(entry_code=row["code"])}).status_code == 200

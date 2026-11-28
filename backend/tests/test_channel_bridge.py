@@ -39,8 +39,8 @@ def make_client(token=TOKEN):
     return TestClient(app)
 
 
-def signed_data(*, timestamp=None, token=TOKEN, entry_code="preview", already_allowed=None):
-    user = {"id": 1234567, "first_name": "Test"}
+def signed_data(*, timestamp=None, token=TOKEN, entry_code="preview", already_allowed=None, user_id=1234567):
+    user = {"id": user_id, "first_name": "Test"}
     if already_allowed is not None:
         user["allows_write_to_pm"] = already_allowed
     values = {

@@ -30,7 +30,7 @@
       headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init_data: app.initData})});
     if (!response.ok) throw new Error('Verification unavailable');
     const data = await response.json();
-    if (!/^https:\/\/max\.ru\/id230409966750_biz(?:\/[1-9][0-9]*)?$/.test(data.destination)) throw new Error('Invalid destination');
+    if (!/^https:\/\/max\.ru\/(?:id230409966750_biz(?:\/[1-9][0-9]*)?|c\/-[0-9]{1,20}\/[A-Za-z0-9_-]{1,128})$/.test(data.destination)) throw new Error('Invalid destination');
     target = data.destination;
     button.href = target;
     open();

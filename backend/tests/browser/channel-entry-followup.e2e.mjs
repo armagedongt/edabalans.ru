@@ -4,6 +4,7 @@ const {chromium} = await import(process.env.PLAYWRIGHT_MODULE_URL || 'playwright
 const asset = path => readFileSync(new URL('../../app/static/'+path, import.meta.url),'utf8');
 const browser = await chromium.launch({headless:true});
 try {
+  let destination = 'https://max.ru/id230409966750_biz';
   const page = await browser.newPage();
   const maxEvents=[];
   await page.addInitScript(() => {window.WebApp={initData:'signed-MAX-U-AbCd',initDataUnsafe:{start_param:'U-AbCd'},ready(){},openMaxLink(url){window.openedMax=url;}};});
@@ -12,7 +13,7 @@ try {
     if(path==='/max-app') return route.fulfill({contentType:'text/html',body:asset('max-app.html')});
     if(path==='/apps/channel-bridge/max.js') return route.fulfill({contentType:'text/javascript',body:asset('channel-bridge/max.js')});
     if(path==='/apps/channel-bridge/card') return route.fulfill({contentType:'text/html',body:asset('channel-bridge/index.html')});
-    if(path.endsWith('/max/verify')) {maxEvents.push(route.request().postDataJSON()); return route.fulfill({json:{destination:'https://max.ru/id230409966750_biz',request_write_access:false}});}
+    if(path.endsWith('/max/verify')) {maxEvents.push(route.request().postDataJSON()); return route.fulfill({json:{destination,request_write_access:false}});}
     if(path.endsWith('/max/event')) {maxEvents.push(route.request().postDataJSON());return route.fulfill({status:204});}
     return route.fulfill({body:''});
   });
@@ -22,6 +23,10 @@ try {
   assert.equal(await page.locator('h1').textContent(),'Сергей Воронцов');
   assert.equal(await page.locator('#open-post').getAttribute('href'),'https://max.ru/id230409966750_biz');
   assert(maxEvents.every(e=>e.init_data==='signed-MAX-U-AbCd'));
+  destination = 'https://max.ru/c/-123456/AZpost_42';
+  await page.reload();
+  await page.waitForFunction(target=>window.openedMax===target,destination);
+  assert.equal(await page.locator('#open-post').getAttribute('href'),destination);
   await page.close();
 
   const homepage=asset('homepage-preview/release-candidate.html');

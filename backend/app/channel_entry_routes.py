@@ -1,6 +1,7 @@
 """The channel link constructor in the existing administrative shell."""
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -10,12 +11,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import admin_identity, require_admin, security
-from app.channel_entry_service import (LinkIn, LinkUpdateIn, PLATFORMS, SOURCES, create_link,
+from app.channel_entry_service import (DEFAULT_DESTINATION, MAX_DESTINATION, LinkIn, LinkUpdateIn,
+    PLATFORMS, SOURCES, PermissionMode, create_link,
     link_payload, resolve_entry, update_link)
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.channel_entry_analytics import enrich_visits
 from app.database import get_db
-from app.models import TelegramTrackingEvent, TelegramTrackingLink
+from app.models import MessengerAccount, TelegramTrackingEvent, TelegramTrackingLink, TelegramTrackingLinkAlias
 
 router = APIRouter()
 
@@ -31,9 +33,11 @@ def constructor_page(request: Request, credentials: HTTPBasicCredentials | None 
 def list_channel_links(_: str = Depends(require_admin), db: Session = Depends(get_db)):
     for code in SOURCES:
         resolve_entry(db, code)
-    rows = db.scalars(select(TelegramTrackingLink).where(TelegramTrackingLink.target_kind == 'channel_entry')
-                      .order_by(TelegramTrackingLink.created_at.desc()))
-    return {'platforms': PLATFORMS, 'links': [link_payload(db, row, get_settings().telegram_test_bot_username) for row in rows]}
+    rows = db.scalars(select(TelegramTrackingLink).where(
+        TelegramTrackingLink.target_kind == 'channel_entry', TelegramTrackingLink.status == 'active',
+        TelegramTrackingLink.is_active.is_(True)).order_by(TelegramTrackingLink.created_at.desc()))
+    return {'platforms': PLATFORMS, 'defaults': {'destination': DEFAULT_DESTINATION, 'max_destination': MAX_DESTINATION},
+            'links': [link_payload(db, row, get_settings().telegram_test_bot_username) for row in rows]}
 
 
 @router.post('/admin/api/channel-links')
@@ -50,7 +54,12 @@ def edit_channel_link(link_id: str, body: LinkUpdateIn, admin: str = Depends(req
 
 @router.get('/admin/api/channel-links/report')
 def channel_link_report(date_from: date = Query(alias='from'), date_to: date = Query(alias='to'),
-    platform: str = '', link_id: str = '', _: str = Depends(require_admin), db: Session = Depends(get_db)):
+    platform: str = '', link_id: str = '', messenger: Literal['telegram', 'max'] | None = None,
+    permission_mode: PermissionMode | None = None,
+    permission_variant: Literal['ask', 'skip', 'not_applicable'] | None = None,
+    configuration_version: int | None = Query(default=None, ge=1), configuration_link_id: str = '',
+    include_owner: bool = False, _: str = Depends(require_admin),
+    db: Session = Depends(get_db), settings: Settings = Depends(get_settings)):
     if date_to < date_from or (date_to - date_from).days > 730:
         raise HTTPException(400, 'Выберите период до двух лет')
     tz = ZoneInfo('Europe/Moscow')
@@ -75,16 +84,55 @@ def channel_link_report(date_from: date = Query(alias='from'), date_to: date = Q
     # The period selects entries, not callbacks from visits opened on an earlier day.
     visits = {key: visit for key, visit in visits.items()
               if any(e['kind'] == 'channel_entry_open' for e in visit['events'])}
-    truncated = enrich_visits(db, list(visits.values()), start, end) or truncated
-    selected = [v for v in visits.values() if (not platform or v['platform'] == platform)
-                and (not link_id or v['link_id'] == link_id)]
+    telegram_owners = {value.strip() for value in settings.channel_links_owner_telegram_ids.split(",") if value.strip()}
+    owner_identities = {('telegram', user_id) for user_id in telegram_owners}
+    if telegram_owners:
+        owner_users = select(MessengerAccount.user_id).where(
+            MessengerAccount.platform == 'telegram', MessengerAccount.platform_user_id.in_(telegram_owners))
+        owner_identities.update(db.execute(select(MessengerAccount.platform, MessengerAccount.platform_user_id)
+            .where(MessengerAccount.user_id.in_(owner_users), MessengerAccount.platform_user_id.is_not(None))).tuples())
+    used_links = {visit['link_id'] for visit in visits.values() if visit['link_id']}
+    replacements = dict(db.execute(select(TelegramTrackingLink.id, TelegramTrackingLinkAlias.tracking_link_id)
+        .join(TelegramTrackingLinkAlias, TelegramTrackingLinkAlias.token == TelegramTrackingLink.token)
+        .where(TelegramTrackingLink.id.in_(used_links), TelegramTrackingLink.is_active.is_(False),
+               TelegramTrackingLinkAlias.alias_kind == 'channel_entry', TelegramTrackingLinkAlias.status == 'active',
+               TelegramTrackingLinkAlias.tracking_link_id != TelegramTrackingLink.id)).tuples().all()) if used_links else {}
+    current_codes = dict(db.execute(select(TelegramTrackingLink.id, TelegramTrackingLink.token)
+        .where(TelegramTrackingLink.id.in_(set(replacements.values())))).tuples().all()) if replacements else {}
+    owner_visits = []
+    public_visits = []
+    for visit in visits.values():
+        opened = next(e for e in visit['events'] if e['kind'] == 'channel_entry_open')
+        visit['configuration_link_id'] = visit['link_id']
+        visit['entry_code'] = visit['code']
+        if visit['link_id'] in replacements:
+            visit['link_id'] = replacements[visit['link_id']]
+            visit['code'] = current_codes[visit['link_id']]
+        visit['permission_mode'] = opened.get('permission_mode')
+        visit['permission_variant'] = opened.get('permission_variant') or (
+            'not_applicable' if visit['messenger'] == 'max' else 'ask' if opened.get('request_write_access') else 'skip')
+        visit['configuration_version'] = opened.get('configuration_version')
+        is_owner = (visit['messenger'], visit['telegram_user_id']) in owner_identities
+        (owner_visits if is_owner else public_visits).append(visit)
+    truncated = enrich_visits(db, public_visits, start, end) or truncated
+    if include_owner:
+        truncated = enrich_visits(db, owner_visits, start, end) or truncated
+    def matches(visit):
+        return ((not platform or visit['platform'] == platform) and (not link_id or visit['link_id'] == link_id)
+                and (messenger is None or visit['messenger'] == messenger)
+                and (permission_mode is None or visit['permission_mode'] == permission_mode)
+                and (permission_variant is None or visit['permission_variant'] == permission_variant)
+                and (configuration_version is None or visit['configuration_version'] == configuration_version)
+                and (not configuration_link_id or visit['configuration_link_id'] == configuration_link_id))
+    selected = [v for v in public_visits if matches(v)]
+    excluded = [v for v in owner_visits if matches(v)]
     groups = {}
     sources = {}
     for visit in selected:
         opened = next((e for e in visit['events'] if e['kind'] == 'channel_entry_open'), None)
         if not opened:
             continue
-        key = (visit['link_id'] or visit['code'] or 'unknown', visit['platform'], visit['placement'])
+        key = (visit['link_id'] or visit['code'] or 'unknown', visit['platform'])
         group = groups.setdefault(key, {'link_id': visit['link_id'], 'code': visit['code'],
             'platform': visit['platform'], 'placement': visit['placement'], 'entries': 0,
             'people': set(), 'known': 0, 'permission_yes': 0, 'permission_no': 0,
@@ -124,9 +172,10 @@ def channel_link_report(date_from: date = Query(alias='from'), date_to: date = Q
             source[k] += group[k]
     for source in sources.values():
         source['unique_people'] = len({(v['messenger'],v['telegram_user_id']) for v in selected if (v['platform'] or 'unknown') == source['platform']})
-    for visit in selected:
+    for visit in selected + (excluded if include_owner else []):
         visit['events'] = [{k: e[k] for k in ('kind','at','client_granted','server_granted','subscribed','automatic_message_sent') if k in e} for e in visit['events']]
     return {'links': rows, 'platforms': list(sources.values()), 'visits': selected[:500],
+        'owner_visits_excluded': len(excluded), 'owner_visits': excluded[:500] if include_owner else [],
         'visits_truncated': len(selected)>500, 'homepage_reading_collection': 'section_observations',
         'truncated': truncated, 'timezone': 'Europe/Moscow',
         'note': 'Ответ Mini App — наблюдение клиента. Отсутствие ответа не доказывает отказ; запрос перехода не доказывает подписку.'}

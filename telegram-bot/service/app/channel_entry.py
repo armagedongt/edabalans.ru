@@ -37,8 +37,13 @@ def pending_entry(session, telegram_id, messenger="telegram"):
     entry = latest_entry(session, telegram_id, messenger)
     if not entry or not entry.tracking_link_id:
         return None, {}
-    from app.models import TrackingLink
+    from app.models import TrackingLink, TrackingLinkAlias
     link = session.get(TrackingLink, entry.tracking_link_id)
+    if link and not link.is_active:
+        link = session.scalar(select(TrackingLink).join(TrackingLinkAlias).where(
+            TrackingLinkAlias.token == link.token, TrackingLinkAlias.alias_kind == 'channel_entry',
+            TrackingLinkAlias.status == 'active', TrackingLink.target_kind == 'channel_entry',
+            TrackingLink.is_active.is_(True), TrackingLink.status == 'active'))
     if not link or link.status != 'active' or not link.is_active:
         return None, {}
     return link, dict(entry.metadata_json or {})

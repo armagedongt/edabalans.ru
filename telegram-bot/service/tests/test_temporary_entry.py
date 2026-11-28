@@ -505,6 +505,25 @@ def test_permission_confirmed_by_server_keeps_bridge_source_without_automatic_we
     assert start.metadata_json['browser_context']=='encrypted-browser'
 
 
+def test_start_after_archived_channel_entry_uses_canonical_post(setup):
+    from app.models import TrackingLink, TrackingLinkAlias
+    session, _ = setup
+    current = TrackingLink(token="restaa", platform="pikabu", placement="Пост", name="Пост", target_kind="channel_entry")
+    previous = TrackingLink(token="restbb", platform="pikabu", placement="Пост", name="Пост", target_kind="channel_entry",
+                            is_active=False, status="archived")
+    session.add_all([current, previous])
+    session.flush()
+    session.add(TrackingLinkAlias(tracking_link_id=current.id, token=previous.token, alias_kind="channel_entry"))
+    session.add(TrackingEvent(tracking_link_id=previous.id, telegram_user_id="4101", event_type="channel_entry_open",
+                              metadata_json={"source": "pikabu", "raw_query": {"yclid": "source-fixture"}}))
+    session.commit()
+
+    main.process_update(tg(1403), session)
+    start = session.scalar(select(TrackingEvent).where(TrackingEvent.event_type == "start_maintenance"))
+    assert start.tracking_link_id == current.id
+    assert start.metadata_json["raw_query"]["yclid"] == "source-fixture"
+
+
 def test_owned_channel_member_without_invite_is_observed_and_updates_known_account(setup,monkeypatch):
     from app.models import CrmMessengerAccount
     session,sender=setup
