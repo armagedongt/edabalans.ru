@@ -39,10 +39,13 @@ def make_client(token=TOKEN):
     return TestClient(app)
 
 
-def signed_data(*, timestamp=None, token=TOKEN, entry_code="preview"):
+def signed_data(*, timestamp=None, token=TOKEN, entry_code="preview", already_allowed=None):
+    user = {"id": 1234567, "first_name": "Test"}
+    if already_allowed is not None:
+        user["allows_write_to_pm"] = already_allowed
     values = {
         "auth_date": str(int(time.time()) if timestamp is None else timestamp),
-        "user": json.dumps({"id": 1234567, "first_name": "Test"}),
+        "user": json.dumps(user),
         "start_param": entry_code,
     }
     check = "\n".join(f"{key}={values[key]}" for key in sorted(values))

@@ -99,9 +99,13 @@ def channel_link_report(date_from: date = Query(alias='from'), date_to: date = Q
         result = next((e for e in visit['events'] if e['kind'] == 'channel_permission_result'), None)
         group['permission_yes'] += int(result is not None and result.get('client_granted') is True)
         group['permission_no'] += int(result is not None and result.get('client_granted') is False)
-        group['permission_unknown'] += int(opened['request_write_access'] and (result is None or result.get('client_granted') is None))
+        already_allowed = opened.get('already_allowed') is True
+        group['permission_unknown'] += int(
+            opened['request_write_access'] and not already_allowed
+            and (result is None or result.get('client_granted') is None)
+        )
         group['permission_not_requested'] += int(not opened['request_write_access'])
-        group['already_allowed'] += int(opened.get('already_allowed') is True)
+        group['already_allowed'] += int(already_allowed)
         for field, metric in [('permission_confirmed_at','server_allowed'),('bot_start_at','bot_starts'),
             ('subscription_observed_at','subscriptions_observed'),('article_opened_at','article_opened'),('homepage_opened_at','homepage_opened')]:
             group[metric] += int(visit.get(field) is not None)

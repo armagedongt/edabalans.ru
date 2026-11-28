@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const source = readFileSync(join(__dirname, '../../app/static/channel-bridge/bridge.js'), 'utf8');
 const target = 'https://t.me/Fitness_Talks/260';
 
-async function run({ inTelegram = true, verify = 'ok', navigationError = false, platform = 'tdesktop', startParam = '', permissionApi = true, supportsPermission = true, requestWriteAccess = startParam === 'writepreview', serverTarget = target, analyticsFailure = false } = {}) {
+async function run({ inTelegram = true, verify = 'ok', navigationError = false, platform = 'tdesktop', startParam = '', permissionApi = true, supportsPermission = true, requestWriteAccess = startParam === 'writepreview', alreadyAllowed, serverTarget = target, analyticsFailure = false } = {}) {
   const calls = [];
   const observations = [];
   const status = {};
@@ -18,7 +18,10 @@ async function run({ inTelegram = true, verify = 'ok', navigationError = false, 
   const elements = { destination: { textContent: JSON.stringify(target) }, status, 'open-post': button };
   const app = {
     platform,
-    initDataUnsafe: { start_param: startParam },
+    initDataUnsafe: {
+      start_param: startParam,
+      user: alreadyAllowed === undefined ? {} : { allows_write_to_pm: alreadyAllowed }
+    },
     isVersionAtLeast: version => { assert.equal(version, '6.9'); return supportsPermission; },
     initData: inTelegram ? 'signed-input' : '',
     ready: () => calls.push('ready'),
@@ -60,6 +63,13 @@ test('short entry uses verified server mode rather than the untrusted client sta
   const untrusted = await run({ startParam: 'writepreview', requestWriteAccess: false });
   assert.equal(untrusted.calls.includes('permission'), false);
   assert.equal(untrusted.calls.at(-1), 'close');
+});
+
+test('Android opens the post without waiting for a write-access callback when permission already exists', async () => {
+  const result = await run({ platform: 'android', requestWriteAccess: true, alreadyAllowed: true });
+  assert.deepEqual(result.calls.map(call => Array.isArray(call) ? call[0] : call), ['ready', 'verify', 'navigate']);
+  assert.equal(result.calls.at(-1)[1], target);
+  assert.deepEqual(result.observations.map(event => event.event), ['channel_open_requested']);
 });
 
 for (const allowed of [true, false]) {

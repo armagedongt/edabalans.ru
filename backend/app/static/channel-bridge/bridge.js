@@ -86,7 +86,9 @@
     if (typeof data.destination !== 'string' || !/^https:\/\/t\.me\/Fitness_Talks\/[1-9][0-9]*$/.test(data.destination)) throw new Error('Unexpected destination');
     target = data.destination;
     button.href = target;
-    continueToChannel(data.request_write_access);
+    const user = app.initDataUnsafe && app.initDataUnsafe.user;
+    const alreadyAllowed = user && user.allows_write_to_pm === true;
+    continueToChannel(data.request_write_access === true && !alreadyAllowed);
   }).catch(function () {
     if (!navigationRequested) status.textContent = 'Если канал не открылся, нажмите «Открыть канал».';
   }).finally(function () { clearTimeout(timer); });

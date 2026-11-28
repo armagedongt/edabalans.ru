@@ -190,6 +190,18 @@ def test_report_includes_people_without_bot_start_and_separates_unknown(entry):
     assert client.get('/admin/api/channel-links/report',params={'from':day,'to':day,'platform':'youtube'}).json()['links']==[]
 
 
+def test_report_counts_existing_write_access_without_an_unknown_permission_result(entry):
+    client, _, _ = entry
+    link = create(client, request_write_access=True)
+    data = signed_data(entry_code=link['code'], already_allowed=True)
+    assert client.post('/apps/channel-bridge/verify', json={'init_data': data}).status_code == 200
+    day = datetime.now(timezone.utc).astimezone(__import__('zoneinfo').ZoneInfo('Europe/Moscow')).date().isoformat()
+    report = client.get('/admin/api/channel-links/report', params={'from': day, 'to': day}).json()
+    assert report['links'][0]['already_allowed'] == 1
+    assert report['links'][0]['permission_unknown'] == 0
+    assert report['links'][0]['server_allowed'] == 0
+
+
 def test_constructor_mutations_require_existing_admin(entry):
     client, engine, app = entry
     app.dependency_overrides.pop(require_admin)
