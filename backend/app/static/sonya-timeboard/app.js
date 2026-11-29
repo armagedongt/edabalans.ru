@@ -11,10 +11,25 @@ function el(tag,text,cls) {
   if (cls) node.className = cls;
   return node;
 }
+function isFree(day) {
+  return /^выходной(?:$|[\s·.,])/iu.test(day.text.trim()) ||
+    day.schedule.some(item=>/^выходной$/iu.test((item.title || '').trim()));
+}
+function fieldText(day,text) {
+  return isFree(day) ? text.replace(/^выходной[^\S\r\n]*(?:\r?\n|$)/iu,'').trimStart() : text;
+}
+function saveText(day,text) {
+  const scheduledFree = day.schedule.some(item=>/^выходной$/iu.test((item.title || '').trim()));
+  return !scheduledFree && /^выходной[^\S\r\n]*(?:\r?\n|$)/iu.test(day.text) ? 'Выходной'+(text?'\n\n'+text:'') : text;
+}
+function fieldMaxLength(day) {
+  const prefix = saveText(day,'');
+  return 2000-(prefix?prefix.length+2:0);
+}
 function draftFor(key) {
   if (!drafts.has(key)) {
     const day = data.find(day=>day.date===key);
-    const text = day?.text ?? '';
+    const text = day ? fieldText(day,day.text) : '';
     drafts.set(key,{text,saved:text,version:day?.textVersion ?? null,commented:!!day?.comments?.length,id:null,pending:false});
   }
   return drafts.get(key);
@@ -32,7 +47,7 @@ function commentField(day) {
     return cell;
   }
   const form = el('form',null,'inline-note'), input = el('textarea'), save = el('button','Сохранить');
-  input.rows = 1; input.maxLength = 2000; input.value = draft.text;
+  input.rows = 1; input.maxLength = fieldMaxLength(day); input.value = draft.text;
   input.classList.toggle('has-comment',draft.commented);
   input.setAttribute('aria-label','Расписание и примечание · '+label(day.date));
   input.disabled = save.disabled = draft.pending;
@@ -53,12 +68,12 @@ function createDay(day) {
     el('small',new Intl.DateTimeFormat('ru',{weekday:'short',timeZone:'Europe/Moscow'}).format(new Date(day.date+'T12:00Z')),'weekday'+(weekend?' weekend':'')));
   date.setAttribute('aria-label',label(day.date)+(day.phase==='period'?' · метка цикла':day.phase==='ovulation'?' · метка овуляции':''));
   const content = el('div',null,'day-content'), events = el('div',null,'events');
-  if (/^выходной(?:$|[\s·.,])/iu.test(day.text.trim())) events.append(el('span','Свободно','free-day'));
+  if (!day.meetings.length && isFree(day)) events.append(el('span','Свободно','free-day'));
   for (const meeting of day.meetings) {
     const button = el('button','Наша встреча'+(meeting.time?' · '+meeting.time:''),'meeting');
     button.onclick = () => openMeetings(day); events.append(button);
   }
-  if (events.childElementCount) content.append(events);
+  if (events.childElementCount) {content.classList.add('with-tags'); content.append(events);}
   content.append(commentField(day)); row.append(date,content); return row;
 }
 function render() {
@@ -82,6 +97,7 @@ function openNote(key) {
   document.querySelector('#note-title').textContent=label(key);
   document.querySelector('#note-error').textContent='';
   noteText.value=draftFor(key).text;
+  noteText.maxLength=fieldMaxLength(data.find(day=>day.date===key));
   noteText.classList.toggle('has-comment',draftFor(key).commented);
   noteDialog.showModal(); noteText.focus();
 }
@@ -99,11 +115,12 @@ async function saveNote(key,form) {
   errorOutput.textContent='';
   for (const control of form.querySelectorAll('textarea,button')) control.disabled=true;
   try {
-    const response=await fetch('api/comments',{method:'POST',headers:{'Content-Type':'application/json','X-Sonya-Request':'1'},body:JSON.stringify({id:draft.id,date:key,note,expectedVersion:draft.version,fullText:true})});
+    const response=await fetch('api/comments',{method:'POST',headers:{'Content-Type':'application/json','X-Sonya-Request':'1'},body:JSON.stringify({id:draft.id,date:key,note:saveText(data.find(day=>day.date===key),note),expectedVersion:draft.version,fullText:true})});
     const result=await response.json().catch(()=>null);
     if (!response.ok || !result) throw Error(typeof result?.detail==='string'?result.detail:'Не удалось сохранить примечание');
-    draft.saved=draft.text=result.note; draft.version=result.version; draft.id=null; draft.commented=true;
     Object.assign(data.find(day=>day.date===key),{text:result.note,textVersion:result.version});
+    draft.saved=draft.text=fieldText(data.find(day=>day.date===key),result.note);
+    draft.version=result.version; draft.id=null; draft.commented=true;
     status.textContent='Сохранено';
     if (noteDialog.open && editingDate===key) {noteDialog.close(); editingDate=null;}
   } catch(error) {errorOutput.textContent=error.message;}

@@ -11,3 +11,8 @@ body{color:#000}
 .inline-note textarea.has-comment,.note-cell.has-comment,#note-text.has-comment{border:2px solid #d44b4b}
 textarea{color:inherit}
 #note-error{color:inherit}
+.day-content.with-tags{grid-template-columns:128px minmax(0,1fr);gap:8px;align-items:start}
+.day-content.with-tags .events{flex-direction:column;align-items:stretch;gap:4px}
+.day-content.with-tags :is(.meeting,.free-day){box-sizing:border-box;min-height:36px;display:flex;align-items:center;text-align:left}
+@media(max-width:480px){.day-content.with-tags{grid-template-columns:104px minmax(0,1fr);gap:6px}.day-content.with-tags :is(.meeting,.free-day){font-size:12px;padding:4px 6px}}
+@media(pointer:coarse){.day-content.with-tags :is(.meeting,.free-day){min-height:44px}}
