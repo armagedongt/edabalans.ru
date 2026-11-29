@@ -179,11 +179,14 @@ body{margin:0;background:#fff}
 #week-board-final .sonya-block p{margin:4px 0;white-space:pre-wrap}
 #week-board-final .sonya-notes{background:#f5f5f7}
 @media(max-width:600px){
- #week-board-final .compact .row:not(.expanded){display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start;padding:4px 0}
- #week-board-final .compact .row:not(.expanded)>div:first-child{flex:0 0 86px;padding:0}
- #week-board-final .compact .row:not(.expanded)>div:nth-child(2){flex:0 0 44px;padding:0}
- #week-board-final .compact .row:not(.expanded)>div:nth-child(3){display:contents;border:0}
- #week-board-final .compact .row:not(.expanded) .task{max-width:100%}
+ #week-board-final .compact .row{grid-template-columns:76px 48px minmax(0,1fr);align-items:start}
+ #week-board-final .compact .row>:nth-child(3),#week-board-final .compact .row.expanded>:nth-child(3){grid-column:3;border-left:1px solid #d4d7dc;padding:4px 4px 8px 6px}
+ #week-board-final .compact .row .date{font-size:12px;gap:3px}
+ #week-board-final .compact .task-list{gap:4px}
+ #week-board-final .compact .task .task-title{font-size:12px;gap:5px;padding:5px 6px;min-height:34px}
+ #week-board-final .compact .task-title>span:first-child{font-size:18px}
+ #week-board-final .compact .task-reminder{font-size:10px}
+ #week-board-final .compact .record{font-size:12px}
 }
 
 #week-board-final button.done-toggle{display:inline-flex;align-items:center;gap:6px;flex:none;width:auto;min-height:28px;padding:3px 5px;border:0;border-radius:5px;background:transparent;text-decoration:none;color:inherit}
