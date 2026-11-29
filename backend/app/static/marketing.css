@@ -35,6 +35,7 @@
 .channel-links-table td:nth-child(3),.channel-links-table td:nth-child(4),.channel-links-table td:last-child{width:1%;white-space:nowrap}
 .channel-links-table select,.channel-settings input{border:1px solid var(--line);border-radius:7px;background:#fff;padding:8px;color:var(--ink);font:inherit}
 .channel-link-actions{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.channel-link-actions .admin-action.is-copied{background:#d6f2dd;color:#205935}
 .channel-profile-links{margin:14px 0}
 .channel-profile-links summary{padding:8px 0;cursor:pointer;font-weight:700}
 .channel-settings{width:min(640px,calc(100% - 32px));border:1px solid var(--line);border-radius:12px;padding:20px;color:var(--ink)}

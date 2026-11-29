@@ -895,6 +895,8 @@
   }
 
 
+  let lastCopiedChannelUrl = '';
+
   async function channelLinks() {
     setHeading("Ссылки на канал", "МАРКЕТИНГ И ВОРОНКА");
     loading();
@@ -931,6 +933,9 @@
         </div></td>
       </tr>`).join('') || '<tr><td colspan="5">Ссылок пока нет</td></tr>'}</tbody></table>`;
     root.innerHTML = `
+      <details class="channel-profile-links"><summary>Ссылки для шапок профилей</summary>
+        ${linksTable(data.links.filter(row=>row.is_profile), 'Ссылки для шапок профилей')}
+      </details>
       <form id="channel-link-form" class="marketing-filters channel-link-form">
         <label>Площадка<select name="platform" required><option value="">Выбрать площадку</option>${options('')}</select></label>
         ${destinations(data.defaults)}
@@ -939,9 +944,6 @@
       </form>
       <p id="channel-form-status" role="status"></p>
       ${linksTable(data.links.filter(row=>!row.is_profile), 'Ссылки на посты')}
-      <details class="channel-profile-links"><summary>Ссылки для шапок профилей</summary>
-        ${linksTable(data.links.filter(row=>row.is_profile), 'Ссылки для шапок профилей')}
-      </details>
       <dialog id="channel-settings" class="channel-settings" aria-labelledby="channel-settings-title">
         <form id="channel-settings-form">
           <h3 id="channel-settings-title">Куда ведёт ссылка</h3>
@@ -977,12 +979,25 @@
         method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
       });
     }
-    root.querySelectorAll('[data-copy]').forEach(button => button.onclick = async () => {
+    const copySelector = '.channel-link-actions [data-copy]';
+    const copyError = 'Не удалось скопировать ссылку.';
+    function showLastCopied() {
+      root.querySelectorAll(copySelector).forEach(button => {
+        const copied = button.dataset.copy === lastCopiedChannelUrl;
+        button.classList.toggle('is-copied', copied);
+        if (copied) button.setAttribute('aria-current', 'true');
+        else button.removeAttribute('aria-current');
+      });
+    }
+    showLastCopied();
+    root.querySelectorAll(copySelector).forEach(button => button.onclick = async () => {
       try {
         await navigator.clipboard.writeText(button.dataset.copy);
-        status.textContent = `Скопирована ссылка для ${button.textContent}.`;
+        lastCopiedChannelUrl = button.dataset.copy;
+        showLastCopied();
+        if (status.textContent === copyError) status.textContent = '';
       } catch (_) {
-        status.textContent = button.dataset.copy;
+        status.textContent = copyError;
       }
     });
     root.querySelectorAll('[data-permission]').forEach(select => select.onchange = async () => {
