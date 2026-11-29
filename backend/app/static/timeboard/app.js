@@ -280,8 +280,8 @@ function openSonya(key) {
     schedule.map(entry=>'<p>'+line(entry)+'</p>').join('') || '<p class="details-empty">График не указан</p>';
   const notes = comments.map(entry=>'<p>'+safe(entry.note || 'Примечание очищено').replace(/\n/g,'<br>')+'</p>'+(!entry.done && canEdit?button('Прочитано','data-comment-read="'+entry.id+'"'):'' )).join('') || '<p class="details-empty">Комментариев пока нет</p>';
   const add = canEdit ? button('Добавить запись Сони','data-add data-key="'+key+'" data-cat="sonya"') : '';
-  openDialog('Соня · '+shortDate(key),'<div class="sonya-schedule"><section class="sonya-block"><h3>Работа и расписание</h3>'+work+'</section>'+
-    (fullText?'':'<section class="sonya-block sonya-notes"><h3>Комментарий Сони</h3>'+notes+'</section>')+add+'</div>','Закрыть');
+  openDialog('Соня · '+shortDate(key),'<div class="sonya-schedule"><section class="sonya-block'+(fullText?' sonya-personal':'')+'"><h3>Работа и расписание</h3>'+work+'</section>'+
+    (fullText?'':'<section class="sonya-block sonya-notes'+(comments.length?' sonya-personal':'')+'"><h3>Комментарий Сони</h3>'+notes+'</section>')+add+'</div>','Закрыть');
   dialog.dataset.sonyaDate = key;
 }
 
