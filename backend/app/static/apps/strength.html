@@ -3767,7 +3767,7 @@ function renderJournal(){
     var id=String(item.exercise_id),ownIndices=app.journalView==='training'?indices:sessions.map(function(_,index){return index;}).filter(function(index){
       var ex=findExercise(sessions[index],id);
       if(!ex || (ex.planCleared && !exerciseHasNumbers(ex)))return false;
-      return (!app.allExercises && index===targetIndex) || exerciseHasFact(ex);
+      return (!app.allExercises && (index===targetIndex || exerciseHasNumbers(ex))) || exerciseHasFact(ex);
     });
     var maxSets=ownIndices.reduce(function(max,index){var ex=exerciseForDisplay(sessions[index],id);return Math.max(max,ex?ex.sets.length:0);},1);
     return {item:item,order:order,indices:ownIndices,maxSets:maxSets};
