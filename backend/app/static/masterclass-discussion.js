@@ -1386,11 +1386,7 @@
       }
       if (!response.ok) throw new Error('Не удалось проверить вход. Попробуйте ещё раз.');
       const api = (path, options) => requestForDay(1, path, options);
-      const access = await api('/status');
-      if (access.mode !== 'owner') {
-        container.replaceChildren(element('p', '', access.notice || 'Уведомления станут доступны после открытия обсуждений.'));
-        return;
-      }
+      await api('/push/status');
       container.replaceChildren(notificationSettings(api, {showInstallLink:false}));
     } catch (error) {
       container.replaceChildren(element('p', '', error.message),

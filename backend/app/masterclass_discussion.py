@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, Response
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, Field
-from sqlalchemy import case, exists, func, literal, or_, select
+from sqlalchemy import case, delete, exists, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -30,6 +30,7 @@ from app.models import MasterclassDiscussionPost as Post
 from app.models import MasterclassDiscussionProfile as Profile
 from app.models import MasterclassDiscussionRead as Read
 from app.models import MasterclassDiscussionSubscription as Subscription
+from app.models import MasterclassDiscussionPush as Delivery
 from app.models import AccountCredential, AccountSession, MessengerAccount, User, UserEmail
 
 router = APIRouter(prefix="/api/masterclass/discussion", tags=["masterclass-discussion"])
@@ -616,9 +617,27 @@ class PushProbe(PushEndpoint):
     post_id: int | None = None
 
 
+def require_push_actor(request: Request, db: Session) -> User:
+    if request.headers.get(ACCOUNT_VIEW_HEADER):
+        raise HTTPException(403, "Настройте уведомления в собственной сессии кабинета.")
+    actor = native_session_actor(request, db)
+    if actor is None:
+        raise HTTPException(401, "Требуется вход в личный кабинет")
+    if request.method != "GET" and request.headers.get("origin") != str(request.base_url).rstrip("/"):
+        raise HTTPException(403, "Откройте настройки уведомлений в кабинете.")
+    return actor
+
+
+@router.get("/day-{day_number}/push/status")
+def push_status(day_number: int, request: Request, db: Session = Depends(get_db)) -> dict:
+    require_push_actor(request, db)
+    require_day(db, day_number)
+    return {"available": True, "delivery_enabled": get_settings().masterclass_discussion_push_enabled}
+
+
 @router.post("/day-{day_number}/push/key")
 def push_key(day_number: int, request: Request, db: Session = Depends(get_db)) -> dict:
-    actor = require_owner(request, db)
+    actor = require_push_actor(request, db)
     require_day(db, day_number)
     lock_owner(db, actor.id)
     return {"key": public_key()}
@@ -632,7 +651,7 @@ def find_subscription(db: Session, actor: User, endpoint: str) -> Subscription |
 
 @router.post("/day-{day_number}/push/preferences")
 def push_preferences(day_number: int, data: PushEndpoint, request: Request, db: Session = Depends(get_db)) -> dict:
-    actor = require_owner(request, db)
+    actor = require_push_actor(request, db)
     require_day(db, day_number)
     stored = find_subscription(db, actor, data.endpoint)
     return {
@@ -644,16 +663,26 @@ def push_preferences(day_number: int, data: PushEndpoint, request: Request, db: 
 
 @router.put("/day-{day_number}/push/subscription")
 def push_subscription(day_number: int, data: PushSettings, request: Request, db: Session = Depends(get_db)) -> dict:
-    actor = require_owner(request, db)
+    actor = require_push_actor(request, db)
     require_day(db, day_number)
     lock_owner(db, actor.id)
     if not permitted_endpoint(data.endpoint):
         raise HTTPException(422, "Этот браузер использует неподдерживаемую службу уведомлений.")
     if not valid_keys(data.keys.p256dh, data.keys.auth):
         raise HTTPException(422, "Браузер передал недействительную подписку. Подключите уведомления снова.")
-    stored = find_subscription(db, actor, data.endpoint)
+    digest = endpoint_hash(data.endpoint)
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(select(func.pg_advisory_xact_lock(int(digest[:16], 16) - (1 << 63))))
+    stored = db.scalar(select(Subscription).where(Subscription.endpoint_hash == digest).with_for_update())
+    if stored and stored.user_id != actor.id:
+        if stored.subscription["keys"] != data.keys.model_dump():
+            raise HTTPException(409, "Подключите уведомления заново в этом браузере.")
+        db.execute(update(Delivery).where(
+            Delivery.subscription_id == stored.id, Delivery.processed.is_(False),
+        ).values(processed=True))
+        stored.user_id = actor.id
     if not stored:
-        stored = Subscription(user_id=actor.id, endpoint_hash=endpoint_hash(data.endpoint))
+        stored = Subscription(user_id=actor.id, endpoint_hash=digest)
         db.add(stored)
     stored.subscription = {"endpoint": data.endpoint, "keys": data.keys.model_dump()}
     stored.replies, stored.new_posts = data.replies, data.new_posts
@@ -663,12 +692,12 @@ def push_subscription(day_number: int, data: PushSettings, request: Request, db:
 
 @router.delete("/day-{day_number}/push/subscription")
 def drop_subscription(day_number: int, data: PushEndpoint, request: Request, db: Session = Depends(get_db)) -> dict:
-    actor = require_owner(request, db)
+    actor = require_push_actor(request, db)
     require_day(db, day_number)
-    stored = find_subscription(db, actor, data.endpoint)
-    if stored:
-        db.delete(stored)
-        db.commit()
+    db.execute(delete(Subscription).where(
+        Subscription.user_id == actor.id, Subscription.endpoint_hash == endpoint_hash(data.endpoint),
+    ))
+    db.commit()
     return {"ok": True}
 
 
@@ -676,6 +705,8 @@ def drop_subscription(day_number: int, data: PushEndpoint, request: Request, db:
 def push_test(day_number: int, data: PushProbe, request: Request, db: Session = Depends(get_db)) -> dict:
     actor = require_owner(request, db)
     require_day(db, day_number)
+    if not get_settings().masterclass_discussion_push_enabled:
+        raise HTTPException(409, "Отправка уведомлений пока выключена.")
     lock_owner(db, actor.id)
     stored = find_subscription(db, actor, data.endpoint)
     if not stored or data.kind not in PUSH_TITLES:

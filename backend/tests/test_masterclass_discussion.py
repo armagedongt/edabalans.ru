@@ -34,7 +34,7 @@ ORIGIN = "https://testserver"
 
 @pytest.fixture
 def pilot(tmp_path, monkeypatch):
-    settings = SimpleNamespace(masterclass_discussion_pilot=True, masterclass_discussion_media_dir=str(tmp_path))
+    settings = SimpleNamespace(masterclass_discussion_pilot=True, masterclass_discussion_push_enabled=True, masterclass_discussion_media_dir=str(tmp_path))
     monkeypatch.setattr(discussion, "get_settings", lambda: settings)
     monkeypatch.setattr(push, "get_settings", lambda: settings)
     engine = create_engine("sqlite://", connect_args={"check_same_thread":False}, poolclass=StaticPool)
@@ -57,7 +57,10 @@ def pilot(tmp_path, monkeypatch):
         db.add(MasterclassDiscussionPost(day_number=4, client_nonce="fixture", source_label="Учебный пример",
                                         body="Как отметить блюдо?", archived=True))
 
+    from app import main
+    monkeypatch.setattr(main, "SessionLocal", factory)
     app = FastAPI()
+    app.middleware("http")(main.protect_native_account_host)
     app.include_router(discussion.router)
 
     def database():
@@ -494,3 +497,98 @@ def test_webpush_checks_provider_and_delivers_synchronously_in_test_queue(pilot,
     defaults = owner.post(BASE + "/push/preferences", json=endpoint).json()
     assert defaults == {"enabled":False,"replies":True,"new_posts":True}
     assert owner.post(BASE + "/push/preferences", json=other_endpoint).json() == options
+
+
+def test_notification_consent_is_available_to_signed_in_accounts_with_delivery_off(pilot):
+    client, factory, settings = pilot
+    settings.masterclass_discussion_push_enabled = False
+    settings.masterclass_discussion_pilot = False
+    member, manager = client("member"), client("manager")
+    assert member.get(BASE + "/push/status").json() == {"available": True, "delivery_enabled": False}
+    key = member.post(BASE + "/push/key").json()["key"]
+    body = {
+        "endpoint": "https://fcm.googleapis.com/fcm/send/member-consent",
+        "keys": {"p256dh": key, "auth": base64.urlsafe_b64encode(b"1" * 16).decode().rstrip("=")},
+        "replies": True, "new_posts": False,
+    }
+    endpoint = {"endpoint": body["endpoint"]}
+    assert member.put(BASE + "/push/subscription", json=body).status_code == 200
+    assert member.post(BASE + "/push/preferences", json=endpoint).json() == {
+        "enabled": True, "replies": True, "new_posts": False,
+    }
+    assert manager.post(BASE + "/push/preferences", json=endpoint).json()["enabled"] is False
+    assert manager.request("DELETE", BASE + "/push/subscription", json=endpoint).status_code == 200
+    assert member.post(BASE + "/push/preferences", json=endpoint).json()["enabled"] is True
+    assert member.put(BASE + "/push/subscription", json=dict(body, replies=False, new_posts=True)).status_code == 200
+    assert member.post(BASE + "/push/preferences", json=endpoint).json()["new_posts"] is True
+    with factory() as db:
+        assert db.scalars(select(push.Delivery)).all() == []
+    assert member.request("DELETE", BASE + "/push/subscription", json=endpoint).status_code == 200
+    assert member.post(BASE + "/push/preferences", json=endpoint).json()["enabled"] is False
+    assert member.get(BASE + "/thread").status_code == 403
+
+
+def test_notification_consent_requires_own_session_and_same_origin(pilot):
+    client, factory, _ = pilot
+    anonymous, member, owner = client(), client("member"), client("owner")
+    assert anonymous.get(BASE + "/push/status").status_code == 401
+    assert anonymous.post(BASE + "/push/key").status_code == 401
+    with factory() as db:
+        target = db.scalar(select(User).where(User.display_name == "member"))
+    for actor in (owner, member):
+        assert actor.get(BASE + "/push/status", headers={ACCOUNT_VIEW_HEADER: str(target.id)}).status_code == 403
+        assert actor.post(BASE + "/push/key", headers={"Origin": "https://elsewhere.test"}).status_code == 403
+    assert member.get(BASE + "/push/status").status_code == 200
+
+
+def test_delivery_off_blocks_existing_queue_and_test_messages(pilot, monkeypatch):
+    client, factory, settings = pilot
+    owner = client("owner")
+    key = owner.post(BASE + "/push/key").json()["key"]
+    body = {
+        "endpoint": "https://fcm.googleapis.com/fcm/send/paused-delivery",
+        "keys": {"p256dh": key, "auth": base64.urlsafe_b64encode(b"1" * 16).decode().rstrip("=")},
+        "replies": True, "new_posts": True,
+    }
+    assert owner.put(BASE + "/push/subscription", json=body).status_code == 200
+    probe = {"endpoint": body["endpoint"], "kind": "reply", "nonce": str(uuid.uuid4())}
+    assert owner.post(BASE + "/push/test", json=probe).status_code == 200
+    with factory() as db:
+        pending_ids = list(db.scalars(select(push.Delivery.id)))
+    assert len(pending_ids) == 1
+    settings.masterclass_discussion_push_enabled = False
+    assert owner.post(BASE + "/push/test", json=dict(probe, nonce=str(uuid.uuid4()))).status_code == 409
+    sent = []
+    monkeypatch.setattr(push, "webpush", lambda **kwargs: sent.append(kwargs))
+    assert push.deliver_one() is False
+    assert sent == []
+    monkeypatch.setattr(discussion, "owner", discussion.native_session_actor)
+    assert client("member").post(BASE + "/posts", data={"text": "Без уведомления", "nonce": str(uuid.uuid4())}).status_code == 200
+    with factory() as db:
+        assert list(db.scalars(select(push.Delivery.id))) == pending_ids
+        assert not db.get(push.Delivery, pending_ids[0]).processed
+
+
+def test_browser_subscription_moves_to_current_account_without_old_queue(pilot):
+    client, factory, settings = pilot
+    owner, member = client("owner"), client("member")
+    key = owner.post(BASE + "/push/key").json()["key"]
+    keys = {"p256dh": key, "auth": base64.urlsafe_b64encode(b"1" * 16).decode().rstrip("=")}
+    body = {"endpoint": "https://fcm.googleapis.com/fcm/send/shared-browser", "keys": keys,
+            "replies": True, "new_posts": True}
+    assert owner.put(BASE + "/push/subscription", json=body).status_code == 200
+    assert owner.post(BASE + "/push/test", json={
+        "endpoint": body["endpoint"], "kind": "reply", "nonce": str(uuid.uuid4()),
+    }).status_code == 200
+    settings.masterclass_discussion_push_enabled = False
+    bad_keys = dict(keys, auth=base64.urlsafe_b64encode(b"2" * 16).decode().rstrip("="))
+    assert member.put(BASE + "/push/subscription", json=dict(body, keys=bad_keys)).status_code == 409
+    assert owner.post(BASE + "/push/preferences", json={"endpoint": body["endpoint"]}).json()["enabled"] is True
+    assert member.put(BASE + "/push/subscription", json=body).status_code == 200
+    assert member.put(BASE + "/push/subscription", json=body).status_code == 200
+    assert owner.post(BASE + "/push/preferences", json={"endpoint": body["endpoint"]}).json()["enabled"] is False
+    assert owner.request("DELETE", BASE + "/push/subscription", json={"endpoint": body["endpoint"]}).status_code == 200
+    assert member.post(BASE + "/push/preferences", json={"endpoint": body["endpoint"]}).json()["enabled"] is True
+    with factory() as db:
+        assert len(db.scalars(select(push.Subscription)).all()) == 1
+        assert all(item.processed for item in db.scalars(select(push.Delivery)).all())

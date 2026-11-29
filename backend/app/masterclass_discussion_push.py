@@ -102,6 +102,8 @@ def enqueue_test(db: Session, subscription: Subscription, kind: str, nonce: UUID
 
 
 def enqueue_post(db: Session, post: Post, question: Post | None, *, is_author: bool) -> None:
+    if not get_settings().masterclass_discussion_push_enabled:
+        return
     subscriptions = db.scalars(select(Subscription).where(Subscription.user_id != post.author_id))
     for subscription in subscriptions:
         # Match the current owner-only access gate, including delivery of existing subscriptions.
@@ -125,7 +127,7 @@ class NoRedirectSession(requests.Session):
 
 def deliver_one() -> bool:
     settings = get_settings()
-    if not settings.masterclass_discussion_pilot or not key_path().is_file():
+    if not settings.masterclass_discussion_push_enabled or not settings.masterclass_discussion_pilot or not key_path().is_file():
         return False
     with SessionLocal() as db:
         item = db.scalar(

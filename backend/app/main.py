@@ -17,7 +17,7 @@ from app.strength_telegram import router as strength_telegram_router
 from app.strength_delivery import router as strength_delivery_router
 from app.tilda_routes import router as tilda_router
 from app.masterclass_routes import router as masterclass_router
-from app.masterclass_discussion import require_owner as require_discussion_owner
+from app.masterclass_discussion import require_owner as require_discussion_owner, require_push_actor
 from app.masterclass_discussion import router as masterclass_discussion_router
 from app.app_auth import router as app_auth_router
 from app.account_auth_routes import (
@@ -87,7 +87,7 @@ async def lifespan(_: FastAPI):
     history_task = asyncio.create_task(browser_history_worker())
     stop_discussion_push = asyncio.Event()
     discussion_push_task = (
-        asyncio.create_task(discussion_push_worker(stop_discussion_push)) if settings.masterclass_discussion_pilot else None
+        asyncio.create_task(discussion_push_worker(stop_discussion_push)) if settings.masterclass_discussion_pilot and settings.masterclass_discussion_push_enabled else None
     )
     stop_email_worker = asyncio.Event()
     email_task = None
@@ -194,7 +194,16 @@ async def protect_native_account_host(request: Request, call_next):
     if discussion_path != path and not (request.method == "GET" and discussion_path.split("/")[1:] == ["status"]):
         with SessionLocal() as db:
             try:
-                require_discussion_owner(request, db)
+                operation = (request.method, tuple(discussion_path.split("/")[1:]))
+                consent = operation in {
+                    ("GET", ("push", "status")), ("POST", ("push", "key")),
+                    ("POST", ("push", "preferences")), ("PUT", ("push", "subscription")),
+                    ("DELETE", ("push", "subscription")),
+                }
+                if consent:
+                    require_push_actor(request, db)
+                else:
+                    require_discussion_owner(request, db)
             except HTTPException as exc:
                 return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers={"Cache-Control":"no-store"})
         return await call_next(request)
