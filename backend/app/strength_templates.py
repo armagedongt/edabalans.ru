@@ -24,12 +24,17 @@ def normalize_templates(incoming: Any, previous: list[dict], workouts: list[dict
             raise ValueError("INVALID_WORKOUT_TEMPLATE_TITLE")
         old = previous_by_id.get(raw_id)
         active = item.get("active") is not False
+        hidden = item.get("hidden", (old or {}).get("hidden", False))
+        if type(hidden) is not bool:
+            raise ValueError("INVALID_WORKOUT_TEMPLATE_HIDDEN")
         if active and old and old.get("active") is False and raw_id not in restore_ids:
             raise ValueError("DELETED_WORKOUT_TEMPLATE")
         if active and old is None and raw_id in historical_ids:
             raise ValueError("WORKOUT_TEMPLATE_ID_IN_USE")
         seen.add(raw_id)
         result.append({"workout_type": raw_id, "title": title or f"Шаблон {raw_id}", "active": active, "sort_order": index})
+        if hidden:
+            result[-1]["hidden"] = True
     # Retain tombstones so deleted IDs cannot be silently reused by a later template.
     for template_id, item in previous_by_id.items():
         if template_id not in seen:

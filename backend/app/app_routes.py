@@ -1809,7 +1809,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
         elif action == "getWorkout":
             workout_type = int(body.get("type") or 1)
             if str(body.get("initial") or "") == "1":
-                active_types = [int(item["workout_type"]) for item in sorted(state.workout_types or [], key=lambda item: int(item.get("sort_order") or 0)) if item.get("active") is not False]
+                active_types = [int(item["workout_type"]) for item in sorted(state.workout_types or [], key=lambda item: int(item.get("sort_order") or 0)) if item.get("active") is not False and item.get("hidden") is not True]
                 latest = max((item for item in state.workouts or [] if int(item.get("workout_type") or 0) in active_types), key=lambda item: int(item.get("session_number") or 0), default={})
                 workout_type = int(latest.get("workout_type") or (active_types[0] if active_types else 1))
             workout = strength_payload(db, state, user.id, workout_type, catalog_only=str(body.get("catalog_only") or "") == "1")

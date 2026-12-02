@@ -2568,6 +2568,11 @@ function loadClient(user){
     app.boardEntryLists=null;
     app.workoutType=first.initialType;
     app.workouts[app.workoutType]=first;
+    var visible=app.templates.filter(function(t){return t.active!==false&&t.hidden!==true;});
+    if(!visible.some(function(t){return Number(t.workout_type)===app.workoutType;})){
+      if(visible.length){app.workoutType=Number(visible[0].workout_type);ensureTemplate(app.workoutType).catch(function(){});}
+      else app.allExercises=true;
+    }
     selectLatestTemplateSession();app.mode='client';render();initialLoadResolve();
     // The first journal is usable before other template catalogues are requested.
     setTimeout(function(){
@@ -2651,7 +2656,7 @@ function getWorkoutType(
 
 
 function chooseInitialWorkoutType(){
-  var active=app.templates.filter(function(t){return t.active!==false;});
+  var active=app.templates.filter(function(t){return t.active!==false&&t.hidden!==true;});
   var chosen=active.find(function(t){return templateSessionIndices(t.workout_type).length;}) || active[0];
   app.workoutType=chosen?Number(chosen.workout_type):0;selectLatestTemplateSession();
 }
@@ -3647,7 +3652,7 @@ function renderMainTabs(){
 
 
 function renderTypes(){
-  return '<div class="st-template-row"><div class="st-types"><button class="st-type st-all-type '+(app.allExercises?'active':'')+'" aria-pressed="'+app.allExercises+'" onclick="ST.showAllExercises()">Все</button>'+app.templates.filter(function(t){return t.active!==false;}).map(function(t){
+  return '<div class="st-template-row"><div class="st-types"><button class="st-type st-all-type '+(app.allExercises?'active':'')+'" aria-pressed="'+app.allExercises+'" onclick="ST.showAllExercises()">Все</button>'+app.templates.filter(function(t){return t.active!==false&&t.hidden!==true;}).map(function(t){
     return '<button class="st-type '+(!app.allExercises&&app.workoutType===Number(t.workout_type)?'active':'')+'" title="'+esc(t.title || 'Шаблон '+t.workout_type)+'" aria-pressed="'+(!app.allExercises&&app.workoutType===Number(t.workout_type))+'" onclick="ST.setWorkoutType('+Number(t.workout_type)+')">'+esc(t.title || 'Шаблон '+t.workout_type)+'</button>';
   }).join('')+'</div><button class="st-template-edit" onclick="ST.openTemplates()" aria-label="Управление шаблонами" title="Управление шаблонами">✎</button></div>';
 }
@@ -3657,9 +3662,9 @@ function renderJournalHeader(){
   var html='<div class="st-session-sticky"><div class="st-session-toolbar"><div class="st-toolbar-side">'+
     '<button onclick="ST.undo()" '+(app.undoStack.length?'':'disabled')+' aria-label="Отменить действие">↶</button><button onclick="ST.redo()" '+(app.redoStack.length?'':'disabled')+' aria-label="Повторить действие">↷</button></div>'+
     renderTypes()+'<div class="st-toolbar-side">';
+  if(selected)html+='<button class="st-send-workout" data-strength-send-plan data-session-index="'+app.selectedIndex+'" onclick="ST.sendTelegram('+app.selectedIndex+')" aria-label="Отправить план №'+esc(selected.number)+'" title="Отправить план №'+esc(selected.number)+'"><span class="st-send-workout-label">Отправить план №'+esc(selected.number)+'</span><span class="st-send-plane st-send-workout-icon" aria-hidden="true"></span></button>';
   html+='<button class="st-toolbar-add" onclick="ST.createNextSession()" '+(app.allExercises || app.creatingSession || !app.workouts[app.workoutType]?'disabled':'')+' aria-label="Новая тренировка">＋</button>';
   html+='</div></div>';
-  if(selected)html+='<button class="st-send-workout" data-strength-send-plan data-session-index="'+app.selectedIndex+'" onclick="ST.sendTelegram('+app.selectedIndex+')">Отправить план №'+esc(selected.number)+'</button>';
   if(app.allExercises)html+='<div class="st-date-viewport"><div class="st-date-track">'+app.journalLayout.indices.map(function(index){return journalDate(index,sessions[index],'st-date-cell');}).join('')+'</div></div>';
   return html+'</div>';
 }
@@ -4075,7 +4080,7 @@ function bindJournalAxes(){
 }
 
 function renderTemplateManager(){
-  var active=app.templates.filter(function(t){return t.active!==false;});
+  var active=app.templates.filter(function(t){return t.active!==false&&t.hidden!==true;}).concat(app.templates.filter(function(t){return t.active!==false&&t.hidden===true;}));
   var ready=typeof StrengthTemplateBoard!=='undefined'&&templateBoardReady();
   var html='<section class="st-template-page" aria-label="Редактирование шаблонов"><header class="st-template-board-heading"><button class="st-modal-btn st-manager-back" onclick="ST.closeModal()">← К тренировкам</button><h1>Редактирование шаблонов</h1><div class="st-template-board-actions"><button class="st-modal-btn" onclick="ST.boardUndo()" '+(!ready||!app.boardUndoStack.length?'disabled':'')+' aria-label="Отменить изменение шаблонов">↶</button><button class="st-modal-btn" onclick="ST.boardRedo()" '+(!ready||!app.boardRedoStack.length?'disabled':'')+' aria-label="Повторить изменение шаблонов">↷</button><span id="st-template-board-status" role="status"></span><button class="st-modal-btn" '+(!ready?'disabled':'')+' onclick="ST.addTemplate()">＋ Шаблон</button><button class="st-modal-btn st-modal-save" onclick="ST.closeModal()">Готово</button></div><p>Перетаскивайте упражнения за ручку внутри шаблона или между шаблонами.</p></header>';
   if(!ready){
@@ -4085,8 +4090,9 @@ function renderTemplateManager(){
     html+='<div class="st-template-board" aria-label="Состав шаблонов">';
     active.forEach(function(t,index){
       var id=Number(t.workout_type),items=templateBoardItems(id);
-      html+='<section class="st-template-column" data-board-column="'+id+'"><header class="st-template-column-head"><input aria-label="Название шаблона '+id+'" value="'+esc(t.title)+'" onchange="ST.renameTemplate('+id+',this.value)"><div class="st-template-column-tools">'+
-        '<button onclick="ST.moveTemplate('+id+',-1)" '+(index===0?'disabled':'')+' aria-label="Поднять шаблон">←</button><button onclick="ST.moveTemplate('+id+',1)" '+(index===active.length-1?'disabled':'')+' aria-label="Опустить шаблон">→</button><button onclick="ST.removeTemplate('+id+')" aria-label="Удалить шаблон '+id+'">×</button></div></header>';
+      var group=active.filter(function(item){return (item.hidden===true)===(t.hidden===true);}),position=group.indexOf(t);
+      html+='<section class="st-template-column" data-board-column="'+id+'" data-template-hidden="'+(t.hidden===true)+'"><header class="st-template-column-head"><input aria-label="Название шаблона '+id+'" value="'+esc(t.title)+'" onchange="ST.renameTemplate('+id+',this.value)"><div class="st-template-column-tools">'+
+        '<button onclick="ST.moveTemplate('+id+',-1)" '+(position===0?'disabled':'')+' aria-label="Поднять шаблон">←</button><button onclick="ST.moveTemplate('+id+',1)" '+(position===group.length-1?'disabled':'')+' aria-label="Опустить шаблон">→</button><button class="st-template-visibility" onclick="ST.toggleTemplateHidden('+id+')" aria-label="'+(t.hidden===true?'Показать':'Скрыть')+' шаблон '+id+'">'+(t.hidden===true?'Показать':'Скрыть')+'</button><button onclick="ST.removeTemplate('+id+')" aria-label="Удалить шаблон '+id+'">×</button></div></header>';
       html+='<div class="st-template-exercises" data-board-list="'+id+'" aria-label="Упражнения · '+esc(t.title)+'">';
       items.forEach(function(item){var ex=esc(item.exercise_id);html+='<div class="st-template-exercise" data-board-exercise="'+ex+'"><button type="button" class="st-template-drag" data-board-handle aria-grabbed="false" aria-label="Переместить '+esc(exerciseDisplayName(item,item.exercise_name))+'" title="Перетащите или используйте стрелки">⋮⋮</button><button type="button" class="st-template-copy" data-exercise-id="'+ex+'" onclick="ST.boardCopy(this.dataset.exerciseId)" aria-label="Скопировать упражнение" title="Скопировать упражнение">⧉</button><span>'+exerciseNameHtml(item,item.exercise_name)+'</span><button class="st-template-remove" data-exercise-id="'+ex+'" onclick="ST.boardRemove('+id+',this.dataset.exerciseId)" aria-label="Убрать из шаблона">×</button></div>';});
       if(app.boardClipboard)html+='<button type="button" class="st-template-exercise st-template-paste" onclick="ST.boardPaste('+id+')" '+(items.some(function(item){return item.exercise_id===app.boardClipboard;})?'disabled':'')+'><span class="st-template-paste-icon" aria-hidden="true">⧉</span><span>Вставить: '+esc(exerciseDisplayName(catalogItemById(app.boardClipboard)||{exercise_name:app.boardClipboard}))+'</span></button>';
@@ -4107,13 +4113,16 @@ function templateBoardResults(type,query){
   var matches=StrengthTemplateBoard.search(templateBoardCatalog(),query,ids);
   return '<button type="button" data-board-option data-board-create onclick="ST.boardOpenCustom('+type+')">＋ Добавить своё упражнение</button>'+(matches.length?matches.map(function(item){return '<button type="button" data-board-option data-board-add-id="'+esc(item.exercise_id)+'" onclick="ST.boardAdd('+type+',this.dataset.boardAddId)">'+exerciseNameHtml(item,item.exercise_name)+'</button>';}).join(''):'<p>Упражнения не найдены</p>');
 }
-function templateBoardSnapshot(){return {templates:cloneValue(app.templates),lists:cloneValue(templateBoardLists()),workoutType:app.workoutType};}
+function templateBoardSnapshot(){return {templates:cloneValue(app.templates),lists:cloneValue(templateBoardLists()),workoutType:app.workoutType,selectedSessionId:(currentWorkout().sessions[app.selectedIndex]||{}).session_id,allExercises:app.allExercises};}
 function rememberBoardChange(){app.boardUndoStack.push(templateBoardSnapshot());if(app.boardUndoStack.length>30)app.boardUndoStack.shift();app.boardRedoStack=[];}
 function restoreTemplateBoard(snapshot){
   var previous=app.templates,ids=snapshot.templates.map(function(t){return Number(t.workout_type);});
   app.templates=cloneValue(snapshot.templates).concat(previous.filter(function(t){return !ids.includes(Number(t.workout_type));}).map(function(t){return Object.assign({},t,{active:false});}));
   app.templates.forEach(function(t){if(t.active!==false&&!app.boardRestoreTypes.includes(t.workout_type))app.boardRestoreTypes.push(t.workout_type);});
   app.workoutType=snapshot.workoutType;
+  app.allExercises=snapshot.allExercises;
+  var selected=currentWorkout().sessions.findIndex(function(session){return session.session_id===snapshot.selectedSessionId;});
+  if(selected>=0)app.selectedIndex=selected;else selectLatestTemplateSession();
   applyTemplateBoardLists(snapshot.lists,false);
 }
 function applyTemplateBoardLists(lists,remember){
@@ -4176,7 +4185,7 @@ function renderTemplateBoardStatus(){
 
 function queueTemplateSave(){
   app.templates.forEach(function(t,index){t.sort_order=index+1;});
-  app.templateSavePending={workout_types:cloneValue(app.templates),restore_workout_types:app.boardRestoreTypes.slice()};
+  app.templateSavePending={workout_types:cloneValue(app.templates).map(function(t){t.hidden=t.hidden===true;return t;}),restore_workout_types:app.boardRestoreTypes.slice()};
   if(templateBoardReady()){
     var lists=templateBoardLists();app.templateSavePending.template_exercises=Object.keys(lists).map(function(type){return {workout_type:Number(type),exercise_ids:lists[type]};});
   }
@@ -6094,10 +6103,18 @@ window.ST = {
   boardRedo:function(){if(!app.boardRedoStack.length||hasSaveConflict())return;app.boardUndoStack.push(templateBoardSnapshot());restoreTemplateBoard(app.boardRedoStack.pop());},
   renameTemplate:function(id,value){var t=app.templates.find(function(t){return Number(t.workout_type)===id;});value=String(value).trim().slice(0,120)||'Шаблон '+id;if(t&&t.title!==value){rememberBoardChange();t.title=value;queueTemplateSave();var undo=root.querySelector('[onclick="ST.boardUndo()"]'),redo=root.querySelector('[onclick="ST.boardRedo()"]');if(undo)undo.disabled=false;if(redo)redo.disabled=true;}},
   moveTemplate:function(id,direction){
-    var active=app.templates.filter(function(t){return t.active!==false;}),index=active.findIndex(function(t){return Number(t.workout_type)===id;}),target=index+direction;
+    var item=app.templates.find(function(t){return Number(t.workout_type)===id;});if(!item)return;
+    var active=app.templates.filter(function(t){return t.active!==false&&(t.hidden===true)===(item.hidden===true);}),index=active.indexOf(item),target=index+direction;
     if(target<0 || target>=active.length)return;
     rememberBoardChange();
-    var tmp=active[index];active[index]=active[target];active[target]=tmp;app.templates=active.concat(app.templates.filter(function(t){return t.active===false;}));queueTemplateSave();render();
+    var a=app.templates.indexOf(active[index]),b=app.templates.indexOf(active[target]);app.templates[a]=active[target];app.templates[b]=item;queueTemplateSave();render();
+  },
+  toggleTemplateHidden:function(id){
+    if(!templateBoardReady()||hasSaveConflict())return;
+    var item=app.templates.find(function(t){return Number(t.workout_type)===id&&t.active!==false;});if(!item)return;
+    rememberBoardChange();item.hidden=item.hidden!==true;
+    if(item.hidden&&app.workoutType===id){var next=app.templates.find(function(t){return t.active!==false&&t.hidden!==true;});if(next){app.workoutType=Number(next.workout_type);selectLatestTemplateSession();}else app.allExercises=true;}
+    queueTemplateSave();render();
   },
   addTemplate:function(){
     rememberBoardChange();
@@ -6117,7 +6134,7 @@ window.ST = {
       if(!app.managerSavePending.length)app.managerSavePending=null;
     }
     queueTemplateSave();
-    if(app.workoutType===id){var next=app.templates.find(function(t){return t.active!==false;});app.workoutType=next?Number(next.workout_type):0;selectLatestTemplateSession();}
+    if(app.workoutType===id){var next=app.templates.find(function(t){return t.active!==false&&t.hidden!==true;});if(next){app.workoutType=Number(next.workout_type);selectLatestTemplateSession();}else app.allExercises=true;}
     render();
   },
 

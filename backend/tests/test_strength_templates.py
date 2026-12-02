@@ -77,6 +77,50 @@ def test_deleted_template_ids_cannot_be_reused_or_history_reassigned():
         normalize_templates([{"workout_type": 7}], [], [{"workout_type": 7}])
 
 
+def test_hidden_is_separate_from_deleted_and_survives_older_client_omission():
+    original = templates()
+    hidden = normalize_templates([{**t, "hidden": t["workout_type"] == 1} for t in original], original, [])
+    assert hidden[0]["hidden"] is True and hidden[0]["active"] is True
+    omitted = normalize_templates(original, hidden, [])
+    assert omitted[0]["hidden"] is True
+    revealed = normalize_templates([{**t, "hidden": False} for t in original], hidden, [])
+    assert not revealed[0].get("hidden") and revealed[0]["active"]
+    assert original == templates()
+
+
+@pytest.mark.parametrize("value", [None, "true", 1, [], {}])
+def test_hidden_metadata_requires_a_boolean(value):
+    with pytest.raises(ValueError, match="INVALID_WORKOUT_TEMPLATE_HIDDEN"):
+        normalize_templates([{**templates()[0], "hidden": value}], templates(), [])
+
+
+def test_hide_round_trip_preserves_membership_and_history_and_initial_skips_hidden():
+    client, factory = make_client()
+    history = [{"session_id": "latest-hidden", "session_number": 3, "workout_type": 1,
+                "date": "", "exercises": [{"exercise_id": "bench-press", "note": "Сохранить", "sets": []}]}]
+    settings = [{"workout_type": 1, "exercise_id": "bench-press", "active": True}]
+    with factory() as db:
+        user = add_user(db, "hidden@example.test", "Шаблоны")
+        uid = str(user.id)
+        db.add(StrengthState(user_id=user.id, version=1, workout_types=templates(), workouts=deepcopy(history), hidden_exercises=deepcopy(settings)))
+        db.commit()
+    login(client)
+    changed = [{**t, "hidden": t["workout_type"] == 1} for t in templates()]
+    saved = client.post('/api/apps/strength', json={"action": "saveWorkoutTypes", "version": 1, "target_user_id": uid, "workout_types": changed}).json()
+    assert saved['ok'] and saved['version'] == 2
+    initial = client.get('/api/apps/strength', params={"action": "getWorkout", "initial": 1, "target_user_id": uid}).json()['workout']
+    assert initial['selected_type'] == 2
+    assert next(t for t in initial['workout_types'] if t['workout_type'] == 1)['hidden'] is True
+    direct = client.get('/api/apps/strength', params={"action": "getWorkout", "type": 1, "target_user_id": uid}).json()['workout']
+    assert direct['session_exercises'][0]['note'] == 'Сохранить'
+    with factory() as db:
+        state = db.scalar(select(StrengthState))
+        assert state.workouts == history and state.hidden_exercises == settings
+    revealed = client.post('/api/apps/strength', json={"action": "saveWorkoutTypes", "version": 2, "target_user_id": uid, "workout_types": [{**t, 'hidden': False} for t in templates()]}).json()
+    assert revealed['ok']
+    assert client.get('/api/apps/strength', params={"action": "getWorkout", "initial": 1, "target_user_id": uid}).json()['workout']['selected_type'] == 1
+
+
 def test_explicit_undo_restores_template_identity_and_keeps_history():
     client, factory = make_client()
     history = [{"session_id": "old", "session_number": 1, "workout_type": 2,
