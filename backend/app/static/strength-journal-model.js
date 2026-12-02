@@ -32,7 +32,56 @@
     var iso=parts[3]+'-'+parts[2]+'-'+parts[1],date=new Date(iso+'T00:00:00Z');
     return !Number.isNaN(date.getTime()) && date.toISOString().slice(0,10)===iso ? iso : null;
   }
-  var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate};
+  function hasFact(exercise){
+    return (exercise.sets || []).some(function(set){return ['factWeight','factReps','rpe'].some(function(key){return !empty(set[key]);});});
+  }
+  function hasRecord(exercise){
+    return !!(String(exercise.note || '').trim() || String(exercise.coachNote || '').trim()) || (exercise.sets || []).some(function(set){
+      return ['planWeight','planReps','factWeight','factReps','rpe'].some(function(key){return !empty(set[key]);}) || !!set.completed;
+    });
+  }
+  // This is a projection only: plans stay in their saved session, never in the catalogue.
+  function journalLayout(options){
+    var sessions=options.sessions,seen=new Set(),rows=[],focus=sessions.findIndex(function(s){return s.session_id===options.focusId;});
+    function add(item,group){
+      var id=String(item.exercise_id);
+      if(seen.has(id))return;
+      seen.add(id);rows.push({item:item,group:group,history:[]});
+    }
+    function savedItem(ex){return options.catalogue.find(function(item){return String(item.exercise_id)===String(ex.id);}) || {exercise_id:ex.id,exercise_name:ex.name,source:'history'};}
+    if(focus>=0){
+      sessions[focus].exercises.forEach(function(ex){add(savedItem(ex),'');});
+    }else{
+      options.templates.forEach(function(template){
+        if(template.active===false || (!options.all && Number(template.workout_type)!==Number(options.type)))return;
+        (options.catalogues[template.workout_type] || []).slice().sort(function(a,b){return Number(a.sort_order)-Number(b.sort_order);}).forEach(function(item){
+          if(item.active!==false && String(item.active)!=='false' && item.catalog_active!==false)add(item,options.all?template.title:'');
+        });
+      });
+      sessions.forEach(function(session){
+        if(!options.all && Number(session.workoutType)!==Number(options.type))return;
+        session.exercises.forEach(function(ex){if(hasRecord(ex))add(savedItem(ex),options.all?'Вне текущих шаблонов':'');});
+      });
+    }
+    var ids=new Set(rows.map(function(row){return String(row.item.exercise_id);}));
+    var upcoming=[];
+    sessions.forEach(function(session,index){
+      var draft=index===options.selectedIndex && !session.exercises.some(hasFact);
+      var pending=options.pendingIds.has(session.session_id) && session.exercises.some(hasRecord);
+      if((pending || draft || index===focus) && (index===focus || session.exercises.some(function(ex){return ids.has(String(ex.id));})))upcoming.push(index);
+    });
+    var upcomingSet=new Set(upcoming),maxHistory=0;
+    rows.forEach(function(row){
+      sessions.forEach(function(session,index){
+        if(upcomingSet.has(index) || (focus>=0 && index>=focus))return;
+        var ex=session.exercises.find(function(ex){return String(ex.id)===String(row.item.exercise_id);});
+        if(ex && hasRecord(ex))row.history.push(index);
+      });
+      maxHistory=Math.max(maxHistory,row.history.length);
+    });
+    return {rows:rows,upcoming:upcoming,historyColumns:maxHistory,columns:Math.max(1,maxHistory+upcoming.length)};
+  }
+  var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate,hasFact:hasFact,hasRecord:hasRecord,journalLayout:journalLayout};
   if(typeof module!=='undefined' && module.exports) module.exports=api;
   else root.StrengthJournalModel=api;
 })(typeof window!=='undefined' ? window : globalThis);

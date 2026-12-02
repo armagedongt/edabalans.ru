@@ -2,6 +2,22 @@
 /* Fixed controls live outside this canvas. Put every new workout card/control
    inside it: CSS zoom changes both dimensions and the visible history capacity. */
 .st-journal-canvas{zoom:var(--st-canvas-zoom,1)}
+.st-journal-past{display:flex;flex:none;justify-content:flex-end;align-items:stretch;gap:var(--st-history-gap)}
+.st-date-history-space{flex:none}
+.st-upcoming-heading{flex:none;width:calc(var(--st-history-width) * var(--st-canvas-zoom,1));border-bottom:2px solid #e4a161}
+#strength-app .st-upcoming-heading .st-date-cell{width:100%;margin:0}
+.st-upcoming-title{box-sizing:border-box;min-height:28px;padding:2px 4px 4px;text-align:center;font:700 11px/1.25 var(--ed-font-body,Manrope,Arial,sans-serif);overflow-wrap:anywhere;color:#7a4b20}
+.st-journal-group{box-sizing:border-box;border-top:1px solid #c9dce6;margin:16px 0 8px;padding:6px 0;font:800 13px/1.4 var(--ed-font-body,Manrope,Arial,sans-serif);color:#516675}
+.st-journal-group span{position:sticky;left:8px;display:inline-block}
+.st-upcoming-exercise-tools{justify-content:flex-end;border-bottom:1px solid #f1e4d6;background:#fffcf8}
+.st-history-row>.st-modern-exercise{border-color:#e3c9aa!important}
+#strength-app[data-journal-view="unified"] .st-modern-head{min-height:44px;box-sizing:border-box}
+.st-journal-empty-row{position:sticky;right:0;box-sizing:border-box;flex:none;width:var(--st-history-width);padding:12px;border:1px solid var(--st-line);border-radius:8px;color:var(--st-muted);font-size:12px}
+@media(max-width:700px){
+ #strength-app[data-journal-view="unified"] .st-grid-set,#strength-app[data-journal-view="unified"] .st-grid-labels{grid-template-columns:20px minmax(0,1fr) minmax(0,.75fr) 40px minmax(0,1.45fr) minmax(0,1.1fr) minmax(0,.8fr);column-gap:5px}
+ #strength-app[data-journal-view="unified"] .st-grid-set input{font-size:16px}
+ #strength-app[data-journal-view="unified"] .st-grid-set input[data-field^="fact"]{font-size:18px}
+}
 /* Prefetch can mount this sheet before the fragment's legacy width limits. */
 #strength-app[data-journal-view]{max-width:none}
 #strength-app .st-header{padding:8px;margin-bottom:8px}

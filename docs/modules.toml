@@ -527,6 +527,7 @@ owns_files = [
   "backend/tests/browser/strength-progression.e2e.mjs", "backend/tests/strength-progression-model.test.mjs",
   "backend/tests/fixtures/strength-progression-cases.mjs", "backend/tests/test_strength_training_reference.py",
   "backend/tests/browser/strength-history-views.e2e.mjs", "backend/tests/browser/strength-editor.e2e.mjs",
+  "backend/tests/browser/strength-unified-journal.e2e.mjs",
   "backend/tests/browser/strength-history-facts.e2e.mjs",
     "backend/app/strength_telegram.py", "backend/tests/test_strength_telegram.py",
     "backend/app/strength_delivery.py", "backend/tests/test_strength_delivery.py",
