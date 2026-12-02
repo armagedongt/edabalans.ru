@@ -15,7 +15,7 @@
 .legacy-upgrade-consent input { margin-top: 5px; flex: 0 0 auto; }
 .legacy-upgrade-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
 .legacy-upgrade-options .account-card { min-height: 0; }
-.legacy-upgrade-options .account-open { margin-top: auto; }
+.legacy-upgrade-options [data-confirmed-buy] { margin-top: auto; }
 @media(max-width: 520px) { .legacy-upgrade-columns { grid-template-columns: 1fr; gap: 0; } }
 .account-shell { width: min(1080px, 100%); margin: auto; padding: 42px 24px 80px; }
 .account-visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0px !important; margin: -1px !important; overflow: hidden !important; clip: rect(0px, 0px, 0px, 0px) !important; white-space: nowrap !important; border: 0px !important; }
