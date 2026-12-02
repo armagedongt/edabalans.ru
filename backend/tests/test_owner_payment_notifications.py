@@ -221,6 +221,28 @@ def test_tariff_is_in_product_line_and_customer_html_is_escaped():
         assert f"crm?user={user.id}" in row.message_text
 
 
+def test_discussion_is_in_tariff_receipt_when_it_was_in_the_checkout():
+    factory = _factory()
+    with factory() as db:
+        user = User()
+        product = Product(code="MASTERCLASS_RECIPES", name="Tariff")
+        db.add_all([user, product])
+        db.flush()
+        payment = _paid_payment()
+        payment.user_id, payment.product_id = user.id, product.id
+        payment.product_name_raw = "С обсуждениями"
+        db.add(payment)
+        db.flush()
+        db.add(OfferCheckout(
+            user_id=user.id, payment_id=payment.id, offer_code="site.masterclass.recipes",
+            title=payment.product_name_raw, items=["ACCESS_MASTERCLASS", "ACCESS_RECIPES", "ACCESS_MASTERCLASS_DISCUSSION"],
+            amount=payment.amount, expires_at=datetime.now(timezone.utc), status="paid",
+        ))
+        db.flush()
+        row = notification_service.enqueue_paid_payment_notification(db, payment)
+        assert "Мастер-класс + Система рецептов + Вопросы и ответы — С обсуждениями" in row.message_text
+
+
 def test_linking_messenger_refreshes_existing_notification_without_another_purchase(monkeypatch):
     factory = _factory()
     delivered = []

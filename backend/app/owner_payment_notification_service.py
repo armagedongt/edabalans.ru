@@ -14,6 +14,7 @@ import urllib.request
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.access_service import DISCUSSION_ACCESS
 from app.config import Settings
 from app.database import SessionLocal
 from app.models import (
@@ -112,7 +113,7 @@ def _buyer_user_id(db: Session, payment: Payment):
     ))
 
 
-def _product_label(db: Session, payment: Payment) -> str:
+def _product_label(db: Session, payment: Payment, checkout: OfferCheckout | None) -> str:
     product = db.get(Product, payment.product_id) if payment.product_id else None
     catalog = db.scalar(select(ManagedDocumentVersion.payload).where(
         ManagedDocumentVersion.document_type == "product-catalog",
@@ -122,7 +123,11 @@ def _product_label(db: Session, payment: Payment) -> str:
     tariff = next((item for item in catalog.get("tariffs", []) if product and item["code"] == product.code), None)
     if tariff:
         names = {item["code"]: item["shortName"] for item in catalog["products"]}
-        return f"{' + '.join(names[code] for code in tariff['products'])} — {payment.product_name_raw}"
+        purchased_discussion = checkout is not None and any(
+            item in {"discussion", DISCUSSION_ACCESS} for item in checkout.items
+        )
+        codes = [code for code in tariff["products"] if code != "discussion" or purchased_discussion]
+        return f"{' + '.join(names[code] for code in codes)} — {payment.product_name_raw}"
     return payment.product_name_raw
 
 
@@ -142,7 +147,7 @@ def _message_for_payment(
         heading = f"⏳ Оплата не завершена · {_amount(payment)}"
     else:
         heading = f"$ {kind} · {_amount(payment)}"
-    lines = [f"<b>{escape(heading)}</b>", "", f"Продукт: {escape(_product_label(db, payment))}",
+    lines = [f"<b>{escape(heading)}</b>", "", f"Продукт: {escape(_product_label(db, payment, checkout))}",
              f"Место покупки: {escape(_source_label(payment, checkout))}", ""]
     if payment.email_at_purchase:
         lines.append(f"Email: {escape(payment.email_at_purchase)}")

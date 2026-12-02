@@ -231,7 +231,8 @@ def test_universal_account_blocks_review_and_uses_server_resources_for_catalog()
     blocked = client.get("/api/account?email=client@example.test")
     assert blocked.status_code == 200
     assert blocked.json()["state"] == "review_required"
-    assert len(blocked.json()["courses"]) == 6
+    assert len(blocked.json()["courses"]) == 7
+    assert any(item["code"] == "discussion" for item in blocked.json()["courses"])
     assert all(item["owned"] is False for item in blocked.json()["courses"])
     assert all(item["app"] is None for item in blocked.json()["courses"])
     assert [item["title"] for item in blocked.json()["applications"]] == [
@@ -245,7 +246,7 @@ def test_universal_account_blocks_review_and_uses_server_resources_for_catalog()
     unknown = client.get("/api/account?email=new@example.test")
     assert unknown.status_code == 200
     assert unknown.json()["state"] == "review_required"
-    assert len(unknown.json()["courses"]) == 6
+    assert len(unknown.json()["courses"]) == 7
     assert len(unknown.json()["applications"]) == 4
 
     with factory() as db:
