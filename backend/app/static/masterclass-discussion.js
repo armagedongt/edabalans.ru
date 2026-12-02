@@ -4,6 +4,7 @@
   const voiceLimit = 16_000_000;
   const voiceBitrate = 128_000;
   const notice = 'Обсуждения пока доступны только автору курса. Дождитесь уведомления об открытии.';
+  const canRead = mode => mode === 'owner' || mode === 'member';
   const panelsByCard = new WeakMap();
   let activePanel = null;
   let releaseComposer = () => {};
@@ -25,7 +26,9 @@
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) {
       const fallback = response.status === 413 ? 'Файл слишком большой.' : 'Не удалось выполнить запрос. Попробуйте ещё раз.';
-      throw new Error(typeof data?.detail === 'string' ? data.detail : fallback);
+      const error = new Error(typeof data?.detail === 'string' ? data.detail : fallback);
+      error.status = response.status;
+      throw error;
     }
     return data;
   }
@@ -359,7 +362,7 @@
       day.classList.remove('day-discussion-open');
     }
     const back = button('← К дню ' + returnEntry.dataset.dayNumber, () => {
-      if (mode === 'owner') writeDiscussionRoute(false);
+      if (canRead(mode)) writeDiscussionRoute(false);
       dismiss();
       entry.scrollIntoView({block:'center',behavior:'instant'});
       entry.focus({preventScroll:true});
@@ -399,7 +402,7 @@
         shown.parentElement.querySelector('.day-discussion-profile-name').setAttribute('aria-expanded', 'false');
       }
     });
-    if (mode !== 'owner') {
+    if (!canRead(mode)) {
       panel.append(element('p', 'day-discussion-access-note', notice));
     } else {
       const fromLink = wanted || new URL(location.href).searchParams.has('discussion_open');
@@ -1263,7 +1266,18 @@
             liveCursor = result.posts.at(-1)?.id || liveCursor;
             changesSince = result.checkedAt;
           } while (result.more && !document.hidden);
-        } catch { /* Keep the last loaded page and retry on the next interval. */ }
+        } catch (error) {
+          if (error.status === 403 && panel.isConnected) {
+            back.click();
+            const state = await requestForDay(dayNumber, '/status').catch(() => null);
+            if (state && entry.isConnected && !canRead(state.mode)) {
+              const card = entry.closest('.day-discussion-entry');
+              const text = card?.querySelector('.day-discussion-entry-copy p');
+              if (text) text.textContent = state.notice || error.message;
+              entry.disabled = true;
+            }
+          }
+        }
         finally {
           refreshing = false;
           if (changed && panel.isConnected) {
@@ -1276,7 +1290,9 @@
       }
       const refreshTimer = setInterval(refresh, 15000);
 
-      actions.append(textarea, status, attach, mic, submit);
+      actions.append(textarea, status);
+      if (initial.canAuthor) actions.append(attach, mic);
+      actions.append(submit);
       form.append(context, photo, voiceFile, photoDraft, voiceDraft, audioFallback, actions);
       panel.append(form, contact, settings);
       positionComposer();
@@ -1346,19 +1362,35 @@
     try { access = await requestForDay(dayNumber, '/status'); }
     catch { return; }
     if (!assignment.isConnected || assignment.previousElementSibling?.classList.contains('day-discussion-entry') ||
-        !['owner', 'locked'].includes(access.mode)) return;
+        !['owner', 'member', 'locked', 'expired', 'offer'].includes(access.mode)) return;
     const entry = element('section', 'day-discussion-entry');
     entry.setAttribute('aria-label', 'Обсуждение дня');
     entry.dataset.dayNumber = dayNumber;
     const copy = element('div', 'day-discussion-entry-copy');
     const heading = element('div', 'day-discussion-entry-heading');
     heading.append(element('strong', '', 'Обсуждение дня'));
-    copy.append(heading, element('p', '', access.mode === 'locked'
-      ? 'Доступ пока закрыт'
-      : 'Прочитайте вопросы, которые задавали другие участники, и ответы на них. Либо задайте свой личный вопрос.'));
+    const description = canRead(access.mode)
+      ? 'Читайте вопросы других участников и ответы Сергея. Задавайте свои вопросы по пройденным материалам.'
+      : access.description || (access.mode === 'expired' ? access.notice : 'Доступ пока закрыт');
+    copy.append(heading, element('p', '', description));
     const go = button('Обсуждение →', () => open(day, go, dayNumber, access.mode), 'next-button ready');
-    entry.append(copy, go);
-    if (access.mode === 'owner') {
+    entry.append(copy);
+    if (access.mode === 'offer') {
+      const sale = button('Посмотреть варианты →', async () => {
+        sale.disabled = true;
+        try {
+          await window.EdabalansMasterclassOfferView.showAccountProduct('discussion', sale);
+        } catch (error) {
+          entry.append(element('p', 'day-discussion-access-note', error.message));
+        } finally {
+          sale.disabled = false;
+        }
+      }, 'next-button ready');
+      entry.append(sale);
+    } else if (access.mode !== 'expired') {
+      entry.append(go);
+    }
+    if (canRead(access.mode)) {
       const count = element('span', 'day-discussion-count');
       count.setAttribute('aria-hidden', 'true');
       go.append(count);
@@ -1366,9 +1398,9 @@
       updateMessageCount(entry, access.total ?? 0, access.unread);
     }
     assignment.before(entry);
-    if (openOnLoad && access.mode === 'owner') {
+    if (openOnLoad && canRead(access.mode)) {
       const requestedAccess = requested === dayNumber ? access : await requestForDay(requested, '/status').catch(() => null);
-      if (assignment.isConnected && requestedAccess?.mode === 'owner') {
+      if (assignment.isConnected && requestedAccess && canRead(requestedAccess.mode)) {
         open(day, go, requested, requestedAccess.mode, wanted);
       }
     }

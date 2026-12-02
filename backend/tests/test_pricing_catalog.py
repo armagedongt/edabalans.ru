@@ -1,4 +1,5 @@
 import os
+from importlib import import_module
 import json
 import uuid
 from copy import deepcopy
@@ -713,5 +714,102 @@ def test_publish_consultation_price_and_support_in_one_pricing_revision():
         public = next(row for row in tariffs if row["code"] == "site.masterclass.consult")
         assert (public["compare_at_amount"], public["sale_amount"], public["course_support_amount"]) == (22500, 16800, 3000)
         assert all("course_support_amount" not in row for row in tariffs if row is not public)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_discussion_release_registers_product_without_rewriting_published_prices():
+    from app.access_service import DISCUSSION_ACCESS
+    from app.masterclass_routes import build_offers, create_offer_checkout_record
+    from app.models import OfferStage
+    from app.product_catalog_service import active_product_catalog
+    from app.public_site_content_service import active_public_site_document
+    from app.tilda_service import grant_payment_access
+
+    migration = import_module("migrations.versions.20261203_0056_masterclass_discussion_sales")
+    client, factory = make_client(enabled=True)
+    try:
+        old = active_with_disabled_original(client, factory)
+        with factory() as db:
+            active_product_catalog(db)
+            active_public_site_document(db, "recipes")
+            db.add(PriceEntry(
+                version_id=uuid.UUID(old["id"]), code="site.masterclass.recipes",
+                name="В группе", section="site_tariffs", product_code="MASTERCLASS_RECIPES",
+                sale_amount=11800, resource_codes=["ACCESS_MASTERCLASS", "ACCESS_RECIPES"],
+                metadata_json={"group_start_date":"2026-12-05"},
+            ))
+            db.commit()
+        with factory.begin() as db:
+            migration.register_product(db.connection())
+            migration.publish_copy(db.connection())
+            migration.publish_prices(db.connection())
+        public = client.get("/api/pricing/site").json()
+        assert public["version"] != old["version_number"]
+        consult = next(row for row in public["tariffs"] if row["code"] == "site.masterclass.consult")
+        assert DISCUSSION_ACCESS in consult["resource_codes"]
+        assert "30 дней" in consult["discussion_description"]
+        middle = next(row for row in public["tariffs"] if row["code"] == "site.masterclass.recipes")
+        assert DISCUSSION_ACCESS in middle["resource_codes"]
+        assert "group_start_date" not in middle
+        with factory.begin() as db:
+            active = db.scalar(select(PricingVersion).where(PricingVersion.status == "active"))
+            price = db.scalar(select(PriceEntry).where(
+                PriceEntry.version_id == active.id, PriceEntry.code == "product.discussion",
+            ))
+            assert price.sale_amount == Decimal(2900)
+            old_consult = db.scalar(select(PriceEntry).where(
+                PriceEntry.version_id == uuid.UUID(old["id"]), PriceEntry.code == "site.masterclass.consult",
+            ))
+            assert DISCUSSION_ACCESS not in old_consult.resource_codes
+            user = User(display_name="Participant")
+            db.add(user)
+            db.flush()
+            now = datetime.now(timezone.utc)
+            db.add(OfferStage(code="standard", name="standard", status="active", duration_hours=0, pricing={}))
+            for code, amount, rights in [
+                ("site.masterclass.basic", 7800, ["ACCESS_MASTERCLASS"]),
+                ("product.recipes", 3900, []), ("product.calories", 3900, []),
+                ("product.consultation", 8900, []), ("upsell.standard.single", 3900, []),
+                ("upsell.standard.consultation", 8900, []),
+                *[(f"upsell.standard.bundle.{n}", n * 3900, []) for n in range(1, 5)],
+            ]:
+                db.add(PriceEntry(version_id=active.id, code=code, name=code, section="products", sale_amount=amount, resource_codes=rights))
+            db.add(Payment(user_id=user.id, source="robokassa", product_name_raw="Минимальный",
+                           price_entry_code="site.masterclass.basic", amount=6800, payment_status="paid"))
+            db.flush()
+            options = build_offers(
+                db, user, "offers-hub", use_pricing_catalog=True,
+                owned_resources_override={"ACCESS_MASTERCLASS"}, focus_product_code="discussion",
+            )
+            single = next(card for card in options["offers"] if card["code"] == "single:discussion")
+            upgrade = next(card for card in options["offers"] if card["code"] == "upgrade:discussion")
+            assert (single["price"], single["items"]) == (2900, ["discussion"])
+            assert (upgrade["price"], upgrade["items"]) == (5000, ["recipes", "discussion"])
+            checkout = create_offer_checkout_record(db, user, options, single)
+            payment = Payment(
+                user_id=user.id, source="robokassa", product_name_raw=checkout.title,
+                payment_status="paid", amount=price.sale_amount,
+            )
+            db.add_all([checkout, payment])
+            db.flush()
+            assert grant_payment_access(db, payment, checkout, now)
+            db.flush()
+            assert not grant_payment_access(db, payment, checkout, now + timedelta(days=1))
+            right = db.scalar(select(UserAccess).join(Resource).where(Resource.code == DISCUSSION_ACCESS))
+            assert right.expires_at - right.granted_at == timedelta(days=30)
+            future_start = now + timedelta(days=2)
+            dated = Payment(
+                user_id=user.id, source="robokassa", product_name_raw="Датированный заказ",
+                payment_status="paid", amount=price.sale_amount,
+                raw_payload={"group_start_at":future_start.isoformat()},
+            )
+            db.add(dated)
+            db.flush()
+            assert grant_payment_access(db, dated, checkout, now)
+            db.flush()
+            dated_right = db.scalar(select(UserAccess).where(UserAccess.source_payment_id == dated.id))
+            stored_expiry = dated_right.expires_at.replace(tzinfo=timezone.utc)
+            assert stored_expiry == future_start + timedelta(days=30)
     finally:
         app.dependency_overrides.clear()

@@ -21,6 +21,10 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.account_auth_routes import ACCOUNT_MANAGER_EMAIL, ACCOUNT_VIEW_HEADER, native_session_actor, primary_email
+from app.access_service import DISCUSSION_ACCESS, discussion_access_window
+from app.course_access_service import active_resource_codes
+from app.pricing_service import active_pricing_version, pricing_entry_map
+from app.product_catalog_service import product_public
 from app.config import get_settings
 from app.course_material_routes import component_asset
 from app.course_structure_service import active_course_version, discussion_intro
@@ -45,6 +49,7 @@ VOICE_BITRATE = 128_000
 # Lower-rate AAC encoders can pad the last frame by a fraction of a second.
 VOICE_PADDING_BYTES = VOICE_BITRATE // 8 // 3
 NOTICE = "Обсуждения пока доступны только автору курса. Дождитесь уведомления об открытии."
+EXPIRED_NOTICE = "Доступ к обсуждениям закончился. С подключения прошло 30 дней."
 PRIVATE_HEADERS = {"Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow"}
 
 
@@ -61,6 +66,44 @@ def require_owner(request: Request, db: Session) -> User:
     actor = owner(request, db)
     if actor is None:
         raise HTTPException(403, NOTICE)
+    if request.method != "GET" and request.headers.get("origin") != str(request.base_url).rstrip("/"):
+        raise HTTPException(403, "Откройте обсуждение в кабинете.")
+    return actor
+
+
+def participant(request: Request, db: Session, day_number: int) -> tuple[User | None, str]:
+    if not get_settings().masterclass_discussion_pilot or request.headers.get(ACCOUNT_VIEW_HEADER):
+        return None, "locked"
+    actor = owner(request, db)
+    if actor is not None:
+        return actor, "owner"
+    actor = native_session_actor(request, db)
+    if actor is None:
+        return None, "locked"
+    now = datetime.now(UTC)
+    expires_at = discussion_access_window(db, actor.id)
+    if expires_at is None:
+        return None, "locked"
+    if as_utc(expires_at) <= now:
+        return None, "expired"
+    from app.masterclass_routes import course_context_for_member, course_day_can_open, resolve_masterclass_user
+
+    try:
+        resolve_masterclass_user(request, db, "", get_settings())
+    except HTTPException as error:
+        if error.status_code in {401, 403}:
+            return None, "locked"
+        raise
+    day = course_context_for_member(db, actor.id).days.get(day_number)
+    if day is None or day.get("accessDenied") or not course_day_can_open(db, actor.id, day_number, now)[0]:
+        return None, "locked"
+    return actor, "member"
+
+
+def require_participant(request: Request, db: Session, day_number: int) -> User:
+    actor, mode = participant(request, db, day_number)
+    if actor is None:
+        raise HTTPException(403, EXPIRED_NOTICE if mode == "expired" else "Обсуждение дня недоступно.")
     if request.method != "GET" and request.headers.get("origin") != str(request.base_url).rstrip("/"):
         raise HTTPException(403, "Откройте обсуждение в кабинете.")
     return actor
@@ -337,20 +380,32 @@ def voice_template() -> str:
 
 
 @router.get("/day-{day_number}/status")
-def status(day_number: int, request: Request, db: Session = Depends(get_db)) -> dict:
+def status(day_number: int, request: Request, response: Response, db: Session = Depends(get_db)) -> dict:
+    response.headers.update(PRIVATE_HEADERS)
     if not get_settings().masterclass_discussion_pilot:
         return {"mode": "off"}
-    actor = owner(request, db)
+    actor, mode = participant(request, db, day_number)
     if actor is None:
+        if mode == "expired":
+            return {"mode": "expired", "notice": EXPIRED_NOTICE}
+        viewer = native_session_actor(request, db) if not request.headers.get(ACCOUNT_VIEW_HEADER) else None
+        owned = active_resource_codes(db, viewer.id) if viewer is not None else set()
+        if "ACCESS_MASTERCLASS" in owned and DISCUSSION_ACCESS not in owned:
+            pricing = active_pricing_version(db)
+            entry = pricing_entry_map(db, pricing).get("product.discussion") if pricing else None
+            if entry is not None and entry.enabled and entry.sale_amount > 0:
+                product = product_public(db, "discussion")
+                if product["status"] == "active":
+                    return {"mode": "offer", "name": product["name"], "description": product["description"]}
         return {"mode": "locked", "notice": NOTICE}
     require_day(db, day_number)
-    return {"mode": "owner", "unread": count_unread(db, actor.id, day_number), "total": total_posts(db, day_number)}
+    return {"mode": mode, "unread": count_unread(db, actor.id, day_number), "total": total_posts(db, day_number)}
 
 
 @router.get("/day-{day_number}/thread")
 def thread(day_number: int, request: Request, response: Response, db: Session = Depends(get_db), after: int | None = Query(default=None, ge=0),
            around: int | None = Query(default=None, ge=1), changed_since: datetime | None = None) -> dict:
-    actor = require_owner(request, db)
+    actor = require_participant(request, db, day_number)
     day = require_day(db, day_number)
     initial = after is None and around is None
     if initial or changed_since is not None:
@@ -392,7 +447,7 @@ def create_post(
     featured: bool = Form(default=False), photo: UploadFile | None = File(default=None),
     voice: UploadFile | None = File(default=None),
 ) -> dict:
-    actor = require_owner(request, db)
+    actor = require_participant(request, db, day_number)
     require_day(db, day_number)
     lock_owner(db, actor.id)
     response.headers.update(PRIVATE_HEADERS)
@@ -406,7 +461,7 @@ def create_post(
     if reply_to is not None and (question is None or question.removed_at):
         raise HTTPException(404, "Исходное сообщение недоступно.")
     is_author = actor.id == discussion_author(db)
-    if (featured or voice is not None) and not is_author:
+    if (featured or voice is not None or photo is not None) and not is_author:
         raise HTTPException(403, "Это действие доступно автору обсуждения.")
     if featured and (question is None or question.author_id == actor.id):
         raise HTTPException(422, "Ответ можно отметить у чужого сообщения.")
@@ -463,7 +518,7 @@ def managed_post(db: Session, day_number: int, post_id: int, actor: User, *, rem
 @router.patch("/day-{day_number}/posts/{post_id}")
 def edit_post(day_number: int, post_id: int, body: PostEdit, request: Request, response: Response,
               db: Session = Depends(get_db)) -> dict:
-    actor = require_owner(request, db)
+    actor = require_participant(request, db, day_number)
     require_day(db, day_number)
     post = managed_post(db, day_number, post_id, actor, removing=False)
     if post.removed_at:
@@ -482,7 +537,7 @@ def edit_post(day_number: int, post_id: int, body: PostEdit, request: Request, r
 @router.delete("/day-{day_number}/posts/{post_id}")
 def remove_post(day_number: int, post_id: int, request: Request, response: Response,
                 db: Session = Depends(get_db)) -> dict:
-    actor = require_owner(request, db)
+    actor = require_participant(request, db, day_number)
     require_day(db, day_number)
     post = managed_post(db, day_number, post_id, actor, removing=True)
     own_post = post.author_id == actor.id
@@ -509,7 +564,7 @@ class ReadBatch(BaseModel):
 
 @router.post("/day-{day_number}/read")
 def mark_read(day_number: int, batch: ReadBatch, request: Request, db: Session = Depends(get_db)) -> dict:
-    actor = require_owner(request, db)
+    actor = require_participant(request, db, day_number)
     require_day(db, day_number)
     lock_owner(db, actor.id)
     unread = db.scalars(unread_query(actor.id, day_number).where(Post.id.in_(batch.ids))).all()
@@ -520,7 +575,7 @@ def mark_read(day_number: int, batch: ReadBatch, request: Request, db: Session =
 
 @router.get("/day-{day_number}/posts/{post_id}/{kind}")
 def media(day_number: int, post_id: int, kind: str, request: Request, db: Session = Depends(get_db)) -> FileResponse:
-    require_owner(request, db)
+    require_participant(request, db, day_number)
     require_day(db, day_number)
     post = db.scalar(select_day(day_number).where(Post.id == post_id))
     if post and not post.removed_at and kind == "photo" and post.photo:
@@ -542,7 +597,7 @@ def update_profile(
     visible: bool = Form(default=False), photo: UploadFile | None = File(default=None),
     remove_photo: bool = Form(default=False),
 ) -> dict:
-    actor = require_owner(request, db)
+    actor = require_participant(request, db, day_number)
     require_day(db, day_number)
     lock_owner(db, actor.id)
     profile = db.get(Profile, actor.id)
@@ -575,7 +630,7 @@ def update_profile(
 
 @router.get("/day-{day_number}/profile/photo/{key}")
 def profile_photo(day_number: int, key: UUID, request: Request, db: Session = Depends(get_db)) -> FileResponse:
-    actor = require_owner(request, db)
+    actor = require_participant(request, db, day_number)
     require_day(db, day_number)
     posted = exists(select(Post.id).where(Post.author_id == Profile.user_id, Post.day_number == day_number))
     profile = db.scalar(select(Profile).where(

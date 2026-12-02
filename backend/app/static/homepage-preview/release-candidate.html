@@ -3439,11 +3439,13 @@
           chat.querySelector(':scope > span:last-child').textContent =
             'Общий чат участников — лично отвечаю на вопросы каждый день';
         }
+        const discussionItem = catalogItem?.cloneNode(true) || list.querySelector('li')?.cloneNode(true);
+        if (discussionItem) discussionItem.querySelector('use')?.setAttribute('href', '#edb-icon-chat');
         if (plan.dataset.priceCode === 'site.masterclass.consult') {
           const text = [...list.querySelectorAll('li strong')].find(item => item.textContent.startsWith('Индивидуальная консультация'));
           if (text) text.textContent = 'Индивидуальная консультация и разбор дневника в конце программы';
         }
-        tariffDetails.set(plan, { header, button, note, ribbon, list, catalogItem, chat });
+        tariffDetails.set(plan, { header, button, note, ribbon, list, catalogItem, chat, discussionItem });
       }
 
       function groupDateLabel(day) {
@@ -3452,7 +3454,7 @@
       }
 
       function renderTariffDetails(plan, tariff) {
-        const { header, button, note, ribbon, list, catalogItem, chat } = tariffDetails.get(plan);
+        const { header, button, note, ribbon, list, catalogItem, chat, discussionItem } = tariffDetails.get(plan);
         const group = tariff.group_start_date;
         button.disabled = Boolean(tariff.sales_closed);
         button.textContent = group
@@ -3480,6 +3482,15 @@
           question.setAttribute('aria-label', 'Почему количество мест ограничено');
           question.addEventListener('click', () => placesInfo.showModal());
           note.append(countText[count], question);
+        }
+        if (discussionItem) {
+          if (tariff.discussion_description) {
+            const text = discussionItem.querySelector(':scope > span:last-child');
+            if (text) text.textContent = tariff.discussion_description;
+            list.append(discussionItem);
+          } else {
+            discussionItem.remove();
+          }
         }
         note.hidden = !note.textContent;
       }

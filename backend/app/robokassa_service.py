@@ -509,9 +509,18 @@ def create_member_offer_payment(
         raise RobokassaError("Предложение уже используется в другом счёте")
     payment_id = uuid.uuid4()
     invoice_id = str(_invoice_id(payment_id))
+    product_id = None
+    if checkout.items == ["discussion"] and checkout.price_entry_code and checkout.pricing_version_id:
+        product_id = db.scalar(
+            select(Product.id).join(PriceEntry, PriceEntry.product_code == Product.code).where(
+                PriceEntry.version_id == checkout.pricing_version_id,
+                PriceEntry.code == checkout.price_entry_code,
+            )
+        )
     payment = Payment(
         id=payment_id,
         user_id=user.id,
+        product_id=product_id,
         pricing_version_id=checkout.pricing_version_id,
         price_entry_code=checkout.price_entry_code,
         source=SOURCE,

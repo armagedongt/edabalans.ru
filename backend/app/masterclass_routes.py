@@ -18,7 +18,7 @@ from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.app_service import AppAccessError, primary_email, require_user_resource, resolve_user_for_resource
-from app.access_service import course_start_is_open
+from app.access_service import DISCUSSION_ACCESS, course_start_is_open, discussion_access_window
 from app.dqs_access_service import DQS_REVEAL_EVENT_KEY, require_dqs_revealed
 from app.account_auth_routes import require_native_user
 from app.app_auth import create_placement_token, require_placement
@@ -58,7 +58,7 @@ from app.masterclass_offer_rules import (
 )
 from app.pricing_service import active_pricing_version, pricing_entry_map
 from app.product_identity import purchased_products
-from app.product_catalog_service import product_public
+from app.product_catalog_service import product_public, tariff_public
 from app.public_site_content_service import (
     active_public_site_document,
     serialize_public_site_rendered_document,
@@ -2480,6 +2480,69 @@ def build_offers(
         if consultation_visible:
             cards.append(consultation_card)
         cards.extend(single_card(*item, discounted=False) for item in missing[: 3 - len(cards)])
+    discussion_price = catalog.get("product.discussion")
+    discussion_cards = []
+    if (
+        discussion_price and discussion_price.enabled and discussion_price.sale_amount > 0
+        and "ACCESS_MASTERCLASS" in owned and DISCUSSION_ACCESS not in owned
+        and products["discussion"]["status"] == "active"
+        and (user is None or discussion_access_window(db, user.id) is None)
+    ):
+        discussion = products["discussion"]
+        price = int(discussion_price.sale_amount)
+        regular = int(discussion_price.regular_amount or discussion_price.sale_amount)
+        discussion_cards.append({
+            "code": "single:discussion", "composition": "single",
+            "title": discussion["name"], "description": discussion["description"],
+            "long_description": "", "details": [], "items": ["discussion"],
+            "standard_price": regular, "price": price, "price_code": discussion_price.code,
+        })
+        detail = bundle_detail("discussion", products)
+        for card in cards:
+            if card["composition"] != "bundle":
+                continue
+            discussion_cards.append({
+                **card,
+                "code": card["code"] + ":discussion",
+                "title": card["title"] + " + " + discussion["name"],
+                "details": [*card["details"], detail],
+                "items": [*card["items"], "discussion"],
+                "standard_price": card["standard_price"] + regular,
+                "price": card["price"] + price,
+                "price_code": card["price_code"] + "+discussion",
+                "price_entry_code": None,
+            })
+        middle, basic = catalog.get("site.masterclass.recipes"), catalog.get("site.masterclass.basic")
+        if (
+            middle and middle.enabled and basic and basic.enabled and "ACCESS_RECIPES" not in owned
+            and DISCUSSION_ACCESS in (middle.resource_codes or [])
+        ):
+            recipe_price = catalog.get("product.recipes")
+            paid_base = basic.sale_amount if stage_override is not None else db.scalar(
+                select(Payment.amount).where(
+                    Payment.user_id == user.id,
+                    Payment.price_entry_code == basic.code,
+                    Payment.payment_status.in_(("paid", "confirmed")),
+                    Payment.amount_is_estimated.is_(False),
+                    Payment.amount.is_not(None),
+                ).order_by(Payment.paid_at.desc().nullslast(), Payment.created_at.desc()).limit(1)
+            )
+            delta = int(middle.sale_amount - paid_base) if paid_base is not None else 0
+            recipes_sold_separately = any(card["items"] == ["recipes"] for card in cards)
+            recipe_amount = int(recipe_price.sale_amount) if recipe_price else 0
+            if recipes_sold_separately and stage.code != "standard":
+                recipe_amount = min(recipe_amount, single_price)
+            if recipe_price and recipe_price.enabled and price < delta <= price + recipe_amount:
+                middle_name = tariff_public(db, middle.product_code or "")
+                discussion_cards.insert(1, {
+                    "code": "upgrade:discussion", "composition": "bundle",
+                    "title": f"Перейти на тариф «{middle_name['name'] if middle_name else middle.name}»",
+                    "description": "", "long_description": "",
+                    "details": [bundle_detail("recipes", products), detail],
+                    "items": ["recipes", "discussion"],
+                    "standard_price": int(recipe_price.regular_amount or recipe_price.sale_amount) + regular,
+                    "price": delta, "price_code": "upgrade:discussion", "price_entry_code": None,
+                })
     visible_expiry = None if placement == "day-1-offer" else (
         aware_utc(own.expires_at).isoformat() if own and own.expires_at else None
     )
@@ -2510,9 +2573,13 @@ def build_offers(
             "name": products["consultation"]["name"],
         })
     focusable_product_codes = [code for code, _ in missing]
+    if discussion_cards:
+        focusable_product_codes.append("discussion")
     if consultation_missing:
         focusable_product_codes.append("consultation")
-    if focus_product_code is not None:
+    if focus_product_code == "discussion" and discussion_cards:
+        cards = discussion_cards
+    elif focus_product_code is not None:
         if focus_product_code not in focusable_product_codes:
             raise HTTPException(409, "Этот продукт сейчас недоступен для покупки")
         if focus_product_code == "consultation":
@@ -2523,7 +2590,7 @@ def build_offers(
             )
             focused_single = single_card(focus_product_code, focused_product)
         focused_bundles = [
-            card for card in cards
+            card for card in [*cards, *discussion_cards]
             if card["composition"] == "bundle" and focus_product_code in card["items"]
         ]
         if focus_product_code == "consultation":
@@ -2532,14 +2599,18 @@ def build_offers(
             # focused view into a consultation-only bundle list.
             cards = [
                 focused_single,
-                *[card for card in cards if card["code"] != focused_single["code"]],
+                *[card for card in [*cards, *discussion_cards] if card["code"] != focused_single["code"]],
             ]
         else:
-            cards = [focused_single, *focused_bundles[:2]]
+            existing_bundles = [card for card in focused_bundles if "discussion" not in card["items"]]
+            discussion_bundles = [card for card in focused_bundles if "discussion" in card["items"]]
+            cards = [focused_single, *existing_bundles[:2], *discussion_bundles]
+    if focus_product_code is None:
+        cards = [*cards[:3], *discussion_cards]
     for card in cards:
         card["saving"] = card["standard_price"] - card["price"]
         card["saving_percent"] = round(card["saving"] * 100 / card["standard_price"]) if card["standard_price"] else 0
-    visible_cards = cards if focus_product_code == "consultation" else cards[:3]
+    visible_cards = cards
     visible_product_codes = {
         product_code
         for card in visible_cards

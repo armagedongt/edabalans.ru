@@ -418,6 +418,7 @@ def account_product_definitions(db: Session) -> list[dict]:
         ("masterclass", "masterclass"), ("recipes", "recipes"),
         ("calories", "calories"), ("strength", "training"),
         ("recordings", "recordings"), ("consultation", "consultation"),
+        ("discussion", "discussion"),
     ):
         definition = product_public(db, catalog_code)
         definition["account_code"] = account_code

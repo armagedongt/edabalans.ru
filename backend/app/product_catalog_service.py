@@ -6,6 +6,7 @@ import json
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.access_service import DISCUSSION_ACCESS
 from app.managed_documents import ensure_seed_document, publish_document
 from app.models import ManagedDocumentVersion
 
@@ -17,6 +18,7 @@ SCHEMA_VERSION = 2
 # These links change behaviour (access and app launch), so they deliberately do
 # not appear in the editorial editor. The product catalog owns public wording.
 PRODUCT_CONNECTIONS = {
+    "discussion": {"resource": DISCUSSION_ACCESS, "app": "masterclass-course", "ready": True},
     "masterclass": {"resource": "ACCESS_MASTERCLASS", "app": "masterclass-course", "ready": True},
     "recipes": {"resource": "ACCESS_RECIPES", "app": "recipes-course", "ready": True, "maintenance": False},
     "calories": {"resource": "ACCESS_CALORIES", "app": "calories-course", "ready": False, "maintenance": False},
@@ -32,6 +34,19 @@ PRODUCT_CONNECTIONS = {
 # когда появится самостоятельное управление ремонтом, оно задаётся здесь.
 MAINTENANCE_APPS = frozenset()
 
+DISCUSSION_PRODUCT_COPY = {
+    "code": "discussion",
+    "shortName": "Вопросы и ответы",
+    "fullName": "Вопросы и ответы с Сергеем",
+    "descriptor": (
+        "Читайте вопросы других участников и мои ответы на них. "
+        "Задавайте свои вопросы по пройденным материалам — я лично отвечаю каждому. "
+        "Доступ к обсуждениям и ответам действует 30 дней с подключения."
+    ),
+    "status": "active",
+    "marketing": "",
+}
+
 PRODUCT_CATALOG_SEED = {
     "schemaVersion": SCHEMA_VERSION,
     "products": [
@@ -43,11 +58,12 @@ PRODUCT_CATALOG_SEED = {
         {"code": "consultation", "shortName": "Индивидуальная консультация", "fullName": "Индивидуальная консультация", "descriptor": "Разбор дневника питания, определение плана действий и ответы на любые вопросы.", "status": "active", "programReference": "Сценарий индивидуальной консультации", "ai": {"core": "Сначала разбирается дневник, затем обсуждаются выводы удобным способом.", "mechanics": "Предварительный разбор дневника и индивидуальное обсуждение звонком или голосовыми сообщениями.", "outcome": "Человек получает разбор своей ситуации и ответы на личные вопросы.", "theses": "Основание консультации — реальная история питания, а не общий совет.", "pains": "Хочу понять свою ситуацию и задать личные вопросы.", "limits": "Не является медицинской услугой и не заменяет назначения врача."}},
         {"code": "coaching", "shortName": "Сопровождение", "fullName": "Индивидуальное сопровождение", "descriptor": "Как получать регулярную поддержку при внедрении изменений в питание", "status": "planned", "programReference": "Будущая программа индивидуального сопровождения", "ai": {"core": "", "mechanics": "", "outcome": "", "theses": "", "pains": "", "limits": "Содержание продукта ещё не утверждено."}},
         {"code": "intensive", "shortName": "Бесплатный интенсив", "fullName": "Бесплатный интенсив «Последнее похудение»", "descriptor": "Как начать разбираться в похудении без жёстких ограничений", "status": "active", "programReference": "Программа бесплатного интенсива «Последнее похудение»", "ai": {"core": "Бесплатная вводная программа о плане похудения и базовых ошибках.", "mechanics": "Учебные материалы и практические задания.", "outcome": "Человек понимает первые шаги и недостающие навыки.", "theses": "Похудение начинается не с жёстких ограничений.", "pains": "Не понимаю, с чего начать и почему прежние попытки не держатся.", "limits": "Не является индивидуальной консультацией."}},
+        DISCUSSION_PRODUCT_COPY,
     ],
     "tariffs": [
         {"code": "MASTERCLASS_BASIC", "name": "Минимальный", "descriptor": "Мастер-класс и все основные инструменты.", "products": ["masterclass"], "status": "active"},
-        {"code": "MASTERCLASS_RECIPES", "name": "Стандартный", "descriptor": "Мастер-класс вместе с Системой рецептов.", "products": ["masterclass", "recipes"], "status": "active"},
-        {"code": "MASTERCLASS_CONSULT", "name": "С консультацией", "descriptor": "Полный тариф с индивидуальным разбором.", "products": ["masterclass", "recipes", "consultation"], "status": "active"},
+        {"code": "MASTERCLASS_RECIPES", "name": "С обсуждениями", "descriptor": "Мастер-класс, Система рецептов и 30 дней ответов Сергея на ваши вопросы по материалам.", "products": ["masterclass", "recipes", "discussion"], "status": "active"},
+        {"code": "MASTERCLASS_CONSULT", "name": "С консультацией", "descriptor": "Полный тариф с индивидуальным разбором.", "products": ["masterclass", "recipes", "consultation", "discussion"], "status": "active"},
     ],
 }
 

@@ -4,7 +4,7 @@ import hashlib
 import re
 import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -22,7 +22,22 @@ from app.models import (
 
 
 BLOCKING_REVIEW_STATUSES = {"waiting_registration", "pending", "conflict"}
+DISCUSSION_ACCESS = "ACCESS_MASTERCLASS_DISCUSSION"
+DISCUSSION_ACCESS_DURATION = timedelta(days=30)
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
+
+def discussion_access_window(db: Session, user_id: uuid.UUID) -> datetime | None:
+    return db.scalar(
+        select(UserAccess.expires_at).join(Resource).where(
+            UserAccess.user_id == user_id,
+            Resource.code == DISCUSSION_ACCESS,
+            Resource.status == "active",
+            UserAccess.revoked_at.is_(None),
+            UserAccess.paused_at.is_(None),
+            UserAccess.expires_at.is_not(None),
+        ).order_by(UserAccess.expires_at.desc()).limit(1)
+    )
 
 
 def normalized_email(value: str | None) -> str:
@@ -178,9 +193,12 @@ def grant_resources(
                     source_payment_id=source_payment_id,
                     source=source,
                     granted_at=now,
+                    expires_at=now + DISCUSSION_ACCESS_DURATION if code == DISCUSSION_ACCESS else None,
                 )
             )
             granted.append(code)
+        if code == DISCUSSION_ACCESS:
+            continue
         mode = (unlock_modes or {}).get(code, "paced")
         if mode not in {"paced", "fully_unlocked"}:
             raise ValueError(f"invalid unlock mode for {code}")

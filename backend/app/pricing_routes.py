@@ -49,7 +49,7 @@ from app.pricing_service import (
     serialize_version,
     site_tariff_amount,
 )
-from app.product_catalog_service import tariff_public
+from app.product_catalog_service import product_public, tariff_public
 
 
 router = APIRouter(tags=["pricing"])
@@ -311,6 +311,10 @@ def site_pricing_payload(
                 "name": catalog_tariff["name"] if catalog_tariff else entry.name,
                 "descriptor": catalog_tariff["description"] if catalog_tariff else "",
                 "products": catalog_tariff["products"] if catalog_tariff else [],
+                "discussion_description": (
+                    product_public(db, "discussion")["description"]
+                    if "ACCESS_MASTERCLASS_DISCUSSION" in (entry.resource_codes or []) else None
+                ),
             }
         )
     entries.sort(key=lambda item: item["sort_order"])

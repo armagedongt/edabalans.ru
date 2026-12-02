@@ -67,6 +67,7 @@ DNS и настройки мессенджеров: общий вход напр
 | курс по тренировкам, с дивана | `training` | `products.training` → `modules/training/README.md`: программа и материалы; коммерческая граница — `PRODUCTS.md`, приложение — отдельный `products.strength` |
 | два разбора, записи консультаций | `recordings` | `PRODUCTS.md`; не расширять состав сверх утверждённого |
 | консультация, индивидуальный разбор | `consultation` | `PRODUCTS.md`, программа `content/public-site/homepage/consultation.md` |
+| обсуждения, вопросы и ответы с Сергеем | `discussion` | Право и срок — [обсуждения дней](modules/masterclass/COURSE_RUNTIME.md#обсуждения-дней), цена — `product.discussion` |
 | сопровождение, коучинг | `coaching` | `platform.commerce` → `PRODUCTS.md`, `../ROBOKASSA_PAYMENTS.md` |
 | интенсив, бесплатный, последнее похудение | `intensive` | `products.intensive` → `../INTENSIVE_PAGES.md` |
 | минимальный, базовый тариф | `MASTERCLASS_BASIC` | тариф активного каталога; цена — `platform.commerce` |

@@ -3332,12 +3332,12 @@ def test_course_progress_is_server_side_and_steps_are_strictly_sequential():
 
     account = client.get("/api/account?email=member@example.test")
     assert account.status_code == 200
-    assert account.json()["courses"][0]["tariff"] == "Стандартный"
+    assert account.json()["courses"][0]["tariff"] == "С обсуждениями"
     assert account.json()["purchased_products"][0]["product_code"] == "MASTERCLASS_RECIPES"
 
     state = client.get("/api/masterclass/course?email=member@example.test")
     assert state.status_code == 200
-    assert state.json()["masterclass_tariff"] == "Стандартный"
+    assert state.json()["masterclass_tariff"] == "С обсуждениями"
     day = state.json()["days"][0]
     assert day["opened"] is True
     assert day["steps_total"] == len(

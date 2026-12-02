@@ -21,12 +21,14 @@ from sqlalchemy.pool import StaticPool
 
 from app.account_auth_routes import ACCOUNT_MANAGER_EMAIL, ACCOUNT_VIEW_HEADER, COOKIE_NAME
 from app.account_security import token_hash
+from app.access_service import DISCUSSION_ACCESS, grant_resources
 from app.database import Base, get_db
+from app.legal_service import accept_current_legal_documents, current_legal_versions
 from app import masterclass_discussion as discussion
 from app import masterclass_discussion_push as push
 from app.course_structure_routes import editor_payload
 from app.course_structure_service import course_context, publish_course_structure
-from app.models import AccountCredential, AccountSession, MasterclassDiscussionPost, MasterclassDiscussionProfile, MessengerAccount, User, UserEmail
+from app.models import AccountCredential, AccountSession, MasterclassDiscussionPost, MasterclassDiscussionProfile, MessengerAccount, Resource, User, UserAccess, UserEmail
 
 BASE = discussion.day_path(4)
 ORIGIN = "https://testserver"
@@ -89,7 +91,7 @@ def test_pilot_allows_only_direct_owner(pilot):
         assert other.get(BASE + "/posts/1/photo").status_code == 403
         assert other.post(BASE + "/read", json={"ids":[1]}).status_code == 403
     with factory() as db:
-        member = db.scalar(select(User).where(User.display_name == "member"))
+        member = db.scalar(select(User).join(UserEmail).where(UserEmail.email_normalized == "member@example.test"))
     direct = client("owner")
     assert direct.get(BASE + "/thread", headers={ACCOUNT_VIEW_HEADER:str(member.id)}).status_code == 403
     assert direct.get(BASE + "/status").json() == {"mode":"owner","unread":1,"total":1}
@@ -97,6 +99,41 @@ def test_pilot_allows_only_direct_owner(pilot):
     settings.masterclass_discussion_pilot = False
     assert direct.get(BASE + "/status").json() == {"mode":"off"}
     assert direct.get(BASE + "/thread").status_code == 403
+
+
+def give_discussion_access(factory):
+    with factory.begin() as db:
+        member = db.scalar(select(User).join(UserEmail).where(UserEmail.email_normalized == "member@example.test"))
+        member.access_review_status = "completed"
+        accept_current_legal_documents(db, member.id, list(current_legal_versions()), source="test")
+        for code in ("ACCESS_MASTERCLASS", DISCUSSION_ACCESS):
+            db.add(Resource(code=code, name=code, status="active"))
+        db.flush()
+        grant_resources(
+            db, member, ["ACCESS_MASTERCLASS", DISCUSSION_ACCESS], source="test",
+            unlock_modes={"ACCESS_MASTERCLASS": "fully_unlocked"},
+            start_modes={"ACCESS_MASTERCLASS": "open"},
+        )
+        db.flush()
+        access = db.scalar(select(UserAccess).join(Resource).where(Resource.code == DISCUSSION_ACCESS))
+        assert access.expires_at - access.granted_at == timedelta(days=30)
+
+
+def test_discussion_access_expires_without_exposing_thread_or_attachments(pilot):
+    client, factory, _ = pilot
+    give_discussion_access(factory)
+    participant = client("member")
+    assert participant.get(BASE + "/status").json()["mode"] == "member"
+    assert participant.get(BASE + "/thread").status_code == 200
+    assert participant.post(BASE + "/read", json={"ids":[1]}).status_code == 200
+    with factory.begin() as db:
+        access = db.scalar(select(UserAccess).join(Resource).where(Resource.code == DISCUSSION_ACCESS))
+        access.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    assert participant.get(BASE + "/status").json()["mode"] == "expired"
+    assert participant.get(BASE + "/thread").status_code == 403
+    assert participant.get(BASE + "/posts/1/photo").status_code == 403
+    assert participant.post(BASE + "/read", json={"ids":[1]}).status_code == 403
+    assert client("owner").get(BASE + "/thread").status_code == 200
 
 
 def test_registered_account_profiles_are_initialized_once(pilot):
@@ -328,7 +365,7 @@ def test_profile_and_private_photo_are_bound_to_native_account(pilot):
     assert owner.get(profile["avatar"]).status_code == 404
 
 
-def test_participant_identity_is_visible_only_in_owner_session(pilot, monkeypatch):
+def test_participant_identity_is_visible_only_in_owner_session(pilot):
     client, factory, _ = pilot
     owner, member = client("owner"), client("member")
     now = datetime.now(UTC)
@@ -363,15 +400,14 @@ def test_participant_identity_is_visible_only_in_owner_session(pilot, monkeypatc
     assert answer.json()["posts"][0]["ownerIdentity"] == identity
     assert member.get(BASE + "/thread").status_code == 403
 
-    # Simulate participant access in the isolated test app without changing the deployment gate.
-    monkeypatch.setattr(discussion, "owner", discussion.native_session_actor)
-    for viewer, headers in [(member, {}), (owner, {ACCOUNT_VIEW_HEADER:str(member_id)})]:
-        public_thread = viewer.get(BASE + "/thread", headers=headers)
-        assert public_thread.status_code == 200
-        assert public_thread.json()["posts"][1]["name"] == "Смелая лиса"
-        for post in public_thread.json()["posts"] + public_thread.json()["related"]:
-            assert "ownerIdentity" not in post
-        assert "linked_nick" not in public_thread.text and "member@example.test" not in public_thread.text
+    give_discussion_access(factory)
+    public_thread = member.get(BASE + "/thread")
+    assert public_thread.status_code == 200
+    assert public_thread.json()["posts"][1]["name"] == "Смелая лиса"
+    for post in public_thread.json()["posts"] + public_thread.json()["related"]:
+        assert "ownerIdentity" not in post
+    assert "linked_nick" not in public_thread.text and "member@example.test" not in public_thread.text
+    assert owner.get(BASE + "/thread", headers={ACCOUNT_VIEW_HEADER:str(member_id)}).status_code == 403
 
 
 def test_empty_display_name_has_stable_two_word_alias(pilot):

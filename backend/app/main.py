@@ -17,7 +17,11 @@ from app.strength_telegram import router as strength_telegram_router
 from app.strength_delivery import router as strength_delivery_router
 from app.tilda_routes import router as tilda_router
 from app.masterclass_routes import router as masterclass_router
-from app.masterclass_discussion import require_owner as require_discussion_owner, require_push_actor
+from app.masterclass_discussion import (
+    require_owner as require_discussion_owner,
+    require_participant as require_discussion_participant,
+    require_push_actor,
+)
 from app.masterclass_discussion import router as masterclass_discussion_router
 from app.app_auth import router as app_auth_router
 from app.account_auth_routes import (
@@ -203,7 +207,14 @@ async def protect_native_account_host(request: Request, call_next):
                 if consent:
                     require_push_actor(request, db)
                 else:
-                    require_discussion_owner(request, db)
+                    day, _, _ = discussion_path.partition("/")
+                    number = day.removeprefix("day-")
+                    if day.startswith("day-") and number.isascii() and number.isdecimal() and len(number) <= 3 and operation[1] not in {
+                        ("voice-preview",), ("push", "test"),
+                    }:
+                        require_discussion_participant(request, db, int(number))
+                    else:
+                        require_discussion_owner(request, db)
             except HTTPException as exc:
                 return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers={"Cache-Control":"no-store"})
         return await call_next(request)

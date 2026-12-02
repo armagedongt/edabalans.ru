@@ -32,7 +32,7 @@ from app.models import (
     PersonalAccessLink,
     TelegramTrackingEvent,
 )
-from app.access_service import complete_review, grant_resources
+from app.access_service import DISCUSSION_ACCESS, DISCUSSION_ACCESS_DURATION, complete_review, grant_resources
 from app.owner_payment_notification_service import (
     enqueue_failed_payment_notification,
     enqueue_paid_payment_notification,
@@ -49,6 +49,7 @@ OFFER_RESOURCES = {
     "training": "ACCESS_STRENGTH",
     "recordings": "ACCESS_CONSULTATION_RECORDINGS",
     "consultation": "ACCESS_CONSULTATION",
+    "discussion": DISCUSSION_ACCESS,
 }
 OFFER_RESOURCE_COMPANIONS = {
     "ACCESS_MASTERCLASS": ("dqs",),
@@ -639,16 +640,14 @@ def grant_payment_access(
 
     access_granted = False
     for resource_id, source in resource_sources:
+        resource_code = db.scalar(select(Resource.code).where(Resource.id == resource_id))
         policy = db.scalar(
             select(UserCoursePolicy).where(
                 UserCoursePolicy.user_id == payment.user_id,
                 UserCoursePolicy.resource_id == resource_id,
             )
         )
-        if policy is None:
-            resource_code = db.scalar(
-                select(Resource.code).where(Resource.id == resource_id)
-            )
+        if policy is None and resource_code != DISCUSSION_ACCESS:
             db.add(UserCoursePolicy(
                 user_id=payment.user_id,
                 resource_id=resource_id,
@@ -669,13 +668,23 @@ def grant_payment_access(
         )
         if already_granted is not None:
             continue
+        access_starts_at = occurred_at
+        if resource_code == DISCUSSION_ACCESS:
+            group_start = parse_datetime(str((payment.raw_payload or {}).get("group_start_at") or ""))
+            if group_start is None:
+                from app.masterclass_routes import purchased_group_start
+
+                group_start = purchased_group_start(db, payment.user_id, occurred_at)
+            if group_start is not None and group_start > access_starts_at:
+                access_starts_at = group_start
         db.add(
             UserAccess(
                 user_id=payment.user_id,
                 resource_id=resource_id,
                 source_payment_id=payment.id,
                 source=source,
-                granted_at=occurred_at,
+                granted_at=access_starts_at,
+                expires_at=access_starts_at + DISCUSSION_ACCESS_DURATION if resource_code == DISCUSSION_ACCESS else None,
             )
         )
         access_granted = True

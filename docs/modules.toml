@@ -109,6 +109,7 @@ owns_files = [
   "backend/migrations/versions/20260921_0047_purchase_auto_login_messenger_policy.py",
   "backend/migrations/versions/20260925_0047_course_access_states_and_direct_credentials.py",
   "backend/migrations/versions/20260926_0049_application_start_policies.py",
+  "backend/migrations/versions/20261203_0056_masterclass_discussion_sales.py",
 ]
 owns_tables = [
   "products", "product_aliases", "resources", "product_access_rules",

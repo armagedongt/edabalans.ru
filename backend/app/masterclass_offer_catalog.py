@@ -4,6 +4,7 @@ from typing import TypedDict
 
 from sqlalchemy.orm import Session
 
+from app.access_service import DISCUSSION_ACCESS
 from app.product_catalog_service import product_public
 
 
@@ -193,6 +194,18 @@ def offer_products(db: Session) -> dict[str, OfferProduct]:
             "presentation_intro": OFFER_PRODUCTS[offer_code]["presentation_intro"],
             "presentation_program": OFFER_PRODUCTS[offer_code]["presentation_program"],
         }
+    discussion = product_public(db, "discussion")
+    result["discussion"] = {
+        "name": discussion["name"],
+        "description": discussion["description"],
+        "long_description": "",
+        "resource": DISCUSSION_ACCESS,
+        "standard": 0,
+        "status": discussion["status"],
+        "features": [],
+        "presentation_intro": "",
+        "presentation_program": [],
+    }
     return result
 
 
