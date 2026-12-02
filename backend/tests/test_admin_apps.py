@@ -654,7 +654,9 @@ def test_strength_catalog_is_account_wide_and_template_membership_is_separate():
         params={"action": "getWorkout", "target_user_id": str(user_id), "type": 2},
     ).json()["workout"]["exercise_catalog"]
 
-    assert len([item for item in first if item["source"] == "base"]) == 50
+    assert len([item for item in first if item["source"] == "base"]) == 51
+    assert any(item["exercise_id"] == "incline-barbell-press" and
+               item["exercise_name"] == "Жим штанги на наклонной скамье" for item in first)
     base_names = {item["name"] for item in BASE_STRENGTH_EXERCISES}
     assert base_names >= {
         "Жим штанги лёжа",

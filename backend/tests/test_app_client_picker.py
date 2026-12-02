@@ -64,12 +64,54 @@ def test_owner_session_can_select_client_without_general_admin_access(setup):
     assert client.get('/api/account-auth/session').json()['email'] == 'armagedongt@gmail.com'
 
 
+def test_favorites_persist_on_server_and_item_changes_do_not_replace_another_devices_list(setup):
+    client, _, ids, sign_in = setup
+    sign_in(0)
+    endpoint = '/api/apps/manager/favorites'
+    assert client.get(endpoint, params={'app_code':'strength'}).json()['favorite_ids'] == []
+    # Both devices initially read an empty list; each then adds a different person.
+    assert client.get(endpoint, params={'app_code':'strength'}).json()['favorite_ids'] == []
+    for uid in ids[1:]:
+        response=client.post(endpoint,json={'app_code':'strength','user_id':str(uid),'favorite':True})
+        assert response.status_code == 200 and response.headers['cache-control']=='no-store'
+    assert set(client.get(endpoint,params={'app_code':'strength'}).json()['favorite_ids']) == {str(uid) for uid in ids[1:]}
+    assert client.get(endpoint,params={'app_code':'dqs'}).json()['favorite_ids'] == []
+    imported=client.post(endpoint,json={'app_code':'strength','import_ids':[str(ids[0]),str(ids[1])]})
+    assert imported.status_code == 200 and len(imported.json()['favorite_ids']) == 3
+    removed=client.post(endpoint,json={'app_code':'strength','user_id':str(ids[1]),'favorite':False})
+    assert set(removed.json()['favorite_ids']) == {str(ids[0]),str(ids[2])}
+    sign_in(1)
+    assert client.get(endpoint,params={'app_code':'strength'}).status_code == 401
+    assert client.post(endpoint,json={'app_code':'strength','user_id':str(ids[0]),'favorite':True}).status_code == 401
+    sign_in(0)
+    assert client.post(endpoint,json={'app_code':'strength','user_id':str(ids[1]),'favorite':True},headers={'Origin':'https://other.example'}).status_code == 403
+    assert client.post(endpoint,json={'app_code':'strength','user_id':'invalid','favorite':True}).status_code == 422
+
+
+def test_strength_directory_uses_real_plan_or_fact_not_just_opened_or_model_example(setup):
+    client,factory,ids,sign_in=setup;sign_in(0)
+    with factory() as db:
+        states={state.user_id:state for state in db.scalars(select(StrengthState))}
+        states[ids[0]].workouts=[{'date':'2026-11-30','source':'model_example_at_owner_request','exercises':[{'sets':[{'fact_reps':12,'plan_weight':50}]}]}]
+        states[ids[1]].workouts=[{'date':'','exercises':[{'sets':[{'plan_weight':0}]}]}]
+        states[ids[2]].workouts=[{'date':'','exercises':[{'sets':[{'plan_weight':'','plan_reps':'','fact_reps':''}]}]}]
+        db.commit()
+    rows=client.get('/api/apps/manager/users',params={'app_code':'strength','scope':'used'}).json()['users']
+    assert [row['user_id'] for row in rows] == [str(ids[1])]
+    assert rows[0]['has_plan'] and not rows[0]['has_fact']
+
+
 def test_app_directory_prioritizes_openings_and_favorites_and_filters_active_30_days(setup):
     client, factory, ids, sign_in = setup; sign_in(0)
     now = datetime.now(timezone.utc)
     with factory() as db:
         for state in db.scalars(select(StrengthState)):
             state.source = 'google_strength'
+            if state.user_id == ids[1]:
+                state.workouts = [{"date":"2026-11-30","exercises":[{"sets":[{"fact_reps":10,"fact_weight":20}]}]},
+                                  {"date":"2026-12-30","exercises":[{"sets":[{"plan_reps":12,"plan_weight":0}]}]}]
+            elif state.user_id == ids[2]:
+                state.workouts = [{"date":"2026-12-30","exercises":[{"sets":[{"plan_weight":0}]}]}]
         for index, days in [(1, 2), (2, 45)]:
             db.add(TelegramTrackingEvent(user_id=ids[index], event_type='application_activity',
                 deduplication_key=f'application_activity:{ids[index]}:strength', occurred_at=now-timedelta(days=days),
@@ -81,6 +123,8 @@ def test_app_directory_prioritizes_openings_and_favorites_and_filters_active_30_
     used=client.get('/api/apps/manager/users',params=params).json()['users']
     assert [row['user_id'] for row in used]==[str(ids[1]),str(ids[2])]
     assert all(row['has_opened_app'] and row['first_opened_at'] for row in used)
+    assert used[0]['has_fact'] is True and used[0]['last_workout_date'] == '2026-11-30'
+    assert used[1]['has_plan'] is True and used[1]['has_fact'] is False and used[1]['last_workout_date'] is None
     active=client.get('/api/apps/manager/users',params={**params,'scope':'active'}).json()['users']
     assert [row['user_id'] for row in active]==[str(ids[1])]
     pinned=client.get('/api/apps/manager/users',params={**params,'favorite_ids':lead_id}).json()['users']
@@ -99,6 +143,8 @@ def test_activity_is_independent_for_every_application_even_with_recent_shared_s
         for model in [StrengthState,DqsState,MetabolismState]:
             for state in db.scalars(select(model)):
                 state.source='admin_open'
+                if model is StrengthState and state.user_id == ids[1]:
+                    state.workouts=[{"date":"","exercises":[{"sets":[{"plan_reps":12}]}]}]
         for index,code in enumerate(codes):
             days=2 if index%2==0 else 45
             db.add(TelegramTrackingEvent(user_id=ids[1],event_type='application_activity',
@@ -137,8 +183,10 @@ def test_native_creation_is_evidence_but_import_and_admin_open_are_not(setup):
             state=db.scalar(select(StrengthState).where(StrengthState.user_id==ids[index]))
             state.source=source;state.created_at=old;state.updated_at=datetime.now(timezone.utc)
         db.commit()
-    rows=client.get('/api/apps/manager/users',params={'app_code':'strength','scope':'used'}).json()['users']
-    assert [row['user_id'] for row in rows]==[str(ids[2])]
+    rows=client.get('/api/apps/manager/users',params={'app_code':'strength','scope':'all'}).json()['users']
+    opened={row['user_id']:row['has_opened_app'] for row in rows}
+    assert opened=={str(ids[0]):False,str(ids[1]):False,str(ids[2]):True}
+    assert client.get('/api/apps/manager/users',params={'app_code':'strength','scope':'used'}).json()['users']==[]
     assert client.get('/api/apps/manager/users',params={'app_code':'strength','scope':'active'}).json()['users']==[]
 
 

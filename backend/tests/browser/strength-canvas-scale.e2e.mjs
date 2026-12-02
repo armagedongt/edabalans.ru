@@ -16,7 +16,7 @@ async function closeOverlay(page,selector){
  await page.locator(selector).waitFor({state:'detached'});
 }
 try{
-for(const width of [360,430,700,701,768,1440,1699])for(const managed of [false,true]){
+for(const width of (process.env.QA_WIDTHS?process.env.QA_WIDTHS.split(',').map(Number):[360,430,700,701,768,1440,1699]))for(const managed of [false,true]){
  const page=await browser.newPage({viewport:{width,height:1000},hasTouch:width<=700}),errors=[],writes=[];
  page.setDefaultTimeout(10000);
  page.on('pageerror',e=>errors.push(e.message));
@@ -53,7 +53,9 @@ for(const width of [360,430,700,701,768,1440,1699])for(const managed of [false,t
      overflow:document.documentElement.scrollWidth>innerWidth,
      right:Math.abs(axis.scrollWidth-axis.clientWidth-axis.scrollLeft)<2};
    });
-   assert.equal(sizes[scale].aligned,true,'dates align with cards');assert.equal(sizes[scale].overflow,false,'page fits viewport');
+   assert.equal(sizes[scale].aligned,true,'dates align with cards');
+   assert(await page.locator('.st-date-cell').evaluateAll(cells=>cells.every(cell=>{const box=cell.getBoundingClientRect();return [...cell.children].every(child=>{const r=child.getBoundingClientRect();return r.left>=box.left-1&&r.right<=box.right+1;});})),'unscaled date controls remain inside their column');
+   assert(await page.locator('.st-view-toggle').evaluate(button=>{const r=button.getBoundingClientRect();return [...button.children].filter(e=>getComputedStyle(e).display!=='none').every(e=>{const b=e.getBoundingClientRect();return b.left>=r.left&&b.right<=r.right;});}),'switch label stays inside its button');assert.equal(sizes[scale].overflow,false,'page fits viewport '+width+' '+view+' '+scale);
    await page.screenshot({path:path.join(out,`${engine}-${width}-${managed?'managed':'owner'}-${view}-${scale}.png`)});
   }
   for(const scale of [60,50,150])for(const dimension of ['width','height','inputWidth','inputHeight'])

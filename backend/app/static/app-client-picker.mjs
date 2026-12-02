@@ -40,9 +40,10 @@ export function mount(root, app, context, host, admin) {
   const identity = context.selected || context.actor || {};
   const favoriteKey = 'edabalans-client-favorites:' + (context.actor?.user_id || 'admin') + ':' + app;
   let favorites = new Set();
+  let legacyFavorites = [], pendingFavoriteWrite, dialogCleanup;
   try {
     const saved = JSON.parse(localStorage.getItem(favoriteKey) || '[]');
-    if (Array.isArray(saved)) favorites = new Set(saved.slice(0,100).filter(id => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)));
+    if (Array.isArray(saved)) legacyFavorites = saved.slice(0,100).filter(id => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
   } catch {}
   let dialog, opener, drawer;
   function destination(code, userId) {
@@ -201,6 +202,7 @@ export function mount(root, app, context, host, admin) {
     location.assign(url.href);
   }
   async function open(button) {
+    dialogCleanup?.();
     dialog?.remove(); opener = button;
     dialog = document.createElement('dialog'); dialog.className = 'ed-client-popup'; dialog.setAttribute('aria-label', 'Выбрать клиента');
     dialog.dataset.app = app;
@@ -211,13 +213,34 @@ export function mount(root, app, context, host, admin) {
       dialog.querySelector('.ed-client-own').textContent='Мой кабинет';
       const logout=document.createElement('button');logout.type='button';logout.className='ed-client-own';logout.textContent='Выйти';logout.onclick=()=>root.querySelector('.account-logout').click();dialog.append(logout);
     }
+    if (app === 'strength') dialog.querySelector('[data-scope="used"]').textContent = 'Есть тренировка';
     const currentDialog = dialog, list = dialog.querySelector('.ed-client-list'), input = dialog.querySelector('input'), message = dialog.querySelector('[role=status]'), more = dialog.querySelector('.ed-client-more');
     const favoritesToggle = dialog.querySelector('.ed-client-favorites-toggle');
     let favoritesExpanded = favorites.size > 0;
     favoritesToggle.setAttribute('aria-expanded', String(favoritesExpanded));
     favoritesToggle.onclick = () => { favoritesExpanded = !favoritesExpanded; renderRows(); };
-    let generation = 0, timer, offset = 0, busy = false, scope = admin ? 'active' : 'used', users = [];
-    function close() { clearTimeout(timer); generation++; currentDialog.close(); currentDialog.remove(); opener?.focus({preventScroll: true}); }
+    let generation = 0, favoriteGeneration = 0, timer, offset = 0, busy = false, favoriteBusy = false, scope = app === 'strength' ? 'used' : admin ? 'active' : 'used', users = [];
+    const favoriteEndpoint = admin ? '/admin/api/apps/client-favorites' : '/api/apps/manager/favorites';
+    async function syncFavorites() {
+      if (pendingFavoriteWrite) await pendingFavoriteWrite.catch(() => {});
+      const request = ++favoriteGeneration;
+      let data = await api(favoriteEndpoint + '?' + new URLSearchParams({app_code:app}));
+      if (request !== favoriteGeneration || !currentDialog.isConnected) return;
+      if (legacyFavorites.length) {
+        data = await api(favoriteEndpoint, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({app_code:app,import_ids:legacyFavorites})});
+        legacyFavorites = [];
+        try { localStorage.removeItem(favoriteKey); } catch {}
+      }
+      if (request === favoriteGeneration && currentDialog.isConnected) favorites = new Set(data.favorite_ids);
+    }
+    async function refreshFavorites() {
+      if (!currentDialog.isConnected || !currentDialog.open || document.visibilityState === 'hidden' || favoriteBusy) return;
+      try { await syncFavorites(); if (currentDialog.isConnected && currentDialog.open) await draw(false,true); }
+      catch(error) { if (currentDialog.isConnected) message.textContent=error.message; }
+    }
+    dialogCleanup = () => { window.removeEventListener('focus',refreshFavorites); document.removeEventListener('visibilitychange',refreshFavorites); };
+    window.addEventListener('focus',refreshFavorites); document.addEventListener('visibilitychange',refreshFavorites);
+    function close() { dialogCleanup(); clearTimeout(timer); generation++; currentDialog.close(); currentDialog.remove(); opener?.focus({preventScroll: true}); }
     currentDialog.querySelector('header button').onclick = close;
     currentDialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
     currentDialog.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); close(); } });
@@ -243,14 +266,14 @@ export function mount(root, app, context, host, admin) {
     }
     function renderRows() {
       list.replaceChildren();
-      users.sort((a,b) => Number(favorites.has(b.user_id))-Number(favorites.has(a.user_id)) || (Date.parse(b.last_opened_at)||0)-(Date.parse(a.last_opened_at)||0));
+      users.sort((a,b) => Number(favorites.has(b.user_id))-Number(favorites.has(a.user_id)) || (app==='strength' ? (Date.parse(b.last_workout_date)||0)-(Date.parse(a.last_workout_date)||0) : 0) || (Date.parse(b.last_opened_at)||0)-(Date.parse(a.last_opened_at)||0));
       favoritesToggle.setAttribute('aria-expanded', String(favoritesExpanded));
       const favoriteList = document.createElement('div'); favoriteList.id = 'ed-client-favorites'; favoriteList.hidden = !favoritesExpanded;
       list.append(favoriteList);
       let regularHeading = false;
       for (const user of users) {
         const favorite = favorites.has(user.user_id);
-        if (!favorite && !regularHeading) { const heading = document.createElement('h3'); heading.className = 'ed-client-group'; heading.textContent = scope === 'all' ? 'Результаты поиска' : 'Пользовались приложением'; list.append(heading); regularHeading = true; }
+        if (!favorite && !regularHeading) { const heading = document.createElement('h3'); heading.className = 'ed-client-group'; heading.textContent = scope === 'all' ? 'Результаты поиска' : app==='strength' ? 'Есть план или факт' : 'Пользовались приложением'; list.append(heading); regularHeading = true; }
         const item = document.createElement('div'); item.className = 'ed-client-item'; item.dataset.userId = user.user_id;
         const row = document.createElement('button'); row.type = 'button'; row.className = 'ed-client-row'; row.setAttribute('aria-current', String(user.user_id === identity.user_id));
         const name = document.createElement('strong'), email = document.createElement('small'), activity = document.createElement('small');
@@ -259,16 +282,23 @@ export function mount(root, app, context, host, admin) {
         if (user.email && name.textContent !== user.email) line.append(email); else name.style.maxWidth = '100%';
         row.append(line); row.title = [...new Set([name.textContent,user.email].filter(Boolean))].join(' · ');
         activity.className = 'ed-client-activity';
-        activity.textContent = user.has_opened_app ? (admin ? 'Активность' : 'Открывал') + (user.last_opened_at ? ' · ' + new Date(user.last_opened_at).toLocaleDateString('ru-RU') : '') : admin ? 'Нет активности' : 'Ещё не открывал';
+        activity.textContent = app === 'strength'
+          ? user.has_fact ? (user.last_workout_date ? 'Последняя тренировка · '+new Date(user.last_workout_date).toLocaleDateString('ru-RU') : 'Есть факт · дата не указана') : user.has_plan ? 'Есть план · факта ещё нет' : 'Пока нет плана и факта'
+          : user.has_opened_app ? (admin ? 'Активность' : 'Открывал') + (user.last_opened_at ? ' · ' + new Date(user.last_opened_at).toLocaleDateString('ru-RU') : '') : admin ? 'Нет активности' : 'Ещё не открывал';
         row.append(activity); row.onclick = () => choose(user);
         const star = document.createElement('button'); star.type = 'button'; star.className = 'ed-client-favorite'; star.textContent = favorite ? '★' : '☆'; star.setAttribute('aria-pressed', String(favorite));
         star.title = (favorite ? 'Убрать из избранного: ' : 'Добавить в избранное: ') + displayName(user); star.setAttribute('aria-label', star.title);
-        star.onclick = () => {
-          const next = new Set(favorites);
-          if (next.has(user.user_id)) next.delete(user.user_id); else if (next.size < 100) next.add(user.user_id); else { message.textContent = 'В избранном уже 100 клиентов.'; return; }
-          try { localStorage.setItem(favoriteKey, JSON.stringify([...next])); } catch { message.textContent = 'Браузер не разрешил сохранить избранное.'; return; }
-          if (next.has(user.user_id)) favoritesExpanded = true;
-          favorites = next; renderRows(); draw(false, true);
+        star.onclick = async () => {
+          if (favoriteBusy) return;
+          favoriteBusy = true; favoriteGeneration++; star.disabled = true;
+          try {
+            pendingFavoriteWrite = api(favoriteEndpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app_code:app,user_id:user.user_id,favorite:!favorite})});
+            const data = await pendingFavoriteWrite;
+            favorites = new Set(data.favorite_ids);
+            if (favorites.has(user.user_id)) favoritesExpanded = true;
+            if (currentDialog.isConnected && currentDialog.open) { renderRows(); await draw(false,true); }
+          } catch(error) { if (currentDialog.isConnected) message.textContent=error.message; }
+          finally { pendingFavoriteWrite=null; favoriteBusy=false; if(star.isConnected)star.disabled=false; }
         };
         item.append(row, star); (favorite ? favoriteList : list).append(item);
       }
@@ -291,7 +321,7 @@ export function mount(root, app, context, host, admin) {
     }
     for (const button of currentDialog.querySelectorAll('[data-scope]')) {
       button.setAttribute('aria-pressed', String(button.dataset.scope === scope));
-      if (admin && button.dataset.scope === 'used') button.textContent = 'Была активность';
+      if (admin && app !== 'strength' && button.dataset.scope === 'used') button.textContent = 'Была активность';
       button.onclick = () => {
         generation++; clearTimeout(timer); scope = button.dataset.scope;
         currentDialog.querySelectorAll('[data-scope]').forEach(tab => tab.setAttribute('aria-pressed', String(tab === button)));
@@ -305,7 +335,9 @@ export function mount(root, app, context, host, admin) {
     currentDialog.style.left = Math.max(12, Math.min(rect.left, innerWidth - currentDialog.offsetWidth - 12)) + 'px';
     if (rect.bottom < innerHeight / 2) currentDialog.style.top = Math.max(12, rect.bottom + 6) + 'px';
     else { currentDialog.style.bottom = Math.max(12, innerHeight - rect.top + 6) + 'px'; currentDialog.style.top = 'auto'; }
-    input.focus(); await draw();
+    input.focus();
+    try { message.textContent='Загружаю избранное…'; await syncFavorites(); favoritesExpanded=favorites.size>0; await draw(); }
+    catch(error) { if(currentDialog.isConnected)message.textContent=error.message; }
   }
   const observer = new MutationObserver(decorate);
   if (!admin) observer.observe(root, {childList: true, subtree: true});

@@ -113,6 +113,20 @@ try{
   assert.notEqual(await page.evaluate(()=>getComputedStyle(document.documentElement).overflow),'hidden');
   await page.screenshot({path:path.join(out,`${engine}-${width}-${managed?'managed':'self'}-board.png`)});
   assert.equal(await page.locator('[data-board-column]').count(),3);
+  // Copy retains source, pastes once, and both buttons and keyboard undo/redo persist membership.
+  const sourceBefore=await entries(page,1),destBefore=await entries(page,3);
+  await (await exerciseRow(page,1,ids[0])).getByRole('button',{name:'Скопировать упражнение',exact:true}).click();
+  assert.equal(await page.locator('.st-template-paste').count(),3);
+  await page.locator('[data-board-column="3"] .st-template-paste').click();await saved(page);
+  assert.deepEqual(await entries(page,1),sourceBefore);assert.deepEqual(await entries(page,3),[ids[0]]);
+  assert(await page.locator('[data-board-column="3"] .st-template-paste').isDisabled());
+  await page.getByRole('button',{name:'Отменить изменение шаблонов',exact:true}).click();await saved(page);
+  assert.deepEqual(await entries(page,3),destBefore);
+  await page.keyboard.press('Control+y');await saved(page);assert.deepEqual(await entries(page,3),[ids[0]]);
+  await page.keyboard.press('Control+z');await saved(page);assert.deepEqual(await entries(page,3),destBefore);
+  await page.keyboard.press('Control+Shift+z');await saved(page);assert.deepEqual(await entries(page,3),[ids[0]]);
+  await page.getByRole('button',{name:'Отменить изменение шаблонов',exact:true}).click();await saved(page);
+  assert.deepEqual(await entries(page,3),destBefore);
   const before=test.writes.length;
   await drag(page,1,ids[0],1,ids[3],touch,false,`${engine}-${width}-${managed?'managed':'self'}-within-drag.png`);await saved(page);
   assert.deepEqual(await entries(page,1),[ids[1],ids[2],ids[0],ids[3],ids[4],ids[5]]);

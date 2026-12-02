@@ -18,7 +18,7 @@ from xml.sax.saxutils import escape
 
 import qrcode
 import qrcode.image.svg
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.security import HTTPBasicCredentials
 from fastapi.responses import (
@@ -46,7 +46,9 @@ from app.application_access_service import application_access_state
 from app.dqs_access_service import require_dqs_revealed
 from app.auth import admin_identity, require_admin, security, session_admin
 from app.account_auth_routes import native_session_user
-from app.app_management import application_manager, require_application_manager, managed_user, client_identity, client_directory, record_application_open
+from app.app_management import (application_manager, require_application_manager, managed_user, client_identity,
+                                client_directory, record_application_open, favorites_owner, client_favorites,
+                                change_client_favorites)
 from app.database import get_db
 from app.homepage_content_service import render_homepage
 from app.legal_service import legal_status_payload
@@ -1951,7 +1953,8 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
             if int(expected_version) != int(state.version or 0):
                 raise ValueError("STRENGTH_STATE_CONFLICT")
             previous = state.workout_types or empty_strength_state(user.id).workout_types
-            state.workout_types = normalize_templates(body.get("workout_types"), previous, state.workouts or [])
+            state.workout_types = normalize_templates(body.get("workout_types"), previous, state.workouts or [],
+                                                     body.get("restore_workout_types"))
             if "template_exercises" in body:
                 state.hidden_exercises = template_exercise_settings(
                     body["template_exercises"], state.workout_types,
@@ -2234,6 +2237,45 @@ def app_manager_context(request: Request, app_user: str = "", db: Session = Depe
             "dashboard_url": "/admin/client-diary",
             "actor": client_identity(db, actor) if actor else None,
             "selected": client_identity(db, managed_user(db, app_user)) if app_user else None}, headers={"Cache-Control": "no-store"})
+
+
+ClientPickerApp = Literal["account", "strength", "dqs", "metabolism", "recipes", "dashboard"]
+
+
+class ClientFavoritesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    app_code: ClientPickerApp
+    user_id: uuid.UUID | None = None
+    favorite: bool | None = None
+    import_ids: list[uuid.UUID] = Field(default_factory=list, max_length=100)
+
+
+@router.get("/api/apps/manager/favorites")
+def manager_favorites(request: Request, app_code: ClientPickerApp = "strength",
+                      _: str = Depends(require_application_manager), db: Session = Depends(get_db)) -> JSONResponse:
+    return JSONResponse(client_favorites(db, favorites_owner(db, request), app_code), headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/apps/manager/favorites")
+def save_manager_favorites(body: ClientFavoritesIn, request: Request,
+                           manager: str = Depends(require_application_manager), db: Session = Depends(get_db)) -> JSONResponse:
+    result = change_client_favorites(db, favorites_owner(db, request), body.app_code, manager,
+                                     user_id=body.user_id, favorite=body.favorite, import_ids=body.import_ids)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/admin/api/apps/client-favorites")
+def admin_favorites(request: Request, app_code: ClientPickerApp = "strength",
+                    _: str = Depends(require_admin), db: Session = Depends(get_db)) -> JSONResponse:
+    return JSONResponse(client_favorites(db, favorites_owner(db, request), app_code), headers={"Cache-Control": "no-store"})
+
+
+@router.post("/admin/api/apps/client-favorites")
+def save_admin_favorites(body: ClientFavoritesIn, request: Request,
+                         manager: str = Depends(require_admin), db: Session = Depends(get_db)) -> JSONResponse:
+    result = change_client_favorites(db, favorites_owner(db, request), body.app_code, manager,
+                                     user_id=body.user_id, favorite=body.favorite, import_ids=body.import_ids)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/apps/manager/users")

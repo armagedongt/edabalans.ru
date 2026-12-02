@@ -77,6 +77,37 @@ def test_deleted_template_ids_cannot_be_reused_or_history_reassigned():
         normalize_templates([{"workout_type": 7}], [], [{"workout_type": 7}])
 
 
+def test_explicit_undo_restores_template_identity_and_keeps_history():
+    client, factory = make_client()
+    history = [{"session_id": "old", "session_number": 1, "workout_type": 2,
+                "date": "2026-11-30", "exercises": []}]
+    with factory() as db:
+        user = add_user(db, "undo-template@example.test", "Отмена шаблона")
+        uid = str(user.id)
+        db.add(StrengthState(user_id=user.id, version=1, workout_types=templates(),
+                             workouts=deepcopy(history), hidden_exercises=[]))
+        db.commit()
+    login(client)
+    body = {"action": "saveWorkoutTypes", "target_user_id": uid}
+    removed = templates()
+    removed[1]["active"] = False
+    assert client.post("/api/apps/strength", json={**body, "version": 1, "workout_types": removed}).json()["ok"]
+    assert client.post("/api/apps/strength", json={**body, "version": 2, "workout_types": templates()}).json()["error"] == "DELETED_WORKOUT_TEMPLATE"
+    result = client.post("/api/apps/strength", json={**body, "version": 2, "workout_types": templates(),
+                                                   "restore_workout_types": [2]}).json()
+    assert result["ok"] and result["version"] == 3
+    with factory() as db:
+        state = db.scalar(select(StrengthState))
+        assert state.workouts == history
+        assert state.workout_types == templates()
+
+
+@pytest.mark.parametrize("bad", [True, "2", [True], ["2"], [-1], [1_000_001]])
+def test_invalid_explicit_template_restores_are_rejected(bad):
+    with pytest.raises(ValueError, match="INVALID_TEMPLATE_RESTORE"):
+        normalize_templates(templates(), templates(), [], bad)
+
+
 def test_initial_journal_chooses_latest_active_template_and_catalog_reads_exclude_history():
     client, factory = make_client()
     history = [{"session_id": "one", "session_number": 1, "workout_type": 1, "exercises": []},

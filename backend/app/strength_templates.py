@@ -2,10 +2,14 @@
 from typing import Any
 
 
-def normalize_templates(incoming: Any, previous: list[dict], workouts: list[dict]) -> list[dict]:
+def normalize_templates(incoming: Any, previous: list[dict], workouts: list[dict], restore_ids: Any = None) -> list[dict]:
     if not isinstance(incoming, list) or not incoming or len(incoming) > 100:
         raise ValueError("INVALID_WORKOUT_TEMPLATES")
     previous_by_id = {int(item["workout_type"]): item for item in previous}
+    restore_ids = [] if restore_ids is None else restore_ids
+    if (not isinstance(restore_ids, list) or len(restore_ids) > 100
+            or any(type(i) is not int or i < 1 or i > 1_000_000 for i in restore_ids)):
+        raise ValueError("INVALID_TEMPLATE_RESTORE")
     historical_ids = {int(item.get("workout_type") or 0) for item in workouts}
     seen: set[int] = set()
     result = []
@@ -20,7 +24,7 @@ def normalize_templates(incoming: Any, previous: list[dict], workouts: list[dict
             raise ValueError("INVALID_WORKOUT_TEMPLATE_TITLE")
         old = previous_by_id.get(raw_id)
         active = item.get("active") is not False
-        if active and old and old.get("active") is False:
+        if active and old and old.get("active") is False and raw_id not in restore_ids:
             raise ValueError("DELETED_WORKOUT_TEMPLATE")
         if active and old is None and raw_id in historical_ids:
             raise ValueError("WORKOUT_TEMPLATE_ID_IN_USE")
