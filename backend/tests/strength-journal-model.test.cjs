@@ -64,14 +64,14 @@ function journalFixture(){
     {session_id:'other-next',workoutType:2,exercises:[ex('curl',0),ex('legs',30)]},
   ],templates:[{workout_type:1,title:'Верх'},{workout_type:2,title:'Низ'},{workout_type:3,title:'Разовая',active:false}],
   catalogues:{1:[item('press',1),item('curl',2)],2:[item('legs',1),item('curl',2)]},
-  catalogue:['press','curl','legs','retired'].map((id,i)=>item(id,i)),type:1,all:false,pendingIds:new Set(['unperformed','upper-next','other-next']),selectedIndex:3};
+  catalogue:['press','curl','legs','retired'].map((id,i)=>item(id,i)),type:1,all:false,pendingIds:new Set(['unperformed','upper-next','other-next']),selectedIndex:3,today:'2026-12-02'};
 }
-test('one exercise shares dense history across templates but its future plans keep their session identities',()=>{
+test('template rows pack global exercise records including empty cards and two independent future plans',()=>{
   const input=journalFixture(),before=structuredClone(input),layout=journalLayout(input);
-  assert.deepEqual(layout.upcoming,[3,4]);
-  assert.deepEqual(layout.rows.find(r=>r.item.exercise_id==='curl').history,[0,1]);
-  assert.deepEqual(layout.rows.find(r=>r.item.exercise_id==='press').history,[0]);
-  assert.equal(layout.historyColumns,2);
+  assert.deepEqual(layout.rows.map(r=>r.item.exercise_id),['press','curl']);
+  assert.deepEqual(layout.rows.find(r=>r.item.exercise_id==='curl').indices,[0,1,2,3,4]);
+  assert.deepEqual(layout.rows.find(r=>r.item.exercise_id==='press').indices,[0,2,3]);
+  assert.equal(layout.aligned,false);
   assert.equal(input.sessions[3].exercises[1].sets[0].planWeight,14);
   assert.equal(input.sessions[4].exercises[0].sets[0].planWeight,0);
   assert.deepEqual(input,before,'layout never rewrites saved workouts or templates');
@@ -83,36 +83,52 @@ test('All groups current template rows in order once, followed by exercises abse
   input.catalogues[1]=input.catalogues[1].filter(i=>i.exercise_id!=='curl');
   const moved=journalLayout(input).rows;
   assert.deepEqual(moved.map(r=>r.item.exercise_id),['press','legs','curl','retired']);
-  assert.deepEqual(moved.find(r=>r.item.exercise_id==='curl').history,[0,1]);
+  assert.deepEqual(moved.find(r=>r.item.exercise_id==='curl').indices,[0,1,2,3,4]);
+  assert(rows.every(row=>row.indices.length===input.sessions.length),'All reserves every workout column including genuine gaps');
 });
-test('an unfinished current workout remains in its future column after facts start arriving',()=>{
+test('entering facts preserves card order and does not change the stored plan identities',()=>{
   const input=journalFixture();
+  const before=journalLayout(input).rows.map(r=>r.indices);
   input.sessions[3].exercises[0].sets[0].factWeight=45;
   assert(hasFact(input.sessions[3].exercises[0]));
   const layout=journalLayout(input);
-  assert.deepEqual(layout.upcoming,[3,4]);
-  assert(!layout.rows.some(r=>r.history.includes(3)));
+  assert.deepEqual(layout.rows.map(r=>r.indices),before);
 });
 test('a nonselected future session survives either a zero-weight-only or a reps-only plan',()=>{
   for(const partial of [{planWeight:0,planReps:''},{planWeight:'',planReps:12}]){
     const input=journalFixture();input.sessions[4].exercises=input.sessions[4].exercises.slice(0,1);
     Object.assign(input.sessions[4].exercises[0].sets[0],partial);
-    assert.deepEqual(journalLayout(input).upcoming,[3,4],JSON.stringify(partial));
+    assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4),JSON.stringify(partial));
     Object.assign(input.sessions[4].exercises[0].sets[0],{planWeight:'',planReps:''});
-    assert.deepEqual(journalLayout(input).upcoming,[3],'fully cleared nonselected plan stops occupying a column');
+    assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4),'clearing a plan keeps the nonselected empty card');
   }
 });
-test('new empty draft is visible, cleared unselected drafts do not occupy columns',()=>{
+test('only explicit removal replaces a card with a restorable slot, independent of selection',()=>{
   const input=journalFixture();input.selectedIndex=2;
-  assert.deepEqual(journalLayout(input).upcoming,[2,3,4]);
+  assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='press').indices.includes(2));
   input.selectedIndex=3;input.sessions[4].exercises[0].sets[0].planWeight='';input.sessions[4].exercises[0].sets[0].planReps='';
   input.sessions[4].exercises[1].sets[0].planWeight='';input.sessions[4].exercises[1].sets[0].planReps='';
-  assert.deepEqual(journalLayout(input).upcoming,[3]);
+  assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4));
+  input.sessions[4].exercises=[];
+  assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4),'current template membership permits restoring an absent exercise in an undated pending workout');
 });
-test('calendar focuses the actual saved workout composition with only earlier exercise records for comparison',()=>{
+test('calendar focuses the saved composition while comparison still follows exercise identity',()=>{
   const input=journalFixture();input.focusId='one-off';
   const layout=journalLayout(input);
   assert.deepEqual(layout.rows.map(r=>r.item.exercise_id),['curl']);
-  assert.deepEqual(layout.rows[0].history,[0]);
-  assert.deepEqual(layout.upcoming,[1,3,4]);
+  assert(layout.rows[0].indices.includes(0));
+  assert(layout.rows[0].indices.includes(1));
+});
+test('All sorts separate workouts by globally assigned number regardless of missing or repeated dates',()=>{
+ const input=journalFixture();input.all=true;
+ input.sessions.forEach((s,i)=>{s.number=[9,2,5,7,3][i];s.date=i%2?'':'2026-12-03';});
+ assert.deepEqual(journalLayout(input).indices,[1,4,2,3,0]);
+ assert(journalLayout(input).rows.every(row=>JSON.stringify(row.indices)==='[1,4,2,3,0]'));
+});
+test('All omits a truly empty workout column but retains stored blank exercise cards',()=>{
+ const input=journalFixture();input.all=true;
+ input.sessions.push({session_id:'empty-after-cleanup',number:29,date:'2026-11-30',workoutType:1,exercises:[]});
+ const before=structuredClone(input.sessions),layout=journalLayout(input);
+ assert(!layout.indices.includes(5));assert(layout.indices.includes(2),'saved blank exercise remains visible');
+ assert.deepEqual(input.sessions,before,'hiding an empty column must not delete its stored workout');
 });
