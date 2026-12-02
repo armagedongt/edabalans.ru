@@ -72,7 +72,7 @@
         if(session.exercises.some(function(ex){return String(ex.id)===id;}))return true;
         if(options.removedSlots && options.removedSlots.has(session.session_id+'|'+id))return true;
         var own=options.catalogues[session.workoutType] || [];
-        return options.pendingIds.has(session.session_id) && (!session.date || session.date>=options.today) && own.some(function(item){return String(item.exercise_id)===id && item.active!==false && String(item.active)!=='false' && item.catalog_active!==false;});
+        return session.exercises.length>0 && options.pendingIds.has(session.session_id) && (!session.date || session.date>=options.today) && own.some(function(item){return String(item.exercise_id)===id && item.active!==false && String(item.active)!=='false' && item.catalog_active!==false;});
       });
       if(!options.all && !row.indices.length)row.indices=[-1];
       maxRecords=Math.max(maxRecords,row.indices.length);

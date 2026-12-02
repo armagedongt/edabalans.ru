@@ -110,7 +110,20 @@ test('only explicit removal replaces a card with a restorable slot, independent 
   input.sessions[4].exercises[1].sets[0].planWeight='';input.sessions[4].exercises[1].sets[0].planReps='';
   assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4));
   input.sessions[4].exercises=[];
-  assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4),'current template membership permits restoring an absent exercise in an undated pending workout');
+  input.removedSlots=new Set(['other-next|curl']);
+  assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4),'explicit removal remains restorable even after the last exercise is removed');
+});
+
+test('a completely empty saved workout creates no phantom template placeholders beside the next workout',()=>{
+ for(const date of ['', '2026-12-01', '2026-12-02', '2026-12-04']){
+  const input=journalFixture();
+  input.sessions.push({session_id:'empty-after-move',number:34,date,workoutType:1,exercises:[]});
+  input.pendingIds.add('empty-after-move');input.selectedIndex=5;
+  const before=structuredClone(input.sessions),layout=journalLayout(input);
+  assert(layout.rows.every(row=>!row.indices.includes(5)),'empty workout must not reserve a place in '+date);
+  assert(layout.rows.find(row=>row.item.exercise_id==='press').indices.includes(2),'saved blank exercise cards remain visible');
+  assert.deepEqual(input.sessions,before,'projection does not delete or renumber the empty stored workout');
+ }
 });
 test('calendar focuses the saved composition while comparison still follows exercise identity',()=>{
   const input=journalFixture();input.focusId='one-off';

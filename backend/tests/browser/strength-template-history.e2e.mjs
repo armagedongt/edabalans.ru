@@ -95,7 +95,8 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  await page.screenshot({path:out+'/'+engine+'-'+width+'-all.png'});
  await page.evaluate(()=>ST.resetScale());
  const infoMetrics=await page.locator('article .st-modern-tools .st-exercise-info').first().evaluate(e=>{const r=e.getBoundingClientRect();return {width:r.width,height:r.height};});
- assert.deepEqual(infoMetrics,{width:26,height:28},'exercise info keeps its original computed icon size');
+ const deleteMetrics=await page.locator('article .st-toolbar-delete').first().evaluate(e=>{const r=e.getBoundingClientRect();return {width:r.width,height:r.height};});
+ assert.deepEqual(infoMetrics,deleteMetrics,'exercise information matches the neighbouring delete button size');
  const neutralCard=card(5,ids[0]);
  await page.mouse.move(0,0);
  assert.notEqual(await neutralCard.evaluate(e=>getComputedStyle(e).borderColor),'rgb(227, 201, 170)','no permanent reddish exercise frame');
@@ -106,7 +107,7 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  await deleteExercise.focus();await page.keyboard.press('Tab');await page.keyboard.press('Shift+Tab');
  assert.equal(await neutralCard.evaluate(e=>getComputedStyle(e).outlineStyle),'solid','keyboard deletion focus highlights its target');
  await page.keyboard.press('Tab');assert.equal(await neutralCard.evaluate(e=>getComputedStyle(e).outlineStyle),'none');
- assert.equal(await page.locator('#st-save-state').evaluate(e=>getComputedStyle(e).fontSize),'12px','requested slight increase in save-status text');
+ assert.equal(await page.locator('#st-save-state').evaluate(e=>getComputedStyle(e).fontSize),'14px','save-status text is visibly larger');
  await page.getByRole('button',{name:'Верх',exact:true}).click();await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();await page.locator('[data-board-list="1"]').waitFor();
  templateDelay=750;
  await page.evaluate(id=>ST.boardAdd(1,id),ids[3]);await page.evaluate(()=>ST.closeModal());await page.locator('.st-template-board').waitFor({state:'detached'});await saved(()=>state.session_exercises.some(e=>e.session_id===state.sessions[5].session_id&&e.exercise_id===ids[3]));

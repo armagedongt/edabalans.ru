@@ -105,7 +105,7 @@
 .st-history-set-space{flex:none}
 #strength-app .st-modern-comment{margin:5px 0 0}
 #strength-app .st-modern-comment textarea{background:#fff;font-size:10px;line-height:17px;min-height:29px;padding:5px 6px}
-#strength-app .st-saving{position:fixed;z-index:25;right:12px;bottom:22px;padding:3px 6px;margin:0;background:rgba(255,255,255,.92);color:rgba(27,139,71,.8);font-size:12px;line-height:17px;max-width:calc(100vw - 24px);border:0;box-shadow:none}
+#strength-app .st-saving{position:fixed;z-index:25;right:12px;bottom:22px;padding:3px 6px;margin:0;background:rgba(255,255,255,.92);color:rgba(27,139,71,.8);font-size:14px;line-height:20px;max-width:calc(100vw - 24px);border:0;box-shadow:none}
 #strength-app .st-saving.loading{color:rgba(100,108,120,.75)}#strength-app .st-saving.error{color:rgba(191,40,40,.9)}
 .st-history-bottom-bar{position:fixed;bottom:0;left:0;right:0;height:17px;overflow-x:scroll;overflow-y:hidden;background:#fff;z-index:24;scrollbar-color:var(--st-accent) var(--st-accent-soft)}
 .st-stats-return{margin-bottom:12px}.st-stats-return button{min-height:36px;border:0;background:#fff;color:var(--st-accent);font:700 13px var(--ed-font-body,Manrope,Arial,sans-serif)}
@@ -175,6 +175,7 @@
 #strength-app .st-date-field .st-date-picker{height:32px;min-height:32px}
 #strength-app .st-date-cell .st-session-number,#strength-app .st-history-date .st-session-number{height:32px;min-height:32px}
 #strength-app .st-send-plan,#strength-app .st-date-cell>.st-toolbar-delete,#strength-app .st-history-date>.st-toolbar-delete{height:32px;min-height:32px;width:30px;min-width:30px}
+#strength-app .st-history-date .st-modern-tools .st-exercise-info{width:30px;min-width:30px;height:32px;min-height:32px;font-size:20px}
 #strength-app .st-send-plane{-webkit-mask:url('/intensive/assets/roadmap/telegram-plane.svg') center/contain no-repeat;mask:url('/intensive/assets/roadmap/telegram-plane.svg') center/contain no-repeat;width:20px;height:20px}
 
 #strength-app .st-delivery-notice{position:fixed;z-index:80;bottom:30px;right:10px;max-width:min(440px,calc(100% - 20px));display:flex;align-items:center;gap:10px;box-sizing:border-box;padding:12px;border:1px solid #abd6bd;border-radius:12px;background:#f0faef;color:#25442c;font-size:14px;box-shadow:0 5px 22px #0002}
