@@ -93,6 +93,16 @@ try {
   await page.waitForFunction(()=>window.__submitted===1);
   assert.deepEqual(await page.evaluate(()=>window.__checkoutBodies),[{offer_code:'confirmed-upgrade:all:discussion',expected_price:4490}]);
   await page.close();
+  const consentPage=await browser.newPage();
+  await openCabinet(consentPage,fixture('standard',personal,{
+    ...account,legacy_portal:{available:true,confirmed_upgrade:true},
+    legal:{required:true,documents:[{code:'consent',title:'Обработка данных',url:'/legal/consent',accepted:false}]},
+  }));
+  const blockedBuy=consentPage.locator('[data-confirmed-buy]').first();
+  await blockedBuy.waitFor();
+  assert.match(await blockedBuy.textContent(),/1\s900/);
+  assert(await blockedBuy.isDisabled());
+  await consentPage.close();
   const pending=await browser.newPage();
   await openCabinet(pending,fixture('standard',personal,{...account,state:'review_required',legacy_portal:{available:false}}));
   await pending.getByText('Посмотреть тарифы Мастер-класса').click();

@@ -3,7 +3,9 @@
   function esc(value) { return String(value || '').replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function money(value) { return Number(value).toLocaleString('ru-RU') + ' ₽'; }
   window.EdabalansLegacyOffer = function (root, data, host) {
-    if (data.state !== 'ready' || (data.legal && data.legal.required) || !data.legacy_portal || !data.legacy_portal.available) return;
+    if (data.state !== 'ready' || !data.legacy_portal || !data.legacy_portal.available) return;
+    var pendingConsent = Boolean(data.legal && data.legal.required);
+    if (pendingConsent && !data.legacy_portal.confirmed_upgrade) return;
     var holder = root.querySelector('[data-legacy-offer]');
     if (!holder) return;
     var timer;
@@ -36,11 +38,12 @@
       holder.hidden = false;
       holder.className = 'legacy-upgrade account-card';
       holder.innerHTML = '<h2>Дополнения к вашему Мастер-классу</h2>' +
+        (pendingConsent ? '<p>Чтобы перейти к оплате, подтвердите документы выше.</p>' : '') +
         (hasAddon ? '<label class="legacy-upgrade-consent"><input type="checkbox" data-discussion-addon>Добавить «Вопросы и ответы» на 30 дней за ' + money(payload.discussion_addon) + '</label>' : '') +
         '<div class="legacy-upgrade-options">' + cards.map(function (card, index) {
           return '<article class="account-card"><h3>' + esc(card.title) + '</h3><ul>' +
             card.details.map(function (item) { return '<li>' + esc(item.name) + '</li>'; }).join('') +
-            '</ul><button class="account-open purchase" data-confirmed-buy="' + index + '"></button></article>';
+            '</ul><button class="account-open purchase" data-confirmed-buy="' + index + '"' + (pendingConsent ? ' disabled' : '') + '></button></article>';
         }).join('') + '</div><p>Оплата подтверждает принятие <a href="/legal/offer" target="_blank" rel="noopener">публичной оферты</a>.</p><p data-legacy-status role="status"></p>';
       var addon = holder.querySelector('[data-discussion-addon]');
       var status = holder.querySelector('[data-legacy-status]');
