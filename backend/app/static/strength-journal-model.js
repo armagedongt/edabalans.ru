@@ -62,22 +62,25 @@
         session.exercises.forEach(function(ex){add(savedItem(ex),'Вне текущих шаблонов');});
       });
     }
-    var indices=sessions.map(function(_,index){return index;}).filter(function(index){return !options.all || sessions[index].exercises.length>0;}).sort(function(a,b){return Number(sessions[a].number)-Number(sessions[b].number);});
-    var upcoming=indices.filter(function(index){return options.pendingIds.has(sessions[index].session_id) || index===focus;});
-    var maxRecords=0;
+    var indices=sessions.map(function(_,index){return index;}).sort(function(a,b){return Number(sessions[a].number)-Number(sessions[b].number);});
+    var aligned=options.compact!==true,maxRecords=0;
     rows.forEach(function(row){
       row.indices=indices.filter(function(index){
         var session=sessions[index],id=String(row.item.exercise_id);
-        if(options.all)return true;
         if(session.exercises.some(function(ex){return String(ex.id)===id;}))return true;
         if(options.removedSlots && options.removedSlots.has(session.session_id+'|'+id))return true;
-        var own=options.catalogues[session.workoutType] || [];
-        return session.exercises.length>0 && options.pendingIds.has(session.session_id) && (!session.date || session.date>=options.today) && own.some(function(item){return String(item.exercise_id)===id && item.active!==false && String(item.active)!=='false' && item.catalog_active!==false;});
+        return false;
       });
-      if(!options.all && !row.indices.length)row.indices=[-1];
+      row.restoreIndices=row.indices.filter(function(index){return !sessions[index].exercises.some(function(ex){return String(ex.id)===String(row.item.exercise_id);});});
+    });
+    indices=indices.filter(function(index){return rows.some(function(row){return row.indices.indexOf(index)>=0;});});
+    rows.forEach(function(row){
+      if(aligned)row.indices=indices.slice();
+      if(!row.indices.length)row.indices=[-1];
       maxRecords=Math.max(maxRecords,row.indices.length);
     });
-    return {rows:rows,indices:indices,upcoming:upcoming,columns:Math.max(1,maxRecords),aligned:!!options.all};
+    var upcoming=indices.filter(function(index){return options.pendingIds.has(sessions[index].session_id) || index===focus;});
+    return {rows:rows,indices:indices,upcoming:upcoming,columns:Math.max(1,maxRecords),aligned:aligned};
   }
   var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate,hasFact:hasFact,hasRecord:hasRecord,journalLayout:journalLayout};
   if(typeof module!=='undefined' && module.exports) module.exports=api;

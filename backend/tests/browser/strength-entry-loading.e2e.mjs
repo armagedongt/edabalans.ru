@@ -76,10 +76,10 @@ for(const [width,mode,failure] of cases){
  if(failure==='catalog-failure')await page.locator('.st-template-loading').waitFor({state:'detached'});
  if(mode==='prefetched'){
   for(const view of ['exercise','training']){
-   if(await page.locator('#strength-app').getAttribute('data-journal-view')!==view)await page.locator('.st-view-toggle').click();
+   if((await page.locator('.st-view-toggle').getAttribute('aria-pressed')==='true')!==(view==='exercise'))await page.locator('.st-view-toggle').click();
    const metrics={};
    for(const scale of [100,60,50]){
-    await page.locator('.st-scale-button').selectOption(String(scale));await page.waitForTimeout(100);
+    await page.evaluate(value=>ST.setScale(value),scale);await page.waitForTimeout(100);
     metrics[scale]=await page.locator('#strength-app').evaluate(root=>{const box=root.getBoundingClientRect(),parent=root.parentElement.getBoundingClientRect(),axis=root.querySelector('[data-axis]'),frame=axis.getBoundingClientRect(),cards=[...axis.querySelectorAll('article')],card=cards.at(-1).getBoundingClientRect();return {width:box.width,left:box.left,parentWidth:parent.width,parentLeft:parent.left,cardWidth:card.width,cardHeight:card.height,capacity:frame.width/card.width,intersections:cards.map(c=>{const r=c.getBoundingClientRect();return Math.max(0,Math.min(r.right,frame.right)-Math.max(r.left,frame.left));}).filter(w=>w>0),visible:cards.filter(c=>{const r=c.getBoundingClientRect();return r.right>frame.left&&r.left<frame.right;}).length,overflow:document.documentElement.scrollWidth>innerWidth};});
     const m=metrics[scale];assert(Math.abs(m.width-m.parentWidth)<2&&Math.abs(m.left-m.parentLeft)<2,'zoom keeps the full available workspace after stylesheet prefetch');assert.equal(m.overflow,false,JSON.stringify({width,view,scale,m}));
     if(scale===100||scale===60)await page.screenshot({path:out+'/prefetched-'+view+'-'+width+'-'+scale+'.png'});

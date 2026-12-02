@@ -64,20 +64,48 @@ function journalFixture(){
     {session_id:'other-next',workoutType:2,exercises:[ex('curl',0),ex('legs',30)]},
   ],templates:[{workout_type:1,title:'Верх'},{workout_type:2,title:'Низ'},{workout_type:3,title:'Разовая',active:false}],
   catalogues:{1:[item('press',1),item('curl',2)],2:[item('legs',1),item('curl',2)]},
-  catalogue:['press','curl','legs','retired'].map((id,i)=>item(id,i)),type:1,all:false,pendingIds:new Set(['unperformed','upper-next','other-next']),selectedIndex:3,today:'2026-12-02'};
+  catalogue:['press','curl','legs','retired'].map((id,i)=>item(id,i)),type:1,all:false,compact:true,pendingIds:new Set(['unperformed','upper-next','other-next']),selectedIndex:3,today:'2026-12-02'};
 }
 test('template rows pack global exercise records including empty cards and two independent future plans',()=>{
   const input=journalFixture(),before=structuredClone(input),layout=journalLayout(input);
   assert.deepEqual(layout.rows.map(r=>r.item.exercise_id),['press','curl']);
-  assert.deepEqual(layout.rows.find(r=>r.item.exercise_id==='curl').indices,[0,1,2,3,4]);
+  assert.deepEqual(layout.rows.find(r=>r.item.exercise_id==='curl').indices,[0,1,3,4]);
   assert.deepEqual(layout.rows.find(r=>r.item.exercise_id==='press').indices,[0,2,3]);
   assert.equal(layout.aligned,false);
   assert.equal(input.sessions[3].exercises[1].sets[0].planWeight,14);
   assert.equal(input.sessions[4].exercises[0].sets[0].planWeight,0);
   assert.deepEqual(input,before,'layout never rewrites saved workouts or templates');
 });
+
+test('a template filters exercises across every workout, while compact only removes gaps',()=>{
+ const input=journalFixture();input.compact=false;
+ input.sessions.forEach((s,i)=>{s.number=i+1;s.date='2026-12-03';});
+ input.sessions.push({session_id:'unrelated-legs',number:6,workoutType:2,exercises:[{id:'legs',sets:[{factWeight:50,factReps:10}]}]});
+ input.sessions.push({session_id:'empty-after-move',number:7,date:'',workoutType:1,exercises:[]});input.pendingIds.add('empty-after-move');
+ const before=structuredClone(input),normal=journalLayout(input);
+ assert.deepEqual(normal.rows.map(r=>r.item.exercise_id),['press','curl']);
+ assert.deepEqual(normal.indices,[0,1,2,3,4],'foreign one-off and future plans included; unrelated/empty workouts excluded');
+ assert(normal.rows.every(row=>JSON.stringify(row.indices)==='[0,1,2,3,4]'));
+ input.compact=true;const compact=journalLayout(input);
+ assert.deepEqual(compact.indices,normal.indices,'the switch never changes selected workout identities');
+ for(const row of compact.rows){
+  const id=row.item.exercise_id;
+  assert.deepEqual(row.indices.filter(i=>i>=0&&input.sessions[i].exercises.some(e=>e.id===id)),normal.indices.filter(i=>input.sessions[i].exercises.some(e=>e.id===id)));
+ }
+ assert.deepEqual(compact.rows.find(r=>r.item.exercise_id==='press').indices,[0,2,3]);
+ assert.deepEqual(compact.rows.find(r=>r.item.exercise_id==='curl').indices,[0,1,3,4]);
+ input.compact=false;assert.deepEqual(input,before,'neither view changes plans, facts, dates or template membership');
+});
+
+test('changing the filter composition selects existing history without rewriting old workouts',()=>{
+ const input=journalFixture();input.compact=false;const sessions=structuredClone(input.sessions);
+ input.catalogues[1]=[input.catalogues[2][0]];
+ const layout=journalLayout(input);
+ assert.deepEqual(layout.rows.map(row=>row.item.exercise_id),['legs']);assert.deepEqual(layout.indices,[4]);
+ assert.deepEqual(input.sessions,sessions);
+});
 test('All groups current template rows in order once, followed by exercises absent from all templates',()=>{
-  const input=journalFixture();input.all=true;
+  const input=journalFixture();input.all=true;input.compact=false;
   const rows=journalLayout(input).rows;
   assert.deepEqual(rows.map(r=>[r.item.exercise_id,r.group]),[['press','Верх'],['curl','Верх'],['legs','Низ'],['retired','Вне текущих шаблонов']]);
   input.catalogues[1]=input.catalogues[1].filter(i=>i.exercise_id!=='curl');
@@ -133,13 +161,13 @@ test('calendar focuses the saved composition while comparison still follows exer
   assert(layout.rows[0].indices.includes(1));
 });
 test('All sorts separate workouts by globally assigned number regardless of missing or repeated dates',()=>{
- const input=journalFixture();input.all=true;
+ const input=journalFixture();input.all=true;input.compact=false;
  input.sessions.forEach((s,i)=>{s.number=[9,2,5,7,3][i];s.date=i%2?'':'2026-12-03';});
  assert.deepEqual(journalLayout(input).indices,[1,4,2,3,0]);
  assert(journalLayout(input).rows.every(row=>JSON.stringify(row.indices)==='[1,4,2,3,0]'));
 });
 test('All omits a truly empty workout column but retains stored blank exercise cards',()=>{
- const input=journalFixture();input.all=true;
+ const input=journalFixture();input.all=true;input.compact=false;
  input.sessions.push({session_id:'empty-after-cleanup',number:29,date:'2026-11-30',workoutType:1,exercises:[]});
  const before=structuredClone(input.sessions),layout=journalLayout(input);
  assert(!layout.indices.includes(5));assert(layout.indices.includes(2),'saved blank exercise remains visible');

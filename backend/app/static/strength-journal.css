@@ -175,7 +175,18 @@
 #strength-app .st-date-field .st-date-picker{height:32px;min-height:32px}
 #strength-app .st-date-cell .st-session-number,#strength-app .st-history-date .st-session-number{height:32px;min-height:32px}
 #strength-app .st-send-plan,#strength-app .st-date-cell>.st-toolbar-delete,#strength-app .st-history-date>.st-toolbar-delete{height:32px;min-height:32px;width:30px;min-width:30px}
-#strength-app .st-history-date .st-modern-tools .st-exercise-info{width:30px;min-width:30px;height:32px;min-height:32px;font-size:20px}
+#strength-app .st-history-date .st-modern-tools .st-exercise-info,#strength-app .st-modern-head .st-modern-tools .st-exercise-info,#strength-app .st-modern-tools .st-card-delete{width:30px;min-width:30px;height:32px;min-height:32px;font-size:20px}
+#strength-app .st-modern-tools .st-card-delete{color:#ce3543;border-color:#e8a8ae}
+.st-date-caption{flex:1;min-width:0;text-align:center;white-space:nowrap;font-size:11px}
+.st-selected-workout{display:flex;align-items:center;gap:6px;padding:3px 8px}
+.st-selected-workout .st-date-field{flex:0 1 144px;min-width:0}
+#strength-app .st-selected-workout .st-journal-date-text{box-sizing:border-box;width:100%;height:32px;min-height:32px;padding:1px 25px 1px 3px;border:1px solid var(--st-accent-line);border-radius:6px;background:#fff;color:#171717;text-align:center;font:800 12px var(--ed-font-body,Manrope,Arial,sans-serif)}
+#strength-app .st-selected-workout .st-session-number,#strength-app .st-selected-workout .st-date-picker,#strength-app .st-selected-workout .st-workout-actions{height:32px;min-height:32px}
+#strength-app .st-workout-actions{width:30px;min-width:30px;padding:0;border:1px solid var(--st-accent-line);border-radius:6px;background:#fff;color:var(--st-accent);font-size:22px}
+.st-workout-menu{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+#strength-app .st-session-toolbar>.st-toolbar-side .st-view-toggle{display:grid;place-items:center;box-sizing:border-box;width:var(--st-tool-size);min-width:var(--st-tool-size);height:var(--st-tool-size);padding:4px;border:1px solid var(--st-accent-line);color:var(--st-accent)}
+#strength-app .st-session-toolbar>.st-toolbar-side .st-view-toggle[aria-pressed="true"]{background:#ffead4;border-color:#d99a56;color:#9a4d0a}
+.st-view-toggle svg{width:22px;height:22px}
 #strength-app .st-send-plane{-webkit-mask:url('/intensive/assets/roadmap/telegram-plane.svg') center/contain no-repeat;mask:url('/intensive/assets/roadmap/telegram-plane.svg') center/contain no-repeat;width:20px;height:20px}
 
 #strength-app .st-delivery-notice{position:fixed;z-index:80;bottom:30px;right:10px;max-width:min(440px,calc(100% - 20px));display:flex;align-items:center;gap:10px;box-sizing:border-box;padding:12px;border:1px solid #abd6bd;border-radius:12px;background:#f0faef;color:#25442c;font-size:14px;box-shadow:0 5px 22px #0002}
@@ -382,3 +393,8 @@
 }
 
 @media(max-width:900px){#strength-app .st-view-caption{display:none}}
+
+/* Both arrangements use the same exercise filter and original card geometry. */
+#strength-app .st-session-toolbar>.st-toolbar-side .st-view-toggle{display:grid;place-items:center;width:var(--st-tool-size);min-width:var(--st-tool-size);height:var(--st-tool-size);padding:4px;color:var(--st-accent);border-color:var(--st-accent-line)}
+#strength-app .st-session-toolbar>.st-toolbar-side .st-view-toggle[aria-pressed="true"]{background:#ffead4;border-color:#d99a56;color:#9a4d0a}
+#strength-app[data-compact="true"] .st-session-sticky{border-bottom-color:#e4a161}
