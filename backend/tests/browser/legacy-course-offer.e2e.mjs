@@ -24,14 +24,14 @@ const js = await readFile(new URL('account-legacy-offer.js',root),'utf8');
 const font = (await readFile(new URL('blog/fonts/manrope-cyrillic.woff2',root))).toString('base64');
 const account = {email:'member@example.test',state:'ready',legal:{required:false},legacy_portal:{available:true},
   courses:[{code:'masterclass',product_code:'masterclass',title:'Мастер-класс по изменению питания и пищевых привычек',summary:'Программа по питанию.',owned:true,ready:true,app:'masterclass-course',access_edition:'non_updating'}],applications:[]};
-function fixture(stage) {
+function fixture(stage, personalOffer, dashboard=account) {
   const now=Date.now(), amount=stage==='first'?1990:stage==='day'?2500:2990;
-  const offer={available:true,stage,server_now:new Date(now).toISOString(),expires_at:stage==='standard'?null:new Date(now+(stage==='first'?600000:86400000)).toISOString(),
+  const offer=personalOffer || {available:true,stage,server_now:new Date(now).toISOString(),expires_at:stage==='standard'?null:new Date(now+(stage==='first'?600000:86400000)).toISOString(),
     current:[{name:'Мастер-класс по изменению питания и пищевых привычек',edition:'non_updating'}],
     offers:[{code:'legacy-upgrade',price:amount,regular_price:2990,details:[{name:'Мастер-класс по изменению питания и пищевых привычек'},{name:'Мини-курс «Калорийный»'},{name:'Система рецептов'}]}]};
   return `<!doctype html><meta charset="utf-8"><style>@font-face{font-family:Manrope;src:url(data:font/woff2;base64,${font})}body{margin:0}${css}</style><script>
     window.EdabalansIdentity={email:'member@example.test',source:'native'};
-    window.EdabalansAccountPayload=${JSON.stringify(account)};
+    window.EdabalansAccountPayload=${JSON.stringify(dashboard)};
     window.EdabalansAppHost='http://fixture.test';
     window.EdabalansEmbed={waitUntilReady:function(){},load:function(){return Promise.resolve()}};
     window.EdabalansProductPopup={show:function(){}};
@@ -39,26 +39,30 @@ function fixture(stage) {
     HTMLFormElement.prototype.submit=function(){window.__submitted++};
     window.fetch=function(url,options){var payload={};
       if(String(url).includes('/legacy-offer/show'))payload=${JSON.stringify(offer)};
-      if(String(url).includes('/account-offers/checkout')){window.__checkoutBodies.push(JSON.parse(options.body));payload={amount:${amount},payment_form:{method:'POST',action:'https://auth.robokassa.ru/Merchant/Index.aspx',fields:{InvId:'fixture'}}};}
+      if(String(url).includes('/account-offers/checkout')){var body=JSON.parse(options.body);window.__checkoutBodies.push(body);payload={amount:body.expected_price,payment_form:{method:'POST',action:'https://auth.robokassa.ru/Merchant/Index.aspx',fields:{InvId:'fixture'}}};}
+      if(String(url).endsWith('/api/pricing/site'))payload={tariffs:[{name:'Самостоятельно',sale_amount:7800},{name:'С обсуждениями',sale_amount:11800},{name:'С консультацией',sale_amount:16800}]};
       return Promise.resolve(new Response(JSON.stringify(payload),{status:200,headers:{'Content-Type':'application/json'}}));
     };
   </script><script>${js}</script>${fragment}`;
 }
 const browser=await chromium.launch({headless:true});
+async function openCabinet(page, html) {
+  await page.route('http://fixture.test/lk', route=>route.fulfill({contentType:'text/html; charset=utf-8',body:html}));
+  await page.goto('http://fixture.test/lk');
+}
 try {
   for(const stage of ['first','day','standard']) {
     const html=fixture(stage);
     await writeFile(`${out}/${stage}.html`,html);
     const page=await browser.newPage();
-    await page.setContent(html,{waitUntil:'domcontentloaded'});
+    await openCabinet(page,html);
     await page.locator('[data-legacy-buy]').waitFor();
-    assert(await page.locator('[data-legacy-buy]').isDisabled());
+    assert(await page.locator('[data-legacy-buy]').isEnabled());
     for(const width of [360,430,520,521,768,1440]) {
       await page.setViewportSize({width,height:1000});
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${stage} overflow at ${width}`);
       await page.screenshot({path:`${out}/${stage}-${width}.png`,fullPage:true,animations:'disabled'});
     }
-    await page.locator('[data-legacy-consent]').check();
     await page.locator('[data-legacy-buy]').click();
     await page.waitForFunction(()=>window.__submitted===1);
     const bodies=await page.evaluate(()=>window.__checkoutBodies);
@@ -66,6 +70,37 @@ try {
     assert.equal(bodies[0].expected_price,stage==='first'?1990:stage==='day'?2500:2990);
     await page.close();
   }
+  const baseCards = [
+    {code:'confirmed-upgrade:masterclass',price:1900,title:'Обновляемый Мастер-класс',details:[{name:'Мастер-класс'}]},
+    {code:'confirmed-upgrade:recipes',price:2900,title:'Мастер-класс и Система рецептов',details:[{name:'Мастер-класс'},{name:'Система рецептов'}]},
+    {code:'confirmed-upgrade:all',price:2990,title:'Все три программы',details:[{name:'Мастер-класс'},{name:'Система рецептов'},{name:'Мини-курс «Калорийный»'}]},
+  ];
+  const personal = {available:true,confirmed_upgrade:true,discussion_addon:1500,offers:baseCards.flatMap(card=>[
+    card, {...card,code:card.code+':discussion',price:card.price+1500,discussion_variant:true},
+  ])};
+  const page=await browser.newPage({viewport:{width:360,height:1000}});
+  await openCabinet(page,fixture('standard',personal,{...account,legacy_portal:{available:true,confirmed_upgrade:true}}));
+  const personalBuy = page.locator('[data-confirmed-buy]');
+  await personalBuy.first().waitFor();
+  assert.deepEqual((await personalBuy.allTextContents()).map(text=>Number(text.replace(/\D/g,''))),[1900,2900,2990]);
+  await page.locator('[data-discussion-addon]').check();
+  await page.locator('button[data-account-layout]').click();
+  await page.setViewportSize({width:768,height:1000});
+  await page.setViewportSize({width:360,height:1000});
+  assert.deepEqual((await personalBuy.allTextContents()).map(text=>Number(text.replace(/\D/g,''))),[3400,4400,4490]);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'confirmed offers overflow at 360');
+  await personalBuy.last().click();
+  await page.waitForFunction(()=>window.__submitted===1);
+  assert.deepEqual(await page.evaluate(()=>window.__checkoutBodies),[{offer_code:'confirmed-upgrade:all:discussion',expected_price:4490}]);
+  await page.close();
+  const pending=await browser.newPage();
+  await openCabinet(pending,fixture('standard',personal,{...account,state:'review_required',legacy_portal:{available:false}}));
+  await pending.getByText('Посмотреть тарифы Мастер-класса').click();
+  const publicTariffs=pending.locator('[data-review-prices] li');
+  await publicTariffs.last().waitFor();
+  assert.deepEqual((await publicTariffs.allTextContents()).map(text=>Number(text.replace(/\D/g,''))),[7800,11800,16800]);
+  assert.equal(await pending.locator('[data-confirmed-buy]').count(),0);
+  await pending.close();
   const manifest = JSON.parse(await readFile(`${out}/manifest.json`, 'utf8'));
   const course = JSON.parse(await readFile(`${out}/course.json`, 'utf8'));
   const shell = (await readFile(new URL('masterclass-first-days-preview.html', root), 'utf8'))
@@ -112,4 +147,4 @@ try {
   }
   await offerPage.close();
 } finally {await browser.close();}
-console.log('legacy-course-offer: prices, consent, checkout, locked course cards and offer link at six widths passed');
+console.log('legacy-course-offer: prices, confirmed upgrades, checkout, locked course cards and offer link passed');

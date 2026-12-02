@@ -575,7 +575,8 @@ def grant_payment_access(
             select(Resource.code).where(Resource.status == "active")
         ))
         resource_codes = checkout_resource_codes(list(checkout.items), configured_codes)
-        if checkout.offer_code == "legacy-upgrade":
+        from app.legacy_upgrade_service import CONFIRMED_PREFIX, OFFER_CODE
+        if checkout.offer_code == OFFER_CODE or checkout.offer_code.startswith(CONFIRMED_PREFIX):
             from app.legacy_course_access import LEGACY_COURSES
             from app.course_access_service import active_resource_codes
             user = db.get(User, payment.user_id)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from decimal import Decimal
 from html import escape
 import json
@@ -11,7 +12,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
@@ -22,8 +23,8 @@ from app.intensive_web_access import offer_user_id
 from app.app_auth import require_placement
 from app.masterclass_offer_rules import EMBED_PLACEMENTS
 from app.masterclass_routes import build_offers, create_offer_checkout_record, resolve_masterclass_user
-from app.models import Payment, Resource, UserAccess
-from app.access_service import active_link, link_by_token
+from app.models import OfferCheckout, Payment, Resource, UserAccess
+from app.access_service import active_link, link_by_token, review_blocks_access
 from app.payment_browser_grant_service import (
     auto_login_state,
     claim_payment_session,
@@ -683,6 +684,8 @@ def robokassa_account_tariff_checkout(
     _enforce_checkout_origin(request, settings)
     enforce_preview_checkout_rate_limit(request)
     user = require_native_user(request, db)
+    if review_blocks_access(user):
+        raise HTTPException(409, "Покупка в личном кабинете доступна после проверки доступов")
     require_account_consent(db, user.id)
     already_owned = db.scalar(
         select(UserAccess.id)
@@ -710,19 +713,41 @@ def robokassa_account_offer_checkout(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> dict:
+    from app.legacy_upgrade_service import CONFIRMED_PREFIX, OFFER_CODE, confirmed_offer_payload
+
     _enforce_checkout_origin(request, settings)
     enforce_preview_checkout_rate_limit(request)
     user = require_native_user(request, db)
     require_account_consent(db, user.id)
-    payload = build_offers(
-        db, user, "offers-hub", use_pricing_catalog=settings.pricing_catalog_enabled,
-        focus_product_code=body.focus_product_code, readonly=True,
-    )
-    card = next((item for item in payload["offers"] if item["code"] == body.offer_code), None)
+    personal = body.offer_code.startswith(CONFIRMED_PREFIX)
+    if personal:
+        db.refresh(user, with_for_update=True)
+        payload = confirmed_offer_payload(db, user)
+    else:
+        payload = build_offers(
+            db, user, "offers-hub", use_pricing_catalog=settings.pricing_catalog_enabled,
+            focus_product_code=body.focus_product_code, readonly=True,
+        )
+    card = next((item for item in (payload or {}).get("offers", []) if item["code"] == body.offer_code), None)
     if card is None:
         raise HTTPException(409, "Предложение больше не доступно")
-    if card["code"] == "legacy-upgrade" and body.expected_price != card["price"]:
+    if (personal or card["code"] == OFFER_CODE) and body.expected_price != card["price"]:
         raise HTTPException(409, "Цена изменилась. Обновите предложение.")
+    if personal:
+        pending = db.scalars(select(OfferCheckout).where(
+            OfferCheckout.user_id == user.id,
+            OfferCheckout.checkout_kind == "member_offer",
+            or_(OfferCheckout.offer_code.startswith(CONFIRMED_PREFIX), OfferCheckout.offer_code == OFFER_CODE),
+            OfferCheckout.status == "pending",
+            OfferCheckout.payment_id.is_not(None),
+            OfferCheckout.expires_at > datetime.now(timezone.utc),
+        ))
+        for invoice in pending:
+            if not set(invoice.items).intersection(card["items"]):
+                continue
+            if invoice.offer_code == card["code"] and invoice.items == card["items"] and invoice.amount == card["price"]:
+                continue
+            raise HTTPException(409, "На часть этого комплекта уже выставлен счёт. Оплатите его или дождитесь окончания его срока.")
     try:
         checkout = create_offer_checkout_record(db, user, payload, card)
         return create_member_offer_payment(db, settings, checkout, user, primary_email(db, user.id))

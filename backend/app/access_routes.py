@@ -527,6 +527,8 @@ def account_applications(
 
 
 def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | None = None) -> dict:
+    from app.legacy_upgrade_service import confirmed_offer_payload
+
     user = user_for_email(db, email)
     definitions = account_product_definitions(db)
     if user is None or review_blocks_access(user):
@@ -560,8 +562,9 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
         )
     )
     purchases = purchased_products(db, user.id)
+    personal = confirmed_offer_payload(db, user, owned) if progress_user_id == user.id else None
     legal = legal_status_payload(db, user.id)
-    legal["required"] = (bool(owned) and legal["required"]) or not data_consent_complete(db, user.id)
+    legal["required"] = (bool(owned or personal) and legal["required"]) or not data_consent_complete(db, user.id)
     masterclass_purchase = next(
         (item for item in purchases if str(item.get("product_code") or "").startswith("MASTERCLASS_")),
         None,
@@ -579,6 +582,8 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
     courses = account_courses(definitions, owned, legal["required"])
     for item in courses:
         code = item["code"]
+        if personal is not None and not item["owned"]:
+            item["purchase_mode"] = None
         if code == "masterclass" and masterclass_purchase:
             item["tariff"] = masterclass_purchase["tariff"]
         if (
@@ -619,7 +624,10 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
             application_states=application_states,
         ),
         "legacy_portal": {
-            "available": bool({"ACCESS_MASTERCLASS_LEGACY", "ACCESS_CALORIES_LEGACY"} & owned),
+            "available": personal["available"] if personal is not None else bool(
+                {"ACCESS_MASTERCLASS_LEGACY", "ACCESS_CALORIES_LEGACY"} & owned
+            ),
+            "confirmed_upgrade": personal is not None,
             "url": "/members/",
         },
     }
@@ -636,8 +644,11 @@ def account_catalog(email: str, request: Request, db: Session = Depends(get_db))
 
 @router.post("/api/account/legacy-offer/show")
 def show_legacy_offer(request: Request, db: Session = Depends(get_db)) -> dict:
-    from app.legacy_upgrade_service import offer_payload
+    from app.legacy_upgrade_service import confirmed_offer_payload, offer_payload
     user = native_user(request, db)
+    personal = confirmed_offer_payload(db, user)
+    if personal is not None:
+        return personal
     payload = offer_payload(db, user, start=True)
     db.commit()
     return payload
@@ -887,6 +898,25 @@ def personal_link_checkout(token: str, body: LinkActionIn, request: Request, db:
     return {"ok": True, "cart_command": command, "expires_at": checkout.expires_at.isoformat()}
 
 
+@router.post("/admin/api/users/{user_id}/confirmed-upgrade")
+def enable_confirmed_upgrade(
+    user_id: uuid.UUID,
+    admin: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    from app.legacy_upgrade_service import confirm_history_offer
+
+    user = db.get(User, user_id)
+    if user is None or user.merged_into_user_id is not None:
+        raise HTTPException(404, "Пользователь не найден")
+    try:
+        confirm_history_offer(db, user, admin)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    db.commit()
+    return {"ok": True}
+
+
 @router.post("/admin/api/users/{user_id}/personal-access-links")
 def create_personal_link(
     user_id: uuid.UUID,
@@ -1107,6 +1137,10 @@ def list_personal_links(
     _: str = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
+    from app.legacy_upgrade_service import can_confirm_history, confirmed_window
+
+    user = db.get(User, user_id)
+    upgrade = confirmed_window(db, user_id)
     rows = list(
         db.scalars(
             select(PersonalAccessLink)
@@ -1115,6 +1149,8 @@ def list_personal_links(
         )
     )
     return {
+        "confirmed_upgrade_enabled": upgrade is not None and upgrade.status == "active",
+        "confirmed_upgrade_eligible": user is not None and can_confirm_history(db, user),
         "links": [
             {
                 "id": str(item.id),

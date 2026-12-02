@@ -145,6 +145,98 @@ def test_checkout_rejects_stale_displayed_price_before_creating_invoice():
         assert db.scalar(select(func.count(OfferCheckout.id))) == 0
 
 
+def test_confirmed_legacy_customer_can_buy_only_the_personal_upgrade_in_their_account(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.access_service import DISCUSSION_ACCESS, discussion_access_window
+    from app.account_security import password_hash
+    from app.course_access_service import active_resource_codes
+    from app.models import AccountCredential, OfferCheckout
+    from test_masterclass_journey import TEST_SETTINGS
+
+    client, factory = legacy_setup()
+    with factory() as db:
+        user = db.scalar(select(User))
+        user_id = user.id
+        user.access_review_status = 'pending'
+        old_access = db.scalar(select(UserAccess).join(Resource).where(Resource.code == 'ACCESS_MASTERCLASS_LEGACY'))
+        old_access_id = old_access.id
+        old_access.paused_at = datetime.now(timezone.utc)
+        db.add(Resource(code=DISCUSSION_ACCESS, name=DISCUSSION_ACCESS, status='active'))
+        db.commit()
+
+    show = '/api/account/legacy-offer/show'
+    checkout_url = '/api/payments/robokassa/account-offers/checkout'
+    checkout_headers = {'Origin': 'https://edabalans.ru'}
+    code = 'confirmed-upgrade:all:discussion'
+    assert not client.post(show).json()['available']
+    assert client.post('/api/payments/robokassa/account-tariffs/checkout',
+                       json={'price_code': 'site.masterclass.self'}, headers=checkout_headers).status_code == 409
+    assert client.post(checkout_url, json={'offer_code': code, 'expected_price': 4490}, headers=checkout_headers).status_code == 409
+    confirmation = f'/admin/api/users/{user_id}/confirmed-upgrade'
+    assert client.post(confirmation).status_code == 409
+    with factory() as db:
+        user = db.get(User, user_id)
+        assert user.access_review_status == 'pending'
+    assert client.patch(f'/admin/api/users/{user_id}/access-review', json={
+        'status': 'completed', 'tilda_status': 'not_checked',
+    }).status_code == 200
+    assert not client.post(show).json().get('confirmed_upgrade')
+    assert client.post(confirmation).status_code == 200
+    assert client.post(confirmation).status_code == 200
+    with factory() as db:
+        other_user = User(display_name='Другой участник', status='active', access_review_status='not_required')
+        db.add(other_user)
+        db.flush()
+        db.add(UserEmail(user_id=other_user.id, email_original='other@example.test',
+                         email_normalized='other@example.test', is_primary=True, source='test'))
+        db.add(AccountCredential(user_id=other_user.id, issued_via='test', password_version=1,
+                                 password_hash=password_hash('Test-Password-9', TEST_SETTINGS.app_auth_secret)))
+        db.commit()
+    other = TestClient(client.app, base_url=str(client.base_url))
+    assert other.post('/api/account-auth/login', json={'email': 'other@example.test', 'password': 'Test-Password-9'}).status_code == 200
+    assert not other.post(show).json()['available']
+    assert not other.get('/api/account-auth/account').json()['legacy_portal']['confirmed_upgrade']
+    dashboard = client.get('/api/account-auth/account').json()
+    assert dashboard['state'] == 'ready' and dashboard['legacy_portal']['confirmed_upgrade']
+    assert not next(item for item in dashboard['courses'] if item['code'] == 'masterclass')['purchase_mode']
+    offers = client.post(show).json()['offers']
+    assert {offer['code']: offer['price'] for offer in offers} == {
+        'confirmed-upgrade:masterclass': 1900, 'confirmed-upgrade:masterclass:discussion': 3400,
+        'confirmed-upgrade:recipes': 2900, 'confirmed-upgrade:recipes:discussion': 4400,
+        'confirmed-upgrade:all': 2990, code: 4490,
+    }
+    assert client.post(checkout_url, json={'offer_code': code, 'expected_price': 2990}, headers=checkout_headers).status_code == 409
+
+    def create_invoice(db, settings, checkout, user, email):
+        assert checkout.user_id == user_id
+        payment = Payment(user_id=user.id, source='robokassa', product_name_raw=checkout.title,
+                          payment_status='pending', currency='RUB', amount=checkout.amount)
+        db.add(payment)
+        db.flush()
+        checkout.payment_id = payment.id
+        db.commit()
+        return {'amount': int(checkout.amount)}
+
+    monkeypatch.setattr('app.robokassa_routes.create_member_offer_payment', create_invoice)
+    assert client.post(checkout_url, json={'offer_code': code, 'expected_price': 4490}, headers=checkout_headers).json() == {'amount': 4490}
+    another_package = {'offer_code': 'confirmed-upgrade:recipes', 'expected_price': 2900}
+    assert client.post(checkout_url, json=another_package, headers=checkout_headers).status_code == 409
+    with factory() as db:
+        checkout = db.scalar(select(OfferCheckout))
+        payment = db.get(Payment, checkout.payment_id)
+        now = datetime.now(timezone.utc)
+        assert not grant_payment_access(db, payment, checkout, now)
+        assert not set(checkout.items) & active_resource_codes(db, user_id)
+        payment.payment_status = 'paid'
+        assert grant_payment_access(db, payment, checkout, now)
+        db.commit()
+        assert set(PACKAGE) | {DISCUSSION_ACCESS} <= active_resource_codes(db, user_id)
+        expires_at = discussion_access_window(db, user_id).replace(tzinfo=timezone.utc)
+        assert abs(expires_at - now - timedelta(days=30)) < timedelta(seconds=3)
+        assert db.get(UserAccess, old_access_id).paused_at is not None
+    assert not client.post(show).json()['available']
+
+
 def test_publish_prices_copies_existing_catalog_and_is_idempotent():
     client, factory = setup()
     from scripts.publish_legacy_upgrade_prices import publish

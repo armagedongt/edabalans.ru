@@ -908,6 +908,8 @@
         </section>
         <section class="crm-card crm-purchases-card"><div class="crm-card-title">История покупок</div>
           <div class="crm-purchase-grid">${purchaseHistory.map((item) => purchaseCard(item, user)).join("") || '<div class="crm-empty">Подтверждённых покупок пока нет</div>'}</div>
+          ${user.credential.exists && ["pending", "conflict", "waiting_registration"].includes(user.access_review_status) ? '<p class="crm-row-meta">После завершения проверки клиент сможет открыть действующие доступы.</p><button class="crm-btn small" id="complete-access-review" type="button">Завершить проверку доступов</button><p class="crm-row-meta" id="complete-access-review-status" role="status"></p>' : ""}
+          ${personalLinkResult.confirmed_upgrade_enabled ? '<p class="crm-row-meta">Доплаты за обновление показаны в личном кабинете.</p>' : personalLinkResult.confirmed_upgrade_eligible ? '<button class="crm-btn small" id="confirm-upgrade" type="button">Подтвердить прежнюю покупку и показать доплаты в ЛК</button><p class="crm-row-meta" id="confirm-upgrade-status" role="status"></p>' : ""}
           <details class="crm-inline-personal"><summary><strong>Ссылка для текущего ЛК</strong></summary>
             <form class="crm-form" id="personal-link-form">
               <div class="crm-card-sub">Для каждого выбранного курса задайте право, старт и порядок открытия материалов.</div>
@@ -1001,6 +1003,35 @@
     });
     bindUserPreviews();
     bindCourseAccessPreview(id);
+    const completeReview = document.getElementById("complete-access-review");
+    if (completeReview) completeReview.addEventListener("click", async () => {
+      completeReview.disabled = true;
+      const status = document.getElementById("complete-access-review-status");
+      try {
+        await api(`/admin/api/users/${id}/access-review`, {
+          method:"PATCH",
+          body:JSON.stringify({status:"completed",tilda_status:user.tilda_access_status,note:user.access_review_note}),
+        });
+        await refreshUser(id);
+      } catch (error) {
+        if (status.isConnected) status.textContent = error.message;
+        else showError(error);
+        completeReview.disabled = false;
+      }
+    });
+    const confirmUpgrade = document.getElementById("confirm-upgrade");
+    if (confirmUpgrade) confirmUpgrade.addEventListener("click", async () => {
+      confirmUpgrade.disabled = true;
+      const status = document.getElementById("confirm-upgrade-status");
+      try {
+        await api(`/admin/api/users/${id}/confirmed-upgrade`, {method:"POST"});
+        await refreshUser(id);
+      } catch (error) {
+        if (status.isConnected) status.textContent = error.message;
+        else showError(error);
+        confirmUpgrade.disabled = false;
+      }
+    });
     document.getElementById("crm-back").addEventListener("click", () => {
       setCurrentUserUrl(null);
       showView(state.view);
