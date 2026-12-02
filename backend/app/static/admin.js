@@ -1176,7 +1176,7 @@
       api(`/admin/api/apps/strength/users/${selected}`, { cache: "no-store" }),
       api(`/admin/api/users/${selected}/diary${history ? "?history=true" : ""}`, { cache: "no-store" })
     ]);
-    const { imported, notes, history_available: historyAvailable, history_outdated: historyOutdated } = diary;
+    const { imported, notes, history_available: historyAvailable, history_outdated: historyOutdated, share_token: shareToken } = diary;
     const oldCategories = imported?.categories ?? [];
     if (!dqsCategories.length && dqs.has_state) throw new Error("Не загрузились правила DQS");
     const name = dqs.user.display_name || dqs.user.email || "Дневник клиента";
@@ -1349,6 +1349,7 @@
     function metricTextSummary(value) { return Number.isFinite(value) ? number.format(value) : ""; }
     root.innerHTML = `${managedApplicationToolbar("client-diary", dqs.user)}<div class="client-diary">
       ${diaryLink}
+      ${/^[A-Za-z0-9_-]{43}$/.test(shareToken || "") ? `<div class="admin-actions"><a class="admin-action alt" href="https://похудение-это-есть.рф/client-diary-share#${esc(shareToken)}" target="_blank" rel="noopener noreferrer">Ссылка для клиента</a></div>` : ""}
       ${history && historyOutdated ? '<p class="admin-note"><strong>Неактуально.</strong> В данных исходной таблицы есть ошибки. Архив сохранён для справки.</p>' : ""}
       <div data-diary-summary></div>
       ${energySummaries}

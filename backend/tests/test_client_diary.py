@@ -1,6 +1,7 @@
 import json
 import os
 import uuid
+from hashlib import sha256
 
 os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
 os.environ.setdefault("ADMIN_USERNAME", "admin@example.com")
@@ -84,6 +85,32 @@ def test_missing_and_corrupt_snapshot_preserve_dashboard(diary):
     path.write_text("not json", encoding="utf-8")
     assert client.get(url).json()["imported"] is None
     assert client.get(url + "?history=true").status_code == 503
+
+
+def test_share_serves_only_provisioned_snapshot_without_admin_session(diary):
+    client, _, user_id, path = diary
+    token = "A" * 43
+    snapshot = path.parent / f"shared-{sha256(token.encode('ascii')).hexdigest()}.html"
+    snapshot.write_text("<html>Client-visible report</html>", encoding="utf-8")
+    path.with_suffix(".share").write_text(token, encoding="ascii")
+    share = "/client-diary-share"
+    diary_api = f"/admin/api/users/{user_id}/diary"
+    assert client.get(diary_api).status_code == 401
+    shell = client.get(share)
+    assert shell.status_code == 200 and token not in shell.text
+    assert "location.hash.slice(1)" in shell.text and "form.submit()" in shell.text
+    for rejected in ("key=" + "X" * 43, "key=../../", "key=" + "A" * 44):
+        assert client.post(share, content=rejected).status_code == 404
+    response = client.post(share, content=f"key={token}")
+    assert response.status_code == 200
+    assert "Client-visible report" in response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    login(client)
+    assert client.get(diary_api).json()["share_token"] == token
+    snapshot.unlink()
+    assert client.post(share, content=f"key={token}").status_code == 404
+    assert client.get(diary_api).json()["share_token"] is None
 
 
 @pytest.mark.parametrize("field,value", [("weight", 0), ("steps", -1), ("kcal", -1),

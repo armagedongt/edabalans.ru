@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 import time
+from hashlib import sha256
 from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
@@ -155,6 +157,77 @@ class PrivateDiarySnapshot(BaseModel):
 
 def _private_diary_path(user_id: uuid.UUID) -> Path:
     return PRIVATE_DIARY_DIR / f"{user_id}.json"
+
+
+_DIARY_SHARE_TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")
+_DIARY_SHARE_HEADERS = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex, nofollow",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
+def _diary_share_html(token: str) -> Path:
+    digest = sha256(token.encode("ascii")).hexdigest()
+    return PRIVATE_DIARY_DIR / f"shared-{digest}.html"
+
+
+def _client_diary_share_token(user_id: uuid.UUID) -> str | None:
+    try:
+        token = (PRIVATE_DIARY_DIR / f"{user_id}.share").read_text(encoding="ascii").strip()
+        if _DIARY_SHARE_TOKEN.fullmatch(token) and _diary_share_html(token).is_file():
+            return token
+    except (OSError, UnicodeError):
+        pass
+    return None
+
+
+@router.get("/client-diary-share", include_in_schema=False)
+def public_diary_share_shell() -> Response:
+    return HTMLResponse(
+        """<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Дневник</title>
+<style>body{margin:0}iframe{display:block;width:100%;height:100dvh;border:0}</style>
+<p id="status">Для просмотра откройте ссылку целиком.</p>
+<script>
+const token=location.hash.slice(1);
+if (/^[A-Za-z0-9_-]{43}$/.test(token)) {
+  const frame=document.createElement("iframe");
+  frame.name="diary"; frame.title="Дневник"; frame.setAttribute("sandbox","allow-scripts");
+  const form=document.createElement("form");
+  form.method="post"; form.action=location.pathname; form.target=frame.name; form.hidden=true;
+  const key=document.createElement("input"); key.name="key"; key.value=token; form.append(key);
+  document.body.replaceChildren(frame,form); form.submit(); key.value="";
+}
+</script></html>""",
+        headers={
+            **_DIARY_SHARE_HEADERS,
+            "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        },
+    )
+
+
+@router.post("/client-diary-share", include_in_schema=False)
+async def public_diary_share_snapshot(request: Request) -> Response:
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 47:
+            return HTMLResponse("Ссылка недоступна", 404, headers=_DIARY_SHARE_HEADERS)
+        body.extend(chunk)
+    if not re.fullmatch(rb"key=[A-Za-z0-9_-]{43}", body):
+        return HTMLResponse("Ссылка недоступна", 404, headers=_DIARY_SHARE_HEADERS)
+    path = _diary_share_html(body[4:].decode("ascii"))
+    if not path.is_file():
+        return HTMLResponse("Ссылка недоступна", 404, headers=_DIARY_SHARE_HEADERS)
+    return FileResponse(
+        path,
+        media_type="text/html; charset=utf-8",
+        headers={
+            **_DIARY_SHARE_HEADERS,
+            "Content-Security-Policy": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+        },
+    )
 
 
 class TagCreate(BaseModel):
@@ -569,6 +642,7 @@ def admin_client_diary(
     return {
         "history_available": snapshot is not None,
         "history_outdated": snapshot.outdated if snapshot else False,
+        "share_token": _client_diary_share_token(user_id),
         "imported": snapshot.data if snapshot and (history or not snapshot.outdated) else None,
         "notes": _client_notes(db, user_id, snapshot.prior_note_ids if snapshot else None),
     }
