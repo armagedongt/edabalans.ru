@@ -5944,6 +5944,7 @@ window.ST = {
     var field=document.activeElement;
     if(field&&root.contains(field)&&field.matches('input,textarea'))field.blur();
     app.scale=value;
+    app.axisResetRight=true;app.axisTargetSession=null;
     try{localStorage.setItem('edabalans-strength-scale',String(app.scale));}catch(error){}
     renderWithoutViewportJump();
   },

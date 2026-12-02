@@ -80,11 +80,11 @@ for(const [width,mode,failure] of cases){
    const metrics={};
    for(const scale of [100,60,50]){
     await page.locator('.st-scale-button').selectOption(String(scale));await page.waitForTimeout(100);
-    metrics[scale]=await page.locator('#strength-app').evaluate(root=>{const box=root.getBoundingClientRect(),parent=root.parentElement.getBoundingClientRect(),axis=root.querySelector('[data-axis]'),frame=axis.getBoundingClientRect(),cards=[...axis.querySelectorAll('article')],card=cards.at(-1).getBoundingClientRect();return {width:box.width,left:box.left,parentWidth:parent.width,parentLeft:parent.left,cardWidth:card.width,cardHeight:card.height,capacity:frame.width/card.width,visible:cards.filter(c=>{const r=c.getBoundingClientRect();return r.right>frame.left&&r.left<frame.right;}).length,overflow:document.documentElement.scrollWidth>innerWidth};});
+    metrics[scale]=await page.locator('#strength-app').evaluate(root=>{const box=root.getBoundingClientRect(),parent=root.parentElement.getBoundingClientRect(),axis=root.querySelector('[data-axis]'),frame=axis.getBoundingClientRect(),cards=[...axis.querySelectorAll('article')],card=cards.at(-1).getBoundingClientRect();return {width:box.width,left:box.left,parentWidth:parent.width,parentLeft:parent.left,cardWidth:card.width,cardHeight:card.height,capacity:frame.width/card.width,intersections:cards.map(c=>{const r=c.getBoundingClientRect();return Math.max(0,Math.min(r.right,frame.right)-Math.max(r.left,frame.left));}).filter(w=>w>0),visible:cards.filter(c=>{const r=c.getBoundingClientRect();return r.right>frame.left&&r.left<frame.right;}).length,overflow:document.documentElement.scrollWidth>innerWidth};});
     const m=metrics[scale];assert(Math.abs(m.width-m.parentWidth)<2&&Math.abs(m.left-m.parentLeft)<2,'zoom keeps the full available workspace after stylesheet prefetch');assert.equal(m.overflow,false,JSON.stringify({width,view,scale,m}));
     if(scale===100||scale===60)await page.screenshot({path:out+'/prefetched-'+view+'-'+width+'-'+scale+'.png'});
    }
-   assert(metrics[60].capacity>metrics[100].capacity*1.6,'zooming out exposes more columns');assert(metrics[60].visible>metrics[100].visible,'additional real workout cards become visible');assert(metrics[60].cardHeight<metrics[100].cardHeight*.65,'zooming out also exposes more exercises vertically');
+   assert(metrics[60].capacity>metrics[100].capacity*1.6,'zooming out exposes more columns');assert(metrics[60].visible>metrics[100].visible,'additional real workout cards become visible '+JSON.stringify({width,view,metrics}));assert(metrics[60].cardHeight<metrics[100].cardHeight*.65,'zooming out also exposes more exercises vertically');
    results.push({width,mode,view,metrics});
   }
  }

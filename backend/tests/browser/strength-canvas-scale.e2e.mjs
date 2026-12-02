@@ -54,6 +54,7 @@ for(const width of (process.env.QA_WIDTHS?process.env.QA_WIDTHS.split(',').map(N
      right:Math.abs(axis.scrollWidth-axis.clientWidth-axis.scrollLeft)<2};
    });
    assert.equal(sizes[scale].aligned,true,'dates align with cards');
+   assert(sizes[scale].right,'changing scale keeps the newest workout fully in view');
    assert(await page.locator('.st-date-cell').evaluateAll(cells=>cells.every(cell=>{const box=cell.getBoundingClientRect();return [...cell.children].every(child=>{const r=child.getBoundingClientRect();return r.left>=box.left-1&&r.right<=box.right+1;});})),'unscaled date controls remain inside their column');
    assert(await page.locator('.st-view-toggle').evaluate(button=>{const r=button.getBoundingClientRect();return [...button.children].filter(e=>getComputedStyle(e).display!=='none').every(e=>{const b=e.getBoundingClientRect();return b.left>=r.left&&b.right<=r.right;});}),'switch label stays inside its button');assert.equal(sizes[scale].overflow,false,'page fits viewport '+width+' '+view+' '+scale);
    await page.screenshot({path:path.join(out,`${engine}-${width}-${managed?'managed':'owner'}-${view}-${scale}.png`)});
