@@ -65,7 +65,8 @@
 #strength-app .st-session-toolbar>.st-toolbar-side button{width:35px;min-width:35px;height:30px;min-height:30px;padding:0;font-size:20px;border-radius:7px}
 .st-date-viewport{width:100%;margin:4px 0 0;overflow:hidden}
 .st-date-track{display:flex;gap:calc(var(--st-history-gap) * var(--st-canvas-zoom,1));width:max-content!important}
-.st-date-cell{box-sizing:border-box;flex:0 0 calc(var(--st-column-width,var(--st-history-width)) * var(--st-canvas-zoom,1));width:calc(var(--st-column-width,var(--st-history-width)) * var(--st-canvas-zoom,1));display:flex;align-items:center;justify-content:center;gap:5px;color:#171717;font-size:12px;font-weight:800;padding:4px 0}
+.st-date-cell{box-sizing:border-box;flex:0 0 calc(var(--st-column-width,var(--st-history-width)) * var(--st-canvas-zoom,1));width:calc(var(--st-column-width,var(--st-history-width)) * var(--st-canvas-zoom,1));display:flex;align-items:center;justify-content:center;gap:calc(5px * min(1,var(--st-canvas-zoom,1)));color:#171717;font-size:12px;font-weight:800;padding:4px 0}
+#strength-app .st-date-cell>*{zoom:min(1,var(--st-canvas-zoom,1))}
 #strength-app .st-session-number{display:grid;place-items:center;flex:none;min-width:34px;width:auto;height:27px;min-height:27px;padding:0 4px;box-sizing:border-box;border:1px solid var(--st-accent-line);border-radius:6px;background:var(--st-accent-soft);white-space:nowrap;font:800 12px var(--ed-font-body,Manrope,Arial,sans-serif);color:#171717;cursor:pointer}
 #strength-app span.st-session-number{cursor:default}
 #strength-app .st-session-number[aria-pressed="true"]{background:var(--st-accent-selected);border-color:var(--st-accent)}
@@ -370,12 +371,6 @@
 [aria-checked="true"] .st-view-switch{background:#e5a056}
 [aria-checked="true"] .st-view-switch::after{transform:translateX(12px);background:#fff}
 #strength-app .st-session-toolbar>.st-toolbar-side .st-view-toggle[aria-checked="true"]{background:#ffead4}
-#strength-app[data-compact-dates="true"] .st-date-cell{display:grid;grid-template-columns:34px minmax(30px,1fr) 30px;gap:3px}
-#strength-app[data-compact-dates="true"] .st-date-cell .st-date-field{grid-row:2;grid-column:1/-1;width:100%;min-width:0}
-#strength-app[data-compact-dates="true"] .st-date-cell>.st-toolbar-delete{grid-row:1;grid-column:2}
-#strength-app[data-compact-dates="true"] .st-date-cell>.st-send-plan{grid-row:1;grid-column:3}
-#strength-app[data-compact-dates="true"] .st-date-cell>.st-toolbar-delete{justify-self:end}
-#strength-app[data-compact-dates="true"] .st-date-cell>.st-send-plan{justify-self:start}
 #strength-app .st-template-copy{flex:none;width:32px;min-width:32px;height:38px;min-height:38px;padding:0;border:1px solid rgba(95,137,90,.18);border-radius:6px;background:rgba(101,154,87,.06);color:#507945;font-size:21px}
 #strength-app .st-template-paste{box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;min-height:54px;margin:0;padding:6px;border:1px solid rgba(95,137,90,.18);border-radius:9px;background:rgba(101,154,87,.06);color:#426b36;text-align:left;overflow-wrap:anywhere;font:600 13px/1.35 var(--ed-font-body,Manrope,Arial,sans-serif)}
 #strength-app .st-template-paste-icon{display:grid;place-items:center;flex:none;width:32px;height:38px;font-size:21px}
