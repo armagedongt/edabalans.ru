@@ -18,12 +18,12 @@
       <form class="form" id="payment-form">
         <label class="field" for="amount">Укажите сумму в рублях<input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required></label>
         <label class="field" for="payer-name">Имя<input id="payer-name" name="payer_name" autocomplete="name" maxlength="255" required></label>
-        <label class="field" for="email">Электронная почта<input id="email" name="email" type="email" autocomplete="email" maxlength="320" required placeholder="primer@pochta.ru"></label>
+        <label class="field" for="email"><span class="visually-hidden">Электронная почта</span><input id="email" name="email" type="email" autocomplete="email" maxlength="320" required placeholder="primer@pochta.ru"></label>
         <label class="field" for="comment">Комментарий — необязательно<textarea id="comment" name="comment" maxlength="1000" placeholder="За что вы платите"></textarea></label>
-        <label class="legal"><input name="accept_offer" type="checkbox" required><span>Принимаю <a href="/legal/offer" target="_blank" rel="noopener">оферту</a> и согласованные условия оплаты.</span></label>
+        <label class="legal"><input name="accept_offer" type="checkbox" required><span><strong>Принимаю <a href="/legal/offer" target="_blank" rel="noopener">публичную оферту</a>.</strong> и/или индивидуальные условия, согласованные в личной переписке.</span></label>
         <label class="legal"><input name="data_consent" type="checkbox" required><span>Даю <a href="/legal/consent" target="_blank" rel="noopener">согласие на обработку данных</a>. <a href="/legal/privacy" target="_blank" rel="noopener">Политика конфиденциальности</a>.</span></label>
         <p class="error" id="payment-error" role="alert" hidden></p>
-        <button type="submit">Перейти к оплате</button>
+        <button type="submit">К оплате</button>
       </form>
     </section>
   </main>

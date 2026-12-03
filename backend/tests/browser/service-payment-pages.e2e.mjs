@@ -14,7 +14,7 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/api/account-auth/session', route => route.fulfill({ json: { authenticated: true, email: 'member@example.test' } }));
-    await page.route('**/api/payments/robokassa/subscription/offer', route => route.fulfill({ json: { amount: 9900 } }));
+    await page.route('**/api/payments/robokassa/subscription/offer', route => route.fulfill({ json: { amount: 9700 } }));
     await page.route('**/api/payments/robokassa/subscription/mine', route => route.fulfill({ json: { subscription: { exists: false } } }));
     let submitted;
     await page.route('**/api/payments/robokassa/*-checkout', route => {

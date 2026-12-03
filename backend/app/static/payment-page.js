@@ -57,7 +57,7 @@
       error.textContent = issue.message;
       error.hidden = false;
       button.disabled = false;
-      button.textContent = 'Перейти к оплате';
+      button.textContent = 'К оплате';
     }
   });
 })();
