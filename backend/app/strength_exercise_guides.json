@@ -2093,7 +2093,7 @@
       "Стопы остаются на полу. Сохраняйте положение коленей на протяжении жима.",
       "Если при подъёме поясница заметно прогибается, уменьшите вес."
     ],
-    "media_url": "/assets/strength-exercises/cacab82ebf8434e4ef9cb7e4eaece8bccc3f8a5b19ecb0c4c753ca968ee2e33c.webp",
+    "media_url": "/assets/strength-exercises/750fa8518e76ceb2dc19.gif",
     "guide": {
       "position": "Встаньте устойчиво, стопы примерно на ширине плеч. Поднимите по гантели к каждому плечу, ладони направьте вперёд. Напрягите живот, чтобы при жиме корпус оставался неподвижным.",
       "movement": "Выжмите обе гантели над плечами до выпрямления рук. Плавно опустите гантели к плечам и повторите.",
@@ -2108,20 +2108,8 @@
       "title": "Жим гантелей стоя",
       "media_sources": [
         {
-          "name": "Duddela Sai Prashanth и соавт. — фрагмент видео, Mendeley Data",
-          "url": "https://data.mendeley.com/datasets/kgbb3yn47p/3"
-        },
-        {
-          "name": "CC BY 4.0",
-          "url": "https://creativecommons.org/licenses/by/4.0/"
-        },
-        {
-          "name": "Physitrack — техника движения",
-          "url": "https://us.physitrack.com/home-exercise-video/standing-dumbbell-shoulder-press"
-        },
-        {
           "name": "FitnessProgramer",
-          "url": "https://fitnessprogramer.com/"
+          "url": "https://fitnessprogramer.com/exercise/standing-dumbbell-shoulder-press/"
         }
       ]
     },
