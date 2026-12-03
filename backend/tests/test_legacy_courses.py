@@ -32,6 +32,12 @@ def legacy_setup(*, recipes=False):
         for stage, amount in (("first",1990),("day",2500),("standard",2990)):
             db.add(PriceEntry(version_id=version.id, code=PRICE_CODES[stage], section="offer_stages", name="test",
                               sale_amount=Decimal(amount), enabled=True, resource_codes=list(PACKAGE)))
+        for code, amount in {
+            "site.masterclass.basic": 7800, "site.masterclass.recipes": 11800,
+            "site.masterclass.consult": 16800, "product.discussion": 2900, "product.calories": 3900,
+        }.items():
+            db.add(PriceEntry(version_id=version.id, code=code, section="base_products", name=code,
+                              sale_amount=Decimal(amount), enabled=True))
         db.commit()
     return client, factory
 
@@ -169,12 +175,12 @@ def test_confirmed_legacy_customer_can_buy_only_the_personal_upgrade_in_their_ac
     show = '/api/account/legacy-offer/show'
     checkout_url = '/api/payments/robokassa/account-offers/checkout'
     checkout_headers = {'Origin': 'https://edabalans.ru'}
-    code = 'confirmed-upgrade:all:discussion'
+    code = 'confirmed-upgrade:consultation'
     consent = {'accept_offer': True, 'data_consent': True}
     assert not client.post(show).json()['available']
     assert client.post('/api/payments/robokassa/account-tariffs/checkout',
                        json={'price_code': 'site.masterclass.basic', **consent}, headers=checkout_headers).status_code == 409
-    assert client.post(checkout_url, json={'offer_code': code, 'expected_price': 4490, **consent}, headers=checkout_headers).status_code == 409
+    assert client.post(checkout_url, json={'offer_code': code, 'expected_price': 14800, **consent}, headers=checkout_headers).status_code == 409
     confirmation = f'/admin/api/users/{user_id}/confirmed-upgrade'
     assert client.post(confirmation).status_code == 409
     with factory() as db:
@@ -204,10 +210,16 @@ def test_confirmed_legacy_customer_can_buy_only_the_personal_upgrade_in_their_ac
     assert not next(item for item in dashboard['courses'] if item['code'] == 'masterclass')['purchase_mode']
     offers = client.post(show).json()['offers']
     assert {offer['code']: offer['price'] for offer in offers} == {
-        'confirmed-upgrade:masterclass': 1900, 'confirmed-upgrade:masterclass:discussion': 3400,
-        'confirmed-upgrade:recipes': 2900, 'confirmed-upgrade:recipes:discussion': 4400,
-        'confirmed-upgrade:all': 2990, code: 4490,
+        'confirmed-upgrade:masterclass': 1900, 'confirmed-upgrade:discussion': 5900,
+        code: 14800,
     }
+    from app.legacy_upgrade_service import confirmed_offer_payload
+    with factory() as db:
+        updated_only = confirmed_offer_payload(db, db.get(User, user_id), {"ACCESS_MASTERCLASS"})
+        assert [(card["price"], card["items"]) for card in updated_only["offers"]] == [
+            (4000, ["ACCESS_RECIPES", DISCUSSION_ACCESS]),
+            (12900, ["ACCESS_RECIPES", DISCUSSION_ACCESS, "ACCESS_CALORIES", "ACCESS_CONSULTATION"]),
+        ]
     assert client.post(checkout_url, json={'offer_code': code, 'expected_price': 2990, **consent}, headers=checkout_headers).status_code == 409
 
     with factory() as db:
@@ -218,7 +230,7 @@ def test_confirmed_legacy_customer_can_buy_only_the_personal_upgrade_in_their_ac
         db.commit()
     before_purchase = client.get('/api/account-auth/account').json()
     assert not before_purchase['legal']['required']
-    quote = {'offer_code': code, 'expected_price': 4490}
+    quote = {'offer_code': code, 'expected_price': 14800}
     assert client.post(checkout_url, json=quote, headers=checkout_headers).status_code == 422
     assert client.post(checkout_url, json={**quote, 'accept_offer': True, 'data_consent': False},
                        headers=checkout_headers).status_code == 422
@@ -238,9 +250,9 @@ def test_confirmed_legacy_customer_can_buy_only_the_personal_upgrade_in_their_ac
 
     monkeypatch.setattr('app.robokassa_routes.create_member_offer_payment', create_invoice)
     assert client.post(checkout_url, json={**quote, **consent},
-                       headers=checkout_headers).json() == {'amount': 4490}
+                       headers=checkout_headers).json() == {'amount': 14800}
     assert not client.get('/api/account-auth/account').json()['legal']['required']
-    another_package = {'offer_code': 'confirmed-upgrade:recipes', 'expected_price': 2900, **consent}
+    another_package = {'offer_code': 'confirmed-upgrade:discussion', 'expected_price': 5900, **consent}
     assert client.post(checkout_url, json=another_package, headers=checkout_headers).status_code == 409
     with factory() as db:
         checkout = db.scalar(select(OfferCheckout))
@@ -251,7 +263,7 @@ def test_confirmed_legacy_customer_can_buy_only_the_personal_upgrade_in_their_ac
         payment.payment_status = 'paid'
         assert grant_payment_access(db, payment, checkout, now)
         db.commit()
-        assert set(PACKAGE) | {DISCUSSION_ACCESS} <= active_resource_codes(db, user_id)
+        assert set(PACKAGE) | {DISCUSSION_ACCESS, 'ACCESS_CONSULTATION'} <= active_resource_codes(db, user_id)
         expires_at = discussion_access_window(db, user_id).replace(tzinfo=timezone.utc)
         assert abs(expires_at - now - timedelta(days=30)) < timedelta(seconds=3)
         assert db.get(UserAccess, old_access_id).paused_at is not None

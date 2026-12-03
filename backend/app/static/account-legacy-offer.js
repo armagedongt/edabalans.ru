@@ -29,33 +29,19 @@
       };
     }
     function renderConfirmed(payload) {
-      var offers = new Map(payload.offers.map(function (card) { return [card.code, card]; }));
-      var cards = payload.offers.filter(function (card) { return !card.discussion_variant; });
-      var hasAddon = cards.some(function (card) { return offers.has(card.code + ':discussion'); });
+      var cards = payload.offers;
       holder.hidden = false;
       holder.className = 'legacy-upgrade account-card';
       holder.innerHTML = '<h2>Дополнения к вашему Мастер-классу</h2>' +
-        (hasAddon ? '<label class="legacy-upgrade-consent"><input type="checkbox" data-discussion-addon>Добавить «Вопросы и ответы» на 30 дней за ' + money(payload.discussion_addon) + '</label>' : '') +
         '<div class="legacy-upgrade-options">' + cards.map(function (card, index) {
           return '<article class="account-card"><h3>' + esc(card.title) + '</h3><ul>' +
             card.details.map(function (item) { return '<li>' + esc(item.name) + '</li>'; }).join('') +
-            '</ul><button class="account-open purchase" data-confirmed-buy="' + index + '"></button></article>';
+            '</ul><button class="account-open purchase" data-confirmed-buy="' + index + '">Купить за ' + money(card.price) + '</button></article>';
         }).join('') + '</div>';
-      var addon = holder.querySelector('[data-discussion-addon]');
       var buttons = Array.from(holder.querySelectorAll('[data-confirmed-buy]'));
-      function selected(card) {
-        return (addon && addon.checked && offers.get(card.code + ':discussion')) || card;
-      }
-      function updatePrices() {
-        buttons.forEach(function (button, index) {
-          button.textContent = 'Купить за ' + money(selected(cards[index]).price);
-        });
-      }
-      if (addon) addon.onchange = updatePrices;
       buttons.forEach(function (button, index) {
-        bindPayment(button, function () { return selected(cards[index]); });
+        bindPayment(button, function () { return cards[index]; });
       });
-      updatePrices();
     }
     function render(payload) {
       if (!holder.isConnected) return;

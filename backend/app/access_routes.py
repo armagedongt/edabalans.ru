@@ -15,11 +15,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.access_service import (
+    DISCUSSION_ACCESS,
     EMAIL_RE,
     active_link,
     amount_number,
     complete_review,
     course_waits_for_consultation,
+    discussion_access_window,
     create_link_token,
     grant_resources,
     link_by_token,
@@ -561,6 +563,8 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
             )
         )
     )
+    from app.pricing_service import has_minimal_masterclass_purchase, paid_minimal_masterclass_amount
+
     purchases = purchased_products(db, user.id)
     personal = confirmed_offer_payload(db, user, owned) if progress_user_id == user.id else None
     legal = legal_status_payload(db, user.id)
@@ -615,6 +619,14 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
         "email": email.strip().lower(),
         "legal": legal,
         "purchased_products": purchases,
+        "masterclass_upgrade_available": (
+            personal is None and "ACCESS_MASTERCLASS" in owned
+            and (has_minimal_masterclass_purchase(purchases) or paid_minimal_masterclass_amount(db, user.id) is not None)
+            and (
+                not {"ACCESS_RECIPES", "ACCESS_CALORIES", "ACCESS_CONSULTATION"}.issubset(owned)
+                or DISCUSSION_ACCESS not in owned and discussion_access_window(db, user.id) is None
+            )
+        ),
         "courses": courses,
         "applications": account_applications(
             owned,

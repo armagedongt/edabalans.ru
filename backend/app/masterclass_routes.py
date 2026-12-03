@@ -56,7 +56,10 @@ from app.masterclass_offer_rules import (
     WINDOW_START_EVENTS,
     WINDOW_START_PLACEMENTS,
 )
-from app.pricing_service import active_pricing_version, pricing_entry_map
+from app.pricing_service import (
+    MASTERCLASS_UPGRADE_TIERS, active_pricing_version, has_minimal_masterclass_purchase,
+    masterclass_upgrade_amounts, paid_minimal_masterclass_amount, pricing_entry_map,
+)
 from app.product_identity import purchased_products
 from app.product_catalog_service import product_public, tariff_public
 from app.public_site_content_service import (
@@ -2520,15 +2523,7 @@ def build_offers(
             and DISCUSSION_ACCESS in (middle.resource_codes or [])
         ):
             recipe_price = catalog.get("product.recipes")
-            paid_base = basic.sale_amount if stage_override is not None else db.scalar(
-                select(Payment.amount).where(
-                    Payment.user_id == user.id,
-                    Payment.price_entry_code == basic.code,
-                    Payment.payment_status.in_(("paid", "confirmed")),
-                    Payment.amount_is_estimated.is_(False),
-                    Payment.amount.is_not(None),
-                ).order_by(Payment.paid_at.desc().nullslast(), Payment.created_at.desc()).limit(1)
-            )
+            paid_base = basic.sale_amount if stage_override is not None else paid_minimal_masterclass_amount(db, user.id)
             delta = int(middle.sale_amount - paid_base) if paid_base is not None else 0
             recipes_sold_separately = any(card["items"] == ["recipes"] for card in cards)
             recipe_amount = int(recipe_price.sale_amount) if recipe_price else 0
@@ -2545,13 +2540,42 @@ def build_offers(
                     "standard_price": int(recipe_price.regular_amount or recipe_price.sale_amount) + regular,
                     "price": delta, "price_code": "upgrade:discussion", "price_entry_code": None,
                 })
-    visible_expiry = None if placement == "day-1-offer" else (
+    purchases = purchased_products(db, user.id) if user is not None and tariff_override is None else []
+    upgrade_costs = {}
+    if placement == "offers-hub" and "ACCESS_MASTERCLASS" in owned and catalog:
+        paid_basic = paid_minimal_masterclass_amount(db, user.id) if user is not None else None
+        if paid_basic is not None or tariff_override == "MASTERCLASS_BASIC" or has_minimal_masterclass_purchase(purchases):
+            upgrade_costs = masterclass_upgrade_amounts(catalog, paid_basic=paid_basic)
+    upgrade_cards = []
+    if upgrade_costs:
+        had_discussion = user is not None and discussion_access_window(db, user.id) is not None
+        for code, tariff, components in MASTERCLASS_UPGRADE_TIERS:
+            items = [
+                product for product in components
+                if products[product]["resource"] not in owned and not (product == "discussion" and had_discussion)
+            ]
+            if not items or any(card["items"] == items for card in upgrade_cards):
+                continue
+            price = sum(upgrade_costs[product] for product in items)
+            name = tariff_public(db, tariff)["name"]
+            upgrade_cards.append({
+                "code": f"upgrade:{code}", "composition": "bundle",
+                "title": f"Перейти на тариф «{name}»", "description": "",
+                "details": [bundle_detail(product, products) for product in items],
+                "items": items, "price": price, "standard_price": sum(
+                    standard_amount(product, int(products[product]["standard"])) for product in items
+                ),
+                "price_code": f"upgrade:{code}", "price_entry_code": None,
+            })
+        discussion_cards = [card for card in discussion_cards if card["composition"] == "single"]
+        cards = [card for card in cards if card["composition"] == "single"] + upgrade_cards
+    visible_expiry = None if placement == "day-1-offer" or (upgrade_costs and focus_product_code is None) else (
         aware_utc(own.expires_at).isoformat() if own and own.expires_at else None
     )
     masterclass_purchase = next(
         (
             item
-            for item in purchased_products(db, user.id)
+            for item in purchases
             if str(item.get("product_code") or "").startswith("MASTERCLASS_")
         ),
         None,
@@ -2580,7 +2604,7 @@ def build_offers(
     if consultation_missing:
         focusable_product_codes.append("consultation")
     if focus_product_code == "discussion" and discussion_cards:
-        cards = discussion_cards
+        cards = [*discussion_cards, *[card for card in upgrade_cards if "discussion" in card["items"]]]
     elif focus_product_code is not None:
         if focus_product_code not in focusable_product_codes:
             raise HTTPException(409, "Этот продукт сейчас недоступен для покупки")
@@ -2608,7 +2632,7 @@ def build_offers(
             discussion_bundles = [card for card in focused_bundles if "discussion" in card["items"]]
             cards = [focused_single, *existing_bundles[:2], *discussion_bundles]
     if focus_product_code is None:
-        cards = [*cards[:3], *discussion_cards]
+        cards = upgrade_cards if upgrade_costs else [*cards[:3], *discussion_cards]
     for card in cards:
         card["saving"] = card["standard_price"] - card["price"]
         card["saving_percent"] = round(card["saving"] * 100 / card["standard_price"]) if card["standard_price"] else 0
@@ -2650,7 +2674,7 @@ def build_offers(
                 "saving_percent": card["saving_percent"],
                 "items": card["items"],
             })
-    return {"ok": True, "stage": stage.code, "stage_name": stage.name, "presentation": presentation["code"] if presentation else "canonical", "presentation_name": presentation["name"] if presentation else "Полный канонический каталог", "expires_at": visible_expiry, "owned_resources": sorted(owned), "owned_products": owned_products, "pricing_version_id": str(pricing_version.id) if pricing_version else None, "offers": visible_cards, "focus_product_code": focus_product_code, "focusable_product_codes": focusable_product_codes, "product_presentations": product_presentations, "product_offer_actions": product_offer_actions}
+    return {"ok": True, "stage": stage.code, "stage_name": stage.name, "presentation": presentation["code"] if presentation else "canonical", "presentation_name": presentation["name"] if presentation else "Полный канонический каталог", "expires_at": visible_expiry, "owned_resources": sorted(owned), "owned_products": owned_products, "pricing_version_id": str(pricing_version.id) if pricing_version else None, "offers": visible_cards, "focus_product_code": focus_product_code, "focusable_product_codes": focusable_product_codes, "product_presentations": product_presentations, "product_offer_actions": product_offer_actions, "upgrade_ladder": bool(upgrade_costs)}
 
 
 @router.get("/offers")
@@ -2753,6 +2777,30 @@ def create_offer_checkout_record(
     # Serialise pending checkout creation for one member without introducing a
     # second checkout table or a database migration.
     db.scalar(select(User).where(User.id == user.id).with_for_update(key_share=True))
+    from app.legacy_upgrade_service import CONFIRMED_PREFIX, OFFER_CODE
+    from app.tilda_service import OFFER_RESOURCES
+
+    def is_upgrade(code):
+        return code == OFFER_CODE or code.startswith((CONFIRMED_PREFIX, "upgrade:"))
+
+    rights = {OFFER_RESOURCES.get(item, item) for item in card["items"]}
+    pending = db.scalars(select(OfferCheckout).where(
+        OfferCheckout.user_id == user.id,
+        OfferCheckout.checkout_kind == "member_offer",
+        OfferCheckout.status == "pending",
+        OfferCheckout.payment_id.is_not(None),
+        OfferCheckout.expires_at > now,
+    ))
+    for invoice in pending:
+        if not (is_upgrade(card["code"]) or is_upgrade(invoice.offer_code)):
+            continue
+        if not rights.intersection(OFFER_RESOURCES.get(item, item) for item in invoice.items):
+            continue
+        if invoice.offer_code == card["code"] and invoice.items == card["items"] and invoice.amount == card["price"]:
+            continue
+        raise HTTPException(409, "На часть этого комплекта уже выставлен счёт. Оплатите его или дождитесь окончания его срока.")
+    if card["code"] != OFFER_CODE and rights.intersection(active_resource_codes(db, user.id)):
+        raise HTTPException(409, "Состав предложения изменился. Обновите страницу.")
     stage_expires = aware_utc(datetime.fromisoformat(payload["expires_at"])) if payload["expires_at"] else None
     checkout_expires = min(stage_expires, now + timedelta(hours=2)) if stage_expires else now + timedelta(hours=2)
     existing = db.scalar(

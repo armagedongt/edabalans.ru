@@ -4,8 +4,11 @@ from sqlalchemy.orm import Session
 from app.access_service import DISCUSSION_ACCESS, discussion_access_window, review_blocks_access
 from app.course_access_service import active_resource_codes
 from app.models import AccountCredential, AdminAppEdit, User, UserOffer
-from app.pricing_service import active_pricing_version, pricing_entry_map, amount_value
-from app.product_catalog_service import product_public
+from app.pricing_service import (
+    MASTERCLASS_UPGRADE_TIERS, active_pricing_version, amount_value,
+    masterclass_upgrade_amounts, pricing_entry_map,
+)
+from app.product_catalog_service import product_public, tariff_public
 
 OFFER_CODE = "legacy-upgrade"
 STAGE_CODE = "legacy_upgrade"
@@ -13,11 +16,12 @@ PACKAGE = ("ACCESS_MASTERCLASS", "ACCESS_CALORIES", "ACCESS_RECIPES")
 PRICE_CODES = {"first": "legacy.upgrade.first", "day": "legacy.upgrade.day", "standard": "legacy.upgrade.standard"}
 CONFIRMED_STAGE = "owner-confirmed-upgrade"
 CONFIRMED_PREFIX = "confirmed-upgrade:"
-CONFIRMED_PRICES = {"masterclass": 1900, "recipes": 2900, "all": 2990, "discussion": 1500}
+MASTERCLASS_UPDATE_AMOUNT = 1900
 CONFIRMED_PRODUCTS = {
     "ACCESS_MASTERCLASS": "masterclass",
     "ACCESS_RECIPES": "recipes",
     "ACCESS_CALORIES": "calories",
+    "ACCESS_CONSULTATION": "consultation",
     DISCUSSION_ACCESS: "discussion",
 }
 
@@ -46,10 +50,10 @@ def confirm_history_offer(db: Session, user: User, admin: str) -> UserOffer:
         current = UserOffer(user_id=user.id, stage_code=CONFIRMED_STAGE, started_at=now)
         db.add(current)
     current.status = "active"
-    current.snapshot = {"prices": dict(CONFIRMED_PRICES), "confirmed_by": admin}
+    current.snapshot = {"upgrade_amount": MASTERCLASS_UPDATE_AMOUNT, "confirmed_by": admin}
     db.add(AdminAppEdit(
         admin_username=admin, target_user_id=user.id, app_code="crm",
-        action="confirm_account_upgrade_offer", details={"prices": dict(CONFIRMED_PRICES)},
+        action="confirm_account_upgrade_offer", details={"upgrade_amount": MASTERCLASS_UPDATE_AMOUNT},
     ))
     db.flush()
     return current
@@ -61,57 +65,42 @@ def confirmed_offer_payload(db: Session, user: User, owned: set[str] | None = No
     offer = confirmed_window(db, user.id)
     if offer is None or offer.status != "active":
         return None
-    owned = active_resource_codes(db, user.id) if owned is None else owned
-    amounts = offer.snapshot["prices"]
-    costs = {
-        "ACCESS_MASTERCLASS": amounts["masterclass"],
-        "ACCESS_RECIPES": amounts["recipes"] - amounts["masterclass"],
-        "ACCESS_CALORIES": amounts["all"] - amounts["recipes"],
-        DISCUSSION_ACCESS: amounts["discussion"],
-    }
-    discussion_available = DISCUSSION_ACCESS not in owned and discussion_access_window(db, user.id) is None
+    active = active_resource_codes(db, user.id) if owned is None else owned
+    purchased = {product for right, product in CONFIRMED_PRODUCTS.items() if right in active}
+    if "discussion" not in purchased and discussion_access_window(db, user.id) is not None:
+        purchased.add("discussion")
+    version = active_pricing_version(db)
+    costs = masterclass_upgrade_amounts(pricing_entry_map(db, version)) if version else {}
+    costs["masterclass"] = offer.snapshot.get("upgrade_amount", MASTERCLASS_UPDATE_AMOUNT)
+    rights = {product: right for right, product in CONFIRMED_PRODUCTS.items()}
     cards = []
     seen = set()
 
-    def card(code: str, items: list[str], title: str, *, discussion_variant: bool = False) -> dict:
-        return {
+    tiers = [("masterclass", "Обновляемый Мастер-класс", ("masterclass",))]
+    for code, tariff, products in MASTERCLASS_UPGRADE_TIERS:
+        if all(product in costs for product in products):
+            name = tariff_public(db, tariff)["name"]
+            tiers.append((code, name, ("masterclass", *products)))
+    for code, title, products in tiers:
+        missing = tuple(product for product in products if product not in purchased)
+        if not missing or missing in seen:
+            continue
+        seen.add(missing)
+        cards.append({
             "code": CONFIRMED_PREFIX + code,
             "title": title,
-            "items": items,
-            "price": sum(costs[item] for item in items),
+            "items": [rights[product] for product in missing],
+            "price": sum(costs[product] for product in missing),
             "price_entry_code": None,
-            "discussion_variant": discussion_variant,
             "details": [
-                {"code": CONFIRMED_PRODUCTS[item], "name": product_public(db, CONFIRMED_PRODUCTS[item])["name"]}
-                for item in items
+                {"code": product, "name": product_public(db, product)["name"]}
+                for product in missing
             ],
-        }
-
-    tiers = (
-        ("masterclass", "Обновляемый Мастер-класс", ("ACCESS_MASTERCLASS",)),
-        ("recipes", "Мастер-класс и Система рецептов", ("ACCESS_MASTERCLASS", "ACCESS_RECIPES")),
-        ("all", "Все три программы", ("ACCESS_MASTERCLASS", "ACCESS_RECIPES", "ACCESS_CALORIES")),
-    )
-    for code, title, resources in tiers:
-        items = [item for item in resources if item not in owned]
-        if not items or tuple(items) in seen:
-            continue
-        seen.add(tuple(items))
-        if len(items) == 1 and items[0] != "ACCESS_MASTERCLASS":
-            title = product_public(db, CONFIRMED_PRODUCTS[items[0]])["name"]
-        base = card(code, items, title)
-        cards.append(base)
-        if discussion_available:
-            cards.append(card(
-                code + ":discussion", [*items, DISCUSSION_ACCESS],
-                title + " с вопросами и ответами", discussion_variant=True,
-            ))
-    if "ACCESS_MASTERCLASS" in owned and discussion_available:
-        cards.append(card("discussion", [DISCUSSION_ACCESS], product_public(db, "discussion")["name"]))
+        })
     return {
         "ok": True, "available": bool(cards), "legacy_upgrade": True, "confirmed_upgrade": True,
         "offers": cards, "expires_at": None, "focusable_product_codes": [],
-        "discussion_addon": amounts["discussion"] if discussion_available else None,
+        "pricing_version_id": str(version.id) if version else None,
     }
 
 

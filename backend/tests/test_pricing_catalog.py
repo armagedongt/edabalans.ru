@@ -720,11 +720,13 @@ def test_publish_consultation_price_and_support_in_one_pricing_revision():
 
 def test_discussion_release_registers_product_without_rewriting_published_prices():
     from app.access_service import DISCUSSION_ACCESS
+    from app.access_routes import account_payload
     from app.masterclass_routes import build_offers, create_offer_checkout_record
-    from app.models import OfferStage
+    from app.models import OfferStage, UserEmail
     from app.product_catalog_service import active_product_catalog
     from app.public_site_content_service import active_public_site_document
     from app.tilda_service import grant_payment_access
+    from fastapi import HTTPException
 
     migration = import_module("migrations.versions.20261203_0056_masterclass_discussion_sales")
     client, factory = make_client(enabled=True)
@@ -732,7 +734,8 @@ def test_discussion_release_registers_product_without_rewriting_published_prices
         old = active_with_disabled_original(client, factory)
         with factory() as db:
             active_product_catalog(db)
-            active_public_site_document(db, "recipes")
+            for product in ("recipes", "calories", "consultation"):
+                active_public_site_document(db, product)
             db.add(PriceEntry(
                 version_id=uuid.UUID(old["id"]), code="site.masterclass.recipes",
                 name="В группе", section="site_tariffs", product_code="MASTERCLASS_RECIPES",
@@ -777,6 +780,10 @@ def test_discussion_release_registers_product_without_rewriting_published_prices
                 db.add(PriceEntry(version_id=active.id, code=code, name=code, section="products", sale_amount=amount, resource_codes=rights))
             db.add(Payment(user_id=user.id, source="robokassa", product_name_raw="Минимальный",
                            price_entry_code="site.masterclass.basic", amount=6800, payment_status="paid"))
+            db.add(UserEmail(user_id=user.id, email_original="basic@example.test",
+                             email_normalized="basic@example.test", source="test"))
+            base_resource = db.scalar(select(Resource).where(Resource.code == "ACCESS_MASTERCLASS"))
+            db.add(UserAccess(user_id=user.id, resource_id=base_resource.id, source="test", granted_at=now))
             db.flush()
             options = build_offers(
                 db, user, "offers-hub", use_pricing_catalog=True,
@@ -786,6 +793,34 @@ def test_discussion_release_registers_product_without_rewriting_published_prices
             upgrade = next(card for card in options["offers"] if card["code"] == "upgrade:discussion")
             assert (single["price"], single["items"]) == (2900, ["discussion"])
             assert (upgrade["price"], upgrade["items"]) == (5000, ["recipes", "discussion"])
+            ladder = build_offers(
+                db, user, "offers-hub", use_pricing_catalog=True,
+                owned_resources_override={"ACCESS_MASTERCLASS"},
+            )
+            assert [(card["code"], card["price"], card["items"]) for card in ladder["offers"]] == [
+                ("upgrade:discussion", 5000, ["recipes", "discussion"]),
+                ("upgrade:consultation", 13000, ["recipes", "discussion", "calories", "consultation"]),
+            ]
+            after_middle = build_offers(
+                db, user, "offers-hub", use_pricing_catalog=True,
+                owned_resources_override={"ACCESS_MASTERCLASS", "ACCESS_RECIPES", DISCUSSION_ACCESS},
+            )
+            assert [(card["price"], card["items"]) for card in after_middle["offers"]] == [
+                (8000, ["calories", "consultation"]),
+            ]
+            for first, later in ((single, upgrade), (upgrade, single)):
+                with db.begin_nested() as example:
+                    saved = create_offer_checkout_record(db, user, options, first)
+                    invoice = Payment(user_id=user.id, source="robokassa", product_name_raw=saved.title,
+                                      payment_status="pending", amount=saved.amount)
+                    db.add(invoice)
+                    db.flush()
+                    saved.payment_id = invoice.id
+                    db.flush()
+                    with pytest.raises(HTTPException) as conflict:
+                        create_offer_checkout_record(db, user, options, later)
+                    assert conflict.value.status_code == 409
+                    example.rollback()
             checkout = create_offer_checkout_record(db, user, options, single)
             payment = Payment(
                 user_id=user.id, source="robokassa", product_name_raw=checkout.title,
@@ -811,5 +846,7 @@ def test_discussion_release_registers_product_without_rewriting_published_prices
             dated_right = db.scalar(select(UserAccess).where(UserAccess.source_payment_id == dated.id))
             stored_expiry = dated_right.expires_at.replace(tzinfo=timezone.utc)
             assert stored_expiry == future_start + timedelta(days=30)
+        with factory() as db:
+            assert account_payload("basic@example.test", db)["masterclass_upgrade_available"]
     finally:
         app.dependency_overrides.clear()

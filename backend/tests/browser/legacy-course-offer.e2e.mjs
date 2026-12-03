@@ -85,30 +85,27 @@ try {
     assert.equal(bodies[0].expected_price,stage==='first'?1990:stage==='day'?2500:2990);
     await page.close();
   }
-  const baseCards = [
+  const personal = {available:true,confirmed_upgrade:true,offers:[
     {code:'confirmed-upgrade:masterclass',price:1900,title:'Обновляемый Мастер-класс',details:[{name:'Мастер-класс'}]},
-    {code:'confirmed-upgrade:recipes',price:2900,title:'Мастер-класс и Система рецептов',details:[{name:'Мастер-класс'},{name:'Система рецептов'}]},
-    {code:'confirmed-upgrade:all',price:2990,title:'Все три программы',details:[{name:'Мастер-класс'},{name:'Система рецептов'},{name:'Мини-курс «Калорийный»'}]},
-  ];
-  const personal = {available:true,confirmed_upgrade:true,discussion_addon:1500,offers:baseCards.flatMap(card=>[
-    card, {...card,code:card.code+':discussion',price:card.price+1500,discussion_variant:true},
-  ])};
+    {code:'confirmed-upgrade:discussion',price:5900,title:'С обсуждениями',details:[{name:'Мастер-класс'},{name:'Система рецептов'},{name:'Вопросы и ответы'}]},
+    {code:'confirmed-upgrade:consultation',price:14800,title:'С консультацией',details:[{name:'Мастер-класс'},{name:'Система рецептов'},{name:'Вопросы и ответы'},{name:'Мини-курс «Калорийный»'},{name:'Консультация'}]},
+  ]};
   const page=await browser.newPage({viewport:{width:360,height:1000}});
   await openCabinet(page,fixture('standard',personal,{...account,legacy_portal:{available:true,confirmed_upgrade:true}}));
   const personalBuy = page.locator('[data-confirmed-buy]');
   await personalBuy.first().waitFor();
-  assert.deepEqual((await personalBuy.allTextContents()).map(text=>Number(text.replace(/\D/g,''))),[1900,2900,2990]);
-  await page.locator('[data-discussion-addon]').check();
+  assert.deepEqual((await personalBuy.allTextContents()).map(text=>Number(text.replace(/\D/g,''))),[1900,5900,14800]);
+  assert.equal(await page.locator('[data-discussion-addon]').count(),0);
   await page.locator('button[data-account-layout]').click();
   await page.setViewportSize({width:768,height:1000});
   await page.setViewportSize({width:360,height:1000});
-  assert.deepEqual((await personalBuy.allTextContents()).map(text=>Number(text.replace(/\D/g,''))),[3400,4400,4490]);
+  assert.deepEqual((await personalBuy.allTextContents()).map(text=>Number(text.replace(/\D/g,''))),[1900,5900,14800]);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'confirmed offers overflow at 360');
   await personalBuy.last().click();
   await acceptCheckout(page);
   await page.waitForFunction(()=>window.__submitted===1);
   assert.deepEqual(await page.evaluate(()=>window.__checkoutBodies),[{
-    offer_code:'confirmed-upgrade:all:discussion',expected_price:4490,accept_offer:true,data_consent:true,
+    offer_code:'confirmed-upgrade:consultation',expected_price:14800,accept_offer:true,data_consent:true,
   }]);
   await page.close();
   const consentPage=await browser.newPage();
@@ -131,6 +128,39 @@ try {
   assert.deepEqual(await consentPage.evaluate(()=>window.__acceptedDocuments),
     ['educational_disclaimer','personal_data_consent']);
   await consentPage.close();
+  const regular=await browser.newPage();
+  await openCabinet(regular,fixture('standard',null,{
+    ...account,legacy_portal:{available:false},masterclass_upgrade_available:true,
+  }));
+  await regular.getByRole('button',{name:'Дополнения к вашему Мастер-классу'}).click();
+  const upgradeView=regular.locator('[data-edabalans-app="masterclass-offers"]');
+  assert.equal(await upgradeView.getAttribute('data-edabalans-account-offer'),'true');
+  assert.equal(await upgradeView.getAttribute('data-edabalans-focus-product'),'');
+  await regular.evaluate(()=>{
+    const fetch = window.fetch;
+    window.fetch = (url,options)=>{
+      if(String(url).includes('/api/masterclass/account-offers?')){
+        return Promise.resolve(new Response(JSON.stringify({
+          offers:[
+            {code:'upgrade:discussion',composition:'bundle',title:'С обсуждениями',price:4000,items:['recipes','discussion'],details:[]},
+            {code:'upgrade:consultation',composition:'bundle',title:'С консультацией',price:12900,items:['recipes','discussion','calories','consultation'],details:[]},
+          ],
+        }),{headers:{'Content-Type':'application/json'}}));
+      }
+      return fetch(url,options);
+    };
+    const mount=document.querySelector('[data-edabalans-app="masterclass-offers"]');
+    window.EdabalansAppContext={app:'masterclass-offers',accountOffer:true};
+    mount.innerHTML='<div id="masterclass-offers-app"></div>';
+  });
+  await regular.addScriptTag({content:offerJs});
+  await regular.locator('[data-offer="upgrade:consultation"]').click();
+  await acceptCheckout(regular);
+  await regular.waitForFunction(()=>window.__submitted===1);
+  assert.deepEqual(await regular.evaluate(()=>window.__checkoutBodies),[{
+    offer_code:'upgrade:consultation',focus_product_code:null,expected_price:12900,accept_offer:true,data_consent:true,
+  }]);
+  await regular.close();
   const pending=await browser.newPage();
   await openCabinet(pending,fixture('standard',personal,{...account,state:'review_required',legacy_portal:{available:false}}));
   await pending.getByText('Посмотреть тарифы Мастер-класса').click();

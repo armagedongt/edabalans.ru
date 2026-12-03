@@ -13,13 +13,52 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import PriceEntry, PricingVersion
+from app.models import Payment, PriceEntry, PricingVersion
 
 AUTHORING_METADATA = "_editorial_pricing"
 CONSULT_TARIFF_CODE = "site.masterclass.consult"
 COURSE_SUPPORT_AMOUNT_KEY = "course_support_amount"
 STANDARD_TARIFF_CODE = "site.masterclass.recipes"
 GROUP_START_KEY = "group_start_date"
+MASTERCLASS_UPGRADE_TIERS = (
+    ("discussion", "MASTERCLASS_RECIPES", ("recipes", "discussion")),
+    ("consultation", "MASTERCLASS_CONSULT", ("recipes", "discussion", "calories", "consultation")),
+)
+
+
+def masterclass_upgrade_amounts(entries: dict[str, PriceEntry], *, paid_basic: int | None = None) -> dict[str, int]:
+    codes = ("site.masterclass.basic", STANDARD_TARIFF_CODE, CONSULT_TARIFF_CODE,
+             "product.discussion", "product.calories")
+    if any(code not in entries or not entries[code].enabled for code in codes):
+        return {}
+    basic, middle, top, discussion, calories = (int(entries[code].sale_amount) for code in codes)
+    if paid_basic is not None:
+        basic = paid_basic
+    if not basic < middle < top or not discussion > 0 or not calories > 0 or middle - basic < 2:
+        return {}
+    # Split the middle-tier difference so an owned product is credited on upgrade.
+    discussion = min(discussion, middle - basic - 1)
+    return {
+        "recipes": middle - basic - discussion,
+        "discussion": discussion,
+        "calories": calories,
+        "consultation": top - middle,
+    }
+
+
+def has_minimal_masterclass_purchase(purchases: list[dict]) -> bool:
+    return any(item.get("product_code") == "MASTERCLASS_BASIC" for item in purchases)
+
+
+def paid_minimal_masterclass_amount(db: Session, user_id: uuid.UUID) -> int | None:
+    amount = db.scalar(select(Payment.amount).where(
+        Payment.user_id == user_id,
+        Payment.price_entry_code == "site.masterclass.basic",
+        Payment.payment_status.in_(("paid", "confirmed")),
+        Payment.amount_is_estimated.is_(False),
+        Payment.amount.is_not(None),
+    ).order_by(Payment.paid_at.desc().nullslast(), Payment.created_at.desc()).limit(1))
+    return int(amount) if amount is not None else None
 
 
 def group_start_date(entry: PriceEntry) -> date | None:
