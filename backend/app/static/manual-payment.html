@@ -7,21 +7,26 @@
   <link rel="preload" href="/assets/fonts/manrope-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/manrope-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/site-typography.css?v=20261018-brand-hero">
-  <link rel="stylesheet" href="/assets/payment-page.css?v=20261203-compact-orange">
+  <link rel="stylesheet" href="/assets/payment-page.css?v=20261203-amount-block">
   <title>Страница индивидуальной оплаты</title>
 </head>
 <body>
   <main>
     <h1>Страница индивидуальной оплаты</h1>
-    <p class="lead">Если я прислал вам эту страницу, значит, я уже согласовал с вами какую-то конкретную покупку или услугу и какую-то конкретную цену. Тогда просто введите нужную сумму и нажмите «К оплате». Как только я увижу уведомление — свяжусь с вами для обсуждения деталей или чтобы вручную выдать доступ в личный кабинет.</p>
+    <div class="payment-intro">
+      <p class="lead">Если я прислал вам эту страницу, значит, я уже согласовал с вами какую-то конкретную покупку или услугу и какую-то конкретную цену. Тогда просто введите нужную сумму и нажмите «К оплате».</p>
+      <p class="lead">Как только я увижу уведомление — свяжусь с вами для обсуждения деталей или чтобы вручную выдать доступ в личный кабинет.</p>
+    </div>
     <section class="card payment-card" aria-label="Оплата">
       <form class="form" id="payment-form">
-        <label class="field" for="amount">Укажите сумму в рублях<input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required></label>
         <label class="field" for="email">Электронная почта<input id="email" name="email" type="email" autocomplete="email" maxlength="320" required placeholder="primer@pochta.ru"></label>
         <label class="field" for="comment">Комментарий — необязательно<textarea id="comment" name="comment" maxlength="1000" placeholder="Напишите ваше имя и название услуги, о которой мы договорились."></textarea></label>
-        <label class="legal"><input name="accept_offer" type="checkbox" required><span><strong>Принимаю <a href="/legal/offer" target="_blank" rel="noopener">публичную оферту</a>.</strong> и/или индивидуальные условия, согласованные в личной переписке.</span></label>
+        <label class="legal"><input name="accept_offer" type="checkbox" required><span>Принимаю <a href="/legal/offer" target="_blank" rel="noopener">публичную оферту</a>. и/или индивидуальные условия, согласованные в личной переписке.</span></label>
         <label class="legal"><input name="data_consent" type="checkbox" required><span>Даю <a href="/legal/consent" target="_blank" rel="noopener">согласие на обработку персональных данных</a>.</span></label>
         <p class="error" id="payment-error" role="alert" hidden></p>
+        <div class="amount-block">
+          <label class="field" for="amount">Укажите сумму в рублях<input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required></label>
+        </div>
         <button type="submit">К оплате</button>
       </form>
     </section>
