@@ -143,8 +143,8 @@ def test_all_legacy_member_paths_show_the_same_card_without_redirect(path):
     assert response.headers["cache-control"] == "no-store"
 
 
-@pytest.mark.parametrize("path", ["/payment", "/payment_5900", "/payment_7900", "/payment_9800", "/payment_all"])
-def test_legacy_manual_payment_links_serve_existing_form_directly(path):
+@pytest.mark.parametrize("path", ["/payment", "/payment_all"])
+def test_legacy_free_payment_links_serve_existing_form_directly(path):
     client = TestClient(app)
     response = client.get(path, follow_redirects=False)
     assert response.status_code == 200
