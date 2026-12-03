@@ -191,8 +191,12 @@ def public_diary_share_shell() -> Response:
 <style>body{margin:0}iframe{display:block;width:100%;height:100dvh;border:0}</style>
 <p id="status">Для просмотра откройте ссылку целиком.</p>
 <script>
-const token=location.hash.slice(1);
-if (/^[A-Za-z0-9_-]{43}$/.test(token)) {
+function showSnapshot() {
+  const token=location.hash.slice(1);
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    const status=document.createElement("p"); status.textContent="Для просмотра откройте ссылку целиком.";
+    document.body.replaceChildren(status); return;
+  }
   const frame=document.createElement("iframe");
   frame.name="diary"; frame.title="Дневник"; frame.setAttribute("sandbox","allow-scripts");
   const form=document.createElement("form");
@@ -200,6 +204,8 @@ if (/^[A-Za-z0-9_-]{43}$/.test(token)) {
   const key=document.createElement("input"); key.name="key"; key.value=token; form.append(key);
   document.body.replaceChildren(frame,form); form.submit(); key.value="";
 }
+addEventListener("hashchange",showSnapshot);
+showSnapshot();
 </script></html>""",
         headers={
             **_DIARY_SHARE_HEADERS,
