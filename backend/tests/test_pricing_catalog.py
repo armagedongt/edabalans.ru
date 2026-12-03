@@ -855,6 +855,7 @@ def test_discussion_release_registers_product_without_rewriting_published_prices
 def test_staged_catalog_uses_one_grid_and_credits_settled_products():
     from app.access_service import DISCUSSION_ACCESS
     from app.course_structure_service import course_context
+    from app.legacy_upgrade_service import CONFIRMED_STAGE, confirmed_offer_payload
     from app.masterclass_routes import build_offers, offer_stage, open_course_day
     from app.models import OfferStage, UserOffer
     from scripts.publish_staged_masterclass_prices import publish
@@ -903,8 +904,13 @@ def test_staged_catalog_uses_one_grid_and_credits_settled_products():
             db.add(user)
             db.flush()
             now = datetime.now(timezone.utc)
+            db.add(UserOffer(user_id=user.id, stage_code=CONFIRMED_STAGE, status="active", started_at=now))
+            db.flush()
+            assert confirmed_offer_payload(db, user, set())["offers"][0]["price"] == 1900
+            assert confirmed_offer_payload(db, user, {"ACCESS_MASTERCLASS"})["offers"][0]["price"] == 4000
             lesson = open_course_day(db, user, course_context(db), 1, now)
-            window_row = db.scalar(select(UserOffer).where(UserOffer.user_id == user.id))
+            assert confirmed_offer_payload(db, user, {"ACCESS_MASTERCLASS"}) is None
+            window_row = db.scalar(select(UserOffer).where(UserOffer.user_id == user.id, UserOffer.stage_code == "early"))
             assert window_row is not None
             stage, window = offer_stage(db, user, "day-1-offer", readonly=True, staged=True)
             assert stage.code == "early"

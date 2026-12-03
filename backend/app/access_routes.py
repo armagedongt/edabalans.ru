@@ -529,7 +529,9 @@ def account_applications(
 
 
 def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | None = None) -> dict:
-    from app.legacy_upgrade_service import confirmed_offer_payload
+    from app.legacy_upgrade_service import (
+        confirmed_buyer_uses_staged_offers, confirmed_offer_payload, confirmed_window,
+    )
 
     user = user_for_email(db, email)
     definitions = account_product_definitions(db)
@@ -567,6 +569,10 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
 
     purchases = purchased_products(db, user.id)
     personal = confirmed_offer_payload(db, user, owned) if progress_user_id == user.id else None
+    confirmed = (confirmed_window(db, user.id)
+                 if personal is None and progress_user_id == user.id and "ACCESS_MASTERCLASS" in owned else None)
+    confirmed_follow_up = bool(confirmed and confirmed.status == "active"
+                               and confirmed_buyer_uses_staged_offers(db, user.id))
     legal = legal_status_payload(db, user.id)
     legal["required"] = bool(owned) and legal["required"]
     masterclass_purchase = next(
@@ -621,7 +627,8 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
         "purchased_products": purchases,
         "masterclass_upgrade_available": (
             personal is None and "ACCESS_MASTERCLASS" in owned
-            and (has_minimal_masterclass_purchase(purchases) or paid_minimal_masterclass_amount(db, user.id) is not None)
+            and (confirmed_follow_up or has_minimal_masterclass_purchase(purchases)
+                 or paid_minimal_masterclass_amount(db, user.id) is not None)
             and (
                 not {"ACCESS_RECIPES", "ACCESS_CALORIES", "ACCESS_CONSULTATION"}.issubset(owned)
                 or DISCUSSION_ACCESS not in owned and discussion_access_window(db, user.id) is None

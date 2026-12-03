@@ -3,10 +3,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.access_service import DISCUSSION_ACCESS, discussion_access_window, review_blocks_access
 from app.course_access_service import active_resource_codes
-from app.models import AccountCredential, AdminAppEdit, User, UserOffer
+from app.models import AccountCredential, AdminAppEdit, MasterclassDayProgress, User, UserOffer
 from app.pricing_service import (
     MASTERCLASS_UPGRADE_TIERS, active_pricing_version, amount_value,
-    masterclass_upgrade_amounts, pricing_entry_map,
+    masterclass_upgrade_amounts, pricing_entry_map, staged_upsell_enabled,
 )
 from app.product_catalog_service import product_public, tariff_public
 
@@ -59,6 +59,18 @@ def confirm_history_offer(db: Session, user: User, admin: str) -> UserOffer:
     return current
 
 
+def confirmed_buyer_uses_staged_offers(db: Session, user_id, catalog: dict | None = None) -> bool:
+    opened_day_one = db.scalar(select(MasterclassDayProgress.id).where(
+        MasterclassDayProgress.user_id == user_id, MasterclassDayProgress.day_number == 1,
+    ))
+    if opened_day_one is None:
+        return False
+    if catalog is None:
+        version = active_pricing_version(db)
+        catalog = pricing_entry_map(db, version) if version else {}
+    return staged_upsell_enabled(catalog)
+
+
 def confirmed_offer_payload(db: Session, user: User, owned: set[str] | None = None) -> dict | None:
     if user.status != "active" or user.merged_into_user_id is not None or review_blocks_access(user):
         return None
@@ -70,7 +82,10 @@ def confirmed_offer_payload(db: Session, user: User, owned: set[str] | None = No
     if "discussion" not in purchased and discussion_access_window(db, user.id) is not None:
         purchased.add("discussion")
     version = active_pricing_version(db)
-    costs = masterclass_upgrade_amounts(pricing_entry_map(db, version)) if version else {}
+    catalog = pricing_entry_map(db, version) if version else {}
+    if "masterclass" in purchased and confirmed_buyer_uses_staged_offers(db, user.id, catalog):
+        return None
+    costs = masterclass_upgrade_amounts(catalog)
     costs["masterclass"] = offer.snapshot.get("upgrade_amount", MASTERCLASS_UPDATE_AMOUNT)
     rights = {product: right for right, product in CONFIRMED_PRODUCTS.items()}
     cards = []
