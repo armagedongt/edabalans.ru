@@ -1,6 +1,7 @@
 import json
 import os
 import uuid
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 
 os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
@@ -12,9 +13,10 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from app import crm_routes
+from app.account_auth_routes import ACCOUNT_VIEW_HEADER, COOKIE_NAME, token_hash
 from app.database import get_db
 from app.main import app
-from app.models import DqsState, User
+from app.models import AccountCredential, AccountSession, DqsState, User
 from test_admin_apps import login, make_client
 
 
@@ -93,6 +95,8 @@ def test_share_serves_only_provisioned_snapshot_without_admin_session(diary):
     snapshot = path.parent / f"shared-{sha256(token.encode('ascii')).hexdigest()}.html"
     snapshot.write_text("<html>Client-visible report</html>", encoding="utf-8")
     path.with_suffix(".share").write_text(token, encoding="ascii")
+    snapshot.with_suffix(".owner").write_text(str(user_id), encoding="ascii")
+    path.with_suffix(".public").touch()
     share = "/client-diary-share"
     diary_api = f"/admin/api/users/{user_id}/diary"
     assert client.get(diary_api).status_code == 401
@@ -108,9 +112,47 @@ def test_share_serves_only_provisioned_snapshot_without_admin_session(diary):
     assert response.headers["referrer-policy"] == "no-referrer"
     login(client)
     assert client.get(diary_api).json()["share_token"] == token
-    snapshot.unlink()
+    path.with_suffix(".public").unlink()
+    assert client.post(share, content=f"key={token}").status_code == 401
+    path.with_suffix(".share").unlink()
     assert client.post(share, content=f"key={token}").status_code == 404
     assert client.get(diary_api).json()["share_token"] is None
+
+
+def test_share_defaults_to_owner_session_and_hides_link_from_clients(diary):
+    client, factory, user_id, path = diary
+    token = "B" * 43
+    snapshot = path.parent / f"shared-{sha256(token.encode('ascii')).hexdigest()}.html"
+    snapshot.write_text("<html>Owner-only report</html>", encoding="utf-8")
+    path.with_suffix(".share").write_text(token, encoding="ascii")
+    share = "/client-diary-share"
+    body = f"key={token}"
+    assert client.post(share, content=body).status_code == 404
+    snapshot.with_suffix(".owner").write_text(str(user_id), encoding="ascii")
+    guest = client.post(share, content=body)
+    assert guest.status_code == 401 and "Owner-only report" not in guest.text
+    now = datetime.now(UTC)
+    with factory() as db:
+        other = User(display_name="Another user")
+        db.add(other)
+        db.flush()
+        (path.parent / f"{other.id}.public").touch()
+        for owner_id, session in ((user_id, "owner-session"), (other.id, "other-session")):
+            db.add(AccountCredential(user_id=owner_id, password_hash="unused", issued_via="test"))
+            db.add(AccountSession(user_id=owner_id, token_hash=token_hash(session), password_version=1,
+                                  expires_at=now + timedelta(hours=1), last_seen_at=now))
+        db.commit()
+    assert client.post(share, content=body).status_code == 401
+    owner_cookie = {"Cookie": f"{COOKIE_NAME}=owner-session"}
+    other_cookie = {"Cookie": f"{COOKIE_NAME}=other-session", ACCOUNT_VIEW_HEADER: str(user_id)}
+    assert client.post(share, content=body, headers=other_cookie).status_code == 404
+    response = client.post(share, content=body, headers=owner_cookie)
+    assert response.status_code == 200 and "Owner-only report" in response.text
+    assert client.get(f"/admin/api/users/{user_id}/diary", headers=owner_cookie).status_code == 401
+    with factory() as db:
+        db.scalar(select(AccountSession).where(AccountSession.user_id == user_id)).revoked_at = now
+        db.commit()
+    assert client.post(share, content=body, headers=owner_cookie).status_code == 401
 
 
 @pytest.mark.parametrize("field,value", [("weight", 0), ("steps", -1), ("kcal", -1),

@@ -16,7 +16,9 @@ from fastapi.security import HTTPBasicCredentials
 from pydantic import BaseModel, Field, HttpUrl, ValidationError, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
+from app.account_auth_routes import native_session_actor
 from app.auth import (
     ADMIN_COOKIE,
     ADMIN_SESSION_SECONDS,
@@ -173,10 +175,18 @@ def _diary_share_html(token: str) -> Path:
     return PRIVATE_DIARY_DIR / f"shared-{digest}.html"
 
 
+def _diary_share_owner(token: str) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(_diary_share_html(token).with_suffix(".owner").read_text(encoding="ascii").strip())
+    except (OSError, UnicodeError, ValueError):
+        return None
+
+
 def _client_diary_share_token(user_id: uuid.UUID) -> str | None:
     try:
         token = (PRIVATE_DIARY_DIR / f"{user_id}.share").read_text(encoding="ascii").strip()
-        if _DIARY_SHARE_TOKEN.fullmatch(token) and _diary_share_html(token).is_file():
+        if (_DIARY_SHARE_TOKEN.fullmatch(token) and _diary_share_owner(token) == user_id
+            and _diary_share_html(token).is_file()):
             return token
     except (OSError, UnicodeError):
         pass
@@ -188,7 +198,7 @@ def public_diary_share_shell() -> Response:
     return HTMLResponse(
         """<!doctype html><html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Дневник</title>
-<style>body{margin:0}iframe{display:block;width:100%;height:100dvh;border:0}</style>
+<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;color:#142a40}iframe{display:block;width:100%;height:100dvh;border:0}main{max-width:28rem;margin:12vh auto;padding:0 20px}main a,main button{display:inline-block;margin:0 12px 12px 0;font:inherit;color:#145b91}</style>
 <p id="status">Для просмотра откройте ссылку целиком.</p>
 <script>
 function showSnapshot() {
@@ -204,6 +214,15 @@ function showSnapshot() {
   const key=document.createElement("input"); key.name="key"; key.value=token; form.append(key);
   document.body.replaceChildren(frame,form); form.submit(); key.value="";
 }
+addEventListener("message",event=>{
+  const frame=document.querySelector('iframe[name="diary"]');
+  if (!frame || event.source!==frame.contentWindow || event.origin!=="null" || event.data!=="diary-login-required") return;
+  const panel=document.createElement("main"), heading=document.createElement("h1"), login=document.createElement("a"), retry=document.createElement("button");
+  heading.textContent="Войдите, чтобы открыть дневник";
+  login.href="/lk"; login.target="_blank"; login.rel="noopener noreferrer"; login.textContent="Войти в кабинет";
+  retry.textContent="Я вошёл, открыть дневник"; retry.onclick=showSnapshot;
+  panel.append(heading,login,retry); document.body.replaceChildren(panel);
+});
 addEventListener("hashchange",showSnapshot);
 showSnapshot();
 </script></html>""",
@@ -215,7 +234,7 @@ showSnapshot();
 
 
 @router.post("/client-diary-share", include_in_schema=False)
-async def public_diary_share_snapshot(request: Request) -> Response:
+async def public_diary_share_snapshot(request: Request, db: Session = Depends(get_db)) -> Response:
     body = bytearray()
     async for chunk in request.stream():
         if len(body) + len(chunk) > 47:
@@ -223,11 +242,26 @@ async def public_diary_share_snapshot(request: Request) -> Response:
         body.extend(chunk)
     if not re.fullmatch(rb"key=[A-Za-z0-9_-]{43}", body):
         return HTMLResponse("Ссылка недоступна", 404, headers=_DIARY_SHARE_HEADERS)
-    path = _diary_share_html(body[4:].decode("ascii"))
-    if not path.is_file():
+    token = body[4:].decode("ascii")
+    owner = _diary_share_owner(token)
+    if owner is None or _client_diary_share_token(owner) != token:
         return HTMLResponse("Ссылка недоступна", 404, headers=_DIARY_SHARE_HEADERS)
+    if not (PRIVATE_DIARY_DIR / f"{owner}.public").is_file():
+        actor = await run_in_threadpool(native_session_actor, request, db)
+        if actor is None:
+            return HTMLResponse(
+                '<!doctype html><meta charset="utf-8"><p>Войдите в личный кабинет.</p>'
+                '<script>parent.postMessage("diary-login-required","*")</script>',
+                401,
+                headers={
+                    **_DIARY_SHARE_HEADERS,
+                    "Content-Security-Policy": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; frame-ancestors 'self'",
+                },
+            )
+        if actor.id != owner:
+            return HTMLResponse("Ссылка недоступна", 404, headers=_DIARY_SHARE_HEADERS)
     return FileResponse(
-        path,
+        _diary_share_html(token),
         media_type="text/html; charset=utf-8",
         headers={
             **_DIARY_SHARE_HEADERS,
