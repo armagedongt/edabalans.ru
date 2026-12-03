@@ -81,8 +81,16 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  const initial=structuredClone(state),alignedCards=await actualCards();
  const metrics=await card(3,ids[0]).evaluate(e=>{const box=x=>{const r=x.getBoundingClientRect();return {width:r.width,height:r.height};};return {card:box(e),info:box(e.querySelector('.st-exercise-info')),remove:box(e.querySelector('.st-card-delete'))};});
  assert.deepEqual(metrics.info,metrics.remove);
- const expectedWidth=await page.locator('#strength-app').evaluate(e=>{const s=getComputedStyle(e);return matchMedia('(max-width:700px)').matches?Math.max(228,e.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)):228;});
- assert(Math.abs(metrics.card.width-expectedWidth)<1,'original column width remains unchanged');
+ const expectedWidth=await page.locator('#strength-app').evaluate(()=>matchMedia('(max-width:700px)').matches?284:228);
+ assert(Math.abs(metrics.card.width-expectedWidth)<1,'older days remain narrow');
+ const latestWidth=await card(4,ids[1]).evaluate(e=>e.getBoundingClientRect().width);
+ const expectedLatest=await page.locator('#strength-app').evaluate(e=>{const s=getComputedStyle(e);return matchMedia('(max-width:700px)').matches?Math.max(284,e.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)):228;});
+ assert(Math.abs(latestWidth-expectedLatest)<1,'only the latest visible day fills the phone width');
+ assert(await page.locator('.st-date-cell').evaluateAll(dates=>dates.every(date=>{const column=document.querySelector('[data-row-exercise] > [data-session-index="'+date.dataset.sessionIndex+'"]'),a=date.getBoundingClientRect(),b=column.getBoundingClientRect();return Math.abs(a.left-b.left)<1&&Math.abs(a.width-b.width)<1;})),'dates align with unequal workout columns');
+ await card(3,ids[0]).locator('.st-card-delete').hover();assert.equal(await card(3,ids[0]).evaluate(e=>getComputedStyle(e).outlineStyle),'none','delete hover never outlines the card');
+ await page.mouse.move(0,0);await page.keyboard.press('Tab');await card(3,ids[0]).locator('.st-card-delete').focus();
+ assert(await card(3,ids[0]).locator('.st-card-delete').evaluate(e=>e.matches(':focus-visible')),'keyboard deletion control is actually focus-visible');
+ assert.equal(await card(3,ids[0]).evaluate(e=>getComputedStyle(e).outlineStyle),'none','keyboard focus never outlines the card');
  assert.equal(await page.locator('#st-save-state').evaluate(e=>getComputedStyle(e).fontSize),'14px');
  await page.screenshot({path:out+'/'+engine+'-'+width+'-aligned.png'});
  await page.getByRole('button',{name:'Отправить план №1',exact:true}).click();
@@ -99,6 +107,8 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert.equal(await page.locator('article [data-strength-send-plan]').count(),0,'no exercise-level send buttons');
  assert.equal(await page.locator('.st-selected-workout,.st-workout-actions').count(),0);
  assert.equal(writes.length,0);assert.deepEqual(state,initial,'switching views makes no API writes');
+ assert(Math.abs((await card(3,ids[0]).boundingBox()).width-metrics.card.width)<1);assert(Math.abs((await card(4,ids[1]).boundingBox()).width-latestWidth)<1,'widths stay the same with the orange eye');
+ assert.deepEqual(await page.locator('[data-add-session-index]').evaluateAll(es=>es.map(e=>Number(e.dataset.addSessionIndex)).sort((a,b)=>a-b)),[0,1,2,3,4],'every visible day has exactly one add-exercise action');
  await page.screenshot({path:out+'/'+engine+'-'+width+'-compact.png'});
  await select('next1');await dateButton('next1').click();
  await page.getByRole('dialog',{name:'Дата тренировки',exact:true}).waitFor();
@@ -117,7 +127,7 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert.equal(await page.locator('[data-placeholder-session="'+indexOf('next2')+'"][data-exercise-id="'+ids[1]+'"]').count(),1,'normal view keeps an explicit restoration slot');
  await page.screenshot({path:out+'/'+engine+'-'+width+'-restore.png'});
  await compact(true);assert.equal(await page.locator('[data-placeholder-session="'+indexOf('next2')+'"][data-exercise-id="'+ids[1]+'"]').count(),1,'the same restoration is accessible compacted');
- await page.locator('[data-placeholder-session="'+indexOf('next2')+'"][data-exercise-id="'+ids[1]+'"]').getByRole('button').click();
+ await page.locator('[data-placeholder-session="'+indexOf('next2')+'"][data-exercise-id="'+ids[1]+'"]').getByRole('button',{name:'Вернуть упражнение в тренировку №5',exact:true}).click();
  await saved(()=>state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[1]));
  assert(await card(indexOf('next2'),ids[1]).locator('[data-field^="plan"]').evaluateAll(es=>es.every(e=>e.value==='')));
  await select('next2');await page.getByRole('button',{name:'＋ Добавить упражнение · №5',exact:true}).click();
@@ -151,6 +161,13 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  await page.getByRole('button',{name:'Готово',exact:true}).click();await page.locator('.st-template-board').waitFor({state:'detached'});
  assert.deepEqual({sessions:state.sessions,session_exercises:state.session_exercises,sets:state.sets,catalogues},beforeHide);
  assert.equal(await page.locator('.st-selected-workout,.st-workout-actions').count(),0);
+ await compact(true);
+ const untouched=structuredClone(state.session_exercises.filter(e=>e.session_id!=='empty'));
+ await page.getByRole('button',{name:'＋ Добавить упражнение · №3',exact:true}).click();
+ await page.getByRole('searchbox',{name:'Найти упражнение',exact:true}).fill('бицепс');await page.locator('.st-session-exercise-result[data-exercise-id="'+ids[1]+'"]').click();
+ await saved(()=>state.session_exercises.some(e=>e.session_id==='empty'&&e.exercise_id===ids[1]));
+ assert.deepEqual(state.session_exercises.filter(e=>e.session_id!=='empty'),untouched,'adding to a historical day leaves every other workout unchanged');
+ assert.equal(await card(indexOf('empty'),ids[1]).count(),1,'the exercise is added to the requested historical day');
  assert.deepEqual(errors,[]);results.push({width,metrics,writes:writes.length});
  }finally{await browser.close();}
 }
