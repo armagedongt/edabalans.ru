@@ -112,8 +112,58 @@ try {
     for (const [key, value] of Object.entries(expected)) assert.equal(checkout[key], value);
     await success.close();
   }
+  for (const width of [360, 430, 519, 520, 521, 768, 1440]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    const active = { exists: true, status: 'active', amount: 9700, next_charge_at: '2027-01-03T09:00:00Z' };
+    await page.route('**/api/account-auth/session', route => route.fulfill({ json: { authenticated: true, email: 'member@example.test' } }));
+    await page.route('**/api/payments/robokassa/subscription/offer', route => route.fulfill({ json: { amount: 9700 } }));
+    await page.route('**/api/payments/robokassa/subscription/mine', route => route.fulfill({ json: { subscription: active } }));
+    let cancellations = 0;
+    await page.route('**/api/payments/robokassa/subscription/cancel', route => {
+      assert.equal(route.request().method(), 'POST');
+      cancellations++;
+      if (width === 430 && cancellations === 1) return route.fulfill({ status: 503, json: { detail: 'Попробуйте ещё раз' } });
+      return route.fulfill({ json: { subscription: { ...active, status: 'cancelled', current_period_end: active.next_charge_at } } });
+    });
+    await page.goto(base + '/subscription');
+    const start = page.getByRole('button', { name: 'Отключить подписку', exact: true });
+    await start.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    if (evidence) await page.locator('#manage').screenshot({ path: join(evidence, `manage-${width}.png`) });
+    await start.click();
+    const dialog = page.getByRole('dialog', { name: 'Отключить подписку?' });
+    await dialog.waitFor();
+    assert.equal(cancellations, 0);
+    assert.equal(await page.getByRole('button', { name: 'Оставить подписку', exact: true }).evaluate(node => node === document.activeElement), true);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    if (evidence) await dialog.screenshot({ path: join(evidence, `cancel-dialog-${width}.png`) });
+    await page.getByRole('button', { name: 'Оставить подписку', exact: true }).click();
+    assert.equal(await dialog.isVisible(), false);
+    assert.equal(cancellations, 0);
+    assert.equal(await start.evaluate(node => node === document.activeElement), true);
+    await start.click();
+    await page.keyboard.press('Escape');
+    assert.equal(await dialog.isVisible(), false);
+    assert.equal(cancellations, 0);
+    await start.click();
+    const confirm = page.getByRole('button', { name: 'Всё же отключить', exact: true });
+    await confirm.click();
+    if (width === 430) {
+      await dialog.getByRole('alert').waitFor();
+      assert.equal(await dialog.isVisible(), true);
+      assert.equal(await confirm.isEnabled(), true);
+      await confirm.click();
+    }
+    await page.getByText('Автопродление отключено', { exact: true }).waitFor();
+    assert.equal(await dialog.isVisible(), false);
+    assert.equal(cancellations, width === 430 ? 2 : 1);
+    assert.match(await page.locator('#manage-content').innerText(), /3 января 2027/);
+    assert.equal(await start.count(), 0);
+    await page.close();
+  }
   if (evidence) await writeFile(join(evidence, 'report.json'), JSON.stringify(report, null, 2));
-  console.log('PASS: inline/fixed forms, session email, guest, delayed session, validation recovery, typography and 7 widths');
+  console.log('PASS: inline/fixed forms, session email, guest, delayed session, validation recovery, typography, cancellation dialog and 7 widths');
 } finally {
   await browser.close();
 }

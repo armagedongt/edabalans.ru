@@ -7,7 +7,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Индивидуальное сопровождение по подписке</title>
-  <link rel="stylesheet" href="/assets/payment-page.css?v=20261203">
+  <link rel="stylesheet" href="/assets/payment-page.css?v=20261203-cancel">
 </head>
 <body>
   <main>
@@ -34,17 +34,29 @@
     </section>
 
     <section class="card" id="manage" aria-labelledby="manage-title">
-      <h2 id="manage-title">Управление подпиской</h2>
+      <h2 id="manage-title" tabindex="-1">Управление подпиской</h2>
       <div id="manage-content"><p>Проверяю вход…</p></div>
     </section>
 
     </main>
+  <dialog class="cancel-dialog" id="cancel-dialog" aria-labelledby="cancel-title" aria-describedby="cancel-description">
+    <h2 id="cancel-title">Отключить подписку?</h2>
+    <p id="cancel-description">После отключения новых списаний не будет. Уже оплаченный месяц продолжит действовать.</p>
+    <p class="error" id="cancel-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button id="cancel-back" type="button" autofocus>Оставить подписку</button>
+      <button id="cancel-confirm" type="button">Всё же отключить</button>
+    </div>
+  </dialog>
   <div data-edabalans-site-footer></div>
   <script src="/site-footer.js" defer></script>
   <script>
   (()=>{
     const form=document.getElementById('purchase-form'),price=document.getElementById('price'),purchaseError=document.getElementById('purchase-error'),submit=form.querySelector('button'),manage=document.getElementById('manage-content');
     const money=value=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(value)+' ₽';
+    const cancelDialog=document.getElementById('cancel-dialog'),cancelError=document.getElementById('cancel-error'),cancelButton=document.getElementById('cancel-confirm');
+    document.getElementById('cancel-back').onclick=()=>cancelDialog.close();
+    cancelButton.onclick=cancelSubscription;
     const date=value=>value?new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric'}).format(new Date(value)):'';
     const postForm=result=>{const target=document.createElement('form');target.method=result.payment_form.method||'POST';target.action=result.payment_form.action;Object.entries(result.payment_form.fields||{}).forEach(([name,value])=>{const input=document.createElement('input');input.type='hidden';input.name=name;input.value=String(value);target.append(input)});document.body.append(target);target.submit()};
 
@@ -55,11 +67,11 @@
       if(!item.exists){manage.innerHTML='<p>В вашем аккаунте нет подписки на сопровождение.</p>';return}
       const labels={pending:'Ожидает первой оплаты',test_paid:'Тестовая оплата подтверждена',active:'Подписка активна',charging:'Идёт очередное списание',cancellation_pending:'Отключение принято',cancelled:'Автопродление отключено',past_due:'Повторное списание не прошло'};
       let detail='';if(item.status==='active')detail='<p>Следующее списание: <strong>'+date(item.next_charge_at)+'</strong>, '+money(item.amount)+'.</p>';if(item.status==='cancellation_pending')detail='<p>Новых списаний после уже начатой операции не будет. Итог текущей операции ещё проверяется.</p>';if(item.status==='cancelled'&&item.current_period_end)detail='<p>Будущих списаний не будет. Оплаченный период действует до <strong>'+date(item.current_period_end)+'</strong>.</p>';if(item.status==='past_due')detail='<p>Новое списание не выполнено, автоматические попытки остановлены. Пополните прежнюю карту либо при новой оплате выберите другую.</p><p><a href="#purchase-title">Оформить подписку заново</a></p>';
-      const cancel=item.status==='active'?'<div class="manage-actions"><button class="secondary" id="cancel-start" type="button">Отключить автопродление</button></div>':'';
+      const cancel=item.status==='active'?'<div class="manage-cancel"><button class="text-action" id="cancel-start" type="button" aria-haspopup="dialog">Отключить подписку</button><p class="note">После отключения новых списаний не будет. Уже оплаченный месяц продолжит действовать.</p></div>':'';
       manage.innerHTML='<div class="status"><strong>'+(labels[item.status]||'Статус уточняется')+'</strong>'+detail+'</div>'+cancel;
-      const start=document.getElementById('cancel-start');if(start)start.onclick=()=>{manage.querySelector('.manage-actions').innerHTML='<p class="note">После отключения новых списаний не будет. Уже оплаченный месяц продолжит действовать.</p><button class="danger" id="cancel-confirm" type="button">Да, отключить будущие списания</button><button class="secondary" id="cancel-back" type="button">Оставить подписку</button>';document.getElementById('cancel-back').onclick=()=>renderSubscription(item);document.getElementById('cancel-confirm').onclick=cancelSubscription};
+      const start=document.getElementById('cancel-start');if(start)start.onclick=()=>{cancelError.hidden=true;cancelDialog.showModal()};
     }
-    async function cancelSubscription(){const button=document.getElementById('cancel-confirm');button.disabled=true;button.textContent='Отключаю…';try{const response=await fetch('/api/payments/robokassa/subscription/cancel',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'}});const result=await response.json();if(!response.ok)throw new Error(result.detail||'Не удалось отключить подписку');renderSubscription(result.subscription)}catch(error){const message=document.createElement('p');message.className='error';message.textContent=String(error.message||error);manage.append(message)}}
+    async function cancelSubscription(){cancelButton.disabled=true;cancelButton.textContent='Отключаю…';cancelError.hidden=true;try{const response=await fetch('/api/payments/robokassa/subscription/cancel',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'}});const result=await response.json();if(!response.ok)throw new Error(result.detail||'Не удалось отключить подписку');renderSubscription(result.subscription);cancelDialog.close();document.getElementById('manage-title').focus()}catch(error){cancelError.textContent=String(error.message||error);cancelError.hidden=false}finally{cancelButton.disabled=false;cancelButton.textContent='Всё же отключить'}}
     fetch('/api/account-auth/session',{credentials:'same-origin'}).then(r=>r.json()).then(session=>{if(!session.authenticated){manage.innerHTML='<p>Войдите в аккаунт, чтобы увидеть свою подписку или отключить будущие списания.</p><a class="button secondary" href="/lk?next=%2Fsubscription%23manage">Войти в аккаунт</a>';return}form.email.value=session.email||'';return fetch('/api/payments/robokassa/subscription/mine',{credentials:'same-origin'}).then(r=>r.json().then(data=>{if(!r.ok)throw new Error(data.detail||'Не удалось загрузить подписку');renderSubscription(data.subscription)}))}).catch(error=>{const message=document.createElement('p');message.className='error';message.textContent=String(error.message||error);manage.replaceChildren(message)});
   })();
   </script>
