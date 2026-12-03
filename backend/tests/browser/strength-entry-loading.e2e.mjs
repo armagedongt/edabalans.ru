@@ -10,7 +10,7 @@ const browser=await chromium.launch();const results=[];
 const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[360,430,768,1440,1919].map(width=>[width,'prefetched','']),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure])];
 for(const [width,mode,failure] of cases){
  console.log('Strength entry case:',JSON.stringify({width,mode,failure}));
- const context=await browser.newContext({viewport:{width,height:900},hasTouch:width<=700,isMobile:width<=700}),page=await context.newPage();let releaseInitial,releaseCatalog,timeoutIntercepted;
+ const context=await browser.newContext({viewport:{width,height:900},hasTouch:width<=700,isMobile:width<=700,colorScheme:mode==='prefetched'&&width===360?'dark':'light'}),page=await context.newPage();let releaseInitial,releaseCatalog,timeoutIntercepted;
  let failedOnce=false,catalogFailures=2;
  const initialGate=new Promise(r=>{releaseInitial=r;}),catalogGate=new Promise(r=>{releaseCatalog=r;}),timeoutPhase=new Promise(r=>{timeoutIntercepted=r;});const reads=[],errors=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -18,7 +18,7 @@ for(const [width,mode,failure] of cases){
   const u=new URL(route.request().url());if(u.hostname!=='127.0.0.1')return route.abort();
   if(u.pathname==='/training'){
    const shell=mode==='prefetched'?standalone.replace('</head>','<link rel="stylesheet" href="'+journalCss+'"></head>'):standalone;
-   const body=mode!=='cabinet'?shell.replaceAll('{{APP_CODE}}','strength').replaceAll('{{APP_TITLE}}','Силовые тренировки').replaceAll('{{APP_FAVICON}}','/assets/strength-favicon.svg').replace('{{PWA_HEAD}}',''):'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div data-edabalans-app="account" data-edabalans-manual="true"><div data-edabalans-app="strength" data-edabalans-manual="true"></div></div><script src="/embed.js" data-edabalans-loader-only="true"></script><script>window.EdabalansIdentity={source:"native",email:"example@example.test"};window.EdabalansEmbed.load(document.querySelector(\'[data-edabalans-app="strength"]\'));</script>';
+   const body=mode!=='cabinet'?shell.replaceAll('{{APP_CODE}}','strength').replaceAll('{{APP_TITLE}}','Силовые тренировки').replaceAll('{{APP_FAVICON}}','/assets/strength-favicon.svg').replace('{{PWA_HEAD}}','<meta name="color-scheme" content="only light">'):'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div data-edabalans-app="account" data-edabalans-manual="true"><div data-edabalans-app="strength" data-edabalans-manual="true"></div></div><script src="/embed.js" data-edabalans-loader-only="true"></script><script>window.EdabalansIdentity={source:"native",email:"example@example.test"};window.EdabalansEmbed.load(document.querySelector(\'[data-edabalans-app="strength"]\'));</script>';
    return route.fulfill({contentType:'text/html',body});
   }
   if(u.pathname==='/api/account-auth/session'){if(failure==='session-timeout'&&!failedOnce){failedOnce=true;timeoutIntercepted();return;}return route.fulfill({json:{authenticated:true,email:'example@example.test'}});}
@@ -30,7 +30,7 @@ for(const [width,mode,failure] of cases){
    const type=u.searchParams.has('initial')?2:Number(u.searchParams.get('type'));
    if(mode==='prefetched'){
     const history=Array.from({length:12},(_,i)=>({session_id:'scale-'+i,session_number:i+1,workout_type:2,date:'2026-10-'+String(i+1).padStart(2,'0')}));
-    const workout={selected_type:type,version:1,workout_types:[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.full_name,source:'base',active:true,sort_order:1}],sessions:u.searchParams.has('catalog_only')?[]:history,session_exercises:history.map(session=>({session_id:session.session_id,exercise_id:guide.code,exercise_name:guide.full_name,sort_order:1})),sets:history.flatMap((session,i)=>Array.from({length:4},(_,n)=>({session_id:session.session_id,exercise_id:guide.code,set_number:n+1,plan_weight:60,plan_reps:10,fact_weight:i<11?60:'',fact_reps:i<11?10:'',rpe:i<11?8:''})))};
+    const workout={selected_type:type,version:1,workout_types:[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.full_name,source:'base',active:true,sort_order:1}],sessions:u.searchParams.has('catalog_only')?[]:history,session_exercises:history.map(session=>({session_id:session.session_id,exercise_id:guide.code,exercise_name:guide.full_name,sort_order:1})),sets:history.flatMap((session,i)=>Array.from({length:4},(_,n)=>({session_id:session.session_id,exercise_id:guide.code,set_number:n+1,plan_weight:i===0?100.25:60,plan_reps:i===0?100:10,fact_weight:i<11?(i===0?100.25:60):'',fact_reps:i<11?(i===0?100:10):'',rpe:i<11?8:''})))};
     return route.fulfill({json:{ok:true,user,workout}});
    }
    return route.fulfill({json:{ok:true,user,workout:{selected_type:type,version:1,workout_types:[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.name,short_name:guide.short_name,source:'base',active:true,sort_order:1,guide:guide.guide,media_url:guide.media_url}],sessions:u.searchParams.has('catalog_only')?[]:[{session_id:'last',session_number:7,workout_type:2,date:'2026-10-21'}],session_exercises:[{session_id:'last',exercise_id:guide.code,exercise_name:guide.name,sort_order:1}],sets:[{session_id:'last',exercise_id:guide.code,set_number:1,plan_weight:60,plan_reps:10}]}}});
@@ -39,6 +39,9 @@ for(const [width,mode,failure] of cases){
   try{return route.fulfill({contentType:({'.css':'text/css','.js':'text/javascript','.html':'text/html','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'})[path.extname(pathname)]||'application/octet-stream',body:await readFile(asset)});}catch{return route.abort();}
  });
  if(failure.includes('timeout'))await page.clock.install();
+ if(mode==='prefetched'&&width===360&&(process.env.QA_BROWSER||'chromium')==='chromium'){
+  const dark=await context.newCDPSession(page);await dark.send('Emulation.setAutoDarkModeOverride',{enabled:true});
+ }
  await page.goto('http://127.0.0.1:8823/training');await page.waitForFunction(()=>document.querySelector('[aria-busy=true]'));
  if(failure&&failure!=='catalog-failure'){
   if(failure.includes('timeout')){
@@ -75,6 +78,12 @@ for(const [width,mode,failure] of cases){
  releaseCatalog();await page.waitForTimeout(80);
  if(failure==='catalog-failure')await page.locator('.st-template-loading').waitFor({state:'detached'});
  if(mode==='prefetched'){
+  let mobileLayout=null;
+  if(width===360){
+   await page.addStyleTag({content:'html{color-scheme:dark}'});
+   assert.equal(await page.locator('html').evaluate(e=>getComputedStyle(e).colorScheme),'dark','host theme stays independent');
+   assert(await page.locator('#strength-app').evaluate(e=>{const s=getComputedStyle(e);return s.colorScheme.includes('light')&&!s.colorScheme.includes('dark');}),'workouts explicitly stay light in a dark host');
+  }
   for(const view of ['exercise','training']){
    if((await page.locator('.st-view-toggle').getAttribute('aria-pressed')==='true')!==(view==='exercise'))await page.locator('.st-view-toggle').click();
    const metrics={};
@@ -82,6 +91,22 @@ for(const [width,mode,failure] of cases){
     await page.evaluate(value=>ST.setScale(value),scale);await page.waitForTimeout(100);
     metrics[scale]=await page.locator('#strength-app').evaluate(root=>{const box=root.getBoundingClientRect(),parent=root.parentElement.getBoundingClientRect(),axis=root.querySelector('[data-axis]'),frame=axis.getBoundingClientRect(),cards=[...axis.querySelectorAll('article')],card=cards.at(-1).getBoundingClientRect();return {width:box.width,left:box.left,parentWidth:parent.width,parentLeft:parent.left,cardWidth:card.width,cardHeight:card.height,capacity:frame.width/card.width,intersections:cards.map(c=>{const r=c.getBoundingClientRect();return Math.max(0,Math.min(r.right,frame.right)-Math.max(r.left,frame.left));}).filter(w=>w>0),visible:cards.filter(c=>{const r=c.getBoundingClientRect();return r.right>frame.left&&r.left<frame.right;}).length,overflow:document.documentElement.scrollWidth>innerWidth};});
     const m=metrics[scale];assert(Math.abs(m.width-m.parentWidth)<2&&Math.abs(m.left-m.parentLeft)<2,'zoom keeps the full available workspace after stylesheet prefetch');assert.equal(m.overflow,false,JSON.stringify({width,view,scale,m}));
+    if(scale===100&&width<=700){
+     const fields=await page.locator('.st-history-row article').evaluateAll(cards=>{
+      const historical=cards[0],latest=cards.at(-1),ctx=document.createElement('canvas').getContext('2d');
+      return [historical,latest].map(card=>({width:card.getBoundingClientRect().width,grid:getComputedStyle(card.querySelector('.st-grid-set')).gridTemplateColumns,
+       fields:[...card.querySelector('.st-grid-set').querySelectorAll('input')].map(e=>{const s=getComputedStyle(e);ctx.font=s.font;return {value:e.value,font:s.font,text:ctx.measureText(e.value).width,available:parseFloat(s.width)-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)-parseFloat(s.borderLeftWidth)-parseFloat(s.borderRightWidth)};})}));
+     });
+     assert(Math.abs(fields[0].width-284)<1,'historical days keep readable narrow cards');
+     assert(fields[1].width>fields[0].width,'only the latest day is wide on the phone');
+     for(const card of fields)for(const field of card.fields)assert(field.available>=field.text,'weight/repetitions fit without clipping: '+JSON.stringify(field));
+     if(mobileLayout)assert.deepEqual(fields,mobileLayout,'eye changes gaps, not field proportions or fonts');else mobileLayout=fields;
+     if(width===360){
+      await page.locator('[data-axis]').evaluate(e=>{e.scrollLeft=0;});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      await page.screenshot({path:out+'/historical-values-'+view+'-'+width+'.png'});
+      await page.locator('[data-axis]').evaluate(e=>{e.scrollLeft=e.scrollWidth;});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+     }
+    }
     if(scale===100||scale===60)await page.screenshot({path:out+'/prefetched-'+view+'-'+width+'-'+scale+'.png'});
    }
    assert(metrics[60].capacity>metrics[100].capacity*1.6,'zooming out exposes more columns');assert(metrics[60].visible>metrics[100].visible,'additional real workout cards become visible '+JSON.stringify({width,view,metrics}));assert(metrics[60].cardHeight<metrics[100].cardHeight*.65,'zooming out also exposes more exercises vertically');
@@ -94,7 +119,7 @@ for(const [width,mode,failure] of cases){
     await page.evaluate(()=>{ST.setScale(100);window.scrollTo(0,0);});
     const measure=()=>page.evaluate(()=>{const card=document.querySelector('[data-axis] article').getBoundingClientRect();return {width:card.width,height:card.height,pageScale:visualViewport.scale,headers:[...document.querySelectorAll('.st-top,.st-session-toolbar')].map(e=>{const r=e.getBoundingClientRect();return {width:r.width,height:r.height};})};});
     const before=await measure();
-    if(view==='exercise')assert(Math.abs(before.width-228)<1,'compact mobile cards keep the earlier fixed width');
+    assert(Math.abs(before.width-284)<1,'historical mobile cards keep their readable width in both views');
     const bounds=await page.locator('[data-axis]').boundingBox(),x=width/2,y=bounds.y+90;
     const fingers=distance=>[0,1].map((id)=>({id,x:x+(id?1:-1)*distance/2,y,radiusX:2,radiusY:2}));
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:fingers(100)});

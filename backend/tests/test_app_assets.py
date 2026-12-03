@@ -1461,6 +1461,8 @@ def test_strength_install_metadata_uses_existing_training_entry_without_offline_
     page = client.get('/training')
     assert 'rel="manifest" href="/assets/strength.webmanifest"' in page.text
     assert 'rel="apple-touch-icon" href="/assets/strength-pwa-180.png"' in page.text
+    assert '<meta name="color-scheme" content="only light">' in page.text
+    assert '<meta name="color-scheme" content="only light">' not in client.get('/lk').text
     manifest = client.get('/assets/strength.webmanifest')
     assert manifest.status_code == 200 and 'application/manifest+json' in manifest.headers['content-type']
     data = manifest.json()

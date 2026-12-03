@@ -836,7 +836,7 @@ def standalone_app_page(app_code: str, title: str) -> HTMLResponse:
         else "/favicon.png"
     )
     template = (
-        template.replace("{{PWA_HEAD}}", '<link rel="manifest" href="/assets/strength.webmanifest"><meta name="theme-color" content="#f5f5f7"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Силовые"><link rel="apple-touch-icon" href="/assets/strength-pwa-180.png">' if app_code == "strength" else '<link rel="manifest" href="/assets/account.webmanifest"><meta name="theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Личный кабинет"><link rel="apple-touch-icon" href="/apple-touch-icon.png">')
+        template.replace("{{PWA_HEAD}}", '<link rel="manifest" href="/assets/strength.webmanifest"><meta name="color-scheme" content="only light"><meta name="theme-color" content="#f5f5f7"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Силовые"><link rel="apple-touch-icon" href="/assets/strength-pwa-180.png">' if app_code == "strength" else '<link rel="manifest" href="/assets/account.webmanifest"><meta name="theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Личный кабинет"><link rel="apple-touch-icon" href="/apple-touch-icon.png">')
         .replace("{{APP_CODE}}", app_code)
         .replace("{{APP_TITLE}}", title)
         .replace("{{APP_FAVICON}}", favicon)
