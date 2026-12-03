@@ -98,7 +98,7 @@ for(const [width,mode,failure] of cases){
        fields:[...card.querySelector('.st-grid-set').querySelectorAll('input')].map(e=>{const s=getComputedStyle(e);ctx.font=s.font;return {value:e.value,font:s.font,text:ctx.measureText(e.value).width,available:parseFloat(s.width)-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)-parseFloat(s.borderLeftWidth)-parseFloat(s.borderRightWidth)};})}));
      });
      assert(Math.abs(fields[0].width-284)<1,'historical days keep readable narrow cards');
-     assert(fields[1].width>fields[0].width,'only the latest day is wide on the phone');
+     assert(Math.abs(fields[1].width-fields[0].width)<1,'latest and historical days share the same width on the phone');
      for(const card of fields)for(const field of card.fields)assert(field.available>=field.text,'weight/repetitions fit without clipping: '+JSON.stringify(field));
      if(mobileLayout)assert.deepEqual(fields,mobileLayout,'eye changes gaps, not field proportions or fonts');else mobileLayout=fields;
      if(width===360){

@@ -1575,7 +1575,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261203-hide-plan">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261204-equal-width">
 <script src="/assets/strength-journal-model.js?v=20261203-template-filter"></script>
 <script src="/assets/strength-template-board.js?v=20261126-page3"></script>
 <script>
@@ -3446,13 +3446,6 @@ window.addEventListener('popstate',function(event){
     }
   });
 });
-function applyJournalWidth(){
-  // Resolve scrollbar layout before WebKit evaluates the responsive breakpoint.
-  var style=getComputedStyle(root),available=root.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
-  var mobile=matchMedia('(max-width:700px)').matches,width=mobile?284:228;
-  root.style.setProperty('--st-history-width',width+'px');
-  root.style.setProperty('--st-latest-history-width',(mobile?Math.max(width,available):width)+'px');
-}
 function rememberTrainingAnchor(axis){
   if(axis.dataset.axis!=='training' || Math.abs(axis.clientWidth-app.trainingViewportWidth)>1)return;
   var indices=templateSessionIndices(),style=getComputedStyle(root);
@@ -3602,7 +3595,6 @@ function renderClient(){
   if(app.journalLayout.indices.indexOf(app.selectedIndex)<0){app.selectedIndex=app.journalLayout.indices.length?app.journalLayout.indices[app.journalLayout.indices.length-1]:-1;}
   root.dataset.compact=String(app.journalView==='exercise');
   root.dataset.planHidden=String(app.planHidden);
-  applyJournalWidth();
   var html='';
   if(app.modal&&app.modal.type==='templates'){html=renderTemplateManager();}
   else if(app.mainTab === 'stats'){
@@ -3620,7 +3612,7 @@ function renderClient(){
   root.querySelectorAll('button[aria-label],input[aria-label],a[aria-label]').forEach(function(control){
     if(!control.hasAttribute('title'))control.title=control.getAttribute('aria-label');
   });
-  renderManagedActions();renderSavingOnly();syncModalLock();applyJournalWidth();bindJournalAxes();
+  renderManagedActions();renderSavingOnly();syncModalLock();bindJournalAxes();
   root.querySelectorAll('.st-note-field textarea').forEach(function(field){ST.autoGrow(field);});
   if(app.modal && app.modal.type==='confirmDelivery')mountDeliveryMessenger(app.modal);
   if(app.modal && app.modal.type==='templates')mountTemplateBoard();
@@ -3800,24 +3792,6 @@ function buildJournalLayout(){
     removedSlots:app.removedExerciseSlots,today:todayKey()});
 }
 
-function latestJournalIndex(){
-  var indices=app.journalLayout.indices;return indices.length?indices[indices.length-1]:-1;
-}
-function journalColumnClass(index){
-  return index>=0&&index===latestJournalIndex()?' st-latest-session':'';
-}
-function journalTrackWidth(layout){
-  var latest=latestJournalIndex(),pastCount=0,latestCount=0;
-  layout.rows.forEach(function(row){
-    if(latest>=0&&row.indices.indexOf(latest)>=0)latestCount=Math.max(latestCount,row.indices.length);
-    else pastCount=Math.max(pastCount,row.indices.length);
-  });
-  var widths=[];
-  if(pastCount)widths.push('calc('+pastCount+' * (var(--st-history-width) + var(--st-history-gap)) - var(--st-history-gap))');
-  // Packed rows can end on different days; compare their actual total widths.
-  if(latestCount)widths.push('calc('+latestCount+' * (var(--st-history-width) + var(--st-history-gap)) - var(--st-history-gap) + var(--st-latest-history-width) - var(--st-history-width))');
-  return 'max('+widths.join(',')+')';
-}
 function journalAddExercise(index){
   return '<button class="st-inline-add-exercise" data-add-session-index="'+index+'" onclick="ST.openSessionExercise('+index+')">＋ Добавить упражнение · №'+esc(currentWorkout().sessions[index].number)+'</button>';
 }
@@ -3831,7 +3805,7 @@ function renderJournal(){
   if(!layout.rows.length)return '<div class="st-empty">Добавьте упражнения в состав шаблона.</div><button class="st-action" onclick="ST.openTemplates()">Управление шаблонами</button>';
   var ends={};
   if(!layout.aligned)layout.rows.forEach(function(row,order){row.indices.forEach(function(index){if(index>=0)ends[index]=order;});});
-  var html='<div class="st-history-scroll" data-axis="journal"><div class="st-history-content" style="width:'+journalTrackWidth(layout)+'">',group=null;
+  var html='<div class="st-history-scroll" data-axis="journal"><div class="st-history-content" style="--st-journal-columns:'+layout.columns+'">',group=null;
   layout.rows.forEach(function(row,order){
     if(row.group && row.group!==group){group=row.group;html+='<div class="st-journal-group"><span>'+esc(group)+'</span></div>';}
     var id=String(row.item.exercise_id),maxSets=row.indices.reduce(function(max,index){var ex=sessions[index]&&findExercise(sessions[index],id);return Math.max(max,ex?ex.sets.length:0);},1);
@@ -3839,18 +3813,18 @@ function renderJournal(){
     row.indices.forEach(function(index){
       var add=!layout.aligned&&ends[index]===order;
       if(sessions[index]&&findExercise(sessions[index],id))html+=renderHistoryExercise(index,row.item,order,maxSets,add);
-      else if(layout.aligned&&index>=0&&row.restoreIndices.indexOf(index)<0)html+='<div class="st-history-column st-history-gap'+journalColumnClass(index)+'" data-session-index="'+index+'"></div>';
+      else if(layout.aligned&&index>=0&&row.restoreIndices.indexOf(index)<0)html+='<div class="st-history-column st-history-gap" data-session-index="'+index+'"></div>';
       else html+=renderExercisePlaceholder(index,row.item,order,maxSets,add);
     });
     html+='</div>';
   });
-  if(layout.aligned&&layout.indices.length)html+='<div class="st-history-actions">'+layout.indices.map(function(index){return '<div class="st-history-column'+journalColumnClass(index)+'">'+journalAddExercise(index)+'</div>';}).join('')+'</div>';
+  if(layout.aligned&&layout.indices.length)html+='<div class="st-history-actions">'+layout.indices.map(function(index){return '<div class="st-history-column">'+journalAddExercise(index)+'</div>';}).join('')+'</div>';
   return html+'</div></div>';
 }
 
 function renderExercisePlaceholder(index,item,order,maxSets,add){
   var session=currentWorkout().sessions[index],label=session?'Вернуть упражнение в тренировку №'+session.number:'Создать план с упражнением';
-  return '<div class="st-history-column st-exercise-placeholder'+journalColumnClass(index)+'" data-placeholder-session="'+index+'" data-exercise-id="'+esc(item.exercise_id)+'">'+
+  return '<div class="st-history-column st-exercise-placeholder" data-placeholder-session="'+index+'" data-exercise-id="'+esc(item.exercise_id)+'">'+
     '<div class="st-placeholder-title">'+(session?'№'+esc(session.number)+' · ':'')+esc(exerciseDisplayName(item))+'</div>'+
     '<button data-exercise-id="'+esc(item.exercise_id)+'" onclick="'+(session?'ST.restoreSessionExercise('+index+',this.dataset.exerciseId)':'ST.createNextSession()')+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">＋</button>'+(add?'<div class="st-card-add">'+journalAddExercise(index)+'</div>':'')+'</div>';
 }
@@ -3939,7 +3913,7 @@ function journalExerciseTools(index,exerciseId,separate){
 }
 function journalDate(index,session,className,exerciseId){
   var number='<button class="st-session-number" onclick="ST.selectSession('+index+')" aria-label="Выбрать тренировку №'+esc(session.number)+'" aria-pressed="'+(index===app.selectedIndex)+'">№'+esc(session.number)+'</button>';
-  return '<div class="'+className+journalColumnClass(index)+'" data-session-index="'+index+'">'+number+
+  return '<div class="'+className+'" data-session-index="'+index+'">'+number+
     journalDateField(index,session)+(exerciseId?journalExerciseTools(index,exerciseId,true):'<button class="st-toolbar-delete" onclick="ST.deleteSession('+index+')" aria-label="Удалить тренировку №'+esc(session.number)+'" title="Удалить всю тренировку №'+esc(session.number)+'">×</button>'+journalSendPlan(index,session))+'</div>';
 }
 
@@ -3961,7 +3935,7 @@ function renderHistoryExercise(index,item,order,maxSets,add){
   if(!exercise)return '<div class="st-history-column"></div>';
   var id=esc(exercise.id),data=' data-exercise-id="'+id+'"',args='this.dataset.exerciseId,'+index;
   var emptyPlan=!exercise.sets.some(function(set){return !blank(set.planWeight)||!blank(set.planReps);});
-  var html='<article style="'+journalExerciseTone(order)+'" class="st-modern-exercise st-history-column'+journalColumnClass(index)+'" data-session-index="'+index+'" data-exercise-id="'+id+'">';
+  var html='<article style="'+journalExerciseTone(order)+'" class="st-modern-exercise st-history-column" data-session-index="'+index+'" data-exercise-id="'+id+'">';
   if(!app.journalLayout.aligned)html+=journalDate(index,session,'st-history-date',exercise.id);
   html+='<header class="st-modern-head"><div class="st-modern-title"><span class="st-exercise-number">'+(order+1)+'</span><strong>'+exerciseNameHtml(item,exercise.name)+'</strong></div>'+(app.journalLayout.aligned?journalExerciseTools(index,exercise.id):'')+'</header>'+
     '<section class="st-modern-editor"><div class="st-grid-labels">'+
@@ -4107,7 +4081,6 @@ function bindJournalAxes(){
   });
   app.axisTargetSession=null;app.axisResetRight=false;
   resizeJournal=function(){
-    applyJournalWidth();
     axes.forEach(function(axis){
       axis.scrollLeft=axis.scrollWidth;app.axisPositions[axis.dataset.axis]=axis.scrollLeft;
       app.trainingViewportWidth=axis.clientWidth;rememberTrainingAnchor(axis);syncDate(axis);

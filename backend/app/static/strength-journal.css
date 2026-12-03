@@ -65,7 +65,7 @@
 #strength-app .st-session-toolbar>.st-toolbar-side button{width:35px;min-width:35px;height:30px;min-height:30px;padding:0;font-size:20px;border-radius:7px}
 .st-date-viewport{width:100%;margin:4px 0 0;overflow:hidden}
 .st-date-track{display:flex;gap:calc(var(--st-history-gap) * var(--st-canvas-zoom,1));width:max-content!important}
-.st-date-cell{box-sizing:border-box;flex:0 0 calc(var(--st-column-width,var(--st-history-width)) * var(--st-canvas-zoom,1));width:calc(var(--st-column-width,var(--st-history-width)) * var(--st-canvas-zoom,1));display:flex;align-items:center;justify-content:center;gap:calc(5px * min(1,var(--st-canvas-zoom,1)));color:#171717;font-size:12px;font-weight:800;padding:4px 0}
+.st-date-cell{box-sizing:border-box;flex:0 0 calc(var(--st-history-width) * var(--st-canvas-zoom,1));width:calc(var(--st-history-width) * var(--st-canvas-zoom,1));display:flex;align-items:center;justify-content:center;gap:calc(5px * min(1,var(--st-canvas-zoom,1)));color:#171717;font-size:12px;font-weight:800;padding:4px 0}
 #strength-app .st-date-cell>*{zoom:min(1,var(--st-canvas-zoom,1))}
 #strength-app .st-session-number{display:grid;place-items:center;flex:none;min-width:34px;width:auto;height:27px;min-height:27px;padding:0 4px;box-sizing:border-box;border:1px solid var(--st-accent-line);border-radius:6px;background:var(--st-accent-soft);white-space:nowrap;font:800 12px var(--ed-font-body,Manrope,Arial,sans-serif);color:#171717;cursor:pointer}
 #strength-app span.st-session-number{cursor:default}
@@ -75,8 +75,8 @@
 .st-history-scroll::-webkit-scrollbar{display:none}
 #strength-app .st-session-panel{touch-action:pan-x pan-y pinch-zoom}
 .st-history-row,.st-history-actions{display:flex;justify-content:flex-end;gap:var(--st-history-gap);width:100%;margin-bottom:8px}
-.st-latest-session{--st-column-width:var(--st-latest-history-width)}
-.st-history-column{flex:0 0 var(--st-column-width,var(--st-history-width));width:var(--st-column-width,var(--st-history-width))}
+.st-history-content{width:calc(var(--st-journal-columns) * (var(--st-history-width) + var(--st-history-gap)) - var(--st-history-gap))}
+.st-history-column{flex:0 0 var(--st-history-width);width:var(--st-history-width)}
 #strength-app .st-modern-exercise{background:#fff;border:1px solid var(--st-ex-line,#d4dcf2);border-radius:12px;overflow:hidden;min-width:0;margin:0}
 .st-history-column.ex0{--st-ex-bg:var(--ex1);--st-ex-line:#cdd9ef}.st-history-column.ex1{--st-ex-bg:var(--ex2);--st-ex-line:#d8cdef}.st-history-column.ex2{--st-ex-bg:var(--ex3);--st-ex-line:#c7dfce}.st-history-column.ex3{--st-ex-bg:var(--ex4);--st-ex-line:#ead6b8}.st-history-column.ex4{--st-ex-bg:var(--ex5);--st-ex-line:#e8cad7}.st-history-column.ex5{--st-ex-bg:var(--ex6);--st-ex-line:#c5e0dc}
 #strength-app .st-modern-head{min-height:35px;padding:4px 5px;gap:4px;background:var(--st-ex-bg,#eff2ff);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--st-ex-line,#d4dcf2)}
@@ -383,6 +383,10 @@
 }
 
 @media(max-width:900px){#strength-app .st-view-caption{display:none}}
+
+/* The dates, rows and actions share one day width in both history views. */
+#strength-app[data-journal-view="unified"]{--st-history-width:228px}
+@media(max-width:700px){#strength-app[data-journal-view="unified"]{--st-history-width:284px}}
 
 /* Both arrangements use the same exercise filter and original card geometry. */
 #strength-app .st-session-toolbar>.st-toolbar-side .st-view-toggle{display:grid;place-items:center;width:var(--st-tool-size);min-width:var(--st-tool-size);height:var(--st-tool-size);padding:4px;color:var(--st-accent);border-color:var(--st-accent-line)}

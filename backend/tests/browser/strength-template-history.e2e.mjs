@@ -135,10 +135,19 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert.deepEqual(metrics.info,metrics.remove);
  const expectedWidth=await page.locator('#strength-app').evaluate(()=>matchMedia('(max-width:700px)').matches?284:228);
  assert(Math.abs(metrics.card.width-expectedWidth)<1,'older days remain narrow');
- const latestWidth=await card(4,ids[1]).evaluate(e=>e.getBoundingClientRect().width);
- const expectedLatest=await page.locator('#strength-app').evaluate(e=>{const s=getComputedStyle(e);return matchMedia('(max-width:700px)').matches?Math.max(284,e.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)):228;});
- assert(Math.abs(latestWidth-expectedLatest)<1,'only the latest visible day fills the phone width');
- assert(await page.locator('.st-date-cell').evaluateAll(dates=>dates.every(date=>{const column=document.querySelector('[data-row-exercise] > [data-session-index="'+date.dataset.sessionIndex+'"]'),a=date.getBoundingClientRect(),b=column.getBoundingClientRect();return Math.abs(a.left-b.left)<1&&Math.abs(a.width-b.width)<1;})),'dates align with unequal workout columns');
+ const sameDayWidths=()=>page.locator('article[data-session-index]').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().width));
+ assert((await sameDayWidths()).every(width=>Math.abs(width-expectedWidth)<1),'every visible day has the same width, including the last');
+ const datesAlign=()=>page.locator('.st-date-cell').evaluateAll(dates=>dates.every(date=>{
+  const column=document.querySelector('[data-row-exercise] > [data-session-index="'+date.dataset.sessionIndex+'"]');
+  const a=date.getBoundingClientRect(),b=column.getBoundingClientRect();
+  return Math.abs(a.left-b.left)<1&&Math.abs(a.width-b.width)<1;
+ }));
+ assert(await datesAlign(),'dates align with workout columns at the right edge');
+ const journalAxis=page.locator('[data-axis=journal]');
+ await journalAxis.evaluate(axis=>{axis.scrollLeft=0;});
+ await page.waitForFunction(()=>document.querySelector('.st-date-viewport').scrollLeft===0);
+ assert(await datesAlign(),'dates still align with workout columns at the left edge');
+ await journalAxis.evaluate(axis=>{axis.scrollLeft=axis.scrollWidth;});
  await card(3,ids[0]).locator('.st-card-delete').hover();assert.equal(await card(3,ids[0]).evaluate(e=>getComputedStyle(e).outlineStyle),'none','delete hover never outlines the card');
  await page.mouse.move(0,0);await page.keyboard.press('Tab');await card(3,ids[0]).locator('.st-card-delete').focus();
  assert(await card(3,ids[0]).locator('.st-card-delete').evaluate(e=>e.matches(':focus-visible')),'keyboard deletion control is actually focus-visible');
@@ -159,14 +168,7 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert.equal(await page.locator('article [data-strength-send-plan]').count(),0,'no exercise-level send buttons');
  assert.equal(await page.locator('.st-selected-workout,.st-workout-actions').count(),0);
  assert.equal(writes.length,0);assert.deepEqual(state,initial,'switching views makes no API writes');
- assert(Math.abs((await card(3,ids[0]).boundingBox()).width-metrics.card.width)<1,'older columns keep their width with the orange eye');
- await page.waitForFunction(exerciseId=>{
-  const app=document.querySelector('#strength-app'),style=getComputedStyle(app);
-  const available=app.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
-  const expected=matchMedia('(max-width:700px)').matches?Math.max(284,available):228;
-  const latest=app.querySelector('article[data-session-index="4"][data-exercise-id="'+exerciseId+'"]');
-  return Math.abs(latest.getBoundingClientRect().width-expected)<1;
- },ids[1]);
+ assert((await sameDayWidths()).every(width=>Math.abs(width-expectedWidth)<1),'all visible days keep the same width with the orange eye');
  assert.deepEqual(await page.locator('[data-add-session-index]').evaluateAll(es=>es.map(e=>Number(e.dataset.addSessionIndex)).sort((a,b)=>a-b)),[0,1,2,3,4],'every visible day has exactly one add-exercise action');
  await page.screenshot({path:out+'/'+engine+'-'+width+'-compact.png'});
  await select('next1');await dateButton('next1').click();
