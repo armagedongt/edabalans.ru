@@ -3818,7 +3818,7 @@ function renderJournal(){
     html+='</div>';
   });
   var footer=layout.aligned?layout.indices:(sessions[app.selectedIndex]?[app.selectedIndex]:[]);
-  if(footer.length)html+='<div class="st-history-row st-session-footers">'+footer.map(function(index){return '<div class="st-history-column"><button class="st-inline-add-exercise" onclick="ST.openSessionExercise('+index+')">＋ Добавить упражнение · №'+esc(sessions[index].number)+'</button></div>';}).join('')+'</div>';
+  if(footer.length)html+='<div class="st-history-row">'+footer.map(function(index){return '<div class="st-history-column"><button class="st-inline-add-exercise" onclick="ST.openSessionExercise('+index+')">＋ Добавить упражнение · №'+esc(sessions[index].number)+'</button></div>';}).join('')+'</div>';
   return html+'</div></div>';
 }
 
