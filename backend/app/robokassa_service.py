@@ -477,6 +477,7 @@ def create_member_offer_payment(
     user: User,
     email_original: str,
     *,
+    legal_acceptance: dict,
     purchase_place: str = "account",
 ) -> dict:
     """Create a Robokassa invoice for an offer already recomputed for one signed-in user."""
@@ -495,9 +496,11 @@ def create_member_offer_payment(
     except TildaPayloadError as exc:
         raise RobokassaError(str(exc)) from exc
     if checkout.payment_id is not None:
-        existing = db.get(Payment, checkout.payment_id)
+        existing = db.scalar(select(Payment).where(Payment.id == checkout.payment_id).with_for_update())
         if existing is not None and existing.payment_status == "pending":
             fields = _payment_fields(settings, existing, checkout.title, email, expires_at)
+            existing.raw_payload = {**(existing.raw_payload or {}), "legal_acceptance": legal_acceptance}
+            db.commit()
             return {
                 "ok": True,
                 "invoice_id": existing.external_order_id,
@@ -538,6 +541,7 @@ def create_member_offer_payment(
             "purchase_place": purchase_place,
             "success_kind": SUCCESS_KIND_MEMBER_OFFER,
             "checkout_id": str(checkout.id),
+            "legal_acceptance": legal_acceptance,
         },
     )
     db.add(payment)

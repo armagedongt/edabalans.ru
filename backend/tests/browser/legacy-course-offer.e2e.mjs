@@ -21,6 +21,7 @@ const root = new URL('../../app/static/', import.meta.url);
 const fragment = (await readFile(new URL('apps/account.html',root),'utf8')).replace(/<link\b[^>]*>/g,'').replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g,'');
 const css = await readFile(new URL('account-visual.css',root),'utf8');
 const js = await readFile(new URL('account-legacy-offer.js',root),'utf8');
+const offerJs = await readFile(new URL('masterclass.js',root),'utf8');
 const font = (await readFile(new URL('blog/fonts/manrope-cyrillic.woff2',root))).toString('base64');
 const account = {email:'member@example.test',state:'ready',legal:{required:false},legacy_portal:{available:true},
   courses:[{code:'masterclass',product_code:'masterclass',title:'Мастер-класс по изменению питания и пищевых привычек',summary:'Программа по питанию.',owned:true,ready:true,app:'masterclass-course',access_edition:'non_updating'}],applications:[]};
@@ -35,20 +36,33 @@ function fixture(stage, personalOffer, dashboard=account) {
     window.EdabalansAppHost='http://fixture.test';
     window.EdabalansEmbed={waitUntilReady:function(){},load:function(){return Promise.resolve()}};
     window.EdabalansProductPopup={show:function(){}};
-    window.__checkoutBodies=[]; window.__submitted=0;
+    window.__checkoutBodies=[]; window.__submitted=0; window.__acceptedDocuments=null;
     HTMLFormElement.prototype.submit=function(){window.__submitted++};
     window.fetch=function(url,options){var payload={};
       if(String(url).includes('/legacy-offer/show'))payload=${JSON.stringify(offer)};
       if(String(url).includes('/account-offers/checkout')){var body=JSON.parse(options.body);window.__checkoutBodies.push(body);payload={amount:body.expected_price,payment_form:{method:'POST',action:'https://auth.robokassa.ru/Merchant/Index.aspx',fields:{InvId:'fixture'}}};}
+      if(String(url).endsWith('/api/account-auth/legal-acceptances')){
+        window.__acceptedDocuments=JSON.parse(options.body).document_codes;
+        payload=${JSON.stringify(dashboard)};payload.legal.required=false;
+      }
       if(String(url).endsWith('/api/pricing/site'))payload={tariffs:[{name:'Самостоятельно',sale_amount:7800},{name:'С обсуждениями',sale_amount:11800},{name:'С консультацией',sale_amount:16800}]};
       return Promise.resolve(new Response(JSON.stringify(payload),{status:200,headers:{'Content-Type':'application/json'}}));
     };
-  </script><script>${js}</script>${fragment}`;
+  </script><script>${offerJs}</script><script>${js}</script>${fragment}`;
 }
 const browser=await chromium.launch({headless:true});
 async function openCabinet(page, html) {
   await page.route('http://fixture.test/lk', route=>route.fulfill({contentType:'text/html; charset=utf-8',body:html}));
   await page.goto('http://fixture.test/lk');
+}
+async function acceptCheckout(page) {
+  const submit=page.locator('.mc-native-checkout__submit');
+  await submit.waitFor();
+  await page.locator('.mc-native-checkout [name="accept_offer"]').check();
+  await submit.click();
+  assert.equal(await page.evaluate(()=>window.__checkoutBodies.length),0);
+  await page.locator('.mc-native-checkout [name="data_consent"]').check();
+  await submit.click();
 }
 try {
   for(const stage of ['first','day','standard']) {
@@ -64,6 +78,7 @@ try {
       await page.screenshot({path:`${out}/${stage}-${width}.png`,fullPage:true,animations:'disabled'});
     }
     await page.locator('[data-legacy-buy]').click();
+    await acceptCheckout(page);
     await page.waitForFunction(()=>window.__submitted===1);
     const bodies=await page.evaluate(()=>window.__checkoutBodies);
     assert.equal(bodies.length,1);
@@ -90,18 +105,31 @@ try {
   assert.deepEqual((await personalBuy.allTextContents()).map(text=>Number(text.replace(/\D/g,''))),[3400,4400,4490]);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'confirmed offers overflow at 360');
   await personalBuy.last().click();
+  await acceptCheckout(page);
   await page.waitForFunction(()=>window.__submitted===1);
-  assert.deepEqual(await page.evaluate(()=>window.__checkoutBodies),[{offer_code:'confirmed-upgrade:all:discussion',expected_price:4490}]);
+  assert.deepEqual(await page.evaluate(()=>window.__checkoutBodies),[{
+    offer_code:'confirmed-upgrade:all:discussion',expected_price:4490,accept_offer:true,data_consent:true,
+  }]);
   await page.close();
   const consentPage=await browser.newPage();
   await openCabinet(consentPage,fixture('standard',personal,{
     ...account,legacy_portal:{available:true,confirmed_upgrade:true},
-    legal:{required:true,documents:[{code:'consent',title:'Обработка данных',url:'/legal/consent',accepted:false}]},
+    legal:{required:true,documents:[
+      {code:'educational_disclaimer',title:'Образовательный дисклеймер',url:'/legal/disclaimer',accepted:false},
+      {code:'personal_data_consent',title:'Обработка данных',url:'/legal/consent',accepted:true},
+    ]},
   }));
   const blockedBuy=consentPage.locator('[data-confirmed-buy]').first();
   await blockedBuy.waitFor();
   assert.match(await blockedBuy.textContent(),/1\s900/);
-  assert(await blockedBuy.isDisabled());
+  assert(await blockedBuy.isEnabled());
+  assert.deepEqual(await consentPage.locator('[data-legal]').evaluateAll(inputs=>inputs.map(input=>input.dataset.legal)),
+    ['educational_disclaimer']);
+  await consentPage.locator('[data-legal="educational_disclaimer"]').check();
+  await consentPage.locator('#accept-legal').click();
+  await consentPage.locator('#accept-legal').waitFor({state:'detached'});
+  assert.deepEqual(await consentPage.evaluate(()=>window.__acceptedDocuments),
+    ['educational_disclaimer','personal_data_consent']);
   await consentPage.close();
   const pending=await browser.newPage();
   await openCabinet(pending,fixture('standard',personal,{...account,state:'review_required',legacy_portal:{available:false}}));
@@ -146,7 +174,6 @@ try {
   assert.deepEqual(errors,[]);
   await coursePage.close();
   const offerPage=await browser.newPage();
-  const offerJs=await readFile(new URL('masterclass.js',root),'utf8');
   const offerCss=await readFile(new URL('masterclass.css',root),'utf8');
   await offerPage.setContent(`<meta charset="utf-8"><style>${offerCss}</style><div id="masterclass-offers-app"></div><script>window.EdabalansAppContext={app:'masterclass-offers',accountOffer:true,accountUrl:'https://похудение-это-есть.рф/lk'};window.EdabalansIdentity={email:'member@example.test',source:'native'};window.fetch=()=>Promise.resolve(new Response(JSON.stringify({legacy_upgrade:true}),{status:200}));</script><script>${offerJs}</script>`);
   await offerPage.getByRole('link',{name:'Посмотреть полный пакет и цену в личном кабинете →'}).waitFor();

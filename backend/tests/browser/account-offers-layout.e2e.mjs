@@ -167,14 +167,16 @@ async function checkCourseOfferCheckout() {
   await page.setContent(`<!doctype html><meta charset="utf-8"><style id="edabalans-masterclass-css">${masterclassCss}</style><div id="masterclass-offers-app"></div>${setup}<script>${masterclassJs}</script>`, {waitUntil: 'domcontentloaded'});
   await page.locator('[data-offer="single:recipes"]').click();
   await page.locator('.mc-native-checkout__dialog').waitFor();
-  await page.locator('.mc-native-checkout__dialog input[type="checkbox"]').check();
+  await page.locator('.mc-native-checkout__dialog [name="accept_offer"]').check();
+  await page.locator('.mc-native-checkout__dialog [name="data_consent"]').check();
   await page.locator('.mc-native-checkout__submit').click();
   await page.waitForFunction(() => Boolean(window.__submittedPayment));
   const result = await page.evaluate(() => ({requests:window.__checkoutRequests,payment:window.__submittedPayment}));
   assert.equal(result.requests.length, 1);
   assert(result.requests[0].url.endsWith('/api/payments/robokassa/course-offers/checkout'));
   assert.deepEqual(result.requests[0].body, {
-    offer_code:'single:recipes',placement:'day-1-offer',placement_token:'signed-course-placement-token'
+    offer_code:'single:recipes',placement:'day-1-offer',placement_token:'signed-course-placement-token',
+    accept_offer:true,data_consent:true,
   });
   assert.equal(result.payment.fields.InvId, '123');
   await page.close();

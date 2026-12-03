@@ -493,6 +493,7 @@ def native_legal_acceptances(
     db: Session = Depends(get_db),
 ) -> dict:
     user = require_native_user(request, db)
+    db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
     accept_current_legal_documents(db, user.id, body.document_codes, source="native_account")
     db.commit()
     return native_account(request, db)

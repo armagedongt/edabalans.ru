@@ -138,7 +138,8 @@ def test_checkout_rejects_stale_displayed_price_before_creating_invoice():
     client, factory = legacy_setup()
     client.post('/api/account/legacy-offer/show')
     response = client.post('/api/payments/robokassa/account-offers/checkout',
-                           json={'offer_code':'legacy-upgrade','expected_price':2500},headers={'Origin':'https://edabalans.ru'})
+                           json={'offer_code':'legacy-upgrade','expected_price':2500,'accept_offer':True,'data_consent':True},
+                           headers={'Origin':'https://edabalans.ru'})
     assert response.status_code == 409
     from app.models import OfferCheckout
     with factory() as db:
@@ -150,7 +151,8 @@ def test_confirmed_legacy_customer_can_buy_only_the_personal_upgrade_in_their_ac
     from app.access_service import DISCUSSION_ACCESS, discussion_access_window
     from app.account_security import password_hash
     from app.course_access_service import active_resource_codes
-    from app.models import AccountCredential, OfferCheckout
+    from app.legal_service import LEGAL_DOCUMENTS
+    from app.models import AccountCredential, OfferCheckout, UserLegalAcceptance
     from test_masterclass_journey import TEST_SETTINGS
 
     client, factory = legacy_setup()
@@ -168,10 +170,11 @@ def test_confirmed_legacy_customer_can_buy_only_the_personal_upgrade_in_their_ac
     checkout_url = '/api/payments/robokassa/account-offers/checkout'
     checkout_headers = {'Origin': 'https://edabalans.ru'}
     code = 'confirmed-upgrade:all:discussion'
+    consent = {'accept_offer': True, 'data_consent': True}
     assert not client.post(show).json()['available']
     assert client.post('/api/payments/robokassa/account-tariffs/checkout',
-                       json={'price_code': 'site.masterclass.self'}, headers=checkout_headers).status_code == 409
-    assert client.post(checkout_url, json={'offer_code': code, 'expected_price': 4490}, headers=checkout_headers).status_code == 409
+                       json={'price_code': 'site.masterclass.basic', **consent}, headers=checkout_headers).status_code == 409
+    assert client.post(checkout_url, json={'offer_code': code, 'expected_price': 4490, **consent}, headers=checkout_headers).status_code == 409
     confirmation = f'/admin/api/users/{user_id}/confirmed-upgrade'
     assert client.post(confirmation).status_code == 409
     with factory() as db:
@@ -205,10 +208,26 @@ def test_confirmed_legacy_customer_can_buy_only_the_personal_upgrade_in_their_ac
         'confirmed-upgrade:recipes': 2900, 'confirmed-upgrade:recipes:discussion': 4400,
         'confirmed-upgrade:all': 2990, code: 4490,
     }
-    assert client.post(checkout_url, json={'offer_code': code, 'expected_price': 2990}, headers=checkout_headers).status_code == 409
+    assert client.post(checkout_url, json={'offer_code': code, 'expected_price': 2990, **consent}, headers=checkout_headers).status_code == 409
 
-    def create_invoice(db, settings, checkout, user, email):
+    with factory() as db:
+        for acceptance in db.scalars(select(UserLegalAcceptance).where(UserLegalAcceptance.user_id == user_id)):
+            db.delete(acceptance)
+        for access in db.scalars(select(UserAccess).where(UserAccess.user_id == user_id)):
+            access.paused_at = access.paused_at or datetime.now(timezone.utc)
+        db.commit()
+    before_purchase = client.get('/api/account-auth/account').json()
+    assert not before_purchase['legal']['required']
+    quote = {'offer_code': code, 'expected_price': 4490}
+    assert client.post(checkout_url, json=quote, headers=checkout_headers).status_code == 422
+    assert client.post(checkout_url, json={**quote, 'accept_offer': True, 'data_consent': False},
+                       headers=checkout_headers).status_code == 422
+
+    def create_invoice(db, settings, checkout, user, email, *, legal_acceptance):
         assert checkout.user_id == user_id
+        assert legal_acceptance['source'] == 'native_checkout'
+        assert legal_acceptance['personal_data_consent']
+        assert legal_acceptance['offer']
         payment = Payment(user_id=user.id, source='robokassa', product_name_raw=checkout.title,
                           payment_status='pending', currency='RUB', amount=checkout.amount)
         db.add(payment)
@@ -218,8 +237,10 @@ def test_confirmed_legacy_customer_can_buy_only_the_personal_upgrade_in_their_ac
         return {'amount': int(checkout.amount)}
 
     monkeypatch.setattr('app.robokassa_routes.create_member_offer_payment', create_invoice)
-    assert client.post(checkout_url, json={'offer_code': code, 'expected_price': 4490}, headers=checkout_headers).json() == {'amount': 4490}
-    another_package = {'offer_code': 'confirmed-upgrade:recipes', 'expected_price': 2900}
+    assert client.post(checkout_url, json={**quote, **consent},
+                       headers=checkout_headers).json() == {'amount': 4490}
+    assert not client.get('/api/account-auth/account').json()['legal']['required']
+    another_package = {'offer_code': 'confirmed-upgrade:recipes', 'expected_price': 2900, **consent}
     assert client.post(checkout_url, json=another_package, headers=checkout_headers).status_code == 409
     with factory() as db:
         checkout = db.scalar(select(OfferCheckout))
@@ -235,6 +256,17 @@ def test_confirmed_legacy_customer_can_buy_only_the_personal_upgrade_in_their_ac
         assert abs(expires_at - now - timedelta(days=30)) < timedelta(seconds=3)
         assert db.get(UserAccess, old_access_id).paused_at is not None
     assert not client.post(show).json()['available']
+    after_purchase = client.get('/api/account-auth/account').json()
+    assert after_purchase['legal']['required']
+    assert {doc['code']: doc['accepted'] for doc in after_purchase['legal']['documents']} == {
+        'educational_disclaimer': False, 'personal_data_consent': True,
+    }
+    manifest = '/api/masterclass/course/manifest?email=member@example.test'
+    assert client.get(manifest).status_code == 403
+    acceptances = {'document_codes': [doc['code'] for doc in LEGAL_DOCUMENTS]}
+    response = client.post('/api/account-auth/legal-acceptances', json=acceptances)
+    assert response.status_code == 200 and not response.json()['legal']['required']
+    assert client.get(manifest).status_code == 200
 
 
 def test_publish_prices_copies_existing_catalog_and_is_idempotent():

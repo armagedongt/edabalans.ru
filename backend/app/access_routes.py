@@ -564,7 +564,7 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
     purchases = purchased_products(db, user.id)
     personal = confirmed_offer_payload(db, user, owned) if progress_user_id == user.id else None
     legal = legal_status_payload(db, user.id)
-    legal["required"] = (bool(owned or personal) and legal["required"]) or not data_consent_complete(db, user.id)
+    legal["required"] = bool(owned) and legal["required"]
     masterclass_purchase = next(
         (item for item in purchases if str(item.get("product_code") or "").startswith("MASTERCLASS_")),
         None,

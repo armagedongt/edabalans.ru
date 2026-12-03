@@ -355,33 +355,31 @@ def test_other_external_payment_routes_reject_refusal_before_creating_invoice(en
         app.dependency_overrides.clear()
 
 
-@pytest.mark.parametrize("old_version", [None, "unknown-version"])
-def test_internal_purchase_requires_recognized_saved_consent_without_another_checkbox(old_version):
+@pytest.mark.parametrize("saved_version", [None, "2026-10-21-v2"])
+def test_internal_purchase_requires_checkout_confirmations_even_with_saved_consent(saved_version):
     client, factory, _ = make_client()
     user_id = seed_subscription_catalog(factory)
     with factory() as db:
         db.add(AccountSession(user_id=user_id, token_hash=token_hash("legal-session"), password_version=1,
                               expires_at=datetime.now(timezone.utc) + timedelta(days=1)))
-        if old_version:
-            db.add(UserLegalAcceptance(user_id=user_id, document_code="personal_data_consent", document_version=old_version, source="test"))
+        if saved_version:
+            db.add(UserLegalAcceptance(user_id=user_id, document_code="personal_data_consent", document_version=saved_version, source="test"))
         db.commit()
     client.cookies.set(COOKIE_NAME, "legal-session")
     try:
         kwargs = {"json": {"price_code": "site.masterclass.basic"}, "headers": {"Origin": "https://app.edabalans.ru"}}
         rejected = client.post("/api/payments/robokassa/account-tariffs/checkout", **kwargs)
-        assert rejected.status_code == 403
+        assert rejected.status_code == 422
         with factory() as db:
             assert db.scalar(select(func.count(Payment.id))) == 0
-            db.add(UserLegalAcceptance(user_id=user_id, document_code="personal_data_consent",
-                                       document_version=next(d["version"] for d in LEGAL_DOCUMENTS if d["code"] == "personal_data_consent"), source="native_account"))
-            db.commit()
+        kwargs["json"].update({"accept_offer": True, "data_consent": True})
         assert client.post("/api/payments/robokassa/account-tariffs/checkout", **kwargs).status_code == 200
     finally:
         app.dependency_overrides.clear()
 
 
 @pytest.mark.parametrize("consent_version", ["2026-08-24-v1", "2026-10-21-v2"])
-def test_recognized_consent_does_not_require_reacceptance_or_block_internal_purchase(consent_version):
+def test_internal_purchase_preserves_existing_consent_record(consent_version):
     from app.legal_service import legal_acceptances_complete, legal_status_payload
 
     client, factory, _ = make_client()
@@ -401,14 +399,41 @@ def test_recognized_consent_does_not_require_reacceptance_or_block_internal_purc
     client.cookies.set(COOKIE_NAME, "retained-consent-session")
     try:
         response = client.post("/api/payments/robokassa/account-tariffs/checkout",
-                               json={"price_code": "site.masterclass.basic"},
+                               json={"price_code": "site.masterclass.basic", "accept_offer": True, "data_consent": True},
                                headers={"Origin": "https://app.edabalans.ru"})
         assert response.status_code == 200
         with factory() as db:
             rows = db.scalars(select(UserLegalAcceptance).where(
                 UserLegalAcceptance.user_id == user_id,
                 UserLegalAcceptance.document_code == "personal_data_consent")).all()
-            assert [row.document_version for row in rows] == [consent_version]
+            assert {row.document_version for row in rows} == {consent_version, "2026-10-21-v2"}
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_native_tariff_checkout_records_terms_and_data_consent_without_disclaimer():
+    client, factory, _ = make_client()
+    user_id = seed_subscription_catalog(factory)
+    with factory() as db:
+        db.add(AccountSession(user_id=user_id, token_hash=token_hash("new-checkout-session"), password_version=1,
+                              expires_at=datetime.now(timezone.utc) + timedelta(days=1)))
+        db.commit()
+    client.cookies.set(COOKIE_NAME, "new-checkout-session")
+    try:
+        endpoint = "/api/payments/robokassa/account-tariffs/checkout"
+        headers = {"Origin": "https://app.edabalans.ru"}
+        body = {"price_code": "site.masterclass.basic", "accept_offer": True, "data_consent": True}
+        assert client.post(endpoint, json={**body, "accept_offer": False}, headers=headers).status_code == 422
+        assert client.post(endpoint, json=body, headers=headers).status_code == 200
+        with factory() as db:
+            payment = db.scalar(select(Payment))
+            evidence = payment.raw_payload["legal_acceptance"]
+            rows = list(db.scalars(select(UserLegalAcceptance).where(UserLegalAcceptance.user_id == user_id)))
+            assert [(row.document_code, row.document_version, row.source) for row in rows] == [
+                ("personal_data_consent", evidence["personal_data_consent"], "native_checkout")
+            ]
+            assert evidence["offer"] and evidence["accepted_at"]
+            assert payment.payment_status == "pending"
     finally:
         app.dependency_overrides.clear()
 
@@ -1582,7 +1607,7 @@ def test_account_purchase_is_not_exported_as_initial_public_purchase() -> None:
 
     checkout = client.post(
         "/api/payments/robokassa/account-tariffs/checkout",
-        json={"price_code": "site.masterclass.basic"},
+        json={"price_code": "site.masterclass.basic", "accept_offer": True, "data_consent": True},
         headers={"Origin": "https://app.edabalans.ru"},
     )
     assert checkout.status_code == 200, checkout.text
@@ -1631,20 +1656,32 @@ def test_course_offer_opens_native_payment_and_rechecks_placement(monkeypatch) -
     monkeypatch.setattr("app.robokassa_routes.build_offers", current_offer)
     url = "/api/payments/robokassa/course-offers/checkout"
     headers = {"Origin": "https://app.edabalans.ru"}
-    rejected = client.post(url, json={"offer_code": "single:recipes", "placement": "day-19-offer", "placement_token": token}, headers=headers)
+    body = {"offer_code": "single:recipes", "placement": "day-1-offer", "placement_token": token,
+            "accept_offer": True, "data_consent": True}
+    rejected = client.post(url, json={**body, "placement": "day-19-offer"}, headers=headers)
     assert rejected.status_code == 403
-    unavailable = client.post(url, json={"offer_code": "single:calories", "placement": "day-1-offer", "placement_token": token}, headers=headers)
+    unavailable = client.post(url, json={**body, "offer_code": "single:calories"}, headers=headers)
     assert unavailable.status_code == 409, unavailable.text
-    checkout = client.post(url, json={"offer_code": "single:recipes", "placement": "day-1-offer", "placement_token": token}, headers=headers)
+    checkout = client.post(url, json=body, headers=headers)
     assert checkout.status_code == 200, checkout.text
     assert checkout.json()["payment_form"]["method"] == "POST"
     assert calls[-1][1] == "day-1-offer"
+    with factory() as db:
+        payment = db.scalar(select(Payment))
+        assert payment.raw_payload["legal_acceptance"]["offer"]
+        payment.raw_payload = {key: value for key, value in payment.raw_payload.items() if key != "legal_acceptance"}
+        db.commit()
+    retry = client.post(url, json=body, headers=headers)
+    assert retry.status_code == 200 and retry.json()["invoice_id"] == checkout.json()["invoice_id"]
     callback = client.post("/integrations/robokassa/result2", content=signed_result(key, checkout.json()["invoice_id"], "1900.00"))
     assert callback.status_code == 200, callback.text
     with factory() as db:
         assert db.scalar(select(func.count(OfferCheckout.id))) == 1
         assert db.scalar(select(func.count(Payment.id))) == 1
-        assert db.scalar(select(Payment)).raw_payload["purchase_place"] == "course"
+        payload = db.scalar(select(Payment)).raw_payload
+        assert payload["purchase_place"] == "course"
+        assert payload["legal_acceptance"]["personal_data_consent"]
+        assert payload["legal_acceptance"]["offer"]
         alert = db.scalar(select(OwnerPaymentNotification))
         assert "$ Доп. продажа" in alert.message_text
         assert "Место покупки: Материалы Мастер-класса" in alert.message_text

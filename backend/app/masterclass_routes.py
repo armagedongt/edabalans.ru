@@ -313,6 +313,7 @@ def resolve_masterclass_user(
     settings: Settings,
     *,
     allow_before_group_start: bool = False,
+    require_legal_acceptance: bool = True,
 ) -> User:
     from app.course_structure_lock import lock_course
     lock_course(db, "masterclass-21")
@@ -321,6 +322,7 @@ def resolve_masterclass_user(
             db,
             require_native_user(request, db),
             ("ACCESS_MASTERCLASS", "ACCESS_MASTERCLASS_LEGACY"),
+            require_legal_acceptance=require_legal_acceptance,
         )
         from app.legacy_course_access import course_resource
         if not course_start_is_open(db, user.id, course_resource(access_codes(db, user.id), "ACCESS_MASTERCLASS")):
@@ -2679,7 +2681,9 @@ def account_offers(
     settings: Settings = Depends(get_settings),
 ) -> dict:
     """Read-only offers entry from the Tilda Members Area course dashboard."""
-    user = resolve_masterclass_user(request, db, email, settings, allow_before_group_start=True)
+    user = resolve_masterclass_user(
+        request, db, email, settings, allow_before_group_start=True, require_legal_acceptance=False,
+    )
     return build_offers(
         db,
         user,
@@ -2748,7 +2752,7 @@ def create_offer_checkout_record(
     now = datetime.now(timezone.utc)
     # Serialise pending checkout creation for one member without introducing a
     # second checkout table or a database migration.
-    db.scalar(select(User).where(User.id == user.id).with_for_update())
+    db.scalar(select(User).where(User.id == user.id).with_for_update(key_share=True))
     stage_expires = aware_utc(datetime.fromisoformat(payload["expires_at"])) if payload["expires_at"] else None
     checkout_expires = min(stage_expires, now + timedelta(hours=2)) if stage_expires else now + timedelta(hours=2)
     existing = db.scalar(

@@ -17,13 +17,13 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.database import get_db
-from app.legal_service import checkout_legal_snapshot, data_consent_complete
+from app.legal_service import checkout_legal_snapshot, record_data_consent
 from app.account_auth_routes import primary_email, require_native_user
 from app.intensive_web_access import offer_user_id
 from app.app_auth import require_placement
 from app.masterclass_offer_rules import EMBED_PLACEMENTS
 from app.masterclass_routes import build_offers, create_offer_checkout_record, resolve_masterclass_user
-from app.models import OfferCheckout, Payment, Resource, UserAccess
+from app.models import OfferCheckout, Payment, Resource, User, UserAccess
 from app.access_service import active_link, link_by_token, review_blocks_access
 from app.payment_browser_grant_service import (
     auto_login_state,
@@ -127,11 +127,6 @@ def require_external_consent(body: ExternalLegalIn) -> None:
         raise HTTPException(422, "Примите оферту и отдельно подтвердите согласие на обработку данных")
 
 
-def require_account_consent(db: Session, user_id: uuid.UUID) -> None:
-    if not data_consent_complete(db, user_id):
-        raise HTTPException(403, "Сначала подтвердите согласие на обработку данных в личном кабинете")
-
-
 class RobokassaCheckoutIn(ExternalLegalIn):
     course_support: bool | None = Field(default=None, strict=True)
     price_code: str = Field(min_length=3, max_length=120)
@@ -145,19 +140,27 @@ class RobokassaCheckoutIn(ExternalLegalIn):
     ] | None = Field(default=None, max_length=8)
 
 
-class NativeOfferCheckoutIn(BaseModel):
+def native_checkout_consent(db: Session, user_id: uuid.UUID, body: ExternalLegalIn) -> dict:
+    require_external_consent(body)
+    snapshot = checkout_legal_snapshot("native_checkout")
+    db.execute(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
+    record_data_consent(db, user_id, snapshot)
+    return snapshot
+
+
+class NativeOfferCheckoutIn(ExternalLegalIn):
     offer_code: str = Field(min_length=3, max_length=120)
     focus_product_code: str | None = Field(default=None, max_length=40)
     expected_price: int | None = Field(default=None, ge=0)
 
 
-class NativeCourseOfferCheckoutIn(BaseModel):
+class NativeCourseOfferCheckoutIn(ExternalLegalIn):
     offer_code: str = Field(min_length=3, max_length=120)
     placement: str = Field(min_length=1, max_length=80)
     placement_token: str = Field(min_length=20, max_length=4096)
 
 
-class NativeTariffCheckoutIn(BaseModel):
+class NativeTariffCheckoutIn(ExternalLegalIn):
     price_code: str = Field(min_length=3, max_length=120)
 
 
@@ -686,7 +689,6 @@ def robokassa_account_tariff_checkout(
     user = require_native_user(request, db)
     if review_blocks_access(user):
         raise HTTPException(409, "Покупка в личном кабинете доступна после проверки доступов")
-    require_account_consent(db, user.id)
     already_owned = db.scalar(
         select(UserAccess.id)
         .join(Resource, Resource.id == UserAccess.resource_id)
@@ -698,8 +700,10 @@ def robokassa_account_tariff_checkout(
     if version is None:
         raise HTTPException(503, "Активная версия цен не опубликована")
     try:
+        legal_acceptance = native_checkout_consent(db, user.id, body)
         return create_payment(
-            db, settings, version, body.price_code, primary_email(db, user.id), account_user=user
+            db, settings, version, body.price_code, primary_email(db, user.id), account_user=user,
+            legal_acceptance=legal_acceptance,
         )
     except RobokassaError as exc:
         db.rollback()
@@ -718,10 +722,10 @@ def robokassa_account_offer_checkout(
     _enforce_checkout_origin(request, settings)
     enforce_preview_checkout_rate_limit(request)
     user = require_native_user(request, db)
-    require_account_consent(db, user.id)
+    legal_acceptance = native_checkout_consent(db, user.id, body)
     personal = body.offer_code.startswith(CONFIRMED_PREFIX)
     if personal:
-        db.refresh(user, with_for_update=True)
+        db.refresh(user, with_for_update={"key_share": True})
         payload = confirmed_offer_payload(db, user)
     else:
         payload = build_offers(
@@ -750,7 +754,9 @@ def robokassa_account_offer_checkout(
             raise HTTPException(409, "На часть этого комплекта уже выставлен счёт. Оплатите его или дождитесь окончания его срока.")
     try:
         checkout = create_offer_checkout_record(db, user, payload, card)
-        return create_member_offer_payment(db, settings, checkout, user, primary_email(db, user.id))
+        return create_member_offer_payment(
+            db, settings, checkout, user, primary_email(db, user.id), legal_acceptance=legal_acceptance,
+        )
     except RobokassaError as exc:
         db.rollback()
         raise HTTPException(422, str(exc)) from exc
@@ -769,7 +775,7 @@ def robokassa_course_offer_checkout(
         raise HTTPException(422, "unknown masterclass placement")
     require_placement(request, body.placement, body.placement_token, settings)
     user = resolve_masterclass_user(request, db, "", settings)
-    require_account_consent(db, user.id)
+    legal_acceptance = native_checkout_consent(db, user.id, body)
     payload = build_offers(
         db, user, body.placement, use_pricing_catalog=settings.pricing_catalog_enabled,
     )
@@ -781,6 +787,7 @@ def robokassa_course_offer_checkout(
         return create_member_offer_payment(
             db, settings, checkout, user, primary_email(db, user.id),
             purchase_place="account" if body.placement == "offers-hub" else "course",
+            legal_acceptance=legal_acceptance,
         )
     except RobokassaError as exc:
         db.rollback()

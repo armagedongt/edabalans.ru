@@ -685,8 +685,7 @@ def test_masterclass_fragments_and_shared_assets_are_public(monkeypatch) -> None
     assert "Чтобы худеть было проще." not in account
     assert "Рабочие инструменты — компактно, без отдельного входа." not in account
     assert (
-        '<section class="account-legal"><p>Чтобы пользоваться личным кабинетом, '
-        'прочитайте дисклеймер и политику обработки персональных данных.</p><div class="legal-grid">'
+        '<section class="account-legal"><p>Подтвердите документы перед открытием материалов.</p><div class="legal-grid">'
     ) in account
     assert "Пара важных вещей" not in account
     assert "Полные тексты можно открыть" not in account
