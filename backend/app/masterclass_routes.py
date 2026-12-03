@@ -1430,6 +1430,8 @@ def queue_offer_last_chance(
         },
     )
     offer.trigger_event_id = event.id
+    if placement == "day-1-offer":
+        return
     queue_notification(
         db,
         user.id,
