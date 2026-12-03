@@ -69,7 +69,7 @@
 #strength-app span.st-session-number{cursor:default}
 #strength-app .st-session-number[aria-pressed="true"]{background:var(--st-accent-selected);border-color:var(--st-accent)}
 #strength-app .st-date-cell .st-journal-date-text{width:100%;min-width:0;height:27px;min-height:27px;font:800 12px var(--ed-font-body,Manrope,Arial,sans-serif);color:#171717;border:1px solid var(--st-accent-line);border-radius:6px;padding:1px 25px 1px 3px;background:#fff;text-align:center}
-.st-history-scroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y;overflow-anchor:none}
+.st-history-scroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y pinch-zoom;overflow-anchor:none}
 .st-history-scroll::-webkit-scrollbar{display:none}
 #strength-app .st-session-panel{touch-action:pan-x pan-y pinch-zoom}
 .st-history-row,.st-history-actions{display:flex;justify-content:flex-end;gap:var(--st-history-gap);width:100%;margin-bottom:8px}

@@ -87,6 +87,45 @@ for(const [width,mode,failure] of cases){
    assert(metrics[60].capacity>metrics[100].capacity*1.6,'zooming out exposes more columns');assert(metrics[60].visible>metrics[100].visible,'additional real workout cards become visible '+JSON.stringify({width,view,metrics}));assert(metrics[60].cardHeight<metrics[100].cardHeight*.65,'zooming out also exposes more exercises vertically');
    results.push({width,mode,view,metrics});
   }
+  if(width===360&&(process.env.QA_BROWSER||'chromium')==='chromium'){
+   const cdp=await context.newCDPSession(page);
+   for(const view of ['exercise','training']){
+    if((await page.locator('.st-view-toggle').getAttribute('aria-pressed')==='true')!==(view==='exercise'))await page.locator('.st-view-toggle').click();
+    await page.evaluate(()=>{ST.setScale(100);window.scrollTo(0,0);});
+    const measure=()=>page.evaluate(()=>{const card=document.querySelector('[data-axis] article').getBoundingClientRect();return {width:card.width,height:card.height,pageScale:visualViewport.scale,headers:[...document.querySelectorAll('.st-top,.st-session-toolbar')].map(e=>{const r=e.getBoundingClientRect();return {width:r.width,height:r.height};})};});
+    const before=await measure();
+    if(view==='exercise')assert(Math.abs(before.width-228)<1,'compact mobile cards keep the earlier fixed width');
+    const bounds=await page.locator('[data-axis]').boundingBox(),x=width/2,y=bounds.y+90;
+    const fingers=distance=>[0,1].map((id)=>({id,x:x+(id?1:-1)*distance/2,y,radiusX:2,radiusY:2}));
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:fingers(100)});
+    for(const distance of [90,80,70,60])await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:fingers(distance)});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await page.waitForFunction(()=>document.querySelector('.st-scale-button').value==='60');
+    const after=await measure();
+    assert(Math.abs(after.width-before.width*.6)<2&&Math.abs(after.height-before.height*.6)<4,'two fingers scale the entire workout card in both dimensions');
+    assert.deepEqual(after.headers,before.headers,'pinching workouts leaves the account and control headers at their original size');
+    assert.equal(after.pageScale,1,'the workout component zooms without zooming the page');
+    assert.equal(await page.locator('.st-scale-button').isVisible(),false,'the old scale picker stays hidden');
+    await page.screenshot({path:out+'/pinch-'+view+'-'+width+'.png'});
+    const axis=page.locator('[data-axis]'),scrollBefore=await axis.evaluate(e=>e.scrollLeft);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:80,y,id:0}]});
+    for(const fingerX of [110,150,200,250])await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:fingerX,y,id:0}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await page.waitForFunction(previous=>document.querySelector('[data-axis]').scrollLeft<previous-20,scrollBefore);
+    results.push({width,mode,view,pinch:{before,after},singleFingerSwipe:true});
+   }
+   const savedScale=await page.locator('.st-scale-button').inputValue();
+   await page.reload();await page.locator('.st-view-toggle').waitFor();
+   assert.equal(await page.locator('.st-scale-button').inputValue(),savedScale,'gesture scale survives reopening the standalone shell');
+  }
+  if(width===1440){
+   await page.evaluate(()=>ST.setScale(100));
+   const header=await page.locator('.st-top').boundingBox();
+   await page.locator('[data-axis]').hover();await page.keyboard.down('Control');await page.mouse.wheel(0,-100);await page.keyboard.up('Control');
+   await page.waitForFunction(()=>document.querySelector('.st-scale-button').value==='105');
+   assert.deepEqual(await page.locator('.st-top').boundingBox(),header,'Ctrl+wheel changes the workout canvas without resizing the account header');
+   assert.equal(await page.locator('.st-scale-button').isVisible(),false);
+  }
  }
  assert(reads.some(r=>r.catalog_only==='1'));assert.deepEqual(errors,[]);
  results.push({width,mode,failure,initialTemplates:reads.filter(r=>r.initial).length,backgroundCatalogues:reads.filter(r=>r.catalog_only).length});

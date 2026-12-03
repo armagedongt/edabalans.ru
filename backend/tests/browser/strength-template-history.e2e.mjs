@@ -22,7 +22,7 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  const page=await browser.newPage({viewport:{width,height:950},hasTouch:width<=700}),state=fixture(),errors=[],writes=[];
  let templateDelay=0,createdGate=null,releaseCreated;
  async function saved(predicate){for(let i=0;i<80;i++){if(predicate())return;await page.waitForTimeout(50);}assert(predicate(),'expected save completed');}
- await page.addInitScript(()=>localStorage.setItem('edabalans-strength-scale','60'));
+ await page.addInitScript(()=>{if(!localStorage.getItem('edabalans-strength-scale'))localStorage.setItem('edabalans-strength-scale','60');});
  page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
  const catalogues={1:[ids[0],ids[1]],2:[ids[2],ids[1]]};
  await page.route('**/*',async route=>{
@@ -56,7 +56,8 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  });
  await page.goto('http://127.0.0.1:8823/training');await page.locator('[data-axis]').waitFor();await page.evaluate(()=>document.fonts.ready);
  assert.equal(await page.locator('.st-scale-button').isVisible(),false);
- assert.equal(await page.locator('.st-scale-button').inputValue(),'100');
+ assert.equal(await page.locator('.st-scale-button').inputValue(),'60','hiding the picker does not disable the saved canvas scale');
+ await page.evaluate(()=>ST.setScale(100));
  assert.equal(await page.getByRole('button',{name:'Все',exact:true}).count(),0,'no separate All tab');
  const row=id=>page.locator('[data-row-exercise="'+id+'"]'),card=(index,id)=>page.locator('article[data-session-index="'+index+'"][data-exercise-id="'+id+'"]');
  const eye=()=>page.getByRole('button',{name:'Схлопнуть пустые клетки',exact:true});

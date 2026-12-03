@@ -1575,7 +1575,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261203-journal-actions">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261203-field-zoom">
 <script src="/assets/strength-journal-model.js?v=20261203-template-filter"></script>
 <script src="/assets/strength-template-board.js?v=20261126-page3"></script>
 <script>
@@ -3383,7 +3383,7 @@ function render(){
 
 
 
-try{var savedScale=Number(localStorage.getItem('edabalans-strength-scale'));if(SHOW_INTERNAL_SCALE && savedScale>=50 && savedScale<=200 && savedScale%5===0)app.scale=Math.min(150,savedScale);}catch(error){}
+try{var savedScale=Number(localStorage.getItem('edabalans-strength-scale'));if(savedScale>=50 && savedScale<=200 && savedScale%5===0)app.scale=Math.min(150,savedScale);}catch(error){}
 
 var screenHistory=null,screenOwner=String(Date.now())+Math.random(),journalWidthObserver=null,resizeJournal=null;
 function screenView(){return {mainTab:app.mainTab,modal:app.modal?cloneValue(app.modal):null};}
@@ -3448,7 +3448,7 @@ window.addEventListener('popstate',function(event){
 function applyJournalWidth(){
   // Resolve scrollbar layout before WebKit evaluates the responsive breakpoint.
   var style=getComputedStyle(root),available=root.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
-  var width=matchMedia('(max-width:700px)').matches
+  var width=app.journalView==='training' && matchMedia('(max-width:700px)').matches
     ? Math.max(228,available) : 228;
   root.style.setProperty('--st-history-width',width+'px');
 }
@@ -7585,10 +7585,36 @@ document.addEventListener(
 
 
 root.addEventListener('wheel',function(event){
-  if(!SHOW_INTERNAL_SCALE||!event.ctrlKey||app.mode!=='client'||app.mainTab!=='training'||app.modal)return;
+  if(!event.ctrlKey||app.mode!=='client'||app.mainTab!=='training'||app.modal)return;
   event.preventDefault();
   ST.setScale(Math.max(50,Math.min(150,app.scale+(event.deltaY<0?5:-5))));
 },{passive:false});
+
+var journalPinch=null;
+function journalTouchDistance(touches){
+  return Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
+}
+root.addEventListener('touchstart',function(event){
+  if(event.touches.length!==2||app.mode!=='client'||app.mainTab!=='training'||app.modal||!event.target.closest('.st-journal-canvas'))return;
+  var distance=journalTouchDistance(event.touches);if(!distance)return;
+  journalPinch={distance:distance,scale:app.scale};
+  event.preventDefault();
+},{passive:false});
+root.addEventListener('touchmove',function(event){
+  if(!journalPinch||event.touches.length!==2)return;
+  event.preventDefault();
+  var scale=Math.max(50,Math.min(150,Math.round(journalPinch.scale*journalTouchDistance(event.touches)/journalPinch.distance/5)*5));
+  if(scale===app.scale)return;
+  app.scale=scale;
+  // Keep the touched DOM in place until the gesture ends; only resize the canvas.
+  applyJournalScale();if(resizeJournal)resizeJournal();
+},{passive:false});
+function finishJournalPinch(event){
+  if(!journalPinch||event.touches.length>=2)return;
+  journalPinch=null;ST.setScale(app.scale);
+}
+root.addEventListener('touchend',finishJournalPinch);
+root.addEventListener('touchcancel',finishJournalPinch);
 
 document.addEventListener('keydown',function(event){
   if(app.modal && app.modal.type === 'tutorial' && event.key === 'Escape'){
