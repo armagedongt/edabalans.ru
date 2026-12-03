@@ -826,6 +826,23 @@ def verify_result2(settings: Settings, compact_jws: str) -> dict:
     return payload
 
 
+def bind_manual_payment_to_existing_user(db: Session, payment: Payment, checkout: OfferCheckout) -> None:
+    """Associate a confirmed service payment without creating accounts or access."""
+    if (payment.payment_status != "paid" or payment.user_id is not None
+            or checkout.checkout_kind != MANUAL_SERVICE_CHECKOUT_KIND):
+        return
+    email = (payment.email_at_purchase or "").strip().lower()
+    user = db.scalar(
+        select(User).join(UserEmail, UserEmail.user_id == User.id).where(
+            UserEmail.email_normalized == email,
+            User.merged_into_user_id.is_(None),
+        )
+    )
+    if user is not None:
+        payment.user_id = user.id
+        checkout.user_id = user.id
+
+
 def confirm_payment(db: Session, settings: Settings, compact_jws: str) -> str:
     payload = verify_result2(settings, compact_jws)
     data = payload.get("data") or {}
@@ -864,6 +881,8 @@ def confirm_payment(db: Session, settings: Settings, compact_jws: str) -> str:
             select(OfferCheckout).where(OfferCheckout.payment_id == payment.id)
         )
         if payment.payment_status == "paid":
+            if checkout is not None:
+                bind_manual_payment_to_existing_user(db, payment, checkout)
             # A repeated ResultUrl2 is the safe repair path when a prior
             # confirmation did not yet produce its deduplicated tracking event.
             _record_initial_direct_payment(db, payment, checkout, occurred_at)
@@ -913,6 +932,7 @@ def confirm_payment(db: Session, settings: Settings, compact_jws: str) -> str:
         }
         checkout.status = payment.payment_status
         if payment.payment_status == "paid":
+            bind_manual_payment_to_existing_user(db, payment, checkout)
             enqueue_paid_payment_notification(db, payment)
         db.commit()
         return invoice_id

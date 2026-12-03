@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="preload" href="/assets/fonts/manrope-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/manrope-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/site-typography.css?v=20261018-brand-hero">
+  <link rel="stylesheet" href="/assets/payment-page.css?v=20261203">
+  <title>Страница индивидуальной оплаты</title>
+</head>
+<body>
+  <main>
+    <h1>Страница индивидуальной оплаты</h1>
+    <p class="lead">Если я прислал вам эту страницу, значит, я уже согласовал с вами покупку или услугу и её стоимость. Укажите имя и почту для чека. После оплаты я получу уведомление и свяжусь с вами для обсуждения деталей или выдачи доступа.</p>
+    <section class="card payment-card" aria-label="Оплата">
+      <p class="price">{{amount}} ₽</p>
+      <form class="form" id="payment-form" data-payment-page="{{payment_page}}">
+        <label class="field" for="payer-name">Имя<input id="payer-name" name="payer_name" autocomplete="name" maxlength="255" required></label>
+        <label class="field" for="email">Электронная почта<input id="email" name="email" type="email" autocomplete="email" maxlength="320" required placeholder="primer@pochta.ru"></label>
+        <label class="field" for="comment">Комментарий — необязательно<textarea id="comment" name="comment" maxlength="1000" placeholder="За что вы платите"></textarea></label>
+        <label class="legal"><input name="accept_offer" type="checkbox" required><span>Принимаю <a href="/legal/offer" target="_blank" rel="noopener">оферту</a> и согласованные условия оплаты.</span></label>
+        <label class="legal"><input name="data_consent" type="checkbox" required><span>Даю <a href="/legal/consent" target="_blank" rel="noopener">согласие на обработку данных</a>. <a href="/legal/privacy" target="_blank" rel="noopener">Политика конфиденциальности</a>.</span></label>
+        <p class="error" id="payment-error" role="alert" hidden></p>
+        <button type="submit">Перейти к оплате</button>
+      </form>
+    </section>
+  </main>
+  <div data-edabalans-site-footer></div>
+  <script src="/site-footer.js" defer></script>
+  <script src="/assets/payment-page.js?v=20261203" defer></script>
+</body>
+</html>

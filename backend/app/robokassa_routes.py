@@ -5,7 +5,7 @@ from decimal import Decimal
 from html import escape
 import json
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 import uuid
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -66,6 +66,8 @@ GO_PAYMENT_HOSTS = {
 }
 GO_TEST_PRICE_CODE = "site.masterclass.basic"
 MANUAL_PAYMENT_PAGE = Path(__file__).with_name("static") / "manual-payment.html"
+FIXED_PAYMENT_PAGE = Path(__file__).with_name("static") / "fixed-payment.html"
+FIXED_PAYMENT_AMOUNTS = {"payment_5900": 5900, "payment_7900": 7900, "payment_9800": 9800}
 SUBSCRIPTION_PAGE = Path(__file__).with_name("static") / "coaching-subscription.html"
 
 SUCCESS_CONTENT = {
@@ -171,6 +173,13 @@ class ManualPaymentCheckoutIn(ExternalLegalIn):
     comment: str = Field(default="", max_length=1000)
 
 
+class FixedPaymentCheckoutIn(ExternalLegalIn):
+    payment_page: Literal["payment_5900", "payment_7900", "payment_9800"]
+    payer_name: str = Field(min_length=1, max_length=255)
+    email: str = Field(min_length=3, max_length=320)
+    comment: str = Field(default="", max_length=1000)
+
+
 class SubscriptionCheckoutIn(ExternalLegalIn):
     email: str = Field(min_length=3, max_length=320)
     accept_terms: bool
@@ -210,15 +219,25 @@ def _go_live_probe_settings(request: Request, settings: Settings) -> Settings:
 
 
 @router.get("/payment", include_in_schema=False)
-@router.get("/payment_5900", include_in_schema=False)
-@router.get("/payment_7900", include_in_schema=False)
-@router.get("/payment_9800", include_in_schema=False)
 @router.get("/payment_all", include_in_schema=False)
 @router.get("/pay", include_in_schema=False)
 def manual_payment_page() -> FileResponse:
     return FileResponse(
         MANUAL_PAYMENT_PAGE,
         media_type="text/html; charset=utf-8",
+        headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-cache"},
+    )
+
+
+@router.get("/payment_5900", include_in_schema=False)
+@router.get("/payment_7900", include_in_schema=False)
+@router.get("/payment_9800", include_in_schema=False)
+def fixed_payment_page(request: Request) -> HTMLResponse:
+    page = request.url.path.lstrip("/")
+    amount = FIXED_PAYMENT_AMOUNTS[page]
+    html = FIXED_PAYMENT_PAGE.read_text(encoding="utf-8")
+    return HTMLResponse(
+        html.replace("{{payment_page}}", page).replace("{{amount}}", f"{amount:,}".replace(",", " ")),
         headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-cache"},
     )
 
@@ -671,6 +690,27 @@ def robokassa_manual_checkout(
         return create_manual_service_payment(
             db, settings, body.amount, body.payer_name, body.email, body.comment,
             legal_acceptance=checkout_legal_snapshot("manual_payment")
+        )
+    except RobokassaError as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/api/payments/robokassa/fixed-checkout")
+def robokassa_fixed_checkout(
+    body: FixedPaymentCheckoutIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    _enforce_checkout_origin(request, settings)
+    enforce_preview_checkout_rate_limit(request)
+    require_external_consent(body)
+    try:
+        return create_manual_service_payment(
+            db, settings, Decimal(FIXED_PAYMENT_AMOUNTS[body.payment_page]),
+            body.payer_name, body.email, body.comment,
+            legal_acceptance=checkout_legal_snapshot("manual_payment"),
         )
     except RobokassaError as exc:
         db.rollback()

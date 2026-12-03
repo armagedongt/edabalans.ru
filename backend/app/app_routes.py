@@ -924,6 +924,7 @@ def app_asset(asset_name: str) -> FileResponse:
         "account-pwa-512.png",
         "masterclass.js", "masterclass.css", "app-shell.css", "max-logo.png", "site-typography.css",
         "content-gallery.js", "public-program-card.css", "public-program-card.js",
+        "payment-page.css", "payment-page.js",
         "account-visual.css", "account-legacy-offer.js", "course-visual.css", "calories-course.css",
         "course-product-popup.js", "course-product-popup.css", "reading-position.js", "reading-position.css",
         "account-theme.css", "account-theme.js",

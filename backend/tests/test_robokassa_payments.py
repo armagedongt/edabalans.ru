@@ -1989,7 +1989,8 @@ def test_manual_payment_keeps_comment_without_creating_access_or_account() -> No
     assert "Укажите сумму в рублях" in page.text
     assert 'value="9 900"' not in page.text
     assert 'id="details-modal"' not in page.text
-    assert "history.pushState" in page.text
+    assert 'id="payment-form"' in page.text
+    assert 'id="details-step"' not in page.text
     assert 'class="legal"><input' in page.text
     assert checkout.status_code == 200
     assert checkout.json()["amount"] == 3500.5
@@ -2585,10 +2586,10 @@ def test_payment_pages_use_the_shared_public_footer(route: str) -> None:
     assert '<footer class="footer">' not in response.text
 
 
-def test_manual_payment_footer_follows_both_checkout_steps() -> None:
+def test_manual_payment_footer_follows_the_inline_form() -> None:
     client = TestClient(app, base_url='https://app.edabalans.ru')
     page = client.get('/pay').text
-    assert page.index('id="details-step"') < page.index('<div data-edabalans-site-footer>')
+    assert page.index('</form>') < page.index('<div data-edabalans-site-footer>')
 
 
 @pytest.mark.parametrize("support_choice, expected_amount", [("false", "16800.00"), ("true", "19800.00"), (None, None), ("3000", None)])
