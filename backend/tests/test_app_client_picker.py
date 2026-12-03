@@ -250,6 +250,59 @@ def test_owner_changes_only_selected_runtime_and_writes_audit(setup):
         assert all(edit.admin_username == f'account:{ids[0]}' for edit in edits)
 
 
+@pytest.mark.parametrize('manager', ['owner', 'admin'])
+def test_manager_prepares_strength_before_client_access_without_granting_it(setup, manager):
+    client, factory, ids, sign_in = setup
+    target = ids[1]
+    base = f'/admin/api/apps/strength/users/{target}'
+    with factory() as db:
+        db.delete(db.scalar(select(StrengthState).where(StrengthState.user_id == target)))
+        db.commit()
+    assert client.post(base + '/open').status_code == 401
+    sign_in(2)
+    assert client.post(base + '/open').status_code == 401
+    if manager == 'owner':
+        sign_in(0)
+        actor = f'account:{ids[0]}'
+    else:
+        client.cookies.clear()
+        assert client.post('/admin/api/login', json={'username': 'admin', 'password': 'admin-test'}).status_code == 200
+        actor = 'admin'
+    detail = client.get(base).json()
+    assert detail['has_access'] is False and detail['has_state'] is False
+    opened = client.post(base + '/open')
+    assert opened.status_code == 200, opened.text
+    assert opened.json()['created'] is True
+    version = opened.json()['version']
+    assert client.post(base + '/open').json()['created'] is False
+    saved = client.post('/api/apps/strength', json={
+        'action': 'saveSession', 'target_user_id': str(target), 'workout_type': 1, 'version': version,
+        'session': {'date': '', 'exercises': [{'exercise_id': 'bench-press', 'sets': [
+            {'set_number': 1, 'plan_weight': 20, 'plan_reps': 12},
+        ]}]},
+    })
+    assert saved.status_code == 200 and saved.json()['ok'], saved.text
+    loaded = client.get('/api/apps/strength', params={'action': 'getWorkout', 'target_user_id': str(target), 'type': 1})
+    assert loaded.json()['ok'] and loaded.json()['user']['user_id'] == str(target)
+    assert client.get(base).json()['has_access'] is False
+    with factory() as db:
+        state = db.scalar(select(StrengthState).where(StrengthState.user_id == target))
+        assert state.source == 'admin_open'
+        assert state.workouts[0]['exercises'][0]['sets'][0]['plan_reps'] == 12
+        assert db.scalar(select(StrengthState).where(StrengthState.user_id == ids[2])).workouts == []
+        assert db.scalar(select(UserAccess.id).where(UserAccess.user_id == target)) is None
+        assert db.scalar(select(TelegramTrackingEvent.id).where(TelegramTrackingEvent.user_id == target)) is None
+        edits = db.scalars(select(AdminAppEdit).where(AdminAppEdit.target_user_id == target)).all()
+        assert sorted(edit.action for edit in edits) == ['open_empty_state', 'saveSession']
+        assert all(edit.admin_username == actor for edit in edits)
+    client.cookies.clear()
+    sign_in(1)
+    assert client.post(base + '/open').status_code == 401
+    assert client.get('/api/apps/strength', params={'action': 'getWorkout', 'type': 1}).json()['ok'] is False
+    assert client.post('/api/apps/strength', json={'action': 'saveSession', 'workout_type': 1,
+        'version': saved.json()['version'], 'session': saved.json()['session']}).json()['ok'] is False
+
+
 def test_recipes_keep_selected_client_products_private_and_audited(setup):
     client, factory, ids, sign_in = setup; sign_in(0)
     path = f'/api/apps/recipes/products?target_user_id={ids[1]}'

@@ -2577,7 +2577,8 @@ def admin_open_app_user(
     user = db.get(User, user_id)
     if user is None or user.merged_into_user_id is not None:
         raise HTTPException(status_code=404, detail="user not found")
-    if not active_resource_codes(db, user_id).intersection(app_resource_codes(app_code)):
+    # A coach can prepare strength plans before granting the client access.
+    if app_code != "strength" and not active_resource_codes(db, user_id).intersection(app_resource_codes(app_code)):
         raise HTTPException(status_code=403, detail="user has no active access")
     state = db.scalar(select(model).where(model.user_id == user_id))
     created = state is None
