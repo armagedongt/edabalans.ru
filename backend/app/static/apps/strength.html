@@ -1575,7 +1575,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261203-date-controls">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261203-journal-actions">
 <script src="/assets/strength-journal-model.js?v=20261203-template-filter"></script>
 <script src="/assets/strength-template-board.js?v=20261126-page3"></script>
 <script>
@@ -3818,7 +3818,7 @@ function renderJournal(){
     html+='</div>';
   });
   var footer=layout.aligned?layout.indices:(sessions[app.selectedIndex]?[app.selectedIndex]:[]);
-  if(footer.length)html+='<div class="st-history-row">'+footer.map(function(index){return '<div class="st-history-column"><button class="st-inline-add-exercise" onclick="ST.openSessionExercise('+index+')">＋ Добавить упражнение · №'+esc(sessions[index].number)+'</button></div>';}).join('')+'</div>';
+  if(footer.length)html+='<div class="st-history-actions">'+footer.map(function(index){return '<div class="st-history-column"><button class="st-inline-add-exercise" onclick="ST.openSessionExercise('+index+')">＋ Добавить упражнение · №'+esc(sessions[index].number)+'</button></div>';}).join('')+'</div>';
   return html+'</div></div>';
 }
 
