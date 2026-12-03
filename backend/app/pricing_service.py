@@ -37,7 +37,8 @@ def masterclass_upgrade_amounts(entries: dict[str, PriceEntry], *, paid_basic: i
     if not basic < middle < top or not discussion > 0 or not calories > 0 or middle - basic < 2:
         return {}
     # Split the middle-tier difference so an owned product is credited on upgrade.
-    discussion = min(discussion, middle - basic - 1)
+    if discussion >= middle - basic:
+        discussion = (middle - basic) // 2
     return {
         "recipes": middle - basic - discussion,
         "discussion": discussion,
