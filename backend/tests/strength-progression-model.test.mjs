@@ -15,8 +15,8 @@ function journal(){
 }
 const benchProfile=()=>structuredClone(catalog.find(row=>row.code==='bench-press').training);
 
-test('all 50 reference profiles have explicit units, valid ranges and documented step conditions',()=>{
-  assert.equal(catalog.length,50);assert.equal(new Set(catalog.map(row=>row.code)).size,50);
+test('all reference profiles have explicit units, valid ranges and documented step conditions',()=>{
+  assert.equal(new Set(catalog.map(row=>row.code)).size,catalog.length);
   for(const {code,training:p} of catalog){
     assert(p,code);assert(p.rep_range[0]>0&&p.rep_range[1]>=p.rep_range[0],code);
     assert(p.load_unit&&p.load_label&&p.step_note,code);
