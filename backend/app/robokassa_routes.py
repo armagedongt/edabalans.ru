@@ -159,6 +159,7 @@ class NativeCourseOfferCheckoutIn(ExternalLegalIn):
     offer_code: str = Field(min_length=3, max_length=120)
     placement: str = Field(min_length=1, max_length=80)
     placement_token: str = Field(min_length=20, max_length=4096)
+    expected_price: int | None = Field(default=None, ge=0)
 
 
 class NativeTariffCheckoutIn(ExternalLegalIn):
@@ -776,7 +777,7 @@ def robokassa_account_offer_checkout(
     if card is None:
         raise HTTPException(409, "Предложение больше не доступно")
     upgrade = payload.get("upgrade_ladder") and card["code"].startswith("upgrade:")
-    if (personal or card["code"] == OFFER_CODE or upgrade) and body.expected_price != card["price"]:
+    if (personal or card["code"] == OFFER_CODE or upgrade or payload.get("staged_upsells")) and body.expected_price != card["price"]:
         raise HTTPException(409, "Цена изменилась. Обновите предложение.")
     try:
         checkout = create_offer_checkout_record(db, user, payload, card)
@@ -808,6 +809,8 @@ def robokassa_course_offer_checkout(
     card = next((item for item in payload["offers"] if item["code"] == body.offer_code), None)
     if card is None:
         raise HTTPException(409, "Предложение больше не доступно")
+    if payload.get("staged_upsells") and body.expected_price != card["price"]:
+        raise HTTPException(409, "Цена изменилась. Обновите предложение.")
     try:
         checkout = create_offer_checkout_record(db, user, payload, card)
         return create_member_offer_payment(

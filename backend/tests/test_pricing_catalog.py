@@ -850,3 +850,86 @@ def test_discussion_release_registers_product_without_rewriting_published_prices
             assert account_payload("basic@example.test", db)["masterclass_upgrade_available"]
     finally:
         app.dependency_overrides.clear()
+
+
+def test_staged_catalog_uses_one_grid_and_credits_settled_products():
+    from app.access_service import DISCUSSION_ACCESS
+    from app.course_structure_service import course_context
+    from app.masterclass_routes import build_offers, offer_stage, open_course_day
+    from app.models import OfferStage, UserOffer
+    from scripts.publish_staged_masterclass_prices import publish
+
+    client, factory = make_client(enabled=True)
+    try:
+        with factory() as db:
+            version = PricingVersion(version_number=1, name="Existing catalog", status="active", created_by="test")
+            db.add(version)
+            db.flush()
+            rows = {
+                "site.masterclass.basic": 7800, "site.masterclass.recipes": 11800,
+                "site.masterclass.consult": 16800, "product.recipes": 3900,
+                "product.calories": 3900, "product.discussion": 2900, "product.consultation": 8900,
+            }
+            for stage, single in zip(("early", "second", "review", "last_week", "standard"),
+                                     (2900, 3300, 3500, 3800, 3900), strict=True):
+                db.add(OfferStage(code=stage, name=stage, status="active", duration_hours=72,
+                                  pricing={"site_short": {"consultation_addon": 7000}}))
+                rows[f"upsell.{stage}.single"] = single
+                rows.update({f"upsell.{stage}.bundle.{n}": single * n for n in range(1, 5)})
+            rows.update({"upsell.review.consultation": 7500,
+                         "upsell.last_week.consultation": 8400, "upsell.standard.consultation": 8900})
+            for code, amount in rows.items():
+                db.add(PriceEntry(version_id=version.id, code=code, section="offer_stages", name=code,
+                                  sale_amount=amount, enabled=True))
+            db.commit()
+            assert publish(db)["status"] == "published"
+            assert publish(db)["status"] == "already_published"
+
+            def prices(place, stage, owned, focus=None, user=None):
+                result = build_offers(db, user, place, use_pricing_catalog=True, stage_override=stage,
+                                      owned_resources_override={"ACCESS_MASTERCLASS", *owned}, focus_product_code=focus)
+                return {tuple(card["items"]): card["price"] for card in result["offers"]}
+
+            assert prices("day-1-offer", "early", set()) == {
+                ("recipes",): 2900, ("discussion",): 2900,
+                ("recipes", "discussion"): 3500, ("recipes", "discussion", "calories"): 5900,
+            }
+            assert prices("offers-hub", "review", set(), "consultation") == {("consultation",): 8900}
+            after_consult = prices("closing-review", "review", {"ACCESS_CONSULTATION"})
+            assert after_consult == {("recipes", "discussion", "calories"): 6900}
+            assert prices("day-1-offer", "early", {"ACCESS_RECIPES", DISCUSSION_ACCESS}) == {("calories",): 2400}
+
+            user = User(display_name="Participant")
+            db.add(user)
+            db.flush()
+            now = datetime.now(timezone.utc)
+            lesson = open_course_day(db, user, course_context(db), 1, now)
+            window_row = db.scalar(select(UserOffer).where(UserOffer.user_id == user.id))
+            assert window_row is not None
+            stage, window = offer_stage(db, user, "day-1-offer", readonly=True, staged=True)
+            assert stage.code == "early"
+            assert window.expires_at - window.started_at == timedelta(hours=72)
+            lesson.first_opened_at = now - timedelta(hours=73)
+            window_row.started_at = lesson.first_opened_at
+            window_row.expires_at = now - timedelta(hours=1)
+            db.flush()
+            assert offer_stage(db, user, "recipes-part-1-gate", readonly=True, staged=True)[0].code == "second"
+
+            payment = Payment(user_id=user.id, source="robokassa", product_name_raw="Все дополнения",
+                              payment_status="paid", amount=5900, currency="RUB")
+            db.add(payment)
+            db.flush()
+            for code in ("ACCESS_RECIPES", "ACCESS_CALORIES", DISCUSSION_ACCESS):
+                resource = Resource(code=code, name=code, status="active")
+                db.add(resource)
+                db.flush()
+                db.add(UserAccess(user_id=user.id, resource_id=resource.id, source="test",
+                                  source_payment_id=payment.id, granted_at=now))
+            db.flush()
+            owned = {"ACCESS_RECIPES", "ACCESS_CALORIES", DISCUSSION_ACCESS}
+            assert prices("closing-review", "review", owned, user=user) == {("consultation",): 7000}
+            payment.amount = 7800
+            db.flush()
+            assert prices("offers-hub", "standard", owned, user=user) == {("consultation",): 7000}
+    finally:
+        app.dependency_overrides.clear()

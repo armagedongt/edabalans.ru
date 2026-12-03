@@ -1649,7 +1649,7 @@ def test_course_offer_opens_native_payment_and_rechecks_placement(monkeypatch) -
 
     def current_offer(db, user, placement, **kwargs):
         calls.append((user.id, placement))
-        return {"expires_at": None, "pricing_version_id": None, "offers": [{
+        return {"staged_upsells": True, "expires_at": None, "pricing_version_id": None, "offers": [{
             "code": "single:recipes", "title": "Система рецептов", "items": ["recipes"], "price": 1900,
         }]}
 
@@ -1662,10 +1662,24 @@ def test_course_offer_opens_native_payment_and_rechecks_placement(monkeypatch) -
     assert rejected.status_code == 403
     unavailable = client.post(url, json={**body, "offer_code": "single:calories"}, headers=headers)
     assert unavailable.status_code == 409, unavailable.text
+    assert client.post(url, json=body, headers=headers).status_code == 409
+    assert client.post(url, json={**body, "expected_price": 1800}, headers=headers).status_code == 409
+    body["expected_price"] = 1900
     checkout = client.post(url, json=body, headers=headers)
     assert checkout.status_code == 200, checkout.text
     assert checkout.json()["payment_form"]["method"] == "POST"
     assert calls[-1][1] == "day-1-offer"
+    def newer_account_offer(db, user, placement, **kwargs):
+        payload = current_offer(db, user, placement, **kwargs)
+        payload["offers"][0]["price"] = 2900
+        return payload
+
+    monkeypatch.setattr("app.robokassa_routes.build_offers", newer_account_offer)
+    account = client.post("/api/payments/robokassa/account-offers/checkout", headers=headers, json={
+        "offer_code": "single:recipes", "expected_price": 2900, "accept_offer": True, "data_consent": True,
+    })
+    assert account.status_code == 409 and "уже выставлен счёт" in account.text
+    monkeypatch.setattr("app.robokassa_routes.build_offers", current_offer)
     with factory() as db:
         payment = db.scalar(select(Payment))
         assert payment.raw_payload["legal_acceptance"]["offer"]

@@ -46,6 +46,7 @@ from app.masterclass_offer_catalog import (
     bundle_detail,
     offer_products,
     partial_bundle_copy,
+    staged_masterclass_cards,
 )
 from app.masterclass_offer_rules import (
     EMBED_PLACEMENTS,
@@ -59,6 +60,7 @@ from app.masterclass_offer_rules import (
 from app.pricing_service import (
     MASTERCLASS_UPGRADE_TIERS, active_pricing_version, has_minimal_masterclass_purchase,
     masterclass_upgrade_amounts, paid_minimal_masterclass_amount, pricing_entry_map,
+    staged_upsell_enabled,
 )
 from app.product_identity import purchased_products
 from app.product_catalog_service import product_public, tariff_public
@@ -667,6 +669,10 @@ def open_course_day(
         "masterclass_day_opened",
         details={"day": day},
     )
+    if day == 1:
+        version = active_pricing_version(db)
+        if version and staged_upsell_enabled(pricing_entry_map(db, version)):
+            offer_stage(db, user, "day-1-offer", staged=True)
     return progress
 
 
@@ -2120,12 +2126,13 @@ def timeline_stage(
     return order[min(order.index(highest.stage_code) + 1, len(order) - 1)], None
 
 
-def offer_stage(db: Session, user: User, placement: str, *, readonly: bool = False) -> tuple[OfferStage, UserOffer | None]:
+def offer_stage(db: Session, user: User, placement: str, *, readonly: bool = False,
+                staged: bool = False) -> tuple[OfferStage, UserOffer | None]:
     now = datetime.now(timezone.utc)
     if placement == "offers-hub":
         starts = purchased_group_start(db, user.id, now)
         if starts is not None and now < starts:
-            return configured_offer_stage(db, "early"), None
+            return configured_offer_stage(db, "standard" if staged else "early"), None
     order = ["early", "second", "review", "last_week", "standard"]
     # Serialize the first opening of a checkpoint. UserOffer has an additional
     # unique constraint, but the user row lock keeps concurrent requests from
@@ -2140,6 +2147,18 @@ def offer_stage(db: Session, user: User, placement: str, *, readonly: bool = Fal
             )
         )
     )
+    if staged and not any(item.stage_code == "early" for item in history):
+        lesson = day_progress(db, user.id, 1)
+        if lesson:
+            started_at = aware_utc(lesson.first_opened_at)
+            expires_at = started_at + timedelta(hours=OFFER_STAGE_DURATIONS["early"])
+            if readonly or expires_at <= now:
+                history.append(UserOffer(user_id=user.id, stage_code="early",
+                                         started_at=started_at, expires_at=expires_at))
+            else:
+                history.append(create_offer_window(
+                    db, user, configured_offer_stage(db, "early"), "day-1-offer", started_at,
+                ))
     review = next((item for item in history if item.stage_code == "review"), None)
     if review and not any(item.stage_code == "last_week" for item in history):
         if readonly:
@@ -2154,6 +2173,8 @@ def offer_stage(db: Session, user: User, placement: str, *, readonly: bool = Fal
     current_code, current_offer = timeline_stage(history, now)
     requested_code = STAGE_BY_PLACEMENT.get(placement)
     if placement in PASSIVE_OFFER_PLACEMENTS:
+        requested_code = None
+    if staged and requested_code in {"early", "second"}:
         requested_code = None
 
     # An expired second window does not itself create the review window. Until
@@ -2194,10 +2215,10 @@ def offer_stage(db: Session, user: User, placement: str, *, readonly: bool = Fal
         requested_code == "review"
         and placement in WINDOW_START_PLACEMENTS.get("review", set())
     ):
-        current_code, current_offer = "standard", None
+        current_code, current_offer = ("second" if staged else "standard"), None
 
     code = current_code or (
-        "early" if placement in {"day-1-offer", "day-2-offer"} else "standard"
+        "early" if not staged and placement in {"day-1-offer", "day-2-offer"} else "standard"
     )
     return configured_offer_stage(db, code), current_offer
 
@@ -2223,10 +2244,15 @@ def build_offers(
         if eligible(db, user):
             return offer_payload(db, user, start=False)
     products = offer_products(db)
+    pricing_version = active_pricing_version(db) if use_pricing_catalog else None
+    if use_pricing_catalog and pricing_version is None:
+        raise HTTPException(503, "active pricing version is not configured")
+    catalog = pricing_entry_map(db, pricing_version) if pricing_version else {}
+    staged = staged_upsell_enabled(catalog)
     if stage_override is None:
         if user is None:
             raise ValueError("user is required without a preview stage")
-        stage, own = offer_stage(db, user, placement, readonly=readonly)
+        stage, own = offer_stage(db, user, placement, readonly=readonly, staged=staged)
     else:
         stage, own = configured_offer_stage(db, stage_override), None
     owned = (
@@ -2251,13 +2277,6 @@ def build_offers(
     if "ACCESS_CONSULTATION" in owned:
         missing = [(code,p) for code,p in missing if code != "recordings"]
     pricing = stage.pricing or {}
-    catalog = {}
-    pricing_version = None
-    if use_pricing_catalog:
-        pricing_version = active_pricing_version(db)
-        if pricing_version is None:
-            raise HTTPException(503, "active pricing version is not configured")
-        catalog = pricing_entry_map(db, pricing_version)
 
     def catalog_amount(code: str, fallback: int) -> int:
         if not use_pricing_catalog:
@@ -2603,7 +2622,22 @@ def build_offers(
         focusable_product_codes.append("discussion")
     if consultation_missing:
         focusable_product_codes.append("consultation")
-    if focus_product_code == "discussion" and discussion_cards:
+    if staged:
+        if "ACCESS_MASTERCLASS" not in owned:
+            raise HTTPException(403, "Дополнения доступны после покупки Мастер-класса")
+        paid_basic = paid_minimal_masterclass_amount(db, user.id) if user is not None else None
+        top = sum(masterclass_upgrade_amounts(catalog, paid_basic=paid_basic).values())
+        owned_addons = {code for code, product in products.items() if product["resource"] in owned}
+        if user is not None and discussion_access_window(db, user.id) is not None:
+            owned_addons.add("discussion")
+        cards, focusable_product_codes = staged_masterclass_cards(
+            db, user, stage.code, placement, focus_product_code, owned_addons, products, catalog, top,
+        )
+        if focus_product_code and focus_product_code not in focusable_product_codes:
+            raise HTTPException(409, "Этот продукт сейчас недоступен для покупки")
+        visible_expiry = (aware_utc(own.expires_at).isoformat()
+                          if own and own.expires_at and focus_product_code != "consultation" else None)
+    elif focus_product_code == "discussion" and discussion_cards:
         cards = [*discussion_cards, *[card for card in upgrade_cards if "discussion" in card["items"]]]
     elif focus_product_code is not None:
         if focus_product_code not in focusable_product_codes:
@@ -2631,7 +2665,7 @@ def build_offers(
             existing_bundles = [card for card in focused_bundles if "discussion" not in card["items"]]
             discussion_bundles = [card for card in focused_bundles if "discussion" in card["items"]]
             cards = [focused_single, *existing_bundles[:2], *discussion_bundles]
-    if focus_product_code is None:
+    if focus_product_code is None and not staged:
         cards = upgrade_cards if upgrade_costs else [*cards[:3], *discussion_cards]
     for card in cards:
         card["saving"] = card["standard_price"] - card["price"]
@@ -2674,7 +2708,7 @@ def build_offers(
                 "saving_percent": card["saving_percent"],
                 "items": card["items"],
             })
-    return {"ok": True, "stage": stage.code, "stage_name": stage.name, "presentation": presentation["code"] if presentation else "canonical", "presentation_name": presentation["name"] if presentation else "Полный канонический каталог", "expires_at": visible_expiry, "owned_resources": sorted(owned), "owned_products": owned_products, "pricing_version_id": str(pricing_version.id) if pricing_version else None, "offers": visible_cards, "focus_product_code": focus_product_code, "focusable_product_codes": focusable_product_codes, "product_presentations": product_presentations, "product_offer_actions": product_offer_actions, "upgrade_ladder": bool(upgrade_costs)}
+    return {"ok": True, "stage": stage.code, "stage_name": stage.name, "presentation": presentation["code"] if presentation else "canonical", "presentation_name": presentation["name"] if presentation else "Полный канонический каталог", "expires_at": visible_expiry, "owned_resources": sorted(owned), "owned_products": owned_products, "pricing_version_id": str(pricing_version.id) if pricing_version else None, "offers": visible_cards, "focus_product_code": focus_product_code, "focusable_product_codes": focusable_product_codes, "product_presentations": product_presentations, "product_offer_actions": product_offer_actions, "upgrade_ladder": bool(upgrade_costs), "staged_upsells": staged}
 
 
 @router.get("/offers")
@@ -2792,7 +2826,7 @@ def create_offer_checkout_record(
         OfferCheckout.expires_at > now,
     ))
     for invoice in pending:
-        if not (is_upgrade(card["code"]) or is_upgrade(invoice.offer_code)):
+        if not (payload.get("staged_upsells") or is_upgrade(card["code"]) or is_upgrade(invoice.offer_code)):
             continue
         if not rights.intersection(OFFER_RESOURCES.get(item, item) for item in invoice.items):
             continue
@@ -2906,9 +2940,17 @@ def recipe_gate(
 
 
 @router.get("/admin/offer-stages")
-def admin_offer_stages(_: str = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
+def admin_offer_stages(
+    _: str = Depends(require_admin), db: Session = Depends(get_db), settings: Settings = Depends(get_settings),
+) -> dict:
+    version = active_pricing_version(db) if settings.pricing_catalog_enabled else None
+    rules = OFFER_STAGE_ADMIN_RULES
+    if version and staged_upsell_enabled(pricing_entry_map(db, version)):
+        rules = {**rules,
+                 "early": "Первые 72 часа с первого открытия дня 1.",
+                 "second": "После первых 72 часов до открытия предложения на дне 19."}
     rows = list(db.scalars(select(OfferStage).order_by(OfferStage.created_at)))
-    return {"ok": True, "presentation": ACTIVE_OFFER_PRESENTATION, "stages": [{"code": row.code, "name": row.name, "duration_hours": row.duration_hours, "pricing": row.pricing, "status": row.status, "runtime_rule": OFFER_STAGE_ADMIN_RULES.get(row.code, "")} for row in rows]}
+    return {"ok": True, "presentation": ACTIVE_OFFER_PRESENTATION, "stages": [{"code": row.code, "name": row.name, "duration_hours": row.duration_hours, "pricing": row.pricing, "status": row.status, "runtime_rule": rules.get(row.code, "")} for row in rows]}
 
 
 @router.post("/admin/offer-preview")
@@ -2925,7 +2967,8 @@ def admin_offer_preview(
     if unknown:
         raise HTTPException(422, "unknown preview product")
     owned_resources = {
-        products[code]["resource"] for code in body.owned_product_codes
+        "ACCESS_MASTERCLASS",
+        *(products[code]["resource"] for code in body.owned_product_codes),
     }
     payload = build_offers(
         db,

@@ -20,6 +20,24 @@ CONSULT_TARIFF_CODE = "site.masterclass.consult"
 COURSE_SUPPORT_AMOUNT_KEY = "course_support_amount"
 STANDARD_TARIFF_CODE = "site.masterclass.recipes"
 GROUP_START_KEY = "group_start_date"
+STAGED_UPSELL_BUNDLES = {
+    "recipes_discussion": ("recipes", "discussion"),
+    "recipes_calories": ("recipes", "calories"),
+    "self": ("recipes", "discussion", "calories"),
+}
+STAGED_UPSELL_STAGES = ("early", "second", "review", "last_week", "standard")
+
+
+def staged_upsell_code(stage: str, bundle: str) -> str:
+    return f"upsell.{stage}.staged.{bundle}"
+
+
+def staged_upsell_enabled(entries: dict[str, PriceEntry]) -> bool:
+    return all(
+        (row := entries.get(staged_upsell_code(stage, bundle))) is not None
+        and row.enabled and row.sale_amount > 0
+        for stage in STAGED_UPSELL_STAGES for bundle in STAGED_UPSELL_BUNDLES
+    )
 MASTERCLASS_UPGRADE_TIERS = (
     ("discussion", "MASTERCLASS_RECIPES", ("recipes", "discussion")),
     ("consultation", "MASTERCLASS_CONSULT", ("recipes", "discussion", "calories", "consultation")),

@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from typing import TypedDict
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.access_service import DISCUSSION_ACCESS
-from app.product_catalog_service import product_public
+from app.models import OfferCheckout, Payment, Resource, UserAccess
+from app.pricing_service import STAGED_UPSELL_BUNDLES, staged_upsell_code
+from app.product_catalog_service import product_public, tariff_public
 
 
 class ProductFeature(TypedDict):
@@ -227,3 +230,105 @@ def partial_bundle_copy(
         ]["title"],
         "description": "",
     }
+
+
+def paid_credit(db, user, products, owned, weights, maximum):
+    if not owned or user is None:
+        return maximum
+    names = {product["resource"]: code for code, product in products.items()}
+    rows = db.execute(select(Resource.code, Payment.id, Payment.amount, OfferCheckout.items)
+        .join(UserAccess, Resource.id == UserAccess.resource_id)
+        .join(Payment, Payment.id == UserAccess.source_payment_id)
+        .outerjoin(OfferCheckout, OfferCheckout.payment_id == Payment.id)
+        .where(
+            UserAccess.user_id == user.id, UserAccess.revoked_at.is_(None), UserAccess.paused_at.is_(None),
+            Resource.code.in_([products[code]["resource"] for code in owned]),
+            Payment.user_id == user.id, Payment.payment_status.in_(("paid", "confirmed")),
+            Payment.amount_is_estimated.is_(False), Payment.currency == "RUB", Payment.amount.is_not(None),
+        )).all()
+    if {names[right] for right, *_ in rows} != owned:
+        return maximum
+    groups = {}
+    for right, invoice, amount, items in rows:
+        group = groups.setdefault(invoice, (amount, items or [], set()))
+        group[2].add(names[right])
+    total = 0
+    for amount, items, included in groups.values():
+        items = {names.get(item, item) for item in items} & weights.keys()
+        weight = sum(weights[code] for code in items | included)
+        total += int(amount * sum(weights[code] for code in included) / weight)
+    return min(maximum, total)
+
+
+def staged_masterclass_cards(db, user, stage, placement, focus, owned, products, catalog, top):
+    """Build the same published ladder for the course and the account."""
+    bundle_prices = {
+        key: int(catalog[staged_upsell_code(stage, key)].sale_amount) for key in STAGED_UPSELL_BUNDLES
+    }
+    weights = {code: int(catalog[f"product.{code}"].sale_amount)
+               for code in ("recipes", "discussion", "calories", "consultation")}
+    price = int(catalog[f"upsell.{stage}.single"].sale_amount)
+    single_prices = {"recipes": price, "calories": price, "discussion": weights["discussion"],
+                     "consultation": weights["consultation"]}
+    if focus != "consultation" and stage in {"review", "last_week"}:
+        single_prices["consultation"] = int(catalog[f"upsell.{stage}.consultation"].sale_amount)
+
+    def card(code, title, components, amount):
+        missing = [item for item in components if item not in owned and products[item]["status"] == "active"]
+        if not missing or any(item not in owned and item not in missing for item in components):
+            return None
+        already = set(components) - set(missing)
+        if len(components) == 2:
+            cap = amount // 2
+        else:
+            rd, rc, total = (bundle_prices[key] for key in STAGED_UPSELL_BUNDLES)
+            shares = {"recipes": rd // 2, "discussion": rd - rd // 2, "calories": total - rd}
+            pair_caps = {frozenset(("recipes", "discussion")): rd, frozenset(("recipes", "calories")): rc}
+            cap = (
+                total if already == set(shares) else
+                pair_caps.get(frozenset(already), sum(shares.get(item, 0) for item in already))
+            )
+        payable = amount - paid_credit(db, user, products, already, weights, cap) if already else amount
+        if "consultation" in missing:
+            payable = max(MIN_CONSULTATION_PRICE, payable)
+        return {
+            "code": code, "title": products[missing[0]]["name"] if len(missing) == 1 else title,
+            "composition": "bundle" if len(missing) > 1 else "single",
+            "description": products[missing[0]]["description"] if len(components) == 1 else "",
+            "details": [bundle_detail(item, products) for item in missing],
+            "items": missing, "price": payable, "standard_price": sum(weights[item] for item in missing),
+            "price_code": code, "price_entry_code": "product.discussion" if missing == ["discussion"] else None,
+        }
+
+    labels = {"recipes_discussion": tariff_public(db, "MASTERCLASS_RECIPES")["name"],
+              "recipes_calories": "Система рецептов и «Калорийный»",
+              "self": "Все самостоятельные дополнения"}
+    singles = {item: card(f"single:{item}", products[item]["name"], (item,), amount)
+               for item, amount in single_prices.items()}
+    bundles = {item: card(f"upgrade:{item}", labels[item], options, bundle_prices[item])
+               for item, options in STAGED_UPSELL_BUNDLES.items()}
+    full = None
+    if top and "consultation" not in owned:
+        full = card("upgrade:consultation", tariff_public(db, "MASTERCLASS_CONSULT")["name"],
+                    (*STAGED_UPSELL_BUNDLES["self"], "consultation"), top)
+    if focus == "consultation":
+        visible = [singles[focus]]
+    elif focus:
+        visible = [singles.get(focus), *bundles.values(), full]
+        visible = [entry for entry in visible if entry and focus in entry["items"]]
+    elif placement == "offers-hub":
+        visible = [bundles["recipes_discussion"], bundles["self"], full]
+    elif stage == "early":
+        visible = [singles["recipes"], singles["discussion"], bundles["recipes_discussion"], bundles["self"]]
+    elif stage == "second":
+        visible = [singles["recipes"], singles["calories"], *bundles.values()]
+    else:
+        visible = [bundles["self"], singles["consultation"], full]
+    deduplicated = {}
+    for entry in visible:
+        if entry is None:
+            continue
+        key = frozenset(entry["items"])
+        if key not in deduplicated or entry["price"] < deduplicated[key]["price"]:
+            deduplicated[key] = entry
+    return list(deduplicated.values()), [item for item, entry in singles.items() if entry]
