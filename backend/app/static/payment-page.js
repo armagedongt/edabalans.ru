@@ -18,7 +18,6 @@
     error.hidden = true;
     if (!form.checkValidity()) { form.reportValidity(); return; }
     const body = {
-      payer_name: form.elements.payer_name.value,
       email: email.value,
       comment: form.elements.comment.value,
       accept_offer: form.elements.accept_offer.checked,

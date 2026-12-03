@@ -672,8 +672,6 @@ def create_manual_service_payment(
     email = normalize_checkout_email(email_original)
     clean_name = " ".join(payer_name.split())
     clean_comment = " ".join(comment.split())
-    if not clean_name:
-        raise RobokassaError("Укажите имя")
     if amount <= 0 or amount > Decimal("10000000"):
         raise RobokassaError("Укажите сумму от 1 до 10 000 000 ₽")
     now = datetime.now(timezone.utc)

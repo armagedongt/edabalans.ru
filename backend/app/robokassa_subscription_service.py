@@ -141,6 +141,7 @@ def create_subscription_payment(
     terms_ip: str | None,
     terms_user_agent: str | None,
     legal_acceptance: dict | None = None,
+    resume_user_id: uuid.UUID | None = None,
 ) -> dict:
     _require_checkout_settings(settings)
     email = normalize_checkout_email(email_original)
@@ -153,6 +154,7 @@ def create_subscription_payment(
             User.status == "active",
             User.merged_into_user_id.is_(None),
         )
+        .with_for_update(of=User)
     )
     if user is None or db.get(AccountCredential, user.id) is None:
         # Do not reveal through a public checkout whether an email is registered
@@ -160,10 +162,29 @@ def create_subscription_payment(
         raise RobokassaError(
             "Не удалось подтвердить готовый аккаунт. Проверьте email или сначала войдите в личный кабинет"
         )
-    if _existing_subscription(db, user, email, now) is not None:
-        raise RobokassaError(
-            "Для этой почты уже есть действующая или ожидающая оплаты подписка"
-        )
+    existing = _existing_subscription(db, user, email, now)
+    if existing is not None:
+        pending = _pending_checkout(db, existing) if existing.status == "pending" else None
+        expires = pending[1].expires_at if pending else None
+        if expires and expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+        if pending and expires and expires > now and resume_user_id == user.id:
+            payment, checkout = pending
+            if bool(payment.raw_payload.get("test_mode")) != settings.robokassa_test_mode:
+                raise RobokassaError("Режим оплаты изменился. Дождитесь окончания срока счёта и создайте новый")
+            fields = _payment_fields(settings, payment, checkout.title, email, expires)
+            fields["Recurring"] = "true"
+            return {
+                "ok": True, "invoice_id": payment.external_order_id,
+                "amount": amount_value(payment.amount), "price_code": payment.price_entry_code,
+                "test_mode": bool(payment.raw_payload.get("test_mode")),
+                "expires_at": expires.isoformat(),
+                "payment_form": {"action": settings.robokassa_payment_url, "method": "POST", "fields": fields},
+            }
+        if existing.status != "pending" or not expires or expires > now:
+            raise RobokassaError(
+                "Для этой почты уже оформлена подписка. Войдите в аккаунт и откройте управление подпиской ниже"
+            )
     entry = subscription_entry(db, version)
     expires_at = now + timedelta(hours=2)
     payment_id = uuid.uuid4()
@@ -306,9 +327,26 @@ def subscription_for_user(db: Session, user: User) -> RecurringSubscription | No
     )
 
 
-def serialize_subscription(row: RecurringSubscription | None) -> dict:
+def _pending_checkout(db: Session, row: RecurringSubscription):
+    return db.execute(
+        select(Payment, OfferCheckout)
+        .join(OfferCheckout, OfferCheckout.payment_id == Payment.id)
+        .where(
+            Payment.external_order_id == row.parent_invoice_id,
+            Payment.user_id == row.user_id,
+            Payment.payment_status == "pending",
+            OfferCheckout.checkout_kind == SUBSCRIPTION_CHECKOUT_KIND,
+        )
+    ).first()
+
+
+def serialize_subscription(row: RecurringSubscription | None, db: Session | None = None) -> dict:
     if row is None:
         return {"exists": False}
+    pending = _pending_checkout(db, row) if db is not None and row.status == "pending" else None
+    expires = pending[1].expires_at if pending else None
+    if expires and expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
     return {
         "exists": True,
         "status": (
@@ -322,6 +360,8 @@ def serialize_subscription(row: RecurringSubscription | None) -> dict:
         "next_charge_at": row.next_charge_at.isoformat() if row.next_charge_at else None,
         "cancelled_at": row.cancelled_at.isoformat() if row.cancelled_at else None,
         "successful_payments": row.successful_payments,
+        "payment_expires_at": expires.isoformat() if expires else None,
+        "payment_expired": bool(expires and expires <= datetime.now(timezone.utc)),
     }
 
 

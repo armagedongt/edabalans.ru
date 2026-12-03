@@ -34,17 +34,16 @@ try {
       assert.ok(style.font.includes('Manrope'));
       assert.equal(style.weight, '800');
       const color = await page.locator('button[type="submit"]').evaluate(node => getComputedStyle(node).backgroundColor);
-      assert.equal(color, 'rgb(39, 175, 245)');
+      assert.equal(color, 'rgb(251, 107, 43)');
       if (evidence) await page.screenshot({ path: join(evidence, `${path.slice(1)}-${width}.png`), fullPage: true });
       report.push({ path, width, style, color, overflow: false });
       if (path === '/subscription') {
         assert.equal(await page.getByText('если списание не пройдёт', { exact: false }).count(), 0);
         continue;
       }
-      assert.equal(await page.locator('#payer-name').isVisible(), true);
+      assert.equal(await page.locator('#payer-name').count(), 0);
       assert.equal(await page.locator('#comment').isVisible(), true);
       if (width !== 430) continue;
-      await page.locator('#payer-name').fill('Тестовый клиент');
       await page.locator('#email').fill('changed@example.test');
       if (path === '/pay') await page.locator('#amount').fill('5 900,50');
       else assert.equal(await page.locator('#amount').count(), 0);
@@ -101,7 +100,6 @@ try {
       return route.fulfill({ contentType: 'text/html', body: '<p>Тестовая платёжная форма</p>' });
     });
     await success.goto(base + path);
-    await success.locator('#payer-name').fill('Клиент');
     await success.locator('#email').fill('buyer@example.test');
     if (path === '/pay') await success.locator('#amount').fill('3500,50');
     await success.locator('[name=accept_offer]').check();
@@ -130,6 +128,13 @@ try {
     await start.waitFor();
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.getByRole('dialog').count(), 0);
+    if (width === 430) {
+      await page.evaluate(() => { window.invalidEvents=0;window.manageSubmits=0;const f=document.getElementById('purchase-form');f.addEventListener('invalid',()=>window.invalidEvents++,true);f.addEventListener('submit',()=>window.manageSubmits++); });
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await page.locator('#purchase-form button').evaluate(node=>node.click());
+      await page.waitForFunction(()=>{const box=document.getElementById('manage').getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight});
+      assert.deepEqual(await page.evaluate(() => [window.invalidEvents,window.manageSubmits]),[0,1]);
+    }
     if (evidence) await page.locator('#manage').screenshot({ path: join(evidence, `manage-${width}.png`) });
     await start.click();
     const dialog = page.getByRole('dialog', { name: 'Отключить подписку?' });
@@ -161,6 +166,51 @@ try {
     assert.match(await page.locator('#manage-content').innerText(), /3 января 2027/);
     assert.equal(await start.count(), 0);
     await page.close();
+  }
+  for (const state of ["pending", "expired", "changed", "guest-changed"]) {
+   const expired=state==="expired";
+   for (const width of [360,430,768,1440]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.route('**/api/account-auth/session', route => route.fulfill({ json: { authenticated: state!=='guest-changed', email: 'member@example.test' } }));
+    await page.route('**/api/payments/robokassa/subscription/offer', route => route.fulfill({ json: { amount: state==='guest-changed'?9900:9700 } }));
+    await page.route('**/api/payments/robokassa/subscription/mine', route => route.fulfill({ json: { subscription: {
+      exists: true, status: 'pending', amount: 9900, payment_expired: expired, payment_expires_at: '2027-01-03T09:00:00Z',
+    } } }));
+    let requestBody,checkoutRequests=0;
+    await page.route('**/api/payments/robokassa/subscription/checkout', route => {
+      checkoutRequests++;requestBody = route.request().postDataJSON();
+      return route.fulfill({ json: { amount: state==='pending'?9900:9700, expires_at:'2027-01-03T10:00:00Z', payment_form: { method: 'POST', action: 'https://gateway.example.test/pay', fields: { InvId: expired ? 'new-invoice' : 'same-invoice' } } } });
+    });
+    let invoice;
+    await page.route('https://gateway.example.test/pay', route => {
+      invoice = new URLSearchParams(route.request().postData()).get('InvId');
+      return route.fulfill({ contentType: 'text/html', body: 'Тестовая оплата' });
+    });
+    await page.goto(base + '/subscription');
+    const action = page.locator('#manage-content').getByRole('link', { name: expired ? 'Получить новый счёт' : 'Продолжить оплату' });
+    if(state!=='guest-changed')await action.waitFor();
+    await page.waitForFunction(() => !document.querySelector('#purchase-form button').disabled);
+    assert.match(await page.locator('#price').innerText(), expired ? /9\s*700/ : /9\s*900/);
+    if (evidence) await page.locator('#manage').screenshot({ path: join(evidence, `${state}-invoice-${width}.png`) });
+    if(state!=='guest-changed')await action.click();
+    await page.locator('#email').fill('member@example.test');
+    for (const field of ['accept_offer', 'data_consent', 'accept_terms']) await page.locator(`[name=${field}]`).check();
+    await page.locator('#purchase-form button').click();
+    if(state.includes('changed')){
+      await page.locator('#invoice-update').waitFor();
+      if(evidence)await page.locator('[aria-labelledby=purchase-title]').screenshot({path:join(evidence,`updated-invoice-${width}.png`)});
+      assert.equal(invoice,undefined);
+      assert.equal(await page.locator('[name=accept_terms]').isChecked(),false);
+      assert.match(await page.locator('#price').innerText(),/9\s*700/);
+      await page.locator('[name=accept_terms]').check();
+      await page.locator('#purchase-form button').click();
+    }
+    await page.waitForURL('https://gateway.example.test/pay');
+    assert.equal(invoice, expired ? 'new-invoice' : 'same-invoice');
+    assert.equal(requestBody.email, 'member@example.test');
+    assert.equal(checkoutRequests,1);
+    await page.close();
+  }
   }
   if (evidence) await writeFile(join(evidence, 'report.json'), JSON.stringify(report, null, 2));
   console.log('PASS: inline/fixed forms, session email, guest, delayed session, validation recovery, typography, cancellation dialog and 7 widths');

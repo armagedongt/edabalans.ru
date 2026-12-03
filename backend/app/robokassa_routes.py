@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.database import get_db
 from app.legal_service import checkout_legal_snapshot, record_data_consent
-from app.account_auth_routes import primary_email, require_native_user
+from app.account_auth_routes import primary_email, require_native_user, native_session_user
 from app.intensive_web_access import offer_user_id
 from app.app_auth import require_placement
 from app.masterclass_offer_rules import EMBED_PLACEMENTS
@@ -168,14 +168,14 @@ class NativeTariffCheckoutIn(ExternalLegalIn):
 
 class ManualPaymentCheckoutIn(ExternalLegalIn):
     amount: Decimal = Field(gt=0, le=10_000_000, max_digits=14, decimal_places=2)
-    payer_name: str = Field(min_length=1, max_length=255)
+    payer_name: str = Field(default="", max_length=255)
     email: str = Field(min_length=3, max_length=320)
     comment: str = Field(default="", max_length=1000)
 
 
 class FixedPaymentCheckoutIn(ExternalLegalIn):
     payment_page: Literal["payment_5900", "payment_7900", "payment_9800"]
-    payer_name: str = Field(min_length=1, max_length=255)
+    payer_name: str = Field(default="", max_length=255)
     email: str = Field(min_length=3, max_length=320)
     comment: str = Field(default="", max_length=1000)
 
@@ -294,6 +294,7 @@ def robokassa_subscription_checkout(
             terms_ip=request.client.host if request.client else None,
             terms_user_agent=request.headers.get("user-agent"),
             legal_acceptance=checkout_legal_snapshot("subscription"),
+            resume_user_id=(actor.id if (actor := native_session_user(request, db)) else None),
         )
     except RobokassaError as exc:
         db.rollback()
@@ -306,7 +307,7 @@ def robokassa_my_subscription(
     db: Session = Depends(get_db),
 ) -> dict:
     user = require_native_user(request, db)
-    return {"ok": True, "subscription": serialize_subscription(subscription_for_user(db, user))}
+    return {"ok": True, "subscription": serialize_subscription(subscription_for_user(db, user), db)}
 
 
 @router.post("/api/payments/robokassa/subscription/cancel")

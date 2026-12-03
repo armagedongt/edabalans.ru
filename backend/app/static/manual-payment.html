@@ -7,21 +7,20 @@
   <link rel="preload" href="/assets/fonts/manrope-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/manrope-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/site-typography.css?v=20261018-brand-hero">
-  <link rel="stylesheet" href="/assets/payment-page.css?v=20261203">
+  <link rel="stylesheet" href="/assets/payment-page.css?v=20261203-compact-orange">
   <title>Страница индивидуальной оплаты</title>
 </head>
 <body>
   <main>
     <h1>Страница индивидуальной оплаты</h1>
-    <p class="lead">Если я прислал вам эту страницу, значит, я уже согласовал с вами покупку или услугу и её стоимость. Укажите сумму, имя и почту для чека. После оплаты я получу уведомление и свяжусь с вами для обсуждения деталей или выдачи доступа.</p>
+    <p class="lead">Если я прислал вам эту страницу, значит, я уже согласовал с вами какую-то конкретную покупку или услугу и какую-то конкретную цену. Тогда просто введите нужную сумму и нажмите «К оплате». Как только я увижу уведомление — свяжусь с вами для обсуждения деталей или чтобы вручную выдать доступ в личный кабинет.</p>
     <section class="card payment-card" aria-label="Оплата">
       <form class="form" id="payment-form">
         <label class="field" for="amount">Укажите сумму в рублях<input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required></label>
-        <label class="field" for="payer-name">Имя<input id="payer-name" name="payer_name" autocomplete="name" maxlength="255" required></label>
-        <label class="field" for="email"><span class="visually-hidden">Электронная почта</span><input id="email" name="email" type="email" autocomplete="email" maxlength="320" required placeholder="primer@pochta.ru"></label>
-        <label class="field" for="comment">Комментарий — необязательно<textarea id="comment" name="comment" maxlength="1000" placeholder="За что вы платите"></textarea></label>
+        <label class="field" for="email">Электронная почта<input id="email" name="email" type="email" autocomplete="email" maxlength="320" required placeholder="primer@pochta.ru"></label>
+        <label class="field" for="comment">Комментарий — необязательно<textarea id="comment" name="comment" maxlength="1000" placeholder="Напишите ваше имя и название услуги, о которой мы договорились."></textarea></label>
         <label class="legal"><input name="accept_offer" type="checkbox" required><span><strong>Принимаю <a href="/legal/offer" target="_blank" rel="noopener">публичную оферту</a>.</strong> и/или индивидуальные условия, согласованные в личной переписке.</span></label>
-        <label class="legal"><input name="data_consent" type="checkbox" required><span>Даю <a href="/legal/consent" target="_blank" rel="noopener">согласие на обработку данных</a>. <a href="/legal/privacy" target="_blank" rel="noopener">Политика конфиденциальности</a>.</span></label>
+        <label class="legal"><input name="data_consent" type="checkbox" required><span>Даю <a href="/legal/consent" target="_blank" rel="noopener">согласие на обработку персональных данных</a>.</span></label>
         <p class="error" id="payment-error" role="alert" hidden></p>
         <button type="submit">К оплате</button>
       </form>
@@ -29,6 +28,6 @@
   </main>
   <div data-edabalans-site-footer></div>
   <script src="/site-footer.js" defer></script>
-  <script src="/assets/payment-page.js?v=20261203" defer></script>
+  <script src="/assets/payment-page.js?v=20261203-no-name" defer></script>
 </body>
 </html>

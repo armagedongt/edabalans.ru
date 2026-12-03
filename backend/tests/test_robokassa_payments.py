@@ -2020,7 +2020,7 @@ def test_manual_payment_keeps_comment_without_creating_access_or_account() -> No
     app.dependency_overrides.clear()
 
 
-def test_manual_payment_accepts_omitted_comment_and_still_requires_name() -> None:
+def test_manual_payment_accepts_omitted_comment_and_name() -> None:
     from html.parser import HTMLParser
 
     class FormFields(HTMLParser):
@@ -2037,12 +2037,9 @@ def test_manual_payment_accepts_omitted_comment_and_still_requires_name() -> Non
     fields = FormFields()
     fields.feed(client.get("/pay").text)
     assert "required" not in fields.fields["comment"]
-    assert "required" in fields.fields["payer-name"]
-    body = {"accept_offer": True, "data_consent": True, "amount": "3500", "payer_name": "Ирина", "email": "irina@example.test"}
+    assert "payer-name" not in fields.fields
+    body = {"accept_offer": True, "data_consent": True, "amount": "3500", "email": "irina@example.test"}
     headers = {"Origin": "https://app.edabalans.ru"}
-    for invalid_name in ("", "   "):
-        rejected = client.post("/api/payments/robokassa/manual-checkout", json={"accept_offer": True, "data_consent": True, **body, "payer_name": invalid_name}, headers=headers)
-        assert rejected.status_code == 422
     response = client.post("/api/payments/robokassa/manual-checkout", json=body, headers=headers)
     assert response.status_code == 200, response.text
     callback = client.post("/integrations/robokassa/result2", content=signed_result(key, response.json()["invoice_id"], "3500.00"))
@@ -2050,7 +2047,7 @@ def test_manual_payment_accepts_omitted_comment_and_still_requires_name() -> Non
     with factory() as db:
         payment = db.scalar(select(Payment))
         assert payment.raw_payload["comment"] == ""
-        assert payment.raw_payload["payer_name"] == "Ирина"
+        assert payment.raw_payload["payer_name"] == ""
         assert db.scalar(select(func.count(User.id))) == 0
         assert db.scalar(select(func.count(UserAccess.id))) == 0
     app.dependency_overrides.clear()

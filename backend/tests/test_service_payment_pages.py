@@ -1,20 +1,88 @@
 """Service checkout prices and existing-client association at the HTTP boundary."""
 from decimal import Decimal
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import func, select
 
 from app.main import app
-from app.models import AccountCredential, OfferCheckout, Payment, User, UserAccess, UserEmail
-from test_robokassa_payments import make_client, signed_result
+from app.models import AccountCredential, AccountSession, OfferCheckout, Payment, User, UserAccess, UserEmail, RecurringSubscription, PriceEntry
+from test_robokassa_payments import make_client, signed_result, seed_subscription_catalog, token_hash, COOKIE_NAME
 
 
 def payment_body(**changes):
-    return {"payer_name": "Клиент", "email": "CLIENT@example.test", "accept_offer": True,
+    return {"email": "CLIENT@example.test", "accept_offer": True,
             "data_consent": True, **changes}
 
 
 HEADERS = {"Origin": "https://app.edabalans.ru"}
+
+
+def authenticate(client, factory, user_id):
+    with factory() as db:
+        db.add(AccountSession(user_id=user_id, token_hash=token_hash("resume-session"),
+                              password_version=1, expires_at=datetime.now(timezone.utc) + timedelta(days=1),
+                              last_seen_at=datetime.now(timezone.utc)))
+        db.commit()
+    client.cookies.set(COOKIE_NAME, "resume-session")
+
+
+@pytest.mark.parametrize("actor", ["owner", "guest", "other"])
+def test_pending_invoice_can_only_be_resumed_by_its_signed_in_owner(actor):
+    client, factory, _ = make_client(test_mode=False)
+    try:
+        user_id = seed_subscription_catalog(factory)
+        body = {"email": "member@example.test", "accept_terms": True, "accept_offer": True, "data_consent": True}
+        first = client.post("/api/payments/robokassa/subscription/checkout", headers=HEADERS, json=body)
+        assert first.status_code == 200
+        if actor == "other":
+            with factory() as db:
+                other = User(display_name="Другой клиент")
+                db.add(other)
+                db.flush()
+                user_id = other.id
+                db.add(AccountCredential(user_id=other.id, password_hash="unused", password_version=1, issued_via="test"))
+                db.commit()
+        if actor != "guest":
+            authenticate(client, factory, user_id)
+        repeated = client.post("/api/payments/robokassa/subscription/checkout", headers=HEADERS, json=body)
+        if actor == "owner":
+            assert repeated.status_code == 200, repeated.text
+            assert repeated.json()["invoice_id"] == first.json()["invoice_id"]
+            assert repeated.json()["payment_form"] == first.json()["payment_form"]
+            mine = client.get("/api/payments/robokassa/subscription/mine").json()["subscription"]
+            assert mine["payment_expires_at"] and not mine["payment_expired"]
+        else:
+            assert repeated.status_code == 422
+            assert "payment_form" not in repeated.json()
+        with factory() as db:
+            assert db.scalar(select(func.count(Payment.id))) == 1
+            assert db.scalar(select(func.count(RecurringSubscription.id))) == 1
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_expired_pending_checkout_can_be_replaced_at_the_current_price():
+    client, factory, _ = make_client(test_mode=False)
+    try:
+        user_id = seed_subscription_catalog(factory)
+        body = {"email": "member@example.test", "accept_terms": True, "accept_offer": True, "data_consent": True}
+        first = client.post("/api/payments/robokassa/subscription/checkout", headers=HEADERS, json=body).json()
+        authenticate(client, factory, user_id)
+        with factory() as db:
+            db.scalar(select(OfferCheckout)).expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+            db.scalar(select(PriceEntry).where(PriceEntry.code == "subscription.coaching.monthly")).sale_amount = Decimal("9700")
+            db.commit()
+        mine = client.get("/api/payments/robokassa/subscription/mine").json()["subscription"]
+        assert mine["payment_expired"] is True
+        new = client.post("/api/payments/robokassa/subscription/checkout", headers=HEADERS, json=body)
+        assert new.status_code == 200, new.text
+        assert new.json()["invoice_id"] != first["invoice_id"]
+        assert new.json()["amount"] == 9700
+        with factory() as db:
+            assert db.scalar(select(func.count(Payment.id))) == 2
+    finally:
+        app.dependency_overrides.clear()
 
 
 @pytest.mark.parametrize("amount", [5900, 7900, 9800])
@@ -46,7 +114,7 @@ def test_fixed_page_and_invoice_take_the_price_from_the_server(amount):
 
 @pytest.mark.parametrize("change", [
     {"payment_page": "payment_1"}, {"accept_offer": False}, {"data_consent": False},
-    {"payer_name": "   "}, {"email": "invalid"},
+    {"email": "invalid"},
 ])
 def test_fixed_checkout_rejects_invalid_requests_without_an_invoice(change):
     client, factory, _ = make_client()
