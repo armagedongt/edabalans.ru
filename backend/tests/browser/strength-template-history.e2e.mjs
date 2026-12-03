@@ -79,6 +79,58 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert.equal(await page.locator('.st-session-toolbar [data-strength-send-plan]').count(),0,'send belongs to the workout header');
  assert.equal(await page.getByRole('button',{name:'＋ Добавить упражнение · №5',exact:true}).count(),1,'exercise addition is a direct button');
  const initial=structuredClone(state),alignedCards=await actualCards();
+ const planToggle=page.getByRole('button',{name:'Скрыть план',exact:true});
+ const factCard=card(0,ids[0]);
+ const planFields=factCard.locator('[data-field^="plan"]');
+ const factFields=factCard.locator('[data-field^="fact"]');
+ const values=fields=>fields.evaluateAll(inputs=>inputs.map(input=>input.value));
+ const plansBefore=await values(planFields),factsBefore=await values(factFields);
+ const checkPlanHidden=async ()=>{
+  assert.equal(await planToggle.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('.st-grid-set [data-field^="plan"]:visible').count(),0);
+  assert.equal(await page.locator('.st-grid-labels .st-plan-label:visible').count(),0);
+  assert.equal(await page.locator('.st-grid-labels .st-clear-exercise-plan:visible').count(),0);
+  assert(await factFields.first().isVisible());
+  assert(await factFields.first().isEditable());
+  assert(await factCard.locator('.st-rpe-button').first().isVisible());
+  assert(await factCard.evaluate(card=>{
+   const box=selector=>card.querySelector(selector).getBoundingClientRect();
+   const close=(a,b)=>Math.abs(a-b)<1;
+   const label=box('.st-fact-label'),weight=box('[data-field="factWeight"]');
+   const reps=box('[data-field="factReps"]'),rpe=box('.st-rpe-button');
+   const rpeLabel=box('.st-grid-labels > span:last-child');
+   return close(label.left,weight.left) && close(label.right,reps.right)
+    && close(rpeLabel.left,rpe.left) && close(rpe.right,box('.st-grid-set').right);
+  }),'fact headers align with their fields and the remaining tracks fill the row');
+  assert.deepEqual(await values(factFields),factsBefore);
+  assert.deepEqual(await actualCards(),alignedCards);
+  const buttons=await page.locator('.st-session-toolbar .st-toolbar-side:last-child').evaluate(side=>{
+   const eye=side.querySelector('.st-view-toggle').getBoundingClientRect();
+   const plan=side.querySelector('.st-plan-visibility-toggle').getBoundingClientRect();
+   const add=side.querySelector('.st-toolbar-add').getBoundingClientRect();
+   return eye.right<=plan.left && plan.right<=add.left && add.right<=innerWidth;
+  });
+  assert(buttons,'the plan button sits between the eye and add buttons within the screen');
+  assert(await page.locator('.st-types').evaluate(strip=>{
+   const active=strip.querySelector('.st-type.active').getBoundingClientRect();
+   const visible=strip.getBoundingClientRect();
+   return active.left>=visible.left && active.right<=visible.right;
+  }),'the active template label fits within the scroll strip');
+ };
+ await planToggle.focus();
+ await page.keyboard.press('Space');
+ await checkPlanHidden();
+ assert(await planToggle.evaluate(button=>document.activeElement===button),'keyboard focus stays on the switch');
+ await page.screenshot({path:out+'/'+engine+'-'+width+'-aligned-fact-only.png'});
+ await compact(true);
+ await checkPlanHidden();
+ await page.screenshot({path:out+'/'+engine+'-'+width+'-compact-fact-only.png'});
+ await planToggle.click();
+ assert.equal(await planToggle.getAttribute('aria-pressed'),'false');
+ assert(await planFields.first().isVisible());
+ assert.deepEqual(await values(planFields),plansBefore);
+ await compact(false);
+ assert.equal(writes.length,0,'hiding and restoring plan columns never saves a workout');
  const metrics=await card(3,ids[0]).evaluate(e=>{const box=x=>{const r=x.getBoundingClientRect();return {width:r.width,height:r.height};};return {card:box(e),info:box(e.querySelector('.st-exercise-info')),remove:box(e.querySelector('.st-card-delete'))};});
  assert.deepEqual(metrics.info,metrics.remove);
  const expectedWidth=await page.locator('#strength-app').evaluate(()=>matchMedia('(max-width:700px)').matches?284:228);
@@ -107,7 +159,14 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert.equal(await page.locator('article [data-strength-send-plan]').count(),0,'no exercise-level send buttons');
  assert.equal(await page.locator('.st-selected-workout,.st-workout-actions').count(),0);
  assert.equal(writes.length,0);assert.deepEqual(state,initial,'switching views makes no API writes');
- assert(Math.abs((await card(3,ids[0]).boundingBox()).width-metrics.card.width)<1);assert(Math.abs((await card(4,ids[1]).boundingBox()).width-latestWidth)<1,'widths stay the same with the orange eye');
+ assert(Math.abs((await card(3,ids[0]).boundingBox()).width-metrics.card.width)<1,'older columns keep their width with the orange eye');
+ await page.waitForFunction(exerciseId=>{
+  const app=document.querySelector('#strength-app'),style=getComputedStyle(app);
+  const available=app.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+  const expected=matchMedia('(max-width:700px)').matches?Math.max(284,available):228;
+  const latest=app.querySelector('article[data-session-index="4"][data-exercise-id="'+exerciseId+'"]');
+  return Math.abs(latest.getBoundingClientRect().width-expected)<1;
+ },ids[1]);
  assert.deepEqual(await page.locator('[data-add-session-index]').evaluateAll(es=>es.map(e=>Number(e.dataset.addSessionIndex)).sort((a,b)=>a-b)),[0,1,2,3,4],'every visible day has exactly one add-exercise action');
  await page.screenshot({path:out+'/'+engine+'-'+width+'-compact.png'});
  await select('next1');await dateButton('next1').click();

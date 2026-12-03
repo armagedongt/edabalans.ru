@@ -388,3 +388,34 @@
 #strength-app .st-session-toolbar>.st-toolbar-side .st-view-toggle{display:grid;place-items:center;width:var(--st-tool-size);min-width:var(--st-tool-size);height:var(--st-tool-size);padding:4px;color:var(--st-accent);border-color:var(--st-accent-line)}
 #strength-app .st-session-toolbar>.st-toolbar-side .st-view-toggle[aria-pressed="true"]{background:#ffead4;border-color:#d99a56;color:#9a4d0a}
 #strength-app[data-compact="true"] .st-session-sticky{border-bottom-color:#e4a161}
+
+#strength-app .st-session-toolbar>.st-toolbar-side button.st-plan-visibility-toggle{
+  font-size:11px;
+  font-weight:700;
+}
+#strength-app .st-session-toolbar>.st-toolbar-side .st-plan-visibility-toggle[aria-pressed="true"]{
+  background:var(--st-accent-selected);
+  text-decoration:line-through;
+}
+#strength-app[data-plan-hidden="true"] .st-history-column :is(.st-grid-set,.st-grid-labels){
+  grid-template-columns:20px 24px minmax(0,1.4fr) minmax(0,.8fr) 26px;
+}
+#strength-app[data-plan-hidden="true"] .st-history-column :is(.st-plan-label,.st-clear-exercise-plan,[data-field^="plan"]){
+  display:none;
+}
+#strength-app[data-plan-hidden="true"] .st-grid-labels .st-fact-label{grid-column:3/5}
+#strength-app[data-plan-hidden="true"] .st-grid-labels>span:last-child{grid-column:5}
+
+/* Keep the template strip readable when compact history adds its send action. */
+@media(max-width:430px){
+  #strength-app[data-compact="true"] .st-session-toolbar:has([data-strength-send-plan]){
+    grid-template-columns:1fr 1fr;
+  }
+  #strength-app[data-compact="true"] .st-session-toolbar:has([data-strength-send-plan])>.st-template-row{
+    grid-row:2;
+    grid-column:1/-1;
+  }
+  #strength-app[data-compact="true"] .st-session-toolbar:has([data-strength-send-plan])>.st-toolbar-side:last-child{
+    justify-content:flex-end;
+  }
+}
