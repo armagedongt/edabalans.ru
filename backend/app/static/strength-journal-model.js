@@ -70,12 +70,17 @@
       });
     }
     var indices=sessions.map(function(_,index){return index;}).sort(function(a,b){return compareSessions(sessions[a],sessions[b]);});
+    var allHistory=options.all&&focus<0;
+    if(allHistory)indices=indices.filter(function(index){return sessions[index].exercises.some(hasRecord);});
     var aligned=options.compact!==true,maxRecords=0;
     rows.forEach(function(row){
       row.indices=indices.filter(function(index){
         var session=sessions[index],id=String(row.item.exercise_id);
         var exercise=session.exercises.find(function(ex){return String(ex.id)===id;});
-        if(options.all&&options.compact)return Boolean(exercise&&(!exercise.planCleared||hasRecord(exercise)));
+        if(allHistory&&options.compact){
+          var edited=options.blankEdit;
+          return Boolean(exercise&&(hasRecord(exercise)||(!exercise.planCleared&&edited?.sessionId===session.session_id&&edited.exerciseId===id)));
+        }
         return Boolean(exercise)||(session.removedExerciseIds||[]).includes(id);
       });
     });

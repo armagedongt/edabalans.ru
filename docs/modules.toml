@@ -368,10 +368,12 @@ depends_on = ["platform.content"]
 owns_files = [
   "content/design-workflow/**",
   "backend/app/static/app-visual-catalog/**",
+  "backend/app/static/ui-icons/**",
   "backend/app/static/site-typography.css", "backend/app/static/fonts/**",
   "docs/knowledge-base/SITE_TYPOGRAPHY.md",
 ]
 sources = [
+  { path = "backend/app/static/ui-icons/lucide.svg", role = "runtime", shared = true, consumers = ["platform.commerce", "products", "products.strength", "products.masterclass.course"] },
   { path = "backend/app/static/site-typography.css", role = "runtime", shared = true, consumers = ["admin.control", "admin.project-knowledge", "marketing.analytics", "messaging.telegram.attribution", "platform", "platform.auth", "platform.blog", "platform.commerce", "platform.content", "platform.knowledge", "products", "products.calories", "products.catalog", "products.dqs", "products.intensive", "products.intensive.telegram-login", "products.masterclass.course", "products.masterclass.offers", "products.masterclass.questionnaires", "products.masterclass.runtime", "products.metabolism", "products.public-site", "products.recipes", "products.strength"] },
 ]
 owns_routes = ["*/preview/app-visual-catalog*"]

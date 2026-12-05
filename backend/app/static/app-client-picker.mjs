@@ -14,8 +14,6 @@ export function mount(root, app, context, host, admin) {
       .ed-client-button:focus-visible,.ed-client-popup :focus-visible{outline:2px solid #6f3de8;outline-offset:2px}
       .ed-app-switch-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:8px;border:1px solid #dce9f1;border-radius:12px;background:#fff}
       .ed-app-switch-bar .ed-client-button{min-width:0;max-width:60%}
-      #account-app .ed-app-switch-bar{width:100%;box-sizing:border-box;margin:0}
-      #account-app .ed-app-switch-bar .account-session{min-width:0}
       .ed-app-switch-button{flex:none;min-height:32px;margin-left:auto;padding:3px 8px;border:1px solid #addcf4;border-radius:8px;background:#fff;color:#087aad;font:inherit;cursor:pointer}
       #strength-app .ed-app-switch-button{font-size:12px}
       @media(max-width:700px){
@@ -34,11 +32,18 @@ export function mount(root, app, context, host, admin) {
       .ed-client-row{display:block;width:100%;min-height:56px;padding:8px;text-align:left;border:0;border-bottom:1px solid #efeff5;background:#fff;color:#17172b}.ed-client-row:hover,.ed-client-row[aria-current=true]{background:#f5f1ff}.ed-client-row small{color:#62677a}.ed-client-identity{display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap}.ed-client-identity strong{flex:0 1 auto;max-width:48%;min-width:0;overflow:hidden;text-overflow:ellipsis}.ed-client-identity small{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px}.ed-client-more,.ed-client-own,.ed-client-favorites-toggle{min-height:40px;border:1px solid #e7e7ef;background:#fff;color:#6f3de8;border-radius:8px}.ed-client-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ed-client-favorites-toggle[aria-expanded=true]{background:var(--ed-app-accent-soft,#f5f1ff);border-color:var(--ed-app-accent,#6f3de8)}.ed-client-message{margin:0;color:#62677a;font-size:13px;overflow-wrap:anywhere}
       .ed-client-scopes{display:flex;flex-wrap:wrap;gap:4px}.ed-client-scopes button{flex:1;min-height:38px;padding:5px;border:1px solid var(--ed-app-line,#e7e7ef);border-radius:8px;background:#fff;color:inherit;font-size:12px}.ed-client-scopes button[aria-pressed=true]{background:var(--ed-app-accent-soft,#f5f1ff);border-color:var(--ed-app-accent,#6f3de8)}
       .ed-client-item{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:stretch;border-bottom:1px solid #efeff5}.ed-client-item .ed-client-row{border-bottom:0;min-width:0}.ed-client-popup .ed-client-favorite{border:0;background:#fff;color:var(--ed-app-accent,#6f3de8);font-size:30px;line-height:1;min-width:48px;min-height:48px;padding:0;touch-action:manipulation}.ed-client-group{margin:8px 0 3px;font-size:12px;font-weight:700;color:#62677a}.ed-client-row .ed-client-activity{display:block;margin-top:3px;font-size:10px;line-height:1.2;color:#62677a}
-      .ed-client-popup[data-app="strength"]{width:min(560px,calc(100vw - 24px));overflow:hidden}
-      .ed-client-popup[data-app="strength"] header strong{margin-inline-end:auto}
-      .ed-client-popup[data-app="strength"] header .ed-client-own{padding:0 10px;min-height:36px;border:1px solid var(--ed-app-line,#dce9f1);border-radius:8px;color:#087aad;font-size:13px}
-      .ed-client-popup[data-app="strength"] .ed-client-list{min-height:0}
-      .ed-client-popup[data-app="strength"] .ed-client-message:empty{display:none}
+      .ed-client-popup--compact{width:min(560px,calc(100vw - 24px));overflow:hidden}
+      .ed-client-popup--compact header strong{margin-inline-end:auto}
+      .ed-client-popup--compact header .ed-client-own{padding:0 10px;min-height:36px;border:1px solid var(--ed-app-line,#dce9f1);border-radius:8px;color:#087aad;font-size:13px}
+      .ed-client-popup--compact .ed-client-list{min-height:0}
+      .ed-client-popup--compact .ed-client-message:empty{display:none}
+
+      .ed-client-popup--compact .ed-client-logout{align-self:flex-end;padding:4px 10px;min-height:32px}
+      .ed-client-popup--compact :focus-visible{outline:2px solid var(--ed-app-accent,#6f3de8);outline-offset:2px}
+      @media(max-width:390px){
+        .ed-client-popup--compact .ed-client-identity{flex-direction:column;align-items:flex-start;gap:2px}
+        .ed-client-popup--compact .ed-client-identity :is(strong,small){max-width:100%;flex:auto}
+      }
       .ed-client-search{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:6px}
       .ed-client-search button{display:grid;place-items:center;padding:0;border:1px solid var(--ed-app-line,#dce9f1);border-radius:8px;background:#fff;color:#087aad}
       .ed-client-search button[aria-pressed="true"]{border-color:#087aad;background:#e8f6ff}
@@ -60,7 +65,7 @@ export function mount(root, app, context, host, admin) {
     document.head.append(style);
   }
   const identity = context.selected || context.actor || {};
-  const strengthPicker = app === 'strength';
+  const compactPicker = app === 'strength';
   const favoriteKey = 'edabalans-client-favorites:' + (context.actor?.user_id || 'admin') + ':' + app;
   let favorites = new Set(), favoriteUsers = [], favoritesLoaded = false;
   let favoriteGeneration = 0, favoritePreload;
@@ -78,10 +83,11 @@ export function mount(root, app, context, host, admin) {
     return url;
   }
   let closeInlineApps;
+  const inlineApps = () => root.dataset.journalHeader === 'desktop';
   function bindAppNavigation(panel, close, isOpen, inline) {
     const nav = panel.querySelector('nav'), status = panel.querySelector('[role=status]');
     const icons = {dashboard:'▦',account:'👤',strength:'💪',dqs:'🥑',metabolism:'🔥',recipes:'🍲'};
-    const labels = {dashboard:'Дашборд',account:'Личный кабинет',strength:'Силовые',dqs:'Diet Quality Score',metabolism:'Кальк. метаболизма',recipes:'Рецепты'};
+    const labels = {dashboard:'Дашборд',account:'Личный кабинет',strength:'Силовые',dqs:'DQS',metabolism:'Кальк. метаболизма',recipes:'Рецепты'};
     function add(code, label, url) {
       const link = document.createElement('a');
       link.href = url.href;
@@ -141,7 +147,7 @@ export function mount(root, app, context, host, admin) {
     button.textContent = 'Приложения ▾';
     button.onclick = () => {
       const slot = button.closest('.ed-strength-app-switch');
-      if (slot && root.dataset.journalHeader === 'desktop') {
+      if (slot && inlineApps()) {
         if (button.getAttribute('aria-expanded') === 'true') { closeInlineApps?.(); return; }
         closeInlineApps?.();
         const panel = document.createElement('div');
@@ -190,7 +196,7 @@ export function mount(root, app, context, host, admin) {
   }
   function decorate() {
     if (!root.isConnected) { observer.disconnect(); dialog?.remove(); drawer?.remove(); closeInlineApps?.(); return; }
-    if (closeInlineApps && (root.dataset.journalHeader !== 'desktop' || !root.querySelector('.ed-app-switch-inline'))) closeInlineApps();
+    if (closeInlineApps && (!inlineApps() || !root.querySelector('.ed-app-switch-inline'))) closeInlineApps();
     if (admin) {
       admin.button.onclick = () => open(admin.button);
       return;
@@ -292,7 +298,7 @@ export function mount(root, app, context, host, admin) {
     }
     if (request === favoriteGeneration) {
       const ids=data.favorite_ids;
-      if(strengthPicker&&(ids.length!==favorites.size||ids.some(id=>!favorites.has(id))))favoritesLoaded=false;
+      if(compactPicker&&(ids.length!==favorites.size||ids.some(id=>!favorites.has(id))))favoritesLoaded=false;
       favorites=new Set(ids);
     }
   }
@@ -314,13 +320,15 @@ export function mount(root, app, context, host, admin) {
     dialog?.remove(); opener = button;
     dialog = document.createElement('dialog'); dialog.className = 'ed-client-popup'; dialog.setAttribute('aria-label', 'Выбрать клиента');
     dialog.dataset.app = app;
+    if (compactPicker) dialog.classList.add('ed-client-popup--compact');
     const searchField = '<input type="search" aria-label="Имя, фамилия или email" placeholder="Имя, фамилия или email" autocomplete="off">';
     const ownButton = '<button class="ed-client-own" type="button">Мои данные</button>';
     const closeButton = '<button type="button" data-client-close aria-label="Закрыть">×</button>';
     const footer = '<p class="ed-client-message" role="status"></p><div class="ed-client-list"></div><button class="ed-client-more" type="button" hidden>Показать ещё</button>';
-    if (strengthPicker) {
+    if (compactPicker) {
+      const filterLabel = 'Есть записи тренировок';
       dialog.innerHTML = '<header><strong>Выбрать клиента</strong>'+ownButton+closeButton+'</header><div class="ed-client-search">'+searchField+
-        '<button type="button" data-scope="used" aria-label="Есть записи тренировок" title="Только клиенты с записями тренировок" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2m-6 7 2 2 4-4"/></svg></button></div>'+footer;
+        '<button type="button" data-scope="used" aria-label="'+filterLabel+'" title="'+filterLabel+'" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2m-6 7 2 2 4-4"/></svg></button></div>'+footer;
     } else {
       dialog.innerHTML = '<header><strong>Выбрать клиента</strong>'+closeButton+'</header><div class="ed-client-scopes" role="group" aria-label="Показать клиентов"><button type="button" data-scope="used" aria-pressed="true">Уже заходили</button><button type="button" data-scope="active" aria-pressed="false">Активные · 30 дней</button><button type="button" data-scope="all" aria-pressed="false">Все клиенты</button></div>'+searchField+'<div class="ed-client-actions">'+ownButton+'<button class="ed-client-favorites-toggle" type="button" aria-controls="ed-client-favorites">Избранное</button></div>'+footer;
     }
@@ -328,20 +336,20 @@ export function mount(root, app, context, host, admin) {
     if (admin) dialog.querySelector('.ed-client-own').hidden = true;
     if(app==='account'){
       dialog.querySelector('.ed-client-own').textContent='Мой кабинет';
-      const logout=document.createElement('button');logout.type='button';logout.className='ed-client-own';logout.textContent='Выйти';logout.onclick=()=>root.querySelector('.account-logout').click();dialog.append(logout);
+      const logout=document.createElement('button');logout.type='button';logout.className='ed-client-own ed-client-logout';logout.textContent='Выйти';logout.onclick=()=>root.querySelector('.account-logout').click();dialog.append(logout);
     }
     const currentDialog = dialog, list = dialog.querySelector('.ed-client-list'), input = dialog.querySelector('input'), message = dialog.querySelector('[role=status]'), more = dialog.querySelector('.ed-client-more');
     const favoritesToggle = dialog.querySelector('.ed-client-favorites-toggle');
-    let favoritesExpanded = strengthPicker || favorites.size > 0;
+    let favoritesExpanded = compactPicker || favorites.size > 0;
     if (favoritesToggle) {
       favoritesToggle.setAttribute('aria-expanded', String(favoritesExpanded));
       favoritesToggle.onclick = () => { favoritesExpanded = !favoritesExpanded; renderRows(); };
     }
-    let generation = 0, timer, offset = 0, busy = false, favoriteBusy = false, scope = strengthPicker ? 'all' : admin ? 'active' : 'used', users = [];
+    let generation = 0, timer, offset = 0, busy = false, favoriteBusy = false, scope = compactPicker ? 'all' : admin ? 'active' : 'used', users = [];
     async function refreshFavorites() {
       if (!currentDialog.isConnected || !currentDialog.open || document.visibilityState === 'hidden' || favoriteBusy) return;
       try {
-        if (strengthPicker) { const before = JSON.stringify(favoriteUsers); await preloadFavorites(); if (currentDialog.open && before !== JSON.stringify(favoriteUsers)) renderRows(); }
+        if (compactPicker) { const before = JSON.stringify(favoriteUsers); await preloadFavorites(); if (currentDialog.open && before !== JSON.stringify(favoriteUsers)) renderRows(); }
         else { await syncFavorites(); if (currentDialog.open) await draw(false,true); }
       }
       catch(error) { if (currentDialog.isConnected) message.textContent=error.message; }
@@ -372,23 +380,23 @@ export function mount(root, app, context, host, admin) {
       const name = (user.display_name || '').trim();
       return /\p{L}/u.test(name) ? name : user.email || name || 'Без имени';
     }
-    function showsStrengthFavorites() {
+    function showsCompactFavorites() {
       return scope === 'all' && !input.value.trim();
     }
     function renderRows() {
       const focus = list.contains(document.activeElement) ? document.activeElement : null;
       const focusedUser = focus?.closest('.ed-client-item')?.dataset.userId;
       list.replaceChildren();
-      if(!strengthPicker)users.sort((a,b) => Number(favorites.has(b.user_id))-Number(favorites.has(a.user_id)) || (Date.parse(b.last_opened_at)||0)-(Date.parse(a.last_opened_at)||0));
+      if(!compactPicker)users.sort((a,b) => Number(favorites.has(b.user_id))-Number(favorites.has(a.user_id)) || (Date.parse(b.last_opened_at)||0)-(Date.parse(a.last_opened_at)||0));
       favoritesToggle?.setAttribute('aria-expanded', String(favoritesExpanded));
       const favoriteList = document.createElement('div'); favoriteList.id = 'ed-client-favorites'; favoriteList.hidden = !favoritesExpanded;
-      if (!strengthPicker) list.append(favoriteList);
+      if (!compactPicker) list.append(favoriteList);
       let regularHeading = false;
-      const entries = users.map(user => ({user, inFavorites: !strengthPicker && favorites.has(user.user_id)}));
-      if (strengthPicker && showsStrengthFavorites()) entries.push(...favoriteUsers.filter(user=>favorites.has(user.user_id)).map(user=>({user,inFavorites:true})));
+      const entries = users.map(user => ({user, inFavorites: !compactPicker && favorites.has(user.user_id)}));
+      if (compactPicker && showsCompactFavorites()) entries.push(...favoriteUsers.filter(user=>favorites.has(user.user_id)).map(user=>({user,inFavorites:true})));
       for (const {user,inFavorites} of entries) {
         const favorite = favorites.has(user.user_id);
-        if (!inFavorites && !regularHeading) { const heading = document.createElement('h3'); heading.className = 'ed-client-group'; heading.textContent = scope === 'all' ? 'Результаты поиска' : strengthPicker ? 'Есть записи тренировок' : 'Пользовались приложением'; list.append(heading); regularHeading = true; }
+        if (!inFavorites && !regularHeading) { const heading = document.createElement('h3'); heading.className = 'ed-client-group'; heading.textContent = scope === 'all' ? 'Результаты поиска' : app==='strength' ? 'Есть записи тренировок' : 'Пользовались приложением'; list.append(heading); regularHeading = true; }
         const item = document.createElement('div'); item.className = 'ed-client-item'; item.dataset.userId = user.user_id;
         const row = document.createElement('button'); row.type = 'button'; row.className = 'ed-client-row'; row.setAttribute('aria-current', String(user.user_id === identity.user_id));
         const name = document.createElement('strong'), email = document.createElement('small'), activity = document.createElement('small');
@@ -412,9 +420,9 @@ export function mount(root, app, context, host, admin) {
             favorites = new Set(data.favorite_ids);
             if (favorites.has(user.user_id)) {
               favoritesExpanded = true;
-              if (strengthPicker && !favoriteUsers.some(item=>item.user_id===user.user_id)) favoriteUsers.push(user);
+              if (compactPicker && !favoriteUsers.some(item=>item.user_id===user.user_id)) favoriteUsers.push(user);
             }
-            if (currentDialog.isConnected && currentDialog.open) { renderRows(); if (!strengthPicker) await draw(false,true); }
+            if (currentDialog.isConnected && currentDialog.open) { renderRows(); if (!compactPicker) await draw(false,true); }
           } catch(error) { if (currentDialog.isConnected) message.textContent=error.message; }
           finally { pendingFavoriteWrite=null; favoriteBusy=false; if(star.isConnected)star.disabled=false; }
         };
@@ -424,7 +432,7 @@ export function mount(root, app, context, host, admin) {
           queueMicrotask(() => { if (replacement.isConnected && document.activeElement === document.body) replacement.focus({preventScroll: true}); });
         }
       }
-      if (strengthPicker && showsStrengthFavorites()) {
+      if (compactPicker && showsCompactFavorites()) {
         const heading = document.createElement('h3'); heading.className = 'ed-client-group'; heading.textContent = 'Избранное';
         list.append(heading, favoriteList);
       }
@@ -436,12 +444,12 @@ export function mount(root, app, context, host, admin) {
         offset = 0;
         if (!preserve) {
           users = [];
-          if (strengthPicker) renderRows();
+          if (compactPicker) renderRows();
           else list.replaceChildren();
         }
       }
       const query = input.value.trim(), search = scope !== 'all' || Boolean(query);
-      if (!search && strengthPicker) {
+      if (!search && compactPicker) {
         more.hidden = true;
         message.textContent = '';
         return;
@@ -450,26 +458,26 @@ export function mount(root, app, context, host, admin) {
       more.hidden = true; message.textContent = 'Загружаю…';
       try {
         const params = new URLSearchParams({q:query, offset:String(offset), app_code:app, scope});
-        if (!strengthPicker) for (const id of favorites) params.append('favorite_ids', id);
+        if (!compactPicker) for (const id of favorites) params.append('favorite_ids', id);
         const data = await api(directoryEndpoint + '?' + params);
         if (generation !== request || !currentDialog.open) return;
         users = [...new Map([...(append ? users : []), ...data.users].map(user => [user.user_id, user])).values()]; renderRows();
         offset += data.users.length; more.hidden = !data.more;
-        message.textContent = !search || users.length ? '' : strengthPicker || scope === 'all' ? 'Ничего не найдено' : 'Пока нет пользователей. Найдите клиента во вкладке «Все клиенты».';
+        message.textContent = !search || users.length ? '' : compactPicker || scope === 'all' ? 'Ничего не найдено' : 'Пока нет пользователей. Найдите клиента во вкладке «Все клиенты».';
       } catch (error) { if (request === generation && currentDialog.open) message.textContent = error.message; }
     }
     for (const button of currentDialog.querySelectorAll('[data-scope]')) {
       button.setAttribute('aria-pressed', String(button.dataset.scope === scope));
       if (admin && app !== 'strength' && button.dataset.scope === 'used') button.textContent = 'Была активность';
       button.onclick = () => {
-        generation++; clearTimeout(timer); scope = strengthPicker && scope === 'used' ? 'all' : button.dataset.scope;
+        generation++; clearTimeout(timer); scope = compactPicker && scope === 'used' ? 'all' : button.dataset.scope;
         currentDialog.querySelectorAll('[data-scope]').forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.scope === scope)));
         draw();
       };
     }
     input.oninput = () => {
       generation++; clearTimeout(timer);
-      if (strengthPicker) { users = []; renderRows(); more.hidden = true; }
+      if (compactPicker) { users = []; renderRows(); more.hidden = true; }
       timer = setTimeout(() => draw(), 220);
     };
     more.onclick = () => draw(true);
@@ -480,17 +488,17 @@ export function mount(root, app, context, host, admin) {
     const inset = Math.max(12, below ? rect.bottom + 6 : innerHeight - rect.top + 6);
     if (below) currentDialog.style.top = inset + 'px';
     else { currentDialog.style.bottom = inset + 'px'; currentDialog.style.top = 'auto'; }
-    if (strengthPicker) currentDialog.style.maxHeight = Math.max(180, innerHeight - inset - 12) + 'px';
+    if (compactPicker) currentDialog.style.maxHeight = Math.max(180, innerHeight - inset - 12) + 'px';
     input.focus();
     try {
-      if (strengthPicker) {
+      if (compactPicker) {
         if (favoritesLoaded) { renderRows(); await refreshFavorites(); }
         else {
           message.textContent = 'Загружаю избранное…';
           await preloadFavorites();
           if (currentDialog.open) {
             renderRows();
-            if (showsStrengthFavorites()) message.textContent = '';
+            if (showsCompactFavorites()) message.textContent = '';
           }
         }
       } else {
@@ -505,6 +513,6 @@ export function mount(root, app, context, host, admin) {
   const observer = new MutationObserver(decorate);
   if (!admin) observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter:['data-journal-header']});
   decorate();
-  if (strengthPicker) preloadFavorites().catch(() => {});
+  if (compactPicker) preloadFavorites().catch(() => {});
   return {open};
 }

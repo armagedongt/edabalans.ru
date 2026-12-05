@@ -142,9 +142,9 @@ try{for(const width of [360,430,768,1440]){
  assert.equal(dashboard.searchParams.get('view'),'apps');
  assert.equal(new URL(await apps.getByRole('link',{name:'Личный кабинет'}).getAttribute('href')).searchParams.get('account_user'),ids[0]);
  await page.screenshot({path:path.join(output,`${width}-applications.png`)});
- await page.evaluate(()=>window.canSwitch=false);await apps.getByRole('link',{name:wide?'Diet Quality Score':'DQS',exact:true}).click();
+ await page.evaluate(()=>window.canSwitch=false);await apps.getByRole('link',{name:'DQS',exact:true}).click();
  assert.equal(reads,1);
- await page.evaluate(()=>window.canSwitch=true);await apps.getByRole('link',{name:wide?'Diet Quality Score':'DQS',exact:true}).click();
+ await page.evaluate(()=>window.canSwitch=true);await apps.getByRole('link',{name:'DQS',exact:true}).click();
  await page.waitForURL('**/dqs?app_user='+ids[0]);assert.equal(reads,3);
  assert.deepEqual(errors,[]);evidence.push({width,requests:requests.length});await page.close();
 }await writeFile(path.join(output,'evidence.json'),JSON.stringify(evidence,null,2));console.log('Client picker: global search, record filter, separate favorites, responsive app switch and unsaved guard PASS');}

@@ -1049,6 +1049,22 @@
   background:#fff;
 }
 
+.st-action-dialog{
+  box-sizing:border-box;
+  width:min(520px,calc(100% - 24px));
+  border:1px solid #d6e4ec;
+  color:#282c39;
+  font:14px/1.45 var(--ed-font-body,Manrope,Arial,sans-serif);
+}
+
+.st-action-dialog::backdrop{background:rgba(30,29,40,.42)}
+.st-action-dialog .st-modal-input{box-sizing:border-box}
+.st-action-dialog .st-modal-input:focus-visible{outline:2px solid #0879b3;outline-offset:1px}
+.st-action-dialog .st-modal-btn{border:1px solid #d6e4ec;font:650 13px/1.3 var(--ed-font-body,Manrope,Arial,sans-serif)}
+.st-action-dialog .st-modal-save{background:#0879b3;border-color:#0879b3}
+.st-action-dialog .st-remove-danger{background:#ffefef;color:#a03136;border-color:#e6a9ac}
+.st-action-dialog .st-modal-btn:hover{box-shadow:0 2px 6px #24364e24;border-color:currentColor}
+
 .st-modal-title{
   font-size:17px;
   font-weight:800;
@@ -1575,8 +1591,8 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261205-journal-controls">
-<script src="/assets/strength-journal-model.js?v=20261205-future-plans"></script>
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261206-journal-lucide">
+<script src="/assets/strength-journal-model.js?v=20261206-hide-empty-history"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script>
 (function(){
@@ -1638,6 +1654,7 @@ var app = {
   progressionHidden:false,
   journalPendingIds:new Set(),
   journalFocusSession:null,
+  journalBlankEdit:null,
   boardEntryLists:null,
   allExercises:false,
   scale:100,
@@ -2558,6 +2575,7 @@ function loadClient(user){
     app.globalWorkout={sessions:first.sessions || []};app.version=first.version;app.accountCatalog=copyCatalog(first.catalog);
     app.journalPendingIds=new Set(app.globalWorkout.sessions.filter(function(session){return !session.exercises.some(StrengthJournalModel.hasFact);}).map(function(session){return session.session_id;}));
     app.journalFocusSession=null;
+    app.journalBlankEdit=null;
     app.allExercises=false;
     app.workoutType=first.initialType;
     app.workouts[app.workoutType]=first;
@@ -3402,14 +3420,15 @@ try{app.progressionHidden=localStorage.getItem('edabalans-strength-progression-h
 try{var savedScale=Number(localStorage.getItem('edabalans-strength-scale'));if(savedScale>=50 && savedScale<=200 && savedScale%5===0)app.scale=Math.min(150,savedScale);}catch(error){}
 
 var screenHistory=null,screenOwner=String(Date.now())+Math.random(),journalWidthObserver=null,resizeJournal=null;
-function screenView(){return {mainTab:app.mainTab,modal:app.modal?cloneValue(app.modal):null};}
+function screenView(){return {mainTab:app.mainTab,statsTab:app.mainTab==='stats'?app.statsTab:null,modal:app.modal?cloneValue(app.modal):null};}
 function screenKey(view){
   if(view.modal && view.modal.type==='sessionDate')return JSON.stringify({mainTab:view.mainTab,modal:{type:'sessionDate',sessionId:view.modal.sessionId}});
   return JSON.stringify(view);
 }
 function screenUrl(view){
   var url=new URL(location.href);
-  if(view.mainTab==='stats')url.searchParams.set('view','stats');else url.searchParams.delete('view');
+  if(view.mainTab==='stats')url.searchParams.set('view',view.statsTab==='calendar'?'stats':view.statsTab);
+  else url.searchParams.delete('view');
   return url.pathname+url.search+url.hash;
 }
 function screenState(position){
@@ -3440,16 +3459,17 @@ window.addEventListener('popstate',function(event){
   var state=event.state && event.state.edStrengthScreen;
   if(!root.isConnected || !screenHistory || !state)return;
   if(state.owner!==screenOwner){
-    app.mainTab=new URLSearchParams(location.search).get('view')==='stats'?'stats':'training';
+    readScreenLocation();
     app.modal=null;app.rpeMenu=null;screenHistory=null;screenOwner=String(Date.now())+Math.random();render();return;
   }
   var entry=screenHistory.entries[state.position];if(!entry)return;
   var previousView=screenHistory.entries[screenHistory.position].view;
   var tutorialReturn=previousView.modal && previousView.modal.type==='tutorial' && !entry.view.modal;
-  var overviewReturn=previousView.modal?.type==='workoutOverview'&&!entry.view.modal?previousView.modal:null;
+  var overviewReturn=previousView.modal?.type==='workoutOverview'&&entry.view.modal?.type!=='workoutOverview'?previousView.modal:null;
+  var calendarReturn=previousView.modal?.type==='calendarDay'&&!entry.view.modal?previousView.modal:null;
   var infoReturn=previousView.modal?.type==='exerciseInfo'&&entry.view.modal?.type!=='exerciseInfo'?previousView.modal:null;
   screenHistory.position=state.position;screenHistory.pending=false;screenHistory.restoring=true;
-  app.mainTab=entry.view.mainTab;app.modal=entry.view.modal?cloneValue(entry.view.modal):null;app.rpeMenu=null;
+  app.mainTab=entry.view.mainTab;app.statsTab=entry.view.statsTab||'calendar';app.modal=entry.view.modal?cloneValue(entry.view.modal):null;app.rpeMenu=null;
   if(app.modal&&['sessionDate','deleteWorkout','sessionExercise','journalExerciseRemoval','workoutOverview'].includes(app.modal.type)){
     var day=modalWorkout();
     if(!day||(app.modal.type==='journalExerciseRemoval'&&!findExercise(day,app.modal.exerciseId))){
@@ -3465,6 +3485,7 @@ window.addEventListener('popstate',function(event){
     window.scrollTo(0,entry.scrollY);
     if(infoReturn)focusExerciseInfo(infoReturn);
     if(overviewReturn)focusWorkoutOverview(overviewReturn);
+    if(calendarReturn)focusWorkoutOverview({calendarDate:calendarReturn.date,calendarAgenda:calendarReturn.calendarAgenda});
     if(app.modal?.type==='workoutOverview')root.querySelector('.st-workout-overview .st-modal-close')?.focus({preventScroll:true});
     if(tutorialReturn){
       var helpButton=root.querySelector('.st-help');
@@ -3480,8 +3501,10 @@ function focusExerciseInfo(modal){
   if(target)target.focus({preventScroll:true});
 }
 function focusWorkoutOverview(modal){
-  var button=Array.from(root.querySelectorAll('.st-session-number')).find(function(item){
-    return item.dataset.workoutId===modal.sessionId&&item.dataset.overviewExercise===modal.exerciseId;
+  var source=modal.calendarDate?(modal.calendarList?'.st-calendar-list-workout':modal.calendarAgenda?'.st-calendar-agenda [data-agenda-date]':'.st-calendar-day[data-calendar-date]'):'.st-session-number';
+  var button=Array.from(root.querySelectorAll(source)).find(function(item){
+    if(modal.calendarDate&&!modal.calendarList)return (item.dataset.calendarDate||item.dataset.agendaDate)===modal.calendarDate;
+    return item.dataset.workoutId===modal.sessionId&&(modal.calendarList||item.dataset.overviewExercise===modal.exerciseId);
   });
   button?.focus({preventScroll:true});
 }
@@ -3540,14 +3563,26 @@ function renderHeaderEmail(expandable){
     (expandable?'<details class="st-email-menu"><summary title="'+email+'"><span>'+email+'</span>'+journalChevron()+'</summary>'+
     '<div class="st-email-panel"><span>'+email+'</span><a href="'+esc(ACCOUNT_URL)+'">Личный кабинет</a></div></details>':'')+'</div>';
 }
+function renderHeaderNavigation(showApp,active){
+  return '<nav class="st-header-tools" aria-label="Разделы тренировок">'+
+    (showApp?'<span class="st-icon-link st-app-symbol" data-strength-app-icon><img class="st-app-icon" src="/assets/strength-favicon.svg" alt="Силовые тренировки"></span>':'')+
+    '<button class="st-help st-icon-link" onclick="ST.openTutorial()" aria-label="Как пользоваться" title="Как пользоваться"'+(active==='tutorial'?' aria-current="page"':'')+'>'+journalIcon('help')+'</button>'+
+    '<button class="st-icon-link" onclick="ST.setMainTab(\'stats\',\'calendar\')" aria-label="Календарь" title="Календарь"'+(active==='calendar'?' aria-current="page"':'')+'>'+journalIcon('calendar')+'</button>'+
+    '<button class="st-icon-link" onclick="ST.setMainTab(\'stats\',\'statistics\')" aria-label="Статистика" title="Статистика"'+(active==='statistics'?' aria-current="page"':'')+'>'+journalIcon('statistics')+'</button>'+
+    '<button class="st-icon-link" onclick="ST.setMainTab(\'stats\',\'analysis\')" aria-label="Анализ" title="Анализ"'+(active==='analysis'?' aria-current="page"':'')+'>'+journalIcon('stats')+'</button>'+
+    '<a class="st-icon-link ed-app-account-link" href="'+esc(ACCOUNT_URL)+'" aria-label="Личный кабинет" title="Личный кабинет">'+journalIcon('account')+'</a></nav>';
+}
 function commonHeader(journal){
   return '<div class="st-card st-header'+(journal?' st-journal-account':'')+'"><div class="st-top">'+renderHeaderEmail(journal)+
     '<select class="st-scale-button" '+(SHOW_INTERNAL_SCALE?'':'hidden')+' onchange="ST.setScale(this.value)" title="Масштаб интерфейса" aria-label="Масштаб интерфейса">'+Array.from({length:21},function(_,index){var value=50+index*5;return '<option value="'+value+'"'+(app.scale===value?' selected':'')+'>'+value+'%</option>';}).join('')+'</select>'+
-    '<div class="st-header-tools"><span class="st-icon-link st-app-symbol" data-strength-app-icon><img class="st-app-icon" src="/assets/strength-favicon.svg" alt="Силовые тренировки"></span>'+
-    '<button class="st-help st-icon-link" onclick="ST.openTutorial()" aria-label="Как пользоваться" title="Как пользоваться">?</button>'+
-    '<button class="st-icon-link" onclick="ST.setMainTab(\'stats\')" aria-label="Статистика" title="Статистика">'+journalIcon('stats')+'</button>'+
-    '<a class="st-icon-link ed-app-account-link" href="'+esc(ACCOUNT_URL)+'" aria-label="Личный кабинет" title="Личный кабинет">'+journalIcon('account')+'</a></div>'+
-    '</div>';
+    renderHeaderNavigation(true)+'</div>';
+}
+function renderInternalHeader(title,options){
+  var backLabel=options.backLabel||'Вернуться к тренировкам';
+  return '<header class="st-internal-toolbar st-shared-toolbar'+(options.template?' st-template-board-heading':'')+(options.headingId?' st-guide-header':'')+'">'+
+    '<button type="button" class="st-modal-btn st-manager-back'+(options.closeClass?' '+options.closeClass:'')+'" onclick="'+(options.close?'ST.closeModal()':'ST.setMainTab(\'training\')')+'" aria-label="'+backLabel+'">'+journalIcon('back')+'</button>'+
+    '<h2'+(options.headingId?' id="'+options.headingId+'"':'')+'>'+title+'</h2>'+renderHeaderEmail(true)+
+    (options.actions||renderHeaderNavigation(false,options.active))+'</header>';
 }
 
 function renderAdminList(){
@@ -3667,7 +3702,9 @@ function renderClient(){
   var html='';
   if(templatePageOpen()){html=renderTemplateManager();}
   else if(app.mainTab === 'stats'){
-    html='<header class="st-stats-return"><button onclick="ST.setMainTab(\'training\')">← Вернуться к тренировкам</button></header>'+renderStatsTabs()+(app.statsTab==='calendar' ? renderCalendar() : renderAnalysis());
+    var title={calendar:'Календарь',statistics:'Статистика',analysis:'Анализ'}[app.statsTab];
+    var statsContent={calendar:renderCalendar,statistics:renderStatistics,analysis:renderAnalysis}[app.statsTab];
+    html=renderInternalHeader(title,{active:app.statsTab})+statsContent();
   }else{
     html=commonHeader(true)+'</div><div class="st-session-panel">'+renderJournalHeader()+'<div class="st-journal-canvas">'+renderJournal()+'</div></div>'+renderSessionSaveState()+
       '<div class="st-history-bottom-bar" aria-label="Прокрутка истории тренировок" tabindex="0"><div style="height:1px"></div></div>';
@@ -3734,7 +3771,7 @@ function renderTypes(){
   if(app.canCoach)options='<button type="button" class="st-type '+(app.allExercises?'active':'')+'" aria-pressed="'+app.allExercises+'" onclick="ST.showAllExercises()">Все</button>'+options;
   return '<div class="st-template-row"><div class="st-types">'+options+'</div>'+
     '<details class="st-template-select"><summary title="'+esc(name)+'"><span>'+esc(name)+'</span>'+journalChevron()+'</summary>'+
-    '<div class="st-template-options">'+options+'</div></details><button class="st-template-edit" onclick="ST.openTemplates()" aria-label="Управление шаблонами" title="Управление шаблонами">✎</button></div>';
+    '<div class="st-template-options">'+options+'</div></details><button class="st-template-edit" onclick="ST.openTemplates()" aria-label="Управление шаблонами" title="Управление шаблонами">'+journalIcon('edit')+'</button></div>';
 }
 
 function historyButtons(board,ready){
@@ -3876,7 +3913,7 @@ function buildJournalLayout(){
   Object.keys(app.workouts).forEach(function(type){catalogues[type]=app.workouts[type].catalog;});
   return StrengthJournalModel.journalLayout({sessions:currentWorkout().sessions,templates:app.templates,
     catalogue:templateBoardCatalog(),catalogues:catalogues,type:app.workoutType,all:app.allExercises,compact:app.journalView==='exercise',
-    focusId:app.journalFocusSession,pendingIds:app.journalPendingIds,selectedIndex:app.selectedIndex,today:todayKey()});
+    focusId:app.journalFocusSession,blankEdit:app.journalBlankEdit,pendingIds:app.journalPendingIds,selectedIndex:app.selectedIndex,today:todayKey()});
 }
 
 function journalAddExercise(index){
@@ -3980,9 +4017,10 @@ function renderPreviousExecutions(exercise){
 
 
 function journalIcon(kind){
-  var paths={progression:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7h7m-6.5 4h.01m5.99 0h.01M9 15h.01m5.99 0h.01M9 18h.01m5.99 0h.01"/>',undo:'<path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 5 5v3"/>',redo:'<path d="m15 5 5 5-5 5m5-5H10a5 5 0 0 0-5 5v3"/>',back:'<path d="m11 5-7 7 7 7M4 12h16"/>',stats:'<path d="M3 20V4M3 20h18M5 16l5-5 4 3 6-9M15 5h5v5"/>',account:'<circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-4.2 3.3-6.3 7.5-6.3s6.7 2.1 7.5 6.3"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'};
-  paths.add='<path d="M12 5v14M5 12h14"/>';
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">'+paths[kind]+'</svg>';
+  var names={progression:'calculator',undo:'undo-2',redo:'redo-2',back:'arrow-left',
+    stats:'chart-no-axes-combined',account:'user-round',eye:'eye',calendar:'calendar-days',
+    add:'plus',statistics:'chart-column',help:'circle-help',edit:'pencil'};
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#'+names[kind]+'"/></svg>';
 }
 
 function workoutNumberSuffix(session){
@@ -4053,7 +4091,7 @@ function journalDate(index,session,className,exerciseId){
     journalDateField(index,session)+(exerciseId?journalExerciseTools(index,exerciseId,true):'<button class="st-toolbar-delete" onclick="ST.deleteSession('+index+')" aria-label="Удалить тренировку'+workoutNumberSuffix(session)+'" title="Удалить всю тренировку'+workoutNumberSuffix(session)+'">×</button>'+journalSendPlan(index,session))+'</div>';
 }
 
-function journalExerciseTone(order){
+function journalExerciseTone(order,workoutType=app.workoutType){
   var palettes=[
     ['hsl(205 42% 93%)','hsl(25 42% 93%)','hsl(175 42% 93%)','hsl(340 42% 93%)','hsl(85 42% 93%)','hsl(265 42% 93%)','hsl(45 42% 93%)'],
     ['hsl(217 40% 92%)','hsl(37 40% 92%)','hsl(187 40% 92%)','hsl(352 40% 92%)','hsl(97 40% 92%)','hsl(277 40% 92%)','hsl(57 40% 92%)'],
@@ -4061,7 +4099,7 @@ function journalExerciseTone(order){
     ['hsl(227 38% 93%)','hsl(47 38% 93%)','hsl(197 38% 93%)','hsl(2 38% 93%)','hsl(107 38% 93%)','hsl(287 38% 93%)','hsl(67 38% 93%)'],
     ['hsl(183 40% 92%)','hsl(3 40% 92%)','hsl(153 40% 92%)','hsl(318 40% 92%)','hsl(63 40% 92%)','hsl(243 40% 92%)','hsl(23 40% 92%)']
   ];
-  var templates=app.templates.filter(function(t){return t.active!==false;}),position=templates.findIndex(function(t){return Number(t.workout_type)===app.workoutType;});
+  var templates=app.templates.filter(function(t){return t.active!==false;}),position=templates.findIndex(function(t){return Number(t.workout_type)===Number(workoutType);});
   var tone=palettes[Math.max(0,position)%palettes.length][order%7];
   return '--st-ex-bg:'+tone+';--st-ex-line:'+tone;
 }
@@ -4230,11 +4268,10 @@ function bindJournalAxes(){
 function renderTemplateManager(){
   var active=app.templates.filter(function(t){return t.active!==false&&t.hidden!==true;}).concat(app.templates.filter(function(t){return t.active!==false&&t.hidden===true;}));
   var ready=typeof StrengthTemplateBoard!=='undefined'&&templateBoardReady();
-  var html='<section class="st-template-page" aria-label="Редактирование шаблонов"><header class="st-template-board-heading st-shared-toolbar">'+
-    '<button class="st-modal-btn st-manager-back" onclick="ST.closeModal()">'+journalIcon('back')+'<span>К тренировкам</span></button>'+
-    '<h1>Редактирование шаблонов</h1>'+renderHeaderEmail(true)+historyButtons(true,ready)+
-    '<div class="st-template-board-actions"><span id="st-template-board-status" role="status"></span><button class="st-modal-btn" '+(!ready?'disabled':'')+' onclick="ST.addTemplate()">＋ Шаблон</button>'+
-    '<button class="st-modal-btn st-modal-save" onclick="ST.closeModal()">Готово</button></div></header>';
+  var actions=historyButtons(true,ready)+'<div class="st-template-board-actions"><span id="st-template-board-status" role="status"></span><button class="st-modal-btn" '+(!ready?'disabled':'')+' onclick="ST.addTemplate()">＋ Шаблон</button>'+
+    '<button class="st-modal-btn st-modal-save" onclick="ST.closeModal()">Готово</button></div>';
+  var html='<section class="st-template-page" aria-label="Редактирование шаблонов">'+
+    renderInternalHeader('Редактирование шаблонов',{template:true,close:true,actions:actions});
   if(!ready){
     var retry=typeof StrengthTemplateBoard==='undefined'?'<button class="st-modal-btn" onclick="location.reload()">Обновить страницу</button>':'<button class="st-modal-btn" onclick="ST.openTemplates()">Повторить</button>';
     html+='<div class="st-template-board-loading" role="status">'+(app.boardError?esc(app.boardError)+' '+retry:'Загружаю состав шаблонов…')+'</div>';
@@ -4790,36 +4827,6 @@ function renderNote(
    STATS CALENDAR
 ========================================================= */
 
-function renderStatsTabs(){
-
-  return (
-    '<div class="st-stat-tabs">'+
-      '<button class="st-stat-tab '+
-      (
-        app.statsTab ===
-        'calendar'
-        ?
-        'active'
-        :
-        ''
-      )+
-      '" onclick="ST.setStatsTab(\'calendar\')">Календарь</button>'+
-      '<button class="st-stat-tab '+
-      (
-        app.statsTab ===
-        'analysis'
-        ?
-        'active'
-        :
-        ''
-      )+
-      '" onclick="ST.setStatsTab(\'analysis\')">Анализ</button>'+
-    '</div>'
-  );
-
-}
-
-
 function allDatedSessions(){
   return currentWorkout().sessions.filter(function(session){return !!session.date;}).map(function(session){return {type:session.workoutType,sessionId:session.session_id,session:session};});
 }
@@ -4863,143 +4870,58 @@ function monthName(month){
 
 function templateTitle(type){var template=app.templates.find(function(item){return Number(item.workout_type)===Number(type);});return template && template.title || 'Шаблон '+type;}
 function calendarTone(type){var palette=['#c6e4fa','#f7d9ba','#d7edc1','#f3cbdc','#c6ece7','#e5d9f5','#f3e8af'];var position=app.templates.findIndex(function(item){return Number(item.workout_type)===Number(type);});return palette[(position<0?Number(type)-1:position)%palette.length];}
+var calendarStatusLabels={done:'Выполнена',started:'Начата',planned:'Запланирована'};
+function calendarWorkoutStatus(session){
+  var sets=session.exercises.flatMap(function(exercise){return exercise.sets;});
+  function performed(set){return Number.isFinite(Number(set.factReps))&&Number(set.factReps)>0;}
+  var working=sets.filter(function(set){return set.role==='work';});
+  if(working.length&&working.every(function(set){return performed(set)&&!blank(set.factWeight)&&Number.isFinite(Number(set.factWeight))&&Number(set.factWeight)>=0;}))return 'done';
+  return sets.some(performed)?'started':'planned';
+}
 
 function renderCalendar(){
-
-  var year =
-    app.calendarYear;
-
-  var month =
-    app.calendarMonth;
-
-  var first =
-    new Date(
-      year,
-      month,
-      1
-    );
-
-  var firstWeekday =
-    first.getDay();
-
-  firstWeekday =
-    firstWeekday === 0
-    ?
-    6
-    :
-    firstWeekday-1;
-
-  var days =
-    new Date(
-      year,
-      month+1,
-      0
-    ).getDate();
-
-  var html =
-    '<div class="st-calendar-wrap">'+
-      '<div class="st-card st-calendar-card">'+
-        '<div class="st-calendar-top">'+
-          '<div class="st-calendar-title">'+
-            monthName(month)+
-            ' '+
-            year+
-          '</div>'+
-          '<div class="st-calendar-nav">'+
-            '<button class="st-cal-arrow" onclick="ST.prevMonth()">‹</button>'+
-            '<button class="st-cal-arrow" onclick="ST.nextMonth()">›</button>'+
-          '</div>'+
-        '</div>'+
-        '<div class="st-calendar-legend">'+
-          app.templates.filter(function(t){return t.active!==false || templateSessionIndices(t.workout_type).length;}).map(function(t){return '<div class="st-legend-item"><span class="st-legend-dot" style="background:'+calendarTone(t.workout_type)+'"></span>'+esc(templateTitle(t.workout_type))+'</div>';}).join('')+
-        '</div>'+
-        '<div class="st-week-head">'+
-          '<div class="st-week-name">ПН</div>'+
-          '<div class="st-week-name">ВТ</div>'+
-          '<div class="st-week-name">СР</div>'+
-          '<div class="st-week-name">ЧТ</div>'+
-          '<div class="st-week-name">ПТ</div>'+
-          '<div class="st-week-name">СБ</div>'+
-          '<div class="st-week-name">ВС</div>'+
-        '</div>'+
-        '<div class="st-calendar-grid">';
-
-  var i;
-
-  for(
-    i=0;
-    i<firstWeekday;
-    i++
-  ){
-
-    html +=
-      '<div class="st-calendar-day empty"></div>';
-
+  var year=app.calendarYear,month=app.calendarMonth,today=todayKey();
+  var firstWeekday=(new Date(year,month,1).getDay()+6)%7;
+  var days=new Date(year,month+1,0).getDate();
+  var monthSessions=new Map(),templates=new Set();
+  for(var day=1;day<=days;day++){
+    var date=dateKey(year,month,day),items=sessionsForDate(date);
+    if(!items.length)continue;
+    monthSessions.set(date,items);
+    items.forEach(function(item){templates.add(item.type);});
   }
-
-  for(
-    var day=1;
-    day<=days;
-    day++
-  ){
-
-    var key =
-      dateKey(
-        year,
-        month,
-        day
-      );
-
-    var items =
-      sessionsForDate(key);
-
-    if(!items.length){
-
-      html +=
-        '<div class="st-calendar-day">'+
-          '<div class="st-cal-number">'+day+'</div>'+
-        '</div>';
-
+  var legend=Array.from(templates).map(function(type){
+    return '<span class="st-legend-item"><span class="st-legend-dot" style="background:'+calendarTone(type)+'"></span>'+esc(templateTitle(type))+'</span>';
+  }).join('');
+  var weekdays=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(function(day){
+    return '<span class="st-week-name">'+day+'</span>';
+  }).join('');
+  var cells='<div class="st-calendar-day empty" aria-hidden="true"></div>'.repeat(firstWeekday),agenda='';
+  for(var day=1;day<=days;day++){
+    var date=dateKey(year,month,day),items=monthSessions.get(date),isToday=date===today;
+    var dayNumber='<span class="st-cal-number">'+day+'</span>';
+    var todayAttr=isToday?' aria-current="date"':'';
+    if(!items){
+      cells+='<div class="st-calendar-day"'+todayAttr+'>'+dayNumber+'</div>';
       continue;
-
     }
-
-    var cls =
-      items.length === 1
-      ?
-      't'+items[0].type
-      :
-      '';
-
-    var labels = [];
-
-    for(
-      i=0;
-      i<items.length;
-      i++
-    ){
-
-      labels.push('<span class="st-cal-entry" title="'+esc(templateTitle(items[i].type))+'" style="background:'+calendarTone(items[i].type)+'">№'+esc(items[i].session.number)+'</span>');
-
-    }
-
-    html +=
-      '<button style="background:'+(items.length===1?calendarTone(items[0].type):'#fafafa')+'" class="st-calendar-day '+cls+'" onclick="ST.openCalendarDay(\''+key+'\')">'+
-        '<div class="st-cal-number">'+day+'</div>'+
-        '<div class="st-cal-workout">'+
-          labels.join('<br>')+
-        '</div>'+
-      '</button>';
-
+    var labels=items.map(function(item){
+      var name=templateTitle(item.type),number=workoutNumberSuffix(item.session);
+      return '<span class="st-cal-entry" data-calendar-status="'+calendarWorkoutStatus(item.session)+'" style="--st-calendar-tone:'+calendarTone(item.type)+'"><span class="st-cal-entry-name">'+esc(name)+number+'</span></span>';
+    }).join('');
+    var names=items.map(function(item){return esc(templateTitle(item.type))+workoutNumberSuffix(item.session);}).join(', ');
+    var button='type="button" data-calendar-date="'+date+'" aria-haspopup="dialog" onclick="ST.openCalendarDay(this.dataset.calendarDate,this)"';
+    cells+='<button '+button+' class="st-calendar-day"'+todayAttr+' aria-label="'+formatDate(date)+': '+names+'">'+dayNumber+
+      '<span class="st-cal-workout">'+labels+'</span></button>';
+    agenda+='<li><button '+button.replace('data-calendar-date','data-agenda-date').replace('this.dataset.calendarDate','this.dataset.agendaDate')+'><time datetime="'+date+'">'+formatDate(date).slice(0,5)+'</time><span>'+names+'</span></button></li>';
   }
-
-  html +=
-        '</div>'+
-      '</div>'+
-    '</div>';
-
-  return html;
-
+  return '<div class="st-calendar-wrap"><section class="st-card st-calendar-card">'+
+    '<div class="st-calendar-top"><h2 class="st-calendar-title">'+monthName(month)+' '+year+'</h2>'+
+    '<div class="st-calendar-nav"><button type="button" class="st-cal-arrow" aria-label="Предыдущий месяц" onclick="ST.prevMonth()">‹</button>'+
+    '<button type="button" class="st-cal-arrow" aria-label="Следующий месяц" onclick="ST.nextMonth()">›</button></div></div>'+
+    '<div class="st-calendar-legend">'+legend+'</div><div class="st-week-head">'+weekdays+'</div>'+
+    '<div class="st-calendar-grid">'+cells+'</div>'+
+    (agenda?'<ul class="st-calendar-agenda" aria-label="Тренировки месяца">'+agenda+'</ul>':'')+'</section></div>';
 }
 
 
@@ -5007,240 +4929,70 @@ function renderCalendar(){
    8RM
 ========================================================= */
 
-function calculate8RM(
-  weight,
-  reps,
-  rpe
-){
-
-  weight =
-    Number(weight);
-
-  reps =
-    Number(reps);
-
-  rpe =
-    Number(rpe);
-
-  if(
-    !isFinite(weight) ||
-    !isFinite(reps) ||
-    !isFinite(rpe) ||
-    weight <= 0 ||
-    reps <= 0 ||
-    rpe < 1 ||
-    rpe > 10
-  ){
-
-    return null;
-
-  }
-
-  return (
-    weight *
-    (
-      1 +
-      (
-        reps +
-        10 -
-        rpe
-      ) / 30
-    ) /
-    (
-      1 +
-      8 / 30
-    )
-  );
-
-}
-
-
-function session8RM(
-  session,
-  exerciseId
-){
-
-  var ex =
-    findExercise(
-      session,
-      exerciseId
-    );
-
-  if(
-    !ex ||
-    ex.sets.length < 2
-  ){
-    return null;
-  }
-
-  var candidates = [];
-
-  /*
-    Первый подход исключён.
-  */
-
-  for(
-    var i=1;
-    i<ex.sets.length;
-    i++
-  ){
-
-    var s =
-      ex.sets[i];
-
-    var estimate =
-      calculate8RM(
-        s.factWeight,
-        s.factReps,
-        s.rpe
-      );
-
-    if(
-      estimate === null
-    ){
-      continue;
-    }
-
-    candidates.push({
-      weight:
-        Number(
-          s.factWeight
-        ),
-
-      reps:
-        Number(
-          s.factReps
-        ),
-
-      rpe:
-        Number(
-          s.rpe
-        ),
-
-      set:
-        i+1,
-
-      estimate:
-        estimate
+function renderStatistics(){
+  var months=app.statsMonths||0,today=todayKey();
+  var end=new Date(today+'T00:00:00Z'),start=new Date(end);
+  start.setUTCDate(1);
+  start.setUTCMonth(start.getUTCMonth()-months);
+  var maxDay=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();
+  start.setUTCDate(Math.min(end.getUTCDate(),maxDay));
+  var lower=months?start.toISOString().slice(0,10):'';
+  var firstDate=null,items=new Map();
+  currentWorkout().sessions.forEach(function(day){
+    if(day.date&&(day.date<lower||day.date>today)||(!day.date&&months))return;
+    day.exercises.forEach(function(exercise){
+      var performed=exercise.sets.filter(function(set){return Number(set.factReps)>0;});
+      if(!performed.length)return;
+      if(day.date&&(!firstDate||day.date<firstDate))firstDate=day.date;
+      if(!items.has(exercise.id))items.set(exercise.id,{name:exerciseDisplayName(catalogItemById(exercise.id),exercise.name),total:0,dated:0});
+      var item=items.get(exercise.id),work=performed.filter(function(set){return set.role==='work';}).length;
+      item.total+=work;
+      if(day.date)item.dated+=work;
     });
-
-  }
-
-  if(!candidates.length){
-    return null;
-  }
-
-  var maxWeight =
-    candidates[0].weight;
-
-  for(
-    i=1;
-    i<candidates.length;
-    i++
-  ){
-
-    if(
-      candidates[i].weight >
-      maxWeight
-    ){
-
-      maxWeight =
-        candidates[i].weight;
-
-    }
-
-  }
-
-  var best = null;
-
-  for(
-    i=0;
-    i<candidates.length;
-    i++
-  ){
-
-    if(
-      candidates[i].weight !==
-      maxWeight
-    ){
-      continue;
-    }
-
-    if(
-      !best ||
-      candidates[i]
-        .estimate >
-      best.estimate
-    ){
-
-      best =
-        candidates[i];
-
-    }
-
-  }
-
-  return best;
-
+  });
+  var since=lower||firstDate;
+  var weeks=since?(1+(end-new Date(since+'T00:00:00Z'))/86400000)/7:0;
+  var asNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+  var periods=[[1,'1 месяц'],[2,'2 месяца'],[3,'3 месяца'],[0,'Всё время']].map(function(period){
+    return '<button type="button" aria-pressed="'+(period[0]===months)+'" onclick="ST.setStatsMonths('+period[0]+')">'+period[1]+'</button>';
+  }).join('');
+  var rows=Array.from(items.values()).sort(function(a,b){return b.total-a.total||a.name.localeCompare(b.name,'ru');}).map(function(item){
+    return '<tr><th scope="row">'+esc(item.name)+'</th><td>'+item.total+'</td><td>'+(weeks?asNumber.format(item.dated/weeks):'—')+'</td></tr>';
+  }).join('');
+  return '<section class="st-card st-volume-stats"><div class="st-volume-period" role="group" aria-label="Период">'+periods+'</div>'+
+    (rows?'<table><colgroup><col><col class="st-volume-value"><col class="st-volume-value"></colgroup><thead><tr><th scope="col">Упражнение</th><th scope="col">Рабочие подходы</th><th scope="col">В неделю</th></tr></thead><tbody>'+rows+'</tbody></table><p>Среднее учитывает все дни выбранного периода. Подходы без даты входят в итог за всё время.</p>':'<p>За этот период нет заполненных упражнений.</p>')+'</section>';
 }
 
-
-function statsHistory(
-  exerciseId
-){
-
-  var sessions =
-    currentWorkout()
-      .sessions;
-
-  var result = [];
-
-  for(
-    var i=0;
-    i<sessions.length;
-    i++
-  ){
-
-    if(!sessions[i].date){
-      continue;
-    }
-
-    var best =
-      session8RM(
-        sessions[i],
-        exerciseId
-      );
-
-    if(!best){
-      continue;
-    }
-
-    result.push({
-      date:
-        sessions[i].date,
-
-      number:
-        sessions[i].number,
-
-      estimate:
-        best.estimate,
-
-      weight:
-        best.weight,
-
-      reps:
-        best.reps,
-
-      rpe:
-        best.rpe
+function session8RM(session,exerciseId){
+  var exercise=findExercise(session,exerciseId);
+  if(!exercise)return null;
+  var sets=exercise.sets.map(function(set,index){
+    return {weight:Number(set.factWeight),reps:Number(set.factReps),rpe:Number(set.rpe),role:set.role,set:index+1};
+  }).filter(function(set){
+    return set.role==='work'&&Number.isFinite(set.weight)&&set.weight>0&&Number.isInteger(set.reps)&&set.reps>0;
+  });
+  var best=null,observed=null;
+  sets.forEach(function(set){
+    if(set.reps>12||!Number.isFinite(set.rpe)||set.rpe<1||set.rpe>10)return;
+    var estimate=set.weight*(30+set.reps+10-set.rpe)/38;
+    if(!best||estimate>best.estimate)best={...set,estimate};
+    if(set.reps!==8||set.rpe<9)return;
+    var exceeded=sets.some(function(other){
+      return (other.weight>=set.weight&&other.reps>8)||(other.weight>set.weight&&other.reps===8);
     });
-
-  }
-
-  return result;
-
+    if(!exceeded&&(!observed||set.weight>observed.weight||set.weight===observed.weight&&set.rpe>observed.rpe))observed=set;
+  });
+  return best?{...best,observed}:null;
 }
 
+function statsHistory(exerciseId){
+  var mode=catalogItemById(exerciseId)?.training?.mode;
+  if(mode&&mode!=='external')return [];
+  return currentWorkout().sessions.flatMap(function(day){
+    var result=day.date&&session8RM(day,exerciseId);
+    return result?[{date:day.date,number:day.number,...result}]:[];
+  }).sort(function(a,b){return a.date.localeCompare(b.date)||(a.number||0)-(b.number||0);});
+}
 
 function renderAnalysis(){
 
@@ -5415,197 +5167,33 @@ function renderAnalysis(){
 
 
 function renderChart(history){
-
-  var W = 820;
-  var H = 330;
-
-  var left = 45;
-  var right = 18;
-  var top = 30;
-  var bottom = 52;
-
-  var plotW =
-    W-left-right;
-
-  var plotH =
-    H-top-bottom;
-
-  var min =
-    history[0].estimate;
-
-  var max =
-    history[0].estimate;
-
-  var i;
-
-  for(
-    i=1;
-    i<history.length;
-    i++
-  ){
-
-    min =
-      Math.min(
-        min,
-        history[i]
-          .estimate
-      );
-
-    max =
-      Math.max(
-        max,
-        history[i]
-          .estimate
-      );
-
-  }
-
-  var range =
-    Math.max(
-      4,
-      max-min
-    );
-
-  var low =
-    min-
-    range*.25;
-
-  var high =
-    max+
-    range*.25;
-
-  function x(index){
-
-    if(
-      history.length === 1
-    ){
-      return (
-        left+
-        plotW/2
-      );
-    }
-
-    return (
-      left+
-      index*
-      plotW/
-      (
-        history.length-1
-      )
-    );
-
-  }
-
-  function y(value){
-
-    return (
-      top+
-      (
-        high-value
-      ) /
-      (
-        high-low
-      ) *
-      plotH
-    );
-
-  }
-
-  var path = '';
-
-  for(
-    i=0;
-    i<history.length;
-    i++
-  ){
-
-    path +=
-      (
-        i === 0
-        ?
-        'M '
-        :
-        ' L '
-      )+
-      x(i)+
-      ' '+
-      y(
-        history[i]
-          .estimate
-      );
-
-  }
-
-  var html =
-    '<div class="st-card st-chart-card">'+
-      '<div class="st-chart-title">Прогресс расчётного максимума ×8</div>'+
-      '<div class="st-chart-sub">Одна точка — одна тренировка.</div>'+
-      '<svg viewBox="0 0 '+W+' '+H+'">';
-
-  for(
-    var g=0;
-    g<5;
-    g++
-  ){
-
-    var gy =
-      top+
-      g*
-      plotH/4;
-
-    var val =
-      high-
-      g*
-      (
-        high-low
-      )/4;
-
-    html +=
-      '<line class="chart-grid" x1="'+left+'" y1="'+gy+'" x2="'+(W-right)+'" y2="'+gy+'"></line>'+
-      '<text class="chart-label" x="'+(left-8)+'" y="'+(gy+4)+'" text-anchor="end">'+
-        round1(val)+
-      '</text>';
-
-  }
-
-  if(
-    history.length > 1
-  ){
-
-    html +=
-      '<path class="chart-line" d="'+path+'"></path>';
-
-  }
-
-  for(
-    i=0;
-    i<history.length;
-    i++
-  ){
-
-    html +=
-      '<circle class="chart-point" cx="'+x(i)+'" cy="'+y(history[i].estimate)+'" r="6"></circle>'+
-      '<text class="chart-value" x="'+x(i)+'" y="'+(y(history[i].estimate)-11)+'" text-anchor="middle">'+
-        round1(
-          history[i].estimate
-        )+
-      '</text>'+
-      '<text class="chart-label" x="'+x(i)+'" y="'+(H-22)+'" text-anchor="middle">'+
-        formatDate(
-          history[i].date
-        ).slice(0,5)+
-      '</text>';
-
-  }
-
-  html +=
-      '</svg>'+
-    '</div>';
-
-  return html;
-
+  var minWidth=Math.max(260,history.length*18+60);
+  var width=Math.max(minWidth,root.clientWidth-48),height=320,left=44,right=width-24,bottom=251;
+  var values=history.flatMap(function(point){return point.observed?[point.estimate,point.observed.weight]:[point.estimate];});
+  var min=Math.min.apply(null,values),max=Math.max.apply(null,values),pad=Math.max(2,(max-min)*.12);
+  var y=function(value){return 16+(max+pad-value)*(bottom-16)/(max-min+pad*2);};
+  var x=function(index){return history.length===1?(left+right)/2:left+(right-left)*index/(history.length-1);};
+  var grid=Array.from({length:5},function(_,index){
+    var value=max+pad-index*(max-min+pad*2)/4,pos=y(value);
+    return '<line class="chart-grid" x1="'+left+'" x2="'+right+'" y1="'+pos+'" y2="'+pos+'"/><text class="chart-label" x="'+(left-6)+'" y="'+(pos+4)+'" text-anchor="end">'+round1(value)+'</text>';
+  }).join('');
+  var path=history.map(function(point,index){return (index?'L':'M')+x(index)+' '+y(point.estimate);}).join(' ');
+  var marks=history.map(function(point,index){
+    var px=x(index),py=y(point.estimate),label=formatDate(point.date),detail=label+' · '+point.weight+' × '+point.reps+' @'+point.rpe;
+    var control=point.observed,controlText=control?label+' · '+control.weight+' × 8 @'+control.rpe:'';
+    return '<circle class="chart-point" cx="'+px+'" cy="'+py+'" r="4"><title>'+esc(detail)+'</title></circle>'+
+      (control?'<circle class="chart-observed" cx="'+px+'" cy="'+y(control.weight)+'" r="6"><title>'+esc(controlText)+'</title></circle>':'')+
+      '<text class="chart-label" transform="translate('+px+' '+(bottom+8)+') rotate(-90)" text-anchor="end">'+label+'</text>';
+  }).join('');
+  var details=history.slice().reverse().map(function(point){
+    var control=point.observed;
+    return '<li>'+formatDate(point.date)+' · '+round1(point.estimate)+' кг'+(control?' · контрольный подход '+control.weight+' × 8 @'+control.rpe:'')+'</li>';
+  }).join('');
+  return '<section class="st-card st-chart-card"><h2 class="st-chart-title">Прогресс расчётного максимума ×8</h2>'+
+    '<div class="st-chart-legend"><span>Расчёт</span><span>Контрольный подход</span></div><div class="st-chart-scroll" tabindex="0" aria-label="График прогресса">'+
+    '<svg viewBox="0 0 '+width+' '+height+'" style="min-width:'+minWidth+'px" aria-hidden="true">'+grid+'<path class="chart-line" d="'+path+'"/>'+marks+'</svg></div>'+
+    '<details><summary>Значения по тренировкам</summary><ul>'+details+'</ul></details></section>';
 }
-
 
 function renderMethod(){
 
@@ -5613,10 +5201,10 @@ function renderMethod(){
     '<div class="st-card st-method">'+
       '<div class="st-method-title">Что такое расчётный максимум ×8</div>'+
       '<div class="st-method-text">'+
-        'Это оценка веса, который вы предположительно могли бы выполнить на 8 повторений в свежем рабочем подходе после разминки. Первый подход упражнения в расчёт не входит.'+
+        'Это оценка веса на восемь повторений. Для каждой тренировки берём лучший результат среди рабочих подходов с 1–12 повторениями и заполненным RPE.'+
       '</div>'+
       '<div class="st-method-text">'+
-        'Из остальных подходов сначала выбирается подход с самым большим фактическим весом. Если вес одинаковый — используется подход с более высоким расчётным результатом с учётом повторений и RPE.'+
+        'Оранжевая точка отмечает фактические восемь повторений при RPE 9–10. Она пропускается, если в той же тренировке на таком весе сделано больше повторений или восемь повторений сделано с большим весом.'+
       '</div>'+
       '<div class="st-formula">'+
         '8RM = вес × [1 + (повторы + 10 − RPE) / 30] ÷ [1 + 8 / 30]'+
@@ -5645,6 +5233,44 @@ function removalTemplateType(day){
 function modalWorkout(){
   return currentWorkout().sessions.find(function(day){return day.session_id===app.modal.sessionId;});
 }
+function showEditorDialog(title,message,action,onSubmit,initialName){
+  if(!root.isConnected||root.parentElement.querySelector('.st-action-dialog[open]'))return;
+  var editingName=initialName!==undefined;
+  var dialog=document.createElement('dialog');
+  dialog.className='st-modal st-action-dialog';
+  dialog.setAttribute('aria-labelledby','st-action-title');
+  if(!editingName){
+    dialog.setAttribute('role','alertdialog');
+    dialog.setAttribute('aria-describedby','st-action-description');
+  }
+  dialog.innerHTML='<form novalidate><div class="st-modal-title" id="st-action-title">'+esc(title)+'</div>'+
+    (message?'<p class="st-removal-note" id="st-action-description">'+esc(message)+'</p>':'')+
+    (editingName?'<input class="st-modal-input" aria-label="Новое название упражнения" aria-describedby="st-action-error" value="'+esc(initialName)+'" required maxlength="120" autofocus><p class="st-date-error" id="st-action-error" role="alert"></p>':'')+
+    '<div class="st-modal-actions"><button type="button" class="st-modal-btn st-modal-close" '+(editingName?'':'autofocus')+'>Отмена</button>'+
+    '<button type="submit" class="st-modal-btn '+(editingName?'st-modal-save':'st-remove-danger')+'">'+esc(action)+'</button></div></form>';
+  var nameField=dialog.querySelector('input');
+  if(nameField)nameField.oninput=function(){nameField.removeAttribute('aria-invalid');nameField.nextElementSibling.textContent='';};
+  var closeDialog=function(){dialog.close();};
+  dialog.querySelector('.st-modal-close').onclick=closeDialog;
+  dialog.querySelector('form').onsubmit=function(event){
+    event.preventDefault();
+    var name=nameField?.value.trim();
+    if(nameField&&!name){
+      nameField.setAttribute('aria-invalid','true');
+      nameField.nextElementSibling.textContent='Введите название упражнения';
+      nameField.focus();
+      return;
+    }
+    dialog.close();
+    onSubmit(name);
+  };
+  dialog.addEventListener('keydown',function(event){event.stopPropagation();});
+  dialog.addEventListener('close',function(){window.removeEventListener('popstate',closeDialog);dialog.remove();},{once:true});
+  root.before(dialog);
+  dialog.showModal();
+  window.addEventListener('popstate',closeDialog);
+  if(nameField)nameField.select();
+}
 function sessionExerciseResults(query){
   var day=modalWorkout();
   if(!day)return '';
@@ -5669,24 +5295,33 @@ function renderDatePicker(modal){
 
 function renderWorkoutOverview(day){
   var title=day.number?'Тренировка'+workoutNumberSuffix(day):'Черновик тренировки';
-  function value(weight,reps){
-    return blank(weight)&&blank(reps)?'—':(blank(weight)?'—':esc(weight))+' × '+(blank(reps)?'—':esc(reps));
-  }
-  var exercises=day.exercises.map(function(exercise){
+  var index=currentWorkout().sessions.indexOf(day);
+  var exercises=day.exercises.map(function(exercise,order){
     var showFact=StrengthJournalModel.hasFact(exercise);
-    var rows=exercise.sets.map(function(set,index){
-      if([set.planWeight,set.planReps,set.factWeight,set.factReps,set.rpe].every(blank)&&!set.completed)return '';
-      return '<tr><th scope="row">'+(index+1)+'</th><td>'+value(set.planWeight,set.planReps)+'</td>'+
-        (showFact?'<td>'+value(set.factWeight,set.factReps)+(blank(set.rpe)?'':' · RPE '+esc(set.rpe))+'</td>':'')+'</tr>';
+    var item=catalogItemById(exercise.id);
+    var rows=exercise.sets.map(function(set,setIndex){
+      function cell(field,placeholder){
+        var isPlan=field.startsWith('plan');
+        var tone=isPlan?planFieldTone(index,exercise.id,setIndex,field,set[field]):'';
+        return '<span class="st-preview-value '+tone+(blank(set[field])?' st-preview-empty':'')+'" data-field="'+field+'">'+(blank(set[field])?placeholder:esc(set[field]))+'</span>';
+      }
+      var warmup=set.role==='warmup';
+      var rowStart='<div class="st-grid-set"><span class="st-modern-number '+(warmup?'st-warmup':'st-work')+'" title="'+(warmup?'Разминочный':'Рабочий')+' подход">'+(setIndex+1)+'</span>';
+      var plan=cell('planWeight','кг')+cell('planReps','раз');
+      var fact=showFact?'<span class="st-set-done '+StrengthJournalModel.completion(set)+'" aria-hidden="true">✓</span>'+cell('factWeight','кг')+cell('factReps','раз')+'<span class="st-rpe-button '+rpeClass(set.rpe)+'">'+(blank(set.rpe)?'—':esc(set.rpe))+'</span>':'';
+      return rowStart+plan+fact+'</div>';
     }).join('');
-    return '<section><h3>'+esc(exerciseDisplayName(catalogItemById(exercise.id),exercise.name))+'</h3>'+
-      (rows?'<table><thead><tr><th scope="col">Подход</th><th scope="col">План</th>'+(showFact?'<th scope="col">Факт</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table>':'<p>Подходы не заполнены</p>')+
-      (exercise.note?'<p>'+esc(exercise.note)+'</p>':'')+(exercise.coachNote?'<p>Примечание тренера · '+esc(exercise.coachNote)+'</p>':'')+'</section>';
+    return '<article class="st-modern-exercise st-overview-exercise'+(showFact?'':' st-overview-plan-only')+'" style="'+journalExerciseTone(order,day.workoutType)+'">'+
+      '<header class="st-modern-head"><div class="st-modern-title"><span class="st-exercise-number">'+(order+1)+'</span><h3>'+exerciseNameHtml(item,exercise.name)+'</h3></div></header>'+
+      '<div class="st-modern-editor">'+(rows?'<div class="st-grid-labels"><span class="st-plan-label">План</span>'+(showFact?'<span class="st-fact-label">Факт</span><span>RPE</span>':'')+'</div>'+rows:'<p>Подходы не заполнены</p>')+
+      (exercise.note?'<p class="st-overview-note">'+esc(exercise.note)+'</p>':'')+(exercise.coachNote?'<p class="st-overview-note st-coach-note">Примечание тренера · '+esc(exercise.coachNote)+'</p>':'')+'</div></article>';
   }).join('');
   return '<div class="st-modal-bg"><section class="st-modal st-workout-overview" role="dialog" aria-modal="true" aria-labelledby="st-overview-title">'+
     '<header class="st-modal-heading"><h2 id="st-overview-title" class="st-modal-title">'+title+'</h2><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header>'+
     '<p class="st-overview-meta">'+esc(day.date?formatDate(day.date):'Без даты')+' · '+esc(templateTitle(day.workoutType))+'</p>'+
-    (exercises||'<p>Нет упражнений</p>')+'</section></div>';
+    (exercises?'<div class="st-overview-cards">'+exercises+'</div>':'<p>Нет упражнений</p>')+
+    (app.modal.calendarDate?'<div class="st-modal-actions"><button type="button" class="st-modal-btn" data-workout-id="'+esc(day.session_id)+'" onclick="ST.jumpToSession(this.dataset.workoutId)">Открыть в журнале</button></div>':'')+
+    '</section></div>';
 }
 
 function renderModal(){
@@ -5746,7 +5381,8 @@ function renderModal(){
           '<div class="st-modal-title">Добавить пользователя</div>'+
           '<div class="st-modal-sub">Пользователь будет добавлен в базу с тремя пустыми шаблонами тренировок.</div>'+
           '<input id="st-new-user-name" class="st-modal-input" placeholder="Имя">'+
-          '<input id="st-new-user-email" class="st-modal-input" placeholder="Email" type="email">'+
+          '<input id="st-new-user-email" class="st-modal-input" aria-label="Email" placeholder="Email" type="email">'+
+          '<p id="st-add-user-error" class="st-date-error" role="alert"></p>'+
           '<div class="st-modal-actions">'+
             '<button class="st-modal-btn st-modal-close" onclick="ST.closeModal()">Отмена</button>'+
             '<button class="st-modal-btn st-modal-save" onclick="ST.addUser()">Добавить</button>'+
@@ -5802,7 +5438,9 @@ function renderModal(){
   }
 
   if(app.modal.type === 'tutorial'){
-    return '<section class="st-tutorial-frame" role="dialog" aria-modal="true" aria-label="Как пользоваться тренировками"><iframe src="/assets/strength-tutorial/index.html?v=20261023" title="Справка по силовым тренировкам"></iframe></section>';
+    return '<section class="st-tutorial-frame" role="dialog" aria-modal="true" aria-label="Как пользоваться тренировками">'+
+      renderInternalHeader('Как пользоваться тренировками',{close:true,backLabel:'Закрыть справку',active:'tutorial'})+
+      '<iframe src="/assets/strength-tutorial/index.html?v=20261023" title="Справка по силовым тренировкам"></iframe></section>';
   }
 
   if(app.modal.type === 'exerciseInfo'){
@@ -5811,13 +5449,13 @@ function renderModal(){
       templateBoardItems(boardType).find(function(item){return String(item.exercise_id)===String(app.modal.exerciseId);});
     if(info && info.source === 'custom'){
       return '<section class="st-exercise-guide" role="dialog" aria-modal="true" aria-labelledby="st-guide-title">'+
-        '<header class="st-guide-header"><h2 id="st-guide-title">'+exerciseNameHtml(info,info.exercise_name)+'</h2><button class="st-guide-close" onclick="ST.closeModal()" aria-label="Закрыть информацию об упражнении">×</button></header>'+
+        renderInternalHeader(exerciseNameHtml(info,info.exercise_name),{close:true,closeClass:'st-guide-close',headingId:'st-guide-title',backLabel:'Закрыть информацию об упражнении'})+
         '<div class="st-guide-body" tabindex="0"><div class="st-guide-copy"><p>Вы сами добавили это упражнение. Для него пока нет подготовленного описания.</p></div></div></section>';
     }
     if(info && info.guide){
       var guide = info.guide;
       var guideHtml = '<section class="st-exercise-guide" role="dialog" aria-modal="true" aria-labelledby="st-guide-title">'+
-        '<header class="st-guide-header"><h2 id="st-guide-title">'+esc(info.full_name || guide.title || info.exercise_name)+'</h2><button class="st-guide-close" onclick="ST.closeModal()" aria-label="Закрыть информацию об упражнении">×</button></header>'+
+        renderInternalHeader(esc(info.full_name || guide.title || info.exercise_name),{close:true,closeClass:'st-guide-close',headingId:'st-guide-title',backLabel:'Закрыть информацию об упражнении'})+
         '<div class="st-guide-body" tabindex="0">'+
         '<img class="st-guide-demo" src="'+esc(info.media_url)+'" alt="Демонстрация упражнения">'+renderTrainingSummary(info)+
         '<div class="st-guide-copy"><h3>Положение</h3><p>'+esc(guide.position)+'</p><h3>Движение</h3><p>'+esc(guide.movement)+'</p><h3>Детали</h3><ul>';
@@ -5901,56 +5539,15 @@ function renderModal(){
 }
 
 
-function renderCalendarDayModal(
-  date
-){
-
-  var items =
-    sessionsForDate(date);
-
-  var html =
-    '<div class="st-modal-bg">'+
-      '<div class="st-modal">'+
-        '<div class="st-modal-title">'+
-          formatDate(date)+
-        '</div>'+
-        '<div class="st-modal-sub">'+
-          weekday(date)+
-        '</div>';
-
-  for(
-    var i=0;
-    i<items.length;
-    i++
-  ){
-
-    html +=
-      '<button class="st-user-card" style="margin-top:10px;" data-session-id="'+esc(items[i].sessionId)+'" onclick="ST.jumpToSession(this.dataset.sessionId)">'+
-        '<div class="st-user-card-name">Шаблон '+items[i].type+' · тренировка №'+items[i].session.number+'</div>'+
-        '<div class="st-user-card-meta">'+
-          (
-            isFilled(
-              items[i].session
-            )
-            ?
-            'Заполнена'
-            :
-            'Не заполнена'
-          )+
-        '</div>'+
-      '</button>';
-
-  }
-
-  html +=
-        '<div class="st-modal-actions">'+
-          '<button class="st-modal-btn st-modal-close" onclick="ST.closeModal()">Закрыть</button>'+
-        '</div>'+
-      '</div>'+
-    '</div>';
-
-  return html;
-
+function renderCalendarDayModal(date){
+  var items=sessionsForDate(date).map(function(item){
+    return '<button type="button" class="st-user-card st-calendar-list-workout" data-workout-id="'+esc(item.sessionId)+'" onclick="ST.openCalendarWorkout(this.dataset.workoutId)">'+
+      '<span class="st-user-card-name">'+esc(templateTitle(item.type))+' · тренировка'+workoutNumberSuffix(item.session)+'</span>'+
+      '<span class="st-user-card-meta">'+calendarStatusLabels[calendarWorkoutStatus(item.session)]+'</span></button>';
+  }).join('');
+  return '<div class="st-modal-bg"><section class="st-modal st-calendar-day-modal" role="dialog" aria-modal="true" aria-labelledby="st-calendar-day-title">'+
+    '<header class="st-modal-heading"><h2 class="st-modal-title" id="st-calendar-day-title">'+formatDate(date)+'</h2><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header>'+
+    '<p class="st-modal-sub">'+weekday(date)+'</p>'+items+'</section></div>';
 }
 
 
@@ -6267,6 +5864,7 @@ window.ST = {
   chooseTemplate:function(button,type){var dropdown=button.closest('details');if(dropdown)dropdown.open=false;ST.setWorkoutType(type);},
   toggleJournalView:function(){
     app.journalView=app.journalView==='exercise'?'training':'exercise';
+    app.journalBlankEdit=null;
     app.rpeMenu=null;app.axisResetRight=true;app.axisTargetSession=null;render();
   },
   toggleProgression:function(button){
@@ -6383,8 +5981,13 @@ window.ST = {
     app.workouts[id]={workout_types:[],sessions:[],catalog:copyCatalog(sourceCatalog).map(function(item){item.active=false;return item;})};queueTemplateSave();render();
   },
   removeTemplate:function(id){
+    var item=app.templates.find(function(t){return Number(t.workout_type)===id&&t.active!==false;});
+    if(!item||hasSaveConflict())return;
+    showEditorDialog('Удалить «'+item.title+'»?','История тренировок и упражнений сохранится. Действие можно отменить стрелкой в редакторе.','Удалить шаблон',function(){ST.confirmRemoveTemplate(id);});
+  },
+  confirmRemoveTemplate:function(id){
     var item=app.templates.find(function(t){return Number(t.workout_type)===id;});
-    if(!item || !window.confirm('Удалить «'+item.title+'»? История тренировок и упражнений сохранится. Действие можно отменить стрелкой в редакторе.'))return;
+    if(!item||item.active===false||hasSaveConflict())return;
     rememberBoardChange();
     item.active=false;
     if(app.managerSavePending){
@@ -6478,15 +6081,14 @@ window.ST = {
       :
       '';
 
-    if(!email){
-
-      alert(
-        'Введите email'
-      );
-
+    var errorMessage=root.querySelector('#st-add-user-error');
+    if(!errorMessage||!emailEl)return;
+    if(!email||!emailEl.validity.valid){
+      errorMessage.textContent=email?'Введите корректный email':'Введите email';
+      emailEl.focus();
       return;
-
     }
+    errorMessage.textContent='';
 
     postApi({
       action:
@@ -6510,28 +6112,23 @@ window.ST = {
     })
     .catch(function(error){
 
-      alert(
-        error.message
-      );
+      errorMessage.textContent=error.message;
 
     });
 
   },
 
 
-  setMainTab:function(tab){
-  app.mainTab=tab;app.modal=null;app.rpeMenu=null;
-  render();window.scrollTo(0,0);
-},
-
-
-  setStatsTab:function(tab){
-
-    app.statsTab = tab;
-    app.modal = null;
-
+  setStatsMonths:function(months){
+    var keepFocus=document.activeElement?.matches('.st-volume-period button');
+    app.statsMonths=months;
     render();
-
+    if(keepFocus)root.querySelector('.st-volume-period [aria-pressed="true"]')?.focus({preventScroll:true});
+  },
+  setMainTab:function(tab,statsTab){
+    app.mainTab=tab;app.modal=null;app.rpeMenu=null;
+    if(tab==='stats')app.statsTab=statsTab||'calendar';
+    render();window.scrollTo(0,0);
   },
 
 
@@ -6542,6 +6139,7 @@ window.ST = {
     delete app.axisPositions.training;
     app.allExercises=true;
     app.journalFocusSession=null;
+    app.journalBlankEdit=null;
     app.axisResetRight=true;
     ensureJournalTemplates().catch(function(){});
     render();
@@ -6552,6 +6150,7 @@ window.ST = {
     delete app.axisPositions.training;
     app.allExercises=false;
     app.journalFocusSession=null;
+    app.journalBlankEdit=null;
     app.axisResetRight=true;
 
     app.workoutType =
@@ -6911,6 +6510,10 @@ window.ST = {
     var canAssign=lists[type]&&item.catalog_active!==false&&['base','custom'].includes(item.source);
     if(!canAssign&&!restoring)return;
     app.modal=null;
+    if(app.allExercises&&app.journalView==='exercise'){
+      app.journalBlankEdit={sessionId:day.session_id,exerciseId:id};
+      app.axisTargetSession=day.session_id;
+    }
     if(!restoring&&canAssign&&!lists[type].includes(id)){
       lists[type].push(id);applyTemplateBoardLists(lists,false,true,day);
     }else{
@@ -7477,43 +7080,29 @@ window.ST = {
 
 
   renameExercise:function(id){
-    var catalog = app.managerDraft || [];
-    for(var i=0;i<catalog.length;i++){
-      if(String(catalog[i].exercise_id) !== String(id) || catalog[i].source !== 'custom'){
-        continue;
-      }
-      var name = window.prompt('Новое название упражнения',catalog[i].exercise_name);
-      if(name === null){ return; }
-      name = String(name).trim();
-      if(name){
-        rememberManagerChange();
-        catalog[i].exercise_name = name;
-        catalog[i].short_name = name;
-        catalog[i].full_name = name;
-        queueManagerSave();
-      }
+    var exercise=(app.managerDraft||[]).find(function(item){return String(item.exercise_id)===String(id)&&item.source==='custom';});
+    if(!exercise)return;
+    showEditorDialog('Переименовать упражнение','','Сохранить',function(name){
+      rememberManagerChange();
+      exercise.exercise_name=name;
+      exercise.short_name=name;
+      exercise.full_name=name;
+      queueManagerSave();
       render();
-      return;
-    }
+    },exercise.exercise_name);
   },
 
 
   deleteExercise:function(id){
-    var catalog = app.managerDraft || [];
-    for(var i=0;i<catalog.length;i++){
-      if(String(catalog[i].exercise_id) !== String(id) || catalog[i].source !== 'custom'){
-        continue;
-      }
-      if(!window.confirm('Удалить своё упражнение из каталога? Старая история останется сохранена.')){
-        return;
-      }
+    var exercise=(app.managerDraft||[]).find(function(item){return String(item.exercise_id)===String(id)&&item.source==='custom';});
+    if(!exercise)return;
+    showEditorDialog('Удалить «'+exercise.exercise_name+'» из каталога?','История выполненных тренировок сохранится.','Удалить упражнение',function(){
       rememberManagerChange();
-      catalog[i].active = false;
-      catalog[i].catalog_active = false;
+      exercise.active=false;
+      exercise.catalog_active=false;
       queueManagerSave();
       render();
-      return;
-    }
+    });
   },
 
 
@@ -7551,8 +7140,10 @@ window.ST = {
 
 
   openTutorial:function(){
+    if(app.modal?.type==='tutorial')return;
     app.modal={type:'tutorial'};
     render();
+    root.querySelector('.st-tutorial-frame .st-manager-back')?.focus({preventScroll:true});
   },
 
 
@@ -7751,15 +7342,19 @@ window.ST = {
   },
 
 
-  openCalendarDay:function(date){
-
-    app.modal = {
-      type:'calendarDay',
-      date:date
-    };
-
+  openCalendarDay:function(date,trigger){
+    var items=sessionsForDate(date);
+    if(items.length===1){ST.openCalendarWorkout(items[0].sessionId,trigger);return;}
+    app.modal={type:'calendarDay',date:date,calendarAgenda:!!trigger?.closest('.st-calendar-agenda')};
     render();
-
+    root.querySelector('.st-calendar-day-modal .st-modal-close')?.focus({preventScroll:true});
+  },
+  openCalendarWorkout:function(id,trigger){
+    var day=currentWorkout().sessions.find(function(session){return session.session_id===id;});
+    if(!day||!day.date)return;
+    app.modal={type:'workoutOverview',sessionId:id,calendarDate:day.date,calendarList:app.modal?.type==='calendarDay',calendarAgenda:app.modal?.calendarAgenda||!!trigger?.closest('.st-calendar-agenda')};
+    renderWithoutViewportJump();
+    root.querySelector('.st-workout-overview .st-modal-close')?.focus({preventScroll:true});
   },
 
 
@@ -7792,9 +7387,7 @@ window.ST = {
 
   openExerciseStats:function(id){
     app.statsExerciseId = id;
-    app.mainTab = 'stats';
-    app.modal = null;
-    render();
+    ST.setMainTab('stats','analysis');
   },
 
 
@@ -7811,7 +7404,7 @@ window.ST = {
   closeModal:function(){
     var overview=app.modal?.type==='workoutOverview'?app.modal:null;
     var info=app.modal?.type==='exerciseInfo'?app.modal:null;
-    app.modal=info?.boardType===undefined?null:{type:'templates'};
+    app.modal=overview?.calendarList?{type:'calendarDay',date:overview.calendarDate,calendarAgenda:overview.calendarAgenda}:info?.boardType===undefined?null:{type:'templates'};
     render();
     if(info&&!screenHistory?.pending)focusExerciseInfo(info);
     if(overview&&!screenHistory?.pending)focusWorkoutOverview(overview);
@@ -7927,7 +7520,7 @@ document.addEventListener('keydown',function(event){
   if(app.startingDraft)return;
   var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open]');
   if(dropdown&&event.key==='Escape'){dropdown.open=false;dropdown.querySelector('summary').focus();return;}
-  if(app.modal&&['journalExerciseRemoval','sessionDate','deleteWorkout','workoutOverview'].includes(app.modal.type)){
+  if(app.modal&&['journalExerciseRemoval','sessionDate','deleteWorkout','workoutOverview','calendarDay'].includes(app.modal.type)){
     if(event.key==='Escape'){event.preventDefault();ST.closeModal();return;}
     if(event.key==='Tab'){
       var activeModal=root.querySelector('.st-modal-bg .st-modal');
@@ -8016,8 +7609,14 @@ function showFatal(error){
    INIT
 ========================================================= */
 
+function readScreenLocation(){
+  var view=new URLSearchParams(location.search).get('view');
+  app.mainTab=['stats','statistics','analysis'].includes(view)?'stats':'training';
+  app.statsTab=view==='analysis'||view==='statistics'?view:'calendar';
+}
+
 function init(){
-  app.mainTab=new URLSearchParams(location.search).get('view')==='stats'?'stats':'training';
+  readScreenLocation();
 
   if(MANAGED_TARGET){
     app.email = '';

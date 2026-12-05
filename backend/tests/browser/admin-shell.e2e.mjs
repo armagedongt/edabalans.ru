@@ -50,21 +50,21 @@ const sampleUserDetail = {
   messengers:[{platform:"telegram",platform_user_id:"101",username:"anna",first_name:"Анна",subscription_status:"active",main_scenario_seen_at:null},{platform:"max",platform_user_id:"max-202",username:"maxanna",first_name:"Анна",subscription_status:"active",main_scenario_seen_at:"2026-08-04T12:00:00Z"}], phones:[],
   purchase_count:2, ltv_rub:12000, estimated_ltv_rub:0, total_ltv_rub:12000,
   payments:[
-    {id:"p2",product_code:"DQS",product_name:"Diet Quality Score",product_name_raw:"DQS",tariff:"Дополнение",amount:3000,amount_is_estimated:false,currency:"RUB",status:"paid",review_status:"ok",source:"robokassa",payment_system:"Robokassa",external_order_id:"2",paid_at:"2026-09-18T12:00:00Z",source_event_at:"2026-09-18T12:00:00Z"},
+    {id:"p2",product_code:"DQS",product_name:"Система оценки качества питания",product_name_raw:"DQS",tariff:"Дополнение",amount:3000,amount_is_estimated:false,currency:"RUB",status:"paid",review_status:"ok",source:"robokassa",payment_system:"Robokassa",external_order_id:"2",paid_at:"2026-09-18T12:00:00Z",source_event_at:"2026-09-18T12:00:00Z"},
     {id:"p1",product_code:"MASTERCLASS_STANDARD",product_name:"Мастер-класс",product_name_raw:"Мастер-класс",tariff:"Стандарт",amount:9000,amount_is_estimated:false,currency:"RUB",status:"paid",review_status:"ok",source:"robokassa",payment_system:"Robokassa",external_order_id:"1",paid_at:"2026-08-02T12:00:00Z",source_event_at:"2026-08-02T12:00:00Z"}
   ],
   purchased_products:[
-    {product_code:"DQS",product_name:"Diet Quality Score",tariff:"Дополнение",purchased_at:"2026-09-18T12:00:00Z"},
+    {product_code:"DQS",product_name:"Система оценки качества питания",tariff:"Дополнение",purchased_at:"2026-09-18T12:00:00Z"},
     {product_code:"MASTERCLASS_STANDARD",product_name:"Мастер-класс",tariff:"Стандарт",purchased_at:"2026-08-02T12:00:00Z"}
   ],
   accesses:[
     {code:"ACCESS_MASTERCLASS",name:"Мастер-класс",granted_at:"2026-08-02T12:00:00Z",expires_at:null,revoked_at:null,paused_at:null},
-    {code:"ACCESS_DQS",name:"Diet Quality Score",granted_at:"2026-09-18T12:00:00Z",expires_at:null,revoked_at:null,paused_at:null}
+    {code:"ACCESS_DQS",name:"Система оценки качества питания",granted_at:"2026-09-18T12:00:00Z",expires_at:null,revoked_at:null,paused_at:null}
   ],
   attribution:[{event_type:"first_seen",source:"telegram",utm_source:null,utm_campaign:null,landing_url:null,occurred_at:"2026-08-01T12:00:00Z"}],
   product_progress:[
     {code:"masterclass",name:"Мастер-класс",completed:12,total:20,percent:60,legacy_assumed_complete:false},
-    {code:"dqs",name:"Diet Quality Score",completed:8,total:30,percent:27,legacy_assumed_complete:false}
+    {code:"dqs",name:"Система оценки качества питания",completed:8,total:30,percent:27,legacy_assumed_complete:false}
   ],
   tags:[{id:"t1",name:"Мастер-класс",category:"purchase"}], notes:[{body:"Обсудить следующий этап",author:"Сергей",created_at:"2026-09-19T12:00:00Z"}],
   masterclass:{questionnaires:[],events:[],offers:[]}
@@ -182,7 +182,7 @@ const server = createServer((request, response) => {
   ]});
   if (url.pathname === "/admin/api/resources") return json(response, [
     {code:"ACCESS_MASTERCLASS",name:"Мастер-класс"},
-    {code:"ACCESS_DQS",name:"Diet Quality Score"},
+    {code:"ACCESS_DQS",name:"Система оценки качества питания"},
     {code:"ACCESS_RECIPES",name:"Рецепты"},
     {code:"ACCESS_CALORIES",name:"Курс о калориях"},
     {code:"ACCESS_STRENGTH",name:"Приложение тренировок"},
@@ -382,11 +382,11 @@ for (const [name, route] of Object.entries(integratedPages)) {
       assert.match(await page.locator(".crm-people-table tbody").textContent(), /с 01\.08\.2026.*первая покупка 02\.08\.2026.*Подписан/s);
       await page.getByRole("button", { name:"Показать тариф и доступы: Анна" }).hover();
       await page.getByText("Доступно", { exact:true }).waitFor();
-      assert.match(await page.locator(".crm-popover:visible").textContent(), /Мастер-класс.*Стандарт.*02\.08\.2026.*Доступно.*Diet Quality Score.*Прогресс курсов.*12 из 20/s);
+      assert.match(await page.locator(".crm-popover:visible").textContent(), /Мастер-класс.*Стандарт.*02\.08\.2026.*Доступно.*Система оценки качества питания.*Прогресс курсов.*12 из 20/s);
       assert.doesNotMatch(await page.locator(".crm-popover:visible").textContent(), /Позже куплено/);
       await page.getByRole("button", { name:"Показать оплаты: Анна" }).hover();
       await page.locator(".crm-popover:visible .crm-popover-title", { hasText:"Оплаты" }).waitFor();
-      assert.match(await page.locator(".crm-popover:visible").textContent(), /3\s000 ₽.*Diet Quality Score.*9\s000 ₽.*Мастер-класс.*Прогресс курсов.*12 из 20/s);
+      assert.match(await page.locator(".crm-popover:visible").textContent(), /3\s000 ₽.*Система оценки качества питания.*9\s000 ₽.*Мастер-класс.*Прогресс курсов.*12 из 20/s);
       assert.doesNotMatch(await page.locator(".crm-popover:visible").textContent(), /Robokassa/);
       await page.getByRole("button", { name:"Показать статус и прогресс: Анна" }).hover();
       await page.getByText(/Покупатель · прогресс/).waitFor();
@@ -462,7 +462,7 @@ for (const [name, route] of Object.entries(integratedPages)) {
       assert.equal(await page.locator(".crm-purchases-card .crm-inline-personal").count(), 1);
       assert.equal(await page.locator(".crm-purchases-card .crm-inline-personal").getAttribute("open"), null);
       assert.doesNotMatch(await page.locator("body").textContent(), /Просмотр и смена записываются в журнал админки/);
-      await page.getByRole("button", { name:"Показать прогресс: Diet Quality Score" }).hover();
+      await page.getByRole("button", { name:"Показать прогресс: Система оценки качества питания" }).hover();
       await page.getByText(/Покупатель · прогресс/).waitFor();
       assert.match(await page.locator(".crm-popover:visible").textContent(), /Мастер-класс.*12 из 20/s);
       if (evidence) await page.screenshot({ path: path.join(evidence, "admin-crm-profile-1440.png"), fullPage:true });

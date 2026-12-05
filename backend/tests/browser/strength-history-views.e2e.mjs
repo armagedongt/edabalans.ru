@@ -451,13 +451,14 @@ assert.equal(composition.writes.some(w=>w.action==='saveSession'),false,'composi
 assert.equal(JSON.stringify([composition.state.sessions,composition.state.session_exercises,composition.state.sets]),historyBefore);
 await composition.context.close();
 // Deleting a template discards its pending composition writes after the in-flight save settles.
-const deletion=await open(768),dp=deletion.page;dp.on('dialog',d=>d.accept());
+const deletion=await open(768),dp=deletion.page;
 await dp.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
 const releaseCatalog=deletion.holdNextCatalog();
 await dp.evaluate(id=>ST.boardRemove(1,id),guide[0].code);
 await dp.waitForFunction(()=>document.querySelector('#st-template-board-status').textContent.includes('Сохраняю'));
 await dp.evaluate(id=>ST.boardRemove(1,id),guide[1].code);
-await dp.getByRole('button',{name:'Удалить шаблон 1',exact:true}).click();releaseCatalog();
+await dp.getByRole('button',{name:'Удалить шаблон 1',exact:true}).click();
+await dp.getByRole('alertdialog').getByRole('button',{name:'Удалить шаблон',exact:true}).click();releaseCatalog();
 await dp.waitForFunction(()=>document.querySelector('#st-template-board-status')?.textContent==='Сохранено');
 assert.equal(deletion.state.workout_types.find(t=>t.workout_type===1).active,false);
 assert.equal(deletion.getOverlap(),false);
@@ -469,8 +470,11 @@ assert(Math.max(...heights)-Math.min(...heights)<1,'synthetic blank exercises pa
 await short.context.close();
 // Removing all templates preserves the catalogue for a replacement template.
 const replacement=await open(430),rp=replacement.page;
-rp.on('dialog',d=>d.accept());await rp.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
-for(const id of [1,2,3])await rp.getByRole('button',{name:'Удалить шаблон '+id,exact:true}).click();
+await rp.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
+for(const id of [1,2,3]){
+  await rp.getByRole('button',{name:'Удалить шаблон '+id,exact:true}).click();
+  await rp.getByRole('alertdialog').getByRole('button',{name:'Удалить шаблон',exact:true}).click();
+}
 await rp.getByRole('button',{name:'＋ Шаблон',exact:true}).click();await rp.locator('[data-board-column="4"] .st-template-add-button').click();
 assert.equal(await rp.locator('[data-board-add-id]').count(),2,'replacement can select the account catalogue');await replacement.context.close();
 // A successful retry clears the unsaved error indicator.
@@ -932,7 +936,7 @@ for(const width of [360,430,700,701,768,1440]){
  await page.clock.setFixedTime(new Date(2026,9,28,12));
  await page.reload();await wholeView(page);await page.locator('.st-view-toggle').waitFor();
  await page.evaluate(()=>ST.renameTemplate(1,'Верх'));await page.waitForTimeout(100);await page.evaluate(()=>ST.renameTemplate(2,'Низ'));await page.waitForTimeout(100);
- await page.getByRole('button',{name:'Статистика',exact:true}).click();
+ await page.getByRole('button',{name:'Календарь',exact:true}).click();
  const legend=await page.locator('.st-calendar-legend').textContent();assert(legend.includes('Верх')&&legend.includes('Низ'));
  assert(!/Т[123] №/.test(await page.locator('.st-cal-workout').first().textContent()));
  await page.screenshot({path:`${out}/calendar-template-names-430.png`});await trial.context.close();

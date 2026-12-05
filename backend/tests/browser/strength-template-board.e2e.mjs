@@ -11,6 +11,7 @@ const ids=guides.map(g=>g.code),out=process.env.QA_OUT;assert(out);await mkdir(o
 const browser=await browserType.launch(),results=[];
 async function open(width,managed=false,options={}){
  const context=await browser.newContext({viewport:{width,height:1000},hasTouch:width<=700}),page=await context.newPage();page.setDefaultTimeout(15000);
+ if(options.sources)await page.clock.setFixedTime(new Date(2026,10,25,12));
  const errors=[],writes=[],history=[{session_id:'old',session_number:1,workout_type:1,date:'2026-11-20'},
   {session_id:'archived',session_number:2,workout_type:4,date:'2026-11-19'}];
  const types=[{workout_type:1,title:'Верх',active:true,sort_order:1},{workout_type:2,title:'Низ',active:true,sort_order:2},{workout_type:3,title:'Пустой',active:true,sort_order:3},{workout_type:4,title:'Архив',active:false,sort_order:4}];
@@ -71,6 +72,13 @@ async function open(width,managed=false,options={}){
  await page.goto('http://127.0.0.1:8823'+(options.adminShell?'/admin/strength?user=fixture':'/template-board-fixture'));await page.locator('.st-view-toggle').waitFor();await page.evaluate(()=>document.fonts.ready);
  const journalToolbar=page.locator('.st-session-toolbar');
  const journalHeight=(await journalToolbar.boundingBox()).height;
+ const journalNavigation=page.getByRole('navigation',{name:'Разделы тренировок'});
+ assert.deepEqual(await journalNavigation.locator('.st-icon-link[aria-label]').evaluateAll(links=>links.map(link=>link.getAttribute('aria-label'))),
+   ['Как пользоваться','Календарь','Статистика','Анализ','Личный кабинет']);
+ assert(await journalToolbar.getByRole('button',{name:'Новая тренировка'}).evaluate(button=>{
+   const box=button.getBoundingClientRect(),icon=button.querySelector('svg').getBoundingClientRect();
+   return Math.abs(box.x+box.width/2-icon.x-icon.width/2)<1&&Math.abs(box.y+box.height/2-icon.y-icon.height/2)<1;
+ }),'the plus icon sits in the middle of its button');
  if(width>=1000&&!options.adminShell){
    assert(Math.abs((await journalToolbar.boundingBox()).y)<1,'desktop journal starts at its pinned edge');
    if(managed){
@@ -220,7 +228,17 @@ try{
    await page.locator('#st-template-board-status').getByRole('button',{name:'Загрузить актуальное',exact:true}).click();await page.locator('.st-view-toggle').waitFor();
    await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();await list(page,3).waitFor();
    assert.equal(test.writes.length,count,'loading actual state does not replay a stale template board');assert.deepEqual(await entries(page,3),actual);
-   page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Удалить шаблон 3',exact:true}).click();await page.locator('[data-board-column="3"]').waitFor({state:'detached'});await saved(page);
+   const deleteTemplate=page.getByRole('button',{name:'Удалить шаблон 3',exact:true});
+   const confirmation=page.getByRole('alertdialog');
+   await deleteTemplate.click();
+   await confirmation.getByRole('button',{name:'Отмена',exact:true}).waitFor();
+   assert.equal(await confirmation.getByRole('button',{name:'Отмена',exact:true}).evaluate(button=>button===document.activeElement),true);
+   await page.keyboard.press('Escape');
+   await confirmation.waitFor({state:'hidden'});
+   assert.equal(await deleteTemplate.count(),1);
+   await deleteTemplate.click();
+   await confirmation.getByRole('button',{name:'Удалить шаблон',exact:true}).click();
+   await page.locator('[data-board-column="3"]').waitFor({state:'detached'});await saved(page);
    await page.getByRole('button',{name:'＋ Шаблон',exact:true}).click();await list(page,5).waitFor();await saved(page);assert.deepEqual(await entries(page,5),[]);
   }
   if(width===430&&!managed){
@@ -298,8 +316,40 @@ try{
   await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();await list(page,2).waitFor();
   assert.deepEqual((await entries(page,2)).slice(0,beforeCreation.length),beforeCreation,'existing order survives reloading after creation');
   assert.equal(await (await exerciseRow(page,2,created)).locator(':scope > span').evaluate(e=>e.firstChild.textContent.trim()),customName,'the entered name survives reloading');
-  await page.evaluate(()=>{ST.openExerciseStats('legacy-unused');ST.setStatsTab('analysis');});
+  await page.evaluate(()=>ST.openExerciseStats('legacy-unused'));
   assert.equal(await page.locator('.st-analysis option[value="legacy-unused"]').count(),1,'historical exercise remains available in statistics');
+  const statistics=page.locator('.st-internal-toolbar');
+  for(const [label,body,view] of [
+    ['Календарь','.st-calendar-legend','stats'],
+    ['Статистика','.st-volume-stats','statistics'],
+    ['Анализ','.st-analysis','analysis'],
+  ]){
+    await statistics.getByRole('button',{name:label,exact:true}).click();
+    await page.locator(body).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('view'),view);
+    assert.equal(await statistics.getByRole('button',{name:label,exact:true}).getAttribute('aria-current'),'page');
+    assert.equal(await statistics.locator('[data-strength-app-icon],.ed-app-switch-button').count(),0);
+    assert(await statistics.evaluate(toolbar=>toolbar.scrollWidth<=toolbar.clientWidth+1),'internal header fits viewport');
+    if(label==='Календарь'){
+      const done=page.locator('[data-calendar-date="2026-11-20"]');
+      const planned=page.locator('[data-calendar-date="2026-11-19"]');
+      assert.equal(await done.locator('.st-cal-entry').getAttribute('data-calendar-status'),'done');
+      assert.equal(await planned.locator('.st-cal-entry').getAttribute('data-calendar-status'),'planned');
+      await done.click();
+      const overview=page.getByRole('dialog',{name:'Тренировка №1',exact:true});
+      assert(await overview.locator('.st-overview-exercise .st-fact-label').first().isVisible());
+      await overview.getByRole('button',{name:'Закрыть'}).click();
+      await overview.waitFor({state:'detached'});
+    } else if (label==='Статистика') {
+      const period=page.getByRole('button',{name:'1 месяц',exact:true});
+      await period.focus();await page.keyboard.press('Enter');
+      assert(await period.evaluate(button=>document.activeElement===button));
+    } else {
+      const chart=page.locator('.st-chart-scroll');
+      assert(await chart.evaluate(area=>area.scrollWidth<=area.clientWidth+1),'short history fits its graph viewport');
+    }
+    await page.screenshot({path:`${out}/${engine}-${width}-${view}.png`});
+  }
   assert.deepEqual(test.errors,[]);await test.context.close();
  }
  if(widths.includes(430)){

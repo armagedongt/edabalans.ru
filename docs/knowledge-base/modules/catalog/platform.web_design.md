@@ -61,6 +61,7 @@ implementation_status: implemented
 - `content/design-workflow/skill/sergey-web-design/references/collaboration-workflow.md` —
   правила совместной работы;
 - два соседних correction log — история подтверждённых изменений этих правил.
+- `backend/app/static/ui-icons/lucide.svg` — общий локальный SVG-спрайт [Lucide](https://lucide.dev/icons) для интерфейсных иконок.
 - `backend/app/static/app-visual-catalog/index.html` — тестовый визуальный каталог;
   его варианты являются материалом для выбора, а не автоматически принятым
   дизайном конкретного продукта.

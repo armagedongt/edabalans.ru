@@ -113,11 +113,11 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert(await page.locator('.st-top').evaluate((header,mobile)=>{
   const email=(header.parentElement.closest('.st-session-toolbar')||header).querySelector('.st-top-email'),tools=header.querySelector('.st-header-tools');
   const icons=[...tools.children].map(element=>element.getBoundingClientRect());
-  return getComputedStyle(email).textOverflow==='ellipsis'&&icons.length===4
+  return getComputedStyle(email).textOverflow==='ellipsis'&&icons.length===6
    &&icons.every(icon=>Math.abs(icon.width-icons[0].width)<1&&Math.abs(icon.top-icons[0].top)<1)
    &&(mobile?Math.abs(email.getBoundingClientRect().width-tools.getBoundingClientRect().width)<10
     :email.getBoundingClientRect().width>=130&&email.getBoundingClientRect().width<=196&&icons.every(icon=>Math.abs(icon.width-icon.height)<1));
- },mobile),'header fits four equal icons beside the truncated email');
+ },mobile),'header fits six equal icons beside the truncated email');
  assert.equal(await page.locator('.st-session-toolbar>.st-top').count(),mobile?0:1);
  if(!mobile){
   const toolbar=page.locator('.st-session-toolbar');
@@ -322,9 +322,9 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert(state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[3]),'removing from the template preserves the workout');
 
  await select('next2');await page.getByRole('textbox',{name:'Дата тренировки №5',exact:true}).first().click();await page.locator('#st-session-date-text').fill('31.11.2026');await page.locator('#st-session-date-text').press('Enter');assert(await page.locator('#st-session-date-error').isVisible());await page.locator('#st-session-date-text').fill('03.12.2026');await page.locator('#st-session-date-text').press('Enter');await saved(()=>state.sessions.find(s=>s.session_id==='next2').date==='2026-12-03');
- await page.getByRole('button',{name:'Статистика',exact:true}).click();await page.getByRole('button',{name:'Календарь',exact:true}).click();
+ await page.getByRole('button',{name:'Календарь',exact:true}).click();
  await page.locator('.st-calendar-day').filter({has:page.locator('.st-cal-entry',{hasText:'№5'})}).click();
- await page.locator('.st-user-card[data-session-id="next2"]').click();
+ await page.getByRole('dialog',{name:'Тренировка №5',exact:true}).getByRole('button',{name:'Открыть в журнале'}).click();
  assert.deepEqual(await page.locator('[data-row-exercise]').evaluateAll(rs=>rs.map(r=>r.dataset.rowExercise)),[ids[2],ids[1],ids[3]],'calendar entry uses the saved workout composition');
  if(width===360){
   await card(indexOf('next2'),ids[3]).getByRole('button',{name:'Удалить упражнение из тренировки №5',exact:true}).click();

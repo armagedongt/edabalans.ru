@@ -908,6 +908,11 @@ def discussion_service_worker() -> FileResponse:
                         headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/lk"})
 
 
+@router.get("/assets/ui-icons/lucide.svg", include_in_schema=False)
+def ui_icon_sprite() -> FileResponse:
+    return public_asset(STATIC_DIR / "ui-icons" / "lucide.svg", stable_loader=True)
+
+
 @router.get("/assets/{asset_name}", include_in_schema=False)
 def app_asset(asset_name: str) -> FileResponse:
     if asset_name in {"strength.webmanifest", "account.webmanifest"}:

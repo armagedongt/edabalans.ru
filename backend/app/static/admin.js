@@ -297,7 +297,7 @@
     });
     let pickerRequest;
     function loadPicker() {
-      return pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261205-favorites-preload").then(({ mount }) =>
+      return pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261206-lucide").then(({ mount }) =>
         mount(toolbar, code === "client-diary" ? "dashboard" : code, {
           can_manage: true, selected: { user_id: user.id }
         }, location.origin, {

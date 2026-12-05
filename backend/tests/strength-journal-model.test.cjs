@@ -111,8 +111,8 @@ test('All groups current template rows in order once, followed by exercises abse
   input.catalogues[1]=input.catalogues[1].filter(i=>i.exercise_id!=='curl');
   const moved=journalLayout(input).rows;
   assert.deepEqual(moved.map(r=>r.item.exercise_id),['press','legs','curl','retired']);
-  assert.deepEqual(moved.find(r=>r.item.exercise_id==='curl').indices,[0,1,2,3,4]);
-  assert(rows.every(row=>row.indices.length===input.sessions.length),'All reserves every workout column including genuine gaps');
+  assert.deepEqual(moved.find(r=>r.item.exercise_id==='curl').indices,[0,1,3,4]);
+  assert(rows.every(row=>row.indices.length===4),'All aligns the columns of workouts with content');
 });
 test('entering facts preserves card order and does not change the stored plan identities',()=>{
   const input=journalFixture();
@@ -165,18 +165,27 @@ test('calendar focuses the saved composition while comparison still follows exer
 test('All sorts separate workouts by globally assigned number regardless of missing or repeated dates',()=>{
  const input=journalFixture();input.all=true;input.compact=false;
  input.sessions.forEach((s,i)=>{s.number=[9,2,5,7,3][i];s.date=i%2?'':'2026-12-03';});
- assert.deepEqual(journalLayout(input).indices,[1,4,2,3,0]);
- assert(journalLayout(input).rows.every(row=>JSON.stringify(row.indices)==='[1,4,2,3,0]'));
+ assert.deepEqual(journalLayout(input).indices,[1,4,3,0]);
+ assert(journalLayout(input).rows.every(row=>JSON.stringify(row.indices)==='[1,4,3,0]'));
 });
-test('All omits a truly empty workout column but retains stored blank exercise cards',()=>{
+test('All hides empty workouts in both views and keeps plans, fact and notes',()=>{
  const input=journalFixture();input.all=true;input.compact=false;
- input.sessions.push({session_id:'empty-after-cleanup',number:29,date:'2026-11-30',workoutType:1,exercises:[]});
- const before=structuredClone(input.sessions),layout=journalLayout(input);
- assert(!layout.indices.includes(5));assert(layout.indices.includes(2),'saved blank exercise remains visible');
- assert.deepEqual(input.sessions,before,'hiding an empty column must not delete its stored workout');
+ input.sessions[0].exercises.push({id:'legs',sets:[]});
+ input.sessions.push({session_id:'empty-after-cleanup',number:29,date:'2026-11-30',workoutType:1,exercises:[],removedExerciseIds:['curl']});
+ input.sessions.push({session_id:'note-only',workoutType:1,exercises:[{id:'press',sets:[],coachNote:'Проверить технику'}]});
+ input.sessions.push({session_id:'fact-only',workoutType:2,exercises:[{id:'legs',sets:[{factWeight:0,factReps:10}]}]});
+ const before=structuredClone(input.sessions);
+ assert.deepEqual(journalLayout(input).indices,[0,1,3,4,6,7]);
+ input.compact=true;
+ const layout=journalLayout(input);
+ assert.deepEqual(layout.indices,[0,1,3,4,6,7]);
+ assert.deepEqual(layout.rows.find(row=>row.item.exercise_id==='legs').indices,[4,7]);
+ assert.deepEqual(layout.rows.find(row=>row.item.exercise_id==='press').indices,[0,3,6]);
+ assert.deepEqual(layout.rows.find(row=>row.item.exercise_id==='curl').indices,[0,1,3,4]);
+ assert.deepEqual(input.sessions,before,'hiding empty cards never changes the stored workouts');
 });
 
-test('All with compact view removes deleted exercise gaps and hides an explicitly cleared empty plan',()=>{
+test('All hides a cleared workout while a focused workout can still restore removed exercises',()=>{
  const input=journalFixture();input.all=true;input.compact=true;
  input.sessions[4].exercises=[];
  input.sessions[4].removedExerciseIds=['curl'];
@@ -184,8 +193,21 @@ test('All with compact view removes deleted exercise gaps and hides an explicitl
  selected.planCleared=true;
  selected.sets=[];
  const row=journalLayout(input).rows.find(item=>item.item.exercise_id==='curl');
- assert(!row.indices.includes(4));
- assert(!row.indices.includes(3));
+ assert.deepEqual(row.indices,[0,1]);
  input.compact=false;
- assert(journalLayout(input).rows.find(item=>item.item.exercise_id==='curl').indices.includes(4));
+ assert(!journalLayout(input).indices.includes(4));
+ input.focusId=input.sessions[4].session_id;
+ assert(journalLayout(input).indices.includes(4));
+});
+
+test('a blank card just added in compact All stays available for entry',()=>{
+ const input=journalFixture();input.all=true;input.compact=true;
+ input.sessions[0].exercises.push({id:'legs',sets:[]});
+ input.blankEdit={sessionId:'old-upper',exerciseId:'legs'};
+ assert.deepEqual(journalLayout(input).rows.find(row=>row.item.exercise_id==='legs').indices,[0,4]);
+ input.sessions[0].exercises.find(exercise=>exercise.id==='legs').planCleared=true;
+ assert.deepEqual(journalLayout(input).rows.find(row=>row.item.exercise_id==='legs').indices,[4]);
+ input.sessions[0].exercises.find(exercise=>exercise.id==='legs').planCleared=false;
+ input.blankEdit=null;
+ assert.deepEqual(journalLayout(input).rows.find(row=>row.item.exercise_id==='legs').indices,[4]);
 });
