@@ -10,6 +10,7 @@
       field("product", index, "shortName", "Короткое название", item.shortName) +
       field("product", index, "fullName", "Полное название", item.fullName) +
       field("product", index, "descriptor", "Короткий дескрипшн — начинается с «Как…»", item.descriptor, true) +
+      field("product", index, "accountDescriptor", "Описание в личном кабинете (если отличается от общего)", item.accountDescriptor, true) +
       field("product", index, "status", "Статус: active / planned / archived", item.status) +
       '</div></section><section class="group"><h3>Для работы и ИИ · не показывается пользователю</h3>' +
       field("product", index, "marketing", "Полный маркетинговый контекст", item.marketing, true) +

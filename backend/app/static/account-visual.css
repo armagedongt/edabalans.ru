@@ -460,3 +460,122 @@ html[data-account-theme="dark"] #account-app[data-account-layout]{
 .account-settings-content .account-install-hint span{color:var(--account-theme-blue,#0879b3)}
 #account-app .account-settings-content .day-discussion-push-switch{width:fit-content;max-width:100%;gap:8px}
 #account-app .account-settings-content .day-discussion-push-switch[aria-checked=true] .day-discussion-push-track{background:#d64e24}
+
+
+/* Full cabinet retains the compact cabinet's established styling. */
+#account-app :is(.account-full-label,.account-course-open){display:none}
+#account-app[data-account-layout="full"] .account-compact-label{display:none}
+#account-app[data-account-layout="full"] .account-full-label{display:inline}
+#account-app[data-account-layout="full"]{
+  --account-full-open:#26afff;
+  --account-full-purchase:#f46a35;
+  --account-full-soon:#ffd47d;
+  --account-open-surface:var(--account-neutral);
+  --account-open-line:var(--account-neutral-line);
+  --account-full-shadow:0 7px 19px #173a532b;
+  --account-full-check:#14633a;
+  --account-full-check-surface:#e2f4e9;
+}
+html[data-account-theme="dark"] #account-app[data-account-layout="full"]{
+  --account-full-shadow:0 7px 19px #0008;
+  --account-full-check:#98e6b7;
+  --account-full-check-surface:#1b4931;
+}
+#account-app[data-account-layout="full"] .account-upgrade-action .account-open.purchase{
+  background:var(--account-full-open);color:#fff;border:1px solid var(--account-full-open);
+  min-height:54px;font-weight:750;
+}
+#account-app[data-account-layout="full"] :is(.account-grid,.application-grid) .account-open.available{
+  background:var(--account-full-open);color:#fff;border-color:var(--account-full-open);
+}
+#account-app[data-account-layout="full"] :is(.account-grid,.application-grid) .account-open.purchase{
+  background:var(--account-full-purchase);color:#fff;border-color:var(--account-full-purchase);
+}
+#account-app[data-account-layout="full"] :is(.account-grid,.application-grid) .account-open.account-full-soon{
+  background:var(--account-full-soon);color:#513306;border-color:var(--account-soon-line);
+}
+#account-app[data-account-layout="full"] .account-grid{gap:16px}
+#account-app[data-account-layout="full"] .account-grid>.account-card{
+  grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto;
+  align-items:start;gap:14px;min-height:170px;padding:20px;border-radius:16px;
+}
+#account-app[data-account-layout="full"] .account-grid .account-card-copy{grid-column:1}
+#account-app[data-account-layout="full"] .account-grid .account-card-copy h3{font-size:clamp(17px,1.8vw,21px);line-height:1.3}
+#account-app[data-account-layout="full"] .account-card h3 .account-tariff-inline{display:inline-block}
+#account-app[data-account-layout="full"] .account-grid .account-card>.account-open{
+  grid-column:1/-1;width:100%;min-height:48px;
+}
+#account-app[data-account-layout="full"] .account-grid .account-course-state-icon:not(.account-course-open),
+#account-app[data-account-layout="full"] .account-grid [data-card-state="open"] .account-course-open{
+  width:26px;height:26px;border-radius:50%;grid-area:1/2;align-self:start;
+  place-items:center;background:color-mix(in srgb,currentColor 7%,transparent);
+}
+#account-app[data-account-layout="full"] .account-grid [data-card-state="closed"] .account-course-lock,
+#account-app[data-account-layout="full"] .account-grid [data-card-state="soon"] .account-course-wait,
+#account-app[data-account-layout="full"] .account-grid [data-card-state="open"] .account-course-open{display:grid}
+#account-app[data-account-layout="full"] .account-grid .account-course-state-icon svg{width:14px;height:14px}
+#account-app[data-account-layout="full"] .account-grid [data-card-state="open"] .account-course-open{
+  color:var(--account-full-check);background:var(--account-full-check-surface);
+}
+#account-app[data-account-layout="full"] .account-course-open svg{stroke-width:2.4}
+#account-app[data-account-layout="full"] .application-grid>.application-card{
+  grid-template-columns:auto minmax(0,1fr) auto;
+}
+#account-app[data-account-layout="full"] .application-card>.account-card-copy{grid-area:1/2}
+#account-app[data-account-layout="full"] .application-card>.account-open{
+  position:static;opacity:1;grid-column:3;grid-row:1;width:88px;
+}
+#account-app[data-account-layout="full"] .application-card .application-primary.available{
+  display:grid;place-items:center;width:44px;padding:0;
+  background:transparent;color:var(--account-theme-blue,#0879b3);border-color:transparent;
+}
+#account-app[data-account-layout="full"] .application-primary svg,
+#account-app .account-soon-dialog button svg{
+  display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+#account-app[data-account-layout="full"] .application-entitled{display:block;margin-top:3px;color:var(--account-theme-muted,#526678);font-size:12px}
+#account-app .account-soon-dialog{
+  box-sizing:border-box;width:min(420px,calc(100vw - 24px));padding:16px;border:1px solid var(--account-soon-line);
+  border-radius:12px;background:var(--account-theme-card,#fff);color:var(--account-theme-ink,#17191e);box-shadow:0 10px 24px #17213125;
+}
+#account-app .account-soon-dialog::backdrop{background:#17213135}
+#account-app .account-soon-dialog header{display:flex;align-items:start;justify-content:space-between;gap:8px}
+#account-app .account-soon-dialog h2{margin:0;font:700 17px/1.35 var(--ed-font-body,Manrope,Arial,sans-serif)}
+#account-app .account-soon-dialog p{margin:8px 0 0}
+#account-app .account-soon-dialog button{
+  display:grid;place-items:center;width:36px;height:36px;padding:0;
+  border:1px solid var(--account-theme-border,#dce9f1);border-radius:8px;background:transparent;color:inherit;cursor:pointer;
+}
+#account-app[data-account-layout="full"] :is(.account-card,.application-card):is(:focus-within,:active):has(.account-open:not(:disabled)){
+  border-color:var(--card-border,var(--account-neutral-line));
+  background:var(--card-surface,var(--account-neutral));box-shadow:var(--account-full-shadow);
+}
+@media(hover:hover){
+  #account-app[data-account-layout="full"] :is(.account-card,.application-card):hover:has(.account-open:not(:disabled)){
+    border-color:var(--card-border,var(--account-neutral-line));
+  background:var(--card-surface,var(--account-neutral));box-shadow:var(--account-full-shadow);
+  }
+  #account-app[data-account-layout="full"] :is(.account-grid,.application-grid,.account-upgrade-action) .account-open.available:hover{background:var(--account-full-open);color:#fff}
+  #account-app[data-account-layout="full"] :is(.account-grid,.application-grid,.account-upgrade-action) .account-open.purchase:hover{background:var(--account-full-purchase);color:#fff}
+  #account-app[data-account-layout="full"] .account-upgrade-action .account-open.purchase:hover{background:var(--account-full-open)}
+  #account-app[data-account-layout="full"] .application-card .application-primary.available:hover{background:transparent;color:var(--account-theme-blue,#0879b3)}
+}
+@media(max-width:760px){
+  #account-app[data-account-layout="full"] .account-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  #account-app[data-account-layout="full"] .account-grid>.account-card{padding:14px}
+}
+@container(max-width:385px){
+  #account-app[data-account-layout="full"] .application-card>.account-resume{grid-column:2/-1;grid-row:2;width:auto;min-width:0;justify-self:start}
+}
+@media(min-width:901px){
+  #account-app[data-account-layout="full"] .account-head{
+    grid-template-columns:max-content minmax(0,1fr) max-content;gap:12px 20px;
+  }
+  #account-app[data-account-layout="full"] .account-head h1{font-size:26px;line-height:1.12}
+  #account-app[data-account-layout="full"] .account-head-brand{grid-area:1/1}
+  #account-app[data-account-layout="full"] .account-head .account-identity-row{grid-area:1/2;min-width:0}
+  #account-app[data-account-layout="full"] .account-head-tools{grid-area:1/3}
+  #account-app[data-account-layout="full"] .account-head .ed-app-switch-bar{min-width:0;margin:0}
+  #account-app[data-account-layout="full"] .account-head .account-session{min-width:0}
+}

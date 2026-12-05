@@ -445,7 +445,7 @@ def account_courses(definitions: list[dict], owned: set[str], legal_required: bo
             "code": code,
             "product_code": definition["code"],
             "title": definition["name"],
-            "summary": definition["description"],
+            "summary": definition.get("account_description") or definition["description"],
             "resource": definition["resource"],
             "catalog_status": definition["status"],
             "owned": has_access,

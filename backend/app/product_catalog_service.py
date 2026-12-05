@@ -47,6 +47,16 @@ DISCUSSION_PRODUCT_COPY = {
     "marketing": "",
 }
 
+# Cabinet card copy uses the same product facts as the shared descriptors.
+ACCOUNT_CARD_DESCRIPTORS = {
+    "discussion": "Задавайте вопросы по материалам Мастер-класса. Я отвечаю сам, а обсуждения других участников тоже можно читать.",
+    "recordings": (
+        "Посмотрите дневники участников и записи консультаций. "
+        "Покажу, как по записям разобраться, почему человек сильно голодает или переедает и с чего начать изменения."
+    ),
+}
+
+
 PRODUCT_CATALOG_SEED = {
     "schemaVersion": SCHEMA_VERSION,
     "products": [
@@ -331,10 +341,11 @@ def legacy_marketing(item: dict) -> str:
 
 
 def normalize_product_catalog(payload: dict) -> dict:
-    """Adapt version 1 cards to the single editor field without losing history."""
+    """Expose the current product fields while keeping older revisions readable."""
     result = deepcopy(payload)
     result["schemaVersion"] = SCHEMA_VERSION
     for item in result.get("products", []):
+        item.setdefault("accountDescriptor", ACCOUNT_CARD_DESCRIPTORS.get(item.get("code"), ""))
         original = item.get("marketing")
         item["marketing"] = original or MARKETING_CONTEXTS.get(item.get("code"), legacy_marketing(item))
         if not original and item.get("code") in LEGACY_DESCRIPTOR_OVERRIDES:
@@ -344,7 +355,7 @@ def normalize_product_catalog(payload: dict) -> dict:
     return result
 
 
-PRODUCT_FIELDS = {"shortName", "fullName", "descriptor", "status", "marketing"}
+PRODUCT_FIELDS = {"shortName", "fullName", "descriptor", "accountDescriptor", "status", "marketing"}
 TARIFF_FIELDS = {"name", "descriptor", "status"}
 ALLOWED_STATUSES = {"active", "planned", "archived"}
 
@@ -368,7 +379,11 @@ def product_public(db: Session, code: str) -> dict:
         item = products[code]
     except KeyError as exc:
         raise KeyError(f"unknown catalog product: {code}") from exc
-    return {"code": code, "name": item["fullName"], "short_name": item["shortName"], "description": item["descriptor"], "status": item["status"], **PRODUCT_CONNECTIONS[code]}
+    return {
+        "code": code, "name": item["fullName"], "short_name": item["shortName"],
+        "description": item["descriptor"], "account_description": item["accountDescriptor"] or item["descriptor"],
+        "status": item["status"], **PRODUCT_CONNECTIONS[code],
+    }
 
 
 def tariff_public(db: Session, code: str) -> dict | None:
@@ -392,6 +407,8 @@ def validate_catalog(proposed: dict, current: dict) -> dict:
         if [item.get("code") for item in result[kind]] != [item.get("code") for item in current[kind]]:
             raise HTTPException(422, "Коды и порядок элементов нельзя менять")
         for item, old in zip(result[kind], current[kind], strict=True):
+            if kind == "products":
+                item.setdefault("accountDescriptor", old["accountDescriptor"])
             if set(item) != set(old) or any(key not in allowed | {"code", "products"} for key in item):
                 raise HTTPException(422, "Набор полей каталога нельзя менять")
             for key in old:

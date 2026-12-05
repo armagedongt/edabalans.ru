@@ -368,7 +368,9 @@ def test_draft_is_editable_but_does_not_change_public_prices() -> None:
 
 
 def test_product_catalog_keeps_technical_connections_out_of_editor() -> None:
-    client, _ = make_client(enabled=False)
+    from app.access_routes import account_courses, account_product_definitions
+
+    client, factory = make_client(enabled=False)
     initial = client.get("/admin/api/product-catalog")
     assert initial.status_code == 200
     body = initial.json()
@@ -382,12 +384,24 @@ def test_product_catalog_keeps_technical_connections_out_of_editor() -> None:
 
     edited = deepcopy(body["active"]["manifest"])
     edited["products"][0]["descriptor"] = "Утверждённый владельцем дескрипшн без шаблонного начала."
+    discussion = next(item for item in edited["products"] if item["code"] == "discussion")
+    discussion["accountDescriptor"] = "Ответы автора на вопросы по материалам."
     saved = client.put(
         "/admin/api/product-catalog",
         json={"expected_version": body["active"]["version"], "payload": edited},
     )
     assert saved.status_code == 200
     assert saved.json()["active"]["manifest"]["products"][0]["descriptor"] == edited["products"][0]["descriptor"]
+
+    with factory() as db:
+        courses = account_courses(account_product_definitions(db), set(), False)
+        course = courses[0]
+        assert next(item for item in courses if item["code"] == "discussion")["summary"] == discussion["accountDescriptor"]
+        from app.product_catalog_service import product_public
+        assert product_public(db, "discussion")["description"] == discussion["descriptor"]
+        assert course["code"] == "masterclass"
+        assert course["summary"] == edited["products"][0]["descriptor"]
+        assert "marketing" not in course
 
     empty_descriptor = deepcopy(saved.json()["active"]["manifest"])
     empty_descriptor["products"][0]["descriptor"] = ""
