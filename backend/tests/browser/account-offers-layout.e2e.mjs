@@ -109,7 +109,11 @@ async function captureAccount() {
     assert(await recordings.getByRole('button',{name:'Скоро',exact:true}).isDisabled());
     assert(await recordings.locator('.account-course-wait svg').isVisible());
     assert.equal(await page.locator('[data-application-code="strength"]').getByRole('button',{name:'Доступ закрыт',exact:true}).isDisabled(),true);
-    assert(await page.locator('[data-application-code="metabolism"] [disabled]').filter({hasText:'Скоро'}).isVisible());
+    const waitingApp=page.locator('[data-application-code="metabolism"]');
+    const waitingStatus=waitingApp.getByRole('button',{name:'Скоро',exact:true});
+    assert(await waitingStatus.isVisible());
+    const waitingTitle=(await waitingApp.getByRole('heading').boundingBox());
+    assert((await waitingStatus.boundingBox()).x>=waitingTitle.x+waitingTitle.width);
     const recipesAction=page.locator('[data-application-code="recipes"] .account-open');
     if([360,768].includes(width)){
       assert.equal(await recipesAction.evaluate(button=>getComputedStyle(button).opacity),width===360?'0':'1');
