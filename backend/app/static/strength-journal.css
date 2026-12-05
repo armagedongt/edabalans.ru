@@ -442,7 +442,7 @@
 #strength-app .st-session-exercise-search{font-size:16px}
 #strength-app .st-session-exercise-modal{max-height:min(75dvh,560px);overscroll-behavior:contain}
 #strength-app .st-session-exercise-result{min-height:44px;touch-action:manipulation}
-.st-removal-options p{font-size:13px;margin:4px 0 12px;color:var(--st-muted)}
+
 
 
 .st-email-menu{display:none;position:relative}
@@ -466,3 +466,28 @@
 #strength-app[data-journal-header="desktop"] .st-session-toolbar .st-template-row{min-width:0}
 #strength-app[data-journal-header="desktop"] .st-session-toolbar .st-header-tools{grid-template-columns:repeat(4,36px)}
 #strength-app[data-journal-header="desktop"] .st-session-toolbar>.st-toolbar-side:last-child{margin-inline-start:auto;padding-inline-start:5px;gap:7px}
+
+.st-modal-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.st-modal-heading .st-modal-title{margin:0}
+#strength-app .st-modal-heading .st-modal-close{flex:none;width:36px;height:36px;padding:0;border:1px solid var(--st-accent-line);border-radius:8px;background:#fff;color:var(--st-accent);font-size:22px;cursor:pointer}
+.st-date-entry,.st-removal-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px}
+#strength-app .st-date-entry input{margin:0}
+.st-date-error{margin:6px 0;color:#a03136;font-size:13px}
+.st-date-error:empty{display:none}
+.st-date-nav{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;gap:8px;margin-block:12px 6px;text-align:center}
+.st-date-nav button,.st-date-days button{padding:0;border:1px solid transparent;border-radius:8px;background:#fff;color:var(--st-text);font:inherit;cursor:pointer}
+.st-date-nav button{height:36px;border-color:var(--st-accent-line);color:var(--st-accent);font-size:24px}
+.st-date-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.st-date-weekday{padding-block:3px;color:var(--st-muted);font-size:12px}
+.st-date-days button{height:38px;font-weight:650}
+.st-date-days button:is(:hover,:focus-visible){background:var(--st-accent-soft)}
+.st-date-days button[aria-current="date"]{border-color:var(--st-accent);color:var(--st-accent)}
+.st-date-days button[aria-pressed="true"]{background:var(--st-accent);color:#fff}
+#strength-app .st-removal-options button{min-height:44px;white-space:normal}
+#strength-app .st-remove-template{background:var(--st-accent-soft);color:var(--st-accent);border-color:var(--st-accent-line)}
+#strength-app .st-remove-danger{background:#ffefef;color:#a03136;border-color:#e6a9ac}
+.st-removal-note{margin:10px 0 0;color:var(--st-muted);font-size:13px;line-height:1.45}
+.st-progression-short{display:none}
+#strength-app[data-journal-header="mobile"] .st-progression-full{display:none}
+#strength-app[data-journal-header="mobile"] .st-progression-short{display:inline}
+#strength-app[data-journal-header="mobile"] .st-progression-bar + .st-set-actions button{width:min(calc(38px * var(--st-row-scale,1)),34px)}

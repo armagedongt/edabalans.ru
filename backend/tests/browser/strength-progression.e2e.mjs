@@ -146,7 +146,8 @@ for(const width of [360,430,700,701,768,1440])for(const role of (process.env.QA_
  if(role==='deleted'){
   moduleHold=new Promise(resolve=>{moduleRelease=resolve;});
   await card().getByRole('button',{name:'Рассчитать прогрессию',exact:true}).click();
-  page.on('dialog',dialog=>dialog.accept());await page.evaluate(()=>ST.deleteSession(2));
+  await page.evaluate(()=>ST.deleteSession(2));
+  await page.getByRole('alertdialog',{name:'Удалить тренировку',exact:true}).getByRole('button',{name:'Удалить тренировку',exact:true}).click();
   await page.waitForTimeout(900);moduleRelease();await page.waitForTimeout(400);
   assert.equal(await page.locator('.st-modal-bg').count(),0);
   assert.equal(await page.evaluate(()=>document.body.style.overflow),'');

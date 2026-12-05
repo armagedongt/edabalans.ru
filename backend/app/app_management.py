@@ -87,10 +87,11 @@ def strength_client_summaries(db: Session) -> dict:
     def present(value):
         return value not in (None, "")
     for user_id, workouts in db.execute(select(StrengthState.user_id, StrengthState.workouts)):
-        planned, performed, last_date = False, False, None
+        planned, performed, recorded, last_date = False, False, False, None
         for workout in workouts or []:
             if str(workout.get("source") or "").startswith("model_example"):
                 continue
+            recorded |= bool(workout.get("date") or workout.get("exercises") or workout.get("removed_exercise_ids"))
             fact_here = False
             for exercise in workout.get("exercises", []):
                 for row in exercise.get("sets", []):
@@ -106,7 +107,7 @@ def strength_client_summaries(db: Session) -> dict:
                     last_date = max(last_date or value, value)
                 except (TypeError, ValueError):
                     pass
-        summaries[user_id] = {"has_plan": planned, "has_fact": performed, "last_workout_date": last_date}
+        summaries[user_id] = {"has_plan": planned, "has_fact": performed, "has_record": recorded, "last_workout_date": last_date}
     return summaries
 
 
@@ -197,7 +198,7 @@ def client_directory(db: Session, q: str, offset: int, *, app_code: str = "accou
     if not include_without_email:
         query = query.where(User.id.in_(select(UserEmail.user_id).where(UserEmail.email_normalized != "")))
     if scope != "all":
-        used = (User.id.in_([uid for uid, value in training.items() if value["has_plan"] or value["has_fact"]])
+        used = (User.id.in_([uid for uid, value in training.items() if value["has_record"]])
                 if app_code == "strength" and scope == "used" else activity.c.first_opened_at.is_not(None))
         if scope == "active":
             used = used & (activity.c.last_opened_at >= datetime.now(timezone.utc) - timedelta(days=30))

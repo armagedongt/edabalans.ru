@@ -585,9 +585,11 @@ try {
   await managedStrength.native.locator('[data-app="strength"]').click()
   const wideToolbar=managedStrength.native.locator('.st-session-toolbar');
   await wideToolbar.getByRole('button',{name:'Выбрать приложение',exact:true}).click()
-  const strengthAppDrawer=managedStrength.native.getByRole('dialog',{name:'Приложения',exact:true})
-  await strengthAppDrawer.getByRole('link',{name:'Силовые',exact:true}).waitFor()
-  await strengthAppDrawer.getByRole('button',{name:'Закрыть',exact:true}).click()
+  const strengthApps=managedStrength.native.getByRole('navigation',{name:'Приложения',exact:true});
+  await strengthApps.getByRole('link',{name:'Силовые',exact:true}).waitFor();
+  assert.equal(await managedStrength.native.getByRole('dialog',{name:'Приложения',exact:true}).count(),0);
+  await managedStrength.native.keyboard.press('Escape');
+  await strengthApps.waitFor({state:'hidden'});
   await wideToolbar.getByRole('button',{name:'Выбрать клиента',exact:true}).click()
   await managedStrength.native.getByRole('searchbox',{name:'Имя, фамилия или email'}).waitFor()
   assert.deepEqual(managedStrength.faults,[])

@@ -88,7 +88,7 @@ def test_favorites_persist_on_server_and_item_changes_do_not_replace_another_dev
     assert client.post(endpoint,json={'app_code':'strength','user_id':'invalid','favorite':True}).status_code == 422
 
 
-def test_strength_directory_uses_real_plan_or_fact_not_just_opened_or_model_example(setup):
+def test_strength_directory_uses_real_records_not_just_opened_or_model_examples(setup):
     client,factory,ids,sign_in=setup;sign_in(0)
     with factory() as db:
         states={state.user_id:state for state in db.scalars(select(StrengthState))}
@@ -97,8 +97,10 @@ def test_strength_directory_uses_real_plan_or_fact_not_just_opened_or_model_exam
         states[ids[2]].workouts=[{'date':'','exercises':[{'sets':[{'plan_weight':'','plan_reps':'','fact_reps':''}]}]}]
         db.commit()
     rows=client.get('/api/apps/manager/users',params={'app_code':'strength','scope':'used'}).json()['users']
-    assert [row['user_id'] for row in rows] == [str(ids[1])]
-    assert rows[0]['has_plan'] and not rows[0]['has_fact']
+    by_id={row['user_id']:row for row in rows}
+    assert set(by_id) == {str(ids[1]),str(ids[2])}
+    assert by_id[str(ids[1])]['has_plan'] and not by_id[str(ids[1])]['has_fact']
+    assert by_id[str(ids[2])]['has_record'] and not by_id[str(ids[2])]['has_plan'] and not by_id[str(ids[2])]['has_fact']
 
 
 def test_app_directory_prioritizes_openings_and_favorites_and_filters_active_30_days(setup):

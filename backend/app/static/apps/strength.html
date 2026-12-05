@@ -1575,7 +1575,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261205-account-toolbar">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261205-journal-controls">
 <script src="/assets/strength-journal-model.js?v=20261205-empty-cells"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script>
@@ -3407,7 +3407,7 @@ try{var savedScale=Number(localStorage.getItem('edabalans-strength-scale'));if(s
 var screenHistory=null,screenOwner=String(Date.now())+Math.random(),journalWidthObserver=null,resizeJournal=null;
 function screenView(){return {mainTab:app.mainTab,modal:app.modal?cloneValue(app.modal):null};}
 function screenKey(view){
-  if(view.modal && view.modal.type==='sessionDate')return JSON.stringify({mainTab:view.mainTab,modal:{type:'sessionDate',sessionIndex:view.modal.sessionIndex}});
+  if(view.modal && view.modal.type==='sessionDate')return JSON.stringify({mainTab:view.mainTab,modal:{type:'sessionDate',sessionId:view.modal.sessionId}});
   return JSON.stringify(view);
 }
 function screenUrl(view){
@@ -3451,6 +3451,12 @@ window.addEventListener('popstate',function(event){
   var tutorialReturn=previousView.modal && previousView.modal.type==='tutorial' && !entry.view.modal;
   screenHistory.position=state.position;screenHistory.pending=false;screenHistory.restoring=true;
   app.mainTab=entry.view.mainTab;app.modal=entry.view.modal?cloneValue(entry.view.modal):null;app.rpeMenu=null;
+  if(app.modal&&['sessionDate','deleteWorkout','sessionExercise','journalExerciseRemoval'].includes(app.modal.type)){
+    var day=modalWorkout();
+    if(!day||(app.modal.type==='journalExerciseRemoval'&&!findExercise(day,app.modal.exerciseId))){
+      app.modal=null;entry.view.modal=null;
+    }
+  }
   if(app.modal && app.modal.type==='manager'){
     app.managerDraft=copyCatalog(templateWorkout().catalog);app.managerUndoStack=[];
     app.managerReturnToTemplates=screenHistory.entries.slice(0,state.position).some(function(item){return item.view.modal && item.view.modal.type==='templates';});
@@ -4030,7 +4036,7 @@ function renderProgressionControls(index,exercise,item,showDetails){
   var args=index+',this.dataset.exerciseId',data=' data-exercise-id="'+esc(exercise.id)+'"';
   if(!showDetails){
     var available=!!findExercise(session,exercise.id);
-    return '<section class="st-progression st-progression-bar" aria-label="Расчёт плана упражнения"><button class="st-progression-trigger"'+data+' onclick="ST.calculateProgression('+args+')" '+(!available?'disabled title="Добавьте подход в эту запись для расчёта"':state&&state.loading?'disabled':'')+'>'+(state&&state.loading?'Рассчитываю…':'Рассчитать прогрессию')+'</button>'+
+    return '<section class="st-progression st-progression-bar" aria-label="Расчёт плана упражнения"><button class="st-progression-trigger" aria-label="Рассчитать прогрессию"'+data+' onclick="ST.calculateProgression('+args+')" '+(!available?'disabled title="Добавьте подход в эту запись для расчёта"':state&&state.loading?'disabled':'')+'>'+(state&&state.loading?'Рассчитываю…':'<span class="st-progression-full">Рассчитать прогрессию</span><span class="st-progression-short">Прогрессия <span aria-hidden="true">→</span></span>')+'</button>'+
       (state?'<button class="st-progression-info"'+data+' onclick="ST.openProgressionInfo('+args+')" aria-label="Информация о расчёте прогрессии" title="Информация о расчёте прогрессии">i</button>':'')+'</section>';
   }
   if(!state)return '';
@@ -5559,6 +5565,20 @@ function sessionExerciseResults(query){
   var catalog=templateBoardCatalog().filter(function(item){return !findExercise(day,item.exercise_id)&&(template||restorable.includes(item.exercise_id));});
   return StrengthTemplateBoard.search(catalog,query,[],restorable).map(function(item){return '<button type="button" class="st-session-exercise-result" data-exercise-id="'+esc(item.exercise_id)+'" onclick="ST.addJournalExercise(this.dataset.exerciseId)">'+esc(exerciseDisplayName(item))+'</button>';}).join('')||'<p>Ничего не найдено</p>';
 }
+function renderDatePicker(modal){
+  var today=todayKey(),selected=modal.dateDraft!==''&&StrengthJournalModel.parseRussianDate(modal.dateDraft);
+  var year=Math.floor(modal.dateMonth/12),month=modal.dateMonth%12;
+  var first=(new Date(year,month,1).getDay()+6)%7,days=new Date(year,month+1,0).getDate();
+  var html='<div class="st-date-nav"><button type="button" data-date-step="-1" onclick="ST.stepDateMonth(-1)" aria-label="Предыдущий месяц">‹</button><strong aria-live="polite">'+monthName(month)+' '+year+'</strong><button type="button" data-date-step="1" onclick="ST.stepDateMonth(1)" aria-label="Следующий месяц">›</button></div><div class="st-date-days">';
+  ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].forEach(function(day){html+='<span class="st-date-weekday">'+day+'</span>';});
+  html+='<span aria-hidden="true"></span>'.repeat(first);
+  for(var day=1;day<=days;day++){
+    var key=dateKey(year,month,day);
+    html+='<button type="button" data-workout-date="'+key+'" onclick="ST.chooseWorkoutDate(this.dataset.workoutDate)" aria-label="'+formatDate(key)+'" aria-pressed="'+(key===selected)+'"'+(key===today?' aria-current="date"':'')+'>'+day+'</button>';
+  }
+  return html+'</div>';
+}
+
 function renderModal(){
   if(app.modal&&app.modal.type==='sessionExercise'){
     var day=modalWorkout();if(!day)return '';
@@ -5569,12 +5589,19 @@ function renderModal(){
     var day=modalWorkout(),id=app.modal.exerciseId,exercise=day&&findExercise(day,id);
     if(!exercise)return '';
     var assigned=app.workouts[app.workoutType]&&templateBoardItems(app.workoutType).some(function(item){return item.exercise_id===id;});
-    return '<div class="st-modal-bg"><section class="st-modal" role="dialog" aria-modal="true" aria-label="Удалить упражнение"><div class="st-modal-title">'+esc(exercise.name)+'</div><div class="st-removal-options">'+(assigned?'<button class="st-modal-btn" onclick="ST.removeJournalTemplateExercise()">Удалить из шаблона</button><p>Записи упражнения в тренировках сохранятся.</p>':'')+'<button class="st-modal-btn" onclick="ST.removeJournalDayExercise()">Удалить из тренировки №'+esc(day.number)+'</button><p>План, факт и примечания этого упражнения в тренировке будут удалены.</p></div><div class="st-modal-actions"><button class="st-modal-btn" onclick="ST.closeModal()">Отмена</button></div></section></div>';
+    return '<div class="st-modal-bg" onclick="if(event.target===this)ST.closeModal()"><section class="st-modal" role="dialog" aria-modal="true" aria-label="Удалить упражнение"><header class="st-modal-heading"><div class="st-modal-title">'+esc(exercise.name)+'</div><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header>'+
+      '<div class="st-removal-options"><button class="st-modal-btn st-remove-template" onclick="ST.removeJournalTemplateExercise()" '+(assigned?'':'disabled')+'>Удалить из шаблона</button><button class="st-modal-btn st-remove-danger" onclick="ST.removeJournalDayExercise()" aria-label="Удалить из тренировки №'+esc(day.number)+'">Удалить из тренировки</button></div><p class="st-removal-note">При удалении из шаблона записи тренировок сохраняются. При удалении из тренировки удаляются её план, факт и примечания по этому упражнению.</p></section></div>';
+  }
+  if(app.modal&&app.modal.type==='deleteWorkout'){
+    var day=modalWorkout();
+    if(!day)return '';
+    var when=day.date?'за '+formatDate(day.date):'без даты';
+    return '<div class="st-modal-bg" onclick="if(event.target===this)ST.closeModal()"><section class="st-modal" role="alertdialog" aria-modal="true" aria-label="Удалить тренировку"><div class="st-modal-title">Удалить тренировку №'+esc(day.number)+'?</div><p class="st-removal-note">Тренировка '+esc(when)+' будет удалена со всеми упражнениями, планом и фактом.</p><div class="st-modal-actions"><button type="button" class="st-modal-btn" onclick="ST.closeModal()">Отмена</button><button type="button" class="st-modal-btn st-remove-danger" onclick="ST.confirmDeleteWorkout()">Удалить тренировку</button></div></section></div>';
   }
   if(app.modal && app.modal.type==='sessionDate'){
-    var dateSession=currentWorkout().sessions[app.modal.sessionIndex];
+    var dateSession=modalWorkout();
     if(!dateSession)return '';
-    return '<div class="st-modal-bg"><form novalidate class="st-modal st-date-modal" role="dialog" aria-modal="true" aria-label="Дата тренировки" onsubmit="ST.saveDate(event)"><div class="st-modal-title">Дата тренировки №'+esc(dateSession.number)+'</div><label class="st-note-field">Дата — дд.мм.гггг<input id="st-session-date-text" type="text" inputmode="text" autocomplete="off" maxlength="10" placeholder="дд.мм.гггг" value="'+esc(app.modal.dateDraft||'')+'" oninput="ST.changeDateDraft(this.value)"></label><label class="st-note-field">Или выберите в календаре<input class="st-session-date-calendar" type="date" value="'+esc(StrengthJournalModel.parseRussianDate(app.modal.dateDraft)||'')+'" oninput="ST.syncDateCalendar(this.value)" onchange="ST.syncDateCalendar(this.value)"></label><p id="st-session-date-error" class="st-progression-error" role="alert">'+esc(app.modal.dateError||'')+'</p><div class="st-modal-actions"><button type="button" class="st-modal-btn" onclick="ST.closeModal()">Отменить</button><button type="submit" class="st-modal-btn st-modal-save">Сохранить</button></div></form></div>';
+    return '<div class="st-modal-bg" onclick="if(event.target===this)ST.closeModal()"><form novalidate class="st-modal st-date-modal" role="dialog" aria-modal="true" aria-label="Дата тренировки" onsubmit="ST.saveDate(event)"><header class="st-modal-heading"><div class="st-modal-title">Дата тренировки №'+esc(dateSession.number)+'</div><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header><div class="st-date-entry"><input id="st-session-date-text" type="text" inputmode="numeric" autocomplete="off" maxlength="10" aria-label="Дата в формате дд.мм.гггг" placeholder="дд.мм.гггг" value="'+esc(app.modal.dateDraft)+'" oninput="ST.changeDateDraft(this.value)"><button type="button" class="st-modal-btn st-modal-save" onclick="ST.chooseWorkoutDate()">Выбрать сегодня</button></div><p id="st-session-date-error" class="st-date-error" role="alert"></p>'+renderDatePicker(app.modal)+'</form></div>';
   }
   if(app.modal && app.modal.type==='progression'){
     var target=progressionItem(app.modal.sessionIndex,app.modal.exerciseId);
@@ -6133,24 +6160,38 @@ window.ST = {
   },
   openDatePicker:function(index,event){
     if(event)event.preventDefault();
-    if(!currentWorkout().sessions[index])return;
-    app.rpeMenu=null;app.modal={type:'sessionDate',sessionIndex:index,dateDraft:formatDate(currentWorkout().sessions[index].date)||''};renderWithoutViewportJump();
+    var day=currentWorkout().sessions[index];
+    if(!day)return;
+    var parts=(day.date||todayKey()).split('-');
+    app.rpeMenu=null;
+    app.modal={type:'sessionDate',sessionId:day.session_id,dateDraft:formatDate(day.date)||'',dateMonth:Number(parts[0])*12+Number(parts[1])-1};
+    renderWithoutViewportJump();
+    root.querySelector('.st-date-days [aria-pressed="true"],.st-date-days [aria-current="date"]')?.focus({preventScroll:true});
   },
   changeDateDraft:function(value){
-    if(!app.modal || app.modal.type!=='sessionDate')return;
-    app.modal.dateDraft=value;app.modal.dateError='';
+    if(!app.modal||app.modal.type!=='sessionDate')return;
+    app.modal.dateDraft=value;
     document.getElementById('st-session-date-error').textContent='';
+    syncScreenHistory();
   },
-  syncDateCalendar:function(value){
-    var field=document.getElementById('st-session-date-text');
-    if(field){field.value=formatDate(value)||'';ST.changeDateDraft(field.value);}
+  stepDateMonth:function(direction){
+    if(!app.modal||app.modal.type!=='sessionDate')return;
+    app.modal.dateMonth+=direction;
+    renderWithoutViewportJump();
+    root.querySelector('[data-date-step="'+direction+'"]')?.focus({preventScroll:true});
+  },
+  chooseWorkoutDate:function(value){
+    var day=app.modal&&app.modal.type==='sessionDate'&&modalWorkout();
+    if(!day)return;
+    app.modal=null;
+    ST.setDate(currentWorkout().sessions.indexOf(day),value===undefined?todayKey():value);
   },
   saveDate:function(event){
     event.preventDefault();
-    if(!app.modal || app.modal.type!=='sessionDate')return;
+    if(!app.modal||app.modal.type!=='sessionDate')return;
     var field=document.getElementById('st-session-date-text'),value=StrengthJournalModel.parseRussianDate(field.value);
-    if(value===null){app.modal.dateError='Введите существующую дату в формате дд.мм.гггг';document.getElementById('st-session-date-error').textContent=app.modal.dateError;field.focus();return;}
-    var index=app.modal.sessionIndex;app.modal=null;ST.setDate(index,value);
+    if(value===null){document.getElementById('st-session-date-error').textContent='Введите существующую дату в формате дд.мм.гггг';field.focus();return;}
+    ST.chooseWorkoutDate(value);
   },
   openTemplates:function(){
     app.modal={type:'templates'};app.boardError='';app.boardSearchType=null;app.boardCustomType=null;app.boardSearchQuery='';app.boardScroll={left:0,top:0,pageY:0};
@@ -6657,24 +6698,31 @@ window.ST = {
 
   deleteSession:function(index){
     index=index===undefined?app.selectedIndex:Number(index);
-    if(!Number.isInteger(index)||index<0||index>=currentWorkout().sessions.length)return;
-    if(app.creatingSession || !app.workouts[app.workoutType]){ return; }
-    var sessions = currentWorkout().sessions;
-    var session = sessions[index];
-    if(!session || !window.confirm('Удалить тренировку №'+session.number+' ('+(formatDate(session.date)||'без даты')+') со всеми упражнениями, планом и фактом?' )){ return; }
+    var session=currentWorkout().sessions[index];
+    if(!session||app.creatingSession||!app.workouts[app.workoutType]||hasSaveConflict())return;
+    app.modal={type:'deleteWorkout',sessionId:session.session_id};
+    renderWithoutViewportJump();
+    root.querySelector('[role="alertdialog"] .st-modal-actions button')?.focus({preventScroll:true});
+  },
+  confirmDeleteWorkout:function(){
+    var session=app.modal&&app.modal.type==='deleteWorkout'&&modalWorkout();
+    if(!session||app.creatingSession||hasSaveConflict())return;
+    var sessions=currentWorkout().sessions;
     rememberUndo();
     cancelPendingSaveForSession(session);
-    sessions.splice(index,1);
+    sessions.splice(sessions.indexOf(session),1);
+    app.modal=null;
     selectLatestTemplateSession();
     deleteSessionNow(session);
-    app.entryMode = 'edit';
-    render();
+    app.entryMode='edit';
+    renderWithoutViewportJump();
   },
 
   openExerciseRemoval:function(index,id){
     var day=currentWorkout().sessions[index];if(!day||!findExercise(day,id)||hasSaveConflict())return;
     app.modal={type:'journalExerciseRemoval',sessionId:day.session_id,exerciseId:id};
     renderWithoutViewportJump();
+    root.querySelector('.st-removal-options button:not([disabled])')?.focus({preventScroll:true});
   },
   removeJournalDayExercise:function(){
     var day=modalWorkout(),id=app.modal.exerciseId;
@@ -7735,7 +7783,20 @@ root.addEventListener('touchcancel',finishJournalPinch);
 document.addEventListener('keydown',function(event){
   var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open]');
   if(dropdown&&event.key==='Escape'){dropdown.open=false;dropdown.querySelector('summary').focus();return;}
-  if(app.modal&&['sessionExercise','journalExerciseRemoval'].includes(app.modal.type)&&event.key==='Escape'){ST.closeModal();return;}
+  if(app.modal&&['journalExerciseRemoval','sessionDate','deleteWorkout'].includes(app.modal.type)){
+    if(event.key==='Escape'){event.preventDefault();ST.closeModal();return;}
+    if(event.key==='Tab'){
+      var activeModal=root.querySelector('.st-modal-bg .st-modal');
+      var targets=activeModal?Array.from(activeModal.querySelectorAll('button:not([disabled]),input:not([disabled]),a[href]')):[];
+      var focused=document.activeElement,first=targets[0],last=targets[targets.length-1];
+      if(first&&(!activeModal.contains(focused)||(event.shiftKey?focused===first:focused===last))){
+        event.preventDefault();
+        (event.shiftKey?last:first).focus();
+      }
+    }
+    return;
+  }
+  if(app.modal&&app.modal.type==='sessionExercise'&&event.key==='Escape'){ST.closeModal();return;}
   if(app.modal && app.modal.type === 'tutorial' && event.key === 'Escape'){
     event.preventDefault(); ST.closeModal(); return;
   }

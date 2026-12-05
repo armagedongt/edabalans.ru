@@ -20,6 +20,7 @@ const results=[];
 for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split(',').map(Number)){
  const browser=await bt.launch();try{
  const page=await browser.newPage({viewport:{width,height:950},hasTouch:width<=700}),state=fixture(),errors=[],writes=[];
+ await page.clock.setFixedTime(new Date('2026-12-05T12:00:00Z'));
  let templateDelay=0,createdGate=null,releaseCreated,planFailure=null;
  async function saved(predicate){for(let i=0;i<80;i++){if(predicate())return;await page.waitForTimeout(50);}assert(predicate(),'expected save completed');}
  await page.addInitScript(()=>{if(!localStorage.getItem('edabalans-strength-scale'))localStorage.setItem('edabalans-strength-scale','60');});
@@ -138,6 +139,13 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
    assert(await templateTabs.isVisible(),'widening the current window restores the desktop row');
   }
  }
+ const progression=page.locator('.st-progression-trigger').first();
+ assert.equal(await progression.locator('.st-progression-short').isVisible(),mobile);
+ if(mobile){
+  assert.match(await progression.locator('.st-progression-short').innerText(),/Прогрессия.*→/);
+  const step=page.locator('.st-set-actions button').first();
+  assert((await step.boundingBox()).width>=33,'mobile set buttons are wider at standard scale');
+ }
  assert.equal(await eye().getAttribute('aria-pressed'),'false');
  assert.deepEqual(await page.locator('.st-date-cell .st-session-number').allTextContents(),['№1','№2','№3','№4','№5']);
  assert.equal(await row(ids[0]).locator('.st-history-gap').count(),2,'foreign workout columns retain true gaps');
@@ -235,8 +243,32 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert.deepEqual(await page.locator('[data-add-session-index]').evaluateAll(es=>es.map(e=>Number(e.dataset.addSessionIndex)).sort((a,b)=>a-b)),[0,1,2,3,4],'every visible day has exactly one add-exercise action');
  await page.screenshot({path:out+'/'+engine+'-'+width+'-compact.png'});
  await select('next1');await dateButton('next1').click();
- await page.getByRole('dialog',{name:'Дата тренировки',exact:true}).waitFor();
- await page.locator('.st-session-date-calendar').fill('2026-12-10');assert.equal(await page.locator('#st-session-date-text').inputValue(),'10.12.2026');await page.getByRole('button',{name:'Сохранить',exact:true}).click();
+ const dateDialog=page.getByRole('dialog',{name:'Дата тренировки',exact:true});
+ await dateDialog.waitFor();
+ await dateDialog.screenshot({path:out+'/'+engine+'-'+width+'-date-calendar.png'});
+ assert.equal(await dateDialog.locator('input[type=date]').count(),0,'dates use the application calendar');
+ assert.equal(await dateDialog.getByRole('button',{name:'Сохранить',exact:true}).count(),0);
+ if(width===360){
+  await dateDialog.locator('#st-session-date-text').fill('12.12.2026');
+  await page.goBack();
+  await dateDialog.waitFor({state:'hidden'});
+  await page.goForward();
+  await dateDialog.waitFor();
+  assert.equal(await dateDialog.locator('#st-session-date-text').inputValue(),'12.12.2026');
+  await dateDialog.getByRole('button',{name:'Следующий месяц',exact:true}).click();
+  await dateDialog.getByRole('button',{name:'01.01.2027',exact:true}).click();
+  await dateDialog.waitFor({state:'hidden'});
+  await saved(()=>state.sessions.find(s=>s.session_id==='next1').date==='2027-01-01');
+  await dateButton('next1').click();
+  await dateDialog.getByRole('button',{name:'Предыдущий месяц',exact:true}).click();
+  assert.equal(await dateDialog.locator('[aria-current=date]').getAttribute('data-workout-date'),'2026-12-05');
+  await dateDialog.getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
+  await dateDialog.waitFor({state:'hidden'});
+  await saved(()=>state.sessions.find(s=>s.session_id==='next1').date==='2026-12-05');
+  await dateButton('next1').click();
+ }
+ await dateDialog.getByRole('button',{name:'10.12.2026',exact:true}).click();
+ await dateDialog.waitFor({state:'hidden'});
  await saved(()=>state.sessions.find(s=>s.session_id==='next1').date==='2026-12-10');
  assert(await page.locator('article[data-session-index="'+indexOf('next1')+'"] .st-journal-date-text').evaluateAll(es=>es.length===2&&es.every(e=>e.value==='10.12.2026')),'one edit updates the whole workout date');
  await compact(false);assert(await page.locator('.st-date-cell[data-session-index="'+indexOf('next1')+'"] .st-journal-date-text').inputValue()==='10.12.2026');
@@ -246,7 +278,9 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  await saved(()=>state.sets.some(s=>s.session_id==='next1'&&s.exercise_id===ids[1]&&String(s.plan_weight)==='99'));
  assert.equal(await card(indexOf('next2'),ids[1]).locator('[data-field="planWeight"]').first().inputValue(),'0','separate future plans never overwrite each other');
  await compact(false);await card(indexOf('next2'),ids[1]).getByRole('button',{name:'Удалить упражнение из тренировки №5',exact:true}).click();
- await page.getByRole('dialog',{name:'Удалить упражнение',exact:true}).getByRole('button',{name:'Удалить из тренировки №5',exact:true}).click();
+ const removal=page.getByRole('dialog',{name:'Удалить упражнение',exact:true});
+ await removal.screenshot({path:out+'/'+engine+'-'+width+'-remove-exercise.png'});
+ await removal.getByRole('button',{name:'Удалить из тренировки №5',exact:true}).click();
  await saved(()=>!state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[1]));
  assert(state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[2]));
  const emptyGap=()=>row(ids[1]).locator('.st-history-gap[data-session-index="'+indexOf('next2')+'"]');
@@ -270,7 +304,7 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  await saved(()=>!catalogues[2].includes(ids[3]));
  assert(state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[3]),'removing from the template preserves the workout');
 
- await select('next2');await page.getByRole('textbox',{name:'Дата тренировки №5',exact:true}).first().click();await page.locator('#st-session-date-text').fill('03.12.2026');await page.getByRole('button',{name:'Сохранить',exact:true}).click();await saved(()=>state.sessions.find(s=>s.session_id==='next2').date==='2026-12-03');
+ await select('next2');await page.getByRole('textbox',{name:'Дата тренировки №5',exact:true}).first().click();await page.locator('#st-session-date-text').fill('31.11.2026');await page.locator('#st-session-date-text').press('Enter');assert(await page.locator('#st-session-date-error').isVisible());await page.locator('#st-session-date-text').fill('03.12.2026');await page.locator('#st-session-date-text').press('Enter');await saved(()=>state.sessions.find(s=>s.session_id==='next2').date==='2026-12-03');
  await page.getByRole('button',{name:'Статистика',exact:true}).click();await page.getByRole('button',{name:'Календарь',exact:true}).click();
  await page.locator('.st-calendar-day').filter({has:page.locator('.st-cal-entry',{hasText:'№5'})}).click();
  await page.locator('.st-user-card[data-session-id="next2"]').click();
@@ -288,11 +322,35 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  await compact(false);assert.equal(await page.locator('.st-journal-date-text').count(),await page.locator('.st-date-cell').count());
  await chooseTemplate('Низ');
  const preserved=structuredClone({sessions:state.sessions,session_exercises:state.session_exercises,sets:state.sets});
- await select('old2');await compact(false);page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Удалить тренировку №2',exact:true}).click();await saved(()=>!state.sessions.some(s=>s.session_id==='old2'));
+ await select('old2');await compact(false);
+ const deleteWorkout=page.getByRole('button',{name:'Удалить тренировку №2',exact:true});
+ const deleteDialog=page.getByRole('alertdialog',{name:'Удалить тренировку',exact:true});
+ await deleteWorkout.click();
+ await deleteDialog.screenshot({path:out+'/'+engine+'-'+width+'-remove-workout.png'});
+ await page.keyboard.press('Shift+Tab');
+ assert(await deleteDialog.getByRole('button',{name:'Удалить тренировку',exact:true}).evaluate(button=>document.activeElement===button));
+ await deleteDialog.getByRole('button',{name:'Отмена',exact:true}).click();
+ assert(state.sessions.some(s=>s.session_id==='old2'));
+ await deleteWorkout.click();
+ const deletePosition=await page.evaluate(()=>history.state.edStrengthScreen.position);
+ await deleteDialog.getByRole('button',{name:'Удалить тренировку',exact:true}).click();
+ await saved(()=>!state.sessions.some(s=>s.session_id==='old2'));
+ if(width===360){
+  await page.waitForFunction(position=>history.state.edStrengthScreen.position<position,deletePosition);
+  await page.goForward();
+  await deleteDialog.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>document.body.style.overflow),'','browser Forward after deletion must not lock the journal');
+ }
  for(const [field,rows] of Object.entries(preserved))assert.deepEqual(state[field],rows.filter(r=>r.session_id!=='old2'),'whole-workout removal preserves other '+field);
  await page.getByRole('button',{name:'Новая тренировка',exact:true}).click();await saved(()=>state.sessions.some(s=>s.session_number===8));
  await page.getByRole('button',{name:'Новая тренировка',exact:true}).click();await saved(()=>state.sessions.some(s=>s.session_number===9));
  const drafts=state.sessions.filter(s=>s.session_number>=8);
+ if(width===360){
+  await page.getByRole('button',{name:'Удалить тренировку №9',exact:true}).click();
+  assert.match(await deleteDialog.innerText(),/без даты.*упражнениями, планом и фактом/);
+  await deleteDialog.getByRole('button',{name:'Отмена',exact:true}).click();
+ }
+
  for(const draft of drafts){assert.deepEqual(state.session_exercises.filter(e=>e.session_id===draft.session_id).map(e=>e.exercise_id),catalogues[2]);assert(state.sets.filter(s=>s.session_id===draft.session_id).every(s=>s.plan_weight===''&&s.fact_weight===''));}
  let releasePlan,planStarted;
  if(width===360){
