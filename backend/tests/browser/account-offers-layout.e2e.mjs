@@ -136,13 +136,19 @@ async function captureAccount() {
     assert.equal(await purchase.textContent(),'Купить');
     const masterclass=page.locator('[data-course-code="masterclass"]');
     assert.equal((await purchase.boundingBox()).width,(await masterclass.getByRole('button',{name:'Открыть',exact:true}).boundingBox()).width);
-    assert.equal(await masterclass.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(230, 245, 235)');
+    await page.mouse.move(1,1);
+    await page.waitForFunction(el=>getComputedStyle(el).backgroundColor==='rgb(230, 245, 235)',await masterclass.elementHandle());
     assert.match(await purchase.evaluate(el=>getComputedStyle(el).backgroundImage),/255, 212, 125/);
     assert(await purchase.evaluate(el=>el.offsetLeft>el.parentElement.querySelector('h3').offsetLeft));
     assert.deepEqual(await header.locator('.account-head-tools button').evaluateAll(buttons=>buttons.map(button=>button.className)),[
       'account-settings-toggle','account-view-toggle','account-theme-toggle',
     ]);
     await page.locator('button[data-account-layout]').click();
+    assert.equal(await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(38, 175, 255)');
+    assert.equal(await purchase.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(244, 106, 53)');
+    assert(await recipesAction.locator('svg').isVisible());
+    assert.equal(await recipesAction.innerText(),'');
+    assert(await waitingStatus.isEnabled());
     assert(await page.locator('.account-grid>.account-card').evaluateAll(cards=>cards.every(card=>{
       const bounds=card.getBoundingClientRect();
       return [...card.querySelectorAll('h3,.account-open')].every(element=>{
