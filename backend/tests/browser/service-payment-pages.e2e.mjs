@@ -80,7 +80,7 @@ try {
   await delayed.close();
   for (const [path, endpoint, expected] of [
     ['/pay', 'manual-checkout', { amount: 3500.5 }],
-    ['/payment_7900', 'fixed-checkout', { payment_page: 'payment_7900' }],
+    ['/payment_7990', 'fixed-checkout', { payment_page: 'payment_7990' }],
     ['/payment_9800', 'fixed-checkout', { payment_page: 'payment_9800' }],
   ]) {
     const success = await browser.newPage();

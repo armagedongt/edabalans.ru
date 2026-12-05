@@ -2587,7 +2587,7 @@ def test_browser_contact_survives_callback_without_becoming_the_buyer():
         assert card["messengers"]==[]
     app.dependency_overrides.clear()
 
-@pytest.mark.parametrize('route', ['/pay', '/payment', '/payment_5900', '/payment_7900', '/payment_9800', '/payment_all', '/subscription', '/payments/robokassa/success', '/payments/robokassa/fail', '/preview/robokassa-success/manual-service'])
+@pytest.mark.parametrize('route', ['/pay', '/payment', '/payment_5900', '/payment_7990', '/payment_7900', '/payment_9800', '/payment_all', '/subscription', '/payments/robokassa/success', '/payments/robokassa/fail', '/preview/robokassa-success/manual-service'])
 def test_payment_pages_use_the_shared_public_footer(route: str) -> None:
     client = TestClient(app, base_url='https://app.edabalans.ru')
     response = client.get(route)

@@ -66,7 +66,7 @@ GO_PAYMENT_HOSTS = {
 GO_TEST_PRICE_CODE = "site.masterclass.basic"
 MANUAL_PAYMENT_PAGE = Path(__file__).with_name("static") / "manual-payment.html"
 FIXED_PAYMENT_PAGE = Path(__file__).with_name("static") / "fixed-payment.html"
-FIXED_PAYMENT_AMOUNTS = {"payment_5900": 5900, "payment_7900": 7900, "payment_9800": 9800}
+FIXED_PAYMENT_AMOUNTS = {"payment_5900": 5900, "payment_7990": 7990, "payment_9800": 9800}
 SUBSCRIPTION_PAGE = Path(__file__).with_name("static") / "coaching-subscription.html"
 
 SUCCESS_CONTENT = {
@@ -174,7 +174,7 @@ class ManualPaymentCheckoutIn(ExternalLegalIn):
 
 
 class FixedPaymentCheckoutIn(ExternalLegalIn):
-    payment_page: Literal["payment_5900", "payment_7900", "payment_9800"]
+    payment_page: Literal["payment_5900", "payment_7990", "payment_7900", "payment_9800"]
     payer_name: str = Field(default="", max_length=255)
     email: str = Field(min_length=3, max_length=320)
     comment: str = Field(default="", max_length=1000)
@@ -230,7 +230,7 @@ def manual_payment_page() -> FileResponse:
 
 
 @router.get("/payment_5900", include_in_schema=False)
-@router.get("/payment_7900", include_in_schema=False)
+@router.get("/payment_7990", include_in_schema=False)
 @router.get("/payment_9800", include_in_schema=False)
 def fixed_payment_page(request: Request) -> HTMLResponse:
     page = request.url.path.lstrip("/")
@@ -240,6 +240,11 @@ def fixed_payment_page(request: Request) -> HTMLResponse:
         html.replace("{{payment_page}}", page).replace("{{amount}}", f"{amount:,}".replace(",", " ")),
         headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-cache"},
     )
+
+
+@router.get("/payment_7900", include_in_schema=False)
+def legacy_fixed_payment_page() -> RedirectResponse:
+    return RedirectResponse("/payment_7990", status_code=308)
 
 
 @router.get("/subscription", include_in_schema=False)
@@ -707,9 +712,10 @@ def robokassa_fixed_checkout(
     _enforce_checkout_origin(request, settings)
     enforce_preview_checkout_rate_limit(request)
     require_external_consent(body)
+    page_code = "payment_7990" if body.payment_page == "payment_7900" else body.payment_page
     try:
         return create_manual_service_payment(
-            db, settings, Decimal(FIXED_PAYMENT_AMOUNTS[body.payment_page]),
+            db, settings, Decimal(FIXED_PAYMENT_AMOUNTS[page_code]),
             body.payer_name, body.email, body.comment,
             legal_acceptance=checkout_legal_snapshot("manual_payment"),
         )

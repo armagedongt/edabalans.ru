@@ -85,7 +85,7 @@ def test_expired_pending_checkout_can_be_replaced_at_the_current_price():
         app.dependency_overrides.clear()
 
 
-@pytest.mark.parametrize("amount", [5900, 7900, 9800])
+@pytest.mark.parametrize("amount", [5900, 7990, 9800])
 def test_fixed_page_and_invoice_take_the_price_from_the_server(amount):
     client, factory, key = make_client(test_mode=False)
     try:
@@ -198,5 +198,24 @@ def test_confirmed_service_payment_binds_existing_email_without_access(test_mode
             assert db.scalar(select(func.count(Payment.id))) == 1
             assert db.scalar(select(func.count(UserAccess.id))) == 0
             assert db.scalar(select(func.count(AccountCredential.user_id))) == 0
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_old_7900_link_redirects_and_legacy_checkout_uses_the_current_7990_amount():
+    client, factory, _ = make_client(test_mode=False)
+    try:
+        response = client.get("/payment_7900", follow_redirects=False)
+        assert response.status_code == 308
+        assert response.headers["location"] == "/payment_7990"
+        page = client.get("/payment_7900")
+        assert page.status_code == 200 and "7 990 ₽" in page.text
+        invoice = client.post("/api/payments/robokassa/fixed-checkout", headers=HEADERS,
+                              json=payment_body(payment_page="payment_7900", amount=7900))
+        assert invoice.status_code == 200, invoice.text
+        assert invoice.json()["amount"] == 7990
+        assert invoice.json()["payment_form"]["fields"]["OutSum"] == "7990.00"
+        with factory() as db:
+            assert db.scalar(select(Payment)).amount == Decimal("7990")
     finally:
         app.dependency_overrides.clear()
