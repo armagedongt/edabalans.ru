@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
 import {mkdir, readFile} from 'node:fs/promises';
 
-const {chromium} = await import(process.env.PLAYWRIGHT_MODULE_URL || 'playwright');
+const {[process.env.QA_BROWSER||'chromium']:chromium} = await import(process.env.PLAYWRIGHT_MODULE_URL || 'playwright');
 const out = process.env.QA_OUT;
 assert(out, 'QA_OUT must name a fresh external evidence directory');
 await mkdir(out, {recursive: true});
 
 const staticRoot = new URL('../../app/static/', import.meta.url);
 const accountFragment = await readFile(new URL('apps/account.html', staticRoot), 'utf8');
+const installation = await readFile(new URL('account-install.html', staticRoot), 'utf8');
+const discussionCss = await readFile(new URL('masterclass-discussion.css', staticRoot), 'utf8');
+const discussionJs = await readFile(new URL('masterclass-discussion.js', staticRoot), 'utf8');
 const accountCss = await readFile(new URL('account-visual.css', staticRoot), 'utf8');
+const accountThemeJs = await readFile(new URL('account-theme.js', staticRoot), 'utf8');
 const accountThemeCss = await readFile(new URL('account-theme.css', staticRoot), 'utf8');
 const masterclassCss = await readFile(new URL('masterclass.css', staticRoot), 'utf8');
 const articleTypography = await readFile(new URL('../../../content/article-components/typography.css', import.meta.url), 'utf8');
@@ -19,13 +23,10 @@ const masterclassJs = await readFile(new URL('masterclass.js', staticRoot), 'utf
 const manropeFont = (await readFile(new URL('blog/fonts/manrope-cyrillic.woff2', staticRoot))).toString('base64');
 const manropeFace = `@font-face{font-family:Manrope;src:url(data:font/woff2;base64,${manropeFont}) format('woff2');font-weight:400 900;font-style:normal;font-display:block}`;
 
-const cleanFragment = accountFragment
-  .replace(/<link\b[^>]*>/g, '')
-  .replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, '');
-
 const accountData = {
   email: 'sergey@example.test',
   state: 'ready',
+  masterclass_upgrade_available: true,
   legal: {required: false, documents: []},
   courses: [
     {code: 'masterclass', title: 'Мастер-класс по изменению питания и пищевых привычек', summary: '20 дней последовательной программы.', tariff: 'С консультацией', app: 'masterclass-course', owned: true, ready: true, maintenance: false},
@@ -60,7 +61,16 @@ const context = await browser.newContext({viewport: {width: 1440, height: 1000},
 
 async function captureAccount() {
   const page = await context.newPage();
-  await page.route('http://fixture.test/lk**', route => route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
+  await page.route('http://fixture.test/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if(path==='/lk/install')return route.fulfill({contentType:'text/html',body:installation});
+    if(path==='/assets/masterclass-discussion.js')return route.fulfill({contentType:'text/javascript',body:discussionJs});
+    if(path.startsWith('/assets/')&&path.endsWith('.css')){
+      const css=await readFile(new URL(path.slice('/assets/'.length),staticRoot),'utf8').catch(()=> '');
+      return route.fulfill({contentType:'text/css',body:css});
+    }
+    return route.fulfill({contentType:'text/html',body:'<!doctype html>'});
+  });
   await page.goto('http://fixture.test/lk?layout=full');
   const setup = `<script>
     window.EdabalansIdentity={email:'sergey@example.test',source:'native'};
@@ -76,34 +86,57 @@ async function captureAccount() {
       return Promise.resolve(new Response(JSON.stringify(payload),{status:200,headers:{'Content-Type':'application/json'}}));
     };
   </script>`;
-  await page.setContent(`<!doctype html><meta charset="utf-8"><style>${manropeFace}${accountCss}</style><style>${accountThemeCss}</style>${setup}${cleanFragment}`, {waitUntil: 'domcontentloaded'});
-  await page.locator('.account-messengers-summary').waitFor();
+  await page.setContent(`<!doctype html><meta charset="utf-8"><style>${manropeFace}${accountCss}</style><style>${accountThemeCss}</style><style>${discussionCss}</style>${setup}<script>${accountThemeJs}</script>${accountFragment.replace(/<link\b[^>]*>/g, '').replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, tag => tag.includes('/assets/masterclass-discussion.js') ? '<script>'+discussionJs+'</script>' : '')}`, {waitUntil: 'domcontentloaded'});
+  await page.getByRole('heading',{name:'Личный кабинет'}).waitFor();
   await page.evaluate(() => document.fonts.ready);
   assert(await page.evaluate(() => document.fonts.check('16px Manrope')), 'Manrope fixture font is unavailable');
   for (const width of [360, 430, 431, 720, 760, 761, 768, 900, 901, 1440]) {
     await page.setViewportSize({width, height: 1000});
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `account overflow at ${width}`);
-    const lineDisplay = await page.locator('.account-messengers-line').evaluate(el => getComputedStyle(el).display);
-    assert.equal(lineDisplay === 'none', width <= 760, `messenger detail visibility at ${width}`);
-    if (width <= 430) {
-      const summaryBox = await page.locator('.account-messengers-summary').boundingBox();
-      assert(summaryBox && summaryBox.height <= 44, `mobile messenger row is too tall at ${width}`);
-    }
+    const header=page.locator('.account-head');
+    const before=await header.boundingBox(),beforeEmail=await page.locator('.account-session-email').boundingBox();
+    await page.locator('button[data-account-layout]').click();
+    assert.deepEqual(await header.boundingBox(),before,'switching layouts keeps the header in place');
+    assert.equal((await page.locator('.account-session-email').boundingBox()).x,beforeEmail.x,'email stays aligned');
+    if([360,430,1440].includes(width))await page.screenshot({path:`${out}/account-compact-${width}.png`,fullPage:true});
+    assert(await page.locator('.application-card').first().evaluate(card=>Math.abs(card.getBoundingClientRect().width-card.parentNode.getBoundingClientRect().width)<1));
+    assert.equal(await page.locator('[data-tier-upgrades]').evaluate(el=>getComputedStyle(el).borderTopStyle),'solid');
+    await page.locator('button[data-account-layout]').click();
+    assert(await page.locator('.account-grid>.account-card').evaluateAll(cards=>cards.every(card=>{
+      const bounds=card.getBoundingClientRect();
+      return [...card.querySelectorAll('h3,.account-open')].every(element=>{
+        const area=element.getBoundingClientRect();
+        return area.right<=bounds.right&&area.bottom<=bounds.bottom;
+      });
+    })), `course content fits inside its card at ${width}`);
     const [titleBox, sessionBox] = await Promise.all([
       page.locator('.account-title-row h1').boundingBox(),
       page.locator('.account-session').boundingBox(),
     ]);
     assert(titleBox && sessionBox && sessionBox.y >= titleBox.y + titleBox.height, `account session must stay below title at ${width}`);
-    assert(Math.abs(sessionBox.x - titleBox.x) < 1, `account session must align left with title at ${width}`);
+    assert(sessionBox.x >= titleBox.x-1, `account session must remain within the header at ${width}`);
     if (width === 768) {
       const columns = await page.locator('.application-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length);
       assert.equal(columns, 1, 'application cards must use one readable column at 768px');
     }
-    await page.screenshot({path: `${out}/account-${width}.png`, fullPage: true});
+    if([360,430,768,1440].includes(width))await page.screenshot({path: `${out}/account-${width}.png`, fullPage: true});
   }
   await page.setViewportSize({width: 360, height: 1000});
-  await page.locator('.account-messengers-summary').click();
+  await page.getByRole('button',{name:'Настройки',exact:true}).click();
   await page.locator('.messenger-editor').waitFor();
+  const notices=page.locator('[data-account-notifications]');
+  await notices.locator('.day-discussion-push').waitFor({timeout:5000}).catch(async error=>{throw new Error(await notices.innerText(),{cause:error})});
+  assert(await notices.getByRole('checkbox',{name:'Ответы на мои вопросы',exact:true}).isVisible());
+  assert((await notices.getByRole('switch').boundingBox()).height>=44);
+  await page.getByRole('button',{name:'Установите на телефон как приложение',exact:true}).click();
+  const frame=page.frameLocator('.account-settings-dialog iframe');
+  await frame.getByRole('heading',{name:'Как установить личный кабинет',exact:true}).waitFor();
+  await frame.getByRole('link',{name:'Android',exact:true}).click();
+  assert.equal(await frame.getByRole('heading',{name:'Android',exact:true}).evaluate(()=>location.hash),'');
+  await page.screenshot({path:`${out}/account-install-360.png`});
+  await page.getByRole('button',{name:'Назад',exact:true}).click();
+  await page.getByRole('heading',{name:'Настройки',exact:true}).waitFor();
+
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.screenshot({path: `${out}/account-messengers-open-360.png`, fullPage: true});
   await page.evaluate(() => { document.documentElement.dataset.accountTheme = 'dark'; });

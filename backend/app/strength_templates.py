@@ -74,3 +74,34 @@ def template_exercise_settings(incoming: Any, templates: list[dict], catalog: li
                               "workout_type": template_id, "exercise_id": exercise_id,
                               "active": exercise_id in order, "sort_order": order.get(exercise_id, index)})
     return preserved
+
+
+def add_workout_exercises(workouts: list[dict], incoming: Any, catalog: list[dict]) -> list[dict]:
+    """Append blank cards without rewriting existing sets, notes or session metadata."""
+    if not isinstance(incoming, list) or len(incoming) > 10_000:
+        raise ValueError("INVALID_WORKOUT_EXERCISE_ADDITIONS")
+    budget = 20_000
+    names = {item["exercise_id"]: item["exercise_name"] for item in catalog
+             if item.get("catalog_active") is not False}
+    by_id = {str(workout["session_id"]): dict(workout) for workout in workouts if workout.get("session_id")}
+    for row in incoming:
+        if not isinstance(row, dict):
+            raise ValueError("INVALID_WORKOUT_EXERCISE_ADDITION")
+        session_id, exercise_id, roles = row.get("session_id"), row.get("exercise_id"), row.get("roles")
+        if (not isinstance(session_id, str) or not isinstance(exercise_id, str) or exercise_id not in names
+                or not isinstance(roles, list) or not roles or len(roles) > min(250, budget)
+                or any(role not in ("warmup", "work") for role in roles)):
+            raise ValueError("INVALID_WORKOUT_EXERCISE_ADDITION")
+        workout = by_id.get(session_id)
+        if workout is None:
+            raise ValueError("STRENGTH_SESSION_NOT_FOUND")
+        exercises = workout.get("exercises", [])
+        if any(exercise.get("exercise_id") == exercise_id for exercise in exercises):
+            continue
+        budget -= len(roles)
+        sets = [{"set_number": number, "role": role, "plan_weight": "", "plan_reps": "",
+                 "fact_weight": "", "fact_reps": "", "rpe": "", "completed": False}
+                for number, role in enumerate(roles, 1)]
+        workout["exercises"] = [*exercises, {"exercise_id": exercise_id, "exercise_name": names[exercise_id],
+                                            "sort_order": len(exercises) + 1, "note": "", "sets": sets}]
+    return [by_id.get(str(workout.get("session_id")), workout) for workout in workouts]

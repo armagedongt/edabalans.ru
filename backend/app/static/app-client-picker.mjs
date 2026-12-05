@@ -157,7 +157,14 @@ export function mount(root, app, context, host, admin) {
       for (const place of strengthHeaders) {
         if (!place.querySelector('.ed-client-button')) place.replaceChildren(clientButton());
         const header = place.closest('.st-top');
-        if (header && !header.querySelector('.ed-app-switch-button')) header.append(appSwitchButton());
+        if (header && !header.querySelector('.ed-app-switch-button')) {
+          const slot = header.querySelector('[data-strength-app-icon]');
+          const switcher = appSwitchButton();
+          if (slot) {
+            switcher.replaceChildren(slot.querySelector('img'));
+            slot.replaceWith(switcher);
+          } else header.append(switcher);
+        }
       }
       return;
     }

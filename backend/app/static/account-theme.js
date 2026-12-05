@@ -44,7 +44,7 @@
     if (topbar && dayButton.parentElement !== topbar) topbar.append(dayButton);
     var target = course && mobile.matches
       ? document.querySelector('.course-shell .preview-sidebar-header')
-      : course || document.querySelector('.account-shell');
+      : course || document.querySelector('.account-head-tools') || document.querySelector('.account-shell');
     if (!target || button.parentElement === target) return;
     if (course && mobile.matches) target.insertBefore(button, target.querySelector('.close-menu'));
     else target.prepend(button);

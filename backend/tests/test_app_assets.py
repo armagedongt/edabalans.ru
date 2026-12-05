@@ -672,7 +672,7 @@ def test_masterclass_fragments_and_shared_assets_are_public(monkeypatch) -> None
     assert "Мессенджер не привязан" not in crm_asset
     account = client.get("/apps/account.html").text
     assert '<div class="account-title-row"><h1>Личный кабинет</h1>' in account
-    assert 'class="account-messengers-summary"' in account
+    assert 'class="account-settings-dialog"' in account or "dialog.className='account-settings-dialog'" in account
     assert "Подключённые мессенджеры" in account
     assert "Привязанные мессенджеры" not in account
     assert "Вы вошли как" not in account
@@ -694,7 +694,7 @@ def test_masterclass_fragments_and_shared_assets_are_public(monkeypatch) -> None
     account_css = re.sub(r"\s+", "", client.get("/assets/account-visual.css").text)
     assert ".legal-copy>strong,.legal-copy>span{display:block;}" in account_css
     assert ".account-title-row{display:flex;align-items:baseline;flex-wrap:wrap" in account_css
-    assert ".account-messengers-summary{display:grid" in account_css
+    assert ".account-settings-dialog[open]{display:flex" in account_css
     assert ".account-messengers-line{display:none;}" in account_css
     assert ".legal-copy>.legal-paragraph+.legal-paragraph{margin-top:12px;}" in account_css
     assert "function accountSession" not in account
@@ -713,7 +713,7 @@ def test_masterclass_fragments_and_shared_assets_are_public(monkeypatch) -> None
     assert len(set(icons.values())) == 4
     assert "item.ready?(item.owned?'Открыть':'Доступ закрыт'):'Скоро'" in account
     course_renderer = account[account.index("function card") : account.index("function applicationIcon")]
-    assert "item.ready?(item.owned?'Доступ открыт':'Доступ закрыт'):'Скоро'" in course_renderer
+    assert "data-course-waiting" in course_renderer
     assert "item.ready?'Доступ закрыт':'Скоро'" in course_renderer
     assert "'В разработке'" not in account
     assert "'Куплен, готовится'" not in account

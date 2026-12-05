@@ -81,3 +81,41 @@ def test_anonymous_board_write_is_denied():
     client, _ = make_client()
     assert client.post('/api/apps/strength', json={"action": "saveWorkoutTypes", "version": 1,
         "workout_types": TYPES, "template_exercises": []}).status_code == 401
+
+
+def test_membership_and_new_blank_cards_commit_in_one_revision():
+    client, factory = make_client()
+    a, b = [row["code"] for row in BASE_STRENGTH_EXERCISES[:2]]
+    existing = {"exercise_id": a, "note": "Сохранённая заметка", "sets": [{"plan_weight": 35, "rpe": 8}]}
+    workouts = [{"session_id": key, "workout_type": 1, "session_number": number, "date": date,
+                 "exercises": [deepcopy(existing)]}
+                for number, (key, date) in enumerate([("draft-a", ""), ("draft-b", ""), ("dated", "2026-12-03")], 1)]
+    with factory() as db:
+        user = add_user(db, "drafts@example.test", "Журнал")
+        uid = str(user.id)
+        db.add(StrengthState(user_id=user.id, version=1, workout_types=deepcopy(TYPES), workouts=workouts))
+        db.commit()
+    login(client)
+    additions = [{"session_id": key, "exercise_id": b, "roles": ["warmup", "work"]}
+                 for key in ("draft-a", "draft-b")]
+    body = {"action": "saveWorkoutTypes", "target_user_id": uid, "version": 1, "workout_types": TYPES,
+            "template_exercises": [{"workout_type": 1, "exercise_ids": [a, b]},
+                                   {"workout_type": 2, "exercise_ids": []}],
+            "workout_exercise_additions": [*additions, {**additions[0], "session_id": "missing"}]}
+    assert client.post("/api/apps/strength", json=body).json()["error"] == "STRENGTH_SESSION_NOT_FOUND"
+    with factory() as db:
+        state = db.scalar(select(StrengthState))
+        assert state.version == 1 and state.workouts == workouts and not state.hidden_exercises
+    body["workout_exercise_additions"] = additions
+    assert client.post("/api/apps/strength", json=body).json()["version"] == 2
+    with factory() as db:
+        state = db.scalar(select(StrengthState))
+        assert state.workouts[2] == workouts[2]
+        for workout in state.workouts[:2]:
+            assert workout["exercises"][0] == existing
+            inserted = workout["exercises"][1]
+            assert inserted["exercise_id"] == b
+            assert [(row["role"], row["plan_weight"], row["rpe"]) for row in inserted["sets"]] == [
+                ("warmup", "", ""), ("work", "", "")]
+        assert any(row["exercise_id"] == b and row["workout_type"] == 1 and row["active"]
+                   for row in state.hidden_exercises)

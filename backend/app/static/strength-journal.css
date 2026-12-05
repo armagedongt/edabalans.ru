@@ -200,9 +200,6 @@
 @media(max-width:700px){
  #strength-app[data-large-scale="true"] .st-top{flex-wrap:wrap}
  #strength-app[data-large-scale="true"] .st-top-email{flex:1 1 120px}
- #strength-app[data-large-scale="true"] .st-session-toolbar{grid-template-columns:1fr 1fr}
- #strength-app[data-large-scale="true"] .st-session-toolbar>.st-template-row{grid-row:2;grid-column:1/-1}
- #strength-app[data-large-scale="true"] .st-session-toolbar>.st-toolbar-side:last-child{justify-content:flex-end}
 }
 
 /* Base whole-workout profile. Root zoom scales both axes; these legacy factors stay 1. */
@@ -410,16 +407,35 @@
 #strength-app[data-plan-hidden="true"] .st-grid-labels .st-fact-label{grid-column:3/5}
 #strength-app[data-plan-hidden="true"] .st-grid-labels>span:last-child{grid-column:5}
 
-/* Keep the template strip readable when compact history adds its send action. */
-@media(max-width:430px){
-  #strength-app[data-compact="true"] .st-session-toolbar:has([data-strength-send-plan]){
-    grid-template-columns:1fr 1fr;
-  }
-  #strength-app[data-compact="true"] .st-session-toolbar:has([data-strength-send-plan])>.st-template-row{
-    grid-row:2;
-    grid-column:1/-1;
-  }
-  #strength-app[data-compact="true"] .st-session-toolbar:has([data-strength-send-plan])>.st-toolbar-side:last-child{
-    justify-content:flex-end;
-  }
-}
+#strength-app{--st-history-gap:7px}
+#strength-app .st-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#strength-app .st-top-email{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#strength-app .st-top-email .ed-client-button{width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.st-header-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:4px;min-width:0}
+#strength-app .st-top .st-header-tools :is(.st-icon-link,.ed-app-switch-button){width:100%!important;min-width:0!important;height:36px;margin:0;padding:4px}
+#strength-app .st-top .st-app-symbol{display:grid;place-items:center;cursor:default}
+#strength-app .st-top .st-header-tools .st-app-icon{margin:0}
+#strength-app .st-top .st-header-tools .ed-app-switch-button{justify-content:center}
+.st-template-select{position:relative;flex:1;min-width:0}
+#strength-app .st-template-select summary{box-sizing:border-box;min-height:var(--st-tool-size);display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 8px;border:1px solid var(--st-accent-line);border-radius:8px;color:var(--st-accent);background:#fff;cursor:pointer;font-size:13px;font-weight:700;list-style:none}
+.st-template-select summary::-webkit-details-marker{display:none}
+.st-template-select summary span:first-child{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.st-template-select[open] summary span:last-child{transform:rotate(180deg)}
+.st-template-options{position:absolute;inset:calc(100% + 4px) auto auto 0;z-index:5;display:grid;min-width:100%;width:max-content;max-width:min(70vw,340px);max-height:55dvh;overflow:auto;box-sizing:border-box;padding:4px;border:1px solid var(--st-accent-line);border-radius:8px;background:#fff;box-shadow:0 6px 16px #173a5320}
+#strength-app .st-template-options .st-type{width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
+#strength-app .st-template-options .st-type:is(.active,:hover,:focus-visible){background:var(--st-accent-soft);color:var(--st-accent)}
+#strength-app .st-session-toolbar>*{grid-row:1}
+#strength-app .st-session-toolbar>.st-toolbar-side button:is([aria-label="Отменить действие"],[aria-label="Повторить действие"]){font-weight:850;font-size:23px;line-height:1;text-align:center}
+#strength-app .st-session-toolbar>.st-toolbar-side button.st-plan-visibility-toggle[hidden]{display:none}
+.st-date-viewport{padding-bottom:3px;border-bottom:1px dashed var(--st-accent-line)}
+.st-date-cell .st-date-field{flex:1 1 124px}
+#strength-app .st-date-cell>:is(.st-send-plan,.st-toolbar-delete){width:34px;min-width:34px;height:34px;min-height:34px}
+.st-history-row{margin-bottom:10px}
+.st-history-actions{margin-top:4px;margin-bottom:8px;padding:4px 0 7px;border-bottom:1px dashed var(--st-accent-line)}
+.st-compact-action-scroll{direction:rtl;overflow:auto}
+.st-compact-action-scroll>.st-history-actions{direction:ltr;width:max-content;min-width:100%;justify-content:flex-end}
+#strength-app .st-inline-add-exercise{background:var(--st-accent-soft)}
+#strength-app .st-session-exercise-search{font-size:16px}
+#strength-app .st-session-exercise-modal{max-height:min(75dvh,560px);overscroll-behavior:contain}
+#strength-app .st-session-exercise-result{min-height:44px;touch-action:manipulation}
+.st-removal-options p{font-size:13px;margin:4px 0 12px;color:var(--st-muted)}

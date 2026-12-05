@@ -2083,6 +2083,12 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
             payload = {"ok": True, "user": user_payload, "stats": history}
         else:
             payload = error("Unknown action: " + action)
+        if action in {"saveWorkoutTypes", "saveExerciseCatalog"} and "workout_exercise_additions" in body:
+            from app.strength_templates import add_workout_exercises
+
+            state.workouts = add_workout_exercises(
+                state.workouts or [], body["workout_exercise_additions"], strength_account_catalog(db, state)
+            )
         if admin_username and action in {"saveSession", "saveExerciseSettings", "saveExerciseCatalog", "saveWorkoutTypes"} and payload.get("ok"):
             db.add(AdminAppEdit(
                 admin_username=admin_username,

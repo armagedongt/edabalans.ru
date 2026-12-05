@@ -15,6 +15,7 @@
   <script src="/assets/masterclass-discussion.js?v=20261129-notification-consent" defer></script>
   <style>
     .account-install { max-width: 836px; margin-inline: auto; }
+    .account-install [hidden] { display: none !important; }
     .account-install .content { padding-bottom: 0; }
     .account-install #article > :last-child { margin-bottom: 0; }
     .account-install [data-edabalans-site-footer] { --eb-footer-gutter: 0px; }
@@ -96,6 +97,17 @@
   </main>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
+      var params = new URL(location.href).searchParams;
+      if (params.get('embed') === '1') {
+        document.documentElement.dataset.accountTheme = params.get('theme') === 'dark' ? 'dark' : 'light';
+        document.querySelectorAll('a[href="/lk"]').forEach(link => link.target = '_top');
+        document.querySelectorAll('nav a[href^="#"]').forEach(link => link.addEventListener('click', event => {
+          event.preventDefault();
+          document.getElementById(link.hash.slice(1))?.scrollIntoView();
+        }));
+        document.querySelectorAll('.article-head,[aria-labelledby="notifications"],a[href="#notifications"],[data-edabalans-site-footer]').forEach(node => node.hidden = true);
+        return;
+      }
       window.EdabalansMasterclassDiscussion.mountNotifications(document.getElementById('notification-settings'));
     });
   </script>

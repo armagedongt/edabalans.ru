@@ -20,7 +20,7 @@ const results=[];
 for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split(',').map(Number)){
  const browser=await bt.launch();try{
  const page=await browser.newPage({viewport:{width,height:950},hasTouch:width<=700}),state=fixture(),errors=[],writes=[];
- let templateDelay=0,createdGate=null,releaseCreated;
+ let templateDelay=0,createdGate=null,releaseCreated,planFailure=null;
  async function saved(predicate){for(let i=0;i<80;i++){if(predicate())return;await page.waitForTimeout(50);}assert(predicate(),'expected save completed');}
  await page.addInitScript(()=>{if(!localStorage.getItem('edabalans-strength-scale'))localStorage.setItem('edabalans-strength-scale','60');});
  page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
@@ -33,6 +33,11 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
    if(data.action==='messengerState')return route.fulfill({json:{ok:true,destination:null,linked:{},bot_links:{}}});
    if(route.request().method()==='POST'){
     writes.push(structuredClone(data));assert.equal(data.version,state.version,'writes serialize with current version');
+    if(data.action==='saveSession'&&planFailure?.id===data.session.session_id){
+     const gate=planFailure;planFailure=null;gate.started();
+     await gate.release;
+     return route.fulfill({status:503,json:{error:'Временная ошибка сохранения'}});
+    }
     if(data.action==='saveWorkoutTypes'&&templateDelay)await new Promise(resolve=>setTimeout(resolve,templateDelay));
     const newSession=data.action==='saveSession'&&!state.sessions.some(s=>s.session_id===data.session.session_id);
     if(newSession&&createdGate)await createdGate;
@@ -46,6 +51,11 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
       s.exercises.forEach(e=>{state.session_exercises.push({...e,sets:undefined,session_id:sid});state.sets.push(...e.sets.map(set=>({...set,session_id:sid,exercise_id:e.exercise_id})));});}
     }
     if(data.action==='saveWorkoutTypes'){state.workout_types=data.workout_types;for(const t of data.template_exercises||[])catalogues[t.workout_type]=t.exercise_ids;}
+    for(const {session_id,exercise_id,roles} of data.workout_exercise_additions||[]){
+     if(state.session_exercises.some(e=>e.session_id===session_id&&e.exercise_id===exercise_id))continue;
+     state.session_exercises.push({session_id,exercise_id,note:''});
+     for(const [index,role] of roles.entries())state.sets.push({session_id,exercise_id,set_number:index+1,role,plan_weight:'',plan_reps:'',fact_weight:'',fact_reps:'',rpe:'',completed:false});
+    }
     return route.fulfill({json:{ok:true,version:state.version,session:data.session}});
    }
    const type=data.initial==='1'?1:Number(data.type);
@@ -61,11 +71,23 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert.equal(await page.getByRole('button',{name:'Все',exact:true}).count(),0,'no separate All tab');
  const row=id=>page.locator('[data-row-exercise="'+id+'"]'),card=(index,id)=>page.locator('article[data-session-index="'+index+'"][data-exercise-id="'+id+'"]');
  const eye=()=>page.getByRole('button',{name:'Схлопнуть пустые клетки',exact:true});
+ const chooseTemplate=async name=>{
+  await page.locator('.st-template-select summary').click();
+  if(width===360&&name==='Низ')await page.screenshot({path:out+'/'+engine+'-360-template-list.png'});
+  await page.locator('.st-template-options').getByRole('button',{name,exact:true}).click();
+ };
  const compact=async value=>{if((await eye().getAttribute('aria-pressed')==='true')!==value)await eye().click();};
  const indexOf=id=>state.sessions.findIndex(s=>s.session_id===id);
  const select=async id=>{await page.getByRole('button',{name:'Выбрать тренировку №'+state.sessions.find(s=>s.session_id===id).session_number,exact:true}).first().click();};
  const dateButton=id=>page.getByRole('button',{name:'Календарь тренировки №'+state.sessions.find(s=>s.session_id===id).session_number,exact:true}).first();
  const actualCards=()=>page.locator('article[data-exercise-id]').evaluateAll(cs=>cs.map(c=>c.dataset.sessionIndex+'|'+c.dataset.exerciseId).sort());
+ assert(await page.locator('.st-top').evaluate(header=>{
+  const email=header.querySelector('.st-top-email'),tools=header.querySelector('.st-header-tools');
+  const icons=[...tools.children].map(element=>element.getBoundingClientRect());
+  return getComputedStyle(email).textOverflow==='ellipsis'&&icons.length===4
+   &&icons.every(icon=>Math.abs(icon.width-icons[0].width)<1&&Math.abs(icon.top-icons[0].top)<1)
+   &&Math.abs(email.getBoundingClientRect().width-tools.getBoundingClientRect().width)<10;
+ }),'header fits four equal icons beside the truncated email');
  assert.equal(await eye().getAttribute('aria-pressed'),'false');
  assert.deepEqual(await page.locator('.st-date-cell .st-session-number').allTextContents(),['№1','№2','№3','№4','№5']);
  assert.equal(await row(ids[0]).locator('.st-history-gap').count(),2,'foreign workout columns retain true gaps');
@@ -79,7 +101,8 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert.equal(await page.locator('.st-session-toolbar [data-strength-send-plan]').count(),0,'send belongs to the workout header');
  assert.equal(await page.getByRole('button',{name:'＋ Добавить упражнение · №5',exact:true}).count(),1,'exercise addition is a direct button');
  const initial=structuredClone(state),alignedCards=await actualCards();
- const planToggle=page.getByRole('button',{name:'Скрыть план',exact:true});
+ const planToggle=page.locator('.st-plan-visibility-toggle');
+ assert.equal(await planToggle.isVisible(),false,'the plan button remains hidden');
  const factCard=card(0,ids[0]);
  const planFields=factCard.locator('[data-field^="plan"]');
  const factFields=factCard.locator('[data-field^="fact"]');
@@ -104,28 +127,18 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
   }),'fact headers align with their fields and the remaining tracks fill the row');
   assert.deepEqual(await values(factFields),factsBefore);
   assert.deepEqual(await actualCards(),alignedCards);
-  const buttons=await page.locator('.st-session-toolbar .st-toolbar-side:last-child').evaluate(side=>{
-   const eye=side.querySelector('.st-view-toggle').getBoundingClientRect();
-   const plan=side.querySelector('.st-plan-visibility-toggle').getBoundingClientRect();
-   const add=side.querySelector('.st-toolbar-add').getBoundingClientRect();
-   return eye.right<=plan.left && plan.right<=add.left && add.right<=innerWidth;
-  });
-  assert(buttons,'the plan button sits between the eye and add buttons within the screen');
-  assert(await page.locator('.st-types').evaluate(strip=>{
-   const active=strip.querySelector('.st-type.active').getBoundingClientRect();
-   const visible=strip.getBoundingClientRect();
-   return active.left>=visible.left && active.right<=visible.right;
-  }),'the active template label fits within the scroll strip');
+  assert(await page.locator('.st-session-toolbar').evaluate(toolbar=>{
+   const [undo,selector,eye]=['[aria-label="Отменить действие"]','summary','.st-view-toggle'].map(s=>toolbar.querySelector(s).getBoundingClientRect());
+   return Math.abs(undo.top-eye.top)<2&&Math.abs(selector.top-eye.top)<2&&eye.right<innerWidth;
+  }),'toolbar stays on one row');
  };
- await planToggle.focus();
- await page.keyboard.press('Space');
+ await planToggle.evaluate(button=>ST.togglePlanVisibility(button));
  await checkPlanHidden();
- assert(await planToggle.evaluate(button=>document.activeElement===button),'keyboard focus stays on the switch');
  await page.screenshot({path:out+'/'+engine+'-'+width+'-aligned-fact-only.png'});
  await compact(true);
  await checkPlanHidden();
  await page.screenshot({path:out+'/'+engine+'-'+width+'-compact-fact-only.png'});
- await planToggle.click();
+ await planToggle.evaluate(button=>ST.togglePlanVisibility(button));
  assert.equal(await planToggle.getAttribute('aria-pressed'),'false');
  assert(await planFields.first().isVisible());
  assert.deepEqual(await values(planFields),plansBefore);
@@ -164,7 +177,7 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert.equal(await page.locator('.st-date-viewport').count(),0);
  assert.equal(await row(ids[0]).locator('.st-history-gap').count(),0);
  assert.equal(await page.locator('article .st-history-date .st-journal-date-text').count(),alignedCards.length,'compact dates retain their original field and calendar');
- assert.equal(await page.locator('.st-session-toolbar [data-strength-send-plan]').count(),1);
+ assert.equal(await page.locator('.st-session-toolbar [data-strength-send-plan]').count(),0);
  assert.equal(await page.locator('article [data-strength-send-plan]').count(),0,'no exercise-level send buttons');
  assert.equal(await page.locator('.st-selected-workout,.st-workout-actions').count(),0);
  assert.equal(writes.length,0);assert.deepEqual(state,initial,'switching views makes no API writes');
@@ -177,12 +190,13 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  await saved(()=>state.sessions.find(s=>s.session_id==='next1').date==='2026-12-10');
  assert(await page.locator('article[data-session-index="'+indexOf('next1')+'"] .st-journal-date-text').evaluateAll(es=>es.length===2&&es.every(e=>e.value==='10.12.2026')),'one edit updates the whole workout date');
  await compact(false);assert(await page.locator('.st-date-cell[data-session-index="'+indexOf('next1')+'"] .st-journal-date-text').inputValue()==='10.12.2026');
- await page.getByRole('button',{name:'Низ',exact:true}).click();
+ await chooseTemplate('Низ');
  assert.equal(await card(indexOf('next1'),ids[1]).count(),1);assert.equal(await card(indexOf('next2'),ids[1]).count(),1);
  await card(indexOf('next1'),ids[1]).locator('[data-field="planWeight"]').first().fill('99');await card(indexOf('next1'),ids[1]).locator('[data-field="planWeight"]').first().press('Tab');
  await saved(()=>state.sets.some(s=>s.session_id==='next1'&&s.exercise_id===ids[1]&&String(s.plan_weight)==='99'));
  assert.equal(await card(indexOf('next2'),ids[1]).locator('[data-field="planWeight"]').first().inputValue(),'0','separate future plans never overwrite each other');
- await compact(false);page.once('dialog',d=>d.accept());await card(indexOf('next2'),ids[1]).getByRole('button',{name:'Удалить упражнение из тренировки №5',exact:true}).click();
+ await compact(false);await card(indexOf('next2'),ids[1]).getByRole('button',{name:'Удалить упражнение из тренировки №5',exact:true}).click();
+ await page.getByRole('dialog',{name:'Удалить упражнение',exact:true}).getByRole('button',{name:'Удалить из тренировки №5',exact:true}).click();
  await saved(()=>!state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[1]));
  assert(state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[2]));
  assert.equal(await page.locator('[data-placeholder-session="'+indexOf('next2')+'"][data-exercise-id="'+ids[1]+'"]').count(),1,'normal view keeps an explicit restoration slot');
@@ -192,16 +206,21 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  await saved(()=>state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[1]));
  assert(await card(indexOf('next2'),ids[1]).locator('[data-field^="plan"]').evaluateAll(es=>es.every(e=>e.value==='')));
  await select('next2');await page.getByRole('button',{name:'＋ Добавить упражнение · №5',exact:true}).click();
- await page.getByRole('searchbox',{name:'Найти упражнение',exact:true}).fill('стороны');await page.locator('.st-session-exercise-result[data-exercise-id="'+ids[3]+'"]').click();
+ await page.getByRole('searchbox',{name:'Найти упражнение',exact:true}).fill('стороны');const extra=page.locator('.st-session-exercise-result[data-exercise-id="'+ids[3]+'"]');if(width<=700)await extra.tap();else await extra.click();
  await saved(()=>state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[3]));
- assert(!catalogues[2].includes(ids[3]),'one-off addition never changes the template');
+ assert(catalogues[2].includes(ids[3]),'addition also updates the template');
+ await card(indexOf('next2'),ids[3]).getByRole('button',{name:'Удалить упражнение из тренировки №5',exact:true}).click();
+ await page.getByRole('button',{name:'Удалить из шаблона',exact:true}).click();
+ await saved(()=>!catalogues[2].includes(ids[3]));
+ assert(state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[3]),'removing from the template preserves the workout');
+
  await select('next2');await page.getByRole('textbox',{name:'Дата тренировки №5',exact:true}).first().click();await page.locator('#st-session-date-text').fill('03.12.2026');await page.getByRole('button',{name:'Сохранить',exact:true}).click();await saved(()=>state.sessions.find(s=>s.session_id==='next2').date==='2026-12-03');
  await page.getByRole('button',{name:'Статистика',exact:true}).click();await page.getByRole('button',{name:'Календарь',exact:true}).click();
  await page.locator('.st-calendar-day').filter({has:page.locator('.st-cal-entry',{hasText:'№5'})}).click();
  await page.locator('.st-user-card[data-session-id="next2"]').click();
  assert.deepEqual(await page.locator('[data-row-exercise]').evaluateAll(rs=>rs.map(r=>r.dataset.rowExercise)),[ids[2],ids[1],ids[3]],'calendar entry uses the saved workout composition');
  await compact(false);assert.equal(await page.locator('.st-journal-date-text').count(),await page.locator('.st-date-cell').count());
- await page.getByRole('button',{name:'Низ',exact:true}).click();
+ await chooseTemplate('Низ');
  const preserved=structuredClone({sessions:state.sessions,session_exercises:state.session_exercises,sets:state.sets});
  await select('old2');await compact(false);page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Удалить тренировку №2',exact:true}).click();await saved(()=>!state.sessions.some(s=>s.session_id==='old2'));
  for(const [field,rows] of Object.entries(preserved))assert.deepEqual(state[field],rows.filter(r=>r.session_id!=='old2'),'whole-workout removal preserves other '+field);
@@ -209,7 +228,41 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  await page.getByRole('button',{name:'Новая тренировка',exact:true}).click();await saved(()=>state.sessions.some(s=>s.session_number===9));
  const drafts=state.sessions.filter(s=>s.session_number>=8);
  for(const draft of drafts){assert.deepEqual(state.session_exercises.filter(e=>e.session_id===draft.session_id).map(e=>e.exercise_id),catalogues[2]);assert(state.sets.filter(s=>s.session_id===draft.session_id).every(s=>s.plan_weight===''&&s.fact_weight===''));}
- await page.getByRole('button',{name:'Верх',exact:true}).click();
+ let releasePlan,planStarted;
+ if(width===360){
+  planStarted=new Promise(started=>{
+   planFailure={id:drafts[0].session_id,started,release:new Promise(resolve=>{releasePlan=resolve;})};
+  });
+ }
+ await page.evaluate(([index,id])=>ST.changeField(index,id,0,'planWeight','23'),[indexOf(drafts[0].session_id),ids[1]]);
+ if(planStarted)await planStarted;
+ else await saved(()=>state.sets.some(set=>set.session_id===drafts[0].session_id&&Number(set.plan_weight)===23));
+ const containsExercise=(session,id)=>state.session_exercises.some(e=>e.session_id===session&&e.exercise_id===id);
+ const datedWorkout=structuredClone(state.session_exercises.filter(e=>e.session_id==='next2'));
+ const datedSets=structuredClone(state.sets.filter(e=>e.session_id==='next2'));
+ const unrelatedPlan=structuredClone(state.sets.filter(e=>e.session_id==='next1'));
+ await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
+ const lowerBoard=page.locator('[data-board-column="2"]');
+ await lowerBoard.getByRole('button',{name:'Добавить упражнение',exact:false}).click();
+ await lowerBoard.locator('[data-board-search]').fill('стороны');
+ await lowerBoard.locator('[data-board-add-id="'+ids[3]+'"]').click();
+ if(releasePlan)releasePlan();
+ await page.getByRole('button',{name:'Готово',exact:true}).click();
+ await saved(()=>catalogues[2].includes(ids[3])&&drafts.every(d=>containsExercise(d.session_id,ids[3])));
+ await saved(()=>state.sets.some(set=>set.session_id===drafts[0].session_id&&Number(set.plan_weight)===23));
+ const filledDraftSets=structuredClone(state.sets.filter(set=>set.session_id===drafts[0].session_id&&set.exercise_id===ids[1]));
+ assert.deepEqual(state.session_exercises.filter(e=>e.session_id==='next2'),datedWorkout);
+ await page.getByRole('button',{name:'＋ Добавить упражнение · №8',exact:true}).click();
+ await page.getByRole('searchbox',{name:'Найти упражнение',exact:true}).fill('штанги');
+ const bench=page.locator('.st-session-exercise-result[data-exercise-id="'+ids[0]+'"]');
+ if(width<=700)await bench.tap();else await bench.click();
+ await saved(()=>catalogues[2].includes(ids[0])&&drafts.every(d=>containsExercise(d.session_id,ids[0])));
+ for(const draft of drafts)assert(state.sets.filter(s=>s.session_id===draft.session_id&&[ids[0],ids[3]].includes(s.exercise_id)).every(s=>s.plan_weight===''&&s.fact_weight===''));
+ assert.deepEqual(state.sets.filter(set=>set.session_id===drafts[0].session_id&&set.exercise_id===ids[1]),filledDraftSets);
+ assert.deepEqual(state.session_exercises.filter(e=>e.session_id==='next2'),datedWorkout);
+ assert.deepEqual(state.sets.filter(e=>e.session_id==='next2'),datedSets);
+ assert.deepEqual(state.sets.filter(e=>e.session_id==='next1'),unrelatedPlan);
+ await chooseTemplate('Верх');
  for(const draft of drafts)assert.equal(await card(indexOf(draft.session_id),ids[1]).count(),1,'new blank shared exercise is visible in the other template filter');
  await page.reload();await page.locator('[data-axis]').waitFor();
  for(const draft of drafts)assert.equal(await card(indexOf(draft.session_id),ids[1]).count(),1,'blank future cards survive reload');

@@ -72,7 +72,8 @@ for(const [width,mode,failure] of cases){
  assert.equal(reads.filter(r=>r.initial==='1').length,(failure==='initial-network'||failure==='initial-timeout')?2:1);assert.equal(reads.filter(r=>r.type==='2'&&!r.initial).length,0);
  assert.equal(await page.locator('#strength-app').evaluate(el=>getComputedStyle(el).visibility),'visible');
  if(failure==='catalog-failure'){
-  await page.getByRole('button',{name:'Верх',exact:true}).click();
+  await page.locator('.st-template-select summary').click();
+  await page.locator('.st-template-options').getByRole('button',{name:'Верх',exact:true}).click();
   await page.getByRole('button',{name:'Повторить',exact:true}).click();
  }
  releaseCatalog();await page.waitForTimeout(80);

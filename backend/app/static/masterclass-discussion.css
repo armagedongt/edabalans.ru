@@ -440,7 +440,7 @@
 .course-shell .day-discussion-settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .course-shell .day-discussion-settings-submit { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .course-shell .day-discussion-settings-submit > button { width: 100%; margin: 0; }
-.course-shell .day-discussion-push-switch {
+:is(.course-shell,.account-settings-content) .day-discussion-push-switch {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto auto;
   align-items: center;
@@ -455,17 +455,17 @@
   text-align: left;
   cursor: pointer;
 }
-.course-shell .day-discussion-push-switch:disabled { opacity: .55; cursor: default; }
-.course-shell .day-discussion-push-switch:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
-.course-shell .day-discussion-push-state { min-width: 3em; color: var(--muted); font-size: 13px; text-align: right; }
-.course-shell .day-discussion-push-track { width: 40px; height: 24px; padding: 2px; border-radius: 20px; background: var(--muted); }
-.course-shell .day-discussion-push-track::before { content: ''; display: block; width: 20px; height: 20px; border-radius: 50%; background: #fff; }
-.course-shell .day-discussion-push-switch[aria-checked=true] .day-discussion-push-track { background: var(--violet); }
-.course-shell .day-discussion-push-switch[aria-checked=true] .day-discussion-push-track::before { transform: translateX(16px); }
-.course-shell .day-discussion-push { margin: 16px 0; padding-block: 12px; border-block: 1px solid var(--line); }
-.course-shell .day-discussion-push-options { display: grid; gap: 6px; margin-bottom: 10px; }
-.course-shell .day-discussion-push-options label { display: flex; align-items: center; gap: 7px; }
-.course-shell .day-discussion-push > a { display: block; width: fit-content; margin-top: 4px; }
+:is(.course-shell,.account-settings-content) .day-discussion-push-switch:disabled { opacity: .55; cursor: default; }
+:is(.course-shell,.account-settings-content) .day-discussion-push-switch:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
+:is(.course-shell,.account-settings-content) .day-discussion-push-state { min-width: 3em; color: var(--muted); font-size: 13px; text-align: right; }
+:is(.course-shell,.account-settings-content) .day-discussion-push-track { width: 40px; height: 24px; padding: 2px; border-radius: 20px; background: var(--muted); }
+:is(.course-shell,.account-settings-content) .day-discussion-push-track::before { content: ''; display: block; width: 20px; height: 20px; border-radius: 50%; background: #fff; }
+:is(.course-shell,.account-settings-content) .day-discussion-push-switch[aria-checked=true] .day-discussion-push-track { background: var(--violet); }
+:is(.course-shell,.account-settings-content) .day-discussion-push-switch[aria-checked=true] .day-discussion-push-track::before { transform: translateX(16px); }
+:is(.course-shell,.account-settings-content) .day-discussion-push { margin: 16px 0; padding-block: 12px; border-block: 1px solid var(--line); }
+:is(.course-shell,.account-settings-content) .day-discussion-push-options { display: grid; gap: 6px; margin-bottom: 10px; }
+:is(.course-shell,.account-settings-content) .day-discussion-push-options label { display: flex; align-items: center; gap: 7px; }
+:is(.course-shell,.account-settings-content) .day-discussion-push > a { display: block; width: fit-content; margin-top: 4px; }
 .course-shell .day-discussion-guide { max-height: 86dvh; overflow: auto; }
 .course-shell .day-discussion-guide::backdrop { background: #17263d80; }
 .course-shell .day-discussion-guide h3 { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 15px; }

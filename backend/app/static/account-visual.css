@@ -296,7 +296,7 @@ html[data-account-theme="dark"] #account-app:not([data-account-layout="full"]) :
 #account-app:not([data-account-layout="full"]) .account-identity-row :is(.account-profile-toggle,.account-messengers-summary) { min-height: 32px; }
 }
 @media (min-width: 901px) {
-#account-app[data-account-layout="compact"] .account-shell { width: min(calc(var(--content-frame,760px) + 48px),100%); padding-right: 24px!important; }
+#account-app[data-account-layout="compact"] .account-shell > :not(.account-head) { max-width: var(--content-frame,760px); margin-inline:auto; }
 #account-app[data-account-layout="compact"] .account-head { display: grid; grid-template-columns: max-content minmax(0,1fr); align-items: center; column-gap: 22px; }
 #account-app[data-account-layout="compact"] .account-kicker { height: 44px; min-height: 0; margin: 0; }
 #account-app[data-account-layout="compact"] .account-head h1 { font-size: 28px; line-height: 1.15; }
@@ -312,3 +312,68 @@ html[data-account-theme="dark"] #account-app:not([data-account-layout="full"]) :
 .ed-client-popup[data-app="account"] .ed-client-row[aria-current="true"] { background: var(--account-theme-hover,#eef9ff); }
 .ed-client-popup[data-app="account"] :is(.ed-client-row small,.ed-client-message) { color: var(--account-theme-muted,#62677a); }
 .ed-client-popup[data-app="account"] :focus-visible { outline: 3px solid #f39a2f; outline-offset: 3px; }
+
+/* Dashboard header and settings are shared by both account layouts. */
+#account-app[data-account-layout] .account-head{
+  display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:8px 12px;
+}
+#account-app[data-account-layout] .account-head-brand .account-kicker{height:22px;min-height:0;margin:0 0 4px;padding:0;font-size:0;line-height:1}
+#account-app[data-account-layout] .account-head h1{margin:0;font-size:clamp(21px,4vw,32px);line-height:1.08;letter-spacing:-.03em}
+#account-app[data-account-layout] .account-head .account-identity-row{grid-column:1/-1;margin:0;gap:8px}
+#account-app .account-head-tools{display:grid;grid-template-columns:repeat(3,40px);gap:5px;align-items:center}
+#account-app .account-head-tools :is(.account-theme-toggle,.account-view-toggle,.account-settings-toggle){
+  position:static;display:grid;place-items:center;box-sizing:border-box;width:40px;height:40px;
+  margin:0;padding:6px;border:1px solid var(--account-theme-border,#a8d7ef);border-radius:8px;
+  background:var(--account-theme-card,#eaf8ff);color:var(--account-theme-blue,#0879b3);cursor:pointer;
+}
+#account-app .account-settings-toggle span{font-size:22px;line-height:1}
+#account-app .account-head-tools button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#account-app .ed-app-switch-bar{padding:4px 8px;background:var(--account-theme-card,#fff);border-color:var(--account-theme-border,#dce9f1)}
+#account-app .ed-app-switch-bar .ed-app-switch-button{background:var(--account-theme-card,#fff);color:var(--account-theme-blue,#0879b3);border-color:var(--account-theme-border,#dce9f1)}
+#account-app .account-upgrade-action{text-align:center}
+#account-app[data-account-layout] .account-upgrade-action .account-open{width:fit-content;margin-inline:auto;border:1px solid #ac4c29;max-width:100%;padding-inline:14px;white-space:normal;line-height:1.3;text-align:center}
+#account-app[data-account-layout] .application-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#account-app[data-account-layout] .application-grid>.application-card{width:100%;box-sizing:border-box}
+#account-app[data-account-layout] .application-grid .account-open{min-height:48px;font-size:15px}
+#account-app[data-account-layout="compact"] .application-grid .account-open{justify-content:flex-start;width:100%}
+#account-app[data-account-layout] .application-grid .account-open.available{color:#1e613c;background:#e8f7ef;border:1px solid #a7d1b6;box-shadow:none}
+#account-app[data-account-layout] .application-card[data-course-closed="true"] .account-open{color:#8f383d;background:#fff0ee;border:1px solid #e6b3b0;box-shadow:none}
+html[data-account-theme="dark"] #account-app[data-account-layout] .application-grid .account-open.available{color:#a0e3bb;background:#203e31;border-color:#487b5e}
+html[data-account-theme="dark"] #account-app[data-account-layout] .application-card[data-course-closed="true"] .account-open{color:#ffb6b1;background:#46292c;border-color:#875357}
+#account-app .application-icon,#account-app .account-app-emoji{font-size:26px;line-height:1}
+#account-app[data-account-layout] .account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px}
+#account-app[data-account-layout] .account-grid>[data-course-code="masterclass"]{grid-column:1/-1}
+#account-app[data-account-layout] .account-grid > .account-card{min-width:0;grid-template-columns:minmax(0,1fr)}
+#account-app[data-account-layout] .account-grid :is(h3,p){overflow-wrap:anywhere}
+#account-app[data-account-layout] .account-grid .account-card h3 .account-tariff-inline{white-space:normal}
+#account-app[data-account-layout] .account-grid .account-open{min-width:0;min-height:48px;height:auto;white-space:normal;padding-inline:10px;line-height:1.3;text-align:center}
+#account-app[data-account-layout="compact"] .account-grid .account-open{height:100%}
+#account-app[data-account-layout] .account-grid .account-open.purchase{background:#e85e31;color:white;border:1px solid #b84825}
+#account-app .account-card.available-card{cursor:pointer}
+#account-app .account-settings-dialog{
+  box-sizing:border-box;position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;
+  padding:0;border:0;background:var(--account-theme-card,#fff);color:var(--account-theme-ink,#17191e);
+  font-family:var(--ed-font-body,Manrope,Arial,sans-serif);
+}
+#account-app .account-settings-dialog[open]{display:flex;flex-direction:column}
+#account-app .account-settings-dialog>header{display:flex;align-items:center;gap:12px;padding:12px max(16px,calc((100% - 760px)/2));border-bottom:1px solid var(--account-theme-border,#dce9f1)}
+#account-app .account-settings-dialog>header h2{margin:0;font-size:22px;white-space:nowrap}
+#account-app .account-settings-dialog [data-settings-back]{width:40px;height:40px;border:1px solid var(--account-theme-border,#a8d7ef);border-radius:8px;background:none;color:var(--account-theme-blue,#0879b3);font-size:21px;cursor:pointer}
+.account-settings-content{box-sizing:border-box;width:min(760px,100%);margin:0 auto;padding:16px;overflow:auto}
+.account-settings-content>section{margin-top:16px;padding:14px;border:1px solid var(--account-theme-border,#dce9f1);border-radius:10px}
+.account-settings-content>section h3{margin:0 0 8px;font-size:17px}
+#account-app .account-settings-content .account-install-link{display:block;min-height:44px;width:100%;margin:0;padding:10px 12px;border:1px solid var(--account-theme-border,#dce9f1);border-radius:8px;background:var(--account-theme-hover,#eef9ff);font-family:inherit;text-align:left;cursor:pointer}
+.account-settings-dialog>iframe{flex:1;min-height:0;width:100%;max-width:none;border:0}
+#account-app .account-settings-dialog [hidden]{display:none}
+@media(max-width:900px){
+  #account-app[data-account-layout] .account-shell{width:100%;padding-inline:12px!important}
+  #account-app[data-account-layout="full"] .account-grid>.account-card{padding:12px;min-height:170px}
+  #account-app[data-account-layout="full"] .account-grid .account-card h3{font-size:clamp(17px,3.8vw,23px)}
+}
+#account-app[data-account-layout] .account-head .account-profile-toggle{min-height:38px;line-height:1.35}
+#account-app[data-account-layout] .account-head .account-identity-row{display:flex;flex-direction:row;align-items:center;min-height:38px}
+#account-app[data-account-layout] .account-head .account-session-email{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.account-settings-content .messenger-connect{min-height:44px;padding:8px 12px;border:1px solid var(--account-theme-border,#a8d7ef);border-radius:8px;background:var(--account-theme-hover,#eef9ff);color:var(--account-theme-blue,#0879b3);font:inherit;font-weight:700;cursor:pointer}
+
+.account-settings-content .day-discussion-push{margin:0;padding:0;border:0;--violet:var(--account-theme-blue,#0879b3)}
