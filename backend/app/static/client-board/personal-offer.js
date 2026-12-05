@@ -14,6 +14,9 @@
   const demoPage = Boolean(document.body?.dataset.preview);
   let dialog;
   let ranks = new Map();
+  let existingRanks = new Map();
+  let targetUserId = '';
+  let openRevision = 0;
   let activeCourses = [];
   let preview = false;
 
@@ -47,9 +50,34 @@
     refreshLevels();
   }
 
+  function courseRanks(states, openCourseCodes) {
+    return new Map(states.filter(({ resource_code, entitled }) => courses.has(resource_code) && entitled)
+      .map(({ resource_code, start_open, all_lessons_open }) => [resource_code, all_lessons_open ? 3 : start_open || openCourseCodes.includes(resource_code) ? 2 : 1]));
+  }
+
+  async function loadExistingRanks(userId) {
+    const id = encodeURIComponent(userId);
+    const options = { credentials: 'same-origin', cache: 'no-store' };
+    const [statesResponse, cardResponse] = await Promise.all([
+      fetch('/admin/api/users/' + id + '/course-accesses', options),
+      fetch('/admin/client-board/api/' + id, options),
+    ]);
+    if (!statesResponse.ok || !cardResponse.ok) throw new Error('Не удалось загрузить доступы клиента.');
+    const [{ courses: states }, { openCourseCodes }] = await Promise.all([statesResponse.json(), cardResponse.json()]);
+    if (!Array.isArray(states) || !Array.isArray(openCourseCodes)) {
+      throw new Error('Не удалось загрузить доступы клиента.');
+    }
+    return courseRanks(states, openCourseCodes);
+  }
+
   function refreshLevels() {
     for (const button of dialog.querySelectorAll('[data-rank]')) {
-      const selected = (ranks.get(button.dataset.code) || 0) >= Number(button.dataset.rank);
+      const rank = Number(button.dataset.rank);
+      const existing = existingRanks.get(button.dataset.code) || 0;
+      const locked = existing >= rank;
+      const selected = locked || (ranks.get(button.dataset.code) || 0) >= rank;
+      button.disabled = locked;
+      button.title = locked ? 'У клиента уже есть этот доступ' : '';
       button.setAttribute('aria-pressed', String(selected));
       button.textContent = selected ? '✓' : '–';
     }
@@ -113,8 +141,8 @@
     const standardValue = String(data.get('standard_amount')).trim();
     const standardAmount = standardValue ? Number(standardValue) : null;
     const expiresDays = Number(data.get('expires_days'));
-    const entries = Array.from(ranks).filter(([, rank]) => rank > 0);
-    if (!entries.length) return displayError('Выберите хотя бы один курс.');
+    const entries = Array.from(ranks).filter(([code, rank]) => rank > (existingRanks.get(code) || 0));
+    if (!entries.length) return displayError('Выберите доступ, которого у клиента ещё нет.');
     if (standardAmount !== null && standardAmount < finalAmount) {
       return displayError('Обычная стоимость должна быть не ниже суммы к оплате.');
     }
@@ -139,6 +167,13 @@
       if (preview) {
         href = previewUrl(payload, form.elements.email.readOnly);
       } else {
+        if (targetUserId) {
+          const fresh = await loadExistingRanks(targetUserId);
+          const changed = entries.some(([code]) => fresh.get(code) !== existingRanks.get(code));
+          existingRanks = fresh;
+          refreshLevels();
+          if (changed) throw new Error('Доступы клиента изменились. Проверьте обновлённый набор.');
+        }
         const response = await fetch('/admin/api/personal-access-links', {
           method: 'POST',
           credentials: 'same-origin',
@@ -183,6 +218,7 @@
       '<label>Почта получателя <span class="board-offer-email-hint"></span><input name="email" type="email" maxlength="320" placeholder="name@example.com"></label>' +
       '<p class="board-offer-mode"></p>' +
       '<p class="board-offer-mode">Право — открыть по правилам курса. Старт — открыть сразу. Открыто — сразу показать все уроки.</p>' +
+      '<p class="board-offer-mode" data-existing-rights hidden>Галочки в рамке уже есть у клиента. В предложение попадут только добавленные доступы.</p>' +
       '<table class="board-offer-table" aria-label="Доступы после оплаты"><thead><tr><th scope="col">Курс</th><th scope="col">Право</th><th scope="col">Старт</th><th scope="col">Открыто</th></tr></thead><tbody></tbody></table>' +
       '<div class="board-offer-amounts"><label>К оплате, ₽<input name="final_amount" type="number" min="0.01" max="10000000" step="0.01" inputmode="decimal" required></label>' +
       '<label>Обычная цена, ₽<input name="standard_amount" type="number" min="0" max="10000000" step="0.01" inputmode="decimal" placeholder="По желанию"></label>' +
@@ -203,10 +239,11 @@
       const button = event.target.closest('button');
       if (!button) return;
       if (button.hasAttribute('data-offer-close') && !dialog.dataset.busy) dialog.close();
-      if (button.dataset.rank && !dialog.dataset.busy) {
+      if (button.dataset.rank && !button.disabled && !dialog.dataset.busy) {
         const rank = Number(button.dataset.rank);
-        const current = ranks.get(button.dataset.code) || 0;
-        ranks.set(button.dataset.code, current >= rank ? rank - 1 : rank);
+        const existing = existingRanks.get(button.dataset.code) || 0;
+        const current = ranks.get(button.dataset.code) || existing;
+        ranks.set(button.dataset.code, current >= rank ? Math.max(existing, rank - 1) : rank);
         displayError();
         refreshLevels();
       }
@@ -224,9 +261,11 @@
     });
   }
 
-  async function open({ email = '', preview: local = false } = {}) {
+  async function open({ email = '', userId = '', preview: local = false, existingCourses = [], openCourseCodes = [] } = {}) {
     ensureDialog();
     if (dialog.open || dialog.dataset.busy) return;
+    const revision = ++openRevision;
+    targetUserId = userId;
     preview = Boolean(local) && demoPage;
     const form = dialog.querySelector('form');
     form.reset();
@@ -242,7 +281,9 @@
     dialog.querySelector('.board-offer-mode').textContent = preview
       ? 'Локальная демонстрация. Ссылка не принимает оплату.'
       : 'Ссылка закрепляется за указанной почтой.';
+    dialog.querySelector('[data-existing-rights]').hidden = !userId && !existingCourses.length;
     ranks = new Map();
+    existingRanks = preview ? courseRanks(existingCourses, openCourseCodes) : new Map();
     activeCourses = preview ? Array.from(courses) : [];
     const submitButton = form.querySelector('[data-offer-submit]');
     submitButton.disabled = !preview;
@@ -250,16 +291,24 @@
     dialog.showModal();
     if (preview) return;
     try {
-      const response = await fetch('/admin/api/resources', { credentials: 'same-origin', cache: 'no-store' });
-      if (!response.ok) throw new Error();
+      const [response, customerRanks] = await Promise.all([
+        fetch('/admin/api/resources', { credentials: 'same-origin', cache: 'no-store' }),
+        userId ? loadExistingRanks(userId) : new Map(),
+      ]);
+      if (!response.ok) throw new Error('Список действующих курсов не загрузился.');
       const data = await response.json();
+      if (!dialog.open || revision !== openRevision) return;
+      existingRanks = customerRanks;
       const names = new Map(data.map(({ code, name }) => [code, name]));
       activeCourses = Array.from(courses).filter(([code]) => names.has(code)).map(([code, name]) => [code, names.get(code) || name]);
       renderLevels();
-      if (!activeCourses.length) throw new Error();
+      if (!activeCourses.length) throw new Error('Нет действующих курсов.');
+      if (userId && !email) throw new Error('В карточке клиента нет почты.');
       submitButton.disabled = false;
-    } catch {
-      displayError('Список действующих курсов не загрузился. Закройте окно и попробуйте снова.');
+    } catch (error) {
+      if (dialog.open && revision === openRevision) {
+        displayError(error.message || 'Не удалось загрузить курсы и доступы.');
+      }
     }
   }
 

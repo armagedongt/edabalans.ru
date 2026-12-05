@@ -13,7 +13,7 @@ from app.auth import require_admin
 from app.client_board_routes import START, actual_dqs_dates
 from app.database import Base, get_db
 from app.main import app
-from app.models import ClientNote, DqsState, OwnerPaymentNotification, Payment, User
+from app.models import ClientNote, DqsState, OwnerPaymentNotification, Payment, Resource, User, UserAccess
 
 
 def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monkeypatch):
@@ -23,7 +23,9 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
     monkeypatch.setattr("app.client_board_records.get_settings", lambda: type("Settings", (), {"app_auth_secret": "local-board-test-secret"})())
     with Session(engine) as db:
         buyer, old, another, probe = [User(display_name=x) for x in ("Buyer", "Old", "Another", "Probe")]
-        db.add_all([buyer, old, another, probe])
+        course = Resource(code="ACCESS_STRENGTH", name="Курс тренировок")
+        dqs = Resource(code="dqs", name="DQS")
+        db.add_all([buyer, old, another, probe, course, dqs])
         db.flush()
         ids = [str(x.id) for x in (buyer, old, another, probe)]
         for user, when, amount, code in (
@@ -34,6 +36,10 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
         ):
             db.add(Payment(user_id=user.id, source="robokassa", product_name_raw="Example",
                            payment_status="paid", amount=amount, paid_at=when, price_entry_code=code))
+        db.flush()
+        payment = db.scalar(select(Payment).where(Payment.user_id == buyer.id, Payment.paid_at == START))
+        db.add(UserAccess(user_id=buyer.id, resource_id=course.id, source_payment_id=payment.id,
+                          source="purchase", granted_at=START))
         db.commit()
 
     def db_override():
@@ -59,6 +65,41 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
         assert set(clients) == {ids[0], ids[2]}
         assert clients[ids[0]]["total"] == 16900
         assert [p["amount"] for p in client.get(target).json()["payments"]] == [16800,100]
+        notice = clients[ids[0]]["milestones"][0]
+        assert notice["kind"] == "payment"
+        assert notice["title"] == "Уточнить назначение оплаты"
+        ack = {"action": "ack", "key": notice["id"], "label": "Not the official label"}
+        assert client.post(api + "/" + ids[2], json=ack, headers=headers).status_code == 422
+        assert client.post(target, json=ack, headers=headers).status_code == 200
+        buyer_card = next(x for x in client.get(api).json()["clients"] if x["id"] == ids[0])
+        assert buyer_card["milestones"] == []
+        assert buyer_card["handledMilestones"][0]["title"] == notice["title"]
+
+        matrix = target + "/accesses"
+        before = client.get(matrix).json()
+        assert before["apps"]["strength"]["entitled"]
+        assert not before["apps"]["strength"]["can_clear_right"]
+        protect_purchase = {"code": "strength", "level": 1, "enabled": False}
+        assert client.post(matrix, json=protect_purchase, headers=headers).status_code == 422
+        open_app = {"code": "dqs", "level": 2, "enabled": True}
+        assert client.post(matrix, json=open_app).status_code == 403
+        assert client.post(api + "/" + ids[1] + "/accesses", json=open_app, headers=headers).status_code == 404
+        opened = client.post(matrix, json=open_app, headers=headers).json()["apps"]["dqs"]
+        assert opened["entitled"] and opened["start_open"] and opened["can_clear_right"]
+        assert opened["can_clear_start"]
+        disabled = client.post(matrix, json={**open_app, "level": 1, "enabled": False}, headers=headers).json()
+        assert not disabled["apps"]["dqs"]["entitled"]
+        regrant = {"code": "dqs", "level": 1, "enabled": True}
+        resumed = client.post(matrix, json=regrant, headers=headers).json()["apps"]["dqs"]
+        assert resumed["entitled"] and not resumed["start_open"]
+
+        open_course = {"code": "ACCESS_STRENGTH", "level": 3, "enabled": True}
+        updated = client.post(matrix, json=open_course, headers=headers).json()
+        course = next(x for x in updated["courses"] if x["resource_code"] == "ACCESS_STRENGTH")
+        assert course["entitled"] and course["start_open"] and course["all_lessons_open"]
+        updated = client.post(matrix, json={**open_course, "level": 2, "enabled": False}, headers=headers).json()
+        course = next(x for x in updated["courses"] if x["resource_code"] == "ACCESS_STRENGTH")
+        assert course["entitled"] and not course["start_open"] and not course["all_lessons_open"]
         body = {"action":"remind","label":"Contact","date":"2026-12-09"}
         assert client.post(target,json=body).status_code == 403
         assert client.post(target,json=body,headers=headers).status_code == 200
@@ -101,7 +142,10 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
             db.add(Payment(user_id=UUID(ids[0]), source="robokassa", product_name_raw="New",
                            payment_status="paid", amount=200, paid_at=datetime.now(timezone.utc)+timedelta(seconds=4)))
             db.commit()
-        assert not next(x for x in client.get(api).json()["clients"] if x["id"]==ids[0])["archived"]
+        buyer_card = next(x for x in client.get(api).json()["clients"] if x["id"] == ids[0])
+        assert not buyer_card["archived"]
+        assert buyer_card["milestones"][0]["id"] != notice["id"]
+        assert buyer_card["handledMilestones"][0]["title"] == notice["title"]
         assert client.post(target,json={"action":"done","id":task_id},headers=headers).status_code == 200
         assert next(x for x in client.get(api).json()["clients"] if x["id"]==ids[0])["tasks"][0]["done"]
     finally:

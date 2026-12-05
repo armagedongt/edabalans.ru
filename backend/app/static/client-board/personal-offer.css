@@ -52,7 +52,8 @@
 .board-offer-level[data-rank="1"][aria-pressed=true] { background: #fff0dc; color: #784610; }
 .board-offer-level[data-rank="2"][aria-pressed=true] { background: #e7f5ff; color: #0879b3; }
 .board-offer-level[data-rank="3"][aria-pressed=true] { background: #dff3e7; color: #215e42; }
-.board-offer-level:hover { border-color: currentColor; }
+.board-offer-level:not(:disabled):hover { border-color: currentColor; }
+.board-offer-level:disabled[aria-pressed=true] { border-color: currentColor; cursor: default; opacity: 1; }
 .board-offer-amounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .board-offer-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
 .board-offer-dialog [role=alert] { margin-top: 8px; color: var(--red, #a12e40); font-size: 13px; }

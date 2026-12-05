@@ -167,8 +167,8 @@ main{width:100%;padding-top:14px}
 .row-alert .badge{max-width:100%;padding-inline:3px}
 .row-status .status{width:100%;min-height:28px;display:flex;justify-content:center;text-align:center;padding:3px 4px}
 .status.done svg{width:18px;height:18px;color:var(--green);stroke-width:2.5}
-.client-row.before-consult{background:#fff7ec}
-.client-row.coaching{background:#edf8f1}
+.client-row.before-consult{background:#f0e9fb}
+.client-row.coaching{background:#e1f4ec}
 .client-row.inactive .status,.status.done{background:white;color:var(--muted);border-color:var(--line)}
 .notification-block{display:grid;gap:7px}
 .notification-block button{text-align:left}
@@ -240,8 +240,8 @@ button.access-toggle:active:not(:disabled){transform:translateY(0) scale(.97)}
 .client-row .name::after{content:"";position:absolute;inset:0;z-index:1}
 .client-row:focus-within,.client-row.selected{border-color:#86bfdc}
 .client-row.selected:not(.before-consult,.coaching,.inactive){background:#edf8ff}
-.client-row.before-consult.selected,.client-row.before-consult:hover{background:#ffefd9}
-.client-row.coaching.selected,.client-row.coaching:hover{background:#e2f4e9}
+.client-row.before-consult.selected,.client-row.before-consult:hover{background:#e6d9f8}
+.client-row.coaching.selected,.client-row.coaching:hover{background:#d1eddf}
 .client-row.inactive{background:#fff}
 .row-alert button,.mini-chat :is(button,a){position:relative;z-index:2}
 .row-status .status{cursor:inherit}
@@ -311,3 +311,21 @@ button.access-toggle:active:not(:disabled){transform:translateY(0) scale(.97)}
 }
 
 .archive-action{justify-self:end}.archive-action .control{font-size:11px;min-height:28px}
+
+.client-row.current{background:#e8f0fa}
+.client-row.current.selected,.client-row.current:hover{background:#dae8f7}
+.bar-inner{min-height:44px;padding-block:6px}
+.bar-actions .control{font-size:12px;font-weight:650;min-height:30px;padding:4px 8px}
+.bar-actions .badge{height:20px;min-height:20px;min-width:24px}
+.person-row{grid-template-columns:minmax(0,1fr) auto auto}
+.person-apps{gap:4px;justify-content:center}
+.person-apps .control{min-height:29px;font-size:12px;font-weight:700;padding:3px 7px}
+.person-apps .control:hover{text-decoration:none}
+.day.completed{background:var(--green-bg);color:var(--green);border-color:var(--green-line);font-weight:800}
+.day[aria-expanded=true]{outline:2px solid #d45d60;outline-offset:1px}
+.client-access-grid th[scope="row"]{font-size:14px;font-weight:700}
+.client-access-grid thead th{font-size:12px}
+@media(max-width:980px){.person-row{grid-template-columns:minmax(0,1fr) auto}.person-apps{grid-column:1/-1;grid-row:2;justify-content:flex-start}}
+@media(max-width:430px){.bar-actions .control{font-size:10px;padding-inline:5px}.client-access-grid th[scope="row"]{font-size:13px}.client-access-grid thead th{font-size:10px}}
+
+#course-access-board[aria-busy=true] .access-toggle{pointer-events:none;opacity:.72}

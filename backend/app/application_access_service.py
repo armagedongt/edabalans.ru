@@ -46,8 +46,15 @@ def _dqs_reached_course_checkpoint(db: Session, user_id: uuid.UUID) -> bool:
     )
 
 
-def application_access_state(db: Session, user_id: uuid.UUID, app_code: str) -> dict[str, bool | str]:
-    """Resolve one application's right and start gate from canonical facts."""
+def _automatic_start_open(db: Session, user_id: uuid.UUID, app_code: str, access_codes: set[str]) -> bool:
+    if app_code == "dqs":
+        return _dqs_reached_course_checkpoint(db, user_id)
+    if app_code == "strength":
+        return "strength" in access_codes or course_start_is_open(db, user_id, "ACCESS_STRENGTH")
+    return "metabolism" in access_codes or course_entry_unlocked(db, user_id, "ACCESS_CALORIES")
+
+
+def _resolve_application_access(db: Session, user_id: uuid.UUID, app_code: str) -> dict[str, bool]:
     if app_code not in APP_CODES:
         raise ValueError("unknown_application")
     access_codes = active_resource_codes(db, user_id)
@@ -61,23 +68,115 @@ def application_access_state(db: Session, user_id: uuid.UUID, app_code: str) -> 
         )
     )
     manual_start_open = bool(policy and policy.start_mode == "open")
-    if app_code == "dqs":
-        automatic_start_open = _dqs_reached_course_checkpoint(db, user_id)
-    elif app_code == "strength":
-        automatic_start_open = (
-            "strength" in access_codes
-            or course_start_is_open(db, user_id, "ACCESS_STRENGTH")
-        )
-    else:
-        automatic_start_open = (
-            "metabolism" in access_codes
-            or course_entry_unlocked(db, user_id, "ACCESS_CALORIES")
-        )
+    automatic_start_open = _automatic_start_open(db, user_id, app_code, access_codes)
     return {
         "entitled": entitled,
         "start_open": entitled and (manual_start_open or automatic_start_open),
         "manual_start_open": manual_start_open,
+        "automatic_start_open": automatic_start_open,
     }
+
+
+def application_access_state(db: Session, user_id: uuid.UUID, app_code: str) -> dict[str, bool]:
+    """Resolve one application's right and start gate from canonical facts."""
+    state = _resolve_application_access(db, user_id, app_code)
+    state.pop("automatic_start_open")
+    return state
+
+
+def _grant_application_right(db: Session, user_id: uuid.UUID, app_code: str, *, manual_only: bool = True) -> None:
+    resource = db.scalar(select(Resource).where(Resource.code == app_code, Resource.status == "active"))
+    if resource is None:
+        raise ValueError("application_resource_not_found")
+    query = select(UserAccess).where(
+        UserAccess.user_id == user_id,
+        UserAccess.resource_id == resource.id,
+        UserAccess.source_payment_id.is_(None),
+    )
+    if manual_only:
+        query = query.where(UserAccess.source == "manual_admin")
+    row = db.scalar(query.order_by(UserAccess.granted_at.desc()).limit(1))
+    if row is None:
+        db.add(UserAccess(user_id=user_id, resource_id=resource.id, source_payment_id=None,
+                          source="manual_admin", granted_at=datetime.now(timezone.utc)))
+    else:
+        row.revoked_at = None
+        row.paused_at = None
+        row.expires_at = None
+
+
+def _app_grants(db: Session, user_id: uuid.UUID, app_code: str):
+    return list(db.execute(select(UserAccess, Resource.code)
+        .join(Resource)
+        .where(
+            UserAccess.user_id == user_id,
+            Resource.code.in_(APP_RESOURCES[app_code]),
+            Resource.status == "active",
+            UserAccess.revoked_at.is_(None),
+            UserAccess.paused_at.is_(None),
+            UserAccess.expires_at.is_(None) | (UserAccess.expires_at > datetime.now(timezone.utc)),
+        )))
+
+
+def _is_direct_manual_grant(grant: UserAccess, code: str, app_code: str) -> bool:
+    return code == app_code and grant.source_payment_id is None and grant.source == "manual_admin"
+
+
+def application_matrix_state(db: Session, user_id: uuid.UUID, app_code: str) -> dict:
+    state = _resolve_application_access(db, user_id, app_code)
+    automatic = state.pop("automatic_start_open")
+    grants = _app_grants(db, user_id, app_code) if state["entitled"] else []
+    return {
+        **state,
+        "can_clear_right": bool(grants) and all(_is_direct_manual_grant(grant, code, app_code) for grant, code in grants),
+        "can_clear_start": bool(state["manual_start_open"] and not automatic),
+    }
+
+
+def set_application_matrix_cell(
+    db: Session, user_id: uuid.UUID, app_code: str, *, level: int, enabled: bool, admin: str,
+) -> None:
+    current = application_matrix_state(db, user_id, app_code)
+    if level == 2:
+        if bool(current["start_open"]) == enabled:
+            return
+        if not enabled and not current["can_clear_start"]:
+            raise ValueError("application_start_is_automatic")
+        if enabled and app_code == "dqs":
+            _check_dqs_legacy(db, user_id)
+        set_manual_application_start(db, user_id, app_code, start_open=enabled, admin=admin, manual_grant_only=True)
+        return
+    if bool(current["entitled"]) == enabled:
+        return
+    if enabled:
+        if app_code == "dqs":
+            _check_dqs_legacy(db, user_id)
+        _grant_application_right(db, user_id, app_code)
+    else:
+        grants = _app_grants(db, user_id, app_code)
+        if not grants or not all(_is_direct_manual_grant(grant, code, app_code) for grant, code in grants):
+            raise ValueError("application_right_is_inherited")
+        now = datetime.now(timezone.utc)
+        for grant, _ in grants:
+            grant.paused_at = now
+        policy = db.scalar(select(UserApplicationPolicy).where(
+            UserApplicationPolicy.user_id == user_id,
+            UserApplicationPolicy.app_code == app_code,
+        ))
+        if policy is not None and policy.start_mode == "open":
+            policy.start_mode = "auto"
+            policy.source = "manual_admin"
+    db.add(AdminAppEdit(
+        admin_username=admin, target_user_id=user_id, app_code="crm",
+        action="set_application_entitlement", details={"app_code": app_code, "entitled": enabled},
+    ))
+    db.commit()
+
+
+def _check_dqs_legacy(db: Session, user_id: uuid.UUID) -> None:
+    active_codes = active_resource_codes(db, user_id)
+    if "ACCESS_MASTERCLASS_LEGACY" in active_codes and "ACCESS_MASTERCLASS" not in active_codes:
+        raise ValueError("application_requires_current_masterclass")
 
 
 def set_manual_application_start(
@@ -87,6 +186,7 @@ def set_manual_application_start(
     *,
     start_open: bool,
     admin: str,
+    manual_grant_only: bool = False,
 ) -> dict[str, bool | str]:
     """Set the reversible immediate-start override without withdrawing a right."""
     if app_code not in APP_CODES:
@@ -95,32 +195,8 @@ def set_manual_application_start(
     if user is None or user.merged_into_user_id is not None:
         raise ValueError("user_not_found")
     current = application_access_state(db, user_id, app_code)
-    now = datetime.now(timezone.utc)
     if start_open and not current["entitled"]:
-        resource = db.scalar(
-            select(Resource).where(Resource.code == app_code, Resource.status == "active")
-        )
-        if resource is None:
-            raise ValueError("application_resource_not_found")
-        manual_row = db.scalar(
-            select(UserAccess).where(
-                UserAccess.user_id == user_id,
-                UserAccess.resource_id == resource.id,
-                UserAccess.source_payment_id.is_(None),
-            )
-        )
-        if manual_row is None:
-            db.add(UserAccess(
-                user_id=user_id,
-                resource_id=resource.id,
-                source_payment_id=None,
-                source="manual_admin",
-                granted_at=now,
-            ))
-        else:
-            manual_row.revoked_at = None
-            manual_row.paused_at = None
-            manual_row.expires_at = None
+        _grant_application_right(db, user_id, app_code, manual_only=manual_grant_only)
     policy = db.scalar(
         select(UserApplicationPolicy).where(
             UserApplicationPolicy.user_id == user_id,

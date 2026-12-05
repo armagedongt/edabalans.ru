@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field, StringConstraints, ValidationError
+from pydantic import BaseModel, Field, StrictBool, StrictInt, StringConstraints, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -27,8 +27,9 @@ from app.client_board_records import (
 )
 from app.config import get_settings
 from app.course_structure_service import course_context_for_user
+from app.application_access_service import APP_CODES, application_matrix_state, set_application_matrix_cell
 from app.course_access_service import COURSE_RESOURCE_CODES, course_entry_unlocked
-from app.crm_service import add_note
+from app.crm_service import add_note, course_access_states, update_course_access_state
 from app.database import get_db
 from app.legacy_course_access import course_resource
 from app.legacy_upgrade_service import confirmed_offer_payload
@@ -59,6 +60,12 @@ class Change(BaseModel):
     key: Text | None = None
     time: str | None = None
     duration: Annotated[int, Field(ge=1, le=1440)] | None = None
+
+
+class MatrixChange(BaseModel):
+    code: Annotated[str, StringConstraints(min_length=1, max_length=80)]
+    level: Annotated[StrictInt, Field(ge=1, le=3)]
+    enabled: StrictBool
 
 
 def aware(value):
@@ -168,7 +175,7 @@ def seed_buyers(db, user_id=None):
     buyers = {}
     for payment, code, _ in db.execute(query.order_by(Payment.paid_at, Payment.id)):
         if genuine(payment):
-            buyers[payment.user_id] = (aware(payment.paid_at), code)
+            buyers[payment.user_id] = (aware(payment.paid_at), code, payment.id)
     return buyers
 
 
@@ -262,6 +269,13 @@ def payment_notifications(db, eligible_ids):
     ]
 
 
+PAYMENT_PURPOSE_TITLE = "Уточнить назначение оплаты"
+
+
+def payment_purpose_key(user_id: UUID, payment_id: UUID) -> str:
+    return f"board:{user_id}:payment-purpose:{payment_id}"
+
+
 @router.get("/api")
 def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
     buyers = seed_buyers(db)
@@ -305,7 +319,7 @@ def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
     for user in users:
         u = user.id
         uid = str(u)
-        latest, _ = buyers[u]
+        latest, latest_product, latest_payment_id = buyers[u]
         user_payments = payments[u]
         exact_rubles = sum((p.amount for p, _ in user_payments if p.currency == "RUB"), Decimal())
         days = progress[u]
@@ -317,9 +331,6 @@ def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
         mk = next((code for p, code in sorted(user_payments, key=lambda x: aware(x[0].paid_at or x[0].created_at), reverse=True)
                    if code and code.startswith("MASTERCLASS_")), None)
         support = next((sub for sub in subscription[u] if sub.current_period_end and aware(sub.current_period_end)>now), None)
-        signals = []
-        if not mk and buyers[u][1] is None:
-            signals.append("Уточнить назначение оплаты")
         course_finished = u in completed_course_ids or finished >= 20
         user_tasks = sorted(tasks.get(uid, []) + reminders.get(u, []), key=lambda task: (task["date"], task["id"]))
         status = "Сопровождение" if support else "Курс завершён" if course_finished else (
@@ -329,12 +340,20 @@ def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
         phase = "inactive" if archived else (
             "coaching" if support and u in consulted else "before-consult" if u not in consulted else "current"
         )
-        user_milestones = [
-            row for row in milestones.get(u, []) if (uid, row["id"]) not in acknowledged
-        ]
+        candidates = list(milestones.get(u, []))
+        if latest_product is None:
+            candidates.append({
+                "id": payment_purpose_key(u, latest_payment_id),
+                "title": PAYMENT_PURPOSE_TITLE,
+                "kind": "payment",
+                "reason": "У подтверждённой оплаты нет привязки к продукту.",
+                "question": "Проверьте, о каком продукте или услуге договорились с клиентом.",
+                "at": local(latest),
+            })
+        user_milestones = [row for row in candidates if (uid, row["id"]) not in acknowledged]
         if archived:
             user_milestones = []
-        elif course_finished and not (support or user_milestones or signals or any(not t["done"] for t in user_tasks)):
+        elif course_finished and not (support or user_milestones or any(not t["done"] for t in user_tasks)):
             phase = "inactive"
         result.append({
             "email": emails[u][0].email_normalized if emails[u] else None,
@@ -343,7 +362,7 @@ def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
             "day": current, "done": finished, "state": status, "last": local(learning),
             "tone": "gold" if phase == "before-consult" else "green" if phase == "coaching" else "gray",
             "total": float(exact_rubles), "contacts": contact_payload(contact[u]), "tasks": user_tasks,
-            "signals": signals, "archived": archived,
+            "signals": [], "archived": archived,
             "latest": latest.isoformat(), "course": bool(mk) or bool(days), "courseFinished": course_finished,
         })
     result.sort(key=lambda x: (not x["archived"], any(not y["done"] for y in x["tasks"]) or bool(x["signals"] or x["milestones"]), x["latest"]), reverse=True)
@@ -432,6 +451,54 @@ def card(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(g
 def require_board_write(request):
     if request.headers.get("X-Client-Board-Request") != "1" or request.headers.get("Sec-Fetch-Site") == "cross-site":
         raise HTTPException(403, "Требуется заголовок X-Client-Board-Request", headers=HEADERS)
+
+
+def access_matrix_payload(db: Session, user_id: UUID) -> dict:
+    return {
+        "courses": course_access_states(db, user_id),
+        "apps": {code: application_matrix_state(db, user_id, code) for code in APP_CODES},
+    }
+
+
+@router.get("/api/{user_id}/accesses")
+def board_accesses(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(get_db)):
+    eligible_user(db, user_id)
+    return reply(access_matrix_payload(db, user_id))
+
+
+@router.post("/api/{user_id}/accesses")
+def board_update_access(user_id: UUID, value: MatrixChange, request: Request,
+                        admin: str = Depends(require_admin), db: Session = Depends(get_db)):
+    require_board_write(request)
+    eligible_user(db, user_id)
+    db.scalar(select(User.id).where(User.id == user_id).with_for_update())
+    try:
+        if value.code in APP_CODES and value.level <= 2:
+            set_application_matrix_cell(db, user_id, value.code, level=value.level, enabled=value.enabled, admin=admin)
+        elif value.code in COURSE_RESOURCE_CODES:
+            current = next(course for course in course_access_states(db, user_id) if course["resource_code"] == value.code)
+            if not current["available"]:
+                raise ValueError("course_unavailable")
+            # Update from fresh state so a click in one row cannot overwrite another row's changes.
+            new = {}
+            for rank, field in enumerate(("entitled", "start_open", "all_lessons_open"), 1):
+                cascades = rank <= value.level if value.enabled else rank >= value.level
+                new[field] = value.enabled if cascades else current[field]
+            if any(current[field] != enabled for field, enabled in new.items()):
+                update_course_access_state(db, user_id, value.code, admin=admin, **new)
+        else:
+            raise ValueError("unknown_access_cell")
+    except ValueError as exc:
+        db.rollback()
+        messages = {
+            "application_right_is_inherited": "Право получено вместе с продуктом. В этой строке его нельзя снять.",
+            "application_start_is_automatic": "Приложение открыто по правилам продукта.",
+            "application_requires_current_masterclass": "Для DQS нужен доступ к текущему Мастер-классу.",
+            "application_resource_not_found": "Приложение сейчас недоступно.",
+            "course_unavailable": "Курс сейчас недоступен.",
+        }
+        raise HTTPException(422, messages.get(str(exc), "Не удалось изменить доступ"), headers=HEADERS) from exc
+    return reply(access_matrix_payload(db, user_id))
 
 
 @router.get("/api/{user_id}/materials")
@@ -532,14 +599,21 @@ def change(user_id: UUID, value: Change, request: Request,
         if change_reminder(user_id, value.id, done=True if value.action == "done" else None,
                            date=value.date if value.action == "reschedule" else None):
             return reply({"ok": True})
+    label = value.label
+    if value.action == "ack":
+        if value.key and value.key.startswith(f"board:{uid}:payment-purpose:"):
+            latest = seed_buyers(db, user_id).get(user_id)
+            if not latest or latest[1] is not None or value.key != payment_purpose_key(user_id, latest[2]):
+                raise HTTPException(422, "Это уведомление уже неактуально", headers=HEADERS)
+            label = PAYMENT_PURPOSE_TITLE
+        elif not value.key or not value.key.startswith(f"course:{uid}:"):
+            raise HTTPException(422, "Неизвестное уведомление", headers=HEADERS)
     with followup_store(write=True) as store:
         if value.action == "ack":
-            if not value.key or not value.key.startswith(f"course:{uid}:"):
-                raise HTTPException(422, "Неизвестный сигнал", headers=HEADERS)
             store.execute("INSERT OR IGNORE INTO client_board_ack VALUES (?,?)", (uid, value.key))
-            if value.label:
+            if label:
                 store.execute("INSERT OR IGNORE INTO client_board_signal_log VALUES (?,?,?,?)",
-                              (uid, value.key, value.label, datetime.now(MOSCOW).isoformat()))
+                              (uid, value.key, label, datetime.now(MOSCOW).isoformat()))
         elif value.action == "archive":
             store.execute("INSERT OR REPLACE INTO client_board_archive VALUES (?,?)", (uid, datetime.now(timezone.utc).isoformat()))
         elif value.action == "restore":
