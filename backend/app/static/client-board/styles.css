@@ -146,3 +146,5 @@ dialog textarea{min-height:95px;resize:vertical}
 @media(max-width:430px){.client-row,.list-legend{grid-template-columns:minmax(0,1.78fr) minmax(70px,.82fr) minmax(49px,.58fr);gap:4px}.client-row{padding-inline:6px}.identity{gap:4px}.mini-chat{gap:2px}.name{font-size:11px;min-height:22px;overflow-wrap:normal}.badge{padding-inline:4px}.row-total{font-size:12px}.status{font-size:10px;padding-inline:4px}.status svg{width:9px;height:9px}}
 
 .brand-icon[src$="telegram-plane.svg"]{border-radius:50%;background:#229ed9;padding:2px}.mini-chat .brand-icon[src$="telegram-plane.svg"]{padding:2px}.person-actions a:focus-visible,.mini-chat a:focus-visible{outline:2px solid #0879b3;outline-offset:3px}
+
+.list-legend > :last-child { white-space: nowrap; }
