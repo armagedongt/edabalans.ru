@@ -448,7 +448,7 @@ def test_login_sets_remembered_http_only_session_and_logout_revokes_it():
     assert client.get("/api/account-auth/session").json()["authenticated"] is False
 
 
-def test_telegram_miniapp_creates_same_native_session_only_for_linked_entitled_user():
+def test_telegram_miniapp_creates_same_native_session_only_for_linked_entitled_user(monkeypatch):
     client, factory = setup()
     seed_telegram_strength_access(factory)
 
@@ -475,17 +475,20 @@ def test_telegram_miniapp_creates_same_native_session_only_for_linked_entitled_u
     )
     assert invalid.status_code == 401
 
-    expired = client.post(
-        "/api/account-auth/telegram-miniapp",
-        json={"init_data": telegram_init_data(123456, int(datetime.now(UTC).timestamp()) - 901), "app_code": "strength"},
-    )
-    assert expired.status_code == 401
+    now = int(datetime.now(UTC).timestamp())
+    with monkeypatch.context() as clock:
+        clock.setattr("app.account_auth_routes.time.time", lambda: now)
+        expired = client.post(
+            "/api/account-auth/telegram-miniapp",
+            json={"init_data": telegram_init_data(123456, now - 901), "app_code": "strength"},
+        )
+        assert expired.status_code == 401
 
-    future = client.post(
-        "/api/account-auth/telegram-miniapp",
-        json={"init_data": telegram_init_data(123456, int(datetime.now(UTC).timestamp()) + 31), "app_code": "strength"},
-    )
-    assert future.status_code == 401
+        future = client.post(
+            "/api/account-auth/telegram-miniapp",
+            json={"init_data": telegram_init_data(123456, now + 31), "app_code": "strength"},
+        )
+        assert future.status_code == 401
     app.dependency_overrides.clear()
 
 
