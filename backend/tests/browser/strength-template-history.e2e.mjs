@@ -69,7 +69,6 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert.equal(await page.locator('.st-scale-button').isVisible(),false);
  assert.equal(await page.locator('.st-scale-button').inputValue(),'60','hiding the picker does not disable the saved canvas scale');
  await page.evaluate(()=>ST.setScale(100));
- assert.equal(await page.getByRole('button',{name:'Все',exact:true}).count(),0,'no separate All tab');
  const row=id=>page.locator('[data-row-exercise="'+id+'"]'),card=(index,id)=>page.locator('article[data-session-index="'+index+'"][data-exercise-id="'+id+'"]');
  const eye=()=>page.getByRole('button',{name:'Схлопнуть пустые клетки',exact:true});
  const dropdown=page.locator('.st-template-select');
@@ -101,22 +100,34 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  const select=async id=>{await page.getByRole('button',{name:'Выбрать тренировку №'+state.sessions.find(s=>s.session_id===id).session_number,exact:true}).first().click();};
  const dateButton=id=>page.getByRole('button',{name:'Календарь тренировки №'+state.sessions.find(s=>s.session_id===id).session_number,exact:true}).first();
  const actualCards=()=>page.locator('article[data-exercise-id]').evaluateAll(cs=>cs.map(c=>c.dataset.sessionIndex+'|'+c.dataset.exerciseId).sort());
+ await chooseTemplate('Все');
+ await row(ids[2]).waitFor();
+ assert(await page.getByRole('button',{name:'Новая тренировка',exact:true}).isDisabled());
+ await card(indexOf('next2'),ids[2]).getByRole('button',{name:'Удалить упражнение из тренировки №5',exact:true}).click();
+ const allRemoval=page.getByRole('dialog',{name:'Удалить упражнение',exact:true});
+ assert(await allRemoval.getByRole('button',{name:'Удалить из шаблона',exact:true}).isEnabled(),'All uses the selected workout template for removals');
+ await allRemoval.getByRole('button',{name:'Закрыть',exact:true}).click();
+ await allRemoval.waitFor({state:'hidden'});
+ await chooseTemplate('Верх');
+ assert.equal(writes.length,0,'opening all exercises and inspecting it does not save changes');
  assert(await page.locator('.st-top').evaluate((header,mobile)=>{
   const email=(header.parentElement.closest('.st-session-toolbar')||header).querySelector('.st-top-email'),tools=header.querySelector('.st-header-tools');
   const icons=[...tools.children].map(element=>element.getBoundingClientRect());
   return getComputedStyle(email).textOverflow==='ellipsis'&&icons.length===4
    &&icons.every(icon=>Math.abs(icon.width-icons[0].width)<1&&Math.abs(icon.top-icons[0].top)<1)
    &&(mobile?Math.abs(email.getBoundingClientRect().width-tools.getBoundingClientRect().width)<10
-    :Math.abs(email.getBoundingClientRect().width-196)<1&&icons.every(icon=>Math.abs(icon.width-icon.height)<1));
+    :email.getBoundingClientRect().width>=130&&email.getBoundingClientRect().width<=196&&icons.every(icon=>Math.abs(icon.width-icon.height)<1));
  },mobile),'header fits four equal icons beside the truncated email');
  assert.equal(await page.locator('.st-session-toolbar>.st-top').count(),mobile?0:1);
  if(!mobile){
   const toolbar=page.locator('.st-session-toolbar');
   assert(await toolbar.evaluate(row=>{
    const els=[...row.children].map(el=>el.getBoundingClientRect());
-   return els.length===5&&row.children[1].matches('.st-top-email')&&row.children[2].matches('.st-template-row')&&els.every(box=>Math.abs(box.top+box.height/2-els[0].top-els[0].height/2)<2)
+   return els.length===5&&row.children[1].matches('.st-top-email')&&row.children[2].matches('.st-top')&&row.children[3].matches('.st-template-row')&&els.every(box=>Math.abs(box.top+box.height/2-els[0].top-els[0].height/2)<2)
     &&els.every((box,index)=>index===0||box.left>=els[index-1].right)&&els.at(-1).right<=innerWidth;
   }),'desktop header groups share one row in the requested order');
+  const view=await toolbar.locator('.st-view-toggle').boundingBox(),add=await toolbar.locator('.st-toolbar-add').boundingBox();
+  assert.equal(view.width,72);assert.equal(view.width,add.width);assert.equal(view.height,add.height);
   const emailMenu=toolbar.locator('.st-email-menu');
   await emailMenu.locator('summary').click();
   assert(await emailMenu.getByRole('link',{name:'Личный кабинет',exact:true}).isVisible());
@@ -245,6 +256,10 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  await select('next1');await dateButton('next1').click();
  const dateDialog=page.getByRole('dialog',{name:'Дата тренировки',exact:true});
  await dateDialog.waitFor();
+ const todayOutline=dateDialog.locator('[aria-current=date]');
+ assert.equal(await todayOutline.evaluate(el=>getComputedStyle(el).borderTopColor),'rgb(206, 90, 44)');
+ assert.equal(await todayOutline.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 248, 241)');
+ assert.equal(await dateDialog.getByRole('button',{name:'Выбрать сегодня',exact:true}).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(190, 70, 31)');
  await dateDialog.screenshot({path:out+'/'+engine+'-'+width+'-date-calendar.png'});
  assert.equal(await dateDialog.locator('input[type=date]').count(),0,'dates use the application calendar');
  assert.equal(await dateDialog.getByRole('button',{name:'Сохранить',exact:true}).count(),0);
@@ -261,7 +276,8 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
   await saved(()=>state.sessions.find(s=>s.session_id==='next1').date==='2027-01-01');
   await dateButton('next1').click();
   await dateDialog.getByRole('button',{name:'Предыдущий месяц',exact:true}).click();
-  assert.equal(await dateDialog.locator('[aria-current=date]').getAttribute('data-workout-date'),'2026-12-05');
+  const today=dateDialog.locator('[aria-current=date]');
+  assert.equal(await today.getAttribute('data-workout-date'),'2026-12-05');
   await dateDialog.getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
   await dateDialog.waitFor({state:'hidden'});
   await saved(()=>state.sessions.find(s=>s.session_id==='next1').date==='2026-12-05');
@@ -280,6 +296,7 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  await compact(false);await card(indexOf('next2'),ids[1]).getByRole('button',{name:'Удалить упражнение из тренировки №5',exact:true}).click();
  const removal=page.getByRole('dialog',{name:'Удалить упражнение',exact:true});
  await removal.screenshot({path:out+'/'+engine+'-'+width+'-remove-exercise.png'});
+ assert.equal(await removal.locator('.st-removal-options button').first().textContent(),'Удалить из тренировки');
  await removal.getByRole('button',{name:'Удалить из тренировки №5',exact:true}).click();
  await saved(()=>!state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[1]));
  assert(state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[2]));

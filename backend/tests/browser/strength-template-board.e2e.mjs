@@ -5,6 +5,7 @@ import path from 'node:path';
 const engine=process.env.QA_BROWSER||'chromium';
 const {[engine]:browserType}=await import(pathToFileURL(path.join(process.env.CODEX_NODE_MODULES,'playwright/index.mjs')).href);
 const root=new URL('../../app/static/',import.meta.url),html=await readFile(new URL('apps/strength.html',root),'utf8');
+const adminHtml=await readFile(new URL('admin.html',root),'utf8');
 const guides=JSON.parse(await readFile(new URL('../../app/strength_exercise_guides.json',import.meta.url),'utf8')).slice(0,16);
 const ids=guides.map(g=>g.code),out=process.env.QA_OUT;assert(out);await mkdir(out,{recursive:true});
 const browser=await browserType.launch(),results=[];
@@ -24,7 +25,11 @@ async function open(width,managed=false,options={}){
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());if(url.hostname!=='127.0.0.1')return route.abort();
   if(options.moduleFail&&url.pathname==='/assets/strength-template-board.js')return route.abort();
-  if(url.pathname==='/template-board-fixture')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#f5f5f7}main{max-width:1420px;margin:auto}</style><main><script>window.EdabalansIdentity={source:"native",email:"board@example.test"};window.EdabalansAppContext='+JSON.stringify(managed?{mode:'admin',targetUserId:'fixture',accountUrl:'/lk'}:{accountUrl:'/lk'})+';</script>'+html+'</main>'});
+  if(url.pathname==='/admin/strength')return route.fulfill({contentType:'text/html',body:adminHtml});
+  if(url.pathname==='/admin/api/apps/strength/users/fixture')return route.fulfill({json:{has_state:true,has_access:true,user:{id:'fixture',email:'board@example.test'}}});
+  if(url.pathname==='/admin/api/apps/client-favorites')return route.fulfill({json:{ok:true,favorite_ids:[]}});
+  if(url.pathname==='/template-board-fixture')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#f5f5f7}main{max-width:1420px;margin:auto}</style><main><script>window.EdabalansIdentity={source:"native",email:"board@example.test"};window.EdabalansAppContext='+JSON.stringify(managed?{mode:'admin',targetUserId:'fixture',accountUrl:'/lk'}:{accountUrl:'/lk'})+';</script>'+html+(managed?'<script type="module">import {mount} from "/assets/app-client-picker.mjs";mount(document.querySelector("#strength-app"),"strength",{can_manage:true,actor:{user_id:"test-owner",email:"board@example.test"},selected:{user_id:"fixture",email:"board@example.test"}},location.origin);</script>':'')+'</main>'});
+  if(url.pathname==='/api/apps/manager/favorites')return route.fulfill({json:{ok:true,favorite_ids:[]}});
   if(url.pathname==='/api/apps/strength'){
    const request=route.request(),data=request.method()==='POST'?JSON.parse(request.postData()):Object.fromEntries(url.searchParams);
    const response={ok:true,version,user:{user_id:'fixture',email:'board@example.test',can_coach:managed,can_calculate_progression:managed}};
@@ -59,15 +64,18 @@ async function open(width,managed=false,options={}){
    assert.equal(JSON.stringify(history),sourceHistory);
    return route.fulfill({json:response});
   }
-  const asset=new URL(url.pathname.replace(/^\/assets\//,''),root);
+  const asset=new URL(url.pathname.replace(/^\/(?:assets\/|admin\/static\/)?/,''),root);
   if(!asset.href.startsWith(root.href))return route.abort();
   try{return route.fulfill({contentType:({'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp'})[path.extname(asset.pathname)]||'application/octet-stream',body:await readFile(asset)});}catch{return route.abort();}
  });
- await page.goto('http://127.0.0.1:8823/template-board-fixture');await page.locator('.st-view-toggle').waitFor();await page.evaluate(()=>document.fonts.ready);
+ await page.goto('http://127.0.0.1:8823'+(options.adminShell?'/admin/strength?user=fixture':'/template-board-fixture'));await page.locator('.st-view-toggle').waitFor();await page.evaluate(()=>document.fonts.ready);
+ const journalToolbar=page.locator('.st-session-toolbar');
+ const journalHeight=(await journalToolbar.boundingBox()).height;
+ assert.equal(await journalToolbar.locator('.st-types button').filter({hasText:/^Все$/}).count(),managed?1:0);
  await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
  if(options.moduleFail)await page.getByRole('button',{name:'Обновить страницу',exact:true}).waitFor();
  else if(options.failRead)await page.getByText('SYNTHETIC_CATALOG_ERROR').waitFor();else await page.locator('[data-board-list="3"]').waitFor();
- return {page,context,writes,errors,get lists(){return structuredClone(lists);},get version(){return version;},
+ return {page,context,writes,errors,journalHeight,get lists(){return structuredClone(lists);},get version(){return version;},
   failNext:()=>{failSave=true;},externalEdit:()=>{version++;conflict=true;},
   holdNext:()=>{hold=new Promise(resolve=>{release=()=>{hold=null;resolve();};});return ()=>release();},
   failCatalog:()=>{failRead=true;},allowCatalog:()=>{failRead=false;}};
@@ -113,6 +121,26 @@ try{
   assert.notEqual(await page.evaluate(()=>getComputedStyle(document.documentElement).overflow),'hidden');
   await page.screenshot({path:path.join(out,`${engine}-${width}-${managed?'managed':'self'}-board.png`)});
   assert.equal(await page.locator('[data-board-column]').count(),3);
+  const header=page.locator('.st-template-board-heading');
+  assert.equal(await header.locator('.st-top-email').count(),1);
+  assert.equal(await header.locator('[data-strength-app-icon],.ed-app-switch-button').count(),0);
+  if(width>=1000)assert.equal((await header.boundingBox()).height,test.journalHeight,'editor and journal toolbar use the same height');
+  if(managed){
+    await header.getByRole('button',{name:'Выбрать клиента',exact:true}).click();
+    const picker=page.getByRole('dialog',{name:'Выбрать клиента',exact:true});
+    await picker.getByRole('searchbox').waitFor();
+    await picker.getByRole('button',{name:'Закрыть',exact:true}).click();
+  }
+  const info=(await exerciseRow(page,2,ids[6])).getByRole('button',{name:/Информация об упражнении/});
+  await info.click();
+  const exerciseGuide=page.locator('.st-exercise-guide');
+  await exerciseGuide.waitFor();
+  assert.equal(await exerciseGuide.getByRole('heading',{level:2}).textContent(),guides[6].full_name||guides[6].name);
+  assert(await page.locator('[data-board-column="2"]').isVisible(),'guide keeps the board beneath it');
+  await exerciseGuide.getByRole('button',{name:'Закрыть информацию об упражнении'}).click();
+  await page.waitForFunction(({type,id})=>document.activeElement?.dataset.exerciseId===id
+    &&document.activeElement.closest('[data-board-list]')?.dataset.boardList===type,{type:'2',id:ids[6]});
+
   // Copy retains source, pastes once, and both buttons and keyboard undo/redo persist membership.
   const sourceBefore=await entries(page,1),destBefore=await entries(page,3);
   await (await exerciseRow(page,1,ids[0])).getByRole('button',{name:'Скопировать упражнение',exact:true}).click();
@@ -202,6 +230,12 @@ try{
  for(const width of widths.filter(width=>width===430||width===1440))for(const managed of [false,true]){
   const test=await open(width,managed,{sources:true}),page=test.page;
   assert((await entries(page,1)).includes('legacy-active'),'assigned historical exercise remains in its template');
+  await (await exerciseRow(page,1,'legacy-active')).getByRole('button',{name:/Информация об упражнении/}).click();
+  const fallbackGuide=page.getByRole('dialog',{name:'Историческое назначенное',exact:true});
+  await fallbackGuide.waitFor();
+  assert(await fallbackGuide.getByRole('button',{name:'Закрыть информацию об упражнении'}).evaluate(el=>el===document.activeElement));
+  await page.keyboard.press('Escape');
+  await fallbackGuide.waitFor({state:'hidden'});
   const column=page.locator('[data-board-column="3"]');await column.getByRole('button',{name:'Добавить упражнение',exact:false}).click();
   const field=column.locator('[data-board-search]');await field.fill('из истории');assert.equal(await column.locator('[data-board-add-id]').count(),0);
   await page.evaluate(()=>ST.boardAdd(3,'legacy-unused'));assert.deepEqual(await entries(page,3),[]);assert.equal(test.writes.length,0);
@@ -260,7 +294,20 @@ try{
   assert.deepEqual(test.errors,[]);await test.context.close();
  }
  if(widths.includes(430)){
-  const failing=await open(430,false,{failRead:true});assert.equal(failing.writes.length,0,'incomplete catalogues cannot be saved as empty columns');
+  const narrow=await open(820,true);
+ assert(await narrow.page.locator('.st-template-board-heading').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'editor wraps before the actions exceed its actual container');
+ await narrow.context.close();
+ const adminEditor=await open(1440,true,{adminShell:true});
+ assert.equal(await adminEditor.page.locator('.admin-strength-toolbar').isVisible(),false);
+ await adminEditor.page.locator('.st-template-board-heading').getByRole('button',{name:'Выбрать клиента'}).click();
+ const adminPicker=adminEditor.page.getByRole('dialog',{name:'Выбрать клиента'});
+ await adminPicker.getByRole('searchbox').waitFor();
+ await adminPicker.getByRole('button',{name:'Закрыть',exact:true}).click();
+ await adminEditor.page.getByRole('button',{name:'Готово',exact:true}).click();
+ await adminEditor.page.locator('.admin-strength-toolbar').waitFor({state:'visible'});
+ assert.deepEqual(adminEditor.errors,[]);
+ await adminEditor.context.close();
+ const failing=await open(430,false,{failRead:true});assert.equal(failing.writes.length,0,'incomplete catalogues cannot be saved as empty columns');
   failing.allowCatalog();await failing.page.getByRole('button',{name:'Повторить',exact:true}).click();await list(failing.page,3).waitFor();assert.deepEqual(await entries(failing.page,1),ids.slice(0,6));
   if(engine==='chromium'){
    const page=failing.page,span=await list(page,1).locator('.st-template-exercise>span').first().boundingBox(),cdp=await page.context().newCDPSession(page);

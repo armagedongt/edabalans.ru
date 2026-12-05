@@ -54,12 +54,17 @@ body.strength-mobile-admin .admin-managed-toolbar{margin:8px 10px 10px}body.stre
 body.admin-strength-managed{--st-sticky-top:36px}
 body.admin-strength-managed #admin-content{padding:0}
 body.admin-strength-managed .admin-strength-toolbar{height:36px;margin:0;padding:0 8px;border-radius:10px;background:#fff;top:0}
-body.admin-strength-managed #strength-app .st-top-email{display:none}
+body.admin-strength-managed #strength-app:not([data-template-page="true"]) .st-top-email{display:none}
+body.admin-strength-managed:has(#strength-app[data-template-page="true"]){--st-sticky-top:0px}
+body.admin-strength-managed:has(#strength-app[data-template-page="true"]) .admin-strength-toolbar{display:none}
+body.admin-strength-managed #strength-app[data-template-page="true"]{width:100%;margin-inline:0}
 body.admin-strength-managed .admin-managed-app{width:100%;padding:0}
 body.admin-strength-managed .admin-managed-app .ed-app-account-link{display:inline-grid!important}
 @media(max-width:760px){
   body.ed-admin-shell.admin-strength-managed{padding-top:0;--st-sticky-top:44px}
   body.ed-admin-shell.admin-strength-managed .admin-strength-toolbar{height:44px;min-height:44px;padding-left:52px}
+  body.ed-admin-shell.admin-strength-managed:has(#strength-app[data-template-page="true"]){--st-sticky-top:0px}
+  body.admin-strength-managed #strength-app .st-template-board-heading{padding-inline-start:44px}
   body.ed-admin-shell.admin-strength-managed .admin-shell-mobile-open{width:34px;height:34px;top:5px;left:8px;border-radius:50%}
 }
 

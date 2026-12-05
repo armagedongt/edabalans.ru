@@ -216,6 +216,7 @@ export function mount(root, app, context, host, admin) {
       for (const place of strengthHeaders) {
         if (!place.querySelector('.ed-client-button')) place.replaceChildren(clientButton());
         const header = place.closest('.st-session-toolbar, .st-top');
+        if (place.closest('.st-template-board-heading')) continue;
         if (header && !header.querySelector('.ed-app-switch-button')) {
           const slot = header.querySelector('[data-strength-app-icon]');
           const switcher = appSwitchButton();
@@ -355,6 +356,9 @@ export function mount(root, app, context, host, admin) {
       const name = (user.display_name || '').trim();
       return /\p{L}/u.test(name) ? name : user.email || name || 'Без имени';
     }
+    function showsStrengthFavorites() {
+      return scope === 'all' && !input.value.trim();
+    }
     function renderRows() {
       list.replaceChildren();
       if(!strengthPicker)users.sort((a,b) => Number(favorites.has(b.user_id))-Number(favorites.has(a.user_id)) || (Date.parse(b.last_opened_at)||0)-(Date.parse(a.last_opened_at)||0));
@@ -363,7 +367,7 @@ export function mount(root, app, context, host, admin) {
       if (!strengthPicker) list.append(favoriteList);
       let regularHeading = false;
       const entries = users.map(user => ({user, inFavorites: !strengthPicker && favorites.has(user.user_id)}));
-      if (strengthPicker) entries.push(...favoriteUsers.filter(user=>favorites.has(user.user_id)).map(user=>({user,inFavorites:true})));
+      if (strengthPicker && showsStrengthFavorites()) entries.push(...favoriteUsers.filter(user=>favorites.has(user.user_id)).map(user=>({user,inFavorites:true})));
       for (const {user,inFavorites} of entries) {
         const favorite = favorites.has(user.user_id);
         if (!inFavorites && !regularHeading) { const heading = document.createElement('h3'); heading.className = 'ed-client-group'; heading.textContent = scope === 'all' ? 'Результаты поиска' : strengthPicker ? 'Есть записи тренировок' : 'Пользовались приложением'; list.append(heading); regularHeading = true; }
@@ -398,7 +402,7 @@ export function mount(root, app, context, host, admin) {
         };
         item.append(row, star); (inFavorites ? favoriteList : list).append(item);
       }
-      if (strengthPicker) {
+      if (strengthPicker && showsStrengthFavorites()) {
         const heading = document.createElement('h3'); heading.className = 'ed-client-group'; heading.textContent = 'Избранное';
         list.append(heading, favoriteList);
       }
@@ -423,7 +427,7 @@ export function mount(root, app, context, host, admin) {
         const endpoint = admin ? '/admin/api/apps/client-directory' : '/api/apps/manager/users';
         const favoriteParams = new URLSearchParams({app_code:app,scope:'all'});
         for (const id of favorites) favoriteParams.append('favorite_ids',id);
-        const refresh = strengthPicker && !append && (!favoritesLoaded || preserve);
+        const refresh = strengthPicker && !search && !append && (!favoritesLoaded || preserve);
         const [data, preferred] = await Promise.all([
           search ? api(endpoint + '?' + params) : {users:[],more:false},
           refresh && favorites.size ? api(endpoint + '?' + favoriteParams).catch(()=>null) : null,
@@ -447,7 +451,11 @@ export function mount(root, app, context, host, admin) {
         draw();
       };
     }
-    input.oninput = () => { generation++; clearTimeout(timer); timer = setTimeout(() => draw(), 220); };
+    input.oninput = () => {
+      generation++; clearTimeout(timer);
+      if (strengthPicker) { users = []; renderRows(); more.hidden = true; }
+      timer = setTimeout(() => draw(), 220);
+    };
     more.onclick = () => draw(true);
     currentDialog.showModal();
     const rect = button.getBoundingClientRect();
@@ -464,4 +472,5 @@ export function mount(root, app, context, host, admin) {
   const observer = new MutationObserver(decorate);
   if (!admin) observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter:['data-journal-header']});
   decorate();
+  return {open};
 }

@@ -295,24 +295,34 @@
         finally { opening = false; }
       }
     });
-    button.onclick = async () => {
-      if (button.disabled) return;
-      button.disabled = true;
+    let pickerRequest;
+    async function openManagedClient(trigger) {
+      if (trigger.disabled) return;
+      trigger.disabled = true;
       try {
-        const { mount } = await import("/assets/app-client-picker.mjs?v=20261205-journal-controls");
-        if (!button.isConnected) return;
-        mount(toolbar, code === "client-diary" ? "dashboard" : code, {
-          can_manage: true, selected: { user_id: user.id }
-        }, location.origin, {
-          button, maySwitch, navigate: (id) => location.assign(applicationUserHref(code, id))
-        });
-        button.disabled = false;
-        button.click();
+        pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261205-search-focus").then(({ mount }) =>
+          mount(toolbar, code === "client-diary" ? "dashboard" : code, {
+            can_manage: true, selected: { user_id: user.id }
+          }, location.origin, {
+            button, maySwitch, navigate: (id) => location.assign(applicationUserHref(code, id))
+          })
+        );
+        const picker = await pickerRequest;
+        trigger.disabled = false;
+        if (trigger.isConnected) await picker.open(trigger);
       } catch {
-        button.disabled = false;
-        window.alert("Не удалось открыть список клиентов. Попробуйте ещё раз.");
+        pickerRequest = null;
+        trigger.disabled = false;
+        if (trigger.isConnected) window.alert("Не удалось открыть список клиентов. Попробуйте ещё раз.");
       }
-    };
+    }
+    button.onclick = () => openManagedClient(button);
+    if (code === "strength") {
+      root.querySelector(".admin-managed-app")?.addEventListener("click", event => {
+        const trigger = event.target.closest("[data-template-client]");
+        if (trigger) openManagedClient(trigger);
+      });
+    }
   }
 
   async function managedApplicationPerson(id, code) {
