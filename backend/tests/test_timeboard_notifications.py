@@ -192,3 +192,20 @@ def test_note_edits_notify_once_per_version_without_replaying_legacy(monkeypatch
         assert len(rows)==3 and len({r.deduplication_key for r in rows})==3
         assert all(r.payload['entry_ids']==['single'] for r in rows)
         assert any('Примечание очищено' in r.payload['message_text'] for r in rows)
+
+
+def test_client_board_records_are_excluded_from_personal_planning_summary():
+    from uuid import uuid4
+
+    from app.client_board_calendar import client_card_url
+
+    url = client_card_url(uuid4())
+    slot = current_slot(datetime(2026, 11, 21, 3, tzinfo=UTC))
+    messages, ids, _ = render_messages([
+        entry("private-consult", cat="work", title="Имя клиента", url=url + "&kind=consultation"),
+        entry("private-followup", cat="work", title="Данные клиента", url=url + "&kind=reminder"),
+        entry("free-note", cat="work", title="Обычная запись", url=url),
+    ], slot)
+    assert ids == ["free-note"]
+    assert "Обычная запись" in "\n".join(messages)
+    assert "Имя клиента" not in "\n".join(messages)

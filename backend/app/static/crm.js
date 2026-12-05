@@ -72,6 +72,7 @@
         <div class="crm-head">
           <div class="crm-title">CRM</div>
           <div class="crm-tabs" aria-label="Раздел CRM">
+            <a class="crm-tab" href="/admin/client-board/" style="text-decoration:none">Клиенты</a>
             <button class="crm-tab ${active === "users" || active === "buyers" ? "active" : ""}" data-view="users">Люди</button>
             <button class="crm-tab ${active === "payments" ? "active" : ""}" data-view="payments">Оплаты</button>
             <button class="crm-tab ${active === "tags" ? "active" : ""}" data-view="tags">Теги</button>
@@ -745,7 +746,7 @@
       </div>`).join("");
     return `<section class="crm-card crm-course-access-card" id="course-access-preview">
       <div class="crm-card-title">Курсы и доступы</div>
-      <div class="crm-access-matrix" role="table" aria-label="Настройка курсовых доступов">
+      <div id="course-access" class="crm-access-matrix" role="table" aria-label="Настройка курсовых доступов">
         <div class="crm-access-matrix-head" role="row"><span>Курс</span><span>Право на курс</span><span>Открыт для старта</span><span>Все уроки открыты</span><span></span></div>
         ${rows}
       </div>
@@ -1178,8 +1179,13 @@
 
   async function initialise() {
     const params = new URLSearchParams(location.search); state.query = params.get("q") || "";
+    if (params.get("people") === "leads") state.userFilters.buyer_kind = "non_buyers";
     const initialUser = params.get("user");
-    if (initialUser) return openUser(initialUser, false);
+    if (initialUser) {
+      await openUser(initialUser, false);
+      if (location.hash === "#course-access") document.getElementById("course-access")?.scrollIntoView();
+      return;
+    }
     return showView(params.get("view") === "payments" ? "payments" : "users");
   }
 

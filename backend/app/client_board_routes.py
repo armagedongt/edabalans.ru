@@ -7,27 +7,36 @@ from pathlib import Path
 import re
 import sqlite3
 from typing import Annotated, Literal
-from uuid import UUID, uuid4
+from urllib.parse import quote, unquote, urlencode
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
-from pydantic import BaseModel, StringConstraints
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from starlette.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth import admin_identity, require_admin, security
+from app.client_board_calendar import change_reminder, client_consultations, client_reminders, schedule_consultation, schedule_reminder
+from app.client_board_milestones import milestone_notifications
+from app.client_board_records import (
+    MAX_AUDIO_BYTES, MaterialInput, MaterialSummary, consulted_user_ids, get_audio, get_material,
+    save_audio, save_material, saved_materials, update_material_summary,
+)
 from app.config import get_settings
 from app.course_structure_service import course_context_for_user
 from app.crm_service import add_note
 from app.database import get_db
 from app.legacy_upgrade_service import confirmed_offer_payload
-from app.masterclass_routes import build_offers, course_context_for_member, purchased_group_start
+from app.masterclass_routes import build_offers, course_context_for_member
 from app.models import (
     AccountSession, ClientNote, DqsState, MasterclassDayProgress, MasterclassEvent,
-    MasterclassStepProgress, MessengerAccount, OfferCheckout, Payment, Product,
+    MasterclassStepProgress, MessengerAccount, OfferCheckout, OwnerPaymentNotification, Payment, Product,
     RecurringSubscription, Resource, User, UserAccess, UserEmail,
 )
+from app.owner_payment_notification_service import EVENT_FAILED, EVENT_PAID, EVENT_SUBSCRIPTION_CANCELLED, EVENT_UNFINISHED
 from app.payment_metrics import COACHING_MONTHLY, CONFIRMED_PAYMENT_STATUSES
 from app.timeboard import HEADERS, storage_path
 
@@ -40,11 +49,14 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 
 
 class Change(BaseModel):
-    action: Literal["note", "remind", "done", "reschedule", "archive", "restore"]
+    action: Literal["note", "remind", "done", "reschedule", "archive", "restore", "schedule", "ack"]
     label: Text | None = None
     body: Text | None = None
     date: CalendarDate | None = None
     id: UUID | None = None
+    key: Text | None = None
+    time: str | None = None
+    duration: Annotated[int, Field(ge=1, le=1440)] | None = None
 
 
 def aware(value):
@@ -63,7 +75,14 @@ def reply(data):
 @router.get("/")
 def board_page(request: Request, credentials=Depends(security)):
     if not admin_identity(request, credentials):
-        return RedirectResponse("/admin?next=/admin/client-board/", status_code=303, headers=HEADERS)
+        target = "/admin/client-board/"
+        candidate = request.query_params.get("user")
+        if candidate:
+            try:
+                target += "?user=" + str(UUID(candidate))
+            except ValueError:
+                pass
+        return RedirectResponse("/admin?" + urlencode({"next": target}), status_code=303, headers=HEADERS)
     return FileResponse(STATIC / "client-board" / "index.html", headers=HEADERS)
 
 
@@ -99,6 +118,7 @@ def followup_store(write=False):
                     date TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0
                 )""")
                 db.execute("CREATE INDEX IF NOT EXISTS client_board_tasks_user ON client_board_tasks(user_id)")
+                db.execute("CREATE TABLE IF NOT EXISTS client_board_ack (user_id TEXT NOT NULL, signal_key TEXT NOT NULL, PRIMARY KEY (user_id, signal_key))")
                 yield db
         else:
             exists = db.execute("SELECT 1 FROM sqlite_master WHERE name='client_board_tasks' AND type='table'").fetchone()
@@ -194,11 +214,42 @@ def actual_dqs_dates(dqs):
             days.append((start + timedelta(days=int(key)-1)).isoformat())
     return sorted(days)
 
+def acknowledged_signals():
+    with followup_store() as store:
+        if store is None or not store.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='client_board_ack'"
+        ).fetchone():
+            return set()
+        return {(row["user_id"], row["signal_key"]) for row in store.execute(
+            "SELECT user_id, signal_key FROM client_board_ack"
+        )}
+
+
+def payment_notifications(db, eligible_ids):
+    labels = {
+        EVENT_PAID: "Оплата получена", EVENT_FAILED: "Ошибка оплаты",
+        EVENT_UNFINISHED: "Оплата не завершена", EVENT_SUBSCRIPTION_CANCELLED: "Подписка отменена",
+    }
+    query = select(OwnerPaymentNotification, Payment).join(
+        Payment, Payment.id == OwnerPaymentNotification.payment_id
+    ).where(
+        Payment.user_id.in_(eligible_ids), OwnerPaymentNotification.event_kind.in_(labels),
+        OwnerPaymentNotification.created_at >= START,
+    ).order_by(OwnerPaymentNotification.created_at.desc()).limit(50)
+    return [
+        {"id": str(row.id), "user": str(payment.user_id), "title": labels[row.event_kind],
+         "product": payment.product_name_raw, "amount": float(payment.amount) if payment.amount else None,
+         "currency": payment.currency, "at": local(row.created_at)}
+        for row, payment in db.execute(query)
+        if payment.price_entry_code != "robokassa.live.probe"
+    ]
+
+
 @router.get("/api")
 def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
     buyers = seed_buyers(db)
     if not buyers:
-        return reply({"clients": [], "today": datetime.now(MOSCOW).date().isoformat()})
+        return reply({"clients": [], "paymentNotifications": [], "today": datetime.now(MOSCOW).date().isoformat()})
     ids = list(buyers)
     users = db.scalars(select(User).where(User.id.in_(ids))).all()
     emails = grouped(db, select(UserEmail).where(UserEmail.user_id.in_(ids)).order_by(UserEmail.is_primary.desc()))
@@ -216,13 +267,22 @@ def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
         RecurringSubscription.user_id.in_(ids), RecurringSubscription.status.in_(("active", "charging", "cancelled")),
         RecurringSubscription.price_entry_code == COACHING_MONTHLY,
     ).order_by(RecurringSubscription.current_period_end.desc().nullslast()))
-    reveal = dict(db.execute(select(MasterclassEvent.user_id, func.min(MasterclassEvent.occurred_at)).where(
-        MasterclassEvent.user_id.in_(ids), MasterclassEvent.event_type == "app_revealed_dqs",
-    ).group_by(MasterclassEvent.user_id)).all())
-    dqs = {x.user_id:x for x in db.scalars(select(DqsState).where(DqsState.user_id.in_(ids)))}
     tasks, archive = saved_followups()
     today = datetime.now(MOSCOW).date()
     now = datetime.now(timezone.utc)
+    consulted = consulted_user_ids(ids)
+    consultations = client_consultations()
+    reminders = client_reminders()
+    completed_course_ids = set(db.scalars(select(MasterclassEvent.user_id).where(
+        MasterclassEvent.user_id.in_(ids), MasterclassEvent.event_type == "masterclass_completed",
+    ).distinct()))
+    acknowledged = acknowledged_signals()
+    first_course_purchase = {
+        uid: min(course_paid)
+        for uid, rows in payments.items()
+        if (course_paid := [aware(p.paid_at) for p, code in rows if p.paid_at and code and code.startswith("MASTERCLASS_")])
+    }
+    milestones = milestone_notifications(db, first_course_purchase, now=now)
     result = []
     for user in users:
         u = user.id
@@ -240,30 +300,36 @@ def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
                    if code and code.startswith("MASTERCLASS_")), None)
         support = next((sub for sub in subscription[u] if sub.current_period_end and aware(sub.current_period_end)>now), None)
         signals = []
-        if mk:
-            first_paid = min((aware(p.paid_at) for p, code in user_payments if p.paid_at and code and code.startswith("MASTERCLASS_")), default=latest)
-            start = purchased_group_start(db, u, now) if not current else None
-            if not current and now - max(first_paid, start or first_paid) >= timedelta(hours=24):
-                signals.append("Не открыл первый день")
-            if learning and finished < 20 and now-learning >= timedelta(hours=72):
-                signals.append("Пауза в прохождении")
-            if reveal.get(u) and not actual_dqs_dates(dqs.get(u)) and now-aware(reveal[u]) >= timedelta(hours=48):
-                signals.append("Нет первой записи DQS")
         if not mk and buyers[u][1] is None:
             signals.append("Уточнить назначение оплаты")
-        status = "Сопровождение" if support else "Курс завершён" if finished >= 20 else (
+        course_finished = u in completed_course_ids or finished >= 20
+        user_tasks = sorted(tasks.get(uid, []) + reminders.get(u, []), key=lambda task: (task["date"], task["id"]))
+        status = "Сопровождение" if support else "Курс завершён" if course_finished else (
             "С консультацией" if mk == "MASTERCLASS_CONSULT" else "С обсуждениями" if mk == "MASTERCLASS_RECIPES" else
             "Самостоятельно" if mk else "Оплата подтверждена")
+        archived = uid in archive and latest <= archive[uid]
+        phase = "inactive" if archived else (
+            "coaching" if support and u in consulted else "before-consult" if u not in consulted else "current"
+        )
+        user_milestones = [
+            row for row in milestones.get(u, []) if (uid, row["id"]) not in acknowledged
+        ]
+        if archived:
+            user_milestones = []
+        elif course_finished and not (support or user_milestones or signals or any(not t["done"] for t in user_tasks)):
+            phase = "inactive"
         result.append({
+            "email": emails[u][0].email_normalized if emails[u] else None,
+            "phase": phase, "milestones": user_milestones, "consultations": consultations.get(u, []),
             "id": uid, "name": user.display_name or (emails[u][0].email_normalized if emails[u] else "Клиент без имени"),
             "day": current, "done": finished, "state": status, "last": local(learning),
-            "tone": "gold" if signals else "green" if support else "blue",
-            "total": float(exact_rubles), "contacts": contact_payload(contact[u]), "tasks": tasks.get(uid, []),
-            "signals": signals, "archived": uid in archive and latest <= archive[uid],
-            "latest": latest.isoformat(), "course": bool(mk),
+            "tone": "gold" if phase == "before-consult" else "green" if phase == "coaching" else "gray",
+            "total": float(exact_rubles), "contacts": contact_payload(contact[u]), "tasks": user_tasks,
+            "signals": signals, "archived": archived,
+            "latest": latest.isoformat(), "course": bool(mk) or bool(days), "courseFinished": course_finished,
         })
-    result.sort(key=lambda x: (not x["archived"], any(not y["done"] for y in x["tasks"]) or bool(x["signals"]), x["latest"]), reverse=True)
-    return reply({"clients": result, "today": today.isoformat()})
+    result.sort(key=lambda x: (not x["archived"], any(not y["done"] for y in x["tasks"]) or bool(x["signals"] or x["milestones"]), x["latest"]), reverse=True)
+    return reply({"clients": result, "paymentNotifications": payment_notifications(db, ids), "today": today.isoformat()})
 
 
 @router.get("/api/{user_id}")
@@ -336,28 +402,118 @@ def card(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(g
     })
 
 
+def require_board_write(request):
+    if request.headers.get("X-Client-Board-Request") != "1" or request.headers.get("Sec-Fetch-Site") == "cross-site":
+        raise HTTPException(403, "Требуется заголовок X-Client-Board-Request", headers=HEADERS)
+
+
+@router.get("/api/{user_id}/materials")
+def board_materials(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(get_db)):
+    eligible_user(db, user_id)
+    return reply(saved_materials(user_id))
+
+
+@router.get("/api/{user_id}/materials/{record_id}")
+def board_material(user_id: UUID, record_id: UUID, _: str = Depends(require_admin), db: Session = Depends(get_db)):
+    eligible_user(db, user_id)
+    return reply(get_material(user_id, record_id))
+
+
+@router.post("/api/{user_id}/materials/{record_id}/summary")
+async def board_save_summary(user_id: UUID, record_id: UUID, request: Request,
+                             admin: str = Depends(require_admin), db: Session = Depends(get_db)):
+    require_board_write(request)
+    eligible_user(db, user_id)
+    value = await parse_material_request(request, MaterialSummary)
+    return reply(update_material_summary(user_id, record_id, value, admin))
+
+
+async def bounded_request_body(request, limit):
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > limit:
+            raise HTTPException(413, "Материал слишком большой", headers=HEADERS)
+        raw.extend(chunk)
+    return raw
+
+
+async def parse_material_request(request, model):
+    raw = await bounded_request_body(request, 2 * 1024 * 1024)
+    try:
+        return model.model_validate_json(raw)
+    except ValidationError:
+        raise HTTPException(422, "Проверьте вид, название, дату и размер материала", headers=HEADERS) from None
+
+
+@router.get("/api/{user_id}/materials/{record_id}/audio")
+def board_audio(user_id: UUID, record_id: UUID, _: str = Depends(require_admin), db: Session = Depends(get_db)):
+    eligible_user(db, user_id)
+    meta, original = get_audio(user_id, record_id)
+    filename = quote(meta["filename"], safe="")
+    return Response(original, media_type="application/octet-stream", headers={
+        **HEADERS, "Content-Disposition": f"attachment; filename*=UTF-8''{filename}",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
+@router.post("/api/{user_id}/materials/audio")
+async def board_save_audio(user_id: UUID, request: Request,
+                           admin: str = Depends(require_admin), db: Session = Depends(get_db)):
+    require_board_write(request)
+    eligible_user(db, user_id)
+    encoded_name = request.headers.get("X-Client-Board-Filename", "")
+    if len(encoded_name) > 1024:
+        raise HTTPException(422, "Имя файла слишком длинное", headers=HEADERS)
+    filename = unquote(encoded_name)
+    raw = await bounded_request_body(request, MAX_AUDIO_BYTES)
+    return reply(await run_in_threadpool(save_audio, user_id, filename, bytes(raw), admin))
+
+
+@router.post("/api/{user_id}/materials")
+async def board_save_material(user_id: UUID, request: Request,
+                              admin: str = Depends(require_admin), db: Session = Depends(get_db)):
+    require_board_write(request)
+    eligible_user(db, user_id)
+    value = await parse_material_request(request, MaterialInput)
+    return reply(save_material(user_id, value, admin))
+
+
 @router.post("/api/{user_id}")
 def change(user_id: UUID, value: Change, request: Request,
            admin: str = Depends(require_admin), db: Session = Depends(get_db)):
-    if request.headers.get("X-Client-Board-Request") != "1" or request.headers.get("Sec-Fetch-Site") == "cross-site":
-        raise HTTPException(403, "Требуется заголовок X-Client-Board-Request", headers=HEADERS)
-    eligible_user(db, user_id)
+    require_board_write(request)
+    user = eligible_user(db, user_id)
     uid = str(user_id)
     if value.action == "note":
         if not value.label or not value.body:
             raise HTTPException(422, "Нужны тема и текст заметки", headers=HEADERS)
         add_note(db, user_id, value.label + "\n" + value.body, admin)
         return reply({"ok": True})
+    if value.action == "schedule":
+        if not value.date:
+            raise HTTPException(422, "Нужна дата консультации", headers=HEADERS)
+        return reply(schedule_consultation(user_id, user.display_name, value.date,
+                                           time=value.time, duration=value.duration))
+    if value.action == "remind":
+        if not value.label or not value.date:
+            raise HTTPException(422, "Нужны дата и текст напоминания", headers=HEADERS)
+        schedule_reminder(user_id, value.label, value.date)
+        return reply({"ok": True})
+    if value.action in {"done", "reschedule"} and value.id:
+        if value.action == "reschedule" and not value.date:
+            raise HTTPException(422, "Нужна новая дата", headers=HEADERS)
+        if change_reminder(user_id, value.id, done=True if value.action == "done" else None,
+                           date=value.date if value.action == "reschedule" else None):
+            return reply({"ok": True})
     with followup_store(write=True) as store:
-        if value.action == "archive":
+        if value.action == "ack":
+            if not value.key or not value.key.startswith(f"course:{uid}:"):
+                raise HTTPException(422, "Неизвестный сигнал", headers=HEADERS)
+            store.execute("INSERT OR IGNORE INTO client_board_ack VALUES (?,?)", (uid, value.key))
+        elif value.action == "archive":
             store.execute("INSERT OR REPLACE INTO client_board_archive VALUES (?,?)", (uid, datetime.now(timezone.utc).isoformat()))
         elif value.action == "restore":
             store.execute("DELETE FROM client_board_archive WHERE user_id=?", (uid,))
-        elif value.action == "remind":
-            if not value.label or not value.date:
-                raise HTTPException(422, "Нужны дата и текст напоминания", headers=HEADERS)
-            store.execute("INSERT INTO client_board_tasks(id,user_id,label,date) VALUES (?,?,?,?)",
-                          (str(uuid4()),uid,value.label,value.date.isoformat()))
         else:
             if value.id is None or value.action=="reschedule" and value.date is None:
                 raise HTTPException(422, "Нужны напоминание и дата", headers=HEADERS)

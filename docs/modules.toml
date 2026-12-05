@@ -37,7 +37,8 @@ card = "docs/knowledge-base/modules/catalog/platform.crm.md"
 owns_files = [
   "backend/app/crm_service.py",
   "backend/app/client_board_routes.py", "backend/app/static/client-board/**",
-  "backend/tests/test_client_board.py",
+  "backend/app/client_board_calendar.py", "backend/app/client_board_milestones.py", "backend/app/client_board_records.py",
+  "backend/tests/test_client_board*.py",
   "backend/tests/test_crm_cleanup_catalogs.py",
   "docs/CRM_CORE_DESIGN.md",
   "docs/CRM_DATA_MODEL.md",

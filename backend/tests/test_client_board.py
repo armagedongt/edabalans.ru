@@ -1,6 +1,7 @@
 import os
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -12,13 +13,14 @@ from app.auth import require_admin
 from app.client_board_routes import START, actual_dqs_dates
 from app.database import Base, get_db
 from app.main import app
-from app.models import ClientNote, DqsState, Payment, User
+from app.models import ClientNote, DqsState, OwnerPaymentNotification, Payment, User
 
 
 def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{(tmp_path / 'crm.sqlite3').as_posix()}")
     Base.metadata.create_all(engine)
     monkeypatch.setenv("TIMEBOARD_DB", str(tmp_path / "timeboard.sqlite3"))
+    monkeypatch.setattr("app.client_board_records.get_settings", lambda: type("Settings", (), {"app_auth_secret": "local-board-test-secret"})())
     with Session(engine) as db:
         buyer, old, another, probe = [User(display_name=x) for x in ("Buyer", "Old", "Another", "Probe")]
         db.add_all([buyer, old, another, probe])
@@ -42,6 +44,8 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
     client = TestClient(app, base_url="https://testserver")
     base = "/admin/client-board"
     assert client.get(base + "/", follow_redirects=False).status_code == 303
+    requested = client.get(base + "/?user=" + ids[0], follow_redirects=False)
+    assert parse_qs(urlsplit(requested.headers["location"]).query)["next"] == [base + "/?user=" + ids[0]]
     assert client.get(base + "/static/app.js").status_code == 401
     assert client.get(base + "/api").status_code == 401
     app.dependency_overrides[require_admin] = lambda: "admin"
@@ -66,6 +70,31 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
         assert client.post(target,json={"action":"note","label":"Meeting","body":"Agreed next contact"},headers=headers).status_code == 200
         with Session(engine) as db:
             assert db.scalar(select(ClientNote)).body == "Meeting\nAgreed next contact"
+        material = {"kind": "diary", "title": "Original", "body": " exact\ntext ", "summary": ""}
+        saved = client.post(target + "/materials", json=material, headers=headers)
+        assert saved.status_code == 200, saved.text
+        record_id = saved.json()["id"]
+        assert "body" not in client.get(target + "/materials").json()[0]
+        record = target + "/materials/" + record_id
+        assert client.get(record).json()["body"] == " exact\ntext "
+        assert client.get(api + "/" + ids[2] + "/materials/" + record_id).status_code == 404
+        assert client.post(record + "/summary", json={"summary": "Brief"}, headers=headers).status_code == 200
+        assert client.get(target + "/materials").json()[0]["summary"] == "Brief"
+        audio_body = b"OggS\x00board-audio-test"
+        audio = client.post(target + "/materials/audio", content=audio_body,
+                            headers={**headers, "X-Client-Board-Filename": "voice.ogg"})
+        assert audio.status_code == 200, audio.text
+        audio_link = "/materials/" + audio.json()["id"] + "/audio"
+        downloaded = client.get(target + audio_link)
+        assert downloaded.content == audio_body
+        assert downloaded.headers["content-disposition"].startswith("attachment;")
+        assert client.get(api + "/" + ids[2] + audio_link).status_code == 404
+        with Session(engine) as db:
+            payment = db.scalar(select(Payment).where(Payment.user_id==UUID(ids[0]), Payment.amount==16800))
+            db.add_all([OwnerPaymentNotification(payment_id=payment.id, event_kind=kind, message_text="private")
+                        for kind in ("paid", "masterclass_feedback")])
+            db.commit()
+        assert [x["title"] for x in client.get(api).json()["paymentNotifications"]] == ["Оплата получена"]
         assert client.post(target,json={"action":"archive"},headers=headers).status_code == 200
         assert next(x for x in client.get(api).json()["clients"] if x["id"]==ids[0])["archived"]
         with Session(engine) as db:

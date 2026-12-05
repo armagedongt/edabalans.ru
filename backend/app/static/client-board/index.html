@@ -1,9 +1,18 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Клиенты</title><link rel="stylesheet" href="/admin/client-board/static/styles.css"></head>
 <body>
-<header class="bar"><div class="bar-inner"><div class="brand"><span class="mark" data-icon="grid"></span><span>Похудение — это есть<span class="brand-sub">Рабочий кабинет</span></span></div><a class="control" href="/crm">CRM</a></div></header>
+<header class="bar">
+  <div class="bar-inner">
+    <a class="brand" href="/admin"><img class="brand-logo" src="/favicon.png" alt=""><span>Похудение — это есть.рф</span></a>
+    <div class="workspace-title"><h1>Клиенты</h1><p id="today"></p></div>
+    <nav class="bar-actions" aria-label="Рабочие разделы">
+      <button type="button" class="control update" id="refresh"><span data-icon="refresh"></span><span>Обновить</span></button>
+      <button type="button" class="control" data-action="notifications">Уведомления <span id="notification-count" class="badge" hidden></span></button>
+      <a class="control" href="/crm?people=leads">Лиды</a>
+    </nav>
+  </div>
+</header>
 <main id="workspace">
-  <header class="page-head"><div><h1>Клиенты</h1><p id="today"></p></div><button class="control update" id="refresh"><span data-icon="refresh"></span><span>Обновить</span></button></header>
   <div class="workspace">
     <section class="list-pane" aria-label="Список клиентов">
       <div class="list-tools">
@@ -12,9 +21,9 @@
           <button data-filter="attention" aria-pressed="false">Сигналы <span id="attention-count"></span></button>
           <button data-filter="archived" aria-pressed="false">Архив</button>
         </nav>
-        <label class="search"><span data-icon="search"></span><input id="search" type="search" aria-label="Поиск по имени" placeholder="Поиск по имени"></label>
+        <label class="search"><span data-icon="search"></span><input id="search" type="search" aria-label="Поиск по имени или почте" placeholder="Имя или почта"></label>
       </div>
-      <div class="list-card"><div class="list-legend" aria-hidden="true"><span>Клиент</span><span>Статус</span><span>Сумма, ₽</span></div><div id="clients"></div></div>
+      <div class="list-card"><div class="list-legend" aria-hidden="true"><span>Имя / почта</span><span class="legend-alert" title="Открытые напоминания" aria-label="Напоминания"></span><span></span><span class="legend-status">Статус</span><span>Сумма, ₽</span></div><div id="clients"></div></div>
     </section>
     <section class="detail" id="detail" aria-label="Карточка клиента"></section>
   </div>

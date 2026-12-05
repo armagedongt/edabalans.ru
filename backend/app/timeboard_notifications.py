@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.account_auth_routes import ACCOUNT_MANAGER_EMAIL
+from app.client_board_calendar import is_client_board_entry
 from app.database import SessionLocal
 from app.models import MasterclassNotification, UserEmail
 from app.timeboard import CATEGORIES, state, storage_path, current_sonya_comments
@@ -41,7 +42,7 @@ def day_entries(entries, day):
 
 def render_messages(entries, slot):
     day = slot.date() + timedelta(days=slot.hour == 20)
-    selected = day_entries(entries, day)
+    selected = day_entries([entry for entry in entries if not is_client_board_entry(entry)], day)
     title = f"План на {'сегодня' if slot.hour == 6 else 'завтра'} · {day:%d.%m.%Y}"
     lines = [f"{title}\nВремя — МСК (UTC+3)."]
     if not selected:
