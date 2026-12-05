@@ -1,5 +1,7 @@
 """Template metadata and membership use the versioned StrengthState document."""
+from copy import deepcopy
 from typing import Any
+from uuid import uuid4
 
 
 def normalize_templates(incoming: Any, previous: list[dict], workouts: list[dict], restore_ids: Any = None) -> list[dict]:
@@ -107,3 +109,84 @@ def add_workout_exercises(workouts: list[dict], incoming: Any, catalog: list[dic
         workout["exercises"] = [*exercises, {"exercise_id": exercise_id, "exercise_name": names[exercise_id],
                                             "sort_order": len(exercises) + 1, "note": "", "sets": sets}]
     return [by_id.get(str(workout.get("session_id")), workout) for workout in workouts]
+
+def future_workout(workout: dict) -> bool:
+    """Only undated app plans can supply the exercise queue."""
+    return (
+        not workout.get("date")
+        and (workout.get("source") or "app") == "app"
+        and not workout.get("date_unknown")
+        and not any(
+            row.get("completed") is True
+            or any(row.get(key) not in (None, "") for key in ("fact_weight", "fact_reps", "rpe"))
+            for exercise in workout.get("exercises", [])
+            for row in exercise.get("sets", [])
+        )
+    )
+
+
+def has_future_plan(exercise: dict) -> bool:
+    return bool(exercise.get("note") or exercise.get("coach_note")) or any(
+        row.get(key) not in (None, "")
+        for row in exercise.get("sets", [])
+        for key in ("plan_weight", "plan_reps")
+    )
+
+
+def take_future_plans(workouts: list[dict], draft: dict, catalogue: list[dict], workout_type: int) -> tuple[list[dict], list[dict]]:
+    """Consume one queued plan for each exercise of the chosen workout."""
+    future = sorted(
+        (workout for workout in workouts if future_workout(workout)),
+        key=lambda workout: (str(workout.get("created_at") or ""), int(workout.get("session_number") or 0)),
+    )
+    wanted = {str(item["exercise_id"]): item for item in catalogue if item["active"] and item.get("catalog_active") is not False}
+    same_template = int(draft.get("workout_type") or 0) == workout_type
+    original = {str(exercise["exercise_id"]): exercise for exercise in draft.get("exercises", [])}
+    if same_template:
+        for exercise_id in draft.get("removed_exercise_ids", []):
+            wanted.pop(exercise_id, None)
+
+    chosen = {}
+    taken: dict[str, set[str]] = {}
+    for workout in future:
+        for exercise in workout.get("exercises", []):
+            exercise_id = str(exercise.get("exercise_id"))
+            if exercise_id in wanted and exercise_id not in chosen and has_future_plan(exercise):
+                chosen[exercise_id] = exercise
+                taken.setdefault(str(workout["session_id"]), set()).add(exercise_id)
+
+    dated = []
+    for order, (exercise_id, item) in enumerate(wanted.items(), 1):
+        previous = original.get(exercise_id)
+        exercise = chosen.get(exercise_id)
+        if previous is not None and not has_future_plan(previous):
+            # Dating consumes this slot even if an earlier draft supplies its plan.
+            taken.setdefault(str(draft["session_id"]), set()).add(exercise_id)
+            if exercise is None:
+                exercise = previous
+        if exercise is None:
+            exercise = {
+                "exercise_id": exercise_id, "exercise_name": item["exercise_name"],
+                "sets": [{"set_number": index, "role": "work"} for index in range(1, 5)],
+            }
+        dated.append({**deepcopy(exercise), "sort_order": order})
+
+    remaining = []
+    for workout in workouts:
+        consumed = taken.get(str(workout["session_id"]))
+        if workout is not draft and not consumed:
+            remaining.append(workout)
+            continue
+        pending = [
+            exercise for exercise in workout.get("exercises", [])
+            if str(exercise.get("exercise_id")) not in (consumed or ())
+        ]
+        markers = workout.get("removed_exercise_ids") or []
+        if workout is draft and same_template:
+            markers = []
+        if pending or markers:
+            residual = {**workout, "exercises": pending, "removed_exercise_ids": markers}
+            if workout is draft:
+                residual.update(session_id=str(uuid4()), session_number=None)
+            remaining.append(residual)
+    return dated, remaining

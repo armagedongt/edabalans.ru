@@ -175,3 +175,17 @@ test('All omits a truly empty workout column but retains stored blank exercise c
  assert(!layout.indices.includes(5));assert(layout.indices.includes(2),'saved blank exercise remains visible');
  assert.deepEqual(input.sessions,before,'hiding an empty column must not delete its stored workout');
 });
+
+test('All with compact view removes deleted exercise gaps and hides an explicitly cleared empty plan',()=>{
+ const input=journalFixture();input.all=true;input.compact=true;
+ input.sessions[4].exercises=[];
+ input.sessions[4].removedExerciseIds=['curl'];
+ const selected=input.sessions[3].exercises.find(exercise=>exercise.id==='curl');
+ selected.planCleared=true;
+ selected.sets=[];
+ const row=journalLayout(input).rows.find(item=>item.item.exercise_id==='curl');
+ assert(!row.indices.includes(4));
+ assert(!row.indices.includes(3));
+ input.compact=false;
+ assert(journalLayout(input).rows.find(item=>item.item.exercise_id==='curl').indices.includes(4));
+});

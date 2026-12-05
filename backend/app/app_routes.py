@@ -1707,10 +1707,10 @@ def strength_payload(db: Session, state: StrengthState, user_id: uuid.UUID, work
     # provenance (and selects the future-plan catalogue above), but never
     # filters the exercise history returned to the client.
     own_workouts = [] if catalog_only else [w for w in (state.workouts or []) if isinstance(w, dict)]
-    own_workouts.sort(key=lambda item: int(item.get("session_number") or 0))
+    own_workouts.sort(key=lambda item: (not item.get("session_number"), int(item.get("session_number") or 0), str(item.get("created_at") or "")))
     for workout in own_workouts:
         session_id = str(workout.get("session_id") or workout.get("id"))
-        number = int(workout.get("session_number") or 0)
+        number = int(workout.get("session_number") or 0) or None
         session_workout_type = int(workout.get("workout_type") or workout_type)
         sessions.append({
             "session_id": session_id, "user_id": str(user_id), "workout_type": session_workout_type,
@@ -1723,7 +1723,7 @@ def strength_payload(db: Session, state: StrengthState, user_id: uuid.UUID, work
             "removed_exercise_ids": workout.get("removed_exercise_ids", []),
         })
         if workout.get("source") == "model_example_at_owner_request":
-            sessions[-1]["example_restore_token"] = strength_example_restore_token(user_id, session_id, number)
+            sessions[-1]["example_restore_token"] = strength_example_restore_token(user_id, session_id, number or 0)
         for ex_index, exercise in enumerate(workout.get("exercises", []), 1):
             session_exercises.append({
                 "session_id": session_id, "user_id": str(user_id), "workout_type": session_workout_type,
@@ -1853,29 +1853,40 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 state.version += 1
                 payload = {"ok": True, "session": {"session_id": requested_session_id, "deleted": True}, "version": state.version}
             else:
+                from app.strength_templates import future_workout, take_future_plans
+
                 all_numbers = [int(w.get("session_number") or 0) for w in workouts if isinstance(w, dict)]
-                existing = None
-                if requested_session_id:
-                    existing = next(
-                        (item for item in workouts if str(item.get("session_id")) == requested_session_id),
-                        None,
-                    )
-                    number = int((existing or {}).get("session_number") or 0)
-                    session_id = requested_session_id
-                else:
-                    session_id = str(uuid.uuid4())
-                if existing is None:
-                    if body.get("restore_session_number") is True:
-                        number = int(session.get("session_number") or 0)
-                        if not requested_session_id or number < 1 or number in all_numbers:
-                            raise ValueError("STRENGTH_STATE_CONFLICT")
-                    else:
-                        number = max(all_numbers, default=0) + 1
+                existing = next((w for w in workouts if requested_session_id and str(w.get("session_id")) == requested_session_id), None)
+                session_id = requested_session_id or str(uuid.uuid4())
+                number = int((existing or {}).get("session_number") or 0) or None
+                start_from_queue = body.get("start_from_queue") is True
+                date_value = session.get("date", (existing or {}).get("date")) or ""
+                if start_from_queue:
+                    if not existing or not future_workout(existing) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", str(date_value)):
+                        raise ValueError("INVALID_SESSION")
+                    datetime.strptime(date_value, "%Y-%m-%d")
+                    configured_types = state.workout_types or [{"workout_type": value} for value in (1, 2, 3)]
+                    if not any(t["workout_type"] == workout_type and t.get("active") is not False for t in configured_types):
+                        raise ValueError("INVALID_WORKOUT_TEMPLATES")
+                    catalog = strength_payload(db, state, user.id, workout_type, catalog_only=True)["exercise_catalog"]
+                    exercises, workouts = take_future_plans(workouts, existing, catalog, workout_type)
+                    removed = existing.get("removed_exercise_ids", []) if existing.get("workout_type") == workout_type else []
+                    session = {"date": date_value, "exercises": exercises, "removed_exercise_ids": removed}
+                    number = None
+                if body.get("restore_session_number") is True:
+                    number = int(session.get("session_number") or 0)
+                    occupied = any(int(w.get("session_number") or 0) == number and w is not existing for w in workouts)
+                    if not requested_session_id or number < 1 or occupied:
+                        raise ValueError("STRENGTH_STATE_CONFLICT")
+                elif date_value and number is None:
+                    number = max(all_numbers, default=0) + 1
+                elif not date_value and "date" in session and "session_number" in session and session["session_number"] is None:
+                    number = None
                 now = datetime.now(timezone.utc).isoformat()
                 source = (existing or {}).get("source") or "app"
                 restore_token = session.pop("example_restore_token", None)
                 if existing is None and body.get("restore_session_number") is True and isinstance(restore_token, str):
-                    expected = strength_example_restore_token(user.id, session_id, number)
+                    expected = strength_example_restore_token(user.id, session_id, number or 0)
                     if expected and re.fullmatch(r"[0-9a-f]{64}", restore_token) and hmac.compare_digest(expected, restore_token):
                         source = "model_example_at_owner_request"
                 item = {**(existing or {}), **session, "session_id": session_id, "workout_type": workout_type, "session_number": number, "updated_at": now, "created_at": (existing or {}).get("created_at") or now, "source": source}
@@ -1904,7 +1915,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                             exercise["progression_evidence"] = previous_exercise["progression_evidence"]
                     if "plan_cleared" not in exercise and "plan_cleared" in previous_exercise:
                         exercise["plan_cleared"] = previous_exercise["plan_cleared"]
-                    if not can_coach:
+                    if not can_coach and not start_from_queue:
                         exercise["coach_note"] = previous_exercise.get("coach_note", "")
                     elif "coach_note" in exercise:
                         if not isinstance(exercise["coach_note"], str) or len(exercise["coach_note"]) > 20000:
@@ -1935,6 +1946,8 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                     from app.strength_completion import record_client_completion
                     record_client_completion(db, user, state, existing, item)
                 payload = {"ok": True, "session": item, "version": state.version}
+                if start_from_queue:
+                    payload["workout"] = strength_payload(db, state, user.id, workout_type)
         elif action == "saveExerciseSettings":
             workout_type = int(body.get("workout_type") or 0)
             state = db.scalar(

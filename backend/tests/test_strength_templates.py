@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import StrengthState, AdminAppEdit
-from app.strength_templates import normalize_templates
+from app.strength_templates import normalize_templates, take_future_plans
 from test_admin_apps import make_client, add_user, login
 
 
@@ -177,3 +177,67 @@ def test_initial_journal_chooses_latest_active_template_and_catalog_reads_exclud
     with factory() as db:
         state = db.scalar(select(StrengthState).where(StrengthState.user_id == UUID(uid)))
         assert state.version == 3 and state.workouts == history
+
+def test_draft_gets_a_number_at_date_and_takes_the_oldest_plan_per_exercise():
+    client, factory = make_client()
+    shared, unrelated = "bench-press", "leg-press"
+    history = [{"session_id": "done", "session_number": 75, "workout_type": 1,
+                "date": "2026-12-03", "exercises": []}]
+    settings = [{"workout_type": 1, "exercise_id": shared, "active": True},
+                {"workout_type": 2, "exercise_id": shared, "active": True}]
+    with factory() as db:
+        user = add_user(db, "future-plan@example.test", "Планы")
+        uid = str(user.id)
+        db.add(StrengthState(user_id=user.id, version=1, workout_types=templates(),
+                             workouts=deepcopy(history), hidden_exercises=settings))
+        db.commit()
+    login(client)
+
+    def plan(exercise_id, weight):
+        return {"exercise_id": exercise_id, "exercise_name": exercise_id,
+                "sets": [{"set_number": 1, "plan_weight": weight, "plan_reps": 8, "role": "work"}]}
+
+    def save(version, session, workout_type=1, start=False):
+        result = client.post("/api/apps/strength", json={
+            "action": "saveSession", "target_user_id": uid, "workout_type": workout_type,
+            "version": version, "session": session, "start_from_queue": start,
+        }).json()
+        assert result["ok"], result
+        return result
+
+    optional = {"exercise_id": "lateral-raise", "sets": [{"set_number": 1, "role": "warmup"}]}
+    first = save(1, {"session_id": "first", "date": "", "removed_exercise_ids": ["leg-extension"],
+                     "exercises": [plan(shared, 0), plan(unrelated, 90), optional]})
+    second = save(2, {"session_id": "second", "date": "", "exercises": [plan(shared, 20)]}, workout_type=2)
+    assert first["session"]["session_number"] is None
+    assert second["session"]["session_number"] is None
+    initial = client.get("/api/apps/strength", params={"action": "getWorkout", "target_user_id": uid, "type": 2}).json()["workout"]
+    assert [s["session_number"] for s in initial["sessions"]] == [75, None, None]
+
+    started = save(3, {"session_id": "second", "date": "2026-12-05"}, workout_type=2, start=True)
+    assert started["session"]["session_number"] == 76
+    assert started["session"]["workout_type"] == 2
+    assert started["session"]["exercises"][0]["sets"][0]["plan_weight"] == 0
+    queue = started["workout"]
+    residual = next(row["session_id"] for row in queue["sets"] if row["plan_weight"] == 20)
+    assert residual != "second"
+    assert next(row for row in queue["sets"] if row["plan_weight"] == 90)["session_id"] == "first"
+    assert next(row for row in queue["sessions"] if row["session_id"] == "first")["removed_exercise_ids"] == ["leg-extension"]
+    optional_sets = [row for row in queue["sets"] if row["session_id"] == "first" and row["exercise_id"] == "lateral-raise"]
+    assert len(optional_sets) == 1 and optional_sets[0]["role"] == "warmup"
+    assert all(row["session_number"] is None for row in queue["sessions"] if not row["date"])
+
+    next_workout = save(4, {"session_id": residual, "date": "2026-12-08"}, start=True)
+    assert next_workout["session"]["session_number"] == 77
+    assert next_workout["session"]["exercises"][0]["sets"][0]["plan_weight"] == 20
+    assert next_workout["workout"]["sessions"][0]["session_number"] == 75
+
+def test_starting_a_blank_draft_from_the_queue_does_not_leave_an_extra_draft():
+    exercise = {"exercise_id": "bench-press", "exercise_name": "Жим штанги"}
+    first = {"session_id": "first", "workout_type": 1, "created_at": "2026-12-01",
+             "exercises": [{**exercise, "sets": [{"plan_weight": 0}]}]}
+    blank = {"session_id": "blank", "workout_type": 2, "created_at": "2026-12-05",
+             "exercises": [{**exercise, "sets": [{"role": "work"}]}]}
+    dated, remaining = take_future_plans([first, blank], blank, [{**exercise, "active": True}], 2)
+    assert dated[0]["sets"][0]["plan_weight"] == 0
+    assert remaining == []

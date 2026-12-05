@@ -40,6 +40,12 @@
       return ['planWeight','planReps','factWeight','factReps','rpe'].some(function(key){return !empty(set[key]);}) || !!set.completed;
     });
   }
+  function compareSessions(left,right){
+    var a=Number(left.number)||0,b=Number(right.number)||0;
+    if(a&&b)return a-b;
+    if(a||b)return a?-1:1;
+    return String(left.createdAt||'').localeCompare(String(right.createdAt||''));
+  }
   // This is a projection only: plans stay in their saved session, never in the catalogue.
   function journalLayout(options){
     var sessions=options.sessions,seen=new Set(),rows=[],focus=sessions.findIndex(function(s){return s.session_id===options.focusId;});
@@ -63,7 +69,7 @@
         session.exercises.forEach(function(ex){add(savedItem(ex),'Вне текущих шаблонов');});
       });
     }
-    var indices=sessions.map(function(_,index){return index;}).sort(function(a,b){return Number(sessions[a].number)-Number(sessions[b].number);});
+    var indices=sessions.map(function(_,index){return index;}).sort(function(a,b){return compareSessions(sessions[a],sessions[b]);});
     var aligned=options.compact!==true,maxRecords=0;
     rows.forEach(function(row){
       row.indices=indices.filter(function(index){
@@ -82,7 +88,7 @@
     var upcoming=indices.filter(function(index){return options.pendingIds.has(sessions[index].session_id) || index===focus;});
     return {rows:rows,indices:indices,upcoming:upcoming,columns:Math.max(1,maxRecords),aligned:aligned};
   }
-  var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate,hasFact:hasFact,hasRecord:hasRecord,journalLayout:journalLayout};
+  var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate,hasFact:hasFact,hasRecord:hasRecord,compareSessions:compareSessions,journalLayout:journalLayout};
   if(typeof module!=='undefined' && module.exports) module.exports=api;
   else root.StrengthJournalModel=api;
 })(typeof window!=='undefined' ? window : globalThis);

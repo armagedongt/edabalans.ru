@@ -58,7 +58,7 @@ def normalize_exercise_catalog(
         markers = [
             int(workout["session_number"])
             for workout, exercise in mixed
-            if "подтягивания в гравитроне" in str(exercise.get("note") or "").lower()
+            if workout.get("session_number") and "подтягивания в гравитроне" in str(exercise.get("note") or "").lower()
         ]
         if not markers:
             raise ValueError("Mixed pullup history requires an explicit assisted-pullup note")
@@ -82,7 +82,7 @@ def normalize_exercise_catalog(
     for workout in after_workouts:
         ids: set[str] = set()
         for exercise in workout.get("exercises", []):
-            convert(exercise, int(workout["session_number"]))
+            convert(exercise, int(workout.get("session_number") or 0) or None)
             exercise_id = exercise["exercise_id"]
             if exercise_id in ids:
                 raise ValueError("Exercise conversion would combine results in one session")

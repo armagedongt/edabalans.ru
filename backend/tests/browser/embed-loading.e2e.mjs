@@ -562,7 +562,7 @@ try {
     {code:'strength',title:'Силовые тренировки',owned:true,ready:true,app:'strength'}]}})
   await navigation.native.evaluate(()=>localStorage.setItem('dqs_tutorial_seen_reader@example.test','1'))
   for(const app of ['dqs','strength']){
-    await navigation.native.locator('[data-app="'+app+'"]').click()
+    await navigation.native.locator('[data-application-code="'+app+'"] h3').click()
     const back=navigation.native.getByRole('link',{name:'Личный кабинет',exact:true})
     try{await back.waitFor({state:'visible'})}catch(error){console.error(app,await navigation.native.locator('body').innerText(),navigation.faults);throw error}
     assert.equal(await back.getAttribute('href'),origin+'/lk')

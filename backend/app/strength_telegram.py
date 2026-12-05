@@ -45,8 +45,10 @@ def workout_messages(user_name: str, workout: dict, names: dict[str, str] | None
     names = names or {}
     exercises = workout.get("exercises") or []
     fact = any(has_fact(item) for exercise in exercises for item in exercise.get("sets", []))
+    number = workout.get("session_number")
+    workout_label = f"Тренировка №{number}" if number else "Черновик тренировки"
     heading = (
-        f"{user_name}\nТренировка №{workout.get('session_number', '—')} · "
+        f"{user_name}\n{workout_label} · "
         f"Шаблон {workout.get('workout_type', '—')} · {'Факт' if fact else 'План'}\n"
         f"Дата: {workout.get('date') or 'не назначена'}\n"
         f"ID: {workout.get('session_id', '')}"
