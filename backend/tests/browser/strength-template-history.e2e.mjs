@@ -275,6 +275,16 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  await page.locator('.st-calendar-day').filter({has:page.locator('.st-cal-entry',{hasText:'№5'})}).click();
  await page.locator('.st-user-card[data-session-id="next2"]').click();
  assert.deepEqual(await page.locator('[data-row-exercise]').evaluateAll(rs=>rs.map(r=>r.dataset.rowExercise)),[ids[2],ids[1],ids[3]],'calendar entry uses the saved workout composition');
+ if(width===360){
+  await card(indexOf('next2'),ids[3]).getByRole('button',{name:'Удалить упражнение из тренировки №5',exact:true}).click();
+  await page.getByRole('button',{name:'Удалить из тренировки №5',exact:true}).click();
+  await saved(()=>!state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[3]));
+  await page.getByRole('button',{name:'＋ Добавить упражнение · №5',exact:true}).click();
+  await page.getByRole('searchbox',{name:'Найти упражнение',exact:true}).fill('стороны');
+  await page.locator('.st-session-exercise-result[data-exercise-id="'+ids[3]+'"]').tap();
+  await saved(()=>state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[3]));
+  assert(!catalogues[2].includes(ids[3]),'restoring a removed card only updates the chosen workout');
+ }
  await compact(false);assert.equal(await page.locator('.st-journal-date-text').count(),await page.locator('.st-date-cell').count());
  await chooseTemplate('Низ');
  const preserved=structuredClone({sessions:state.sessions,session_exercises:state.session_exercises,sets:state.sets});

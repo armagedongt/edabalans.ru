@@ -36,5 +36,7 @@ test('only the base catalogue and own custom exercises can be selected; history 
  const before=structuredClone(data);
  assert.deepEqual(search(data,'тяга',[]).map(i=>i.exercise_id),['custom-own','base']);
  assert.deepEqual(search(data,'',[]).map(i=>i.exercise_id),['custom-own','base']);
+ assert.deepEqual(search(data,'из истории',[],['legacy']).map(i=>i.exercise_id),['legacy']);
+ assert.deepEqual(search(data,'удалённая',[],['hidden']).map(i=>i.exercise_id),['hidden']);
  assert.deepEqual(data,before);
 });

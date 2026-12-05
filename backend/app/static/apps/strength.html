@@ -6709,10 +6709,11 @@ window.ST = {
     var day=modalWorkout(),item=templateBoardCatalog().find(function(item){return item.exercise_id===id;});
     if(!day||!item||findExercise(day,id))return;
     var type=Number(day.workoutType),lists=templateBoardLists();
+    var restoring=(day.removedExerciseIds||[]).includes(id);
     var canAssign=lists[type]&&item.catalog_active!==false&&['base','custom'].includes(item.source);
-    if(!canAssign&&!(day.removedExerciseIds||[]).includes(id))return;
+    if(!canAssign&&!restoring)return;
     app.modal=null;
-    if(canAssign&&!lists[type].includes(id)){
+    if(!restoring&&canAssign&&!lists[type].includes(id)){
       lists[type].push(id);applyTemplateBoardLists(lists,false,true,day);
     }else{
       rememberUndo();
