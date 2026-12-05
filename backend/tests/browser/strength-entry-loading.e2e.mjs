@@ -68,7 +68,7 @@ for(const [width,mode,failure] of cases){
   console.error('Strength entry readiness failure:',JSON.stringify({width,mode,failure,errors,reads,snapshot}));throw error;
  }
  await page.locator('.ed-loading-screen').waitFor({state:'detached'});
- assert.equal(await page.locator('.st-type.active').textContent(),'Низ');assert(await page.locator('[data-field=planWeight]').first().isVisible());
+ assert.equal(await page.locator('.st-types .st-type.active:visible,.st-template-select summary:visible').textContent(),'Низ');assert(await page.locator('[data-field=planWeight]').first().isVisible());
  assert.equal(reads.filter(r=>r.initial==='1').length,(failure==='initial-network'||failure==='initial-timeout')?2:1);assert.equal(reads.filter(r=>r.type==='2'&&!r.initial).length,0);
  assert.equal(await page.locator('#strength-app').evaluate(el=>getComputedStyle(el).visibility),'visible');
  if(failure==='catalog-failure'){

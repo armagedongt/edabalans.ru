@@ -299,7 +299,7 @@
       if (button.disabled) return;
       button.disabled = true;
       try {
-        const { mount } = await import("/assets/app-client-picker.mjs?v=20261205-header");
+        const { mount } = await import("/assets/app-client-picker.mjs?v=20261205-compact-toolbar");
         if (!button.isConnected) return;
         mount(toolbar, code === "client-diary" ? "dashboard" : code, {
           can_manage: true, selected: { user_id: user.id }

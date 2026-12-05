@@ -1575,9 +1575,9 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261205-compact-header">
-<script src="/assets/strength-journal-model.js?v=20261203-template-filter"></script>
-<script src="/assets/strength-template-board.js?v=20261126-page3"></script>
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261205-account-toolbar">
+<script src="/assets/strength-journal-model.js?v=20261205-empty-cells"></script>
+<script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script>
 (function(){
 
@@ -1637,7 +1637,6 @@ var app = {
   planHidden:false,
   journalPendingIds:new Set(),
   journalFocusSession:null,
-  removedExerciseSlots:new Set(),
   boardEntryLists:null,
   allExercises:false,
   scale:100,
@@ -2284,6 +2283,7 @@ function buildWorkoutModel(raw){
 
       source:row.source || '',
       exampleRestoreToken:row.example_restore_token || '',
+      removedExerciseIds:row.removed_exercise_ids || [],
 
       workoutType:
         Number(row.workout_type || 1),
@@ -2566,7 +2566,6 @@ function loadClient(user){
     app.journalPendingIds=new Set(app.globalWorkout.sessions.filter(function(session){return !session.exercises.some(StrengthJournalModel.hasFact);}).map(function(session){return session.session_id;}));
     app.journalFocusSession=null;
     app.allExercises=false;
-    app.removedExerciseSlots=new Set();
     app.workoutType=first.initialType;
     app.workouts[app.workoutType]=first;
     var visible=app.templates.filter(function(t){return t.active!==false&&t.hidden!==true;});
@@ -2673,6 +2672,7 @@ function sessionPayload(session){
 
     date:
       session.date || '',
+    removed_exercise_ids:session.removedExerciseIds || [],
 
     exercises:[]
   };
@@ -3184,21 +3184,26 @@ function addExercisesToDays(type,items,target,allUndated=true){
   currentWorkout().sessions.forEach(function(day){
     if(Number(day.workoutType)!==Number(type)||(day!==target&&(!allUndated||day.date)))return;
     items.forEach(function(item){
-      var id=item.exercise_id,slot=day.session_id+'|'+id;
-      if(findExercise(day,id)||(day!==target&&app.removedExerciseSlots.has(slot)))return;
+      var id=item.exercise_id,removed=day.removedExerciseIds||[];
+      if(findExercise(day,id)||(day!==target&&removed.includes(id)))return;
       var exercise={id:id,name:item.exercise_name,sort_order:day.exercises.length+1,note:'',sets:newExerciseSets(id).slice(0,250)};
       day.exercises.push(exercise);
-      app.removedExerciseSlots.delete(slot);
+      day.removedExerciseIds=removed.filter(function(removedId){return removedId!==id;});
       changes.push({session_id:day.session_id,exercise_id:id,roles:exercise.sets.map(function(set){return set.role;})});
       // Existing journal undo entries must retain a card inserted by the template editor.
       if(allUndated)app.undoStack.concat(app.redoStack).forEach(function(snapshot){
         var savedDay=snapshot.sessions.find(function(saved){return saved.session_id===day.session_id;});
-        if(savedDay&&!findExercise(savedDay,id))savedDay.exercises.push(cloneValue(exercise));
+        if(savedDay&&!findExercise(savedDay,id)){
+          savedDay.exercises.push(cloneValue(exercise));
+          savedDay.removedExerciseIds=(savedDay.removedExerciseIds||[]).filter(function(removedId){return removedId!==id;});
+        }
       });
       // A quick template edit can arrive while a field from the same day is waiting to save.
       Object.values(app.sessionSaveQueues).forEach(function(queue){
         queue.pending.forEach(function(body){
-          if(body.session.session_id===day.session_id&&!body.session.deleted)body.session.exercises=sessionPayload(day).exercises;
+          if(body.session.session_id!==day.session_id||body.session.deleted)return;
+          body.session.exercises=sessionPayload(day).exercises;
+          body.session.removed_exercise_ids=day.removedExerciseIds;
         });
       });
     });
@@ -3467,6 +3472,23 @@ function rememberTrainingAnchor(axis){
   var session=currentWorkout().sessions[indices[Math.max(0,position)]];
   app.trainingAnchor=session?session.session_id:null;
 }
+function placeJournalAccount(){
+  var separate=root.querySelector('.st-journal-account'),toolbar=root.querySelector('.st-session-toolbar');
+  var header=root.querySelector('.st-top'),email=root.querySelector('.st-top-email');
+  if(!separate||!toolbar||!header||!email)return;
+  // A scrollbar can narrow the journal without changing the browser window.
+  var gutter=window.innerWidth-document.documentElement.clientWidth;
+  var mobile=Math.min(window.innerWidth,root.clientWidth+gutter)<820;
+  root.dataset.journalHeader=mobile?'mobile':'desktop';
+  if(mobile){
+    if(header.parentNode!==separate)separate.append(header);
+    if(email.parentNode!==header)header.prepend(email);
+  }else{
+    if(email.parentNode!==toolbar)toolbar.insertBefore(email,toolbar.querySelector('.st-template-row'));
+    if(header.parentNode!==toolbar)toolbar.insertBefore(header,toolbar.lastElementChild);
+  }
+}
+
 function observeJournalWidth(){
   if(journalWidthObserver || !window.ResizeObserver)return;
   var previous=root.clientWidth;
@@ -3474,6 +3496,7 @@ function observeJournalWidth(){
     if(!root.isConnected){journalWidthObserver.disconnect();return;}
     if(previous===root.clientWidth)return;
     previous=root.clientWidth;
+    if(app.mainTab==='training')placeJournalAccount();
     requestAnimationFrame(function(){if(root.isConnected && app.mainTab==='training' && resizeJournal)resizeJournal();});
   });
   journalWidthObserver.observe(root);
@@ -3483,9 +3506,12 @@ APP_CONTEXT.canSwitchClient = function(){
   return !app.saving && !app.saveError && !Object.values(app.saveTimers).some(Boolean);
 };
 
-function commonHeader(){
-  return '<div class="st-card st-header"><div class="st-top">'+
-    '<span class="st-top-email">'+esc((app.selectedUser || {}).email || app.email)+'</span>'+
+function commonHeader(journal){
+  var email=esc((app.selectedUser || {}).email || app.email);
+  return '<div class="st-card st-header'+(journal?' st-journal-account':'')+'"><div class="st-top">'+
+    '<div class="st-top-email"><span class="st-email-plain">'+email+'</span>'+
+    (journal?'<details class="st-email-menu"><summary title="'+email+'"><span>'+email+'</span>'+journalChevron()+'</summary>'+
+    '<div class="st-email-panel"><span>'+email+'</span><a href="'+esc(ACCOUNT_URL)+'">Личный кабинет</a></div></details>':'')+'</div>'+
     '<select class="st-scale-button" '+(SHOW_INTERNAL_SCALE?'':'hidden')+' onchange="ST.setScale(this.value)" title="Масштаб интерфейса" aria-label="Масштаб интерфейса">'+Array.from({length:21},function(_,index){var value=50+index*5;return '<option value="'+value+'"'+(app.scale===value?' selected':'')+'>'+value+'%</option>';}).join('')+'</select>'+
     '<div class="st-header-tools"><span class="st-icon-link st-app-symbol" data-strength-app-icon><img class="st-app-icon" src="/assets/strength-favicon.svg" alt="Силовые тренировки"></span>'+
     '<button class="st-help st-icon-link" onclick="ST.openTutorial()" aria-label="Как пользоваться" title="Как пользоваться">?</button>'+
@@ -3612,7 +3638,7 @@ function renderClient(){
   else if(app.mainTab === 'stats'){
     html='<header class="st-stats-return"><button onclick="ST.setMainTab(\'training\')">← Вернуться к тренировкам</button></header>'+renderStatsTabs()+(app.statsTab==='calendar' ? renderCalendar() : renderAnalysis());
   }else{
-    html=commonHeader()+'</div><div class="st-session-panel">'+renderJournalHeader()+'<div class="st-journal-canvas">'+renderJournal()+'</div></div>'+renderSessionSaveState()+
+    html=commonHeader(true)+'</div><div class="st-session-panel">'+renderJournalHeader()+'<div class="st-journal-canvas">'+renderJournal()+'</div></div>'+renderSessionSaveState()+
       '<div class="st-history-bottom-bar" aria-label="Прокрутка истории тренировок" tabindex="0"><div style="height:1px"></div></div>';
   }
   if(!(app.modal&&app.modal.type==='templates'))html+=renderModal()+renderFloatingRpe();
@@ -3621,6 +3647,7 @@ function renderClient(){
   if(oldBoard)app.boardScroll={left:oldBoard.scrollLeft,top:oldBoard.scrollTop,pageY:window.scrollY};
   if(app.boardDispose){app.boardDispose();app.boardDispose=null;}
   root.innerHTML=html;
+  placeJournalAccount();
   root.querySelectorAll('button[aria-label],input[aria-label],a[aria-label]').forEach(function(control){
     if(!control.hasAttribute('title'))control.title=control.getAttribute('aria-label');
   });
@@ -3661,13 +3688,21 @@ function renderMainTabs(){
 }
 
 
+function journalChevron(){
+  return '<span class="st-template-chevron" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M4 6l4 4 4-4"/></svg></span>';
+}
+
 function renderTypes(){
   var templates=app.templates.filter(function(t){return t.active!==false&&!t.hidden;});
-  var selected=templates.find(function(t){return Number(t.workout_type)===app.workoutType;});
+  var selected=!app.allExercises&&templates.find(function(t){return Number(t.workout_type)===app.workoutType;});
   var name=selected?selected.title||'Шаблон '+selected.workout_type:'Выбрать шаблон';
-  return '<div class="st-template-row"><details class="st-template-select"><summary title="'+esc(name)+'"><span>'+esc(name)+'</span><span aria-hidden="true">⌄</span></summary><div class="st-template-options">'+templates.map(function(t){
-    return '<button type="button" class="st-type '+(t===selected?'active':'')+'" aria-pressed="'+(t===selected)+'" onclick="ST.chooseTemplate(this,'+Number(t.workout_type)+')">'+esc(t.title||'Шаблон '+t.workout_type)+'</button>';
-  }).join('')+'</div></details><button class="st-template-edit" onclick="ST.openTemplates()" aria-label="Управление шаблонами" title="Управление шаблонами">✎</button></div>';
+  var options=templates.map(function(t){
+    var label=esc(t.title||'Шаблон '+t.workout_type);
+    return '<button type="button" class="st-type '+(t===selected?'active':'')+'" title="'+label+'" aria-pressed="'+(t===selected)+'" onclick="ST.chooseTemplate(this,'+Number(t.workout_type)+')">'+label+'</button>';
+  }).join('');
+  return '<div class="st-template-row"><div class="st-types">'+options+'</div>'+
+    '<details class="st-template-select"><summary title="'+esc(name)+'"><span>'+esc(name)+'</span>'+journalChevron()+'</summary>'+
+    '<div class="st-template-options">'+options+'</div></details><button class="st-template-edit" onclick="ST.openTemplates()" aria-label="Управление шаблонами" title="Управление шаблонами">✎</button></div>';
 }
 
 function renderJournalHeader(){
@@ -3802,8 +3837,7 @@ function buildJournalLayout(){
   Object.keys(app.workouts).forEach(function(type){catalogues[type]=app.workouts[type].catalog;});
   return StrengthJournalModel.journalLayout({sessions:currentWorkout().sessions,templates:app.templates,
     catalogue:templateBoardCatalog(),catalogues:catalogues,type:app.workoutType,all:app.allExercises,compact:app.journalView==='exercise',
-    focusId:app.journalFocusSession,pendingIds:app.journalPendingIds,selectedIndex:app.selectedIndex,
-    removedSlots:app.removedExerciseSlots,today:todayKey()});
+    focusId:app.journalFocusSession,pendingIds:app.journalPendingIds,selectedIndex:app.selectedIndex,today:todayKey()});
 }
 
 function journalAddExercise(index){
@@ -3824,8 +3858,8 @@ function renderJournal(){
     html+='<div class="st-history-row" data-row-exercise="'+esc(id)+'">';
     row.indices.forEach(function(index){
       if(sessions[index]&&findExercise(sessions[index],id))html+=renderHistoryExercise(index,row.item,order,maxSets);
-      else if(layout.aligned&&index>=0&&row.restoreIndices.indexOf(index)<0)html+='<div class="st-history-column st-history-gap" data-session-index="'+index+'"></div>';
-      else html+=renderExercisePlaceholder(index,row.item,order,maxSets);
+      else if(index>=0)html+='<div class="st-history-column st-history-gap" data-session-index="'+index+'"></div>';
+      else html+=renderExercisePlaceholder(row.item);
     });
     html+='</div>';
   });
@@ -3835,11 +3869,9 @@ function renderJournal(){
   return !layout.aligned&&actions?html+'<div class="st-compact-action-scroll"><div class="st-history-actions">'+actions+'</div></div>':html;
 }
 
-function renderExercisePlaceholder(index,item,order,maxSets){
-  var session=currentWorkout().sessions[index],label=session?'Вернуть упражнение в тренировку №'+session.number:'Создать план с упражнением';
-  return '<div class="st-history-column st-exercise-placeholder" data-placeholder-session="'+index+'" data-exercise-id="'+esc(item.exercise_id)+'">'+
-    '<div class="st-placeholder-title">'+(session?'№'+esc(session.number)+' · ':'')+esc(exerciseDisplayName(item))+'</div>'+
-    '<button data-exercise-id="'+esc(item.exercise_id)+'" onclick="'+(session?'ST.restoreSessionExercise('+index+',this.dataset.exerciseId)':'ST.createNextSession()')+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">＋</button>'+'</div>';
+function renderExercisePlaceholder(item){
+  return '<div class="st-history-column st-exercise-placeholder"><div class="st-placeholder-title">'+esc(exerciseDisplayName(item))+'</div>'+
+    '<button onclick="ST.createNextSession()" aria-label="Создать план с упражнением">＋</button></div>';
 }
 
 function adminSheetSessions(){
@@ -5519,9 +5551,10 @@ function modalWorkout(){
 function sessionExerciseResults(query){
   var day=modalWorkout();
   if(!day)return '';
-  var assigned=templateBoardItems(Number(day.workoutType)).map(function(item){return item.exercise_id;});
-  var catalog=templateBoardCatalog().filter(function(item){return item.catalog_active!==false&&['base','custom'].includes(item.source)&&!(assigned.includes(item.exercise_id)&&findExercise(day,item.exercise_id));});
-  return StrengthTemplateBoard.search(catalog,query,[]).map(function(item){return '<button type="button" class="st-session-exercise-result" data-exercise-id="'+esc(item.exercise_id)+'" onclick="ST.addJournalExercise(this.dataset.exerciseId)">'+esc(exerciseDisplayName(item))+'</button>';}).join('')||'<p>Ничего не найдено</p>';
+  var template=app.templates.find(function(item){return item.active!==false&&Number(item.workout_type)===Number(day.workoutType);});
+  var restorable=day.removedExerciseIds||[];
+  var catalog=templateBoardCatalog().filter(function(item){return !findExercise(day,item.exercise_id)&&(template||restorable.includes(item.exercise_id));});
+  return StrengthTemplateBoard.search(catalog,query,[],restorable).map(function(item){return '<button type="button" class="st-session-exercise-result" data-exercise-id="'+esc(item.exercise_id)+'" onclick="ST.addJournalExercise(this.dataset.exerciseId)">'+esc(exerciseDisplayName(item))+'</button>';}).join('')||'<p>Ничего не найдено</p>';
 }
 function renderModal(){
   if(app.modal&&app.modal.type==='sessionExercise'){
@@ -6084,7 +6117,7 @@ window.ST = {
     }
   },
 
-  chooseTemplate:function(button,type){button.closest('details').open=false;ST.setWorkoutType(type);},
+  chooseTemplate:function(button,type){var dropdown=button.closest('details');if(dropdown)dropdown.open=false;ST.setWorkoutType(type);},
   toggleJournalView:function(){
     app.journalView=app.journalView==='exercise'?'training':'exercise';
     app.rpeMenu=null;app.axisResetRight=true;app.axisTargetSession=null;render();
@@ -6644,7 +6677,7 @@ window.ST = {
     var day=modalWorkout(),id=app.modal.exerciseId;
     if(!day||!findExercise(day,id)||hasSaveConflict())return;
     rememberUndo();
-    app.removedExerciseSlots.add(day.session_id+'|'+id);
+    day.removedExerciseIds=(day.removedExerciseIds||[]).concat(id);
     day.exercises=day.exercises.filter(function(item){return item.id!==id;});
     app.modal=null;scheduleSave(currentWorkout().sessions.indexOf(day));renderWithoutViewportJump();
   },
@@ -6659,18 +6692,11 @@ window.ST = {
     }).catch(function(error){showDeliveryNotice(error.message,true);});
   },
 
-  restoreSessionExercise:function(index,id){
-    var session=currentWorkout().sessions[Number(index)],item=templateBoardCatalog().find(function(item){return String(item.exercise_id)===String(id);});
-    if(!session||!item||findExercise(session,id)||hasSaveConflict())return;
-    rememberUndo();session.exercises.push({id:id,name:item.exercise_name,sort_order:session.exercises.length+1,note:'',sets:newExerciseSets(id)});
-    app.removedExerciseSlots.delete(session.session_id+'|'+id);
-    app.modal=null;scheduleSave(Number(index));renderWithoutViewportJump();
-  },
   openSessionExercise:function(index){
     var day=currentWorkout().sessions[index];if(!day||hasSaveConflict())return;
     var modal={type:'sessionExercise',sessionId:day.session_id,loading:true};
     app.modal=modal;renderWithoutViewportJump();
-    if(!app.templates.some(function(t){return t.active!==false&&Number(t.workout_type)===Number(day.workoutType);})){
+    if(!(day.removedExerciseIds||[]).length&&!app.templates.some(function(t){return t.active!==false&&Number(t.workout_type)===Number(day.workoutType);})){
       modal.loading=false;modal.error='Шаблон этой тренировки удалён.';renderWithoutViewportJump();return;
     }
     ensureJournalTemplates().then(function(){
@@ -6680,12 +6706,13 @@ window.ST = {
   searchSessionExercise:function(value){var results=root.querySelector('#st-session-exercise-results');if(results)results.innerHTML=sessionExerciseResults(value);},
   addJournalExercise:function(id){
     if(!app.modal||app.modal.type!=='sessionExercise'||app.modal.loading||!templateBoardReady()||hasSaveConflict())return;
-    var day=modalWorkout(),item=templateBoardCatalog().find(function(item){return item.exercise_id===id&&item.catalog_active!==false&&['base','custom'].includes(item.source);});
-    if(!day||!item)return;
+    var day=modalWorkout(),item=templateBoardCatalog().find(function(item){return item.exercise_id===id;});
+    if(!day||!item||findExercise(day,id))return;
     var type=Number(day.workoutType),lists=templateBoardLists();
-    if(!lists[type])return;
+    var canAssign=lists[type]&&item.catalog_active!==false&&['base','custom'].includes(item.source);
+    if(!canAssign&&!(day.removedExerciseIds||[]).includes(id))return;
     app.modal=null;
-    if(!lists[type].includes(id)){
+    if(canAssign&&!lists[type].includes(id)){
       lists[type].push(id);applyTemplateBoardLists(lists,false,true,day);
     }else{
       rememberUndo();
@@ -7665,7 +7692,7 @@ document.addEventListener(
 
 
 root.addEventListener('click',function(event){
-  var dropdown=root.querySelector('.st-template-select[open]');
+  var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open]');
   if(dropdown&&!dropdown.contains(event.target))dropdown.open=false;
 });
 
@@ -7702,7 +7729,7 @@ root.addEventListener('touchend',finishJournalPinch);
 root.addEventListener('touchcancel',finishJournalPinch);
 
 document.addEventListener('keydown',function(event){
-  var dropdown=root.querySelector('.st-template-select[open]');
+  var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open]');
   if(dropdown&&event.key==='Escape'){dropdown.open=false;dropdown.querySelector('summary').focus();return;}
   if(app.modal&&['sessionExercise','journalExerciseRemoval'].includes(app.modal.type)&&event.key==='Escape'){ST.closeModal();return;}
   if(app.modal && app.modal.type === 'tutorial' && event.key === 'Escape'){

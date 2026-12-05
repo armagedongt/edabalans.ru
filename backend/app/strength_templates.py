@@ -102,6 +102,8 @@ def add_workout_exercises(workouts: list[dict], incoming: Any, catalog: list[dic
         sets = [{"set_number": number, "role": role, "plan_weight": "", "plan_reps": "",
                  "fact_weight": "", "fact_reps": "", "rpe": "", "completed": False}
                 for number, role in enumerate(roles, 1)]
+        if "removed_exercise_ids" in workout:
+            workout["removed_exercise_ids"] = [code for code in workout["removed_exercise_ids"] if code != exercise_id]
         workout["exercises"] = [*exercises, {"exercise_id": exercise_id, "exercise_name": names[exercise_id],
                                             "sort_order": len(exercises) + 1, "note": "", "sets": sets}]
     return [by_id.get(str(workout.get("session_id")), workout) for workout in workouts]

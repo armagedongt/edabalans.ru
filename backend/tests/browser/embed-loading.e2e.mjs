@@ -564,8 +564,11 @@ try {
     for(const width of [360,430,768,1440]){
       await navigation.native.setViewportSize({width,height:1000})
       assert.equal(await back.isVisible(),true)
-      const box=await back.boundingBox()
-      assert(box.x>=0&&box.x+box.width<=width,'Restored account link must fit the app header')
+      await navigation.native.waitForFunction(({app,width})=>{
+        const link=document.querySelector('#'+app+'-app .ed-app-account-link');
+        const box=link?.getBoundingClientRect();
+        return box&&box.width>0&&box.x>=0&&box.right<=width;
+      },{app,width});
     }
     await capture(navigation.native,'navigation-'+app)
     await captureSnapshot(navigation.native,'navigation-'+app)
@@ -574,6 +577,21 @@ try {
   }
   assert.deepEqual(navigation.faults,[])
   await navigation.native.close()
+
+  const managedStrength=await nativePage('',{account:{...account,
+    account_manager:{can_manage:true,actor:{user_id:'00000000-0000-0000-0000-000000000001',email:account.email}},
+    applications:[{code:'strength',title:'Силовые тренировки',owned:true,ready:true,app:'strength'}]}})
+  await managedStrength.native.setViewportSize({width:1440,height:1000})
+  await managedStrength.native.locator('[data-app="strength"]').click()
+  const wideToolbar=managedStrength.native.locator('.st-session-toolbar');
+  await wideToolbar.getByRole('button',{name:'Выбрать приложение',exact:true}).click()
+  const strengthAppDrawer=managedStrength.native.getByRole('dialog',{name:'Приложения',exact:true})
+  await strengthAppDrawer.getByRole('link',{name:'Силовые',exact:true}).waitFor()
+  await strengthAppDrawer.getByRole('button',{name:'Закрыть',exact:true}).click()
+  await wideToolbar.getByRole('button',{name:'Выбрать клиента',exact:true}).click()
+  await managedStrength.native.getByRole('searchbox',{name:'Имя, фамилия или email'}).waitFor()
+  assert.deepEqual(managedStrength.faults,[])
+  await managedStrength.native.close()
 
   // Selection and completion are independent: revisiting a completed day keeps
   // the active card, gold number and completion checkmark at the same time.

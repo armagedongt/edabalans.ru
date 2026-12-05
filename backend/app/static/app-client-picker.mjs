@@ -156,7 +156,7 @@ export function mount(root, app, context, host, admin) {
       root.querySelector(':scope > .ed-app-switch-bar')?.remove();
       for (const place of strengthHeaders) {
         if (!place.querySelector('.ed-client-button')) place.replaceChildren(clientButton());
-        const header = place.closest('.st-top');
+        const header = place.closest('.st-session-toolbar, .st-top');
         if (header && !header.querySelector('.ed-app-switch-button')) {
           const slot = header.querySelector('[data-strength-app-icon]');
           const switcher = appSwitchButton();

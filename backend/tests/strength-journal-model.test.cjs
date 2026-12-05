@@ -131,15 +131,17 @@ test('a nonselected future session survives either a zero-weight-only or a reps-
     assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4),'clearing a plan keeps the nonselected empty card');
   }
 });
-test('only explicit removal replaces a card with a restorable slot, independent of selection',()=>{
+test('an explicitly removed card leaves room for the empty cell and the add action',()=>{
   const input=journalFixture();input.selectedIndex=2;
   assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='press').indices.includes(2));
   input.selectedIndex=3;input.sessions[4].exercises[0].sets[0].planWeight='';input.sessions[4].exercises[0].sets[0].planReps='';
   input.sessions[4].exercises[1].sets[0].planWeight='';input.sessions[4].exercises[1].sets[0].planReps='';
   assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4));
   input.sessions[4].exercises=[];
-  input.removedSlots=new Set(['other-next|curl']);
+  input.sessions[4].removedExerciseIds=['curl'];
   assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4),'explicit removal remains restorable even after the last exercise is removed');
+  input.focusId=input.sessions[4].session_id;
+  assert(journalLayout(input).indices.includes(4),'the lower add action stays available when the calendar focuses the emptied workout');
 });
 
 test('a completely empty saved workout creates no phantom template placeholders beside the next workout',()=>{

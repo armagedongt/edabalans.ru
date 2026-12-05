@@ -71,23 +71,73 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert.equal(await page.getByRole('button',{name:'Все',exact:true}).count(),0,'no separate All tab');
  const row=id=>page.locator('[data-row-exercise="'+id+'"]'),card=(index,id)=>page.locator('article[data-session-index="'+index+'"][data-exercise-id="'+id+'"]');
  const eye=()=>page.getByRole('button',{name:'Схлопнуть пустые клетки',exact:true});
+ const dropdown=page.locator('.st-template-select');
+ const templateTabs=page.locator('.st-template-row>.st-types');
+ const headerWidth=await page.locator('#strength-app').evaluate(root=>({root:root.clientWidth,window:innerWidth,document:document.documentElement.clientWidth}));
+ const mobile=Math.min(headerWidth.window,headerWidth.root+headerWidth.window-headerWidth.document)<820;
+ assert.equal(await dropdown.isVisible(),mobile,`selector for viewport ${width} with layout ${JSON.stringify(headerWidth)}`);
+ assert.equal(await templateTabs.isVisible(),!mobile);
+ await page.locator('.st-session-toolbar').screenshot({path:out+'/'+engine+'-'+width+'-template-toolbar.png'});
+ if(mobile){
+  assert(await dropdown.locator('.st-template-chevron').evaluate(arrow=>{
+   const box=arrow.getBoundingClientRect(),icon=arrow.firstElementChild.getBoundingClientRect();
+   const field=arrow.parentElement.getBoundingClientRect();
+   return Math.abs(box.left+box.width/2-icon.left-icon.width/2)<1
+    &&Math.abs(box.top+box.height/2-icon.top-icon.height/2)<1
+    &&Math.abs(box.top+box.height/2-field.top-field.height/2)<1;
+  }),'the chevron is centered within its area and field');
+ }
  const chooseTemplate=async name=>{
-  await page.locator('.st-template-select summary').click();
-  if(width===360&&name==='Низ')await page.screenshot({path:out+'/'+engine+'-360-template-list.png'});
-  await page.locator('.st-template-options').getByRole('button',{name,exact:true}).click();
+  assert.equal(await dropdown.isVisible(),mobile,'vertical scrolling does not switch the selector');
+  if(mobile){
+   await dropdown.locator('summary').click();
+   await page.screenshot({path:out+'/'+engine+'-'+width+'-template-list.png'});
+   await dropdown.getByRole('button',{name,exact:true}).click();
+  }else await templateTabs.getByRole('button',{name,exact:true}).click();
  };
  const compact=async value=>{if((await eye().getAttribute('aria-pressed')==='true')!==value)await eye().click();};
  const indexOf=id=>state.sessions.findIndex(s=>s.session_id===id);
  const select=async id=>{await page.getByRole('button',{name:'Выбрать тренировку №'+state.sessions.find(s=>s.session_id===id).session_number,exact:true}).first().click();};
  const dateButton=id=>page.getByRole('button',{name:'Календарь тренировки №'+state.sessions.find(s=>s.session_id===id).session_number,exact:true}).first();
  const actualCards=()=>page.locator('article[data-exercise-id]').evaluateAll(cs=>cs.map(c=>c.dataset.sessionIndex+'|'+c.dataset.exerciseId).sort());
- assert(await page.locator('.st-top').evaluate(header=>{
-  const email=header.querySelector('.st-top-email'),tools=header.querySelector('.st-header-tools');
+ assert(await page.locator('.st-top').evaluate((header,mobile)=>{
+  const email=(header.parentElement.closest('.st-session-toolbar')||header).querySelector('.st-top-email'),tools=header.querySelector('.st-header-tools');
   const icons=[...tools.children].map(element=>element.getBoundingClientRect());
   return getComputedStyle(email).textOverflow==='ellipsis'&&icons.length===4
    &&icons.every(icon=>Math.abs(icon.width-icons[0].width)<1&&Math.abs(icon.top-icons[0].top)<1)
-   &&Math.abs(email.getBoundingClientRect().width-tools.getBoundingClientRect().width)<10;
- }),'header fits four equal icons beside the truncated email');
+   &&(mobile?Math.abs(email.getBoundingClientRect().width-tools.getBoundingClientRect().width)<10
+    :Math.abs(email.getBoundingClientRect().width-196)<1&&icons.every(icon=>Math.abs(icon.width-icon.height)<1));
+ },mobile),'header fits four equal icons beside the truncated email');
+ assert.equal(await page.locator('.st-session-toolbar>.st-top').count(),mobile?0:1);
+ if(!mobile){
+  const toolbar=page.locator('.st-session-toolbar');
+  assert(await toolbar.evaluate(row=>{
+   const els=[...row.children].map(el=>el.getBoundingClientRect());
+   return els.length===5&&row.children[1].matches('.st-top-email')&&row.children[2].matches('.st-template-row')&&els.every(box=>Math.abs(box.top+box.height/2-els[0].top-els[0].height/2)<2)
+    &&els.every((box,index)=>index===0||box.left>=els[index-1].right)&&els.at(-1).right<=innerWidth;
+  }),'desktop header groups share one row in the requested order');
+  const emailMenu=toolbar.locator('.st-email-menu');
+  await emailMenu.locator('summary').click();
+  assert(await emailMenu.getByRole('link',{name:'Личный кабинет',exact:true}).isVisible());
+  await page.screenshot({path:out+'/'+engine+'-'+width+'-desktop-email.png'});
+  await page.keyboard.press('Escape');
+  assert.equal(await emailMenu.evaluate(menu=>menu.open),false);
+  if(width===1440){
+   await page.setViewportSize({width,height:620});
+   await page.evaluate(()=>window.scrollTo(0,200));
+   await page.waitForFunction(()=>window.scrollY>100);
+   const date=await page.locator('.st-date-viewport').boundingBox();
+   assert(Math.abs((await toolbar.boundingBox()).y)<2&&date.y<0,'desktop toolbar stays fixed while dates scroll away');
+   await page.screenshot({path:out+'/'+engine+'-'+width+'-desktop-sticky.png'});
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.setViewportSize({width:700,height:950});
+   await page.locator('.st-journal-account>.st-top').waitFor();
+   assert(await dropdown.isVisible(),'narrowing the current window restores the mobile selector');
+   await page.setViewportSize({width,height:950});
+   await page.locator('.st-session-toolbar>.st-top').waitFor();
+   assert(await templateTabs.isVisible(),'widening the current window restores the desktop row');
+  }
+ }
  assert.equal(await eye().getAttribute('aria-pressed'),'false');
  assert.deepEqual(await page.locator('.st-date-cell .st-session-number').allTextContents(),['№1','№2','№3','№4','№5']);
  assert.equal(await row(ids[0]).locator('.st-history-gap').count(),2,'foreign workout columns retain true gaps');
@@ -128,8 +178,8 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
   assert.deepEqual(await values(factFields),factsBefore);
   assert.deepEqual(await actualCards(),alignedCards);
   assert(await page.locator('.st-session-toolbar').evaluate(toolbar=>{
-   const [undo,selector,eye]=['[aria-label="Отменить действие"]','summary','.st-view-toggle'].map(s=>toolbar.querySelector(s).getBoundingClientRect());
-   return Math.abs(undo.top-eye.top)<2&&Math.abs(selector.top-eye.top)<2&&eye.right<innerWidth;
+   const [undo,selector,eye]=['[aria-label="Отменить действие"]',toolbar.closest('#strength-app').dataset.journalHeader==='mobile'?'summary':'.st-types button','.st-view-toggle'].map(s=>toolbar.querySelector(s).getBoundingClientRect());
+   return Math.abs(undo.top-eye.top)<2&&Math.abs(selector.top+selector.height/2-eye.top-eye.height/2)<2&&eye.right<innerWidth;
   }),'toolbar stays on one row');
  };
  await planToggle.evaluate(button=>ST.togglePlanVisibility(button));
@@ -199,10 +249,16 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  await page.getByRole('dialog',{name:'Удалить упражнение',exact:true}).getByRole('button',{name:'Удалить из тренировки №5',exact:true}).click();
  await saved(()=>!state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[1]));
  assert(state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[2]));
- assert.equal(await page.locator('[data-placeholder-session="'+indexOf('next2')+'"][data-exercise-id="'+ids[1]+'"]').count(),1,'normal view keeps an explicit restoration slot');
- await page.screenshot({path:out+'/'+engine+'-'+width+'-restore.png'});
- await compact(true);assert.equal(await page.locator('[data-placeholder-session="'+indexOf('next2')+'"][data-exercise-id="'+ids[1]+'"]').count(),1,'the same restoration is accessible compacted');
- await page.locator('[data-placeholder-session="'+indexOf('next2')+'"][data-exercise-id="'+ids[1]+'"]').getByRole('button',{name:'Вернуть упражнение в тренировку №5',exact:true}).click();
+ const emptyGap=()=>row(ids[1]).locator('.st-history-gap[data-session-index="'+indexOf('next2')+'"]');
+ assert.equal(await emptyGap().count(),1,'normal view leaves an empty cell');
+ assert.equal(await emptyGap().textContent(),'');
+ await compact(true);
+ assert.equal(await emptyGap().count(),1,'compact view also leaves an empty cell');
+ assert.equal(await emptyGap().locator('button').count(),0);
+ await page.screenshot({path:out+'/'+engine+'-'+width+'-empty-removed-cell.png'});
+ await page.getByRole('button',{name:'＋ Добавить упражнение · №5',exact:true}).click();
+ await page.getByRole('searchbox',{name:'Найти упражнение',exact:true}).fill('бицепс');
+ await page.locator('.st-session-exercise-result[data-exercise-id="'+ids[1]+'"]').click();
  await saved(()=>state.session_exercises.some(e=>e.session_id==='next2'&&e.exercise_id===ids[1]));
  assert(await card(indexOf('next2'),ids[1]).locator('[data-field^="plan"]').evaluateAll(es=>es.every(e=>e.value==='')));
  await select('next2');await page.getByRole('button',{name:'＋ Добавить упражнение · №5',exact:true}).click();
@@ -282,6 +338,21 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  await saved(()=>state.session_exercises.some(e=>e.session_id==='empty'&&e.exercise_id===ids[1]));
  assert.deepEqual(state.session_exercises.filter(e=>e.session_id!=='empty'),untouched,'adding to a historical day leaves every other workout unchanged');
  assert.equal(await card(indexOf('empty'),ids[1]).count(),1,'the exercise is added to the requested historical day');
+ if(width===360){
+  for(const id of [ids[0],ids[1]]){
+   await card(indexOf('empty'),id).getByRole('button',{name:'Удалить упражнение из тренировки №3',exact:true}).click();
+   await page.getByRole('button',{name:'Удалить из тренировки №3',exact:true}).click();
+   await saved(()=>!containsExercise('empty',id));
+  }
+  assert.equal(state.sessions.find(s=>s.session_id==='empty').removed_exercise_ids.length,2);
+  await page.reload();await page.locator('[data-axis]').waitFor();
+  assert.equal(await row(ids[0]).locator('.st-history-gap[data-session-index="'+indexOf('empty')+'"]').count(),1);
+  await page.getByRole('button',{name:'＋ Добавить упражнение · №3',exact:true}).click();
+  await page.getByRole('searchbox',{name:'Найти упражнение',exact:true}).fill('штанги');
+  await page.locator('.st-session-exercise-result[data-exercise-id="'+ids[0]+'"]').tap();
+  await saved(()=>containsExercise('empty',ids[0]));
+  assert.deepEqual(state.sessions.find(s=>s.session_id==='empty').removed_exercise_ids,[ids[1]]);
+ }
  assert.deepEqual(errors,[]);results.push({width,metrics,writes:writes.length});
  }finally{await browser.close();}
 }

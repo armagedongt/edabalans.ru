@@ -1380,6 +1380,9 @@ def strength_account_catalog(db: Session, state: StrengthState) -> list[dict[str
         and setting.get("scope") != "catalog"
         and setting.get("exercise_id")
     }
+    for workout in state.workouts or []:
+        if isinstance(workout, dict):
+            referenced_ids.update(workout.get("removed_exercise_ids", []))
     if referenced_ids:
         for exercise in db.scalars(
             select(StrengthExercise).where(
@@ -1684,6 +1687,9 @@ def strength_payload(db: Session, state: StrengthState, user_id: uuid.UUID, work
         for item in workout.get("exercises", [])
         if isinstance(item, dict) and item.get("exercise_id")
     }
+    # Explicit workout removal does not change inferred legacy template membership.
+    for workout in template_workouts:
+        template_ids.update(workout.get("removed_exercise_ids", []))
     for default_order, exercise in enumerate(strength_account_catalog(db, state), 1):
         exercise_id = str(exercise["exercise_id"])
         own = settings.get((exercise_id, workout_type), {})
@@ -1714,6 +1720,7 @@ def strength_payload(db: Session, state: StrengthState, user_id: uuid.UUID, work
             "legacy_session_number": workout.get("legacy_session_number", ""),
             "date_inferred": workout.get("date_inferred") is True,
             "date_unknown": workout.get("date_unknown") is True,
+            "removed_exercise_ids": workout.get("removed_exercise_ids", []),
         })
         if workout.get("source") == "model_example_at_owner_request":
             sessions[-1]["example_restore_token"] = strength_example_restore_token(user_id, session_id, number)
@@ -1906,6 +1913,13 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                         previous = previous_exercises.get(str(exercise.get("exercise_id")), {})
                         if "coach_note" in previous:
                             exercise["coach_note"] = previous["coach_note"]
+                if "removed_exercise_ids" in item:
+                    removed = item["removed_exercise_ids"]
+                    if (not isinstance(removed, list) or len(removed) > 250
+                            or any(not isinstance(code, str) or not code or len(code) > 250 for code in removed)):
+                        raise ValueError("INVALID_REMOVED_EXERCISES")
+                    present = {str(exercise.get("exercise_id")) for exercise in item.get("exercises", [])}
+                    item["removed_exercise_ids"] = [code for code in dict.fromkeys(removed) if code not in present]
                 item["status"] = "filled" if any(
                     set_item.get("rpe") not in (None, "")
                     for exercise in item.get("exercises", []) for set_item in exercise.get("sets", [])

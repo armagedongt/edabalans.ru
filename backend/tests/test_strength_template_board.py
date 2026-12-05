@@ -119,3 +119,34 @@ def test_membership_and_new_blank_cards_commit_in_one_revision():
                 ("warmup", "", ""), ("work", "", "")]
         assert any(row["exercise_id"] == b and row["workout_type"] == 1 and row["active"]
                    for row in state.hidden_exercises)
+
+
+def test_removed_last_card_remains_addressable_and_readding_clears_the_gap():
+    client, factory = make_client()
+    code = BASE_STRENGTH_EXERCISES[0]["code"]
+    workout = {"session_id": "draft", "session_number": 1, "workout_type": 1, "date": "",
+               "exercises": [{"exercise_id": code, "sets": [{"plan_weight": 35}]}]}
+    with factory() as db:
+        user = add_user(db, "empty-gap@example.test", "Проверка журнала")
+        uid = str(user.id)
+        db.add(StrengthState(user_id=user.id, version=1, workout_types=deepcopy(TYPES), workouts=[workout]))
+        db.commit()
+    login(client)
+    body = {"action": "saveSession", "target_user_id": uid, "workout_type": 1, "version": 1,
+            "session": {"session_id": "draft", "exercises": [], "removed_exercise_ids": [code]}}
+    assert client.post("/api/apps/strength", json=body).json()["version"] == 2
+
+    def load_workout():
+        return client.get("/api/apps/strength", params={"action": "getWorkout", "type": 1,
+                                                        "target_user_id": uid}).json()["workout"]
+
+    saved = load_workout()
+    assert saved["sessions"][0]["removed_exercise_ids"] == [code]
+    assert next(item for item in saved["exercise_catalog"] if item["exercise_id"] == code)["active"] is True
+    assert saved["session_exercises"] == [] and saved["sets"] == []
+    body["version"] = 2
+    body["session"]["exercises"] = [{"exercise_id": code, "sets": [{"plan_weight": ""}]}]
+    assert client.post("/api/apps/strength", json=body).json()["version"] == 3
+    saved = load_workout()
+    assert saved["sessions"][0]["removed_exercise_ids"] == []
+    assert saved["sets"][0]["plan_weight"] == ""
