@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Клиенты</title><link rel="stylesheet" href="/admin/client-board/static/styles.css"></head>
+<body>
+<header class="bar"><div class="bar-inner"><div class="brand"><span class="mark" data-icon="grid"></span><span>Похудение — это есть<span class="brand-sub">Рабочий кабинет</span></span></div><a class="control" href="/crm">CRM</a></div></header>
+<main id="workspace">
+  <header class="page-head"><div><h1>Клиенты</h1><p id="today"></p></div><button class="control update" id="refresh"><span data-icon="refresh"></span><span>Обновить</span></button></header>
+  <div class="workspace">
+    <section class="list-pane" aria-label="Список клиентов">
+      <div class="list-tools">
+        <nav class="tabs filters" aria-label="Фильтр клиентов">
+          <button data-filter="active" aria-pressed="true">Активные <span id="active-count"></span></button>
+          <button data-filter="attention" aria-pressed="false">Сигналы <span id="attention-count"></span></button>
+          <button data-filter="archived" aria-pressed="false">Архив</button>
+        </nav>
+        <label class="search"><span data-icon="search"></span><input id="search" type="search" aria-label="Поиск по имени" placeholder="Поиск по имени"></label>
+      </div>
+      <div class="list-card"><div class="list-legend" aria-hidden="true"><span>Клиент</span><span>Статус</span><span>Оплатил, ₽</span></div><div id="clients"></div></div>
+    </section>
+    <section class="detail" id="detail" aria-label="Карточка клиента"></section>
+  </div>
+</main>
+<dialog id="dialog"><form id="dialog-form"><div class="dialog-title"><h2 id="modal-title"></h2><button class="icon-btn" type="button" data-action="close" aria-label="Закрыть"><span data-icon="close"></span></button></div><div id="dialog-body"></div><div class="dialog-actions"><button type="button" class="control" data-action="close">Закрыть</button><button class="primary" type="submit" id="dialog-save">Сохранить</button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="/admin/client-board/static/app.js"></script>
+</body></html>

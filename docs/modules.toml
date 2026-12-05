@@ -30,12 +30,14 @@ sources = [
 
 [[modules]]
 id = "platform.crm"
-reads_from = ["messaging.telegram.attribution", "platform.commerce"]
-admin_catalog = [{ category = "clients", order = 10, url = "/crm", label = "CRM", icon = "👥", description = "Люди, покупки, доступы, теги и заметки." }]
+reads_from = ["messaging.telegram.attribution", "platform.commerce", "products.masterclass.runtime", "products.masterclass.offers", "products.dqs", "admin.control"]
+admin_catalog = [{ category = "clients", order = 10, url = "/crm", label = "CRM", icon = "👥", description = "Люди, покупки, доступы, теги и заметки." }, { category = "clients", order = 11, url = "/admin/client-board/", label = "Доска клиентов", icon = "☷", description = "Активные клиенты, учебный прогресс и следующие контакты." }]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.crm.md"
 owns_files = [
   "backend/app/crm_service.py",
+  "backend/app/client_board_routes.py", "backend/app/static/client-board/**",
+  "backend/tests/test_client_board.py",
   "backend/tests/test_crm_cleanup_catalogs.py",
   "docs/CRM_CORE_DESIGN.md",
   "docs/CRM_DATA_MODEL.md",
@@ -48,6 +50,7 @@ owns_tables = [
   "users", "user_emails", "user_phones", "messenger_accounts", "tags",
   "user_tags", "client_notes", "user_merge_events",
 ]
+owns_routes = ["*/admin/client-board*"]
 
 [[modules]]
 id = "platform.commerce"

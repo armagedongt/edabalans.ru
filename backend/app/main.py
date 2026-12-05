@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.crm_routes import router as crm_router
+from app.client_board_routes import router as client_board_router
 from app.tilda_mailing_routes import router as tilda_mailing_router
 from app.content_routes import router as content_router
 from app.app_routes import router as app_router
@@ -298,6 +299,7 @@ app.include_router(channel_bridge_router)
 app.include_router(channel_entry_router)
 app.include_router(tilda_mailing_router)
 app.include_router(crm_router)
+app.include_router(client_board_router)
 app.include_router(content_router)
 app.include_router(app_router)
 app.include_router(strength_telegram_router)
