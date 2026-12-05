@@ -132,7 +132,7 @@ try {
   await openCabinet(regular,fixture('standard',null,{
     ...account,legacy_portal:{available:false},masterclass_upgrade_available:true,
   }));
-  await regular.getByRole('button',{name:'Дополнения к вашему Мастер-классу'}).click();
+  await regular.getByRole('button',{name:'Дополнительная помощь вашему похудению'}).click();
   const upgradeView=regular.locator('[data-edabalans-app="masterclass-offers"]');
   assert.equal(await upgradeView.getAttribute('data-edabalans-account-offer'),'true');
   assert.equal(await upgradeView.getAttribute('data-edabalans-focus-product'),'');
