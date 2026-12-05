@@ -3496,8 +3496,11 @@ function observeJournalWidth(){
     if(!root.isConnected){journalWidthObserver.disconnect();return;}
     if(previous===root.clientWidth)return;
     previous=root.clientWidth;
-    if(app.mainTab==='training')placeJournalAccount();
-    requestAnimationFrame(function(){if(root.isConnected && app.mainTab==='training' && resizeJournal)resizeJournal();});
+    requestAnimationFrame(function(){
+      if(!root.isConnected||app.mainTab!=='training')return;
+      placeJournalAccount();
+      if(resizeJournal)resizeJournal();
+    });
   });
   journalWidthObserver.observe(root);
 }
