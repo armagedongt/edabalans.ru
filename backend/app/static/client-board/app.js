@@ -266,7 +266,8 @@ function contactsPanel(p){
 }
 function offerPanel(p){
  const active=p.offers.map(o=>item(o.title,o.expires?'До '+stamp(o.expires):'Личный кабинет','<strong class="row-total">'+money(o.amount)+'</strong>')).join('');
- return section('Доступные предложения',active||'<p class="muted">'+escapeHTML(p.offerState)+'</p>');
+ return section('Доступные предложения',active||'<p class="muted">'+escapeHTML(p.offerState)+'</p>',
+   '<button type="button" class="control" data-action="offer-client" '+(p.email?'':'disabled')+'>Персональное предложение</button>');
 }
 function invoicePanel(p){
  const invoices=p.seen.map(o=>item(o.title,stamp(o.date)+' · '+({paid:'оплачен',pending:'ожидает оплаты',expired:'истёк'}[o.note]||'зафиксирован'),
