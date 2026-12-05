@@ -72,7 +72,7 @@
         <div class="crm-head">
           <div class="crm-title">CRM</div>
           <div class="crm-tabs" aria-label="Раздел CRM">
-            <a class="crm-tab" href="/admin/client-board/" style="text-decoration:none">Клиенты</a>
+            <a class="crm-tab" href="/admin/client-board/" style="text-decoration:none">Доска клиентов</a>
             <button class="crm-tab ${active === "users" || active === "buyers" ? "active" : ""}" data-view="users">Люди</button>
             <button class="crm-tab ${active === "payments" ? "active" : ""}" data-view="payments">Оплаты</button>
             <button class="crm-tab ${active === "tags" ? "active" : ""}" data-view="tags">Теги</button>
