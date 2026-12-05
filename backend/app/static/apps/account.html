@@ -225,11 +225,11 @@
     var canPreview=!publicTariffs&&!(accountData.legacy_portal&&(accountData.legacy_portal.available||accountData.legacy_portal.confirmed_upgrade))&&offerAvailable&&item.ready&&['calories','training','recipes','consultation'].indexOf(item.product_code)>=0;
     if(canPreview)action='<button class="account-open purchase" data-product-sale="'+esc(item.product_code)+'" data-offer-product="'+esc(item.product_code)+'">Купить</button>';
     if(item.state==='consultation_locked'&&!locked)action=consultationContact();
-    else if(!item.maintenance&&!item.ready&&!canBuy&&!publicTariffs)action=fullSoon(item.title,item.state==='masterclass_locked');
     var status=canOpen?'open':!item.maintenance&&!item.ready&&!canBuy&&!publicTariffs?'soon':'closed';
     var headingId='account-course-title-'+esc(item.code);
     var title=item.product_code==='training'||item.code==='strength'?'«Тренировки»':item.code==='discussion'?'Обсуждения':item.title;
     var fullTitle=item.product_code==='training'||item.code==='strength'?'Мини-курс «Тренировки»':item.code==='discussion'?'Секция «Обсуждения»':title;
+    if(status==='soon'&&item.state!=='consultation_locked')action=fullSoon(fullTitle,item.state==='masterclass_locked');
     var visibleTitle=fullTitle===title?esc(title):'<span class="account-compact-label">'+esc(title)+'</span><span class="account-full-label">'+esc(fullTitle)+'</span>';
     action=action.replace(/^(<button|<a)/,'$1 aria-describedby="'+headingId+'"');
     return '<article class="account-card'+cardCls+'" data-course-code="'+esc(item.code)+'" data-card-state="'+status+'"><span class="account-course-state-icon account-course-lock">'+lockIcon+'</span><span class="account-course-state-icon account-course-wait">'+waitingIcon+'</span><span class="account-course-state-icon account-course-open">'+fullIcon('check')+'</span><div class="account-card-copy"><h3 id="'+headingId+'">'+visibleTitle+tariff+edition+'</h3><p>'+esc(item.summary)+'</p></div>'+action+'</article>';
