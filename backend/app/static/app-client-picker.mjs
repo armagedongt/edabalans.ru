@@ -45,7 +45,6 @@ export function mount(root, app, context, host, admin) {
       .ed-client-search svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
       .ed-strength-app-switch{position:relative;min-width:0}
       .ed-strength-app-label{display:none}
-      #strength-app[data-journal-header="desktop"] .st-header-tools:has(.ed-strength-app-switch){grid-template-columns:104px repeat(3,36px)}
       #strength-app[data-journal-header="desktop"] .ed-strength-app-switch button{display:flex;align-items:center;gap:4px;box-sizing:border-box}
       #strength-app[data-journal-header="desktop"] .ed-strength-app-switch img{width:24px;height:24px}
       #strength-app[data-journal-header="desktop"] .ed-strength-app-label{display:inline}

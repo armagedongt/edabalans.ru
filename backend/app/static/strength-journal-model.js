@@ -68,8 +68,9 @@
     rows.forEach(function(row){
       row.indices=indices.filter(function(index){
         var session=sessions[index],id=String(row.item.exercise_id);
-        if(session.exercises.some(function(ex){return String(ex.id)===id;}))return true;
-        return (session.removedExerciseIds||[]).includes(id);
+        var exercise=session.exercises.find(function(ex){return String(ex.id)===id;});
+        if(options.all&&options.compact)return Boolean(exercise&&(!exercise.planCleared||hasRecord(exercise)));
+        return Boolean(exercise)||(session.removedExerciseIds||[]).includes(id);
       });
     });
     indices=indices.filter(function(index){return rows.some(function(row){return row.indices.indexOf(index)>=0;});});

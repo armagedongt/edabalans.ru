@@ -71,6 +71,15 @@ async function open(width,managed=false,options={}){
  await page.goto('http://127.0.0.1:8823'+(options.adminShell?'/admin/strength?user=fixture':'/template-board-fixture'));await page.locator('.st-view-toggle').waitFor();await page.evaluate(()=>document.fonts.ready);
  const journalToolbar=page.locator('.st-session-toolbar');
  const journalHeight=(await journalToolbar.boundingBox()).height;
+ if(width>=1000&&!options.adminShell){
+   assert(Math.abs((await journalToolbar.boundingBox()).y)<1,'desktop journal starts at its pinned edge');
+   if(managed){
+     const trigger=journalToolbar.getByRole('button',{name:'Выбрать приложение',exact:true});
+     await trigger.waitFor();
+     assert.equal((await trigger.boundingBox()).width,124);
+     assert(await trigger.evaluate(button=>button.scrollWidth<=button.clientWidth+1),'app icon, text and chevron fit the button');
+   }
+ }
  assert.equal(await journalToolbar.locator('.st-types button').filter({hasText:/^Все$/}).count(),managed?1:0);
  await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
  if(options.moduleFail)await page.getByRole('button',{name:'Обновить страницу',exact:true}).waitFor();

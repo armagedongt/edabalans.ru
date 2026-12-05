@@ -300,7 +300,7 @@
       if (trigger.disabled) return;
       trigger.disabled = true;
       try {
-        pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261205-search-focus").then(({ mount }) =>
+        pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261205-app-switch").then(({ mount }) =>
           mount(toolbar, code === "client-diary" ? "dashboard" : code, {
             can_manage: true, selected: { user_id: user.id }
           }, location.origin, {

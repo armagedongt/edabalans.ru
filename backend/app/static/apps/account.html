@@ -1,7 +1,7 @@
-<link rel="stylesheet" href="/assets/site-typography.css?v=20261018-brand-hero">
+<link rel="stylesheet" href="/assets/site-typography.css?v=20261205-gold-nav">
 <div id="account-app"></div>
 
-<link rel="stylesheet" href="/assets/account-visual.css?v=20261205-account-cards">
+<link rel="stylesheet" href="/assets/account-visual.css?v=20261205-gold-nav">
 <link rel="stylesheet" href="/assets/account-theme.css?v=20261205-account-cards">
 <script src="/assets/account-theme.js?v=20261205-account-cards"></script>
 <link rel="stylesheet" href="/assets/masterclass-discussion.css?v=20261205-account-cards">
@@ -31,11 +31,11 @@
   function bindProfileMenu(data){
     var button=root.querySelector('[data-account-profile]'),menu=root.querySelector('.account-profile-menu');if(!button||!menu)return;
     button.onclick=function(){menu.hidden=!menu.hidden;button.setAttribute('aria-expanded',String(!menu.hidden))};
-    if(data.account_manager?.can_manage)import(host+'/assets/app-client-picker.mjs?v=20261205-search-focus')
+    if(data.account_manager?.can_manage)import(host+'/assets/app-client-picker.mjs?v=20261205-app-switch')
       .then(function(module){if(button.isConnected)module.mount(root,'account',data.account_manager,host)})
       .catch(function(error){console.warn('Выбор клиента:',error.message)});
   }
-  root.addEventListener('click',function(event){var card=event.target.closest('.account-card.available-card');if(card&&!event.target.closest('button,a'))card.querySelector('button[data-app]')?.click();var menu=root.querySelector('.account-profile-menu'),button=root.querySelector('[data-account-profile]');if(menu&&button&&!event.target.closest('.account-session')){menu.hidden=true;button.setAttribute('aria-expanded','false')}});
+  root.addEventListener('click',function(event){var card=event.target.closest('.account-grid>.account-card,.application-grid>.application-card');if(card&&!event.target.closest('button,a'))card.querySelector('button.account-open:not(:disabled),a.account-open')?.click();var menu=root.querySelector('.account-profile-menu'),button=root.querySelector('[data-account-profile]');if(menu&&button&&!event.target.closest('.account-session')){menu.hidden=true;button.setAttribute('aria-expanded','false')}});
   root.addEventListener('keydown',function(event){if(event.key==='Escape'){var menu=root.querySelector('.account-profile-menu'),button=root.querySelector('[data-account-profile]');if(menu&&button&&!menu.hidden){menu.hidden=true;button.setAttribute('aria-expanded','false');button.focus()}}});
   function esc(v){return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
   function orderedCourses(courses){
@@ -52,7 +52,7 @@
   var settingsIcon=accountIcon('<path d="M10 3h4l.6 2.5a7 7 0 0 1 1.8 1l2.5-.7 2 3.5-1.8 1.8a7 7 0 0 1 0 2l1.8 1.8-2 3.5-2.5-.7a7 7 0 0 1-1.8 1L14 21h-4l-.6-2.5a7 7 0 0 1-1.8-1l-2.5.7-2-3.5 1.8-1.8a7 7 0 0 1 0-2L3.1 9.3l2-3.5 2.5.7a7 7 0 0 1 1.8-1L10 3Z"/><circle cx="12" cy="12" r="3"/>');
   var backIcon=accountIcon('<path d="m11 5-7 7 7 7M4 12h16"/>');
   var lockIcon=accountIcon('<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>');
-  var waitingIcon=accountIcon('<path d="M6 3h12M6 21h12M7 3v3c0 3 2 4 5 6-3 2-5 3-5 6v3m10-18v3c0 3-2 4-5 6 3 2 5 3 5 6v3M7 19l5-3 5 3"/>');
+  var waitingIcon=accountIcon('<path d="M6 4h12M6 20h12M8 4v3l4 5-4 5v3m8-16v3l-4 5 4 5v3"/>');
   function accountHeader(){
     return '<header class="account-head"><div class="account-head-brand"><p class="account-kicker">Похудение — это есть!</p><div class="account-title-row"><h1>Личный кабинет</h1></div></div><div class="account-head-tools"><button type="button" class="account-settings-toggle" data-account-settings aria-label="Настройки" title="Настройки">'+settingsIcon+'</button>'+layoutControl()+'</div><div class="account-identity-row"><div class="account-session"><button type="button" class="account-profile-toggle" data-account-profile aria-expanded="false" title="'+esc(identity.email)+'"><strong class="account-session-email">'+esc(identity.email)+'</strong><span class="account-profile-chevron" aria-hidden="true">⌄</span></button><div class="account-profile-menu" hidden><a class="account-logout" href="/lk">Выйти</a></div></div></div></header>';
   }
@@ -206,8 +206,9 @@
     else if(!item.maintenance&&!item.ready&&!canBuy&&!publicTariffs)action='<button class="account-open" disabled>Скоро</button>';
     var status=canOpen?'open':!item.maintenance&&!item.ready&&!canBuy&&!publicTariffs?'soon':'closed';
     var headingId='account-course-title-'+esc(item.code);
+    var title=item.product_code==='training'||item.code==='strength'?'«Тренировки»':item.code==='discussion'?'Обсуждения':item.title;
     action=action.replace(/^(<button|<a)/,'$1 aria-describedby="'+headingId+'"');
-    return '<article class="account-card'+cardCls+'" data-course-code="'+esc(item.code)+'" data-card-state="'+status+'"><span class="account-course-state-icon account-course-lock">'+lockIcon+'</span><span class="account-course-state-icon account-course-wait">'+waitingIcon+'</span><div class="account-card-copy"><h3 id="'+headingId+'">'+esc(item.title)+tariff+edition+'</h3><p>'+esc(item.summary)+'</p></div>'+action+'</article>';
+    return '<article class="account-card'+cardCls+'" data-course-code="'+esc(item.code)+'" data-card-state="'+status+'"><span class="account-course-state-icon account-course-lock">'+lockIcon+'</span><span class="account-course-state-icon account-course-wait">'+waitingIcon+'</span><div class="account-card-copy"><h3 id="'+headingId+'">'+esc(title)+tariff+edition+'</h3><p>'+esc(item.summary)+'</p></div>'+action+'</article>';
   }
   function applicationIcon(code){var emoji=compactApplicationEmoji.get(code);if(emoji)return '<span class="application-icon application-icon-'+esc(code)+'" data-app-code="'+esc(code)+'" aria-hidden="true">'+emoji+'</span>';var icons={dqs:'<path d="M6 5.5h12M6 12h12M6 18.5h12"/><circle cx="4" cy="5.5" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18.5" r="1"/>',strength:'<path d="M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12"/>',recipes:'<path d="M5 10h14v2a7 7 0 0 1-14 0v-2Z"/><path d="M8 6c0-1 1-1.5 1-2.5M12 6c0-1 1-1.5 1-2.5M16 6c0-1 1-1.5 1-2.5M7 20h10"/>',metabolism:'<path d="M13.5 3.5c.7 3-1.6 4.2-2.6 6.2-.8 1.6-.2 3.1 1.1 4.1-.1-2 1.3-3 2.8-4.4 1.5 1.6 2.2 3.4 2.2 5.2A5 5 0 0 1 7 14c0-3.5 2.1-6.3 6.5-10.5Z"/>'};return '<span class="application-icon application-icon-'+esc(code)+'" data-app-code="'+esc(code)+'" aria-hidden="true"><svg viewBox="0 0 24 24">'+(icons[code]||icons.dqs)+'</svg></span>'}
   var applicationOfferProducts={recipes:'recipes',metabolism:'calories'};

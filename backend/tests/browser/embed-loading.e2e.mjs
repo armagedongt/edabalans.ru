@@ -493,7 +493,7 @@ try {
   assert.deepEqual(dashboard.requests,{account:1,session:0,step:0,corpus:0,answers:[],submitted:0,completed:0})
   assert.deepEqual(dashboard.faults,[])
   fontCss.release();fontFile.release()
-  await dashboard.native.locator('[data-offer-product="calories"]').click()
+  await dashboard.native.locator('[data-course-code="calories"] h3').click()
   await dashboard.native.locator('.mc-product-overlay__dialog').waitFor({state:'visible'})
   assert.equal(await dashboard.native.locator('.mc-product-sheet h1').textContent(),'Калорийный курс')
   assert.equal(await dashboard.native.locator('[data-course-code="calories"] .account-course-lock svg').count(),1)

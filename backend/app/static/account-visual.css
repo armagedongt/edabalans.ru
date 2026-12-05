@@ -295,16 +295,17 @@ html[data-account-theme="dark"] #account-app:not([data-account-layout="full"]) .
   background:var(--account-theme-card,#eaf8ff);color:var(--account-theme-blue,#0879b3);cursor:pointer;
 }
 #account-app :is(.account-settings-toggle,[data-settings-back],.account-course-state-icon) svg{
-  display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;
+  display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:var(--ed-icon-nav-stroke,1.75);
   stroke-linecap:round;stroke-linejoin:round;
 }
+#account-app .account-head-tools .account-theme-toggle svg{stroke-width:var(--ed-icon-nav-stroke,1.75)}
 #account-app .account-head-tools button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 #account-app .ed-app-switch-bar{padding:4px 8px;background:var(--account-theme-card,#fff);border-color:var(--account-theme-border,#dce9f1)}
 #account-app .ed-app-switch-bar .ed-app-switch-button{background:var(--account-theme-card,#fff);color:var(--account-theme-blue,#0879b3);border-color:var(--account-theme-border,#dce9f1)}
 #account-app[data-account-layout]{
   --account-card-size:clamp(15px,1.8vw,18px);
   --account-section-size:clamp(18px,2.4vw,23px);
-  --account-buy:#be431e;
+  --account-action-size:88px;
   --account-neutral:#eaf6ff;
   --account-neutral-line:#b8dff5;
   --account-open-surface:#e6f5eb;
@@ -315,7 +316,6 @@ html[data-account-theme="dark"] #account-app:not([data-account-layout="full"]) .
   --account-closed-line:#e8bbb5;
 }
 html[data-account-theme="dark"] #account-app[data-account-layout]{
-  --account-buy:#ba421f;
   --account-neutral:#223544;
   --account-neutral-line:#426780;
   --account-open-surface:#203e31;
@@ -330,9 +330,8 @@ html[data-account-theme="dark"] #account-app[data-account-layout]{
 #account-app[data-account-layout] .account-section{margin:24px 0 0}
 #account-app[data-account-layout] .account-section-head{margin-bottom:10px}
 #account-app[data-account-layout] .account-section h2{font-size:var(--account-section-size);line-height:1.2;letter-spacing:-.02em}
-#account-app[data-account-layout] .account-shell > .account-upgrade-action{max-width:none}
 #account-app[data-account-layout] .account-upgrade-action .account-open{
-  width:100%;margin:0;border:0;border-radius:12px;background:var(--account-buy);color:white;
+  width:100%;margin:0;border:0;border-radius:12px;background:var(--ed-color-action-gold);color:#16181d;font-weight:650;
   font-size:var(--account-card-size);white-space:normal;line-height:1.3;text-align:center;
 }
 #account-app[data-account-layout] :is(.account-grid,.application-grid){
@@ -347,7 +346,7 @@ html[data-account-theme="dark"] #account-app[data-account-layout]{
   border-radius:12px;background:var(--card-surface,var(--account-neutral));box-shadow:none;
 }
 #account-app[data-account-layout] .account-card[data-card-state="open"]{grid-template-columns:minmax(0,1fr) auto}
-#account-app[data-account-layout] .application-card[data-card-state="open"]{
+#account-app[data-account-layout] :is(.account-card,.application-card)[data-card-state="open"]{
   --card-surface:var(--account-open-surface);--card-border:var(--account-open-line);
 }
 #account-app[data-account-layout] [data-card-state="soon"]{
@@ -358,12 +357,14 @@ html[data-account-theme="dark"] #account-app[data-account-layout]{
 }
 #account-app[data-account-layout] :is(.account-course-wait,.account-card[data-card-state="open"] .account-course-lock,.account-card[data-card-state="soon"] .account-course-lock){display:none}
 #account-app[data-account-layout] .account-card[data-card-state="soon"] .account-course-wait{display:block}
-#account-app .account-course-state-icon{align-self:center}
+#account-app .account-course-state-icon{align-self:center;color:var(--account-theme-muted,#62677a)}
 #account-app :is(.account-card,.application-card) .account-card-copy{min-width:0}
 #account-app[data-account-layout] .account-card-copy h3{
   margin:0;color:inherit;font-size:var(--account-card-size);font-weight:750;line-height:1.3;letter-spacing:0;
   text-align:left;overflow-wrap:anywhere;
 }
+#account-app[data-account-layout] .account-card-copy h3{font-weight:600}
+#account-app[data-account-layout] .application-card h3{font-weight:750}
 #account-app[data-account-layout] .account-card-copy p{margin:5px 0 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
 #account-app[data-account-layout="compact"] .account-card-copy p{display:none}
 #account-app[data-account-layout] .account-card h3 .account-tariff-inline{white-space:normal}
@@ -377,12 +378,33 @@ html[data-account-theme="dark"] #account-app[data-account-layout]{
   font-size:13px;font-weight:750;line-height:1.25;white-space:normal;text-align:center;text-decoration:none;box-shadow:none;
 }
 #account-app[data-account-layout] :is(.account-grid,.application-grid) .account-open.purchase{
-  background:var(--account-buy);color:white;border-color:transparent;
+  background:var(--ed-color-action-gold);color:#16181d;border-color:transparent;
 }
 #account-app[data-account-layout] :is(.account-grid,.application-grid) .account-open:disabled{
   background:none;color:inherit;border-color:transparent;opacity:1;padding-inline:0;
 }
-#account-app .account-card.available-card{cursor:pointer}
+#account-app[data-account-layout] :is(.account-grid,.application-grid) .account-open:is(.purchase,.available){
+  width:var(--account-action-size);
+}
+#account-app[data-account-layout] :is(.account-card,.application-card):has(.account-open:not(:disabled)){
+  cursor:pointer;transition:border-color .15s,background-color .15s,box-shadow .15s;
+}
+#account-app[data-account-layout] :is(.account-card,.application-card):is(:focus-within,:active):has(.account-open:not(:disabled)){
+  border-color:currentColor;
+}
+@media(hover:hover){
+  #account-app[data-account-layout] :is(.account-card,.application-card):hover:has(.account-open:not(:disabled)){
+    background:color-mix(in srgb,var(--card-surface,var(--account-neutral)) 88%,var(--card-border,var(--account-neutral-line)));
+    border-color:color-mix(in srgb,var(--card-border,var(--account-neutral-line)) 75%,currentColor);
+    box-shadow:0 2px 6px #17191e12;
+  }
+  #account-app[data-account-layout] :is(.account-grid,.application-grid) .account-open.available:hover{
+    background:var(--account-theme-hover,#f0faf4);border-color:currentColor;
+  }
+  #account-app[data-account-layout] :is(.account-grid,.application-grid,.account-upgrade-action) .account-open.purchase:hover{
+    background:var(--ed-color-action-gold-hover);
+  }
+}
 @media(max-width:620px){
   #account-app[data-account-layout] .account-grid{grid-template-columns:minmax(0,1fr)}
 }
@@ -402,7 +424,7 @@ html[data-account-theme="dark"] #account-app[data-account-layout]{
   grid-template-columns:auto minmax(0,1fr);
 }
 #account-app[data-account-layout] .application-card .account-open.application-primary{
-  position:var(--app-action-position,static);inset:0;grid-area:auto;width:var(--app-action-width,auto);
+  position:var(--app-action-position,static);inset:0;grid-area:auto;width:var(--app-action-width,var(--account-action-size));
   opacity:var(--app-action-opacity,1);grid-column:var(--app-action-column,3);grid-row:var(--app-action-row,1);
 }
 #account-app[data-account-layout] .application-card:has(.application-primary:focus-visible){

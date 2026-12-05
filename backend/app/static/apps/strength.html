@@ -1575,8 +1575,8 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261205-shared-toolbar">
-<script src="/assets/strength-journal-model.js?v=20261205-empty-cells"></script>
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261205-progression-row">
+<script src="/assets/strength-journal-model.js?v=20261205-compact-deletions"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script>
 (function(){
@@ -1635,6 +1635,7 @@ var app = {
   selectedPrevious:{},
   journalView:'training',
   planHidden:false,
+  progressionHidden:false,
   journalPendingIds:new Set(),
   journalFocusSession:null,
   boardEntryLists:null,
@@ -3405,6 +3406,7 @@ function render(){
 
 
 
+try{app.progressionHidden=localStorage.getItem('edabalans-strength-progression-hidden')==='true';}catch(error){}
 try{var savedScale=Number(localStorage.getItem('edabalans-strength-scale'));if(savedScale>=50 && savedScale<=200 && savedScale%5===0)app.scale=Math.min(150,savedScale);}catch(error){}
 
 var screenHistory=null,screenOwner=String(Date.now())+Math.random(),journalWidthObserver=null,resizeJournal=null;
@@ -3660,6 +3662,7 @@ function renderClient(){
   if(app.journalLayout.indices.indexOf(app.selectedIndex)<0){app.selectedIndex=app.journalLayout.indices.length?app.journalLayout.indices[app.journalLayout.indices.length-1]:-1;}
   root.dataset.compact=String(app.journalView==='exercise');
   root.dataset.planHidden=String(app.planHidden);
+  root.dataset.progressionHidden=String(app.canCoach&&app.progressionHidden);
   var html='';
   if(templatePageOpen()){html=renderTemplateManager();}
   else if(app.mainTab === 'stats'){
@@ -3745,6 +3748,7 @@ function renderJournalHeader(){
   var html='<div class="st-session-sticky"><div class="st-session-toolbar st-shared-toolbar">'+historyButtons(false,true)+
     renderTypes()+'<div class="st-toolbar-side">';
   html+='<button class="st-view-toggle" aria-pressed="'+(app.journalView==='exercise')+'" onclick="ST.toggleJournalView()" aria-label="Схлопнуть пустые клетки" title="Нажмите, чтобы '+(app.journalView==='exercise'?'показать пропуски между тренировками':'схлопнуть пустые клетки')+'">'+journalIcon('eye')+'</button>';
+  if(app.canCoach&&app.canCalculateProgression)html+='<button type="button" class="st-progression-toggle" aria-pressed="'+!app.progressionHidden+'" aria-label="Показывать расчёт прогрессии" title="'+(app.progressionHidden?'Показать':'Скрыть')+' расчёт прогрессии" onclick="ST.toggleProgression(this)">'+journalIcon('progression')+'</button>';
   html+='<button type="button" class="st-plan-visibility-toggle" hidden aria-pressed="'+app.planHidden+'" onclick="ST.togglePlanVisibility(this)" aria-label="Скрыть план" title="'+(app.planHidden?'Показать план':'Скрыть план')+'">План</button>';
   html+='<button class="st-toolbar-add" onclick="ST.createNextSession()" '+(app.allExercises || app.creatingSession || !app.workouts[app.workoutType]?'disabled':'')+' aria-label="Новая тренировка">＋</button>';
   html+='</div></div>';
@@ -3974,7 +3978,7 @@ function renderPreviousExecutions(exercise){
 
 
 function journalIcon(kind){
-  var paths={undo:'<path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 5 5v3"/>',redo:'<path d="m15 5 5 5-5 5m5-5H10a5 5 0 0 0-5 5v3"/>',back:'<path d="m11 5-7 7 7 7M4 12h16"/>',stats:'<path d="M3 20V4M3 20h18M5 16l5-5 4 3 6-9M15 5h5v5"/>',account:'<circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-4.2 3.3-6.3 7.5-6.3s6.7 2.1 7.5 6.3"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'};
+  var paths={progression:'<path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6m-4 0h4v4"/>',undo:'<path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 5 5v3"/>',redo:'<path d="m15 5 5 5-5 5m5-5H10a5 5 0 0 0-5 5v3"/>',back:'<path d="m11 5-7 7 7 7M4 12h16"/>',stats:'<path d="M3 20V4M3 20h18M5 16l5-5 4 3 6-9M15 5h5v5"/>',account:'<circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-4.2 3.3-6.3 7.5-6.3s6.7 2.1 7.5 6.3"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'};
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">'+paths[kind]+'</svg>';
 }
 
@@ -4022,10 +4026,9 @@ function renderHistoryExercise(index,item,order,maxSets){
     '<span class="st-plan-label">'+renderCopyButton(exercise.id,index,false,'',emptyPlan)+'<span>План</span></span><span class="st-fact-label">'+renderCopyButton(exercise.id,index,true,'',!exerciseHasFact(exercise))+'<span>Факт</span></span><span>RPE</span></div>';
   exercise.sets.forEach(function(set,setIndex){html+=renderModernSet(index,exercise,setIndex,set);});
   html+='<div class="st-history-set-space" style="height:calc('+Math.max(0,(maxSets-exercise.sets.length)*33)+'px * var(--st-row-scale,1))"></div>'+
-    '<div class="st-exercise-actions"><div class="st-exercise-action-row">'+renderProgressionControls(index,exercise,item)+
-    '<div class="st-set-actions" role="group" aria-label="Подходы"><button type="button"'+data+' onclick="ST.addSet('+args+')" aria-label="Добавить подход" title="Добавить подход">＋</button>'+
-    '<button type="button"'+data+' onclick="ST.removeSet('+args+')" aria-label="Убрать подход" title="Убрать подход">−</button></div></div>'+
-    renderJournalNotes(index,exercise)+'</div></section>'+'</article>';
+    '<div class="st-exercise-actions">'+renderProgressionControls(index,exercise,item)+
+    '<div class="st-exercise-action-row">'+renderJournalNotes(index,exercise)+'<div class="st-set-actions" role="group" aria-label="Подходы"><button type="button"'+data+' onclick="ST.addSet('+args+')" aria-label="Добавить подход" title="Добавить подход">＋</button>'+
+    '<button type="button"'+data+' onclick="ST.removeSet('+args+')" aria-label="Убрать подход" title="Убрать подход">−</button></div></div></div></section>'+'</article>';
   return html;
 }
 
@@ -4061,7 +4064,7 @@ function renderProgressionControls(index,exercise,item,showDetails){
   var args=index+',this.dataset.exerciseId',data=' data-exercise-id="'+esc(exercise.id)+'"';
   if(!showDetails){
     var available=!!findExercise(session,exercise.id);
-    return '<section class="st-progression st-progression-bar" aria-label="Расчёт плана упражнения"><button class="st-progression-trigger" aria-label="Рассчитать прогрессию"'+data+' onclick="ST.calculateProgression('+args+')" '+(!available?'disabled title="Добавьте подход в эту запись для расчёта"':state&&state.loading?'disabled':'')+'>'+(state&&state.loading?'Рассчитываю…':'<span class="st-progression-full">Рассчитать прогрессию</span><span class="st-progression-short">Прогрессия <span aria-hidden="true">→</span></span>')+'</button>'+
+    return '<section class="st-progression st-progression-bar" aria-label="Расчёт плана упражнения"><button class="st-progression-trigger" aria-label="Рассчитать прогрессию"'+data+' onclick="ST.calculateProgression('+args+')" '+(!available?'disabled title="Добавьте подход в эту запись для расчёта"':state&&state.loading?'disabled':'')+'>'+(state&&state.loading?'Рассчитываю…':'Рассчитать прогрессию')+'</button>'+
       (state?'<button class="st-progression-info"'+data+' onclick="ST.openProgressionInfo('+args+')" aria-label="Информация о расчёте прогрессии" title="Информация о расчёте прогрессии">i</button>':'')+'</section>';
   }
   if(!state)return '';
@@ -6186,6 +6189,14 @@ window.ST = {
   toggleJournalView:function(){
     app.journalView=app.journalView==='exercise'?'training':'exercise';
     app.rpeMenu=null;app.axisResetRight=true;app.axisTargetSession=null;render();
+  },
+  toggleProgression:function(button){
+    if(!app.canCoach||!app.canCalculateProgression)return;
+    app.progressionHidden=!app.progressionHidden;
+    root.dataset.progressionHidden=String(app.progressionHidden);
+    try{localStorage.setItem('edabalans-strength-progression-hidden',String(app.progressionHidden));}catch(error){}
+    button.setAttribute('aria-pressed',String(!app.progressionHidden));
+    button.title=(app.progressionHidden?'Показать':'Скрыть')+' расчёт прогрессии';
   },
   togglePlanVisibility:function(button){
     app.planHidden=!app.planHidden;

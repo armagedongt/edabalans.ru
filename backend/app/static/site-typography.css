@@ -29,6 +29,10 @@
   --ed-color-text:#3f4b55;
   --ed-color-action:#27aff5;
   --ed-color-action-hover:#118ed8;
+  --ed-color-action-gold:linear-gradient(135deg,#ffd47d,#e8ae45);
+  --ed-color-action-gold-hover:linear-gradient(135deg,#ff934f,#ffd47d);
+  --ed-icon-nav-stroke:1.75;
+  --ed-icon-history-stroke:2.1;
   --ed-label-size:14px;
   --ed-label-leading:1.35;
   --ed-toc-size:14px;

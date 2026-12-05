@@ -113,25 +113,37 @@ for(const width of [360,430,700,701,768,1440])for(const role of (process.env.QA_
    const row=await card().locator('.st-exercise-action-row').boundingBox();
    const add=await card().getByRole('button',{name:'Добавить подход',exact:true}).boundingBox();
    const remove=await card().getByRole('button',{name:'Убрать подход',exact:true}).boundingBox();
-   assert.equal(add.x,row.x);
-   assert(Math.abs(remove.x+remove.width-row.x-row.width)<1,'set controls span the row without progression');
+   const note=await card().locator('.st-modern-comment').boundingBox();
+   assert.equal(note.x,row.x);
+   assert(Math.abs(remove.x+remove.width-row.x-row.width)<1,'comment and set controls span the row');
    assert.equal(add.y,remove.y);
+   assert(Math.abs(note.y-add.y)<1);
    await card().screenshot({path:path.join(output,`${width}-user-${view}-actions.png`)});
   }
   await page.locator('.st-view-toggle').click();
  }
  if(role==='owner'){
+  const toggle=page.getByRole('button',{name:'Показывать расчёт прогрессии'});
+  await toggle.click();
+  assert.equal(await card().getByRole('button',{name:'Рассчитать прогрессию',exact:true}).isVisible(),false);
+  assert(await card().getByRole('button',{name:'Добавить подход',exact:true}).isVisible());
+  await page.reload();
+  await toggle.waitFor();
+  assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+  await toggle.click();
+  await card().getByRole('button',{name:'Рассчитать прогрессию',exact:true}).waitFor();
   for(const view of ['training','exercise']){
    if(await page.locator('#strength-app').getAttribute('data-journal-view')!==view)await page.locator('.st-view-toggle').click();
    const sizes=[];
    for(const scale of [50,100,150]){
-    await page.locator('.st-scale-button').selectOption(String(scale));
+    await page.evaluate(scale=>ST.setScale(scale),scale);
     const trigger=card().getByRole('button',{name:'Рассчитать прогрессию',exact:true});
-    sizes.push(await trigger.evaluate(el=>{const r=el.getBoundingClientRect(),root=el.closest('#strength-app');return {width:r.width,height:r.height,font:parseFloat(getComputedStyle(el).fontSize)*Number(root.style.zoom||1),clipped:el.scrollWidth>el.clientWidth};}));
+    sizes.push(await trigger.evaluate(el=>{const r=el.getBoundingClientRect(),root=el.closest('#strength-app');return {width:r.width,height:r.height,font:parseFloat(getComputedStyle(el).fontSize)*Number(root.style.getPropertyValue('--st-canvas-zoom')||1),clipped:el.scrollWidth>el.clientWidth};}));
     assert.equal(sizes.at(-1).clipped,false,'progression label fits at '+scale+'% in '+view);
     const calculate=await trigger.boundingBox();
     const add=await card().getByRole('button',{name:'Добавить подход',exact:true}).boundingBox();
-    assert(calculate.x+calculate.width<=add.x&&Math.abs(calculate.y-add.y)<=2,'set controls sit to the right of progression');
+    const note=await card().locator('.st-modern-comment').boundingBox();
+    assert(calculate.y+calculate.height<=add.y&&Math.abs(note.y-add.y)<1,'progression is above comment and set controls');
     await card().screenshot({path:path.join(output,`${width}-scale-${view}-${scale}.png`)});
     await card().locator('.st-exercise-actions').screenshot({path:path.join(output,`${width}-actions-${view}-${scale}.png`)});
    }
@@ -139,7 +151,7 @@ for(const width of [360,430,700,701,768,1440])for(const role of (process.env.QA_
    assert(sizes[0].font<sizes[1].font&&sizes[1].font<sizes[2].font,'progression label follows '+view+' scale');
      for(const [index,factor] of [[0,.5],[2,1.5]])for(const dimension of ['height','font','width'])assert(Math.abs(sizes[index][dimension]-sizes[1][dimension]*factor)<=Math.max(2,dimension==='width'?sizes[1].width*.01:0),view+' progression '+dimension+' scales once');
   }
-  await page.locator('.st-view-toggle').click();await page.locator('.st-scale-button').selectOption('100');
+  await page.locator('.st-view-toggle').click();await page.evaluate(()=>ST.setScale(100));
  }
  if(admin)assert.equal(await page.locator('article[data-session-index="2"][data-exercise-id="'+guides[1].code+'"]').getByRole('button',{name:'Рассчитать прогрессию',exact:true}).isDisabled(),true,'virtual historical exercise does not offer a silent no-op calculation');
 
@@ -229,7 +241,7 @@ for(const width of [360,430,700,701,768,1440])for(const role of (process.env.QA_
       return label.getClientRects().length===1&&el.scrollWidth<=el.clientWidth;
     }),true,'progression text fits on one line with the result info button');
     await card().locator('.st-exercise-actions').screenshot({path:path.join(output,'701-owner-training-result-150.png')});
-    await page.locator('.st-scale-button').selectOption('100');
+    await page.evaluate(()=>ST.setScale(100));
    }
    assert.equal(await card().getByRole('button',{name:/Применить в план/}).count(),0);
    const saved=writes.at(-1).session.exercises[0].sets;

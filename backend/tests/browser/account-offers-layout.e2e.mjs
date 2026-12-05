@@ -8,6 +8,7 @@ await mkdir(out, {recursive: true});
 
 const staticRoot = new URL('../../app/static/', import.meta.url);
 const footerJs = await readFile(new URL('site-footer.js', staticRoot), 'utf8');
+const siteTokens = (await readFile(new URL('site-typography.css', staticRoot), 'utf8')).replace(/@font-face\s*\{[^}]*\}/g,'');
 const accountFragment = await readFile(new URL('apps/account.html', staticRoot), 'utf8');
 const installation = await readFile(new URL('account-install.html', staticRoot), 'utf8');
 const discussionCss = await readFile(new URL('masterclass-discussion.css', staticRoot), 'utf8');
@@ -91,7 +92,7 @@ async function captureAccount() {
       return Promise.resolve(new Response(JSON.stringify(payload),{status:200,headers:{'Content-Type':'application/json'}}));
     };
   </script>`;
-  await page.setContent(`<!doctype html><meta charset="utf-8"><style>${manropeFace}${accountCss}</style><style>${accountThemeCss}</style><style>${discussionCss}</style>${setup}<script>${accountThemeJs}</script>${accountFragment.replace(/<link\b[^>]*>/g, '').replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, tag => tag.includes('/assets/masterclass-discussion.js') ? '<script>'+discussionJs+'</script>' : '')}<div data-edabalans-footer="private"></div><script>${footerJs}</script>`, {waitUntil: 'domcontentloaded'});
+  await page.setContent(`<!doctype html><meta charset="utf-8"><style>${siteTokens}${manropeFace}${accountCss}</style><style>${accountThemeCss}</style><style>${discussionCss}</style>${setup}<script>${accountThemeJs}</script>${accountFragment.replace(/<link\b[^>]*>/g, '').replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, tag => tag.includes('/assets/masterclass-discussion.js') ? '<script>'+discussionJs+'</script>' : '')}<div data-edabalans-footer="private"></div><script>${footerJs}</script>`, {waitUntil: 'domcontentloaded'});
   await page.getByRole('heading',{name:'Личный кабинет'}).waitFor();
   await page.evaluate(() => document.fonts.ready);
   assert(await page.evaluate(() => document.fonts.check('16px Manrope')), 'Manrope fixture font is unavailable');
@@ -128,9 +129,15 @@ async function captureAccount() {
     assert(Math.abs(beforeFooter)<1,`content gap before footer at ${width}px: ${beforeFooter}px`);
     const upgrade = page.locator('[data-tier-upgrades]');
     assert.equal(await upgrade.evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
-    assert(Math.abs((await upgrade.boundingBox()).width-(await header.boundingBox()).width)<1);
+    const grid = page.locator('.account-grid');
+    assert(Math.abs((await upgrade.boundingBox()).width-(await grid.boundingBox()).width)<1);
+    assert(Math.abs((await upgrade.boundingBox()).x-(await grid.boundingBox()).x)<1);
     const purchase=page.locator('[data-product-sale="calories"]');
     assert.equal(await purchase.textContent(),'Купить');
+    const masterclass=page.locator('[data-course-code="masterclass"]');
+    assert.equal((await purchase.boundingBox()).width,(await masterclass.getByRole('button',{name:'Открыть',exact:true}).boundingBox()).width);
+    assert.equal(await masterclass.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(230, 245, 235)');
+    assert.match(await purchase.evaluate(el=>getComputedStyle(el).backgroundImage),/255, 212, 125/);
     assert(await purchase.evaluate(el=>el.offsetLeft>el.parentElement.querySelector('h3').offsetLeft));
     assert.deepEqual(await header.locator('.account-head-tools button').evaluateAll(buttons=>buttons.map(button=>button.className)),[
       'account-settings-toggle','account-view-toggle','account-theme-toggle',

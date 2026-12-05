@@ -289,12 +289,16 @@
    Do not multiply sizes by the chosen scale again; --st-row-scale stays 1. */
 #strength-app .st-progression-bar button{min-height:calc(32px * var(--st-row-scale,1));padding-block:calc(5px * var(--st-row-scale,1));font-size:min(calc(11px * var(--st-row-scale,1)),15px)}
 .st-progression-bar:has(.st-progression-info){--st-progression-info-width:24px}
-#strength-app .st-progression-bar .st-progression-trigger{flex:1;min-width:0;padding-inline:3px;white-space:nowrap;font-size:min(calc(11px * var(--st-row-scale,1)),15px,calc((100cqi - var(--st-progression-info-width,0px) - 6px) / 12))}
+#strength-app .st-progression-bar .st-progression-trigger{flex:1;min-width:0;padding-inline:3px;white-space:nowrap;font-size:clamp(10px,calc((100cqi - var(--st-progression-info-width,0px) - 6px) / 14),13px)}
 #strength-app .st-progression-bar .st-progression-info{flex:0 0 24px;width:24px;padding-inline:0;border-left:1px solid var(--st-accent-line)}
 .st-set-actions{display:flex;flex:1;gap:4px}
-.st-progression-bar + .st-set-actions{flex:none}
+.st-exercise-action-row .st-set-actions{flex:none}
+#strength-app .st-exercise-action-row .st-modern-comment{flex:1;min-width:0;width:0;min-height:34px;margin:0}
+#strength-app[data-progression-hidden="true"] .st-progression-bar{display:none}
+#strength-app .st-exercise-actions .st-progression-bar{margin-top:5px}
+#strength-app .st-session-toolbar .st-progression-toggle svg{width:21px;height:21px;stroke-width:var(--ed-icon-nav-stroke,1.75);stroke-linecap:round;stroke-linejoin:round}
+#strength-app .st-session-toolbar>.st-toolbar-side button.st-progression-toggle[aria-pressed="false"]{color:#62677a;background:#f2f4f7}
 #strength-app .st-set-actions button{flex:1;min-width:0;width:calc(34px * var(--st-row-scale,1));min-height:calc(34px * var(--st-row-scale,1));padding:0;border:1px solid var(--st-accent-line);border-radius:7px;background:#fff;color:var(--st-accent);font-size:17px}
-#strength-app .st-progression-bar + .st-set-actions button{width:min(calc(34px * var(--st-row-scale,1)),30px)}
 #strength-app .st-note-field textarea{box-sizing:border-box;height:80px;min-height:80px;line-height:20px;overflow:hidden}
 #strength-app .st-note-field textarea[readonly]{cursor:default}
 
@@ -443,6 +447,8 @@
 .st-email-panel a{color:var(--st-accent)}
 #strength-app[data-journal-header="desktop"] .st-journal-account{display:none}
 #strength-app[data-journal-header="desktop"] .st-session-sticky{display:contents}
+#strength-app[data-journal-header="desktop"]:has(.st-session-toolbar){padding-top:0}
+#strength-app[data-journal-header="desktop"] .st-session-panel{margin-top:0}
 #strength-app .st-shared-toolbar{--st-email-width:clamp(130px,18vw,196px)}
 #strength-app[data-journal-header="desktop"] .st-session-toolbar,
 #strength-app .st-template-board-heading{
@@ -450,7 +456,7 @@
   border-radius:9px;background:#fff;box-shadow:0 3px 10px #17172b14;
 }
 #strength-app[data-journal-header="desktop"] .st-session-toolbar{
-  position:sticky;top:var(--st-sticky-top,0px);z-index:18;display:flex;margin-bottom:5px;
+  position:sticky;top:var(--st-sticky-top,0px);z-index:18;display:flex;margin-bottom:5px;box-shadow:0 4px 8px -4px #17172b32;
 }
 #strength-app :is(.st-session-toolbar,.st-template-board-heading)>.st-top-email{flex:0 0 var(--st-email-width);overflow:visible}
 #strength-app :is(.st-session-toolbar,.st-template-board-heading)>.st-top-email .st-email-plain{display:none}
@@ -463,6 +469,12 @@
 #strength-app[data-journal-header="desktop"] .st-session-toolbar .st-top{display:flex;flex:none}
 #strength-app[data-journal-header="desktop"] .st-session-toolbar .st-template-row{min-width:0;flex:0 1 auto}
 #strength-app[data-journal-header="desktop"] .st-session-toolbar .st-header-tools{grid-template-columns:repeat(4,36px)}
+#strength-app[data-journal-header="desktop"] .st-session-toolbar .st-header-tools:has(>.ed-strength-app-switch){
+  grid-template-columns:124px repeat(3,36px);
+}
+#strength-app[data-journal-header="desktop"] .st-session-toolbar .ed-strength-app-switch .ed-app-switch-button{
+  justify-content:space-between;white-space:nowrap;padding-inline:8px;
+}
 #strength-app[data-journal-header="desktop"] .st-session-toolbar>.st-toolbar-side:last-child{margin-inline-start:auto;gap:7px}
 #strength-app[data-journal-header="desktop"] .st-session-toolbar>.st-toolbar-side button:is(.st-view-toggle,.st-toolbar-add){
   width:72px!important;min-width:72px!important;height:36px;min-height:36px;
@@ -474,7 +486,7 @@
 }
 #strength-app .st-shared-toolbar .st-history-controls button:disabled{opacity:.42}
 #strength-app .st-shared-toolbar .st-history-controls svg,#strength-app .st-manager-back svg{
-  display:block;width:21px;height:21px;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;
+  display:block;width:21px;height:21px;stroke-width:var(--ed-icon-history-stroke,2.1);stroke-linecap:round;stroke-linejoin:round;
 }
 #strength-app .st-template-board-heading .st-manager-back{
   display:inline-flex;align-items:center;gap:4px;flex:none;align-self:center;white-space:nowrap;
@@ -516,7 +528,3 @@
 #strength-app .st-remove-template{background:var(--st-accent-soft);color:var(--st-accent);border-color:var(--st-accent-line)}
 #strength-app .st-remove-danger{background:#ffefef;color:#a03136;border-color:#e6a9ac}
 .st-removal-note{margin:10px 0 0;color:var(--st-muted);font-size:13px;line-height:1.45}
-.st-progression-short{display:none}
-#strength-app[data-journal-header="mobile"] .st-progression-full{display:none}
-#strength-app[data-journal-header="mobile"] .st-progression-short{display:inline}
-#strength-app[data-journal-header="mobile"] .st-progression-bar + .st-set-actions button{width:min(calc(38px * var(--st-row-scale,1)),34px)}
