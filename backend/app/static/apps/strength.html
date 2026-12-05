@@ -3979,7 +3979,9 @@ function workoutNumberSuffix(session){
   return session.number?' №'+esc(session.number):'';
 }
 function journalFutureDraft(day){
-  return !day.date&&!day.dateUnknown&&(day.source==='app'||day.number===null)&&!day.exercises.some(StrengthJournalModel.hasFact);
+  return !day.date&&!day.dateUnknown&&(day.source==='app'||day.number===null)&&!day.exercises.some(function(exercise){
+    return StrengthJournalModel.hasFact(exercise)||exercise.sets.some(function(set){return set.completed;});
+  });
 }
 async function dateDraftWithQueuedPlans(day,date){
   if(app.startingDraft)return;

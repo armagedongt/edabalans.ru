@@ -126,7 +126,7 @@ def future_workout(workout: dict) -> bool:
 
 
 def has_future_plan(exercise: dict) -> bool:
-    return bool(exercise.get("note") or exercise.get("coach_note")) or any(
+    return any(
         row.get(key) not in (None, "")
         for row in exercise.get("sets", [])
         for key in ("plan_weight", "plan_reps")
@@ -155,19 +155,30 @@ def take_future_plans(workouts: list[dict], draft: dict, catalogue: list[dict], 
                 chosen[exercise_id] = exercise
                 taken.setdefault(str(workout["session_id"]), set()).add(exercise_id)
 
+    previous_sets: dict[str, list[dict]] = {}
+    for workout in sorted(workouts, key=lambda workout: int(workout.get("session_number") or 0), reverse=True):
+        if not workout.get("date"):
+            continue
+        for exercise in workout.get("exercises", []):
+            if exercise.get("sets"):
+                previous_sets.setdefault(str(exercise.get("exercise_id")), exercise["sets"])
+
     dated = []
     for order, (exercise_id, item) in enumerate(wanted.items(), 1):
         previous = original.get(exercise_id)
         exercise = chosen.get(exercise_id)
         if previous is not None and not has_future_plan(previous):
-            # Dating consumes this slot even if an earlier draft supplies its plan.
-            taken.setdefault(str(draft["session_id"]), set()).add(exercise_id)
             if exercise is None:
                 exercise = previous
+            if exercise is previous or not (previous.get("note") or previous.get("coach_note")):
+                # The selected slot is consumed even when its plan comes from an earlier draft.
+                taken.setdefault(str(draft["session_id"]), set()).add(exercise_id)
         if exercise is None:
+            roles = previous_sets.get(exercise_id) or [{}] * 4
             exercise = {
                 "exercise_id": exercise_id, "exercise_name": item["exercise_name"],
-                "sets": [{"set_number": index, "role": "work"} for index in range(1, 5)],
+                "sets": [{"set_number": index, "role": "warmup" if row.get("role") == "warmup" else "work"}
+                         for index, row in enumerate(roles, 1)],
             }
         dated.append({**deepcopy(exercise), "sort_order": order})
 

@@ -241,3 +241,18 @@ def test_starting_a_blank_draft_from_the_queue_does_not_leave_an_extra_draft():
     dated, remaining = take_future_plans([first, blank], blank, [{**exercise, "active": True}], 2)
     assert dated[0]["sets"][0]["plan_weight"] == 0
     assert remaining == []
+
+def test_a_note_does_not_skip_the_next_plan_and_blank_exercises_inherit_set_roles():
+    bench = {"exercise_id": "bench", "exercise_name": "Жим", "active": True}
+    row = {"exercise_id": "row", "exercise_name": "Тяга", "active": True}
+    history = {"session_id": "dated", "session_number": 2, "date": "2026-12-01",
+               "exercises": [{**row, "sets": [{"role": "warmup"}, {"role": "warmup"}, {"role": "work"}]}]}
+    note = {"session_id": "note", "created_at": "2026-12-03",
+            "exercises": [{**bench, "note": "Примечание к технике", "sets": [{}]}]}
+    plan = {"session_id": "plan", "created_at": "2026-12-04",
+            "exercises": [{**bench, "sets": [{"plan_weight": 50}]}]}
+    blank = {"session_id": "blank", "workout_type": 2, "exercises": []}
+    dated, remaining = take_future_plans([history, note, plan, blank], blank, [bench, row], 2)
+    assert dated[0]["sets"][0]["plan_weight"] == 50
+    assert [item["role"] for item in dated[1]["sets"]] == ["warmup", "warmup", "work"]
+    assert remaining == [history, note]

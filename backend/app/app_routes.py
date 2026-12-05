@@ -1893,7 +1893,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 previous_exercises = {
                     str(exercise.get("exercise_id")): exercise
                     for exercise in (existing or {}).get("exercises", [])
-                }
+                } if not start_from_queue else {}
                 for exercise in item.get("exercises", []):
                     previous_exercise = previous_exercises.get(str(exercise.get("exercise_id")), {})
                     previous_sets = {
@@ -1909,7 +1909,10 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                         if "role" in row and row["role"] not in ("warmup", "work"):
                             raise ValueError("INVALID_SET_ROLE")
                     evidence = exercise.get("progression_evidence")
-                    if not can_coach or not isinstance(evidence, str) or (evidence and not re.fullmatch(r"facts-v1:[0-9a-f]{1,8}", evidence)):
+                    if not start_from_queue and (
+                        not can_coach or not isinstance(evidence, str)
+                        or (evidence and not re.fullmatch(r"facts-v1:[0-9a-f]{1,8}", evidence))
+                    ):
                         exercise.pop("progression_evidence", None)
                         if "progression_evidence" in previous_exercise:
                             exercise["progression_evidence"] = previous_exercise["progression_evidence"]
