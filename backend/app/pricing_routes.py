@@ -49,7 +49,7 @@ from app.pricing_service import (
     serialize_version,
     site_tariff_amount,
 )
-from app.product_catalog_service import product_public, tariff_public
+from app.product_catalog_service import catalog_index, product_public, tariff_public
 
 
 router = APIRouter(tags=["pricing"])
@@ -149,10 +149,12 @@ def admin_pricing(
         db.scalars(select(PricingVersion).order_by(PricingVersion.version_number.desc()))
     )
     serialized = [serialize_version(db, version, include_entries=True) for version in versions]
+    products, _ = catalog_index(db)
     return {
         "ok": True,
         "live_consumption_enabled": settings.pricing_catalog_enabled,
         "versions": serialized,
+        "product_names": {code: product["fullName"] for code, product in products.items()},
         "active_revision": next((version["revision"] for version in serialized if version["status"] == "active"), None),
         "draft_revision": next((version["revision"] for version in serialized if version["status"] == "draft"), None),
     }

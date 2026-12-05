@@ -47,6 +47,7 @@
       : course || document.querySelector('.account-head-tools') || document.querySelector('.account-shell');
     if (!target || button.parentElement === target) return;
     if (course && mobile.matches) target.insertBefore(button, target.querySelector('.close-menu'));
+    else if (target.matches('.account-head-tools')) target.append(button);
     else target.prepend(button);
   }
   update();

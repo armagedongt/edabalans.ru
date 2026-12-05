@@ -7,6 +7,7 @@ assert(out, 'QA_OUT must name a fresh external evidence directory');
 await mkdir(out, {recursive: true});
 
 const staticRoot = new URL('../../app/static/', import.meta.url);
+const footerJs = await readFile(new URL('site-footer.js', staticRoot), 'utf8');
 const accountFragment = await readFile(new URL('apps/account.html', staticRoot), 'utf8');
 const installation = await readFile(new URL('account-install.html', staticRoot), 'utf8');
 const discussionCss = await readFile(new URL('masterclass-discussion.css', staticRoot), 'utf8');
@@ -30,10 +31,14 @@ const accountData = {
   legal: {required: false, documents: []},
   courses: [
     {code: 'masterclass', title: 'Мастер-класс по изменению питания и пищевых привычек', summary: '20 дней последовательной программы.', tariff: 'С консультацией', app: 'masterclass-course', owned: true, ready: true, maintenance: false},
+    {code: 'recordings', title: 'Разборы реальных дневников питания', ready: false, owned: false},
     {code: 'calories', title: 'Мини-курс «Калорийный»', summary: 'Практика энергетического баланса.', app: 'calories-course', owned: false, ready: true, maintenance: false, product_code: 'calories'},
   ],
   applications: [
     {code: 'dqs', title: 'Diet Quality Score', summary: 'Оценка качества питания.', app: 'dqs', owned: true, ready: true, maintenance: false, can_resend_link: true},
+    {code: 'strength', title: 'Дневник силовых тренировок', summary: 'История тренировок.', owned: false, ready: true},
+    {code: 'recipes', title: 'Калькулятор и каталог рецептов', summary: 'Ваши рецепты.', app: 'recipes', owned: true, ready: true},
+    {code: 'metabolism', title: 'Калькулятор метаболизма', summary: 'Расход энергии.', owned: true, ready: true, state: 'masterclass_locked'},
   ],
 };
 
@@ -86,7 +91,7 @@ async function captureAccount() {
       return Promise.resolve(new Response(JSON.stringify(payload),{status:200,headers:{'Content-Type':'application/json'}}));
     };
   </script>`;
-  await page.setContent(`<!doctype html><meta charset="utf-8"><style>${manropeFace}${accountCss}</style><style>${accountThemeCss}</style><style>${discussionCss}</style>${setup}<script>${accountThemeJs}</script>${accountFragment.replace(/<link\b[^>]*>/g, '').replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, tag => tag.includes('/assets/masterclass-discussion.js') ? '<script>'+discussionJs+'</script>' : '')}`, {waitUntil: 'domcontentloaded'});
+  await page.setContent(`<!doctype html><meta charset="utf-8"><style>${manropeFace}${accountCss}</style><style>${accountThemeCss}</style><style>${discussionCss}</style>${setup}<script>${accountThemeJs}</script>${accountFragment.replace(/<link\b[^>]*>/g, '').replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, tag => tag.includes('/assets/masterclass-discussion.js') ? '<script>'+discussionJs+'</script>' : '')}<div data-edabalans-footer="private"></div><script>${footerJs}</script>`, {waitUntil: 'domcontentloaded'});
   await page.getByRole('heading',{name:'Личный кабинет'}).waitFor();
   await page.evaluate(() => document.fonts.ready);
   assert(await page.evaluate(() => document.fonts.check('16px Manrope')), 'Manrope fixture font is unavailable');
@@ -100,7 +105,32 @@ async function captureAccount() {
     assert.equal((await page.locator('.account-session-email').boundingBox()).x,beforeEmail.x,'email stays aligned');
     if([360,430,1440].includes(width))await page.screenshot({path:`${out}/account-compact-${width}.png`,fullPage:true});
     assert(await page.locator('.application-card').first().evaluate(card=>Math.abs(card.getBoundingClientRect().width-card.parentNode.getBoundingClientRect().width)<1));
-    assert.equal(await page.locator('[data-tier-upgrades]').evaluate(el=>getComputedStyle(el).borderTopStyle),'solid');
+    const recordings=page.locator('[data-course-code="recordings"]');
+    assert(await recordings.getByRole('button',{name:'Скоро',exact:true}).isDisabled());
+    assert(await recordings.locator('.account-course-wait svg').isVisible());
+    assert.equal(await page.locator('[data-application-code="strength"]').getByRole('button',{name:'Доступ закрыт',exact:true}).isDisabled(),true);
+    assert(await page.locator('[data-application-code="metabolism"] [disabled]').filter({hasText:'Скоро'}).isVisible());
+    const recipesAction=page.locator('[data-application-code="recipes"] .account-open');
+    if([360,768].includes(width)){
+      assert.equal(await recipesAction.evaluate(button=>getComputedStyle(button).opacity),width===360?'0':'1');
+    }
+    const footer=page.locator('.eb-footer');
+    const [above,below]=await footer.evaluate(el=>[getComputedStyle(el).paddingTop,getComputedStyle(el.querySelector('.eb-footer__inner')).paddingTop]);
+    assert.equal(above,'29px');
+    assert.equal(above,below);
+    const lastCard = page.locator('.application-card').last();
+    const cardBounds=await lastCard.boundingBox();
+    const beforeFooter=(await footer.boundingBox()).y-cardBounds.y-cardBounds.height;
+    assert(Math.abs(beforeFooter)<1,`content gap before footer at ${width}px: ${beforeFooter}px`);
+    const upgrade = page.locator('[data-tier-upgrades]');
+    assert.equal(await upgrade.evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
+    assert(Math.abs((await upgrade.boundingBox()).width-(await header.boundingBox()).width)<1);
+    const purchase=page.locator('[data-product-sale="calories"]');
+    assert.equal(await purchase.textContent(),'Купить');
+    assert(await purchase.evaluate(el=>el.offsetLeft>el.parentElement.querySelector('h3').offsetLeft));
+    assert.deepEqual(await header.locator('.account-head-tools button').evaluateAll(buttons=>buttons.map(button=>button.className)),[
+      'account-settings-toggle','account-view-toggle','account-theme-toggle',
+    ]);
     await page.locator('button[data-account-layout]').click();
     assert(await page.locator('.account-grid>.account-card').evaluateAll(cards=>cards.every(card=>{
       const bounds=card.getBoundingClientRect();
@@ -128,6 +158,8 @@ async function captureAccount() {
   await notices.locator('.day-discussion-push').waitFor({timeout:5000}).catch(async error=>{throw new Error(await notices.innerText(),{cause:error})});
   assert(await notices.getByRole('checkbox',{name:'Ответы на мои вопросы',exact:true}).isVisible());
   assert((await notices.getByRole('switch').boundingBox()).height>=44);
+  assert.equal(await notices.getByRole('heading').count(),0);
+  assert(await page.locator('.account-install-hint').isVisible());
   await page.getByRole('button',{name:'Установите на телефон как приложение',exact:true}).click();
   const frame=page.frameLocator('.account-settings-dialog iframe');
   await frame.getByRole('heading',{name:'Как установить личный кабинет',exact:true}).waitFor();

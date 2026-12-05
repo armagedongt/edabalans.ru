@@ -92,7 +92,7 @@ OFFER_PRODUCTS: dict[str, OfferProduct] = {
         "presentation_program": [],
     },
     "recordings": {
-        "name": "Два реальных разбора участников Мастер-класса прошлых потоков",
+        "name": "Разборы реальных дневников питания",
         "description": "Оригиналы дневника и запись всей консультации.",
         "long_description": "",
         "resource": "ACCESS_CONSULTATION_RECORDINGS",

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from html import escape
 import json
 from pathlib import Path
 import sys
@@ -42,7 +43,7 @@ HTML_TEMPLATE = r"""<div id="offer-simulator">
   <section class="sim-controls" aria-label="Конструктор сценария">
     <div class="sim-field"><label for="sim-tariff">Тариф мастер-класса</label><select id="sim-tariff"><option value="minimal">Базовый</option><option value="standard">С рецептами</option><option value="consult">С консультацией</option></select></div>
     <div class="sim-field"><label for="sim-placement">Место показа</label><select id="sim-placement"></select></div>
-    <div class="sim-owned"><div class="sim-owned-title">Что уже куплено к этому моменту</div><label><input type="checkbox" data-owned="recipes"> Рецепты</label><label><input type="checkbox" data-owned="calories"> Калорийный</label><label><input type="checkbox" data-owned="training"> Тренировки</label><label><input type="checkbox" data-owned="recordings"> Записи консультаций</label><label><input type="checkbox" data-owned="consultation"> Консультация</label></div>
+    <div class="sim-owned"><div class="sim-owned-title">Что уже куплено к этому моменту</div><label><input type="checkbox" data-owned="recipes"> Рецепты</label><label><input type="checkbox" data-owned="calories"> Калорийный</label><label><input type="checkbox" data-owned="training"> Тренировки</label><label><input type="checkbox" data-owned="recordings"> __RECORDINGS_NAME__</label><label><input type="checkbox" data-owned="consultation"> Консультация</label></div>
     <div class="sim-facts" id="sim-facts"></div>
     <details class="sim-price-map"><summary>Карта цен всех ступеней</summary><div class="sim-grid" id="sim-price-grid"></div></details>
   </section>
@@ -156,6 +157,7 @@ def render_simulator() -> str:
         + HTML_TEMPLATE.replace("__COURSE_CSS__", course_css)
         .replace("__COURSE_JS__", course_js)
         .replace("__SIMULATOR_CSS__", SIMULATOR_CSS)
+        .replace("__RECORDINGS_NAME__", escape(OFFER_PRODUCTS["recordings"]["name"]))
         .replace("__PRODUCTS_JSON__", products_json)
         .replace("__OFFER_COPY_JSON__", offer_copy_json)
         .replace("__SCENARIOS_JSON__", scenarios_json)

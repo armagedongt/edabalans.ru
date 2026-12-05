@@ -656,7 +656,7 @@
     const sections = Object.entries(grouped).map(([section, entries]) => `
       <section class="pricing-section"><h3>${esc(sectionNames[section] || section)}</h3><div class="pricing-table">
         ${entries.map((entry) => `<div class="pricing-row" data-price-code="${esc(entry.code)}">
-          <div class="pricing-name"><b>${esc(entry.name)}</b><small>${esc(entry.code)}${entry.stage_code ? ` · этап ${esc(entry.stage_code)}` : ""}${entry.resource_codes.length ? ` · ${entry.resource_codes.map(esc).join(", ")}` : ""}</small></div>
+          <div class="pricing-name"><b>${esc((entry.code.startsWith("product.") && payload.product_names?.[entry.code.slice("product.".length)]) || entry.name)}</b><small>${esc(entry.code)}${entry.stage_code ? ` · этап ${esc(entry.stage_code)}` : ""}${entry.resource_codes.length ? ` · ${entry.resource_codes.map(esc).join(", ")}` : ""}</small></div>
           <div class="pricing-cell"><label>БАЗОВАЯ<input class="pricing-input" data-field="regular_amount" type="number" min="0" step="0.01" value="${esc(pricingAmount(entry.regular_amount))}"></label></div>
           <div class="pricing-cell"><label>ЗАЧЁРКНУТАЯ<input class="pricing-input" data-field="compare_at_amount" type="number" min="0" step="0.01" value="${esc(pricingAmount(entry.compare_at_amount))}"></label></div>
           <div class="pricing-cell"><label>ЦЕНА ПРОДАЖИ<input class="pricing-input" data-field="sale_amount" type="number" min="0" step="0.01" value="${esc(pricingAmount(entry.sale_amount))}"></label></div>

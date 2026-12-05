@@ -33,9 +33,9 @@
     return data;
   }
 
-  function notificationSettings(api, {showInstallLink = true} = {}) {
+  function notificationSettings(api, {showInstallLink = true, showHeading = true} = {}) {
     const section = element('section', 'day-discussion-push');
-    section.append(element('h3', '', 'Уведомления:'));
+    if (showHeading) section.append(element('h3', '', 'Уведомления:'));
     const info = element('p', 'day-discussion-note');
     info.setAttribute('role', 'status');
     const options = element('div', 'day-discussion-push-options');
@@ -1406,7 +1406,7 @@
     }
   }
 
-  async function mountNotifications(container) {
+  async function mountNotifications(container, {showHeading = true} = {}) {
     container.setAttribute('aria-busy', 'true');
     try {
       const response = await fetch('/api/account-auth/account', {cache:'no-store'});
@@ -1419,10 +1419,10 @@
       if (!response.ok) throw new Error('Не удалось проверить вход. Попробуйте ещё раз.');
       const api = (path, options) => requestForDay(1, path, options);
       await api('/push/status');
-      container.replaceChildren(notificationSettings(api, {showInstallLink:false}));
+      container.replaceChildren(notificationSettings(api, {showInstallLink:false, showHeading}));
     } catch (error) {
       container.replaceChildren(element('p', '', error.message),
-        button('Повторить', () => mountNotifications(container)));
+        button('Повторить', () => mountNotifications(container, {showHeading})));
     } finally {
       container.removeAttribute('aria-busy');
     }

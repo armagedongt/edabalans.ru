@@ -43,8 +43,8 @@ def test_owner_approved_recordings_and_consultation_copy_is_exact() -> None:
     }
     assert products["recordings"] == {
         **products["recordings"],
-        "shortName": "Два реальных разбора",
-        "fullName": "Два реальных разбора участников Мастер-класса прошлых потоков",
+        "shortName": "Разборы реальных дневников питания",
+        "fullName": "Разборы реальных дневников питания",
         "descriptor": "Оригиналы дневника и запись всей консультации.",
     }
     assert products["consultation"] == {
@@ -120,6 +120,23 @@ def seed_draft(factory: sessionmaker[Session]) -> str:
         )
         db.commit()
         return str(version.id)
+
+
+
+def test_pricing_table_reads_names_from_active_product_catalog():
+    client, factory = make_client(enabled=True)
+    seed_draft(factory)
+    try:
+        active = client.get("/admin/api/product-catalog").json()["active"]
+        item = next(product for product in active["manifest"]["products"] if product["code"] == "recordings")
+        item["fullName"] = "Проверка названия из активной редакции"
+        response = client.put("/admin/api/product-catalog", json={
+            "expected_version": active["version"], "payload": active["manifest"],
+        })
+        assert response.status_code == 200
+        assert client.get("/admin/api/pricing").json()["product_names"]["recordings"] == item["fullName"]
+    finally:
+        app.dependency_overrides.clear()
 
 
 def pricing_guards(client: TestClient, version_id: str) -> dict:

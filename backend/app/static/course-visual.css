@@ -813,3 +813,5 @@ html[data-account-theme="dark"] .course-shell .course-topbar-brand { color: var(
 .course-shell .article-head .back { padding-inline: 8px; }
 .course-shell .article-head .article-count { gap: 2px 7px; font-size: 11px; }
 }
+
+.course-shell .main:has(>[data-edabalans-footer="private"])>.content{padding-bottom:0}

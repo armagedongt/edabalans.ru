@@ -471,7 +471,7 @@ try {
   await loginFlow.native.getByRole('button',{name:'Войти'}).click()
   await loginFlow.native.locator('.account-card').first().waitFor({state:'visible'})
   assert.equal(loginFlow.requests.account,2,'Login must reload the complete account payload before rendering the dashboard')
-  assert.equal(await loginFlow.native.getByRole('button',{name:'Мастер-класс',exact:true}).isVisible(),true)
+  assert.equal(await loginFlow.native.locator('[data-course-code=masterclass]').getByRole('button',{name:'Открыть',exact:true}).isVisible(),true)
   assert.deepEqual(loginFlow.faults,[])
   await loginFlow.native.close()
 
@@ -496,7 +496,7 @@ try {
   await dashboard.native.locator('[data-offer-product="calories"]').click()
   await dashboard.native.locator('.mc-product-overlay__dialog').waitFor({state:'visible'})
   assert.equal(await dashboard.native.locator('.mc-product-sheet h1').textContent(),'Калорийный курс')
-  assert.equal(await dashboard.native.locator('[data-product-sale="calories"] .account-course-lock').count(),1)
+  assert.equal(await dashboard.native.locator('[data-course-code="calories"] .account-course-lock svg').count(),1)
   assert.equal(await dashboard.native.locator('.account-grid').count(),1,'Sales popup must preserve the cabinet behind it')
   await dashboard.native.locator('[data-product-buy="single:calories"]').click()
   await dashboard.native.locator('.mc-native-checkout__dialog').waitFor({state:'visible'})
@@ -513,10 +513,12 @@ try {
   assert.deepEqual(dashboard.faults,[])
   await dashboard.native.close()
 
-  const publicEntry=await nativePage('',{account:{...account,courses:[{...account.courses[1],purchase_mode:'public_masterclass_tariffs'}]}})
+  const publicEntry=await nativePage('',{account:{...account,courses:[{...account.courses[1],purchase_mode:'public_masterclass_tariffs'}],
+    applications:['dqs','strength','recipes','metabolism'].map(code=>({code,title:code,ready:true,owned:false}))}})
   await waitForReveal(publicEntry.native)
   assert.equal(await publicEntry.native.locator('[data-product-sale]').count(),0)
-  await publicEntry.native.locator('[data-public-masterclass="true"]').click()
+  assert.equal(await publicEntry.native.locator('.application-grid [data-public-masterclass="true"]').count(),1)
+  await publicEntry.native.locator('[data-application-code=dqs] [data-public-masterclass="true"]').click()
   await publicEntry.native.locator('#masterclass-offers-app[data-edabalans-public-masterclass="true"]').waitFor()
   await publicEntry.native.close()
 
@@ -546,7 +548,10 @@ try {
   await maintenance.native.waitForFunction(()=>window.__accountOfferContext?.focusable_product_codes)
   assert.equal(await maintenance.native.locator('[data-offer-product="calories"]').count(),0,'Late offers must not enable maintenance purchases')
   await maintenance.native.locator('button[data-account-layout]').click()
-  for(const title of ['Калорийный курс','Система рецептов'])assert.equal(await maintenance.native.getByRole('button',{name:title+' · На ремонте',exact:true}).isDisabled(),true,'Compact view must preserve maintenance locks')
+  for(const title of ['Калорийный курс','Система рецептов']){
+    const card=maintenance.native.locator('.account-card').filter({has:maintenance.native.getByRole('heading',{name:title,exact:true})})
+    assert.equal(await card.getByRole('button',{name:'На ремонте',exact:true}).isDisabled(),true,'Compact view must preserve maintenance locks')
+  }
   await capture(maintenance.native,'account-maintenance')
   await captureSnapshot(maintenance.native,'account-maintenance')
   assert.deepEqual(maintenance.faults,[])

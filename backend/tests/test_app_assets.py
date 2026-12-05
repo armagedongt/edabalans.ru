@@ -703,7 +703,6 @@ def test_masterclass_fragments_and_shared_assets_are_public(monkeypatch) -> None
     ]
     assert "account-state" not in application_renderer
     assert "canContinue=item.state==='entitled_locked'" in application_renderer
-    assert "item.action_label||'Открыть'" in application_renderer
     assert "item.action_label||'Продолжить Мастер-класс'" in application_renderer
     assert "data-dqs-send" not in application_renderer
     assert "applicationIcon(item.code)" in application_renderer
@@ -711,9 +710,9 @@ def test_masterclass_fragments_and_shared_assets_are_public(monkeypatch) -> None
     icons = dict(re.findall(r"(dqs|strength|recipes|metabolism):'([^']+)'", account))
     assert set(icons) == {"dqs", "strength", "recipes", "metabolism"}
     assert len(set(icons.values())) == 4
-    assert "item.ready?(item.owned?'Открыть':'Доступ закрыт'):'Скоро'" in account
+    assert "soon?'Скоро':'Доступ закрыт'" in application_renderer
     course_renderer = account[account.index("function card") : account.index("function applicationIcon")]
-    assert "data-course-waiting" in course_renderer
+    assert "data-card-state" in course_renderer
     assert "item.ready?'Доступ закрыт':'Скоро'" in course_renderer
     assert "'В разработке'" not in account
     assert "'Куплен, готовится'" not in account
