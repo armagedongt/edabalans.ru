@@ -689,6 +689,7 @@ for(const width of [430,1440]){
 {
  const responsive=await open(430),page=responsive.page;
  await page.getByRole('button',{name:'Выбрать тренировку №4',exact:true}).click();
+ await page.getByRole('dialog',{name:'Тренировка №4'}).getByRole('button',{name:'Закрыть'}).click();
  const record=page.locator('.st-history-row').first().locator('article[data-session-index="3"]');
  const draft=record.locator('input[data-field=planWeight]').first();
  await draft.focus();await draft.evaluate(()=>new Promise(resolve=>setTimeout(resolve,0)));await draft.fill('92');

@@ -31,7 +31,7 @@ try{for(const width of [360,430,768,1440]){
     const users=Array.from({length:36},(_,index)=>({...clients[0],user_id:'overflow-'+index,display_name:'Клиент '+(index+1),email:'client'+(index+1)+'@example.test'}));
     return route.fulfill({json:{ok:true,users,more:false}});
    }
-   const users=clients.filter(u=>(scope==='all'||favorites.includes(u.user_id)||(scope==='used'?u.has_record:(u.has_opened_app&&Date.parse(u.last_opened_at)>=Date.now()-30*86400000)))&&(!q||(u.display_name+' '+u.email).toLowerCase().includes(q))).sort((a,b)=>Number(favorites.includes(b.user_id))-Number(favorites.includes(a.user_id))||(Date.parse(b.last_workout_date)||0)-(Date.parse(a.last_workout_date)||0));
+   const users=clients.filter(u=>((!q&&favorites.length)?favorites.includes(u.user_id): scope==='all'||favorites.includes(u.user_id)||(scope==='used'?u.has_record:(u.has_opened_app&&Date.parse(u.last_opened_at)>=Date.now()-30*86400000)))&&(!q||(u.display_name+' '+u.email).toLowerCase().includes(q))).sort((a,b)=>Number(favorites.includes(b.user_id))-Number(favorites.includes(a.user_id))||(Date.parse(b.last_workout_date)||0)-(Date.parse(a.last_workout_date)||0));
    return route.fulfill({json:{ok:true,users,more:false}});
   }
   if(url.pathname===`/admin/api/apps/strength/users/${ids[0]}`){reads++;return route.fulfill({json:{has_state:true}});}
@@ -80,7 +80,14 @@ try{for(const width of [360,430,768,1440]){
  await input.fill('');await rows.filter({hasText:'boris@example.test'}).waitFor();
  const otherContext=await browser.newContext({viewport:{width:1440,height:900}}),otherPage=await otherContext.newPage();
  await otherPage.route('http://127.0.0.1:8828/**',handleRoute);
- await otherPage.goto('http://127.0.0.1:8828/training');await otherPage.getByRole('button',{name:'Выбрать клиента',exact:true}).click();
+ const preloaded=otherPage.waitForResponse(response=>new URL(response.url()).searchParams.getAll('favorite_ids').includes(ids[2]));
+ await otherPage.goto('http://127.0.0.1:8828/training');await (await preloaded).finished();
+ await otherPage.evaluate(()=>new Promise(requestAnimationFrame));
+ const immediatelyVisible=await otherPage.evaluate(()=>{
+  document.querySelector('.ed-client-button').click();
+  return document.querySelector('#ed-client-favorites .ed-client-row')?.textContent;
+ });
+ assert(immediatelyVisible?.includes('Виктор'),'first picker render already contains the preloaded favorite');
  await otherPage.getByRole('button',{name:'Убрать из избранного: Виктор',exact:true}).waitFor();
  assert.equal(await otherPage.evaluate(()=>localStorage.length),0,'second device sees server favorites without local storage');
  const own=dialog.getByRole('button',{name:'Мои данные',exact:true});

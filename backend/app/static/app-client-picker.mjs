@@ -62,7 +62,10 @@ export function mount(root, app, context, host, admin) {
   const identity = context.selected || context.actor || {};
   const strengthPicker = app === 'strength';
   const favoriteKey = 'edabalans-client-favorites:' + (context.actor?.user_id || 'admin') + ':' + app;
-  let favorites = new Set();
+  let favorites = new Set(), favoriteUsers = [], favoritesLoaded = false;
+  let favoriteGeneration = 0, favoritePreload;
+  const favoriteEndpoint = admin ? '/admin/api/apps/client-favorites' : '/api/apps/manager/favorites';
+  const directoryEndpoint = admin ? '/admin/api/apps/client-directory' : '/api/apps/manager/users';
   let legacyFavorites = [], pendingFavoriteWrite, dialogCleanup;
   try {
     const saved = JSON.parse(localStorage.getItem(favoriteKey) || '[]');
@@ -215,7 +218,7 @@ export function mount(root, app, context, host, admin) {
       for (const place of strengthHeaders) {
         if (!place.querySelector('.ed-client-button')) place.replaceChildren(clientButton());
         const header = place.closest('.st-session-toolbar, .st-top');
-        if (place.closest('.st-template-board-heading')) continue;
+        if (place.closest('.st-template-board-heading, .st-internal-toolbar')) continue;
         if (header && !header.querySelector('.ed-app-switch-button')) {
           const slot = header.querySelector('[data-strength-app-icon]');
           const switcher = appSwitchButton();
@@ -277,6 +280,35 @@ export function mount(root, app, context, host, admin) {
     url.hash = '';
     location.assign(url.href);
   }
+  async function syncFavorites() {
+    if (pendingFavoriteWrite) await pendingFavoriteWrite.catch(() => {});
+    const request = ++favoriteGeneration;
+    let data = await api(favoriteEndpoint + '?' + new URLSearchParams({app_code:app}));
+    if (request !== favoriteGeneration) return;
+    if (legacyFavorites.length) {
+      data = await api(favoriteEndpoint, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({app_code:app,import_ids:legacyFavorites})});
+      legacyFavorites = [];
+      try { localStorage.removeItem(favoriteKey); } catch {}
+    }
+    if (request === favoriteGeneration) {
+      const ids=data.favorite_ids;
+      if(strengthPicker&&(ids.length!==favorites.size||ids.some(id=>!favorites.has(id))))favoritesLoaded=false;
+      favorites=new Set(ids);
+    }
+  }
+  function preloadFavorites() {
+    favoritePreload ||= (async () => {
+      await syncFavorites();
+      const revision = favoriteGeneration;
+      const params = new URLSearchParams({app_code:app, scope:'all'});
+      for (const id of favorites) params.append('favorite_ids', id);
+      const data = favorites.size ? await api(directoryEndpoint + '?' + params) : {users:[]};
+      if (revision !== favoriteGeneration) return;
+      favoriteUsers = data.users.filter(user => favorites.has(user.user_id));
+      favoritesLoaded = true;
+    })().finally(() => { favoritePreload = null; });
+    return favoritePreload;
+  }
   async function open(button) {
     dialogCleanup?.();
     dialog?.remove(); opener = button;
@@ -305,28 +337,13 @@ export function mount(root, app, context, host, admin) {
       favoritesToggle.setAttribute('aria-expanded', String(favoritesExpanded));
       favoritesToggle.onclick = () => { favoritesExpanded = !favoritesExpanded; renderRows(); };
     }
-    let generation = 0, favoriteGeneration = 0, timer, offset = 0, busy = false, favoriteBusy = false, scope = strengthPicker ? 'all' : admin ? 'active' : 'used', users = [];
-    let favoriteUsers = [], favoritesLoaded = false;
-    const favoriteEndpoint = admin ? '/admin/api/apps/client-favorites' : '/api/apps/manager/favorites';
-    async function syncFavorites() {
-      if (pendingFavoriteWrite) await pendingFavoriteWrite.catch(() => {});
-      const request = ++favoriteGeneration;
-      let data = await api(favoriteEndpoint + '?' + new URLSearchParams({app_code:app}));
-      if (request !== favoriteGeneration || !currentDialog.isConnected) return;
-      if (legacyFavorites.length) {
-        data = await api(favoriteEndpoint, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({app_code:app,import_ids:legacyFavorites})});
-        legacyFavorites = [];
-        try { localStorage.removeItem(favoriteKey); } catch {}
-      }
-      if (request === favoriteGeneration && currentDialog.isConnected) {
-        const ids=data.favorite_ids;
-        if(strengthPicker&&(ids.length!==favorites.size||ids.some(id=>!favorites.has(id))))favoritesLoaded=false;
-        favorites=new Set(ids);
-      }
-    }
+    let generation = 0, timer, offset = 0, busy = false, favoriteBusy = false, scope = strengthPicker ? 'all' : admin ? 'active' : 'used', users = [];
     async function refreshFavorites() {
       if (!currentDialog.isConnected || !currentDialog.open || document.visibilityState === 'hidden' || favoriteBusy) return;
-      try { await syncFavorites(); if (currentDialog.isConnected && currentDialog.open) await draw(false,true); }
+      try {
+        if (strengthPicker) { const before = JSON.stringify(favoriteUsers); await preloadFavorites(); if (currentDialog.open && before !== JSON.stringify(favoriteUsers)) renderRows(); }
+        else { await syncFavorites(); if (currentDialog.open) await draw(false,true); }
+      }
       catch(error) { if (currentDialog.isConnected) message.textContent=error.message; }
     }
     dialogCleanup = () => { window.removeEventListener('focus',refreshFavorites); document.removeEventListener('visibilitychange',refreshFavorites); };
@@ -359,6 +376,8 @@ export function mount(root, app, context, host, admin) {
       return scope === 'all' && !input.value.trim();
     }
     function renderRows() {
+      const focus = list.contains(document.activeElement) ? document.activeElement : null;
+      const focusedUser = focus?.closest('.ed-client-item')?.dataset.userId;
       list.replaceChildren();
       if(!strengthPicker)users.sort((a,b) => Number(favorites.has(b.user_id))-Number(favorites.has(a.user_id)) || (Date.parse(b.last_opened_at)||0)-(Date.parse(a.last_opened_at)||0));
       favoritesToggle?.setAttribute('aria-expanded', String(favoritesExpanded));
@@ -395,11 +414,15 @@ export function mount(root, app, context, host, admin) {
               favoritesExpanded = true;
               if (strengthPicker && !favoriteUsers.some(item=>item.user_id===user.user_id)) favoriteUsers.push(user);
             }
-            if (currentDialog.isConnected && currentDialog.open) { renderRows(); await draw(false,true); }
+            if (currentDialog.isConnected && currentDialog.open) { renderRows(); if (!strengthPicker) await draw(false,true); }
           } catch(error) { if (currentDialog.isConnected) message.textContent=error.message; }
           finally { pendingFavoriteWrite=null; favoriteBusy=false; if(star.isConnected)star.disabled=false; }
         };
         item.append(row, star); (inFavorites ? favoriteList : list).append(item);
+        if (user.user_id === focusedUser) {
+          const replacement = focus.classList.contains('ed-client-favorite') ? star : row;
+          queueMicrotask(() => { if (replacement.isConnected && document.activeElement === document.body) replacement.focus({preventScroll: true}); });
+        }
       }
       if (strengthPicker && showsStrengthFavorites()) {
         const heading = document.createElement('h3'); heading.className = 'ed-client-group'; heading.textContent = 'Избранное';
@@ -418,24 +441,18 @@ export function mount(root, app, context, host, admin) {
         }
       }
       const query = input.value.trim(), search = scope !== 'all' || Boolean(query);
-      if (!search && !strengthPicker) { users = []; list.replaceChildren(); more.hidden = true; message.textContent = 'Введите имя или email для поиска по всей базе.'; return; }
+      if (!search && strengthPicker) {
+        more.hidden = true;
+        message.textContent = '';
+        return;
+      }
+      if (!search) { users = []; list.replaceChildren(); more.hidden = true; message.textContent = 'Введите имя или email для поиска по всей базе.'; return; }
       more.hidden = true; message.textContent = 'Загружаю…';
       try {
         const params = new URLSearchParams({q:query, offset:String(offset), app_code:app, scope});
         if (!strengthPicker) for (const id of favorites) params.append('favorite_ids', id);
-        const endpoint = admin ? '/admin/api/apps/client-directory' : '/api/apps/manager/users';
-        const favoriteParams = new URLSearchParams({app_code:app,scope:'all'});
-        for (const id of favorites) favoriteParams.append('favorite_ids',id);
-        const refresh = strengthPicker && !search && !append && (!favoritesLoaded || preserve);
-        const [data, preferred] = await Promise.all([
-          search ? api(endpoint + '?' + params) : {users:[],more:false},
-          refresh && favorites.size ? api(endpoint + '?' + favoriteParams).catch(()=>null) : null,
-        ]);
+        const data = await api(directoryEndpoint + '?' + params);
         if (generation !== request || !currentDialog.open) return;
-        if (refresh && (preferred || !favorites.size)) {
-          favoriteUsers = (preferred?.users||[]).filter(user=>favorites.has(user.user_id));
-          favoritesLoaded = true;
-        }
         users = [...new Map([...(append ? users : []), ...data.users].map(user => [user.user_id, user])).values()]; renderRows();
         offset += data.users.length; more.hidden = !data.more;
         message.textContent = !search || users.length ? '' : strengthPicker || scope === 'all' ? 'Ничего не найдено' : 'Пока нет пользователей. Найдите клиента во вкладке «Все клиенты».';
@@ -465,11 +482,29 @@ export function mount(root, app, context, host, admin) {
     else { currentDialog.style.bottom = inset + 'px'; currentDialog.style.top = 'auto'; }
     if (strengthPicker) currentDialog.style.maxHeight = Math.max(180, innerHeight - inset - 12) + 'px';
     input.focus();
-    try { message.textContent='Загружаю избранное…'; await syncFavorites(); favoritesExpanded=strengthPicker||favorites.size>0; await draw(); }
+    try {
+      if (strengthPicker) {
+        if (favoritesLoaded) { renderRows(); await refreshFavorites(); }
+        else {
+          message.textContent = 'Загружаю избранное…';
+          await preloadFavorites();
+          if (currentDialog.open) {
+            renderRows();
+            if (showsStrengthFavorites()) message.textContent = '';
+          }
+        }
+      } else {
+        message.textContent = 'Загружаю избранное…';
+        await syncFavorites();
+        favoritesExpanded = favorites.size > 0;
+        await draw();
+      }
+    }
     catch(error) { if(currentDialog.isConnected)message.textContent=error.message; }
   }
   const observer = new MutationObserver(decorate);
   if (!admin) observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter:['data-journal-header']});
   decorate();
+  if (strengthPicker) preloadFavorites().catch(() => {});
   return {open};
 }

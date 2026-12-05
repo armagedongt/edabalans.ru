@@ -71,6 +71,18 @@ try {
   await page.getByRole('button',{name:'Выбрать тренировку №76',exact:true}).waitFor();
   assert.equal(await drafts.count(),2);
   assert.deepEqual(await snapshots(),['60','0','20','']);
+  const number=page.getByRole('button',{name:'Выбрать тренировку №76',exact:true});
+  await number.click();
+  const overview=page.getByRole('dialog',{name:'Тренировка №76'});
+  await overview.waitFor();
+  assert.equal(await number.getAttribute('aria-expanded'),'true');
+  assert((await overview.getByRole('heading',{level:3}).count())>0);
+  assert.equal(await overview.getByRole('columnheader',{name:'Факт',exact:true}).count(),0);
+  await page.keyboard.press('Escape');
+  await overview.waitFor({state:'hidden'});
+  const controls=await page.locator('.st-progression-toggle,.st-view-toggle,.st-toolbar-add').evaluateAll(nodes=>nodes.map(node=>node.className));
+  assert.deepEqual(controls,['st-progression-toggle','st-view-toggle','st-toolbar-add']);
+  assert.equal(await page.locator('.st-toolbar-add svg').count(),1);
   assert.deepEqual(errors,[]);
   console.log('Undated drafts and per-exercise plan queue PASS');
 }finally{await browser.close();}

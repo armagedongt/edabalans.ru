@@ -97,7 +97,7 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  };
  const compact=async value=>{if((await eye().getAttribute('aria-pressed')==='true')!==value)await eye().click();};
  const indexOf=id=>state.sessions.findIndex(s=>s.session_id===id);
- const select=async id=>{await page.getByRole('button',{name:'Выбрать тренировку №'+state.sessions.find(s=>s.session_id===id).session_number,exact:true}).first().click();};
+ const select=async id=>{await page.getByRole('button',{name:'Выбрать тренировку №'+state.sessions.find(s=>s.session_id===id).session_number,exact:true}).first().click();await page.getByRole('dialog',{name:/^Тренировка №/}).getByRole('button',{name:'Закрыть'}).click();};
  const dateButton=id=>page.getByRole('button',{name:'Календарь тренировки №'+state.sessions.find(s=>s.session_id===id).session_number,exact:true}).first();
  const actualCards=()=>page.locator('article[data-exercise-id]').evaluateAll(cs=>cs.map(c=>c.dataset.sessionIndex+'|'+c.dataset.exerciseId).sort());
  await chooseTemplate('Все');

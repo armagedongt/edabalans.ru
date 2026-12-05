@@ -296,28 +296,40 @@
       }
     });
     let pickerRequest;
+    function loadPicker() {
+      return pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261205-favorites-preload").then(({ mount }) =>
+        mount(toolbar, code === "client-diary" ? "dashboard" : code, {
+          can_manage: true, selected: { user_id: user.id }
+        }, location.origin, {
+          button, maySwitch, navigate: (id) => location.assign(applicationUserHref(code, id))
+        })
+      ).catch(error => { pickerRequest = null; throw error; });
+    }
     async function openManagedClient(trigger) {
       if (trigger.disabled) return;
+      if (toolbar.nextElementSibling?.classList.contains("admin-client-picker-error")) toolbar.nextElementSibling.remove();
       trigger.disabled = true;
       try {
-        pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261205-app-switch").then(({ mount }) =>
-          mount(toolbar, code === "client-diary" ? "dashboard" : code, {
-            can_manage: true, selected: { user_id: user.id }
-          }, location.origin, {
-            button, maySwitch, navigate: (id) => location.assign(applicationUserHref(code, id))
-          })
-        );
-        const picker = await pickerRequest;
+        const picker = await loadPicker();
         trigger.disabled = false;
         if (trigger.isConnected) await picker.open(trigger);
       } catch {
         pickerRequest = null;
         trigger.disabled = false;
-        if (trigger.isConnected) window.alert("Не удалось открыть список клиентов. Попробуйте ещё раз.");
+        if (trigger.isConnected && code !== "strength") {
+          window.alert("Не удалось открыть список клиентов. Попробуйте ещё раз.");
+        } else if (trigger.isConnected) {
+          const status = document.createElement("p");
+          status.className = "admin-client-picker-error";
+          status.setAttribute("role", "alert");
+          status.textContent = "Не удалось открыть список клиентов. Попробуйте ещё раз.";
+          toolbar.after(status);
+        }
       }
     }
     button.onclick = () => openManagedClient(button);
     if (code === "strength") {
+      loadPicker().catch(() => {});
       root.querySelector(".admin-managed-app")?.addEventListener("click", event => {
         const trigger = event.target.closest("[data-template-client]");
         if (trigger) openManagedClient(trigger);

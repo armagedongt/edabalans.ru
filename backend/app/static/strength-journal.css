@@ -289,7 +289,7 @@
    Do not multiply sizes by the chosen scale again; --st-row-scale stays 1. */
 #strength-app .st-progression-bar button{min-height:calc(32px * var(--st-row-scale,1));padding-block:calc(5px * var(--st-row-scale,1));font-size:min(calc(11px * var(--st-row-scale,1)),15px)}
 .st-progression-bar:has(.st-progression-info){--st-progression-info-width:24px}
-#strength-app .st-progression-bar .st-progression-trigger{flex:1;min-width:0;padding-inline:3px;white-space:nowrap;font-size:clamp(10px,calc((100cqi - var(--st-progression-info-width,0px) - 6px) / 14),13px)}
+#strength-app .st-progression-bar .st-progression-trigger{flex:1;min-width:0;padding-inline:3px;white-space:nowrap;font-size:min(11px,calc((100cqi - var(--st-progression-info-width,0px) - 6px) / 12))}
 #strength-app .st-progression-bar .st-progression-info{flex:0 0 24px;width:24px;padding-inline:0;border-left:1px solid var(--st-accent-line)}
 .st-set-actions{display:flex;flex:1;gap:4px}
 .st-exercise-action-row .st-set-actions{flex:none}
@@ -431,7 +431,7 @@
 .st-date-cell .st-date-field{flex:1 1 124px}
 #strength-app .st-date-cell>:is(.st-send-plan,.st-toolbar-delete){width:34px;min-width:34px;height:34px;min-height:34px}
 .st-history-row{margin-bottom:10px}
-.st-history-actions{margin-top:4px;margin-bottom:8px;padding:4px 0 7px;border-bottom:1px dashed var(--st-accent-line)}
+.st-history-actions{margin-top:4px;margin-bottom:8px;padding:4px 0 7px}
 .st-compact-action-scroll{direction:rtl;overflow:auto}
 .st-compact-action-scroll>.st-history-actions{direction:ltr;width:max-content;min-width:100%;justify-content:flex-end}
 #strength-app .st-inline-add-exercise{background:var(--st-accent-soft)}
@@ -528,3 +528,14 @@
 #strength-app .st-remove-template{background:var(--st-accent-soft);color:var(--st-accent);border-color:var(--st-accent-line)}
 #strength-app .st-remove-danger{background:#ffefef;color:#a03136;border-color:#e6a9ac}
 .st-removal-note{margin:10px 0 0;color:var(--st-muted);font-size:13px;line-height:1.45}
+
+#strength-app .st-toolbar-add svg{display:block;width:20px;height:20px;stroke-width:2.5;stroke-linecap:round}
+#strength-app .st-session-number[aria-expanded="true"]{background:#ffead4;border-color:#d99a56;color:#9a4d0a}
+.st-workout-overview.st-modal{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box}
+.st-workout-overview .st-modal-title{margin:0}
+.st-workout-overview .st-overview-meta{margin:0 0 12px;color:#526373}
+.st-workout-overview section{padding:10px 0;border-top:1px solid var(--st-accent-line)}
+.st-workout-overview h3,.st-workout-overview p{margin:0 0 6px}
+.st-workout-overview p{white-space:pre-wrap;overflow-wrap:anywhere}
+.st-workout-overview table{width:100%;margin-bottom:6px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.st-workout-overview th,.st-workout-overview td{padding:4px 6px;text-align:left;border-bottom:1px solid #e6edf2}
