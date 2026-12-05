@@ -1,0 +1,268 @@
+(() => {
+  'use strict';
+
+  const courses = new Map([
+    ['ACCESS_MASTERCLASS', 'Мастер-класс'],
+    ['ACCESS_RECIPES', 'Система рецептов'],
+    ['ACCESS_CALORIES', 'Калорийный курс'],
+    ['ACCESS_STRENGTH', 'Курс тренировок'],
+  ]);
+  const levels = ['Право', 'Старт', 'Открыто'];
+  const amountLimit = 10_000_000;
+  const rubles = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 });
+  const demoKey = '#offer-demo=';
+  const demoPage = Boolean(document.body?.dataset.preview);
+  let dialog;
+  let ranks = new Map();
+  let activeCourses = [];
+  let preview = false;
+
+  function displayError(message = '') {
+    const target = dialog.querySelector('[data-offer-error]');
+    target.textContent = message;
+    target.hidden = !message;
+  }
+
+  function renderLevels() {
+    const table = dialog.querySelector('tbody');
+    table.replaceChildren();
+    for (const [code, name] of activeCourses) {
+      const row = table.insertRow();
+      const heading = document.createElement('th');
+      heading.scope = 'row';
+      heading.textContent = name;
+      row.append(heading);
+      for (const [index, title] of levels.entries()) {
+        const cell = row.insertCell();
+        const button = document.createElement('button');
+        const rank = index + 1;
+        button.type = 'button';
+        button.className = 'board-offer-level';
+        button.dataset.code = code;
+        button.dataset.rank = rank;
+        button.setAttribute('aria-label', name + ' · ' + title);
+        cell.append(button);
+      }
+    }
+    refreshLevels();
+  }
+
+  function refreshLevels() {
+    for (const button of dialog.querySelectorAll('[data-rank]')) {
+      const selected = (ranks.get(button.dataset.code) || 0) >= Number(button.dataset.rank);
+      button.setAttribute('aria-pressed', String(selected));
+      button.textContent = selected ? '✓' : '–';
+    }
+  }
+
+  function previewUrl(payload, recipientKnown) {
+    const url = new URL(location.href);
+    url.hash = demoKey + encodeURIComponent(JSON.stringify({
+      amount: payload.final_amount,
+      codes: payload.resource_codes,
+      recipientKnown,
+    }));
+    return url.href;
+  }
+
+  function mountDemoPayment() {
+    if (!demoPage || !location.hash.startsWith(demoKey)) return;
+    let data;
+    try {
+      data = JSON.parse(decodeURIComponent(location.hash.slice(demoKey.length)));
+    } catch {
+      return;
+    }
+    const names = Array.isArray(data?.codes) ? data.codes.map(code => courses.get(code)).filter(Boolean) : [];
+    if (!names.length || !Number.isFinite(data.amount) || data.amount <= 0 || data.amount > amountLimit) return;
+
+    const page = document.createElement('main');
+    page.className = 'board-offer-payment-demo';
+    page.innerHTML = '<header><p>Демонстрация оплаты</p><h1>Страница индивидуальной оплаты</h1></header>' +
+      '<p>Если я прислал вам эту страницу, значит, я уже согласовал с вами покупку и цену. Сумма уже указана.</p>' +
+      '<section class="board-offer-payment-card" aria-label="Состав и сумма">' +
+      '<div class="board-offer-payment-total"><span>К оплате</span><strong></strong></div>' +
+      '<ul aria-label="Продукты в предложении"></ul>' +
+      '<label>Электронная почта<input type="email" placeholder="name@example.com" autocomplete="off"></label>' +
+      '<p><label><input type="checkbox"> Принимаю публичную оферту</label></p>' +
+      '<p data-demo-consent><label><input type="checkbox"> Даю согласие на обработку персональных данных</label></p>' +
+      '<button class="primary" type="button" disabled>К оплате</button></section>';
+    page.querySelector('strong').textContent = rubles.format(data.amount);
+    for (const name of names) {
+      const entry = document.createElement('li');
+      entry.textContent = name;
+      page.querySelector('ul').append(entry);
+    }
+    if (data.recipientKnown) {
+      page.querySelector('input[type=email]').closest('label').hidden = true;
+      page.querySelector('[data-demo-consent]').hidden = true;
+    }
+    for (const element of document.body.children) element.hidden = true;
+    document.body.append(page);
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submitButton = form.querySelector('[data-offer-submit]');
+    if (submitButton.disabled) return;
+    displayError();
+    const data = new FormData(form);
+    const email = String(data.get('email')).trim();
+    const finalAmount = Number(data.get('final_amount'));
+    const standardValue = String(data.get('standard_amount')).trim();
+    const standardAmount = standardValue ? Number(standardValue) : null;
+    const expiresDays = Number(data.get('expires_days'));
+    const entries = Array.from(ranks).filter(([, rank]) => rank > 0);
+    if (!entries.length) return displayError('Выберите хотя бы один курс.');
+    if (standardAmount !== null && standardAmount < finalAmount) {
+      return displayError('Обычная стоимость должна быть не ниже суммы к оплате.');
+    }
+
+    const payload = {
+      email,
+      resource_codes: entries.map(([code]) => code),
+      resource_settings: entries.map(([code, rank]) => ({
+        resource_code: code,
+        start_open: rank >= 2,
+        all_lessons_open: rank === 3,
+      })),
+      final_amount: finalAmount,
+      standard_amount: standardAmount,
+      expires_days: expiresDays,
+    };
+
+    let href;
+    submitButton.disabled = true;
+    dialog.dataset.busy = 'true';
+    try {
+      if (preview) {
+        href = previewUrl(payload, form.elements.email.readOnly);
+      } else {
+        const response = await fetch('/admin/api/personal-access-links', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          cache: 'no-store',
+        });
+        if (response.status === 401) throw new Error('Войдите в админку заново.');
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok || typeof data.url !== 'string') {
+          throw new Error(typeof data.detail === 'string' ? data.detail : 'Не удалось создать ссылку. Проверьте сумму, почту и доступы.');
+        }
+        const url = new URL(data.url, location.origin);
+        if (!url.pathname.startsWith('/access-links/') || (url.protocol !== 'https:' && url.origin !== location.origin)) {
+          throw new Error('Получена недопустимая ссылка.');
+        }
+        href = url.href;
+      }
+    } catch (error) {
+      displayError(error.message);
+      return;
+    } finally {
+      submitButton.disabled = false;
+      delete dialog.dataset.busy;
+    }
+    const output = dialog.querySelector('[data-offer-output]');
+    output.hidden = false;
+    output.querySelector('input').value = href;
+    output.querySelector('a').href = href;
+    dialog.querySelector('[data-offer-form]').hidden = true;
+    output.querySelector('input').focus();
+  }
+
+  function ensureDialog() {
+    if (dialog) return;
+    dialog = document.createElement('dialog');
+    dialog.className = 'board-offer-dialog';
+    dialog.setAttribute('aria-labelledby', 'board-offer-title');
+    dialog.innerHTML = '<div class="board-offer-header"><h2 id="board-offer-title">Персональное предложение</h2>' +
+      '<button type="button" class="control" data-offer-close aria-label="Закрыть">×</button></div>' +
+      '<form data-offer-form>' +
+      '<label>Почта получателя <span class="board-offer-email-hint"></span><input name="email" type="email" maxlength="320" placeholder="name@example.com"></label>' +
+      '<p class="board-offer-mode"></p>' +
+      '<p class="board-offer-mode">Право — открыть по правилам курса. Старт — открыть сразу. Открыто — сразу показать все уроки.</p>' +
+      '<table class="board-offer-table" aria-label="Доступы после оплаты"><thead><tr><th scope="col">Курс</th><th scope="col">Право</th><th scope="col">Старт</th><th scope="col">Открыто</th></tr></thead><tbody></tbody></table>' +
+      '<div class="board-offer-amounts"><label>К оплате, ₽<input name="final_amount" type="number" min="0.01" max="10000000" step="0.01" inputmode="decimal" required></label>' +
+      '<label>Обычная цена, ₽<input name="standard_amount" type="number" min="0" max="10000000" step="0.01" inputmode="decimal" placeholder="По желанию"></label>' +
+      '<label>Срок ссылки, дней<input name="expires_days" type="number" min="1" max="365" value="14" step="1" inputmode="numeric" required></label></div>' +
+      '<p data-offer-error role="alert" hidden></p>' +
+      '<div class="board-offer-actions"><button class="primary" type="submit" data-offer-submit>Сформировать ссылку</button></div></form>' +
+      '<section data-offer-output hidden><label>Ссылка <input type="text" readonly></label>' +
+      '<div class="board-offer-actions"><a class="control" target="_blank" rel="noopener">Открыть</a><button type="button" class="primary" data-offer-copy>Скопировать</button></div>' +
+      '<p class="board-offer-copy-status" role="status"></p></section>';
+    document.body.append(dialog);
+
+    dialog.querySelector('form').addEventListener('submit', submit);
+    dialog.addEventListener('cancel', (event) => {
+      if (dialog.dataset.busy) event.preventDefault();
+    });
+    dialog.addEventListener('click', async (event) => {
+      if (!(event.target instanceof HTMLElement)) return;
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.hasAttribute('data-offer-close') && !dialog.dataset.busy) dialog.close();
+      if (button.dataset.rank && !dialog.dataset.busy) {
+        const rank = Number(button.dataset.rank);
+        const current = ranks.get(button.dataset.code) || 0;
+        ranks.set(button.dataset.code, current >= rank ? rank - 1 : rank);
+        displayError();
+        refreshLevels();
+      }
+      if (button.hasAttribute('data-offer-copy')) {
+        const input = dialog.querySelector('[data-offer-output] input');
+        const status = dialog.querySelector('[role=status]');
+        try {
+          await navigator.clipboard.writeText(input.value);
+          status.textContent = 'Ссылка скопирована.';
+        } catch {
+          input.select();
+          status.textContent = 'Ссылка выделена для копирования.';
+        }
+      }
+    });
+  }
+
+  async function open({ email = '', preview: local = false } = {}) {
+    ensureDialog();
+    if (dialog.open || dialog.dataset.busy) return;
+    preview = Boolean(local) && demoPage;
+    const form = dialog.querySelector('form');
+    form.reset();
+    form.hidden = false;
+    dialog.querySelector('[data-offer-output]').hidden = true;
+    dialog.querySelector('[role=status]').textContent = '';
+    displayError();
+    const recipient = form.elements.email;
+    recipient.value = email;
+    recipient.required = !preview;
+    recipient.readOnly = Boolean(email);
+    dialog.querySelector('.board-offer-email-hint').textContent = preview && !email ? '· можно оставить пустой' : '';
+    dialog.querySelector('.board-offer-mode').textContent = preview
+      ? 'Локальная демонстрация. Ссылка не принимает оплату.'
+      : 'Ссылка закрепляется за указанной почтой.';
+    ranks = new Map();
+    activeCourses = preview ? Array.from(courses) : [];
+    const submitButton = form.querySelector('[data-offer-submit]');
+    submitButton.disabled = !preview;
+    renderLevels();
+    dialog.showModal();
+    if (preview) return;
+    try {
+      const response = await fetch('/admin/api/resources', { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      const names = new Map(data.map(({ code, name }) => [code, name]));
+      activeCourses = Array.from(courses).filter(([code]) => names.has(code)).map(([code, name]) => [code, names.get(code) || name]);
+      renderLevels();
+      if (!activeCourses.length) throw new Error();
+      submitButton.disabled = false;
+    } catch {
+      displayError('Список действующих курсов не загрузился. Закройте окно и попробуйте снова.');
+    }
+  }
+
+  window.ClientBoardOffer = { open };
+  if (demoPage) mountDemoPayment();
+})();

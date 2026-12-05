@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Клиенты</title><link rel="stylesheet" href="/admin/client-board/static/styles.css"></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Клиенты</title><link rel="stylesheet" href="/admin/client-board/static/styles.css"><link rel="stylesheet" href="/admin/client-board/static/personal-offer.css"></head>
 <body>
 <header class="bar">
   <div class="bar-inner">
-    <a class="brand" href="/admin"><img class="brand-logo" src="/favicon.png" alt=""><span>Похудение — это есть.рф</span></a>
-    <div class="workspace-title"><h1>Клиенты</h1><p id="today"></p></div>
+    <div class="board-brand"><a href="/admin"><img class="brand-logo" src="/assets/brain-logo.png" alt="">ПОХУДЕНИЕ — ЭТО ЕСТЬ.РФ</a><h1>Клиенты</h1></div>
     <nav class="bar-actions" aria-label="Рабочие разделы">
       <button type="button" class="control update" id="refresh" aria-label="Обновить" title="Обновить"><span data-icon="refresh"></span><span>Обновить</span></button>
       <button type="button" class="control" data-action="notifications">Уведомления <span id="notification-count" class="badge" hidden></span></button>
+      <button type="button" class="control" data-action="offer-new">Персональная ссылка</button>
       <a class="control" href="/crm?people=leads">Лиды</a>
     </nav>
   </div>
@@ -18,12 +18,12 @@
       <div class="list-tools">
         <nav class="tabs filters" aria-label="Фильтр клиентов">
           <button data-filter="active" aria-pressed="true">Активные <span id="active-count"></span></button>
-          <button data-filter="attention" aria-pressed="false">Сигналы <span id="attention-count"></span></button>
+          <button data-filter="attention" aria-pressed="false">Требуют внимания <span id="attention-count"></span></button>
           <button data-filter="archived" aria-pressed="false">Архив</button>
         </nav>
         <label class="search"><span data-icon="search"></span><input id="search" type="search" aria-label="Поиск по имени или почте" placeholder="Имя или почта"></label>
       </div>
-      <div class="list-card"><div class="list-legend" aria-hidden="true"><span>Имя / почта</span><span class="legend-alert" title="Открытые напоминания" aria-label="Напоминания"></span><span></span><span class="legend-status">Статус</span><span>Сумма, ₽</span></div><div id="clients"></div></div>
+      <div class="list-card"><div class="list-legend" aria-hidden="true"><span>Клиент</span><span class="legend-alert" title="Открытые напоминания" aria-label="Напоминания"></span><span></span><span class="legend-status">Статус</span><span>Сумма, ₽</span></div><div id="clients"></div></div>
     </section>
     <section class="detail" id="detail" aria-label="Карточка клиента"></section>
   </div>
@@ -31,4 +31,5 @@
 <dialog id="dialog"><form id="dialog-form"><div class="dialog-title"><h2 id="modal-title"></h2><button class="icon-btn" type="button" data-action="close" aria-label="Закрыть"><span data-icon="close"></span></button></div><div id="dialog-body"></div><div class="dialog-actions"><button type="button" class="control" data-action="close">Закрыть</button><button class="primary" type="submit" id="dialog-save">Сохранить</button></div></form></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="/admin/client-board/static/app.js"></script>
+<script src="/admin/client-board/static/personal-offer.js"></script>
 </body></html>

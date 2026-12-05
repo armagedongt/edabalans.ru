@@ -27,10 +27,12 @@ from app.client_board_records import (
 )
 from app.config import get_settings
 from app.course_structure_service import course_context_for_user
+from app.course_access_service import COURSE_RESOURCE_CODES, course_entry_unlocked
 from app.crm_service import add_note
 from app.database import get_db
+from app.legacy_course_access import course_resource
 from app.legacy_upgrade_service import confirmed_offer_payload
-from app.masterclass_routes import build_offers, course_context_for_member
+from app.masterclass_routes import build_offers, course_context_for_member, course_day_can_open
 from app.models import (
     AccountSession, ClientNote, DqsState, MasterclassDayProgress, MasterclassEvent,
     MasterclassStepProgress, MessengerAccount, OfferCheckout, OwnerPaymentNotification, Payment, Product,
@@ -88,7 +90,7 @@ def board_page(request: Request, credentials=Depends(security)):
 
 @router.get("/static/{name}")
 def board_asset(
-    name: Literal["app.js", "styles.css", "max-logo.png", "telegram-plane.svg", "manrope-cyrillic.woff2", "manrope-latin.woff2"],
+    name: Literal["app.js", "styles.css", "personal-offer.js", "personal-offer.css", "max-logo.png", "telegram-plane.svg", "manrope-cyrillic.woff2", "manrope-latin.woff2"],
     _: str = Depends(require_admin),
 ):
     paths = {
@@ -119,6 +121,7 @@ def followup_store(write=False):
                 )""")
                 db.execute("CREATE INDEX IF NOT EXISTS client_board_tasks_user ON client_board_tasks(user_id)")
                 db.execute("CREATE TABLE IF NOT EXISTS client_board_ack (user_id TEXT NOT NULL, signal_key TEXT NOT NULL, PRIMARY KEY (user_id, signal_key))")
+                db.execute("CREATE TABLE IF NOT EXISTS client_board_signal_log (user_id TEXT NOT NULL, signal_key TEXT NOT NULL, title TEXT NOT NULL, handled_at TEXT NOT NULL, PRIMARY KEY (user_id, signal_key))")
                 yield db
         else:
             exists = db.execute("SELECT 1 FROM sqlite_master WHERE name='client_board_tasks' AND type='table'").fetchone()
@@ -225,6 +228,20 @@ def acknowledged_signals():
         )}
 
 
+def signal_history():
+    result = defaultdict(list)
+    with followup_store() as store:
+        if store is not None and store.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='client_board_signal_log'"
+        ).fetchone():
+            for row in store.execute(
+                "SELECT user_id, title, handled_at FROM client_board_signal_log ORDER BY handled_at DESC"
+            ):
+                if len(result[row["user_id"]]) < 30:
+                    result[row["user_id"]].append({"title": row["title"], "date": row["handled_at"]})
+    return result
+
+
 def payment_notifications(db, eligible_ids):
     labels = {
         EVENT_PAID: "Оплата получена", EVENT_FAILED: "Ошибка оплаты",
@@ -277,6 +294,7 @@ def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
         MasterclassEvent.user_id.in_(ids), MasterclassEvent.event_type == "masterclass_completed",
     ).distinct()))
     acknowledged = acknowledged_signals()
+    handled = signal_history()
     first_course_purchase = {
         uid: min(course_paid)
         for uid, rows in payments.items()
@@ -320,7 +338,7 @@ def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
             phase = "inactive"
         result.append({
             "email": emails[u][0].email_normalized if emails[u] else None,
-            "phase": phase, "milestones": user_milestones, "consultations": consultations.get(u, []),
+            "phase": phase, "milestones": user_milestones, "handledMilestones": handled.get(uid, []), "consultations": consultations.get(u, []),
             "id": uid, "name": user.display_name or (emails[u][0].email_normalized if emails[u] else "Клиент без имени"),
             "day": current, "done": finished, "state": status, "last": local(learning),
             "tone": "gold" if phase == "before-consult" else "green" if phase == "coaching" else "gray",
@@ -357,7 +375,15 @@ def card(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(g
     completed = set(db.scalars(select(MasterclassStepProgress.step_id).where(
         MasterclassStepProgress.user_id == user_id, MasterclassStepProgress.completed_at.is_not(None),
     )))
-    course = "ACCESS_MASTERCLASS" in bought or bool(days)
+    active_codes = set(bought)
+    masterclass = "ACCESS_MASTERCLASS"
+    open_course_codes = [
+        code for code in COURSE_RESOURCE_CODES
+        if course_resource(active_codes, code) in active_codes
+        and course_entry_unlocked(db, user_id, code)
+        and (code != masterclass or course_day_can_open(db, user_id, 1, now)[0])
+    ]
+    course = course_resource(active_codes, masterclass) in active_codes or bool(days)
     day_payload = []
     if course:
         for n, day in course_context_for_member(db, user_id).days.items():
@@ -366,7 +392,8 @@ def card(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(g
             row = progress.get(n)
             items = [{"title": s.get("title"), "done": s["id"] in completed}
                      for s in day.get("steps", []) if not s.get("hidden") and s.get("id") and s.get("title")]
-            day_payload.append({"number":n, "title":day.get("title"), "opened":bool(row),
+            unlocked = bool(row) or course_day_can_open(db, user_id, n, now)[0]
+            day_payload.append({"number":n, "title":day.get("title"), "opened":bool(row), "unlocked":unlocked,
                                 "done":bool(row and row.completed_at), "items":items})
     offers = []
     offer_state = "Нет подходящих предложений"
@@ -389,7 +416,7 @@ def card(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(g
     dates = actual_dqs_dates(db.scalar(select(DqsState).where(DqsState.user_id==user_id)))
     activity = db.scalar(select(func.max(AccountSession.last_seen_at)).where(AccountSession.user_id == user_id))
     return reply({
-        "payments":payments, "bought":list(bought.values()), "days":day_payload,
+        "payments":payments, "bought":list(bought.values()), "days":day_payload, "openCourseCodes":open_course_codes,
         "support":bool(sub), "supportUntil":local(sub.current_period_end) if sub else None,
         "next":local(sub.next_charge_at) if sub and sub.status != "cancelled" else None,
         "nextAmount":float(sub.amount) if sub and sub.status != "cancelled" and sub.next_charge_at else None,
@@ -510,6 +537,9 @@ def change(user_id: UUID, value: Change, request: Request,
             if not value.key or not value.key.startswith(f"course:{uid}:"):
                 raise HTTPException(422, "Неизвестный сигнал", headers=HEADERS)
             store.execute("INSERT OR IGNORE INTO client_board_ack VALUES (?,?)", (uid, value.key))
+            if value.label:
+                store.execute("INSERT OR IGNORE INTO client_board_signal_log VALUES (?,?,?,?)",
+                              (uid, value.key, value.label, datetime.now(MOSCOW).isoformat()))
         elif value.action == "archive":
             store.execute("INSERT OR REPLACE INTO client_board_archive VALUES (?,?)", (uid, datetime.now(timezone.utc).isoformat()))
         elif value.action == "restore":

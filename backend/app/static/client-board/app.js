@@ -1,7 +1,7 @@
 
 'use strict';
 const svgPaths = {
-  link:'<path d="M10 13.5h4m-5 2H7a4 4 0 0 1 0-8h4m4 0h2a4 4 0 0 1 0 8h-4"/>',
+  link:'<path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13"/><path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11"/><path d="m9 15 6-6"/>',
   grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   refresh:'<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>',
   search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
@@ -18,7 +18,7 @@ const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true">' + svgPaths[n
 document.querySelectorAll('[data-icon]').forEach(n => { n.innerHTML=icon(n.dataset.icon); });
 const base='/admin/client-board';
 const names = {tg:'Telegram',max:'MAX'};
-const tabs = {overview:'Обзор',course:'Курс',offers:'Предложения',history:'История',materials:'Материалы'};
+const tabs = {overview:'Обзор',course:'Курсы',access:'Доступы',payments:'Оплаты',materials:'Разборы и файлы'};
 const q=s=>document.querySelector(s);
 const escapeHTML = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nfmt = new Intl.NumberFormat('ru-RU');
@@ -28,7 +28,7 @@ const dateFmt = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',time
 const timeFmt = new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'});
 const dm = x => x ? dateFmt.format(new Date(x.length===10 ? x+'T12:00:00+03:00' : x)) : '—';
 const stamp = x => x ? dm(x)+' · '+timeFmt.format(new Date(x)) : '—';
-let clients=[], details={}, today='', selected=new URLSearchParams(location.search).get('user')||'',tab='overview',filter='active',chosenDay=0,mode='',editId='',toastTimer,refreshing=null,paymentNotifications=[];
+let clients=[], details={}, today='', selected=new URLSearchParams(location.search).get('user')||'',tab=Object.hasOwn(tabs,new URLSearchParams(location.search).get('tab'))?new URLSearchParams(location.search).get('tab'):'overview',filter='active',chosenDay=0,mode='',editId='',toastTimer,refreshing=null,paymentNotifications=[];
 function profile(id){return {...clients.find(x=>x.id===id),...details[id]};}
 async function request(path,body){
  const headers={'X-Client-Board-Request':'1'};
@@ -43,7 +43,7 @@ function refresh(){
  if(refreshing)return refreshing;
  refreshing=(async()=>{
   const data=await request(''); clients=data.clients; today=data.today; paymentNotifications=data.paymentNotifications||[];
-  q('#today').textContent=dm(today);
+
   if(!clients.some(p=>p.id===selected)){selected=clients.find(p=>!p.archived)?.id||'';tab='overview';chosenDay=0;}
   if(selected&&new URLSearchParams(location.search).get('user'))q('#workspace').classList.add('detail-open');
   drawList();
@@ -55,7 +55,7 @@ function refresh(){
 async function loadCard(id){
  const data=await request('/'+id);
  details[id]=data;
- if(selected===id){renderDetail(); if(tab==='materials')await loadMaterials(id);}
+ if(selected===id){renderDetail(); if(tab==='materials')await loadMaterials(id); else if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(id,!document.body.dataset.preview));}
 }
 async function mutate(payload){
  await request('/'+selected,payload);
@@ -74,8 +74,8 @@ function chatButton(p,channel){
   const target=p.contacts[channel];
   const image='<img class="brand-icon" alt="" src="'+base+'/static/'+(channel==='tg'?'telegram-plane.svg':'max-logo.png')+'">';
   const label=names[channel]+(target?'':' · нет связи');
-  if(target?.url)return '<a class="icon-btn" href="'+escapeHTML(target.url)+'" target="_blank" rel="noopener noreferrer" title="'+label+'" aria-label="'+label+'">'+image+'</a>';
-  return '<button type="button" class="icon-btn" data-chat="'+channel+'" data-id="'+p.id+'" title="'+label+'" aria-label="'+label+'" '+(target?'':'disabled')+'>'+image+'</button>';
+  if(target?.url)return '<a class="messenger-icon" href="'+escapeHTML(target.url)+'" target="_blank" rel="noopener noreferrer" title="'+label+'" aria-label="'+label+'">'+image+'</a>';
+  return '<button type="button" class="messenger-icon" data-chat="'+channel+'" data-id="'+p.id+'" title="'+label+'" aria-label="'+label+'" '+(target?'':'disabled')+'>'+image+'</button>';
 }
 function drawList(){
   const people=clients;
@@ -83,12 +83,12 @@ function drawList(){
   q('#active-count').textContent=active.length;
   q('#attention-count').textContent=active.filter(flagged).length;
   const needle=q('#search').value.trim().toLowerCase();
-  const shown=people.filter(p=>(filter==='archived'?p.archived:!p.archived&&(filter!=='attention'||flagged(p)))&&(p.name+' '+(p.email||'')).toLowerCase().includes(needle));
+  const shown=people.filter(p=>(filter==='archived'?p.archived:!p.archived&&(filter!=='attention'||flagged(p)))&&((p.name||'')+' '+(p.email||'')).toLowerCase().includes(needle));
   q('#clients').innerHTML=shown.length?shown.map(p=>{
     const count=pending(p).length+p.signals.length+(p.milestones||[]).length;
     const day=p.day?'День '+p.day+'/20':p.course?'Ожидает старта':p.state;
     const badge=count?'<button type="button" class="badge" data-open="'+p.id+'" data-section="tasks" title="Открытые напоминания" aria-label="Напоминания: '+count+'">'+count+'</button>':'';
-    return '<div class="client-row '+(p.id===selected?'selected':'') +' '+(p.phase||'')+'"><div class="identity"><div class="client-title"><button type="button" class="name" data-open="'+p.id+'" title="'+escapeHTML(p.name)+'">'+escapeHTML(p.name)+'</button>'+(p.email&&p.email!==p.name?'<small title="'+escapeHTML(p.email)+'">'+escapeHTML(p.email)+'</small>':'')+'</div></div><div class="row-alert">'+badge+'</div><div class="mini-chat">'+chatButton(p,'tg')+chatButton(p,'max')+'</div><div class="row-status"><button type="button" class="status '+((p.courseFinished||p.done>=20)?'done':p.tone)+'" data-action="status" aria-expanded="false" aria-label="'+escapeHTML((p.courseFinished||p.done>=20)?'Мастер-класс завершён':day)+'">'+((p.courseFinished||p.done>=20)?icon('check'):'<span>'+escapeHTML(day)+'</span>')+'</button><div class="popover"><b>'+escapeHTML(p.state)+'</b><br>Завершено дней: '+p.done+' из 20<br>'+escapeHTML(p.signals.join(' · ') || (p.last?'Учебная активность: '+stamp(p.last):'Пока без учебных отметок'))+'</div></div><div class="row-total">'+nfmt.format(total(p))+'</div></div>';
+    return '<div class="client-row '+(p.id===selected?'selected':'') +' '+(p.phase||'')+'"><div class="identity"><div class="client-title"><button type="button" class="name" data-open="'+p.id+'" title="'+escapeHTML(p.name||p.email||'Без имени')+'">'+escapeHTML(p.name||p.email||'Без имени')+'</button>'+''+'</div></div><div class="row-alert">'+badge+'</div><div class="mini-chat">'+chatButton(p,'tg')+chatButton(p,'max')+'</div><div class="row-status"><span class="status '+((p.courseFinished||p.done>=20)?'done':p.tone)+'" aria-label="'+escapeHTML((p.courseFinished||p.done>=20)?'Мастер-класс завершён':day)+'">'+((p.courseFinished||p.done>=20)?icon('check'):'<span>'+escapeHTML(day)+'</span>')+'</span><div class="popover"><b>'+escapeHTML(p.state)+'</b><br>Завершено дней: '+p.done+' из 20<br>'+escapeHTML(p.signals.join(' · ') || (p.last?'Учебная активность: '+stamp(p.last):'Пока без учебных отметок'))+'</div></div><div class="row-total">'+nfmt.format(total(p))+'</div></div>';
   }).join(''):'<p class="empty">Клиенты не найдены</p>';
   document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.filter===filter)));
 }
@@ -116,9 +116,69 @@ function materialPanel(p){
       ?'<a class="control" href="'+base+'/api/'+p.id+'/materials/'+x.id+'/audio">Скачать</a>'
       :'<button type="button" class="control" data-action="material-open" data-record="'+x.id+'">Оригинал</button>')+
     '<button type="button" class="control" data-action="material-summary" data-record="'+x.id+'">Саммари</button></div>')).join('');
-  return section('Материалы клиента',list||'<p class="muted">'+(files?'Материалов пока нет':'Загружаю материалы…')+'</p>',
-    '<div class="app-links"><button type="button" class="control" data-action="material-add">'+icon('plus')+'Текст</button>'+
-    '<button type="button" class="control" data-action="audio-add">'+icon('plus')+'Голосовое</button></div>');
+  return section('Разборы и файлы',list||'<p class="muted">'+(files?'В карточке пока нет файлов':'Загружаю каталог…')+'</p>');
+}
+
+const accessDrafts=new Map();
+const accessRequests=new Map();
+const appAccessNames={dqs:'DQS',strength:'Дневник силовых тренировок',metabolism:'Калькулятор метаболизма'};
+const accessColumns={right:'Право',start:'Открыт для старта',all:'Все уроки открыты',open:'Приложение открыто'};
+async function loadAccessDraft(id,force=false){
+  if((accessDrafts.has(id)&&!force)||accessRequests.has(id))return;
+  const path='/admin/api/users/'+encodeURIComponent(id);
+  const get=async url=>{
+    const response=await fetch(url,{cache:'no-store'});
+    if(!response.ok)throw Error('Не удалось загрузить доступы');
+    return response.json();
+  };
+  const inflight=Promise.all([get(path+'/course-accesses'),get(path+'/modules')]);
+  accessRequests.set(id,inflight);
+  try{
+    const [result,resources]=await inflight;
+    const courses=result.courses.map(item=>({key:item.resource_code,title:item.name,rank:item.all_lessons_open?3:item.start_open?2:item.entitled?1:0,available:item.available!==false}));
+    const apps=Object.entries(appAccessNames).map(([key,title])=>{
+      const item=resources.modules[key]||{};
+      return {key,title,rank:item.start_open?2:item.entitled?1:0,available:true,
+        source:item.manual_start_open?'Открыто вручную':item.start_open?'Открыто по правилу':''};
+    });
+    accessDrafts.set(id,{courses,apps});
+  }finally{accessRequests.delete(id);}
+  if(selected===id&&tab==='course')renderDetail();
+  if(selected===id&&tab==='access'){
+    replaceAccessPanel();
+    if(location.hash==='#course-access-board')q('#course-access-board')?.scrollIntoView({block:'start'});
+  }
+}
+function accessToggle(row,field,rank){
+  const on=row.rank>=rank;
+  const label=accessColumns[field]+' · '+row.title;
+  if(!document.body.dataset.preview)return '<span class="access-toggle '+field+'" aria-pressed="'+on+'" title="'+escapeHTML(label)+'" aria-label="'+escapeHTML(label)+'">'+(on?icon('check'):'−')+'</span>';
+  return '<button class="access-toggle '+field+'" type="button" aria-pressed="'+on+'" title="'+escapeHTML(label)+'" aria-label="'+escapeHTML(label)+'" data-access-key="'+escapeHTML(row.key)+'" data-access-rank="'+rank+'" '+(row.available?'':'disabled')+'>'+
+    (on?icon('check'):'<span aria-hidden="true">−</span>')+'</button>';
+}
+function accessPanel(p){
+  const draft=accessDrafts.get(p.id);
+  if(!draft)return section('Курсы и доступы','<p class="muted">Загружаю права…</p>','','course-access-board');
+  const aliases={'рецепты':'система рецептов','курс о калориях':'калорийный курс'};
+  const accessName=title=>aliases[title.toLowerCase()]||title.toLowerCase();
+  const related=title=>p.bought.find(record=>accessName(record.title)===accessName(title));
+  const expiry=title=>related(title)?.expires?'<small>До '+dm(related(title).expires)+'</small>':'';
+  const courses=draft.courses.map(row=>'<tr><th scope="row">'+escapeHTML(row.title)+expiry(row.title)+'</th>'+
+    '<td>'+accessToggle(row,'right',1)+'</td><td>'+accessToggle(row,'start',2)+'</td><td>'+accessToggle(row,'all',3)+'</td></tr>').join('');
+  const apps=draft.apps.map(row=>'<tr class="access-app"><th scope="row">'+escapeHTML(row.title)+
+    expiry(row.title)+'</th><td>'+accessToggle(row,'right',1)+'</td><td></td><td>'+accessToggle(row,'open',2)+'</td></tr>').join('');
+  const represented=new Set([...draft.courses,...draft.apps].map(row=>accessName(row.title)));
+  const other=p.bought.filter(row=>!represented.has(accessName(row.title)));
+  const previous=other.length?'<div class="access-other">'+other.map(row=>item(row.title,row.expires?'До '+dm(row.expires):'',chip('Доступ'))).join('')+'</div>':'';
+  return section('Курсы и доступы',
+    '<table class="client-access-grid"><colgroup><col><col><col><col></colgroup>'+
+    '<thead><tr><th scope="col">Название</th><th scope="col">Право</th><th scope="col">Старт</th><th scope="col" title="Все уроки курса или вход в приложение">Открыто</th></tr></thead>'+
+    '<tbody>'+courses+'</tbody><tbody class="access-apps">'+apps+'</tbody></table>'+
+    previous,document.body.dataset.preview?'':'<a class="control" href="/crm?user='+encodeURIComponent(p.id)+'#course-access">Управлять</a>','course-access-board');
+}
+function replaceAccessPanel(){
+  const target=q('#course-access-board');
+  if(target&&selected)target.outerHTML=accessPanel(profile(selected));
 }
 function consultationPanel(p){
   const rows=p.consultations||[];
@@ -152,29 +212,66 @@ function notificationsBody(){
 function tasksPanel(p){
   const rows=pending(p);
   const signals=(p.milestones||[]).map(x=>item(x.title,x.reason+(x.question?'\n'+x.question:''),
-    '<button type="button" class="icon-btn" data-action="ack" data-key="'+escapeHTML(x.id)+'" aria-label="Отметить сигнал выполненным" title="Выполнено">'+icon('check')+'</button>')).join('')
-    +p.signals.map(s=>item(s,'Сигнал доски',chip('Проверить','red'))).join('');
-  return section('Напоминания',signals+(rows.length?rows.map(t=>{
+    '<button type="button" class="icon-btn" data-action="ack" data-key="'+escapeHTML(x.id)+'" data-label="'+escapeHTML(x.title)+'" aria-label="Отметить подсказку выполненной" title="Выполнено">'+icon('check')+'</button>')).join('')
+    +p.signals.map(s=>item(s,'Требует внимания',chip('Проверить','red'))).join('');
+  const processed=[...p.tasks.filter(t=>t.done).map(t=>({title:t.label,date:t.date})),...(p.handledMilestones||[])];
+  const history=processed.length?'<details class="collapsible"><summary>Обработанные · '+processed.length+'</summary>'+processed.map(t=>item(t.title,t.date?dm(t.date):'')).join('')+'</details>':'';
+  return section('Уведомления',signals+(rows.length?rows.map(t=>{
     const status=t.date<today?'Просрочено':dueText(t.date);
     const actions='<div class="task-actions"><button type="button" class="icon-btn" data-action="reschedule" data-task="'+t.id+'" aria-label="Перенести напоминание" title="Перенести">'+icon('calendar')+'</button><button type="button" class="icon-btn" data-action="done" data-task="'+t.id+'" aria-label="Выполнено" title="Выполнено">'+icon('check')+'</button></div>';
     return '<div class="item"><div class="task-start"><span class="dot"></span><div><b>'+escapeHTML(t.label)+'</b><p class="muted">'+status+(t.date<today?' · '+dueText(t.date):'')+'</p></div></div>'+actions+'</div>';
-  }).join(''):(signals?'':'<p class="muted">Открытых напоминаний нет</p>')),'<button type="button" class="control" data-action="remind">'+icon('plus')+'Добавить</button>','tasks');
+  }).join(''):(signals?'':'<p class="muted">Открытых уведомлений нет</p>'))+history,'<button type="button" class="control" data-action="remind">'+icon('plus')+'Добавить</button>','tasks');
 }
-function coursePanel(p,expanded=false){
- const current=p.days.find(x=>x.number===(chosenDay||p.day));
- const caption=current?'День '+current.number+' из '+p.days.length+' · '+current.title:'Первый день пока не открыт';
- const days=p.days.length?'<div class="days" aria-label="Дни Мастер-класса">'+p.days.map(x=>'<button type="button" class="day '+(x.done?'done':x.opened?'current':'')+'" data-day="'+x.number+'" aria-label="День '+x.number+' · '+escapeHTML(x.title)+'" aria-pressed="'+(current?.number===x.number)+'">'+x.number+'</button>').join('')+'</div>':'';
- const materials=expanded&&current?current.items.map(x=>item(x.title,'',chip(x.done?'Пройден':'Без отметки',x.done?'green':'purple'))).join(''):'';
- return section('Мастер-класс','<div class="course-meta"><b>'+escapeHTML(caption)+'</b></div>'+days+materials+
-  (expanded?item('Активность в ЛК',p.activity?stamp(p.activity):'Пока не отмечена'):'')+
-  '<p class="subtitle">DQS · '+(p.dqsLast?p.dqsWeek+' дн. за неделю · последняя запись '+dm(p.dqsLast):'Сохранённых записей пока нет')+'</p>',
-  expanded?'':'<button type="button" class="control" data-tab="course">Подробнее</button>');
+
+function coursesPanel(p){
+ const draft=accessDrafts.get(p.id);
+ if(!draft)return section('Открытые курсы','<p class="muted">Загружаю список курсов…</p>');
+ const allowed=draft.courses.filter(x=>p.openCourseCodes?p.openCourseCodes.includes(x.key):x.rank>=2);
+ if(!allowed.length)return section('Открытые курсы','<p class="muted">Открытых курсов пока нет</p>');
+ const master=allowed.find(row=>row.key==='ACCESS_MASTERCLASS');
+ const current=p.days.find(x=>x.number===p.day);
+ const selectedDay=p.days.find(x=>x.number===chosenDay);
+ let program='';
+ if(master){
+  const caption=current?'День '+current.number+' из '+p.days.length+' · '+current.title:'Первый день пока не открыт';
+  const days=p.days.length?'<div class="days" aria-label="Дни Мастер-класса">'+p.days.map(x=>{
+    const open=x.unlocked??x.opened;
+    const label='День '+x.number+' · '+x.title+(open?'':' · закрыт');
+    return '<button type="button" class="day '+(open?'current':'')+(x.done?' completed':'')+'" data-day="'+x.number+'" aria-label="'+escapeHTML(label)+'" aria-expanded="'+(chosenDay===x.number)+'">'+x.number+'</button>';
+  }).join('')+'</div>':'';
+  const popover=selectedDay?'<div class="day-popover" id="day-popover" role="region" aria-label="Материалы дня">'+
+   '<strong>'+escapeHTML('День '+selectedDay.number+' · '+selectedDay.title)+'</strong>'+
+   ((selectedDay.unlocked??selectedDay.opened)?selectedDay.items.map(x=>item(x.title,'',chip(x.done?'Пройден':'Без отметки',x.done?'green':'neutral'))).join('')||'<p class="muted">Материалы не найдены</p>':'<p class="muted">День пока закрыт</p>')+'</div>':'';
+  const count=p.done?'Пройдено '+p.done+' из '+p.days.length+' дней':'';
+  program=section(master.title,'<div class="course-meta"><b>'+escapeHTML(caption)+'</b><small>'+escapeHTML(count)+'</small></div><div class="course-days">'+days+popover+'</div>');
+ }
+ const others=allowed.filter(row=>row!==master).map(row=>{
+   const progress=p.courseProgress?.[row.key];
+   return section(escapeHTML(row.title),progress
+     ?item(progress.label,progress.detail||'',chip('Открыт'))
+     :item('Доступ открыт','Нет данных о прохождении'));
+ }).join('');
+ return program+others;
 }
-function offerPanel(p,full=false){
- const price=o=>'<strong class="row-total">'+money(o.amount)+'</strong>';
- const active=p.offers.map(o=>item(o.title,o.expires?'До '+stamp(o.expires):'Личный кабинет',price(o))).join('');
- return section('Доступные предложения',active||'<p class="muted">'+escapeHTML(p.offerState)+'</p>',full?'':'<button type="button" class="control" data-tab="offers">Все</button>')+
- (full?section('Выставленные счета',p.seen.map(o=>item(o.title,stamp(o.date)+' · '+({paid:'оплачен',pending:'ожидает оплаты',expired:'истёк'}[o.note]||'зафиксирован'),price(o))).join('')||'<p class="muted">Счетов по этим предложениям пока нет</p>'):'');
+function contactsPanel(p){
+ const line=(name,value,action='')=>'<div class="contact-line"><b>'+name+'</b><span>'+escapeHTML(value)+'</span>'+action+'</div>';
+ const action=(key,label)=>'<button class="control" type="button" data-action="'+key+'">'+label+'</button>';
+ const tg=p.contacts.tg, max=p.contacts.max;
+ const email=p.email||'—';
+ return section('Контакты и вход','<div class="contact-grid">'+
+   line('Почта',email,p.email?action('copy-email','Копировать'):'')+
+   line('Telegram',tg?.url?.replace(/^https:\/\/t.me\//,'@')||tg?.id||'—')+
+   line('ID MAX',max?.id||'—')+
+   line('Пароль','',action('credential-copy','Копировать')+action('credential-set','Задать новый'))+'</div>');
+}
+function offerPanel(p){
+ const active=p.offers.map(o=>item(o.title,o.expires?'До '+stamp(o.expires):'Личный кабинет','<strong class="row-total">'+money(o.amount)+'</strong>')).join('');
+ return section('Доступные предложения',active||'<p class="muted">'+escapeHTML(p.offerState)+'</p>');
+}
+function invoicePanel(p){
+ const invoices=p.seen.map(o=>item(o.title,stamp(o.date)+' · '+({paid:'оплачен',pending:'ожидает оплаты',expired:'истёк'}[o.note]||'зафиксирован'),
+  '<strong class="row-total">'+money(o.amount)+'</strong>')).join('');
+ return section('Выставленные счета',invoices||'<p class="muted">Счетов по этим предложениям пока нет</p>');
 }
 function notesPanel(p,full=false){
  const notes=full?p.notes:p.notes.slice(0,1);
@@ -185,21 +282,28 @@ function renderDetail(){
  if(!selected){pane.innerHTML='<p class="card empty">Пока нет клиентов</p>';return;}
  if(!details[selected]){pane.innerHTML='<p class="card empty">Загружаю карточку…</p>';return;}
  const p=profile(selected);
- const initials=p.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
- const head='<button type="button" class="control back" data-action="back">'+icon('back')+'К списку</button><div class="card person-head"><div class="person-row"><div class="person-title"><span class="avatar">'+escapeHTML(initials)+'</span><div><h2>'+escapeHTML(p.name)+'</h2><p class="person-sub">'+escapeHTML(p.state)+'</p></div></div><div class="person-actions">'+chatButton(p,'tg')+chatButton(p,'max')+'<button type="button" class="icon-btn" data-action="copy-link" aria-label="Скопировать ссылку на карточку" title="Скопировать ссылку на карточку">'+icon('link')+'</button></div></div><nav class="tabs person-tabs" aria-label="Разделы карточки">'+Object.entries(tabs).map(([k,v])=>'<button type="button" data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</nav></div>';
- const finance='<div class="stats">'+stat('Оплачено всего',money(total(p)),p.payments.length+' · платежи')+stat('Ближайшая оплата',p.next?dm(p.next):'Нет даты',p.next?money(p.nextAmount)+' · сопровождение':'','gold')+stat('Сопровождение',p.support?'Активно':'Нет',p.support?'До '+dm(p.supportUntil):'','green')+'</div>';
+ const initials=(p.name||p.email||'Клиент').split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
  const userQuery=encodeURIComponent(p.id);
- const apps=section('Приложения','<div class="app-links"><a class="control" href="/admin/client-diary?view=apps&amp;user='+userQuery+'" target="_blank" rel="noopener">Дашборд</a>'+
-   '<a class="control" href="/training?app_user='+userQuery+'" target="_blank" rel="noopener">Силовые</a>'+
-   '<a class="control" href="/metabolism?app_user='+userQuery+'" target="_blank" rel="noopener">Метаболизм</a></div>');
- const manage='<a class="control" href="/crm?user='+userQuery+'#course-access" target="_blank" rel="noopener">Управлять</a>';
- const bought=section('Куплено и открыто',p.bought.map(x=>item(x.title,x.expires?'До '+dm(x.expires):'',chip('Доступ'))).join('')||'<p class="muted">Нет активных доступов</p>',manage);
+ const dashboardLink=document.body.dataset.preview?'dashboard-existing.html':'/admin/client-diary?view=apps&amp;user='+userQuery;
+ const apps=section('Приложения','<div class="app-links"><a class="control" href="'+dashboardLink+'" target="_blank" rel="noopener">📊 Дашборд</a>'+
+   '<a class="control" href="/training?app_user='+userQuery+'" target="_blank" rel="noopener">💪 Силовые</a>'+
+   '<a class="control" href="/metabolism?app_user='+userQuery+'" target="_blank" rel="noopener">🧮 Метаболизм</a></div>');
+ const head='<button type="button" class="control back" data-action="back">'+icon('back')+'К списку</button><div class="card person-head"><div class="person-row">'+
+   '<div class="person-title"><span class="avatar">'+escapeHTML(initials)+'</span><div><h2>'+escapeHTML(p.name||p.email||'Без имени')+'</h2><p class="person-sub">'+escapeHTML(p.state)+'</p></div></div>'+
+   '<div class="person-actions">'+chatButton(p,'tg')+chatButton(p,'max')+
+   '<button type="button" class="icon-btn copy-link" data-action="copy-link" aria-label="Скопировать ссылку на карточку" title="Скопировать ссылку на карточку">'+icon('link')+'</button>'+
+   '</div></div><nav class="tabs person-tabs" aria-label="Разделы карточки">'+Object.entries(tabs).map(([k,v])=>'<button type="button" data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</nav></div>';
+ const finance='<div class="stats">'+stat('Оплачено',money(total(p)))+stat('Ближайшая оплата',p.next?dm(p.next)+' · '+money(p.nextAmount):'Нет даты','','gold')+stat('Сопровождение',p.support?(p.supportUntil?'До '+dm(p.supportUntil):'Активно'):'Нет','','green')+'</div>';
  const archive='<button type="button" class="control" data-action="'+(p.archived?'restore':'archive')+'">'+(p.archived?'Вернуть из архива':'В архив')+'</button>';
- const paid=section('Оплаты',p.payments.map(x=>item(x.title,dm(x.date),'<strong class="row-total">'+nfmt.format(x.amount)+' '+escapeHTML(x.currency==='RUB'?'₽':x.currency)+'</strong>')).join(''));
- const closeout=p.canClose&&!p.archived&&!pending(p).length?section('Можно завершить','<p class="muted">Все дни пройдены. Можно убрать карточку из активных.</p>',archive):'';
- const modules={overview:()=>finance+apps+closeout+tasksPanel(p)+consultationPanel(p)+(p.course?coursePanel(p):'')+bought+offerPanel(p)+notesPanel(p),
- course:()=>coursePanel(p,true),offers:()=>offerPanel(p,true),materials:()=>materialPanel(p),
- history:()=>finance+paid+notesPanel(p,true)+section('Карточка клиента','<a class="control" href="/crm?user='+encodeURIComponent(p.id)+'">Открыть в CRM</a>',archive)};
+ const paid=section('История оплат',p.payments.map(x=>item(x.title,dm(x.date),'<strong class="row-total">'+nfmt.format(x.amount)+' '+escapeHTML(x.currency==='RUB'?'₽':x.currency)+'</strong>')).join(''));
+ const closeout=p.archived?section('В архиве','',archive):p.canClose&&!pending(p).length?section('Можно завершить','<p class="muted">Все дни пройдены. Можно убрать карточку из активных.</p>',archive):'';
+ const modules={
+   overview:()=>finance+apps+closeout+tasksPanel(p)+notesPanel(p)+consultationPanel(p)+(p.archived||closeout?'':'<div class="archive-action">'+archive+'</div>'),
+   course:()=>coursesPanel(p),
+   access:()=>accessPanel(p)+offerPanel(p)+contactsPanel(p),
+   payments:()=>paid+invoicePanel(p),
+   materials:()=>materialPanel(p),
+ };
  pane.innerHTML=head+modules[tab]();
 }
 function say(text){
@@ -227,16 +331,38 @@ function showModal(next,title,body,withSave=true){
   q('#dialog-save').hidden=!withSave;
   q('#dialog').showModal();
 }
+async function credentialRequest(action,id=selected){
+ const response=await fetch('/admin/api/users/'+encodeURIComponent(id)+'/credential/'+action,{
+   method:'POST',headers:{'X-Client-Board-Request':'1'},cache:'no-store',
+ });
+ const data=await response.json();
+ if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Не удалось получить пароль');
+ return data;
+}
 function attempt(action){Promise.resolve().then(action).catch(error=>say(error.message));}
 document.addEventListener('click',event=>{
   const b=event.target.closest('button');
   if(!b)return;
   const d=b.dataset;
+  if(d.accessKey){
+    if(!document.body.dataset.preview)return;
+    const draft=accessDrafts.get(selected);
+    const row=[...draft.courses,...draft.apps].find(item=>item.key===d.accessKey);
+    if(!row||!row.available)return;
+    const level=Number(d.accessRank);
+    row.rank=row.rank>=level?level-1:level;
+    if(draft.apps.includes(row))row.source=row.rank===2?'Открыто вручную':'';
+    replaceAccessPanel();
+    document.querySelectorAll('[data-access-key]').forEach(control=>{
+      if(control.dataset.accessKey===d.accessKey&&control.dataset.accessRank===d.accessRank)control.focus({preventScroll:true});
+    });
+    return;
+  }
   if(d.filter){filter=d.filter;drawList();return;}
   if(d.open){attempt(()=>openCard(d.open,d.section==='tasks'));return;}
-  if(d.chat){const p=profile(d.id);showModal('contact',names[d.chat],'<p class="subtitle">'+escapeHTML(p.name)+' · ID '+escapeHTML(p.contacts[d.chat].id||'не указан')+'</p><p><a class="control" href="/crm?user='+encodeURIComponent(p.id)+'">Открыть контакты в CRM</a></p>',false);return;}
-  if(d.tab){tab=d.tab;renderDetail();if(tab==='materials')attempt(()=>loadMaterials(selected));return;}
-  if(d.day){chosenDay=Number(d.day);tab='course';renderDetail();q('.day[aria-pressed=true]')?.focus();return;}
+  if(d.chat){const p=profile(d.id);showModal('contact',names[d.chat],'<p class="subtitle">'+escapeHTML(p.name||p.email||'Без имени')+' · ID '+escapeHTML(p.contacts[d.chat].id||'не указан')+'</p><p><a class="control" href="/crm?user='+encodeURIComponent(p.id)+'">Открыть контакты в CRM</a></p>',false);return;}
+  if(d.tab){tab=d.tab;chosenDay=0;renderDetail();if(tab==='materials')attempt(()=>loadMaterials(selected)); if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(selected));return;}
+  if(d.day){const n=Number(d.day);chosenDay=chosenDay===n?0:n;renderDetail();q('.day[data-day="'+n+'"]')?.focus({preventScroll:true});return;}
   if(d.action==='status'){
     const wrap=b.closest('.row-status');
     const on=wrap.classList.toggle('open');
@@ -254,11 +380,37 @@ document.addEventListener('click',event=>{
   }
   if(d.notificationClient){q('#dialog').close();attempt(()=>openCard(d.notificationClient,true));return;}
   if(d.action==='notifications')showModal('notifications','Уведомления',notificationsBody(),false);
+  if(d.action==='offer-new'||d.action==='offer-client'){
+    const preview=Boolean(document.body.dataset.preview);
+    const email=d.action==='offer-client'?(profile(selected).email||''):'';
+    window.ClientBoardOffer.open({email,preview});
+    return;
+  }
+  if(d.action==='copy-email')attempt(async()=>{await navigator.clipboard.writeText(profile(selected).email);say('Почта скопирована');});
+  if(d.action==='credential-copy'||d.action==='credential-set'){
+    const action=d.action==='credential-copy'?'Копировать пароль':'Задать новый пароль';
+    if(document.body.dataset.preview){
+      if(d.action==='credential-copy')say('В демо пароль не хранится');
+      else showModal('credential-preview',action,'<p class="muted">Образец действия. В рабочей версии здесь откроется редактор пароля CRM.</p>',false);
+    }else if(d.action==='credential-copy'){
+      attempt(async()=>{
+        const target=selected;
+        const result=await credentialRequest('reveal',target);
+        if(selected!==target)return;
+        await navigator.clipboard.writeText(result.password);
+        say('Пароль скопирован');
+      });
+    }else showModal('credential-reset',action,'<p class="muted">Прежний пароль перестанет работать, а все действующие сеансы клиента завершатся. Сохраните новый пароль, чтобы передать его клиенту.</p>');
+    return;
+  }
+  if(d.action==='credential-copy-result')attempt(async()=>{await navigator.clipboard.writeText(q('input[name=new-password]').value);say('Пароль скопирован');});
   if(d.action==='copy-link')attempt(async()=>{
-    await navigator.clipboard.writeText(location.origin+base+'/?user='+encodeURIComponent(selected));
+    const target=new URL(document.body.dataset.preview?location.href:base+'/',location.href);
+    target.searchParams.set('user',selected);
+    await navigator.clipboard.writeText(target.href);
     say('Ссылка скопирована');
   });
-  if(d.action==='ack')attempt(async()=>{await mutate({action:'ack',key:d.key});say('Сигнал отмечен');});
+  if(d.action==='ack')attempt(async()=>{await mutate({action:'ack',key:d.key,label:d.label});say('Напоминание отмечено');});
   if(d.action==='schedule')showModal('schedule','Запланировать консультацию',
     '<label>Дата<input name="date" type="date" value="'+today+'" required></label><label>Время<input name="time" type="time"></label><label>Минут<input name="duration" type="number" min="1" max="1440" value="60"></label>');
   if(d.action==='audio-add')showModal('audio','Добавить голосовое',
@@ -308,6 +460,7 @@ document.addEventListener('click',event=>{
   if(b.id==='refresh')attempt(async()=>{await refresh();say('Данные обновлены');});
 });
 q('#search').addEventListener('input',drawList);
+q('#dialog').addEventListener('close',()=>{const value=q('input[name=new-password]');if(value&&!q('#dialog').open)value.value='';});
 q('#dialog-form').addEventListener('submit',event=>{
  event.preventDefault();
  const data=new FormData(event.currentTarget);
@@ -319,7 +472,15 @@ q('#dialog-form').addEventListener('submit',event=>{
  attempt(async()=>{
   q('#dialog-save').disabled=true;
   try{
-   if(mode==='audio'){
+   if(mode==='credential-reset'){
+    const target=selected;
+    const result=await credentialRequest('reset',target);
+    if(selected!==target||mode!=='credential-reset'||!q('#dialog').open){say('Пароль обновлён');return;}
+    q('#dialog').close();
+    showModal('credential-result','Новый пароль','<label>Пароль<input name="new-password" readonly></label><button type="button" class="control" data-action="credential-copy-result">Копировать пароль</button>',false);
+    q('input[name=new-password]').value=result.password;
+    return;
+   }else if(mode==='audio'){
     const file=data.get('audio');
     if(!file?.size||file.size>20*1024*1024)throw Error('Выберите аудиофайл до 20 МБ');
     await request('/'+selected+'/materials/audio',file);

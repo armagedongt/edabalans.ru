@@ -1,0 +1,86 @@
+.board-offer-dialog {
+  box-sizing: border-box;
+  width: min(660px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid var(--blue-line, #b9dff3);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink, #17212b);
+  overflow: auto;
+}
+.board-offer-dialog::backdrop { background: rgb(23 33 43 / 42%); }
+.board-offer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.board-offer-header h2 { font-size: clamp(17px, 3.2vw, 22px); line-height: 1.24; }
+.board-offer-header .control { width: 30px; min-height: 30px; padding: 1px; font-size: 19px; }
+.board-offer-dialog label, .board-offer-payment-demo label { display: block; font-size: 13px; font-weight: 700; }
+.board-offer-dialog input, .board-offer-payment-demo input[type=email] {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+  padding: 7px 8px;
+  border: 1px solid var(--line, #dce7ed);
+  border-radius: 7px;
+  background: #fff;
+  min-height: 35px;
+  font-size: 14px;
+}
+.board-offer-dialog input[readonly] { background: #f7fafc; }
+.board-offer-mode, .board-offer-email-hint { color: var(--muted, #586878); font-size: 12px; }
+.board-offer-mode { margin: 4px 0 12px; }
+.board-offer-table { width: 100%; border-collapse: collapse; margin-bottom: 13px; }
+.board-offer-table th, .board-offer-table td { border-bottom: 1px solid #e8eef2; padding: 5px 4px; }
+.board-offer-table th { font-size: 12px; text-align: left; }
+.board-offer-table th[scope=col]:not(:first-child) { text-align: center; white-space: nowrap; }
+.board-offer-table td { width: clamp(46px, 14%, 72px); text-align: center; }
+.board-offer-level {
+  width: min(100%, 53px);
+  min-height: 27px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: #eef2f4;
+  color: #536978;
+  font-weight: 800;
+}
+.board-offer-level[data-rank="1"][aria-pressed=true] { background: #fff0dc; color: #784610; }
+.board-offer-level[data-rank="2"][aria-pressed=true] { background: #e7f5ff; color: #0879b3; }
+.board-offer-level[data-rank="3"][aria-pressed=true] { background: #dff3e7; color: #215e42; }
+.board-offer-level:hover { border-color: currentColor; }
+.board-offer-amounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.board-offer-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+.board-offer-dialog [role=alert] { margin-top: 8px; color: var(--red, #a12e40); font-size: 13px; }
+.board-offer-dialog .board-offer-copy-status { margin-top: 6px; color: var(--muted, #586878); font-size: 12px; text-align: right; }
+
+.board-offer-payment-demo {
+  max-width: 580px;
+  margin: clamp(20px, 7vh, 60px) auto;
+  padding: 0 14px;
+  color: var(--ink, #17212b);
+}
+.board-offer-payment-demo header { margin-bottom: 9px; }
+.board-offer-payment-demo h1 { font-size: clamp(22px, 4vw, 32px); line-height: 1.14; }
+.board-offer-payment-demo header p { color: var(--muted, #586878); font-size: 12px; }
+.board-offer-payment-card {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: clamp(12px, 3vw, 19px);
+  border: 1px solid var(--blue-line, #b9dff3);
+  border-radius: 12px;
+  background: #fff;
+}
+.board-offer-payment-total { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.board-offer-payment-total strong { color: #075d8a; font-size: clamp(19px, 5vw, 24px); }
+.board-offer-payment-card ul { margin: 0; padding-left: 20px; }
+.board-offer-payment-card .primary:disabled { opacity: .6; }
+@media (max-width: 390px) {
+  .board-offer-amounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board-offer-dialog input { font-size: 16px; }
+}
