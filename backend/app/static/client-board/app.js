@@ -48,7 +48,7 @@ function refresh(){
   if(selected&&new URLSearchParams(location.search).get('user'))q('#workspace').classList.add('detail-open');
   drawList();
   updateNotificationBadge();
-  if(selected&&(innerWidth>790||q('#workspace').classList.contains('detail-open')))await loadCard(selected);
+  if(selected&&(innerWidth>980||q('#workspace').classList.contains('detail-open')))await loadCard(selected);
  })().finally(()=>{refreshing=null;});
  return refreshing;
 }
@@ -216,7 +216,7 @@ async function openCard(id,focusTasks){
  history.replaceState(null,'',url);
  if(changed)q('#detail').scrollTop=0;
  q('#workspace').classList.add('detail-open');drawList();renderDetail();
- if(innerWidth<=790)window.scrollTo(0,0);
+ if(innerWidth<=980)window.scrollTo(0,0);
  await loadCard(id);
  if(focusTasks&&selected===id)q('#tasks')?.scrollIntoView({block:'nearest'});
 }
