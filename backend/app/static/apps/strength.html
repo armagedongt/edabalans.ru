@@ -5333,7 +5333,7 @@ function renderWorkoutOverview(index,overview,covered){
     return renderHistoryExercise(index,item,order,exercise.sets.length,true);
   }).join('');
   return '<div class="st-modal-bg st-overview-screen"'+(covered?' inert':'')+'><section class="st-modal st-workout-overview" role="dialog" aria-modal="true" aria-labelledby="st-overview-title">'+
-    '<header class="st-overview-header st-modal-heading"><h2 id="st-overview-title" class="st-modal-title" aria-label="'+title+'">'+(day.number?'#'+esc(day.number):'Черновик')+'</h2>'+
+    '<header class="st-overview-header st-modal-heading"><h2 id="st-overview-title" class="st-modal-title" aria-label="'+title+'">'+(day.number?'#'+esc(day.number):'—')+'</h2>'+
     '<span class="st-overview-template" title="'+template+'">'+template+'</span>'+journalDateField(index,day)+
     '<button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header>'+
     '<div class="st-overview-body" data-workout-id="'+esc(day.session_id)+'">'+
