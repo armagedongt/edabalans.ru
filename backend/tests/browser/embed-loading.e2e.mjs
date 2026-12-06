@@ -471,7 +471,7 @@ try {
   await loginFlow.native.getByRole('button',{name:'Войти'}).click()
   await loginFlow.native.locator('.account-card').first().waitFor({state:'visible'})
   assert.equal(loginFlow.requests.account,2,'Login must reload the complete account payload before rendering the dashboard')
-  assert.equal(await loginFlow.native.locator('[data-course-code=masterclass]').getByRole('button',{name:'Открыть',exact:true}).isVisible(),true)
+  assert.equal(await loginFlow.native.locator('[data-course-code=masterclass]').getByRole('button',{name:'Открыть Мастер-класс',exact:true}).isVisible(),true)
   assert.deepEqual(loginFlow.faults,[])
   await loginFlow.native.close()
 
