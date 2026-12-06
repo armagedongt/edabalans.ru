@@ -363,6 +363,11 @@ async function credentialRequest(action,id=selected){
 }
 function attempt(action){Promise.resolve().then(action).catch(error=>say(error.message));}
 document.addEventListener('click',event=>{
+  if(chosenDay&&!event.target.closest('#day-popover, .day[data-day]')){
+    q('#day-popover')?.remove();
+    q('.day[aria-expanded=true]')?.setAttribute('aria-expanded','false');
+    chosenDay=0;
+  }
   const b=event.target.closest('button');
   if(!b)return;
   const d=b.dataset;
