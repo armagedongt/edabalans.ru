@@ -74,7 +74,7 @@ async function open(width,managed=false,options={}){
  const journalHeight=(await journalToolbar.boundingBox()).height;
  const journalNavigation=page.getByRole('navigation',{name:'Разделы тренировок'});
  assert.deepEqual(await journalNavigation.locator('.st-icon-link[aria-label]').evaluateAll(links=>links.map(link=>link.getAttribute('aria-label'))),
-   ['Как пользоваться','Календарь','Статистика','Анализ','Личный кабинет']);
+   ['Как пользоваться','Статистика','Личный кабинет']);
  assert(await journalToolbar.getByRole('button',{name:'Новая тренировка'}).evaluate(button=>{
    const box=button.getBoundingClientRect(),icon=button.querySelector('svg').getBoundingClientRect();
    return Math.abs(box.x+box.width/2-icon.x-icon.width/2)<1&&Math.abs(box.y+box.height/2-icon.y-icon.height/2)<1;

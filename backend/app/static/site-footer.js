@@ -40,6 +40,25 @@
     '.eb-footer__documents{display:grid;gap:3px;text-wrap:balance}',
     '.eb-footer__document-pair{display:flex;flex-direction:column;align-items:center;gap:3px}',
     '.eb-footer__desktop{display:none}',
+    '.eb-footer__private-short{display:none}',
+    '@media(max-width:390px){.eb-footer--private{--eb-footer-gutter:20px}}',
+    '@container eb-footer (max-width:659px){' +
+      '.eb-footer--public .eb-footer__row .eb-footer__read,.eb-footer--public .eb-footer__documents{margin-top:11px}' +
+      '.eb-footer--public .eb-footer__row :is(.eb-footer__read,.eb-footer__write){line-height:1.4}' +
+      '.eb-footer--private .eb-footer__row{grid-template-columns:max-content minmax(0,1fr);grid-template-areas:"owner read" "owner write" "documents documents" "rights rights";column-gap:5px;row-gap:2px;font-size:min(12px,3.75cqi);line-height:1.45;text-align:left}' +
+      '.eb-footer--private .eb-footer__owner{grid-area:owner;text-align:left;font-size:inherit;white-space:nowrap}' +
+      '.eb-footer--private .eb-footer__details{display:block}.eb-footer--private .eb-footer__offer-inline{display:none}' +
+      '.eb-footer--private :is(.eb-footer__year,.eb-footer__offer-separator,.eb-footer__rights-short,.eb-footer__contact-long){display:none}' +
+      '.eb-footer--private .eb-footer__private-short{display:inline}' +
+      '.eb-footer--private .eb-footer__contact-divider{display:none}.eb-footer--private .eb-footer__contact-divider+a{margin-left:4px}' +
+      '.eb-footer--private .eb-footer__read{grid-area:read;margin:0}.eb-footer--private .eb-footer__write{grid-area:write}' +
+      '.eb-footer--private .eb-footer__row :is(.eb-footer__read,.eb-footer__write){font-size:inherit;white-space:nowrap;text-align:right}' +
+      '.eb-footer--private .eb-footer__documents{grid-area:documents;margin-top:8px;font-size:inherit;text-align:center}' +
+      '.eb-footer--private .eb-footer__documents a .eb-footer__mobile{display:none}.eb-footer--private .eb-footer__documents a .eb-footer__desktop{display:inline}' +
+      '.eb-footer--private .eb-footer__document-pair{flex-direction:row;justify-content:center;gap:.35em}.eb-footer--private .eb-footer__document-pair .eb-footer__desktop{display:inline}' +
+      '.eb-footer--private .eb-footer__rights{grid-area:rights;display:block;margin-top:3px;text-align:center}' +
+    '}',
+
     '@container eb-footer (min-width:660px){' +
       '.eb-footer__row{grid-template-columns:minmax(0,1fr) max-content;grid-template-areas:"owner read" "documents write" "documents rights";column-gap:12px;text-align:left;font-size:var(--ed-label-size,14px)}' +
       '.eb-footer__owner{grid-area:owner}.eb-footer__details{display:inline;font-size:inherit}.eb-footer__rights-short{display:none}' +
@@ -58,7 +77,7 @@
 
   function contactPair(telegram, max) {
     return '<span class="eb-footer__contact-pair">' + link(telegram, 'Telegram') +
-      ' / ' + link(max, 'MAX') + '</span>';
+      '<span class="eb-footer__contact-divider"> / </span>' + link(max, 'MAX') + '</span>';
   }
 
   function mountDiscussionLinks(root) {
@@ -69,18 +88,17 @@
   function footerMarkup(mode) {
     return '<footer class="eb-footer eb-footer--' + mode + '" aria-label="Подвал сайта">' +
       '<div class="eb-footer__inner"><div class="eb-footer__row">' +
-        '<p class="eb-footer__owner">© ' + new Date().getFullYear() + ' ИП Воронцов Сергей ' +
+        '<p class="eb-footer__owner"><span class="eb-footer__year">© ' + new Date().getFullYear() + ' </span>ИП Воронцов Сергей ' +
           '<span class="eb-footer__details"><span class="eb-footer__inn">ИНН 230409966750</span>' +
-          '<span class="eb-footer__mobile"> — ' + link(LINKS.offer, 'Оферта') + '</span>' +
-          '<span class="eb-footer__rights-short">Копирование запрещено</span></span></p>' +
-        '<p class="eb-footer__read">Читать мой канал: ' + contactPair(LINKS.telegramChannel, LINKS.maxChannel) + '</p>' +
-        '<p class="eb-footer__write">Написать мне лично: ' + contactPair(LINKS.telegram, LINKS.max) + '</p>' +
-        '<p class="eb-footer__rights">Копирование материалов запрещено</p>' +
+          '<span class="eb-footer__mobile eb-footer__offer-inline"><span class="eb-footer__offer-separator"> — </span>' + link(LINKS.offer, 'Оферта') + '</span>' +
+          '<span class="eb-footer__rights-short">Копирование запрещено'+(mode==='private'?'!':'')+'</span></span></p>' +
+        '<p class="eb-footer__read"><span class="eb-footer__contact-long">Читать мой канал:</span><span class="eb-footer__private-short">Канал:</span> ' + contactPair(LINKS.telegramChannel, LINKS.maxChannel) + '</p>' +
+        '<p class="eb-footer__write"><span class="eb-footer__contact-long">Написать мне лично:</span><span class="eb-footer__private-short">Написать:</span> ' + contactPair(LINKS.telegram, LINKS.max) + '</p>' +
         '<div class="eb-footer__documents">' +
           link(LINKS.privacy, 'Политика обработки <span class="eb-footer__mobile">перс.</span><span class="eb-footer__desktop">персональных</span> данных') +
           '<div class="eb-footer__document-pair"><span class="eb-footer__desktop eb-footer__offer">' + link(LINKS.offer, 'Оферта') + '</span>' +
             '<span class="eb-footer__desktop" aria-hidden="true">/</span>' + link(LINKS.disclaimer, 'Образовательный дисклеймер') + '</div>' +
-        '</div>' +
+        '</div><p class="eb-footer__rights">'+(mode==='private'?'Копирование запрещено!':'Копирование материалов запрещено')+'</p>' +
       '</div></div>' +
     '</footer>';
   }

@@ -295,8 +295,9 @@ def test_stable_site_footer_loader_is_public() -> None:
     assert "Скоро" not in response.text
     assert "Бесплатный интенсив" not in response.text
     assert "/legal/consent" not in response.text
-    assert "Читать мой канал: ' + contactPair(LINKS.telegramChannel, LINKS.maxChannel)" in text
-    assert "Написать мне лично: ' + contactPair(LINKS.telegram, LINKS.max)" in text
+    assert "Читать мой канал:" in text and "contactPair(LINKS.telegramChannel, LINKS.maxChannel)" in text
+    assert "Написать мне лично:" in text and "contactPair(LINKS.telegram, LINKS.max)" in text
+    assert "Копирование запрещено!" in text
     assert "https://max.ru/id230409966750_biz" in text
 
 
