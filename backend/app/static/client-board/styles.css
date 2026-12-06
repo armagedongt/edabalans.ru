@@ -329,3 +329,23 @@ button.access-toggle:active:not(:disabled){transform:translateY(0) scale(.97)}
 @media(max-width:430px){.bar-actions .control{font-size:10px;padding-inline:5px}.client-access-grid th[scope="row"]{font-size:13px}.client-access-grid thead th{font-size:10px}}
 
 #course-access-board[aria-busy=true] .access-toggle{pointer-events:none;opacity:.72}
+
+.board-brand a{font-size:clamp(11px,1.3vw,16px)}
+.board-brand h1{font-size:clamp(14px,1.3vw,16px)}
+.board-brand img{width:20px;height:20px}
+.person-title h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.person-title{min-width:0}
+.access-card{overflow:hidden}
+.access-card .client-access-grid{border:0;border-radius:0}
+.access-card h3{white-space:normal;color:var(--ink);font-size:15px}
+.access-card .access-other{padding:0 12px}
+#toast{left:auto;right:16px;bottom:15px;transform:none}
+.client-row.before-consult{background:#e8f3ff}
+.client-row.before-consult.selected,.client-row.before-consult:hover{background:#d8eaff}
+.client-row.current{background:#fff}
+.client-row.current.selected,.client-row.current:hover{background:#f1f5f8}
+.day.progress-open{background:#e4f2ff;color:#17629e;border-color:#bad9ef}
+.day.progress-complete{background:var(--green-bg);color:var(--green);border-color:var(--green-line)}
+.day.progress-started,.chip.pending{background:#fff6ce;color:#764e0b;border-color:#ead890}
+.day.progress-late{background:#ffe5cf;color:#8e410b;border-color:#efbb97}
+@media(max-width:430px){.board-brand a{font-size:11px}}

@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, StrictBool, StrictInt, StringConstraints, ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.auth import admin_identity, require_admin, security
@@ -129,6 +129,7 @@ def followup_store(write=False):
                 db.execute("CREATE INDEX IF NOT EXISTS client_board_tasks_user ON client_board_tasks(user_id)")
                 db.execute("CREATE TABLE IF NOT EXISTS client_board_ack (user_id TEXT NOT NULL, signal_key TEXT NOT NULL, PRIMARY KEY (user_id, signal_key))")
                 db.execute("CREATE TABLE IF NOT EXISTS client_board_signal_log (user_id TEXT NOT NULL, signal_key TEXT NOT NULL, title TEXT NOT NULL, handled_at TEXT NOT NULL, PRIMARY KEY (user_id, signal_key))")
+                db.execute("CREATE TABLE IF NOT EXISTS client_board_roster (user_id TEXT PRIMARY KEY, mode TEXT NOT NULL, telegram_username TEXT)")
                 yield db
         else:
             exists = db.execute("SELECT 1 FROM sqlite_master WHERE name='client_board_tasks' AND type='table'").fetchone()
@@ -166,9 +167,27 @@ def paid_query():
             .where(Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES), Payment.amount > 0))
 
 
-def seed_buyers(db, user_id=None):
+def board_roster():
+    path = storage_path()
+    if not path.is_file():
+        return {}
+    with closing(sqlite3.connect(path, timeout=5)) as store:
+        store.row_factory = sqlite3.Row
+        if not store.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='client_board_roster'"
+        ).fetchone():
+            return {}
+        return {UUID(row["user_id"]): (row["mode"], row["telegram_username"]) for row in store.execute(
+            "SELECT user_id, mode, telegram_username FROM client_board_roster"
+        )}
+
+
+def seed_buyers(db, user_id=None, roster=None):
+    if roster is None:
+        roster = board_roster()
     query = paid_query().join(User, User.id == Payment.user_id).where(
-        Payment.paid_at >= START, User.merged_into_user_id.is_(None), User.status == "active",
+        Payment.paid_at.is_not(None), or_(Payment.paid_at >= START, Payment.user_id.in_(roster)),
+        User.merged_into_user_id.is_(None), User.status == "active",
     )
     if user_id is not None:
         query = query.where(User.id == user_id)
@@ -176,6 +195,12 @@ def seed_buyers(db, user_id=None):
     for payment, code, _ in db.execute(query.order_by(Payment.paid_at, Payment.id)):
         if genuine(payment):
             buyers[payment.user_id] = (aware(payment.paid_at), code, payment.id)
+    if roster:
+        confirmed = select(User.id).where(User.id.in_(roster), User.status == "active", User.merged_into_user_id.is_(None))
+        if user_id is not None:
+            confirmed = confirmed.where(User.id == user_id)
+        for uid in db.scalars(confirmed):
+            buyers.setdefault(uid, (START, None, None))
     return buyers
 
 
@@ -278,7 +303,8 @@ def payment_purpose_key(user_id: UUID, payment_id: UUID) -> str:
 
 @router.get("/api")
 def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
-    buyers = seed_buyers(db)
+    roster = board_roster()
+    buyers = seed_buyers(db, roster=roster)
     if not buyers:
         return reply({"clients": [], "paymentNotifications": [], "today": datetime.now(MOSCOW).date().isoformat()})
     ids = list(buyers)
@@ -331,17 +357,20 @@ def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
         mk = next((code for p, code in sorted(user_payments, key=lambda x: aware(x[0].paid_at or x[0].created_at), reverse=True)
                    if code and code.startswith("MASTERCLASS_")), None)
         support = next((sub for sub in subscription[u] if sub.current_period_end and aware(sub.current_period_end)>now), None)
+        service_mode, telegram = roster.get(u, (None, None))
+        coaching = service_mode == "coaching" or bool(support)
         course_finished = u in completed_course_ids or finished >= 20
         user_tasks = sorted(tasks.get(uid, []) + reminders.get(u, []), key=lambda task: (task["date"], task["id"]))
-        status = "Сопровождение" if support else "Курс завершён" if course_finished else (
+        status = "Сопровождение" if coaching else "Курс завершён" if course_finished else (
+            "Мастер-класс" if service_mode == "masterclass" else
             "С консультацией" if mk == "MASTERCLASS_CONSULT" else "С обсуждениями" if mk == "MASTERCLASS_RECIPES" else
-            "Самостоятельно" if mk else "Оплата подтверждена")
+            "Самостоятельно" if mk else "Клиент")
         archived = uid in archive and latest <= archive[uid]
         phase = "inactive" if archived else (
-            "coaching" if support and u in consulted else "before-consult" if u not in consulted else "current"
+            "coaching" if coaching else "before-consult" if u not in consulted else "current"
         )
         candidates = list(milestones.get(u, []))
-        if latest_product is None:
+        if latest_payment_id is not None and latest_product is None and not coaching:
             candidates.append({
                 "id": payment_purpose_key(u, latest_payment_id),
                 "title": PAYMENT_PURPOSE_TITLE,
@@ -353,17 +382,20 @@ def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
         user_milestones = [row for row in candidates if (uid, row["id"]) not in acknowledged]
         if archived:
             user_milestones = []
-        elif course_finished and not (support or user_milestones or any(not t["done"] for t in user_tasks)):
+        elif course_finished and not (coaching or user_milestones or any(not t["done"] for t in user_tasks)):
             phase = "inactive"
+        channel_contacts = contact_payload(contact[u])
+        if "tg" not in channel_contacts and telegram and re.fullmatch(r"[a-zA-Z0-9_]{5,32}", telegram):
+            channel_contacts["tg"] = {"url": "https://t.me/" + telegram, "id": None}
         result.append({
-            "email": emails[u][0].email_normalized if emails[u] else None,
+            "coaching": coaching, "email": emails[u][0].email_normalized if emails[u] else None,
             "phase": phase, "milestones": user_milestones, "handledMilestones": handled.get(uid, []), "consultations": consultations.get(u, []),
             "id": uid, "name": user.display_name or (emails[u][0].email_normalized if emails[u] else "Клиент без имени"),
             "day": current, "done": finished, "state": status, "last": local(learning),
             "tone": "gold" if phase == "before-consult" else "green" if phase == "coaching" else "gray",
-            "total": float(exact_rubles), "contacts": contact_payload(contact[u]), "tasks": user_tasks,
+            "total": float(exact_rubles), "contacts": channel_contacts, "tasks": user_tasks,
             "signals": [], "archived": archived,
-            "latest": latest.isoformat(), "course": bool(mk) or bool(days), "courseFinished": course_finished,
+            "latest": latest.isoformat(), "course": service_mode == "masterclass" or bool(mk) or bool(days), "courseFinished": course_finished,
         })
     result.sort(key=lambda x: (not x["archived"], any(not y["done"] for y in x["tasks"]) or bool(x["signals"] or x["milestones"]), x["latest"]), reverse=True)
     return reply({"clients": result, "paymentNotifications": payment_notifications(db, ids), "today": today.isoformat()})
@@ -412,7 +444,10 @@ def card(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(g
             items = [{"title": s.get("title"), "done": s["id"] in completed}
                      for s in day.get("steps", []) if not s.get("hidden") and s.get("id") and s.get("title")]
             unlocked = bool(row) or course_day_can_open(db, user_id, n, now)[0]
-            day_payload.append({"number":n, "title":day.get("title"), "opened":bool(row), "unlocked":unlocked,
+            stage = "complete" if row and row.completed_at else (
+                "late" if now - aware(row.first_opened_at) >= timedelta(hours=48) else "started"
+            ) if row else "open" if unlocked else "locked"
+            day_payload.append({"stage":stage,"number":n, "title":day.get("title"), "opened":bool(row), "unlocked":unlocked,
                                 "done":bool(row and row.completed_at), "items":items})
     offers = []
     offer_state = "Нет подходящих предложений"
@@ -603,7 +638,7 @@ def change(user_id: UUID, value: Change, request: Request,
     if value.action == "ack":
         if value.key and value.key.startswith(f"board:{uid}:payment-purpose:"):
             latest = seed_buyers(db, user_id).get(user_id)
-            if not latest or latest[1] is not None or value.key != payment_purpose_key(user_id, latest[2]):
+            if not latest or latest[2] is None or latest[1] is not None or value.key != payment_purpose_key(user_id, latest[2]):
                 raise HTTPException(422, "Это уведомление уже неактуально", headers=HEADERS)
             label = PAYMENT_PURPOSE_TITLE
         elif not value.key or not value.key.startswith(f"course:{uid}:"):

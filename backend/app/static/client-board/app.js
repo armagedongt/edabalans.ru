@@ -86,7 +86,7 @@ function drawList(){
   const shown=people.filter(p=>(filter==='archived'?p.archived:!p.archived&&(filter!=='attention'||flagged(p)))&&((p.name||'')+' '+(p.email||'')).toLowerCase().includes(needle));
   q('#clients').innerHTML=shown.length?shown.map(p=>{
     const count=pending(p).length+p.signals.length+(p.milestones||[]).length;
-    const day=p.day?'День '+p.day+'/20':p.course?'Ожидает старта':p.state;
+    const day=p.coaching?'Сопровождение':p.day?'День '+p.day+'/20':p.course?'Ожидает старта':p.state;
     const badge=count?'<button type="button" class="badge" data-open="'+p.id+'" data-section="tasks" title="Открытые напоминания" aria-label="Напоминания: '+count+'">'+count+'</button>':'';
     return '<div class="client-row '+(p.id===selected?'selected':'') +' '+(p.phase||'')+'"><div class="identity"><div class="client-title"><button type="button" class="name" data-open="'+p.id+'" title="'+escapeHTML(p.name||p.email||'Без имени')+'">'+escapeHTML(p.name||p.email||'Без имени')+'</button>'+''+'</div></div><div class="row-alert">'+badge+'</div><div class="mini-chat">'+chatButton(p,'tg')+chatButton(p,'max')+'</div><div class="row-status"><span class="status '+((p.courseFinished||p.done>=20)?'done':p.tone)+'" aria-label="'+escapeHTML((p.courseFinished||p.done>=20)?'Мастер-класс завершён':day)+'">'+((p.courseFinished||p.done>=20)?icon('check'):'<span>'+escapeHTML(day)+'</span>')+'</span><div class="popover"><b>'+escapeHTML(p.state)+'</b><br>Завершено дней: '+p.done+' из 20<br>'+escapeHTML(p.signals.join(' · ') || (p.last?'Учебная активность: '+stamp(p.last):'Пока без учебных отметок'))+'</div></div><div class="row-total">'+nfmt.format(total(p))+'</div></div>';
   }).join(''):'<p class="empty">Клиенты не найдены</p>';
@@ -196,11 +196,11 @@ function accessPanel(p){
   const represented=new Set([...draft.courses,...draft.apps].map(row=>accessName(row.title)));
   const other=p.bought.filter(row=>!represented.has(accessName(row.title)));
   const previous=other.length?'<div class="access-other">'+other.map(row=>item(row.title,row.expires?'До '+dm(row.expires):'',chip('Доступ'))).join('')+'</div>':'';
-  return section('Курсы и доступы',
+  return '<section class="card access-card" id="course-access-board">'+
     '<table class="client-access-grid"><colgroup><col><col><col><col></colgroup>'+
-    '<thead><tr><th scope="col">Название</th><th scope="col">Право</th><th scope="col">Старт</th><th scope="col" title="Все уроки курса или вход в приложение">Открыто</th></tr></thead>'+
+    '<thead><tr><th scope="col"><h3>Курсы и доступы</h3></th><th scope="col">Право</th><th scope="col">Старт</th><th scope="col" title="Все уроки курса или вход в приложение">Открыто</th></tr></thead>'+
     '<tbody>'+courses+'</tbody><tbody class="access-apps">'+apps+'</tbody></table>'+
-    previous,'','course-access-board');
+    previous+'</section>';
 }
 function replaceAccessPanel(){
   const target=q('#course-access-board');
@@ -262,12 +262,14 @@ function coursesPanel(p){
   const caption=current?'День '+current.number+' из '+p.days.length+' · '+current.title:'Первый день пока не открыт';
   const days=p.days.length?'<div class="days" aria-label="Дни Мастер-класса">'+p.days.map(x=>{
     const open=x.unlocked??x.opened;
-    const label='День '+x.number+' · '+x.title+(open?'':' · закрыт');
-    return '<button type="button" class="day '+(x.done?'completed':open?'current':'')+'" data-day="'+x.number+'" aria-label="'+escapeHTML(label)+'" aria-expanded="'+(chosenDay===x.number)+'">'+x.number+'</button>';
+    const stage=x.stage||(x.done?'complete':x.opened?'started':open?'open':'locked');
+    const stageName={complete:'пройден',started:'в работе',late:'в работе больше 48 часов',open:'открыт',locked:'закрыт'}[stage];
+    const label='День '+x.number+' · '+x.title+' · '+stageName;
+    return '<button type="button" class="day progress-'+stage+'" data-day="'+x.number+'" aria-label="'+escapeHTML(label)+'" aria-expanded="'+(chosenDay===x.number)+'">'+x.number+'</button>';
   }).join('')+'</div>':'';
   const popover=selectedDay?'<div class="day-popover" id="day-popover" role="region" aria-label="Материалы дня">'+
    '<strong>'+escapeHTML('День '+selectedDay.number+' · '+selectedDay.title)+'</strong>'+
-   ((selectedDay.unlocked??selectedDay.opened)?selectedDay.items.map(x=>item(x.title,'',chip(x.done?'Пройден':'Без отметки',x.done?'green':'neutral'))).join('')||'<p class="muted">Материалы не найдены</p>':'<p class="muted">День пока закрыт</p>')+'</div>':'';
+   ((selectedDay.unlocked??selectedDay.opened)?selectedDay.items.map(x=>item(x.title,'',chip(x.done?'Пройден':'Без отметки',x.done?'green':selectedDay.stage==='late'?'gold':selectedDay.stage==='started'?'pending':'neutral'))).join('')||'<p class="muted">Материалы не найдены</p>':'<p class="muted">День пока закрыт</p>')+'</div>':'';
   const count=p.done?'Пройдено '+p.done+' из '+p.days.length+' дней':'';
   program=section(master.title,'<div class="course-meta"><b>'+escapeHTML(caption)+'</b><small>'+escapeHTML(count)+'</small></div><div class="course-days">'+days+popover+'</div>');
  }
@@ -304,18 +306,17 @@ function renderDetail(){
  if(!selected){pane.innerHTML='<p class="card empty">Пока нет клиентов</p>';return;}
  if(!details[selected]){pane.innerHTML='<p class="card empty">Загружаю карточку…</p>';return;}
  const p=profile(selected);
- const initials=(p.name||p.email||'Клиент').split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
  const userQuery=encodeURIComponent(p.id);
  const dashboardLink=document.body.dataset.preview?'dashboard-existing.html':'/admin/client-diary?view=apps&amp;user='+userQuery;
  const apps='<nav class="app-links person-apps" aria-label="Приложения клиента"><a class="control" href="'+dashboardLink+'" target="_blank" rel="noopener">📈 Дашборд</a>'+
    '<a class="control" href="/training?app_user='+userQuery+'" target="_blank" rel="noopener">💪 Силовые</a>'+
    '<a class="control" href="/metabolism?app_user='+userQuery+'" target="_blank" rel="noopener">🔥 Метаболизм</a></nav>';
  const head='<button type="button" class="control back" data-action="back">'+icon('back')+'К списку</button><div class="card person-head"><div class="person-row">'+
-   '<div class="person-title"><span class="avatar">'+escapeHTML(initials)+'</span><div><h2>'+escapeHTML(p.name||p.email||'Без имени')+'</h2><p class="person-sub">'+escapeHTML(p.state)+'</p></div></div>'+
+   '<div class="person-title"><h2 title="'+escapeHTML(p.name||p.email||'Без имени')+'">'+escapeHTML(p.name||p.email||'Без имени')+'</h2></div>'+
    apps+'<div class="person-actions">'+chatButton(p,'tg')+chatButton(p,'max')+
    '<button type="button" class="icon-btn copy-link" data-action="copy-link" aria-label="Скопировать ссылку на карточку" title="Скопировать ссылку на карточку">'+icon('link')+'</button>'+
    '</div></div><nav class="tabs person-tabs" aria-label="Разделы карточки">'+Object.entries(tabs).map(([k,v])=>'<button type="button" data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</nav></div>';
- const finance='<div class="stats">'+stat('Оплачено',money(total(p)))+stat('Ближайшая оплата',p.next?dm(p.next)+' · '+money(p.nextAmount):'Нет даты','','gold')+stat('Сопровождение',p.support?(p.supportUntil?'До '+dm(p.supportUntil):'Активно'):'Нет','','green')+'</div>';
+ const finance='<div class="stats">'+stat('Оплачено',money(total(p)))+stat('Ближайшая оплата',p.next?dm(p.next)+' · '+money(p.nextAmount):'Нет даты','','gold')+stat('Тариф',p.coaching?'Сопровождение':escapeHTML(p.state),p.supportUntil?'До '+dm(p.supportUntil):'',p.coaching?'green':'')+'</div>';
  const archive='<button type="button" class="control" data-action="'+(p.archived?'restore':'archive')+'">'+(p.archived?'Вернуть из архива':'В архив')+'</button>';
  const paid=section('История оплат',p.payments.map(x=>item(x.title,dm(x.date),'<strong class="row-total">'+nfmt.format(x.amount)+' '+escapeHTML(x.currency==='RUB'?'₽':x.currency)+'</strong>')).join(''));
  const closeout=p.archived?section('В архиве','',archive):p.canClose&&!pending(p).length?section('Можно завершить','<p class="muted">Все дни пройдены. Можно убрать карточку из активных.</p>',archive):'';
