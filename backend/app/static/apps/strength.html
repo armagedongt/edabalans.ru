@@ -1591,7 +1591,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261206-workout-editor">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261206-workout-header">
 <script src="/assets/strength-journal-model.js?v=20261206-hide-empty-history"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script>
@@ -4099,8 +4099,8 @@ async function dateDraftWithQueuedPlans(day,date){
   }
 }
 function journalDateField(index,session){
-  return '<span class="st-date-field"><input class="st-journal-date-text" type="text" lang="ru" placeholder="дд.мм.гггг" maxlength="10" aria-label="Дата тренировки'+workoutNumberSuffix(session)+'" value="'+esc(formatDate(session.date) || '')+'" readonly onclick="ST.openDatePicker('+index+',event)">'+
-    '<button class="st-date-picker" type="button" aria-label="Календарь тренировки'+workoutNumberSuffix(session)+'" onclick="ST.openDatePicker('+index+',event)">▦</button></span>';
+  return '<span class="st-date-field"><input class="st-journal-date-text" type="text" lang="ru" placeholder="Дата" maxlength="10" aria-label="Дата тренировки'+workoutNumberSuffix(session)+'" value="'+esc(formatDate(session.date) || '')+'" readonly onclick="ST.openDatePicker('+index+',event)">'+
+    '<button class="st-date-picker" type="button" aria-label="Календарь тренировки'+workoutNumberSuffix(session)+'" onclick="ST.openDatePicker('+index+',event)">'+journalIcon('calendar')+'</button></span>';
 }
 function journalSendPlan(index,session){
   return '<button class="st-send-plan" data-strength-send-plan data-session-index="'+index+'" onclick="ST.sendTelegram('+index+')" aria-label="Отправить план'+workoutNumberSuffix(session)+'" title="Отправить план'+workoutNumberSuffix(session)+'"><span class="st-send-plane" aria-hidden="true"></span></button>';
@@ -5327,13 +5327,15 @@ function renderDatePicker(modal){
 function renderWorkoutOverview(index,overview,covered){
   var day=currentWorkout().sessions[index];
   var title=day.number?'Тренировка'+workoutNumberSuffix(day):'Черновик тренировки';
+  var template=esc(templateTitle(day.workoutType));
   var exercises=day.exercises.map(function(exercise,order){
     var item=catalogItemById(exercise.id)||{exercise_id:exercise.id};
     return renderHistoryExercise(index,item,order,exercise.sets.length,true);
   }).join('');
   return '<div class="st-modal-bg st-overview-screen"'+(covered?' inert':'')+'><section class="st-modal st-workout-overview" role="dialog" aria-modal="true" aria-labelledby="st-overview-title">'+
-    '<header class="st-overview-header"><div class="st-modal-heading"><h2 id="st-overview-title" class="st-modal-title">'+title+'</h2><div class="st-overview-heading-actions"><button type="button" class="st-overview-delete" onclick="ST.deleteSession('+index+')" aria-label="Удалить тренировку">×</button><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></div></div>'+
-    '<div class="st-overview-meta">'+journalDateField(index,day)+'<span>'+esc(templateTitle(day.workoutType))+'</span></div></header>'+
+    '<header class="st-overview-header st-modal-heading"><h2 id="st-overview-title" class="st-modal-title" aria-label="'+title+'">'+(day.number?'#'+esc(day.number):'Черновик')+'</h2>'+
+    '<span class="st-overview-template" title="'+template+'">'+template+'</span>'+journalDateField(index,day)+
+    '<button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header>'+
     '<div class="st-overview-body" data-workout-id="'+esc(day.session_id)+'">'+
     (exercises?'<div class="st-overview-cards">'+exercises+'</div>':'<p>Нет упражнений</p>')+
     (overview.calendarDate?'<div class="st-modal-actions"><button type="button" class="st-modal-btn" data-workout-id="'+esc(day.session_id)+'" onclick="ST.jumpToSession(this.dataset.workoutId)">Открыть в журнале</button></div>':'')+
@@ -6466,7 +6468,7 @@ window.ST = {
     index=index===undefined?app.selectedIndex:Number(index);
     var session=currentWorkout().sessions[index];
     if(!session||app.creatingSession||!app.workouts[app.workoutType]||hasSaveConflict())return;
-    app.modal={type:'deleteWorkout',sessionId:session.session_id,returnOverview:app.modal?.type==='workoutOverview'?app.modal:null};
+    app.modal={type:'deleteWorkout',sessionId:session.session_id};
     renderWithoutViewportJump();
     root.querySelector('[role="alertdialog"] .st-modal-actions button')?.focus({preventScroll:true});
   },
@@ -6477,8 +6479,7 @@ window.ST = {
     rememberUndo();
     cancelPendingSaveForSession(session);
     sessions.splice(sessions.indexOf(session),1);
-    var overview=app.modal.returnOverview;
-    app.modal=overview?.calendarList?{type:'calendarDay',date:overview.calendarDate,calendarAgenda:overview.calendarAgenda}:null;
+    app.modal=null;
     selectLatestTemplateSession();
     deleteSessionNow(session);
     app.entryMode='edit';

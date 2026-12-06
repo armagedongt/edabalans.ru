@@ -235,7 +235,7 @@ for(const width of [360,430,700,701,768,1440]){
  assert.equal(await page.locator('.st-view-toggle').getAttribute('aria-checked'),'true','unpressed eye is whole workouts');
  assert.equal(await page.locator('.st-template-composition').count(),0,'composition is inside template management');
  assert.equal(await page.locator('.st-session-toolbar .st-toolbar-delete').count(),0,'delete belongs to each workout date');
- assert.equal(await page.locator('.st-date-cell').last().locator('.st-journal-date-text').getAttribute('placeholder'),'дд.мм.гггг');
+ assert.equal(await page.locator('.st-date-cell').last().locator('.st-journal-date-text').getAttribute('placeholder'),'Дата');
  const dateBoxes=await page.locator('.st-date-cell').last().evaluate(e=>{const n=e.querySelector('.st-session-number').getBoundingClientRect(),d=e.querySelector('input').getBoundingClientRect();return {numberRight:n.right,dateLeft:d.left};});
  assert(dateBoxes.numberRight<dateBoxes.dateLeft,'workout number precedes date');
  assert.equal(await page.locator('.st-history-row').first().locator('.st-history-column').count(),8,'all template history is rendered, beyond three records');

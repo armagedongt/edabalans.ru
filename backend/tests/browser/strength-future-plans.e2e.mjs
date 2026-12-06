@@ -119,7 +119,10 @@ try {
   await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
   assert.deepEqual(writes.at(-1).session.exercises,[]);
   assert.deepEqual(writes.at(-1).session.removed_exercise_ids,['bench-press']);
-  await overview.getByRole('button',{name:'Удалить тренировку',exact:true}).click();
+  assert.equal(await overview.getByRole('button',{name:'Удалить тренировку',exact:true}).count(),0);
+  await overview.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await overview.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'Удалить тренировку №76',exact:true}).click();
   await page.getByRole('alertdialog',{name:'Удалить тренировку',exact:true}).getByRole('button',{name:'Удалить тренировку',exact:true}).click();
   await overview.waitFor({state:'hidden'});
   await number.waitFor({state:'detached'});
