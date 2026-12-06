@@ -408,24 +408,11 @@ html[data-account-theme="dark"] #account-app[data-account-layout]{
 @media(max-width:620px){
   #account-app[data-account-layout] .account-grid{grid-template-columns:minmax(0,1fr)}
 }
-@container(max-width:408px){
-  #account-app[data-account-layout] .application-card[data-application-code="recipes"]{--app-action-position:absolute;--app-action-opacity:0;--app-action-width:100%;--app-action-column:auto;--app-action-row:auto}
-}
-@container(max-width:375px){
-  #account-app[data-account-layout] .application-card[data-application-code="strength"]{--app-action-position:absolute;--app-action-opacity:0;--app-action-width:100%;--app-action-column:auto;--app-action-row:auto}
-}
-@container(max-width:345px){
-  #account-app[data-account-layout] .application-card[data-application-code="metabolism"]{--app-action-position:absolute;--app-action-opacity:0;--app-action-width:100%;--app-action-column:auto;--app-action-row:auto}
-}
-@container(max-width:280px){
-  #account-app[data-account-layout] .application-card[data-application-code="dqs"]{--app-action-position:absolute;--app-action-opacity:0;--app-action-width:100%;--app-action-column:auto;--app-action-row:auto}
-}
 #account-app[data-account-layout] .application-card:has(.application-primary){
   grid-template-columns:auto minmax(0,1fr);
 }
 #account-app[data-account-layout] .application-card .account-open.application-primary{
-  position:var(--app-action-position,static);inset:0;grid-area:auto;width:var(--app-action-width,var(--account-action-size));
-  opacity:var(--app-action-opacity,1);grid-column:var(--app-action-column,3);grid-row:var(--app-action-row,1);
+  position:static;inset:auto;width:var(--account-action-size);grid-column:3;grid-row:1;
 }
 #account-app[data-account-layout] .application-card:has(.application-primary:focus-visible){
   outline:2px solid var(--account-theme-blue,#0879b3);outline-offset:2px;
@@ -567,4 +554,65 @@ html[data-account-theme="dark"] #account-app[data-account-layout="full"]{
 }
 @container(max-width:385px){
   #account-app[data-account-layout="full"] .application-card>.account-resume{grid-column:2/-1;grid-row:2;width:auto;min-width:0;justify-self:start}
+}
+
+/* The approved compact layout uses the same action geometry for courses and apps. */
+#account-app[data-account-layout] .account-upgrade-action [data-tier-upgrades]{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px
+}
+#account-app .account-upgrade-chevron{width:16px;height:16px;flex:none;display:block}
+#account-app .account-compact-arrow{display:none}
+#account-app[data-account-layout="compact"]{
+  --account-purchase-fill:#f46a35;--account-soon-fill:#ffd47d;--account-help-fill:#26afff
+}
+#account-app[data-account-layout="compact"] .account-section{margin-top:19px}
+#account-app[data-account-layout="compact"] :is(.account-grid,.application-grid){gap:7px}
+#account-app[data-account-layout="compact"] :is(.account-grid>.account-card,.application-grid>.application-card){
+  min-height:46px;padding:5px 9px;gap:7px
+}
+#account-app[data-account-layout="compact"] .application-icon{
+  width:29px;height:29px;font-size:23px
+}
+#account-app[data-account-layout="compact"] .account-pricing-tariff{display:none}
+#account-app[data-account-layout="compact"] .account-upgrade-action [data-tier-upgrades]{
+  background:var(--account-help-fill);color:#082e47;border:1px solid transparent;min-height:38px;padding:6px 9px
+}
+#account-app[data-account-layout="compact"] :is(.account-grid,.application-grid) .account-open{
+  min-height:32px;padding:4px 8px;border:1px solid transparent;line-height:1.2
+}
+#account-app[data-account-layout="compact"] .application-card:has(.application-primary){
+  grid-template-columns:auto minmax(0,1fr) auto
+}
+#account-app[data-account-layout="compact"] .application-card>.account-open.application-primary{
+  position:static;opacity:1;grid-column:3;grid-row:1;width:auto
+}
+#account-app[data-account-layout="compact"] :is(.account-grid,.application-grid) .account-open.purchase{
+  background:var(--account-purchase-fill);color:#231308;width:auto;min-width:61px
+}
+#account-app[data-account-layout="compact"] :is(.account-grid,.application-grid) .account-open.account-full-soon:disabled{
+  background:var(--account-soon-fill);border-color:transparent;color:#4b3310;min-width:61px
+}
+#account-app[data-account-layout="compact"] :is(.account-grid,.application-grid) [data-card-state="open"] .account-open.available{
+  display:grid;place-items:center;width:34px;min-width:34px;background:transparent;color:var(--account-theme-blue,#0879b3);padding:0
+}
+#account-app[data-account-layout="compact"] [data-card-state="open"] .account-open .account-compact-label{display:none}
+#account-app[data-account-layout="compact"] :is(.account-compact-arrow,[data-card-state="open"] .application-primary .account-full-label){display:grid;place-items:center}
+#account-app[data-account-layout="compact"] [data-card-state="open"] .account-open svg{
+  display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round
+}
+@media(hover:hover){
+  #account-app[data-account-layout="compact"] .account-upgrade-action .account-open[data-tier-upgrades]:hover{
+    background:var(--account-help-fill);border-color:#0870ae;box-shadow:0 2px 6px #173a532b
+  }
+  #account-app[data-account-layout="compact"] :is(.account-grid,.application-grid) .account-open.purchase:hover{
+    background:var(--account-purchase-fill);border-color:#964225;box-shadow:0 2px 6px #173a532b
+  }
+  #account-app[data-account-layout="compact"] :is(.account-grid,.application-grid) [data-card-state="open"] .account-open.available:hover{
+    background:transparent;border-color:currentColor;box-shadow:0 2px 6px #173a532b
+  }
+}
+
+#account-app[data-account-layout="compact"] .account-course-open-text{display:none}
+#account-app[data-account-layout="compact"] :is(.account-card,.application-card)[data-card-state="open"]{
+  --card-surface:var(--account-neutral);--card-border:var(--account-neutral-line)
 }

@@ -10,6 +10,7 @@ const staticRoot = new URL('../../app/static/', import.meta.url);
 const footerJs = await readFile(new URL('site-footer.js', staticRoot), 'utf8');
 const siteTokens = (await readFile(new URL('site-typography.css', staticRoot), 'utf8')).replace(/@font-face\s*\{[^}]*\}/g,'');
 const accountFragment = await readFile(new URL('apps/account.html', staticRoot), 'utf8');
+const lucideSprite = await readFile(new URL('ui-icons/lucide.svg', staticRoot), 'utf8');
 const installation = await readFile(new URL('account-install.html', staticRoot), 'utf8');
 const discussionCss = await readFile(new URL('masterclass-discussion.css', staticRoot), 'utf8');
 const discussionJs = await readFile(new URL('masterclass-discussion.js', staticRoot), 'utf8');
@@ -37,8 +38,8 @@ const accountData = {
   ],
   applications: [
     {code: 'dqs', title: 'Diet Quality Score', summary: 'Оценка качества питания.', app: 'dqs', owned: true, ready: true, maintenance: false, can_resend_link: true},
-    {code: 'strength', title: 'Дневник силовых тренировок', summary: 'История тренировок.', owned: false, ready: true},
-    {code: 'recipes', title: 'Калькулятор и каталог рецептов', summary: 'Ваши рецепты.', app: 'recipes', owned: true, ready: true},
+    {code: 'strength', title: 'Дневник силовых тренировок', summary: 'История тренировок.', app: 'strength', owned: true, ready: true},
+    {code: 'recipes', title: 'Калькулятор и каталог рецептов', summary: 'Ваши рецепты.', owned: false, ready: true},
     {code: 'metabolism', title: 'Калькулятор метаболизма', summary: 'Расход энергии.', owned: true, ready: true, state: 'masterclass_locked'},
   ],
 };
@@ -70,6 +71,7 @@ async function captureAccount() {
   await page.route('http://fixture.test/**', async route => {
     const path = new URL(route.request().url()).pathname;
     if(path==='/lk/install')return route.fulfill({contentType:'text/html',body:installation});
+    if(path==='/assets/ui-icons/lucide.svg')return route.fulfill({contentType:'image/svg+xml',body:lucideSprite});
     if(path==='/assets/masterclass-discussion.js')return route.fulfill({contentType:'text/javascript',body:discussionJs});
     if(path.startsWith('/assets/')&&path.endsWith('.css')){
       const css=await readFile(new URL(path.slice('/assets/'.length),staticRoot),'utf8').catch(()=> '');
@@ -88,7 +90,7 @@ async function captureAccount() {
       var payload={};
       if(path.indexOf('/messengers?')>=0) payload={linked:{telegram:{linked:true,preferred:true},max:{linked:false,preferred:false}},preferred_platform:'telegram'};
       else if(path.indexOf('/messenger-links')>=0) payload={platform:body.platform,deep_link:'https://example.test/'+body.platform};
-      else if(path.indexOf('/account-offers')>=0) payload={focusable_product_codes:['calories']};
+      else if(path.indexOf('/account-offers')>=0) payload={focusable_product_codes:['calories','recipes']};
       return Promise.resolve(new Response(JSON.stringify(payload),{status:200,headers:{'Content-Type':'application/json'}}));
     };
   </script>`;
@@ -104,20 +106,30 @@ async function captureAccount() {
     await page.locator('button[data-account-layout]').click();
     assert.deepEqual(await header.boundingBox(),before,'switching layouts keeps the header in place');
     assert.equal((await page.locator('.account-session-email').boundingBox()).x,beforeEmail.x,'email stays aligned');
-    if([360,430,1440].includes(width))await page.screenshot({path:`${out}/account-compact-${width}.png`,fullPage:true});
+    if([360,430,768,1440].includes(width))await page.screenshot({path:`${out}/account-compact-${width}.png`,fullPage:true});
     assert(await page.locator('.application-card').first().evaluate(card=>Math.abs(card.getBoundingClientRect().width-card.parentNode.getBoundingClientRect().width)<1));
     const recordings=page.locator('[data-course-code="recordings"]');
     assert(await recordings.getByRole('button',{name:'Скоро',exact:true}).isDisabled());
     assert(await recordings.locator('.account-course-wait svg').isVisible());
-    assert.equal(await page.locator('[data-application-code="strength"]').getByRole('button',{name:'Доступ закрыт',exact:true}).isDisabled(),true);
+    const trainingAction=page.locator('[data-application-code="strength"] .account-open');
+    assert.equal(await trainingAction.evaluate(button=>getComputedStyle(button).opacity),'1');
+    assert(await trainingAction.locator('svg').isVisible());
     const waitingApp=page.locator('[data-application-code="metabolism"]');
     const waitingStatus=waitingApp.getByRole('button',{name:'Скоро',exact:true});
     assert(await waitingStatus.isVisible());
     const waitingTitle=(await waitingApp.getByRole('heading').boundingBox());
     assert((await waitingStatus.boundingBox()).x>=waitingTitle.x+waitingTitle.width);
-    const recipesAction=page.locator('[data-application-code="recipes"] .account-open');
-    if([360,768].includes(width)){
-      assert.equal(await recipesAction.evaluate(button=>getComputedStyle(button).opacity),width===360?'0':'1');
+    const appOpen=page.locator('[data-application-code="dqs"] .account-open');
+    const appBuy=page.locator('[data-application-code="recipes"] .purchase');
+    assert.equal(await appBuy.evaluate(el=>getComputedStyle(el).opacity),'1');
+    assert.equal(await appBuy.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(244, 106, 53)');
+    assert.equal(await appOpen.locator('use').getAttribute('href'),'/assets/ui-icons/lucide.svg#arrow-right');
+    assert.equal(await waitingStatus.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 212, 125)');
+    if(width===360){
+      await page.evaluate(()=>{ document.documentElement.dataset.accountTheme='dark'; });
+      assert.equal(await waitingStatus.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 212, 125)');
+      assert.equal(await recordings.getByRole('button',{name:'Скоро',exact:true}).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 212, 125)');
+      await page.evaluate(()=>{ document.documentElement.dataset.accountTheme='light'; });
     }
     const footer=page.locator('.eb-footer');
     const [above,below]=await footer.evaluate(el=>[getComputedStyle(el).paddingTop,getComputedStyle(el.querySelector('.eb-footer__inner')).paddingTop]);
@@ -128,26 +140,35 @@ async function captureAccount() {
     const beforeFooter=(await footer.boundingBox()).y-cardBounds.y-cardBounds.height;
     assert(Math.abs(beforeFooter)<1,`content gap before footer at ${width}px: ${beforeFooter}px`);
     const upgrade = page.locator('[data-tier-upgrades]');
-    assert.equal(await upgrade.evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
+    assert.equal(await upgrade.locator('svg:visible').count(),1);
+    await page.mouse.move(1,1);
+    const upgradeColor=await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor);
+    assert.equal(upgradeColor,'rgb(38, 175, 255)');
+    await upgrade.hover();
+    assert.equal(await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor),upgradeColor);
     const grid = page.locator('.account-grid');
     assert(Math.abs((await upgrade.boundingBox()).width-(await grid.boundingBox()).width)<1);
     assert(Math.abs((await upgrade.boundingBox()).x-(await grid.boundingBox()).x)<1);
     const purchase=page.locator('[data-product-sale="calories"]');
     assert.equal(await purchase.textContent(),'Купить');
     const masterclass=page.locator('[data-course-code="masterclass"]');
-    assert.equal((await purchase.boundingBox()).width,(await masterclass.getByRole('button',{name:'Открыть',exact:true}).boundingBox()).width);
+    const openCourse=masterclass.getByRole('button',{name:/Открыть Мастер-класс/});
+    assert(await openCourse.locator('svg').isVisible());
+    assert.equal(await openCourse.innerText(),'');
+    assert.equal(await masterclass.locator('.account-pricing-tariff').isVisible(),false);
     await page.mouse.move(1,1);
-    await page.waitForFunction(el=>getComputedStyle(el).backgroundColor==='rgb(230, 245, 235)',await masterclass.elementHandle());
-    assert.match(await purchase.evaluate(el=>getComputedStyle(el).backgroundImage),/255, 212, 125/);
+    await page.waitForFunction(el=>getComputedStyle(el).backgroundColor==='rgb(234, 246, 255)',await masterclass.elementHandle());
+    assert.equal(await purchase.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(244, 106, 53)');
     assert(await purchase.evaluate(el=>el.offsetLeft>el.parentElement.querySelector('h3').offsetLeft));
     assert.deepEqual(await header.locator('.account-head-tools button').evaluateAll(buttons=>buttons.map(button=>button.className)),[
       'account-settings-toggle','account-view-toggle','account-theme-toggle',
     ]);
     await page.locator('button[data-account-layout]').click();
+    assert(await masterclass.locator('.account-pricing-tariff').isVisible());
     assert.equal(await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(38, 175, 255)');
     assert.equal(await purchase.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(244, 106, 53)');
-    assert(await recipesAction.locator('svg').isVisible());
-    assert.equal(await recipesAction.innerText(),'');
+    assert(await appOpen.locator('svg').isVisible());
+    assert.equal(await appOpen.innerText(),'');
     assert(await waitingStatus.isEnabled());
     assert(await page.locator('.account-grid>.account-card').evaluateAll(cards=>cards.every(card=>{
       const bounds=card.getBoundingClientRect();
