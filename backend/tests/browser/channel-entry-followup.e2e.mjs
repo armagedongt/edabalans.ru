@@ -23,10 +23,12 @@ try {
   assert.equal(await page.locator('h1').textContent(),'Сергей Воронцов');
   assert.equal(await page.locator('#open-post').getAttribute('href'),'https://max.ru/id230409966750_biz');
   assert(maxEvents.every(e=>e.init_data==='signed-MAX-U-AbCd'));
-  destination = 'https://max.ru/c/-123456/AZpost_42';
-  await page.reload();
-  await page.waitForFunction(target=>window.openedMax===target,destination);
-  assert.equal(await page.locator('#open-post').getAttribute('href'),destination);
+  for (const post of ['https://max.ru/c/-123456/AZpost_42', 'https://max.ru/id230409966750_biz/AZ-eRWTkUTs']) {
+    destination = post;
+    await page.reload();
+    await page.waitForFunction(target=>window.openedMax===target,post);
+    assert.equal(await page.locator('#open-post').getAttribute('href'),post);
+  }
   await page.close();
 
   const homepage=asset('homepage-preview/release-candidate.html');

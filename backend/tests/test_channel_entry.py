@@ -485,6 +485,7 @@ def test_platform_totals_keep_historical_source_when_stable_link_is_edited(entry
 @pytest.mark.parametrize("destination", [
     "https://max.ru/id230409966750_biz",
     "https://max.ru/c/-123456/AZpost_42",
+    "https://max.ru/id230409966750_biz/AZ-eRWTkUTs",
 ])
 def test_max_and_telegram_entries_with_same_numeric_id_remain_distinct(entry, destination):
     client, engine, app = entry

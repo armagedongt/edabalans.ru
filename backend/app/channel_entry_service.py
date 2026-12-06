@@ -23,7 +23,7 @@ from app.models import ManagedDocumentVersion, MessengerAccount, TelegramTrackin
 
 DOCUMENT_TYPE = "channel-entry-link"
 MAX_DESTINATION = "https://max.ru/id230409966750_biz"
-MAX_DESTINATION_PATH = re.compile(r"(?:id230409966750_biz(?:/[1-9][0-9]*)?|c/-[0-9]{1,20}/[A-Za-z0-9_-]{1,128})")
+MAX_DESTINATION_PATH = re.compile(r"(?:id230409966750_biz(?:/[A-Za-z0-9_-]{1,128})?|c/-[0-9]{1,20}/[A-Za-z0-9_-]{1,128})")
 PermissionMode = Literal["ask", "skip", "ab"]
 DEFAULT_DESTINATION = "https://t.me/Fitness_Talks/260"
 SOURCES = {"site": "website", "ig": "instagram", "yt": "youtube", "th": "threads",
