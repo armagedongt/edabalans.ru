@@ -85,7 +85,11 @@ try {
     await emptyWeight.press('Tab');
     await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
     assert(await emptyReps.evaluate(field=>field===document.activeElement),'saving must preserve focus in the next field');
-    await emptyReps.blur();
+    const done=emptyCard.getByRole('button',{name:'Заполнить факт по плану',exact:true});
+    await emptyReps.press('Tab');
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
+    assert(await done.evaluate(button=>button===document.activeElement),'number refresh must preserve keyboard focus on the next button');
+    await done.blur();
     await page.waitForFunction(number=>document.querySelector('.st-date-cell [data-workout-id="dated-empty"]')?.textContent===number,label);
     assert.equal(await emptyNumber.textContent(),label);
   }

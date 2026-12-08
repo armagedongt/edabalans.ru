@@ -4059,7 +4059,7 @@ function workoutNumberSuffix(session){
 var workoutNumberPointerDown=false;
 function refreshWorkoutNumbersWhenIdle(){
   if(app.mode!=='client'||!app.workoutNumbersDirty||workoutNumberPointerDown||
-      document.activeElement?.matches('#strength-app input:not([readonly]), #strength-app textarea'))return;
+      document.activeElement?.matches('#strength-app input:not([readonly]), #strength-app textarea, #strength-app :focus-visible'))return;
   renderWithoutViewportJump();
 }
 function deferWorkoutNumberRefresh(){
