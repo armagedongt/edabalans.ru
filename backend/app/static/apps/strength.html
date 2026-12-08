@@ -1591,7 +1591,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261208-equal-set-fields">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261208-fit-equal-set-fields">
 <script src="/assets/strength-journal-model.js?v=20261208-compact-removals"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script>
@@ -4438,7 +4438,7 @@ function updateEditedSet(index,exercise,setIndex,field){
   cards.forEach(function(card){
     var row=card.querySelectorAll('.st-grid-set')[setIndex],set=exercise.sets[setIndex];
     if(row){
-      var input=row.querySelector('input[data-field="'+field+'"]');if(input){input.value=set[field];if(field.indexOf('plan')===0)input.className=planFieldTone(index,exercise.id,setIndex,field,set[field]);}
+      var input=row.querySelector('input[data-field="'+field+'"]');if(input){input.value=set[field];sizeSetField(input);if(field.indexOf('plan')===0)input.className=planFieldTone(index,exercise.id,setIndex,field,set[field]);}
       var status=StrengthJournalModel.completion(set),label={neutral:'Заполнить факт по плану',done:'Выполнено',over:'Перевыполнено',under:'Недовыполнено'}[status];
       var done=row.querySelector('.st-set-done');if(done){done.className='st-set-done '+status;done.title=label;done.setAttribute('aria-label',label);}
     }
@@ -4461,10 +4461,14 @@ function planFieldTone(index,id,setIndex,field,value){
   return planClass(value,set?set[field==='planWeight'?'factWeight':'factReps']:'');
 }
 
+function sizeSetField(input){
+  input.style.setProperty('--st-value-length',input.value.length||1);
+}
+
 function renderModernSet(index,exercise,setIndex,set){
   var status=StrengthJournalModel.completion(set),arg=index+',this.dataset.exerciseId,'+setIndex;
   var data=' data-exercise-id="'+esc(exercise.id)+'"';
-  function input(field,placeholder,mode){return '<input class="'+(field.indexOf('plan')===0?planFieldTone(index,exercise.id,setIndex,field,set[field]):'')+'"'+data+' data-field="'+field+'" inputmode="'+mode+'" aria-label="'+(field.indexOf('plan')===0?'План':'Факт')+' '+(field.indexOf('Weight')>=0?'вес':'повторения')+'" placeholder="'+placeholder+'" value="'+esc(set[field])+'" onclick="ST.numberClick(event,'+index+','+(field.indexOf('plan')===0)+')" onfocus="ST.numberClick(event,'+index+','+(field.indexOf('plan')===0)+')" onchange="ST.changeField('+arg+',\''+field+'\',this.value)">';}
+  function input(field,placeholder,mode){return '<input style="--st-value-length:'+(String(set[field]??'').length||1)+'" oninput="ST.sizeSetField(this)" class="'+(field.indexOf('plan')===0?planFieldTone(index,exercise.id,setIndex,field,set[field]):'')+'"'+data+' data-field="'+field+'" inputmode="'+mode+'" aria-label="'+(field.indexOf('plan')===0?'План':'Факт')+' '+(field.indexOf('Weight')>=0?'вес':'повторения')+'" placeholder="'+placeholder+'" value="'+esc(set[field])+'" onclick="ST.numberClick(event,'+index+','+(field.indexOf('plan')===0)+')" onfocus="ST.numberClick(event,'+index+','+(field.indexOf('plan')===0)+')" onchange="ST.changeField('+arg+',\''+field+'\',this.value)">';}
   var warmup=set.role==='warmup',roleLabel='Подход '+(setIndex+1)+': '+(warmup?'разминочный':'рабочий')+'. Изменить тип подхода';
   return '<div class="st-grid-set"><button class="st-modern-number '+(warmup?'st-warmup':'st-work')+'"'+data+' onclick="ST.toggleSetRole('+arg+')" aria-pressed="'+warmup+'" aria-label="'+roleLabel+'" title="'+roleLabel+'">'+(setIndex+1)+'</button>'+input('planWeight','кг','decimal')+input('planReps','раз','numeric')+
     '<button class="st-set-done '+status+'"'+data+' onclick="ST.completeSet('+arg+')" aria-label="'+({neutral:'Заполнить факт по плану',done:'Выполнено',over:'Перевыполнено',under:'Недовыполнено'}[status])+'" title="'+({neutral:'Заполнить факт по плану',done:'Выполнено',over:'Перевыполнено',under:'Недовыполнено'}[status])+'">✓</button>'+
@@ -6624,6 +6628,7 @@ window.ST = {
   },
 
 
+  sizeSetField:sizeSetField,
   numberClick:function(event,index,isPlan){
   if(!isPlan && clientLocked(index)){event.preventDefault();event.target.blur();warnWorkoutDate(index);return false;}
   var field=event.target,selectAll=event.pointerType==='mouse' || (!event.pointerType && window.matchMedia('(pointer:fine)').matches);

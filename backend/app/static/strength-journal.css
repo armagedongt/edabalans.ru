@@ -636,5 +636,6 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 
 @media(max-width:700px){
  #strength-app .st-grid-set input{appearance:none;-webkit-appearance:none;margin:0;max-width:100%;min-inline-size:0}
+ #strength-app[data-journal-view="unified"] .st-grid-set input:not(:focus){font-size:clamp(10px,calc(74px / var(--st-value-length,1)),16px)}
  #strength-app[data-journal-header="mobile"] .st-guide-header{flex-wrap:nowrap}
 }
