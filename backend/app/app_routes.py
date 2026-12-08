@@ -1854,6 +1854,8 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 raise ValueError("STRENGTH_STATE_CONFLICT")
             workouts = list(state.workouts or [])
             requested_session_id = str(session.get("session_id") or "")
+            from app.strength_completion import reconcile_pending_alert, record_client_completion
+
             if session.get("deleted") is True:
                 if not requested_session_id:
                     raise ValueError("INVALID_SESSION")
@@ -1864,6 +1866,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                     if str(item.get("session_id")) != requested_session_id
                 ]
                 state.version += 1
+                reconcile_pending_alert(db, user.id, requested_session_id)
                 payload = {"ok": True, "session": {"session_id": requested_session_id, "deleted": True}, "version": state.version}
             else:
                 from app.strength_templates import future_workout, take_future_plans
@@ -1955,11 +1958,12 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 workouts.append(item)
                 state.workouts = workouts
                 state.version += 1
+                reconcile_pending_alert(db, user.id, session_id, item,
+                                        date_changed=bool(existing and existing.get("date") != item.get("date")))
                 if (request.method == "POST" and not admin_username and not can_coach
                         and not request.headers.get(ACCOUNT_VIEW_HEADER)
                         and request.headers.get("sec-fetch-site") != "cross-site"
                         and body.get("restore_session_number") is not True):
-                    from app.strength_completion import record_client_completion
                     record_client_completion(db, user, state, existing, item)
                 payload = {"ok": True, "session": item, "version": state.version}
                 if start_from_queue:
