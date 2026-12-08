@@ -62,10 +62,9 @@ implementation_status: implemented
   правила совместной работы;
 - два соседних correction log — история подтверждённых изменений этих правил.
 - `backend/app/static/ui-icons/lucide.svg` — общий локальный SVG-спрайт [Lucide](https://lucide.dev/icons) для интерфейсных иконок.
-- `backend/app/static/app-visual-catalog/index.html` — тестовый визуальный каталог;
-- `/preview/app-visual-catalog/brandbook` — действующие образцы и общие правила;
-  его варианты являются материалом для выбора, а не автоматически принятым
-  дизайном конкретного продукта.
+- `backend/app/static/app-visual-catalog/index.html` — визуальные эксперименты для согласования;
+- `/preview/app-visual-catalog/brandbook` — действующие правила и принятые образцы.
+  В административном каталоге открывается через «Приложения → Брендбук».
 
 Глобальный каталог Codex подключает проектную папку skill через directory junction,
 поэтому у проекта и других чатов остаётся один источник истины без копий.

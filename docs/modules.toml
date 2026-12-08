@@ -361,6 +361,7 @@ reads_from = ["platform", "platform.web_design", "platform.content", "admin.proj
 
 [[modules]]
 id = "platform.web_design"
+admin_catalog = [{ category = "applications", order = 70, url = "/preview/app-visual-catalog/brandbook", label = "Брендбук", icon = "🎨", description = "Цвета, кнопки, иконки и правила интерфейсов." }]
 reads_from = ["platform.content"]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.web_design.md"

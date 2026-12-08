@@ -29,7 +29,8 @@
   --ed-color-text:#3f4b55;
   --ed-color-action:#27aff5;
   --ed-color-action-hover:#118ed8;
-  --ed-account-help-action:#26afff;
+  /* Main actions in the full cabinet and the help banner in both layouts. */
+  --ed-account-primary-action:#26afff;
   --ed-work-action:#0879b3;
   --ed-work-hover:#086a9d;
   --ed-work-soft:#edf8ff;

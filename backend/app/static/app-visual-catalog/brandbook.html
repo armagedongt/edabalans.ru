@@ -8,7 +8,7 @@
   <link rel="preload" href="/assets/fonts/manrope-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/unbounded-800-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/unbounded-800-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/site-typography.css?v=20261208-brandbook">
+  <link rel="stylesheet" href="/assets/site-typography.css?v=20261208-cabinet-primary">
   <title>Брендбук интерфейсов</title>
   <style>
     *{box-sizing:border-box}
@@ -25,7 +25,8 @@
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
     .swatch{padding:8px;border:1px solid #d5e5ee;border-radius:8px}
     .swatch span{display:block;height:34px;margin-bottom:4px;border-radius:5px;background:var(--color)}
-    .swatch small{display:block;color:var(--ed-color-text)}
+    .swatch small{display:block;color:var(--ed-color-text);margin-top:4px}
+    .swatch p{margin:4px 0 0;font-size:13px;line-height:1.45}
     .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(75px,1fr));gap:8px}
     .tools>div{display:grid;justify-items:center;gap:4px;min-width:0;text-align:center}
     .tool,.status-button{display:inline-grid;place-items:center;min-height:36px;border:1px solid var(--ed-work-border);border-radius:8px;background:#fff;color:var(--ed-work-action)}
@@ -36,6 +37,8 @@
     .status-button{padding:7px 12px;font-weight:var(--ed-control-weight);background:var(--ed-work-soft)}
     .status-public{min-height:var(--ed-cta-height);border:0;border-radius:var(--ed-cta-radius);background:var(--ed-color-action);color:#fff;font-size:var(--ed-cta-size)}
     .status-public:hover{background:var(--ed-color-action-hover)}
+    .status-cabinet{background:var(--ed-account-primary-action);color:#fff;border-color:var(--ed-account-primary-action)}
+    .status-cabinet:hover{border-color:var(--ed-work-action);box-shadow:0 2px 6px #173a532b}
     .status-work{background:var(--ed-work-action);color:#fff;border-color:var(--ed-work-action)}
     .status-work:hover{background:var(--ed-work-hover)}
     .status-create{background:var(--ed-create-surface);border-color:var(--ed-create-border);color:var(--ed-create-text)}
@@ -75,17 +78,19 @@
     <section id="palette">
       <h2>Палитра</h2>
       <div class="grid">
-        <div class="swatch" style="--color:var(--ed-color-action)"><span></span>Фирменный синий<small data-value="--ed-color-action"></small></div>
-        <div class="swatch" style="--color:var(--ed-work-action)"><span></span>Рабочий синий<small data-value="--ed-work-action"></small></div>
-        <div class="swatch" style="--color:var(--ed-work-soft)"><span></span>Мягкий рабочий фон<small data-value="--ed-work-soft"></small></div>
-        <div class="swatch" style="--color:var(--ed-work-border)"><span></span>Рабочая рамка<small data-value="--ed-work-border"></small></div>
-        <div class="swatch" style="--color:var(--ed-orange-action)"><span></span>Вход и покупка<small data-value="--ed-orange-action"></small></div>
-        <div class="swatch" style="--color:var(--ed-orange-action-hover)"><span></span>Оранжевый при наведении<small data-value="--ed-orange-action-hover"></small></div>
-        <div class="swatch" style="--color:var(--ed-status-soon)"><span></span>Скоро<small data-value="--ed-status-soon"></small></div>
-        <div class="swatch" style="--color:var(--ed-favorite-ink)"><span></span>Звезда избранного<small data-value="--ed-favorite-ink"></small></div>
-        <div class="swatch" style="--color:var(--ed-create-surface)"><span></span>Добавление<small data-value="--ed-create-surface"></small></div>
-        <div class="swatch" style="--color:var(--ed-status-closed)"><span></span>Закрытая карточка<small data-value="--ed-status-closed"></small></div>
-        <div class="swatch" style="--color:var(--ed-color-ink)"><span></span>Основной текст<small data-value="--ed-color-ink"></small></div>
+        <div class="swatch" style="--color:var(--ed-color-action)"><span></span><strong>Фирменный голубой</strong><p>Главная и интенсив. Основные кнопки, которые ведут к следующему шагу публичной страницы.</p><small data-value="--ed-color-action"></small></div>
+        <div class="swatch" style="--color:var(--ed-account-primary-action)"><span></span><strong>Ярко-голубой ЛК</strong><p>«Открыть» в полном ЛК и «Дополнительная помощь вашему похудению» в обоих видах. Белый текст.</p><small data-value="--ed-account-primary-action"></small></div>
+        <div class="swatch" style="--color:var(--ed-work-action)"><span></span><strong>Рабочий синий</strong><p>Поиск и выбор клиента, фильтры, ссылки и действия в приложениях и CRM. В компактном ЛК этим цветом выделена стрелка открытия.</p><small data-value="--ed-work-action"></small></div>
+        <div class="swatch" style="--color:var(--ed-work-soft)"><span></span><strong>Мягкий рабочий фон</strong><p>Фон второстепенных кнопок, открытых карточек полного ЛК и спокойных синих плашек.</p><small data-value="--ed-work-soft"></small></div>
+        <div class="swatch" style="--color:var(--ed-work-border)"><span></span><strong>Рабочая рамка</strong><p>Контур полей поиска и второстепенных кнопок. Для выбранного пункта дополнительно используйте фон выделения.</p><small data-value="--ed-work-border"></small></div>
+        <div class="swatch" style="--color:var(--ed-orange-action)"><span></span><strong>Вход и покупка</strong><p>Основное действие «Войти», «Купить» или «Оплатить». Текст белый. У формы входа допустима небольшая тень.</p><small data-value="--ed-orange-action"></small></div>
+        <div class="swatch" style="--color:var(--ed-orange-action-hover)"><span></span><strong>Наведение на покупку</strong><p>Та же оранжевая кнопка при наведении. Размеры, радиус и текст остаются на месте.</p><small data-value="--ed-orange-action-hover"></small></div>
+        <div class="swatch" style="--color:var(--ed-status-soon)"><span></span><strong>Скоро</strong><p>В полном ЛК отмечает курс или приложение, которое откроется позже. Условия открытия видны по нажатию.</p><small data-value="--ed-status-soon"></small></div>
+        <div class="swatch" style="--color:var(--ed-favorite-ink)"><span></span><strong>Звезда избранного</strong><p>Заполненная звезда у клиента, добавленного в избранное.</p><small data-value="--ed-favorite-ink"></small></div>
+        <div class="swatch" style="--color:var(--ed-tool-mark)"><span></span><strong>Активный просмотр</strong><p>Цвет иконки глаза в «Силовых», когда режим просмотра включён.</p><small data-value="--ed-tool-mark"></small></div>
+        <div class="swatch" style="--color:var(--ed-create-surface)"><span></span><strong>Добавить запись</strong><p>Зелёный плюс в админке и приложениях. Светлый зелёный также отмечает подтверждённый или завершённый статус.</p><small data-value="--ed-create-surface"></small></div>
+        <div class="swatch" style="--color:var(--ed-status-closed)"><span></span><strong>Закрытая карточка</strong><p>Общий фон закрытого продукта в полном ЛК. Жёлтая или оранжевая кнопка внутри сообщает, что можно сделать.</p><small data-value="--ed-status-closed"></small></div>
+        <div class="swatch" style="--color:var(--ed-color-ink)"><span></span><strong>Основной текст</strong><p>Заголовки, названия карточек и значения в рабочих экранах. Для пояснений используется вторичный цвет.</p><small data-value="--ed-color-ink"></small></div>
       </div>
     </section>
     <section id="buttons">
@@ -97,8 +102,12 @@
         <p>В плотной строке высота <span data-value="--ed-compact-action-height"></span>. В компактном ЛК «Купить» оранжевая и для будущих материалов. Песочные часы рядом с курсом и пояснение по нажатию показывают ожидание.</p>
       </div>
       <div class="sample">
-        <div class="line"><span class="status-button status-work">Открыть</span><span class="status-button">Фильтр выбран</span><span class="status-button status-create">＋ Добавить</span><span class="status-button status-gray">Доступ закрыт</span><span class="star" aria-label="В избранном" role="img">★</span></div>
+        <div class="line"><span class="status-button status-work">Выбрать клиента</span><span class="status-button">Фильтр выбран</span><span class="status-button status-create">＋ Добавить</span><span class="status-button status-gray">Доступ закрыт</span><span class="star" aria-label="В избранном" role="img">★</span></div>
         <p>Синий для рабочих действий, фокуса, поиска и фильтров. Мягкий зелёный выделяет создание записи или подтверждённый результат. Серый обозначает отсутствие доступа. Янтарная звезда показывает, что запись уже в избранном.</p>
+      </div>
+      <div class="sample">
+        <div class="line"><span class="status-button status-cabinet">Открыть</span><span class="status-button status-cabinet">Дополнительная помощь вашему похудению</span></div>
+        <p>Ярко-голубая заливка выделяет открытие курса в полном ЛК и переход к дополнительной помощи. При наведении усиливаются контур или тень. В компактной карточке курс открывается по рабочей синей стрелке.</p>
       </div>
       <div class="sample">
         <div class="line"><span class="status-button status-public">Начать</span></div>
