@@ -1104,6 +1104,9 @@ reads_from = ["platform.web_design", "admin.project-knowledge", "products", "pro
 admin_catalog = [
   { category = "clients", order = 12, url = "/admin/client-diary?view=apps", label = "Дашборд клиента", icon = "📈", description = "Дневник, таблицы и графики по выбранному человеку." },
   { category = "applications", order = 5, url = "https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/lk", label = "Личный кабинет", icon = "⌂", description = "Курсы, приложения и доступы пользователя." },
+  { category = "applications", order = 9, url = "https://похудение-это-есть.рф/dqs", label = "Diet MultiScore", icon = "🥑", description = "Открыть дневник продуктовых категорий." },
+  { category = "applications", order = 19, url = "https://похудение-это-есть.рф/training", label = "Дневник силовых", icon = "💪", description = "Открыть журнал тренировок." },
+  { category = "applications", order = 29, url = "https://похудение-это-есть.рф/metabolism", label = "Калькулятор метаболизма", icon = "🔥", description = "Открыть расчёты метаболизма." },
   { category = "external", order = 5, url = "/timeboard/", label = "Тайм-доска", hub_section = "personal", icon = "◷", description = "Дела, календарь и напоминания." },
   { category = "external", order = 10, url = "/weather/", label = "Погода", hub_section = "personal", icon = "🌦️", description = "Личный погодный экран и карта." },
   { category = "external", order = 20, url = "/game/", label = "Игра для Серёжи и Сонечки", hub_section = "personal", icon = "💗", description = "Отдельная личная игра для двоих." },
