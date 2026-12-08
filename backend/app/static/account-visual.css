@@ -165,7 +165,6 @@ html:has(#account-app):not(:has(.course-shell)), body:has(#account-app):not(:has
 #account-app .account-open.purchase { background: rgb(244, 106, 53); color: rgb(255, 255, 255); }
 #account-app .account-open:disabled { border-color: rgb(241, 185, 180); background: rgb(255, 240, 239); color: rgb(184, 67, 58); }
 #account-app .account-card:has(.account-state.preparing) .account-open:disabled, #account-app .application-card .account-open:disabled { border-color: rgb(240, 209, 141); background: rgb(255, 248, 232); color: rgb(154, 99, 17); }
-#account-app .account-card h3 .account-tariff-inline { font: 500 0.72em / 1.15 var(--ed-font-body, Manrope, Arial, sans-serif); letter-spacing: -0.02em; white-space: nowrap; }
 
 @media (min-width: 761px) and (max-width: 1100px) {
 #account-app .application-grid { grid-template-columns: 1fr; }
@@ -305,7 +304,7 @@ html[data-account-theme="dark"] #account-app:not([data-account-layout="full"]) .
 #account-app[data-account-layout]{
   --account-purchase-fill:var(--ed-orange-action,#ff682e);
   --account-soon-fill:var(--ed-status-soon,#ffd47d);
-  --account-help-fill:var(--ed-work-action,#0879b3);
+  --account-help-fill:var(--ed-account-help-action,#26afff);
   --account-short-action:var(--ed-short-action-width,80px);
   --account-unavailable:var(--ed-status-closed,#f1f3f5);
   --account-unavailable-line:var(--ed-status-closed-line,#d5dce1);
@@ -369,7 +368,6 @@ html[data-account-theme="dark"] #account-app[data-account-layout]{
 #account-app[data-account-layout] .application-card h3{font-weight:750}
 #account-app[data-account-layout] .account-card-copy p{margin:5px 0 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
 #account-app[data-account-layout="compact"] .account-card-copy p{display:none}
-#account-app[data-account-layout] .account-card h3 .account-tariff-inline{white-space:normal}
 #account-app[data-account-layout] .application-icon{
   display:grid;place-items:center;flex:none;width:40px;height:40px;margin:0;padding:0;
   border:0;background:none;color:inherit;font-size:30px;line-height:1;
@@ -484,7 +482,6 @@ html[data-account-theme="dark"] #account-app[data-account-layout="full"]{
 }
 #account-app[data-account-layout="full"] .account-grid .account-card-copy{grid-column:1}
 #account-app[data-account-layout="full"] .account-grid .account-card-copy h3{font-size:clamp(17px,1.8vw,21px);line-height:1.3}
-#account-app[data-account-layout="full"] .account-card h3 .account-tariff-inline{display:inline-block}
 #account-app[data-account-layout="full"] .account-grid .account-card>.account-open{
   grid-column:1/-1;width:100%;min-height:48px;
 }
@@ -522,7 +519,6 @@ html[data-account-theme="dark"] #account-app[data-account-layout="full"]{
   display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;
   stroke-linecap:round;stroke-linejoin:round;
 }
-#account-app[data-account-layout="full"] .application-entitled{display:block;margin-top:3px;color:var(--account-theme-muted,#526678);font-size:12px}
 #account-app .account-soon-dialog{
   box-sizing:border-box;width:min(420px,calc(100vw - 24px));padding:16px;border:1px solid var(--account-soon-line);
   border-radius:12px;background:var(--account-theme-card,#fff);color:var(--account-theme-ink,#17191e);box-shadow:0 10px 24px #17213125;
@@ -583,7 +579,6 @@ html[data-account-theme="dark"] #account-app[data-account-layout="full"]{
 #account-app[data-account-layout="compact"] .application-icon{
   width:29px;height:29px;font-size:23px
 }
-#account-app[data-account-layout="compact"] .account-pricing-tariff{display:none}
 #account-app[data-account-layout="compact"] :is(.account-grid,.application-grid) .account-open{
   min-height:var(--ed-compact-action-height,32px);padding:4px 8px;border:1px solid transparent;line-height:1.2;
   border-radius:var(--ed-compact-action-radius,8px)

@@ -128,6 +128,7 @@ async function captureAccount() {
     const waitingStatus=waitingApp.locator('.account-full-soon');
     assert(await waitingStatus.isVisible());
     const waitingTitle=(await waitingApp.getByRole('heading').boundingBox());
+    assert.deepEqual(await waitingApp.locator('.account-card-copy').evaluate(copy=>[...copy.children].map(element=>[element.tagName,element.textContent])),[['H3','Калькулятор метаболизма'],['P','Расход энергии.']]);
     assert((await waitingStatus.boundingBox()).x>=waitingTitle.x+waitingTitle.width);
     assert.equal(await page.locator('[data-application-code="dqs"] h3').textContent(),'Система оценки качества питания');
     const appOpen=page.locator('[data-application-code="dqs"] .account-open');
@@ -155,7 +156,7 @@ async function captureAccount() {
     assert.equal(await upgrade.locator('svg:visible').count(),1);
     await page.mouse.move(1,1);
     const upgradeColor=await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor);
-    assert.equal(upgradeColor,'rgb(8, 121, 179)');
+    assert.equal(upgradeColor,'rgb(38, 175, 255)');
     await upgrade.hover();
     assert.equal(await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor),upgradeColor);
     const grid = page.locator('.account-grid');
@@ -167,7 +168,7 @@ async function captureAccount() {
     const openCourse=masterclass.getByRole('button',{name:/Открыть Мастер-класс/});
     assert(await openCourse.locator('svg').isVisible());
     assert.equal(await openCourse.innerText(),'');
-    assert.equal(await masterclass.locator('.account-pricing-tariff').isVisible(),false);
+    assert.equal(await masterclass.getByRole('heading').innerText(),'Мастер-класс по изменению питания и пищевых привычек');
     await page.mouse.move(1,1);
     await page.waitForFunction(el=>getComputedStyle(el).backgroundColor==='rgb(237, 248, 255)',await masterclass.elementHandle());
     assert.equal(await purchase.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 104, 46)');
@@ -176,8 +177,9 @@ async function captureAccount() {
       'account-settings-toggle','account-view-toggle','account-theme-toggle',
     ]);
     await page.locator('button[data-account-layout]').click();
-    assert(await masterclass.locator('.account-pricing-tariff').isVisible());
-    assert.equal(await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(8, 121, 179)');
+    assert.equal(await masterclass.getByRole('heading').innerText(),'Мастер-класс по изменению питания и пищевых привычек');
+    assert.deepEqual(await waitingApp.locator('.account-card-copy').evaluate(copy=>[...copy.children].map(element=>[element.tagName,element.textContent])),[['H3','Калькулятор метаболизма'],['P','Расход энергии.']]);
+    assert.equal(await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(38, 175, 255)');
     assert.equal(await purchase.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 104, 46)');
     assert.equal(await waitingStatus.textContent(),'Скоро');
     assert.equal(await waitingStatus.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 212, 125)');
