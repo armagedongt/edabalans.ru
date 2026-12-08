@@ -247,12 +247,12 @@ for(const width of [360,430,700,701,768,1440]){
  if(width<=700){
   const geometry=await page.locator('[data-axis=training]').evaluate(axis=>{const card=axis.querySelector('.st-history-row article:last-child').getBoundingClientRect(),box=axis.getBoundingClientRect();return {cardWidth:card.width,axisWidth:box.width,left:card.left-box.left,right:card.right-box.right};});
   assert(Math.abs(geometry.cardWidth-geometry.axisWidth)<1&&Math.abs(geometry.left)<1&&Math.abs(geometry.right)<1,'phone whole workout occupies the entire workspace');
-  assert(filling.fields[2].width>filling.fields[0].width*1.3&&filling.fields[3].width>filling.fields[1].width*1.3,'phone fact fields receive more width than plan');
+  assert(inputs.every(field=>Math.abs(field.w-inputs[0].w)<1),'all four plan and fact fields are equally wide on mobile');
   assert(filling.fields[2].font>filling.fields[0].font&&filling.fields.every(field=>!field.readonly),'plan remains editable with smaller type than fact');
  }else{
   assert(Math.abs(inputs[2].w/inputs[0].w-1.1)<.015,'desktop keeps compact fact width');assert(Math.abs(inputs[3].w/inputs[1].w-1.1)<.015);
+  assert(inputs[0].w>inputs[1].w);
  }
- assert(inputs[0].w>inputs[1].w);
  const align=await page.evaluate(()=>{const d=document.querySelectorAll('.st-date-cell'),c=document.querySelector('.st-history-row').querySelectorAll('article');return [...d].map((e,i)=>Math.abs(e.getBoundingClientRect().left-c[i].getBoundingClientRect().left));});
  assert(align.every(x=>x<1),'each sticky date is aligned to its workout column');
  await page.setViewportSize({width,height:400});await page.evaluate(()=>scrollTo(0,200));
