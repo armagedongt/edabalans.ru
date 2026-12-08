@@ -1300,7 +1300,7 @@ def test_intensive_concept_pages_are_public() -> None:
         assert title in friendly.text
         assert "Бесплатный интенсив" in friendly.text
         assert "data-edabalans-site-header" in friendly.text
-        assert "data-edabalans-footer" in friendly.text
+        assert "data-edabalans-site-footer" in friendly.text
         if day_code in {"day-1", "day-2", "day-3"}:
             assert 'data-channel-block hidden' in friendly.text
         assert '/intensive/runtime.js?v=3' in friendly.text
