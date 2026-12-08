@@ -200,7 +200,9 @@ BOARD_OWNER_TELEGRAM_IDS = ("446056103", "5677281049")
 
 
 def board_owner_ids(db):
-    ids = set(db.scalars(select(UserEmail.user_id).where(UserEmail.email_normalized == ACCOUNT_MANAGER_EMAIL)))
+    aliases = set(filter(None, (address.strip().lower() for address in get_settings().crm_board_owner_email_aliases.split(","))))
+    owner_emails = {ACCOUNT_MANAGER_EMAIL, *aliases}
+    ids = set(db.scalars(select(UserEmail.user_id).where(UserEmail.email_normalized.in_(owner_emails))))
     ids.update(db.scalars(select(MessengerAccount.user_id).where(
         MessengerAccount.platform == "telegram", MessengerAccount.platform_user_id.in_(BOARD_OWNER_TELEGRAM_IDS),
     )))

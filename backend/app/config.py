@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     telegram_api_base_url: str = ""
     telegram_gateway_token: str = ""
     channel_links_owner_telegram_ids: str = ""
+    crm_board_owner_email_aliases: str = ""
     max_bot_username: str = "id230409966750_bot"
     max_bot_token: str = ""
     account_telegram_bot_username: str = "Fitness_Talks_bot"

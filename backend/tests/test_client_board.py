@@ -242,17 +242,24 @@ def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{(tmp_path / 'lead-board.sqlite3').as_posix()}")
     Base.metadata.create_all(engine)
     monkeypatch.setenv("TIMEBOARD_DB", str(tmp_path / "timeboard.sqlite3"))
+    monkeypatch.setattr("app.client_board_routes.get_settings", lambda: type("Settings", (), {
+        "crm_board_owner_email_aliases": " OWNER-ALIAS@example.test ",
+    })())
     with Session(engine) as db:
-        owner, owner_telegram, recent, earlier, unknown, confirmed, estimated = [User(display_name=name) for name in (
-            "Owner", "Owner second", "Recent lead", "Earlier lead", "Unknown start", "Confirmed card", "Estimated only",
+        owner, owner_telegram, owner_alias, recent, earlier, unknown, confirmed, estimated = [User(display_name=name) for name in (
+            "Owner", "Owner second", "Owner alias", "Recent lead", "Earlier lead", "Unknown start", "Confirmed card", "Estimated only",
         )]
-        db.add_all((owner, owner_telegram, recent, earlier, unknown, confirmed, estimated))
+        db.add_all((owner, owner_telegram, owner_alias, recent, earlier, unknown, confirmed, estimated))
         db.flush()
         db.add_all((
             UserEmail(user_id=owner.id, email_original=ACCOUNT_MANAGER_EMAIL, email_normalized=ACCOUNT_MANAGER_EMAIL,
                       source="test"),
             MessengerAccount(user_id=owner_telegram.id, platform="telegram", platform_user_id=BOARD_OWNER_TELEGRAM_IDS[1],
                              source="test"),
+            UserEmail(user_id=owner_alias.id, email_original="owner-alias@example.test",
+                      email_normalized="owner-alias@example.test", source="test"),
+            UserEmail(user_id=unknown.id, email_original="owner-alias1@example.test",
+                      email_normalized="owner-alias1@example.test", source="test"),
             MessengerAccount(user_id=recent.id, platform="max", platform_user_id="recorded-recent",
                              source="test", main_scenario_seen_at=START + timedelta(days=2)),
             MessengerAccount(user_id=earlier.id, platform="telegram", platform_user_id="recorded-earlier",
@@ -293,7 +300,8 @@ def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
         second = client.get(api + "/leads", params={"offset": 1}).json()
         assert [row["id"] for row in second] == [earlier_id, unknown_id]
         assert second[-1]["first_bot_start"] is None
-        assert client.get(api + "/leads", params={"buyer_kind": "all", "q": "Owner"}).json() == []
+        owner_matches = client.get(api + "/leads", params={"buyer_kind": "all", "q": "Owner"}).json()
+        assert [row["id"] for row in owner_matches] == [unknown_id]
         estimate = client.get(api + "/leads", params={"buyer_kind": "all", "q": "Estimated only"}).json()[0]
         assert estimate["buyer"] is True and estimate["total"] is None
     finally:
