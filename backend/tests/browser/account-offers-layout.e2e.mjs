@@ -71,8 +71,8 @@ const context = await browser.newContext({viewport: {width: 1440, height: 1000},
 
 async function checkAvailabilityOrder(page) {
   const cards = grid => page.locator(grid).evaluate(el=>Array.from(el.children,card=>card.dataset.courseCode||card.dataset.applicationCode));
-  assert.deepEqual(await cards('.account-grid'),['masterclass','recordings','strength','calories']);
-  assert.deepEqual(await cards('.application-grid'),['dqs','strength','metabolism','recipes']);
+  assert.deepEqual(await cards('.account-grid'),['masterclass','calories','recordings','strength']);
+  assert.deepEqual(await cards('.application-grid'),['dqs','strength','recipes','metabolism']);
 }
 
 async function captureAccount() {

@@ -63,8 +63,8 @@
     cards.forEach((card,index)=>{if(!cardPositions.has(card))cardPositions.set(card,index)});
     function rank(card){
       if(card.dataset.cardState==='open')return 0;
-      if(card.dataset.cardState==='soon')return 1;
-      return card.querySelector('.account-open.purchase')?2:3;
+      if(card.dataset.cardState==='soon')return 3;
+      return card.querySelector('.account-open.purchase')?1:2;
     }
     cards.sort((left,right)=>rank(left)-rank(right)||cardPositions.get(left)-cardPositions.get(right));
     const focused=document.activeElement;
