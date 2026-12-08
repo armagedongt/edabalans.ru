@@ -27,7 +27,7 @@
     '.eb-footer__compact-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:min(14px,3.2cqi);line-height:1.55;white-space:nowrap;-webkit-text-size-adjust:none;text-size-adjust:none}',
     '.eb-footer__compact-row p{margin:0}',
     '.eb-footer__compact-owner{text-align:right}',
-    '.eb-footer__contacts-trigger{appearance:none;display:inline;margin:0;font:inherit;font-weight:600;letter-spacing:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}',
+    '.eb-footer__contacts-trigger{appearance:none;display:inline;margin:0;font:inherit;font-weight:700;letter-spacing:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-decoration:underline}',
     '.eb-footer__contacts{color:#202735;background:#fff;margin:auto;width:min(380px,calc(100% - 32px));border:1px solid #d5dce5;border-radius:12px;padding:20px;font:inherit}',
     '.eb-footer__contacts::backdrop{background:rgba(25,34,48,.4)}',
     '.eb-footer__contacts h2{margin:0 36px 14px 0;padding:0;font-size:18px;line-height:1.3}.eb-footer__contacts p{margin:0 0 10px}.eb-footer__contacts p:last-child{margin-bottom:0}',
@@ -80,7 +80,8 @@
       '.eb-footer__mobile{display:none}.eb-footer__desktop{display:inline}.eb-footer__document-pair .eb-footer__offer{display:contents}' +
       '.eb-footer__documents{grid-area:documents;margin-top:0}.eb-footer__document-pair{flex-direction:row;justify-content:flex-start;flex-wrap:wrap;gap:0 .35em}' +
     '}',
-    '.eb-footer--private-compact .eb-footer__compact-row a{font-weight:600}',
+    '.eb-footer--private-compact-blue .eb-footer__contacts-trigger{color:#175cad;font-weight:inherit}',
+    '.eb-footer:is(.eb-footer--private-compact,.eb-footer--public-adaptive) a{text-underline-offset:auto;text-decoration-thickness:auto}',
     '@media(max-width:700px){.eb-footer--public-adaptive{--eb-footer-gutter:20px}}',
     '@container eb-footer (max-width:659px){'+
       '.eb-footer--public-adaptive .eb-footer__row{grid-template-columns:max-content max-content;justify-content:space-between;grid-template-areas:"owner read" "documents write" "documents rights";column-gap:8px;text-align:left;font-size:min(var(--ed-label-size,14px),calc(2.4cqi - .2px));white-space:nowrap;line-height:1.55;-webkit-text-size-adjust:none;text-size-adjust:none}' +
@@ -105,8 +106,9 @@
       ' <span class="day-discussion-privacy">' + link(LINKS.privacy, 'Политика обработки персональных данных') + '</span>';
   }
 
-  function compactPrivateMarkup() {
-    return '<footer class="eb-footer eb-footer--private-compact" aria-label="Подвал личного кабинета">' +
+  function compactPrivateMarkup(mode) {
+    var style = mode === 'private-compact-blue' ? ' eb-footer--private-compact-blue' : '';
+    return '<footer class="eb-footer eb-footer--private-compact' + style + '" aria-label="Подвал личного кабинета">' +
       '<div class="eb-footer__inner"><div class="eb-footer__compact-row">' +
       '<div><p>' + link(LINKS.privacy, 'Полит. обработки персональных данных') + '</p>' +
       '<p>' + link(LINKS.offer, 'Оферта') + '. ' + link(LINKS.disclaimer, 'Образовательный дисклеймер') + '</p>' +
@@ -120,7 +122,7 @@
   }
 
   function footerMarkup(mode) {
-    if (mode === "private-compact") return compactPrivateMarkup();
+    if (mode === 'private-compact' || mode === 'private-compact-blue') return compactPrivateMarkup(mode);
     var publicAdaptive = mode === "public-adaptive";
     if (publicAdaptive) mode = "public";
     return '<footer class="eb-footer eb-footer--' + mode + (publicAdaptive ? ' eb-footer--public-adaptive' : '') + '" aria-label="Подвал сайта">' +
@@ -150,7 +152,7 @@
 
   function modeFor(root, requestedMode) {
     var variant = requestedMode || root.getAttribute('data-edabalans-footer');
-    if (variant === 'private-compact' || variant === 'public-adaptive') return variant;
+    if (variant === 'private-compact' || variant === 'private-compact-blue' || variant === 'public-adaptive') return variant;
     if (requestedMode === 'private') return 'private';
     if (requestedMode === 'public') return 'public';
     return root.getAttribute('data-edabalans-footer') === 'private' ? 'private' : 'public';
@@ -163,7 +165,7 @@
     if (root.getAttribute('data-edabalans-footer-mounted') === mode) return;
     root.setAttribute('data-edabalans-footer-mounted', mode);
     root.innerHTML = footerMarkup(mode);
-    if (mode === 'private-compact') {
+    if (mode === 'private-compact' || mode === 'private-compact-blue') {
       var dialog = root.querySelector('.eb-footer__contacts');
       var trigger = root.querySelector('.eb-footer__contacts-trigger');
       trigger.onclick = function () { dialog.showModal(); };
