@@ -913,6 +913,14 @@ def ui_icon_sprite() -> FileResponse:
     return public_asset(STATIC_DIR / "ui-icons" / "lucide.svg", stable_loader=True)
 
 
+@router.get("/footer-preview", include_in_schema=False)
+def footer_preview() -> FileResponse:
+    return FileResponse(
+        STATIC_DIR / "footer-preview.html",
+        headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-cache"},
+    )
+
+
 @router.get("/assets/{asset_name}", include_in_schema=False)
 def app_asset(asset_name: str) -> FileResponse:
     if asset_name in {"strength.webmanifest", "account.webmanifest"}:

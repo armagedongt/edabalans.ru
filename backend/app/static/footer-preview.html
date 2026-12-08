@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Варианты подвала</title>
+  <link rel="stylesheet" href="/assets/site-typography.css">
+  <style>
+    body{margin:0;background:#f5f5f7;color:#232b3b;font:16px/1.5 var(--ed-font-body,Arial,sans-serif)}
+    main{max-width:900px;margin:auto;padding:16px 12px 0}
+    h1{font-size:clamp(21px,4vw,27px);margin:0 0 12px}
+    nav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+    nav a,nav button{font:inherit;font-size:13px;border:1px solid #c8d3e2;border-radius:6px;background:#fff;color:inherit;padding:5px 8px;cursor:pointer}
+    nav [aria-current=page],nav [aria-pressed=true]{background:#e2edfb;border-color:#7899bf}
+    #sizes{margin:0;color:#505c70;font-size:13px}
+    iframe{box-sizing:border-box;display:block;width:100%;max-width:100%;height:420px;margin:14px auto 0;border:0;background:inherit}
+    body.sample section{margin:0 auto}
+    body.sample h2.sample-title{font:600 16px/1.35 var(--ed-font-body,Arial,sans-serif);margin:14px 12px 0}
+    body.sample .quiet{color:#505c70;font-size:13px;margin:0 12px}
+    body.sample .eb-footer--private-compact .eb-footer__contacts h2{margin-left:0}
+  </style>
+</head>
+<body>
+  <template id="shell">
+    <main>
+      <h1>Варианты подвала</h1>
+      <nav aria-label="Варианты подвала">
+        <a data-variant="public-adaptive" href="?view=public-adaptive">Вне ЛК · две колонки</a>
+        <a data-variant="public" href="?view=public">Вне ЛК · действующий</a>
+        <a data-variant="private-compact" href="?view=private-compact">В ЛК · компактный</a>
+        <a data-variant="private" href="?view=private">В ЛК · действующий</a>
+      </nav>
+      <nav aria-label="Ширина предпросмотра">
+        <button type="button" data-width="auto">По окну</button>
+        <button type="button" data-width="320">320</button>
+        <button type="button" data-width="360">360</button>
+        <button type="button" data-width="390">390</button>
+        <button type="button" data-width="430">430</button>
+        <button type="button" data-width="768">768</button>
+        <button type="button" data-width="1440">1440</button>
+      </nav>
+      <p id="sizes" aria-live="polite"></p>
+    </main>
+    <iframe id="preview-frame" title="Предпросмотр подвала"></iframe>
+  </template>
+  <template id="sample">
+    <section>
+      <h2 class="sample-title"></h2>
+      <p class="quiet"></p>
+      <div></div>
+    </section>
+  </template>
+  <script>
+    (() => {
+      const variants = {
+        'public-adaptive': ['Вне ЛК · две колонки', 'Раскладка ПК на любой ширине. На узком экране ссылки Telegram и MAX синие.'],
+        'public': ['Вне ЛК · действующий подвал', 'На узком экране строки идут друг под другом.'],
+        'private-compact': ['В ЛК · компактный подвал', 'Две колонки и четыре ссылки в окне «Контакты для связи».'],
+        'private': ['В ЛК · действующий подвал', 'Каналы и личные контакты видны сразу.']
+      };
+      const params = new URLSearchParams(location.search);
+      const view = Object.hasOwn(variants, params.get('view')) ? params.get('view') : 'public-adaptive';
+      if (params.get('sample') === '1') {
+        document.body.classList.add('sample');
+        document.body.append(document.getElementById('sample').content.cloneNode(true));
+        document.querySelector('.sample-title').textContent = variants[view][0];
+        document.querySelector('.quiet').textContent = variants[view][1];
+        document.querySelector('section div').setAttribute('data-edabalans-footer', view);
+        return;
+      }
+      document.body.append(document.getElementById('shell').content.cloneNode(true));
+      const frame = document.getElementById('preview-frame');
+      const widthButtons = [...document.querySelectorAll('[data-width]')];
+      const savedWidth = params.get('width');
+      let chosen = widthButtons.some(button => button.dataset.width === savedWidth) ? savedWidth : 'auto';
+      frame.src = '?sample=1&view=' + encodeURIComponent(view);
+      const render = () => {
+        frame.style.width = (chosen === 'auto' ? innerWidth : Number(chosen)) + 'px';
+        document.getElementById('sizes').textContent = 'Окно ' + innerWidth + ' px · предпросмотр ' + frame.clientWidth + ' px';
+        widthButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.width === chosen)));
+        document.querySelectorAll('[data-variant]').forEach(link => {
+          const key = link.dataset.variant;
+          link.search = 'view=' + key + (chosen === 'auto' ? '' : '&width=' + chosen);
+          if (key === view) link.setAttribute('aria-current', 'page');
+        });
+      };
+      widthButtons.forEach(button => button.addEventListener('click', () => {
+        chosen = button.dataset.width;
+        const url = new URL(location.href);
+        if (chosen === 'auto') url.searchParams.delete('width');
+        else url.searchParams.set('width', chosen);
+        history.replaceState(null, '', url);
+        render();
+      }));
+      addEventListener('resize', render);
+      render();
+    })();
+  </script>
+  <script src="/site-footer.js" defer></script>
+</body>
+</html>
