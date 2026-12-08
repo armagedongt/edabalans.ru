@@ -5,10 +5,13 @@
   <div class="bar-inner">
     <div class="board-brand"><a href="/admin"><img class="brand-logo" src="/assets/brain-logo.png" alt="">ПОХУДЕНИЕ — ЭТО ЕСТЬ.РФ</a><h1>Клиенты</h1></div>
     <nav class="bar-actions" aria-label="Рабочие разделы">
-      <button type="button" class="control update" id="refresh" aria-label="Обновить" title="Обновить"><span data-icon="refresh"></span><span>Обновить</span></button>
-      <button type="button" class="control" data-action="notifications">Уведомления <span id="notification-count" class="badge" hidden></span></button>
-      <button type="button" class="control" data-action="offer-new">Персональная ссылка</button>
+      <button type="button" class="control notification-trigger" data-action="notifications" aria-label="Уведомления" title="Уведомления"><span data-icon="bell"></span><span id="notification-count" class="badge" hidden></span></button>
+      <button type="button" class="control" data-action="offer-new"><span data-icon="link"></span>Персональная ссылка</button>
       <a class="control" href="/crm?people=leads">Лиды</a>
+      <a class="control" href="/admin/messaging">Мессенджеры</a>
+      <a class="control" href="/crm?view=payments">Все оплаты</a>
+      <a class="control add-person" href="/crm?create=1" aria-label="Добавить человека" title="Добавить человека"><span data-icon="plus"></span></a>
+      <button type="button" class="control update" id="refresh" aria-label="Обновить" title="Обновить"><span data-icon="refresh"></span></button>
     </nav>
   </div>
 </header>
@@ -23,7 +26,7 @@
         </nav>
         <label class="search"><span data-icon="search"></span><input id="search" type="search" aria-label="Поиск по имени или почте" placeholder="Имя или почта"></label>
       </div>
-      <div class="list-card"><div class="list-legend" aria-hidden="true"><span>Клиент</span><span class="legend-alert" title="Открытые напоминания" aria-label="Напоминания"></span><span></span><span class="legend-status">Статус</span><span>Сумма, ₽</span></div><div id="clients"></div></div>
+      <div class="list-card"><div id="clients"></div></div>
     </section>
     <section class="detail" id="detail" aria-label="Карточка клиента"></section>
   </div>

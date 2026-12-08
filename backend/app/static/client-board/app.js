@@ -4,6 +4,7 @@ const svgPaths = {
   link:'<path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13"/><path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11"/><path d="m9 15 6-6"/>',
   grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   refresh:'<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>',
+  bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>',
   search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
   tg:'<path d="m3 11 17-7-3.5 16-5-4-3 3v-4l8-7-10 5Z"/>',
   max:'<path d="M20 11.6a8 8 0 0 1-8 8c-1.6 0-3-.4-4.2-1.1L4 20l.9-4.2A8 8 0 1 1 20 11.6Z"/><path d="M8.2 14v-4.6l3.8 3.3 3.8-3.3V14"/>',
@@ -22,7 +23,7 @@ const tabs = {overview:'Обзор',course:'Курсы',access:'Доступы',
 const q=s=>document.querySelector(s);
 const escapeHTML = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nfmt = new Intl.NumberFormat('ru-RU');
-const money = x => nfmt.format(x) + ' ₽';
+const money = x => nfmt.format(x) + '\u00a0₽';
 const total = a => a.total;
 const dateFmt = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'Europe/Moscow'});
 const timeFmt = new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'});
@@ -225,6 +226,7 @@ function updateNotificationBadge(){
   const count=dueNotifications().length;
   q('#notification-count').hidden=!count;
   q('#notification-count').textContent=count;
+  q('.notification-trigger').setAttribute('aria-label',count?'Уведомления: '+count:'Уведомления');
 }
 function notificationsBody(){
   const list=dueNotifications().map(x=>item(x.title,profile(x.user).name+' · '+x.type+'\n'+x.detail,

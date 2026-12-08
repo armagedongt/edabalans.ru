@@ -1186,7 +1186,10 @@
       if (location.hash === "#course-access") document.getElementById("course-access")?.scrollIntoView();
       return;
     }
-    return showView(params.get("view") === "payments" ? "payments" : "users");
+    const view = params.get("view") === "payments" ? "payments" : "users";
+    state.addManualAccountOpen = view === "users" && params.get("create") === "1";
+    await showView(view);
+    if (state.addManualAccountOpen) document.getElementById("manual-account-email")?.focus();
   }
 
   window.addEventListener("popstate", () => {
