@@ -57,7 +57,7 @@
     function savedItem(ex){return options.catalogue.find(function(item){return String(item.exercise_id)===String(ex.id);}) || {exercise_id:ex.id,exercise_name:ex.name,source:'history'};}
     if(focus>=0){
       sessions[focus].exercises.forEach(function(ex){add(savedItem(ex),'');});
-      (sessions[focus].removedExerciseIds||[]).forEach(function(id){add(savedItem({id:id,name:id}),'');});
+      if(!options.compact)(sessions[focus].removedExerciseIds||[]).forEach(function(id){add(savedItem({id:id,name:id}),'');});
     }else{
       options.templates.forEach(function(template){
         if(template.active===false || (!options.all && Number(template.workout_type)!==Number(options.type)))return;
@@ -81,10 +81,10 @@
           var edited=options.blankEdit;
           return Boolean(exercise&&(hasRecord(exercise)||(!exercise.planCleared&&edited?.sessionId===session.session_id&&edited.exerciseId===id)));
         }
-        return Boolean(exercise)||(session.removedExerciseIds||[]).includes(id);
+        return Boolean(exercise)||(!options.compact&&(session.removedExerciseIds||[]).includes(id));
       });
     });
-    indices=indices.filter(function(index){return rows.some(function(row){return row.indices.indexOf(index)>=0;});});
+    indices=indices.filter(function(index){return (options.compact && index===focus)||rows.some(function(row){return row.indices.indexOf(index)>=0;});});
     rows.forEach(function(row){
       if(aligned)row.indices=indices.slice();
       if(!row.indices.length)row.indices=[-1];

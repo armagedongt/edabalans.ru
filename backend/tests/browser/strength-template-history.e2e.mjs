@@ -304,9 +304,8 @@ for(const width of (process.env.QA_WIDTHS||'360,430,541,700,701,768,1440').split
  assert.equal(await emptyGap().count(),1,'normal view leaves an empty cell');
  assert.equal(await emptyGap().textContent(),'');
  await compact(true);
- assert.equal(await emptyGap().count(),1,'compact view also leaves an empty cell');
- assert.equal(await emptyGap().locator('button').count(),0);
- await page.screenshot({path:out+'/'+engine+'-'+width+'-empty-removed-cell.png'});
+ assert.equal(await emptyGap().count(),0,'compact view removes the empty cell');
+ await page.screenshot({path:out+'/'+engine+'-'+width+'-compacted-removed-cell.png'});
  await page.getByRole('button',{name:'＋ Добавить упражнение · №5',exact:true}).click();
  await page.getByRole('searchbox',{name:'Найти упражнение',exact:true}).fill('бицепс');
  await page.locator('.st-session-exercise-result[data-exercise-id="'+ids[1]+'"]').click();

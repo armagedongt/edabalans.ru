@@ -105,11 +105,9 @@ try {
   assert.deepEqual([saved.plan_weight,saved.fact_weight,saved.fact_reps,saved.rpe,saved.role],[12,12,9,8,'warmup']);
   await overview.getByRole('button',{name:'Добавить подход'}).click();
   await plan.nth(1).fill('18');
-  await overview.getByRole('button',{name:'Удалить подход 1'}).click();
-  assert.equal(await plan.inputValue(),'18','the second set remains when the first row is removed');
-  await plan.fill('12');
-  await overview.getByRole('textbox',{name:'План повторения'}).fill('8');
-  await overview.getByRole('button',{name:'Заполнить факт по плану'}).click();
+  assert.equal(await overview.getByRole('button',{name:/^Удалить подход \d+$/}).count(),0);
+  await overview.getByRole('button',{name:'Убрать подход',exact:true}).click();
+  assert.equal(await plan.inputValue(),'12','the minus control removes the last set');
   await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
   assert.equal(writes.at(-1).session.exercises[0].sets.length,1);
   await page.keyboard.press('Escape');

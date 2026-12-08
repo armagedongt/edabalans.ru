@@ -1591,8 +1591,8 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261206-workout-header">
-<script src="/assets/strength-journal-model.js?v=20261206-hide-empty-history"></script>
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261208-equal-set-fields">
+<script src="/assets/strength-journal-model.js?v=20261208-compact-removals"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script>
 (function(){
@@ -3585,8 +3585,8 @@ function renderInternalHeader(title,options){
   var backLabel=options.backLabel||'Вернуться к тренировкам';
   return '<header class="st-internal-toolbar st-shared-toolbar'+(options.template?' st-template-board-heading':'')+(options.headingId?' st-guide-header':'')+'">'+
     '<button type="button" class="st-modal-btn st-manager-back'+(options.closeClass?' '+options.closeClass:'')+'" onclick="'+(options.close?'ST.closeModal()':'ST.setMainTab(\'training\')')+'" aria-label="'+backLabel+'">'+journalIcon('back')+'</button>'+
-    '<h2'+(options.headingId?' id="'+options.headingId+'"':'')+'>'+title+'</h2>'+renderHeaderEmail(true)+
-    (options.actions||renderHeaderNavigation(false,options.active))+'</header>';
+    '<h2'+(options.headingId?' id="'+options.headingId+'"':'')+'>'+title+'</h2>'+
+    (options.headingId ? '' : renderHeaderEmail(true)+(options.actions||renderHeaderNavigation(false,options.active)))+'</header>';
 }
 
 function renderStatsHeader(){
@@ -3952,7 +3952,7 @@ function renderJournal(){
     return '<div class="st-card st-template-loading" role="status">'+(failed?esc(app.templateErrors[failed.workout_type])+' <button onclick="ST.retryTemplate('+Number(failed.workout_type)+')">Повторить</button>':'Загружаю состав шаблонов…')+'</div>';
   }
   var sessions=currentWorkout().sessions,layout=app.journalLayout;
-  if(!layout.rows.length)return '<div class="st-empty">Добавьте упражнения в состав шаблона.</div><button class="st-action" onclick="ST.openTemplates()">Управление шаблонами</button>';
+  if(!layout.rows.length&&!layout.indices.length)return '<div class="st-empty">Добавьте упражнения в состав шаблона.</div><button class="st-action" onclick="ST.openTemplates()">Управление шаблонами</button>';
   var html='<div class="st-history-scroll" data-axis="journal"><div class="st-history-content" style="--st-journal-columns:'+layout.columns+'">',group=null;
   layout.rows.forEach(function(row,order){
     if(row.group && row.group!==group){group=row.group;html+='<div class="st-journal-group"><span>'+esc(group)+'</span></div>';}
@@ -4143,7 +4143,7 @@ function renderHistoryExercise(index,item,order,maxSets,inOverview=false){
     '<section class="st-modern-editor"><div class="st-grid-labels">'+
     (inOverview?'':'<button type="button" class="st-clear-exercise-plan"'+data+' onclick="ST.clearExercisePlan('+args+')" aria-label="Очистить план упражнения" title="Очистить план упражнения" '+(emptyPlan?'disabled':'')+'>×</button>')+
     '<span class="st-plan-label">'+(inOverview?'':renderCopyButton(exercise.id,index,false,'',emptyPlan))+'<span>План</span></span><span class="st-fact-label">'+(inOverview?'':renderCopyButton(exercise.id,index,true,'',!exerciseHasFact(exercise)))+'<span>Факт</span></span><span>RPE</span></div>';
-  exercise.sets.forEach(function(set,setIndex){html+=renderModernSet(index,exercise,setIndex,set,inOverview);});
+  exercise.sets.forEach(function(set,setIndex){html+=renderModernSet(index,exercise,setIndex,set);});
   html+=(inOverview?'':'<div class="st-history-set-space" style="height:calc('+Math.max(0,(maxSets-exercise.sets.length)*33)+'px * var(--st-row-scale,1))"></div>')+
     '<div class="st-exercise-actions">'+(inOverview?'':renderProgressionControls(index,exercise,item))+
     '<div class="st-exercise-action-row">'+renderJournalNotes(index,exercise)+'<div class="st-set-actions" role="group" aria-label="Подходы"><button type="button"'+data+' onclick="ST.addSet('+args+')" aria-label="Добавить подход" title="Добавить подход">＋</button>'+
@@ -4461,15 +4461,14 @@ function planFieldTone(index,id,setIndex,field,value){
   return planClass(value,set?set[field==='planWeight'?'factWeight':'factReps']:'');
 }
 
-function renderModernSet(index,exercise,setIndex,set,inOverview=false){
+function renderModernSet(index,exercise,setIndex,set){
   var status=StrengthJournalModel.completion(set),arg=index+',this.dataset.exerciseId,'+setIndex;
   var data=' data-exercise-id="'+esc(exercise.id)+'"';
   function input(field,placeholder,mode){return '<input class="'+(field.indexOf('plan')===0?planFieldTone(index,exercise.id,setIndex,field,set[field]):'')+'"'+data+' data-field="'+field+'" inputmode="'+mode+'" aria-label="'+(field.indexOf('plan')===0?'План':'Факт')+' '+(field.indexOf('Weight')>=0?'вес':'повторения')+'" placeholder="'+placeholder+'" value="'+esc(set[field])+'" onclick="ST.numberClick(event,'+index+','+(field.indexOf('plan')===0)+')" onfocus="ST.numberClick(event,'+index+','+(field.indexOf('plan')===0)+')" onchange="ST.changeField('+arg+',\''+field+'\',this.value)">';}
   var warmup=set.role==='warmup',roleLabel='Подход '+(setIndex+1)+': '+(warmup?'разминочный':'рабочий')+'. Изменить тип подхода';
   return '<div class="st-grid-set"><button class="st-modern-number '+(warmup?'st-warmup':'st-work')+'"'+data+' onclick="ST.toggleSetRole('+arg+')" aria-pressed="'+warmup+'" aria-label="'+roleLabel+'" title="'+roleLabel+'">'+(setIndex+1)+'</button>'+input('planWeight','кг','decimal')+input('planReps','раз','numeric')+
     '<button class="st-set-done '+status+'"'+data+' onclick="ST.completeSet('+arg+')" aria-label="'+({neutral:'Заполнить факт по плану',done:'Выполнено',over:'Перевыполнено',under:'Недовыполнено'}[status])+'" title="'+({neutral:'Заполнить факт по плану',done:'Выполнено',over:'Перевыполнено',under:'Недовыполнено'}[status])+'">✓</button>'+
-    input('factWeight','кг','decimal')+input('factReps','раз','numeric')+'<button class="st-rpe-button '+rpeClass(set.rpe)+'"'+data+' onclick="ST.openRpe(event,'+arg+')" aria-label="RPE '+esc(set.rpe)+'">'+(blank(set.rpe)?'—':esc(set.rpe))+'</button>'+
-    (inOverview?'<button type="button" class="st-overview-delete st-overview-set-delete"'+data+' onclick="ST.removeSet(this.dataset.exerciseId,'+index+','+setIndex+')" aria-label="Удалить подход '+(setIndex+1)+'" '+(exercise.sets.length<=1?'disabled':'')+'>×</button>':'')+'</div>';
+    input('factWeight','кг','decimal')+input('factReps','раз','numeric')+'<button class="st-rpe-button '+rpeClass(set.rpe)+'"'+data+' onclick="ST.openRpe(event,'+arg+')" aria-label="RPE '+esc(set.rpe)+'">'+(blank(set.rpe)?'—':esc(set.rpe))+'</button>'+'</div>';
 }
 
 function renderCurrentExercises(){
@@ -5492,7 +5491,8 @@ function renderModal(){
       return guideHtml;
     }
     var infoTips = info && Array.isArray(info.tips) ? info.tips : [];
-    var infoHtml = '<div class="st-modal-bg" onclick="if(event.target===this) ST.closeModal()"><section class="st-modal" role="dialog" aria-modal="true" aria-labelledby="st-guide-title"><header class="st-modal-heading"><h2 class="st-modal-title" id="st-guide-title">'+esc(exerciseDisplayName(info, 'Об упражнении'))+'</h2><button class="st-guide-close" onclick="ST.closeModal()" aria-label="Закрыть информацию об упражнении">×</button></header>';
+    var infoHtml = '<div class="st-modal-bg" onclick="if(event.target===this) ST.closeModal()"><section class="st-modal" role="dialog" aria-modal="true" aria-labelledby="st-guide-title">'+
+      renderInternalHeader(esc(exerciseDisplayName(info,'Об упражнении')),{close:true,closeClass:'st-guide-close',headingId:'st-guide-title',backLabel:'Закрыть информацию об упражнении'});
     infoHtml += '<div class="st-exercise-info-media">'+(info && info.media_url ? '<img src="'+esc(info.media_url)+'" alt="Техника упражнения">' : 'Демонстрация движения появится после утверждения каталога медиа')+'</div>';
     if(info && info.muscles){ infoHtml += '<div class="st-modal-sub" style="margin-top:12px"><strong>Включённые мышцы:</strong> '+esc(info.muscles)+'</div>'; }
     if(infoTips.length){ infoHtml += '<ul class="st-exercise-info-list">'; for(var ti=0;ti<infoTips.length;ti++){ infoHtml += '<li>'+esc(infoTips[ti])+'</li>'; } infoHtml += '</ul>'; }

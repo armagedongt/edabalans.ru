@@ -132,7 +132,7 @@ test('a nonselected future session survives either a zero-weight-only or a reps-
   }
 });
 test('an explicitly removed card leaves room for the empty cell and the add action',()=>{
-  const input=journalFixture();input.selectedIndex=2;
+  const input=journalFixture();input.selectedIndex=2;input.compact=false;
   assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='press').indices.includes(2));
   input.selectedIndex=3;input.sessions[4].exercises[0].sets[0].planWeight='';input.sessions[4].exercises[0].sets[0].planReps='';
   input.sessions[4].exercises[1].sets[0].planWeight='';input.sessions[4].exercises[1].sets[0].planReps='';
@@ -210,4 +210,20 @@ test('a blank card just added in compact All stays available for entry',()=>{
  input.sessions[0].exercises.find(exercise=>exercise.id==='legs').planCleared=false;
  input.blankEdit=null;
  assert.deepEqual(journalLayout(input).rows.find(row=>row.item.exercise_id==='legs').indices,[4]);
+});
+
+test('compacting a workout drops a deleted slot and keeps its restore marker in storage',()=>{
+  const input=journalFixture();
+  const day=input.sessions[3];
+  day.exercises=day.exercises.filter(exercise=>exercise.id!=='curl');
+  day.removedExerciseIds=['curl'];
+  input.compact=true;
+  const layout=journalLayout(input);
+  assert(!layout.rows.find(row=>row.item.exercise_id==='curl').indices.includes(3));
+  assert(layout.indices.includes(3),'the remaining workout still appears');
+  assert.deepEqual(day.removedExerciseIds,['curl']);
+  day.exercises=[];
+  assert(!journalLayout(input).indices.includes(3),'an emptied workout reserves no history column');
+  input.focusId=day.session_id;
+  assert(journalLayout(input).indices.includes(3),'focused empty workout can still add or restore exercises');
 });
