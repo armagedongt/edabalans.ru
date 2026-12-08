@@ -106,6 +106,10 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
             assert [item["id"] for item in result.json()] == [ids[1]]
         buyers = client.get("/admin/api/users?buyer_kind=buyers&include_historical=true&q=Archive+only").json()
         assert [(row["id"], row["purchase_count"], row["historical_purchase"]) for row in buyers] == [(legacy_id, 0, True)]
+        compact = client.get("/admin/api/users?compact=true&include_historical=true&q=Archive+only").json()
+        assert compact == [{"id": legacy_id, "display_name": "Archive only", "email": None,
+                            "telegram": None, "buyer": True}]
+        assert client.get("/admin/api/users?compact=true&buyer_kind=non_buyers&include_historical=true&q=Archive+only").json() == []
         assert client.get("/admin/api/users?buyer_kind=non_buyers&include_historical=true&q=Archive+only").json() == []
         sales = client.get("/admin/api/crm/reconciliation/purchases?q=Archive").json()
         assert [(row["owner"], row["data"]["amount"]) for row in sales["rows"]] == [(legacy_id, "5000")]

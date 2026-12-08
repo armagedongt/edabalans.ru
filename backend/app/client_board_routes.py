@@ -96,7 +96,7 @@ def board_page(request: Request, credentials=Depends(security)):
         view = request.query_params.get("view")
         if view in {"reconciliation", "history", "historical-sales", "leads", "sales", "create"}:
             query["view"] = view
-        for key in ("tab", "status", "category", "from", "back", "q", "buyer_kind", "product_code", "offset",
+        for key in ("tab", "filter", "status", "category", "from", "back", "q", "buyer_kind", "product_code", "offset",
                     "tag_id", "first_seen_from", "first_seen_to", "masterclass_access", "accompaniment_status",
                     "date_from", "date_to", "amount_kind", "snapshot_at"):
             if (value := request.query_params.get(key)) and len(value) <= (1500 if key == "back" else 255):

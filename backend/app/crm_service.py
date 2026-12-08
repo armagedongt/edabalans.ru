@@ -6,7 +6,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Uuid, bindparam, case, distinct, exists, func, or_, select, text, update
+from sqlalchemy import Uuid, bindparam, case, distinct, exists, false, func, or_, select, text, update
 from sqlalchemy.orm import Session
 from app.browser_journey_service import observed_accounts
 from app.payment_metrics import CONFIRMED_PAYMENT_STATUSES, coaching_payment_summary
@@ -182,6 +182,7 @@ def list_users(
     first_seen_to: date | None = None, masterclass_access: bool | None = None,
     accompaniment_status: str = "all", tag_id: uuid.UUID | None = None,
     include_historical: bool = False,
+    compact: bool = False,
     limit: int = 100,
     offset: int = 0,
 ) -> list[dict]:
@@ -262,14 +263,21 @@ def list_users(
     historical_purchase = exists(select(LegacyImportRecord.id).where(
         LegacyImportRecord.user_id == User.id, *paid_evidence(),
     ))
-    if include_historical:
+    has_payment = exists(select(Payment.id).where(
+        Payment.user_id == User.id, Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES),
+    ))
+    buyer = or_(has_payment, historical_purchase) if include_historical else has_payment
+    if compact:
+        buyer_column = false() if buyer_kind == "non_buyers" and not buyers_only else buyer
+        stmt = (stmt.with_only_columns(User.id, User.display_name, email.label("email"),
+                                      telegram.label("telegram"), buyer_column.label("buyer"))
+                    .order_by(None).order_by(User.created_at.desc(), User.id.desc()))
+    elif include_historical:
         stmt = stmt.add_columns(historical_purchase.label("historical_purchase"))
     if buyers_only or buyer_kind == "buyers":
-        stmt = stmt.where(or_(purchases > 0, historical_purchase) if include_historical else purchases > 0)
+        stmt = stmt.where(buyer)
     elif buyer_kind == "non_buyers":
-        stmt = stmt.where(purchases == 0)
-        if include_historical:
-            stmt = stmt.where(~historical_purchase)
+        stmt = stmt.where(~buyer)
     if product_code: stmt = stmt.where(exists(select(Payment.id).join(Product, Product.id == Payment.product_id).where(Payment.user_id == User.id, Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES), Product.code == product_code)))
     if first_seen_from: stmt = stmt.where(User.first_seen_at >= datetime.combine(first_seen_from, time.min, tzinfo=MOSCOW_TZ).astimezone(timezone.utc))
     if first_seen_to: stmt = stmt.where(User.first_seen_at < datetime.combine(first_seen_to + timedelta(days=1), time.min, tzinfo=MOSCOW_TZ).astimezone(timezone.utc))
@@ -296,6 +304,8 @@ def list_users(
             )
         )
     rows = db.execute(stmt).mappings().all()
+    if compact:
+        return [dict(row, id=str(row["id"])) for row in rows]
     tariff_by_product_code = {
         code: tariff_label(db, code)
         for code in {row["initial_product_code"] for row in rows if row["initial_product_code"]}

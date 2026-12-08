@@ -43,7 +43,7 @@
         <pre>${json(data)}</pre></details>`;
     }).join("");
   }
-  window.BoardReconciliation = {active, records};
+  window.BoardReconciliation = {active, records, showProfile};
   if (!active || !panel) return;
   document.querySelector("#workspace").hidden = true;
   panel.hidden = false;
@@ -145,7 +145,7 @@
       </nav>`;
   }
 
-  function bindCourseEditor(userPath) {
+  function bindCourseEditor(panel,userPath) {
     const details = panel.querySelector("[data-profile-courses]");
     const editor = details.querySelector("[data-course-editor]");
     function render(courses, message = "") {
@@ -190,11 +190,11 @@
     });
   }
 
-  async function showProfile() {
-    const id = params.get("user");
+  async function showProfile(panel = document.querySelector("#board-reconciliation"), id = params.get("user"), embedded = false) {
     if (!id) throw new Error("Карточка не указана");
     const userPath = "/admin/api/users/" + encodeURIComponent(id);
     const user = await fetchAdmin(userPath);
+    if (!panel.isConnected) return;
     const source = params.get("from");
     const from = ["leads", "sales", "reconciliation", "historical-sales"].includes(source) ? source : "reconciliation";
     const back = {view: from};
@@ -225,7 +225,9 @@
       group("Теги", (user.tags || []).map(x => row(x.name, x.category))),
       group("Заметки", (user.notes || []).map(x => row(x.body, [x.author, date(x.created_at)].filter(Boolean).join(" · ")))),
     ];
-    panel.innerHTML = `<a class="control" href="${esc(backUrl)}">Назад</a>
+    const backControl = embedded ? '<button type="button" class="control back" data-action="back">К списку</button>'
+      : `<a class="control" href="${esc(backUrl)}">Назад</a>`;
+    panel.innerHTML = `${backControl}
       <section class="card board-history-card">
       <h2>${esc(user.display_name || user.emails?.[0]?.email || "Без имени")}</h2>
       <p class="muted">${esc((user.emails || []).map(x => x.email).join(", "))}</p>
@@ -254,7 +256,7 @@
         <div data-course-editor><p>Загружаю права…</p></div></details></section>
       <section class="card board-history-card"><h3>История из источников</h3>
       ${records(user.historical_sources || []) || '<p class="muted">Исторических записей пока нет</p>'}</section>`;
-    fetchAdmin(route + "api/" + encodeURIComponent(id)).then(() => {
+    if (!embedded) fetchAdmin(route + "api/" + encodeURIComponent(id)).then(() => {
       const link = panel.querySelector("[data-active-card]");
       if (link) link.hidden = false;
     }).catch(() => {});
@@ -267,7 +269,7 @@
           const action = form.dataset.profileForm;
           const suffix = {name:"", note:"/notes", email:"/email"}[action];
           await fetchAdmin(userPath + suffix, action === "name" ? "PATCH" : "POST", Object.fromEntries(new FormData(form)));
-          await showProfile();
+          if (form.isConnected) await showProfile(panel,id,embedded);
         } catch (error) { form.querySelector("[role=status]").textContent = error.message; }
         finally { button.disabled = false; }
       });
@@ -287,7 +289,7 @@
         finally { button.disabled = false; }
       });
     }
-    bindCourseEditor(userPath);
+    bindCourseEditor(panel,userPath);
   }
 
   panel.addEventListener("click", (event) => {

@@ -8,7 +8,6 @@
       <a class="control" href="/admin/client-board/" data-board-view="clients">Клиенты</a>
       <button type="button" class="control notification-trigger" data-action="notifications" aria-label="Уведомления" title="Уведомления"><span data-icon="bell"></span><span id="notification-count" class="badge" hidden></span></button>
       <button type="button" class="control" data-action="offer-new"><span data-icon="link"></span>Персональная ссылка</button>
-      <a class="control" href="/admin/client-board/?view=leads" data-board-view="leads">Лиды</a>
       <a class="control" href="/admin/messaging">Мессенджеры</a>
       <a class="control" href="/admin/client-board/?view=sales" data-board-view="sales">Продажи</a>
       <a class="control" href="/admin/client-board/?view=reconciliation" data-board-view="reconciliation">Непонятки</a>
@@ -25,8 +24,10 @@
           <button data-filter="active" aria-pressed="true">Активные <span id="active-count"></span></button>
           <button data-filter="attention" aria-pressed="false">Требуют внимания <span id="attention-count"></span></button>
           <button data-filter="archived" aria-pressed="false">Архив</button>
+          <button data-filter="leads" aria-pressed="false">Лиды</button>
         </nav>
-        <label class="search"><span data-icon="search"></span><input id="search" type="search" aria-label="Поиск по имени или почте" placeholder="Имя или почта"></label>
+        <label class="search"><span data-icon="search"></span><input id="search" type="search" aria-label="Поиск по имени или почте" placeholder="Имя или почта" maxlength="255"></label>
+        <label class="board-search-scope" hidden><input id="search-all-people" type="checkbox"> Искать по всей базе</label>
       </div>
       <div class="list-card"><div id="clients"></div></div>
     </section>

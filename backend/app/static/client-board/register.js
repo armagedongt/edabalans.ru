@@ -3,7 +3,7 @@
   const route = "/admin/client-board/";
   const params = new URLSearchParams(location.search);
   const view = params.get("view");
-  const active = ["leads", "sales", "create"].includes(view);
+  const active = ["sales", "create"].includes(view);
   window.BoardRegister = {active};
   if (!active) return;
 
@@ -11,13 +11,10 @@
   document.querySelector("#workspace").hidden = true;
   document.querySelector(`[data-board-view="${view}"]`)?.setAttribute("aria-current", "page");
   root.hidden = false;
-  const sales = view === "sales";
   const pageSize = 50;
   const offset = Math.max(0, Number.parseInt(params.get("offset"), 10) || 0);
-  const heading = {leads:"Лиды", sales:"Продажи", create:"Добавить человека"}[view];
-  const fields = sales
-    ? ["q","product_code","date_from","date_to","amount_kind"]
-    : ["q","buyer_kind","product_code","tag_id","first_seen_from","first_seen_to","masterclass_access","accompaniment_status"];
+  const heading = view === "sales" ? "Продажи" : "Добавить человека";
+  const fields = ["q","product_code","date_from","date_to","amount_kind"];
   const statusNames = {paid:"Оплачено", confirmed:"Подтверждена", pending:"Ожидает оплаты", cancelled:"Отменена", failed:"Ошибка", refunded:"Возврат"};
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char =>
     ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[char]);
@@ -27,8 +24,7 @@
   const money = (amount, currency) => amount == null ? "—" : formatMoney.format(amount) + " " + (currency === "RUB" || !currency ? "₽" : currency);
   const filter = new URLSearchParams();
   for (const key of fields) if (params.get(key)) filter.set(key, params.get(key));
-  if (!sales && !filter.has("buyer_kind")) filter.set("buyer_kind", "non_buyers");
-  let snapshot = sales ? params.get("snapshot_at") : null;
+  let snapshot = params.get("snapshot_at");
 
   async function request(path, data) {
     const response = await fetch("/admin/api/" + path, {
@@ -50,7 +46,7 @@
     const next = new URLSearchParams(filter);
     next.set("view", view);
     if (start) next.set("offset", start);
-    if (sales && useSnapshot && snapshot) next.set("snapshot_at", snapshot);
+    if (useSnapshot && snapshot) next.set("snapshot_at", snapshot);
     return next;
   };
   const cardLink = (id, name) => id
@@ -68,46 +64,17 @@
     return `<label>${label}<input type="${type}" name="${name}" maxlength="255" value="${esc(filter.get(name))}" placeholder="${placeholder}"></label>`;
   }
 
-  function filters(products, tags) {
-    const selectable = (name, label, empty, rows, key) => {
-      const current = filter.get(name);
-      const options = [["", empty], ...rows.map(item => [item[key], item.name])];
-      if (current && !options.some(([value]) => value === current)) options.push([current, current]);
-      return optionList(name, label, options);
-    };
-    const scope = sales ? "" : optionList("buyer_kind","Люди",[
-      ["non_buyers","Лиды без покупок"],["buyers","Покупатели"],["all","Все люди"],
-    ]);
-    const dates = sales
-      ? input("date_from","Оплата с","date") + input("date_to","Оплата по","date")
-      : input("first_seen_from","Появился с","date") + input("first_seen_to","Появился по","date");
-    const extra = sales
-      ? optionList("amount_kind","Сумма",[["all","Факт и оценки"],["actual","Только факт"],["estimated","Только оценки"]])
-      : selectable("tag_id","Тег","Все теги",tags,"id") +
-        optionList("masterclass_access","Доступ к мастер-классу",[["","Любой"],["true","Открыт"],["false","Закрыт"]]) +
-        optionList("accompaniment_status","Сопровождение",[["all","Любое"],["active","Сейчас"],["former","Раньше"]]);
+  function filters(products) {
+    const current = filter.get("product_code");
+    const options = [["", "Все продукты"], ...products.map(item => [item.code, item.name])];
+    if (current && !options.some(([value]) => value === current)) options.push([current, current]);
     return `<form class="card board-register-filters">
-      ${input("q","Поиск","search",sales ? "Имя, почта или продукт" : "Имя, почта, телефон или мессенджер")}
-      ${scope}${selectable("product_code","Продукт","Все продукты",products,"code")}${dates}${extra}
+      ${input("q","Поиск","search","Имя, почта или продукт")}
+      ${optionList("product_code","Продукт",options)}
+      ${input("date_from","Оплата с","date")}${input("date_to","Оплата по","date")}
+      ${optionList("amount_kind","Сумма",[["all","Факт и оценки"],["actual","Только факт"],["estimated","Только оценки"]])}
       <button type="submit" class="primary">Показать</button>
     </form>`;
-  }
-
-  function leadRow(person) {
-    const channels = (person.messengers || []).map(account =>
-      [account.platform === "telegram" ? "Telegram" : account.platform === "max" ? "MAX" : account.platform,
-        account.username || account.platform_user_id].filter(Boolean).join(" "));
-    const paid = person.purchase_count ? `${person.purchase_count} · ${money(person.total_ltv_rub ?? person.ltv_rub)}`
-      : person.historical_purchase ? "Историческая покупка" : "—";
-    return `<tr>
-      <td>${cardLink(person.id,person.display_name || person.email || "Без имени")}
-        ${person.email && person.display_name ? `<small>${esc(person.email)}</small>` : ""}</td>
-      <td>${text(channels.join(" · ") || person.telegram)}</td>
-      <td>${text(person.first_source)}<small>${esc(date(person.first_seen_at))}</small></td>
-      <td>${text(person.initial_tariff)}</td>
-      <td>${esc(paid)}<small>${esc(date(person.first_purchase_at))}</small></td>
-      <td>${esc(person.note_count || "—")}</td>
-    </tr>`;
   }
 
   function saleRow(payment) {
@@ -130,24 +97,20 @@
     const query = new URLSearchParams(filter);
     query.set("offset",offset);
     query.set("limit",pageSize + 1);
-    if (!sales) query.set("include_historical","true");
     if (snapshot) query.set("snapshot_at",snapshot);
-    const [rows, products, tags] = await Promise.all([
-      request((sales ? "payments?" : "users?") + query),
+    const [rows, products] = await Promise.all([
+      request("payments?" + query),
       request("payment-products").catch(() => []),
-      sales ? [] : request("tags?status=active").catch(() => []),
     ]);
-    if (sales && rows.length) snapshot = rows[0].snapshot_at || snapshot;
-    const columns = sales ? ["Дата","Человек","Что куплено","Статус","Сумма"]
-      : ["Человек","Мессенджеры","Источник","Первый тариф","Оплаты","Заметки"];
-    const links = sales
-      ? `<a class="control" href="${esc(linkTo({view:"historical-sales"}))}">Исторические оплаты</a>
-        <a class="control" href="${esc(linkTo({view:"reconciliation",status:"archive"}))}">Архив без карточки</a>` : "";
+    if (rows.length) snapshot = rows[0].snapshot_at || snapshot;
+    const columns = ["Дата","Человек","Что куплено","Статус","Сумма"];
+    const links = `<a class="control" href="${esc(linkTo({view:"historical-sales"}))}">Исторические оплаты</a>
+        <a class="control" href="${esc(linkTo({view:"reconciliation",status:"archive"}))}">Архив без карточки</a>`;
     root.innerHTML = `<div class="board-register-header"><h2>${heading}</h2>${links}</div>
-      ${filters(products,tags)}
+      ${filters(products)}
       <div class="card board-register-scroll" role="region" aria-label="${heading}" tabindex="0">
         <table class="board-register-table"><thead><tr>${columns.map(title => `<th scope="col">${title}</th>`).join("")}</tr></thead>
-        <tbody>${rows.length ? rows.slice(0,pageSize).map(sales ? saleRow : leadRow).join("") :
+        <tbody>${rows.length ? rows.slice(0,pageSize).map(saleRow).join("") :
           `<tr><td colspan="${columns.length}">По этим условиям ничего не найдено</td></tr>`}</tbody></table>
       </div>
       <nav class="board-register-header" aria-label="Страницы">

@@ -29,7 +29,18 @@ const dateFmt = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',time
 const timeFmt = new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'});
 const dm = x => x ? dateFmt.format(new Date(x.length===10 ? x+'T12:00:00+03:00' : x)) : '—';
 const stamp = x => x ? dm(x)+' · '+timeFmt.format(new Date(x)) : '—';
-let clients=[], details={}, today='', selected=new URLSearchParams(location.search).get('user')||'',tab=Object.hasOwn(tabs,new URLSearchParams(location.search).get('tab'))?new URLSearchParams(location.search).get('tab'):'overview',filter='active',chosenDay=0,mode='',editId='',toastTimer,refreshing=null,paymentNotifications=[];
+const boardParams=new URLSearchParams(location.search);
+const filters=['active','attention','archived','leads'];
+let clients=[], details={}, today='', selected=boardParams.get('user')||'',tab=Object.hasOwn(tabs,boardParams.get('tab'))?boardParams.get('tab'):'overview';
+let filter=filters.includes(boardParams.get('filter'))?boardParams.get('filter'):boardParams.get('view')==='leads'?'leads':'active';
+let chosenDay=0,mode='',editId='',toastTimer,refreshing=null,paymentNotifications=[],rosterLoaded=false;
+const leadPageSize=25;
+let leadRows=[],leadOffset=0,leadMore=false,leadController,leadTimer,leadState='idle';
+let leadScope=['all','buyers'].includes(boardParams.get('buyer_kind'))?boardParams.get('buyer_kind'):'non_buyers';
+let openedProfile='';
+q('#search').value=boardParams.get('q')||'';
+const peopleScope=q('#search-all-people');
+if(peopleScope)peopleScope.checked=leadScope!=='non_buyers';
 function profile(id){return {...clients.find(x=>x.id===id),...details[id]};}
 async function request(path,body){
  const headers={'X-Client-Board-Request':'1'};
@@ -43,18 +54,15 @@ async function request(path,body){
 function refresh(){
  if(refreshing)return refreshing;
  refreshing=(async()=>{
-  const data=await request(''); clients=data.clients; today=data.today; paymentNotifications=data.paymentNotifications||[];
-
-  const requested=new URLSearchParams(location.search).get('user');
-  if(requested && requested===selected && !clients.some(p=>p.id===requested) && !document.body.dataset.preview){
-    location.replace(base+'/?'+new URLSearchParams({view:'history',user:requested}));
-    return;
-  }
-  if(!clients.some(p=>p.id===selected)){selected=clients.find(p=>!p.archived)?.id||'';tab='overview';chosenDay=0;}
-  if(selected&&requested)q('#workspace').classList.add('detail-open');
-  drawList();
+  const data=await request(''); clients=data.clients; today=data.today; paymentNotifications=data.paymentNotifications||[];rosterLoaded=true;
   updateNotificationBadge();
-  if(selected&&(innerWidth>980||q('#workspace').classList.contains('detail-open')))await loadCard(selected);
+  if(filter==='leads'){drawList();return;}
+  const requested=new URLSearchParams(location.search).get('user');
+  if(!requested&&!clients.some(p=>p.id===selected&&matchesFilter(p))){selected=clients.find(matchesFilter)?.id||'';tab='overview';chosenDay=0;}
+  drawList();
+  if(selected&&requested)q('#workspace').classList.add('detail-open');
+  if(selected&&(innerWidth>980||q('#workspace').classList.contains('detail-open')))await loadSelectedCard();
+  else renderDetail();
  })().finally(()=>{refreshing=null;});
  return refreshing;
 }
@@ -62,6 +70,25 @@ async function loadCard(id){
  const data=await request('/'+id);
  details[id]=data;
  if(selected===id){renderDetail(); if(tab==='materials')await loadMaterials(id); else if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(id,!document.body.dataset.preview));}
+}
+async function loadSelectedCard(){
+ const id=selected;
+ if(!id){renderDetail();return;}
+ if(clients.some(person=>person.id===id)){
+   openedProfile='';
+   return loadCard(id);
+ }
+ if(openedProfile===id)return;
+ openedProfile=id;
+ const host=document.createElement('div');
+ host.innerHTML='<p class="empty" role="status">Загружаю карточку…</p>';
+ q('#detail').replaceChildren(host);
+ try{await window.BoardReconciliation.showProfile(host,id,true);}
+ catch(error){
+   if(!host.isConnected)return;
+   openedProfile='';
+   host.innerHTML='<button type="button" class="control back" data-action="back">К списку</button><p class="empty" role="alert">'+escapeHTML(error.message)+'</p><button type="button" class="control" data-open="'+escapeHTML(id)+'">Повторить</button>';
+ }
 }
 async function mutate(payload){
  await request('/'+selected,payload);
@@ -86,17 +113,100 @@ function chatButton(p,channel){
 function drawList(){
   const people=clients;
   const active=people.filter(p=>!p.archived);
-  q('#active-count').textContent=active.length;
-  q('#attention-count').textContent=active.filter(flagged).length;
+  if(rosterLoaded){
+    q('#active-count').textContent=active.length;
+    q('#attention-count').textContent=active.filter(flagged).length;
+  }
+  document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.filter===filter)));
+  if(peopleScope)peopleScope.closest('label').hidden=filter!=='leads';
+  q('#search').placeholder=filter==='leads'?'Имя, почта, телефон или мессенджер':'Имя или почта';
+  q('#search').setAttribute('aria-label',q('#search').placeholder);
+  if(filter==='leads'){drawLeads();return;}
   const needle=q('#search').value.trim().toLowerCase();
-  const shown=people.filter(p=>(filter==='archived'?p.archived:!p.archived&&(filter!=='attention'||flagged(p)))&&((p.name||'')+' '+(p.email||'')).toLowerCase().includes(needle));
+  const shown=people.filter(p=>matchesFilter(p)&&((p.name||'')+' '+(p.email||'')).toLowerCase().includes(needle));
   q('#clients').innerHTML=shown.length?shown.map(p=>{
     const count=pending(p).length+p.signals.length+(p.milestones||[]).length;
     const day=p.coaching?'Сопровождение':p.day?'День '+p.day+'/20':p.course?'Ожидает старта':p.state;
     const badge=count?'<button type="button" class="badge" data-open="'+p.id+'" data-section="tasks" title="Открытые напоминания" aria-label="Напоминания: '+count+'">'+count+'</button>':'';
     return '<div class="client-row '+(p.id===selected?'selected':'') +' '+(p.phase||'')+'"><div class="identity"><div class="client-title"><button type="button" class="name" data-open="'+p.id+'" title="'+escapeHTML(p.name||p.email||'Без имени')+'">'+escapeHTML(p.name||p.email||'Без имени')+'</button>'+''+'</div></div><div class="row-alert">'+badge+'</div><div class="mini-chat">'+chatButton(p,'tg')+chatButton(p,'max')+'</div><div class="row-status"><span class="status '+((p.courseFinished||p.done>=20)?'done':p.tone)+'" aria-label="'+escapeHTML((p.courseFinished||p.done>=20)?'Мастер-класс завершён':day)+'">'+((p.courseFinished||p.done>=20)?icon('check'):'<span>'+escapeHTML(day)+'</span>')+'</span><div class="popover"><b>'+escapeHTML(p.state)+'</b><br>Завершено дней: '+p.done+' из 20<br>'+escapeHTML(p.signals.join(' · ') || (p.last?'Учебная активность: '+stamp(p.last):'Пока без учебных отметок'))+'</div></div><div class="row-total">'+nfmt.format(total(p))+'</div></div>';
   }).join(''):'<p class="empty">Клиенты не найдены</p>';
-  document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.filter===filter)));
+}
+function matchesFilter(person){
+ return filter==='archived'?person.archived:!person.archived&&(filter!=='attention'||flagged(person));
+}
+function boardUrl(includeUser=true){
+ const url=new URL(location.href);
+ if(url.searchParams.get('view')==='leads')url.searchParams.delete('view');
+ if(filter==='active')url.searchParams.delete('filter');
+ else url.searchParams.set('filter',filter);
+ if(filter==='leads'){
+   const needle=q('#search').value.trim();
+   if(needle)url.searchParams.set('q',needle);else url.searchParams.delete('q');
+   if(leadScope!=='non_buyers')url.searchParams.set('buyer_kind',leadScope);else url.searchParams.delete('buyer_kind');
+ }else{
+   url.searchParams.delete('q');
+   url.searchParams.delete('buyer_kind');
+ }
+ if(includeUser&&selected)url.searchParams.set('user',selected);else url.searchParams.delete('user');
+ history.replaceState(null,'',url);
+}
+function drawLeads(){
+ const list=q('#clients');
+ if(leadState==='error'){
+   list.innerHTML='<p class="empty" role="alert">Список не загрузился. <button type="button" class="control" data-lead-page="0">Повторить</button></p>';
+   return;
+ }
+ if(leadState==='loading'){
+   list.innerHTML='<p class="empty" role="status">Загружаю список…</p>';
+   return;
+ }
+ list.innerHTML=leadRows.length?leadRows.map(person=>{
+   const name=person.display_name||person.email||person.telegram||'Без имени';
+   const contact=person.email&&name!==person.email?person.email:person.telegram;
+   return '<div class="board-lead-row'+(selected===person.id?' selected':'')+'"><button type="button" class="name" data-open="'+escapeHTML(person.id)+'">'+escapeHTML(name)+'</button>'+
+     (contact?'<small>'+escapeHTML(contact)+'</small>':'')+'<span class="status">'+(person.buyer?'Покупатель':'Лид')+'</span></div>';
+ }).join(''):'<p class="empty">Люди не найдены</p>';
+ if(leadOffset||leadMore){
+   list.insertAdjacentHTML('beforeend','<nav class="board-lead-pager" aria-label="Страницы списка">'+
+    (leadOffset?'<button type="button" class="control" data-lead-page="-1">Назад</button>':'')+
+    (leadMore?'<button type="button" class="control" data-lead-page="1">Дальше</button>':'')+'</nav>');
+ }
+}
+async function loadLeads(offset=0){
+ leadController?.abort();
+ const controller=new AbortController();
+ leadController=controller;
+ leadState='loading';drawLeads();
+ const query=new URLSearchParams({buyer_kind:leadScope,include_historical:'true',compact:'true',
+   q:q('#search').value.trim(),limit:leadPageSize+1,offset});
+ try{
+   const response=await fetch('/admin/api/users?'+query,{cache:'no-store',signal:controller.signal});
+   if(response.status===401){location.href='/admin?'+new URLSearchParams({next:location.pathname+location.search});return;}
+   if(!response.ok)throw Error('Список не загрузился');
+   const rows=await response.json();
+   if(controller.signal.aborted||filter!=='leads')return;
+   leadOffset=offset;leadMore=rows.length>leadPageSize;leadRows=rows.slice(0,leadPageSize);
+   leadState='ready';drawLeads();
+ }catch(error){
+   if(controller.signal.aborted||filter!=='leads')return;
+   leadState='error';drawLeads();
+ }
+}
+function chooseFilter(next){
+ if(next===filter)return;
+ clearTimeout(leadTimer);leadController?.abort();
+ filter=next;
+ selected=filter==='leads'?'':clients.find(matchesFilter)?.id||'';
+ tab='overview';chosenDay=0;openedProfile='';
+ q('#workspace').classList.remove('detail-open');
+ boardUrl(false);
+ if(filter==='leads'){
+   renderDetail();drawList();attempt(loadLeads);
+ }else{
+   renderDetail();drawList();
+   if(!rosterLoaded)attempt(refresh);
+   else if(selected&&innerWidth>980)attempt(loadSelectedCard);
+ }
 }
 function section(title,body,action='',id=''){
   return '<section class="card section-card"'+(id?' id="'+id+'"':'')+'><div class="section-head"><h3>'+title+'</h3>'+action+'</div>'+body+'</section>';
@@ -310,7 +420,7 @@ function notesPanel(p,full=false){
 }
 function renderDetail(){
  const pane=q('#detail');
- if(!selected){pane.innerHTML='<p class="card empty">Пока нет клиентов</p>';return;}
+ if(!selected){pane.innerHTML='<p class="card empty">'+(filter==='leads'?'Выберите человека слева':'Пока нет клиентов')+'</p>';return;}
  if(!details[selected]){pane.innerHTML='<p class="card empty">Загружаю карточку…</p>';return;}
  const p=profile(selected);
  const userQuery=encodeURIComponent(p.id);
@@ -348,11 +458,13 @@ async function openCard(id,focusTasks){
  selected=id;tab='overview';chosenDay=0;
  const url=new URL(location.href);
  url.searchParams.set('user',id);
+ url.searchParams.delete('tab');
  history.replaceState(null,'',url);
  if(changed)q('#detail').scrollTop=0;
- q('#workspace').classList.add('detail-open');drawList();renderDetail();
+ q('#workspace').classList.add('detail-open');drawList();
+ if(clients.some(person=>person.id===id))renderDetail();
  if(innerWidth<=980)window.scrollTo(0,0);
- await loadCard(id);
+ await loadSelectedCard();
  if(focusTasks&&selected===id)q('#tasks')?.scrollIntoView({block:'nearest'});
 }
 function showModal(next,title,body,withSave=true){
@@ -381,7 +493,8 @@ document.addEventListener('click',event=>{
   if(!b)return;
   const d=b.dataset;
   if(d.accessKey){attempt(()=>toggleAccess(d.accessKey,Number(d.accessRank)));return;}
-  if(d.filter){filter=d.filter;drawList();return;}
+  if(d.filter){chooseFilter(d.filter);return;}
+  if(d.leadPage){attempt(()=>loadLeads(Math.max(0,leadOffset+Number(d.leadPage)*leadPageSize)));return;}
   if(d.open){attempt(()=>openCard(d.open,d.section==='tasks'));return;}
   if(d.chat){const p=profile(d.id);showModal('contact',names[d.chat],'<p class="subtitle">'+escapeHTML(p.name||p.email||'Без имени')+' · ID '+escapeHTML(p.contacts[d.chat].id||'не указан')+'</p><p><a class="control" href="'+base+'/?view=history&amp;user='+encodeURIComponent(p.id)+'">Открыть контакты</a></p>',false);return;}
   if(d.tab){tab=d.tab;chosenDay=0;renderDetail();if(tab==='materials')attempt(()=>loadMaterials(selected)); if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(selected));return;}
@@ -392,7 +505,7 @@ document.addEventListener('click',event=>{
     b.setAttribute('aria-expanded',String(on));
     if(!on)b.blur();
   }
-  if(d.action==='back'){q('#workspace').classList.remove('detail-open'); const url=new URL(location.href); url.searchParams.delete('user'); history.replaceState(null,'',url); window.scrollTo(0,0);}
+  if(d.action==='back'){q('#workspace').classList.remove('detail-open'); boardUrl(false); window.scrollTo(0,0);}
   if(d.action==='close')q('#dialog').close();
   if(d.action==='note')showModal('note','Заметка о контакте','<label>Тема<input name="title" required maxlength="80"></label><label>Что обсудили<textarea name="body" required maxlength="600"></textarea></label>');
   if(d.action==='remind')showModal('remind','Новое напоминание','<label>Что сделать<input name="label" required maxlength="100"></label><label>Дата<input name="date" type="date" value="'+today+'" required></label>');
@@ -416,7 +529,10 @@ document.addEventListener('click',event=>{
     return;
   }
   if(d.notificationClient){q('#dialog').close();attempt(()=>openCard(d.notificationClient,true));return;}
-  if(d.action==='notifications')showModal('notifications','Уведомления',notificationsBody(),false);
+  if(d.action==='notifications'){
+    if(filter==='leads')attempt(async()=>{await refresh();showModal('notifications','Уведомления',notificationsBody(),false);});
+    else showModal('notifications','Уведомления',notificationsBody(),false);
+  }
   if(d.action==='offer-new'||d.action==='offer-client'){
     const preview=Boolean(document.body.dataset.preview);
     const email=d.action==='offer-client'?(profile(selected).email||''):'';
@@ -501,10 +617,22 @@ document.addEventListener('click',event=>{
   if(d.action==='archive'||d.action==='restore')showModal(d.action,d.action==='archive'?'Архивировать клиента':'Вернуть клиента', '<p class="subtitle">История платежей и заметок сохраняется.</p>');
   if(b.id==='refresh'){
     if(window.BoardReconciliation?.active||window.BoardRegister?.active)location.reload();
+    else if(filter==='leads')attempt(()=>loadLeads(leadOffset));
     else attempt(async()=>{await refresh();say('Данные обновлены');});
   }
 });
-q('#search').addEventListener('input',drawList);
+q('#search').addEventListener('input',()=>{
+ if(filter!=='leads'){drawList();return;}
+ boardUrl(Boolean(new URLSearchParams(location.search).get('user')));
+ clearTimeout(leadTimer);leadController?.abort();
+ leadTimer=setTimeout(()=>attempt(loadLeads),280);
+});
+peopleScope?.addEventListener('change',event=>{
+ leadScope=event.target.checked?'all':'non_buyers';
+ boardUrl(Boolean(new URLSearchParams(location.search).get('user')));
+ clearTimeout(leadTimer);
+ attempt(loadLeads);
+});
 q('#dialog').addEventListener('close',()=>{const value=q('input[name=new-password]');if(value&&!q('#dialog').open)value.value='';});
 q('#dialog-form').addEventListener('submit',event=>{
  event.preventDefault();
@@ -548,6 +676,10 @@ q('#dialog-form').addEventListener('submit',event=>{
 });
 if(!window.BoardReconciliation?.active && !window.BoardRegister?.active){
  document.querySelector('[data-board-view="clients"]')?.setAttribute('aria-current','page');
- attempt(refresh);
- setInterval(()=>{if(!document.hidden&&!q('#dialog').open)attempt(refresh);},60000);
+ if(filter==='leads'){
+   drawList();attempt(loadLeads);
+   if(selected){q('#workspace').classList.add('detail-open');attempt(loadSelectedCard);}
+   else renderDetail();
+ }else attempt(refresh);
+ setInterval(()=>{if(filter!=='leads'&&!document.hidden&&!q('#dialog').open)attempt(refresh);},60000);
 } else q('.notification-trigger').hidden=true;
