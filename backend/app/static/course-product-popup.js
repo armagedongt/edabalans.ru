@@ -18,7 +18,7 @@
       code === 'calories-course' ? '/lk?calories_stage=1' : '/' + encodeURIComponent(code);
     location.assign(path);
   }
-  function show(code, purchaseLabel = 'Купить курс') {
+  function show(code, purchaseLabel = /^\/lk\/?$/.test(location.pathname) ? 'Хочу' : 'Купить курс') {
     if (!products[code]) return Promise.resolve();
     if (!dialog) {
       dialog = document.createElement('dialog');
@@ -29,7 +29,7 @@
       dialog.addEventListener('click', function (event) { if (event.target === dialog) close(); });
     }
     opener = document.activeElement;
-    dialog.innerHTML = '<header><h2 id="edb-product-popup-title">Описание курса</h2><button type="button" aria-label="Закрыть">×</button></header><div class="edb-product-popup-body"><p role="status">Загрузка…</p></div><footer><span class="edb-product-popup-state" role="status"></span><div><button data-product-open disabled>Открыть курс</button><button data-product-buy disabled>Купить курс</button></div></footer>';
+    dialog.innerHTML = '<header><h2 id="edb-product-popup-title">Описание курса</h2><button type="button" aria-label="Закрыть">×</button></header><div class="edb-product-popup-body"><p role="status">Загрузка…</p></div><footer><span class="edb-product-popup-state" role="status"></span><div><button data-product-open disabled>Открыть курс</button><button data-product-buy disabled></button></div></footer>';
     dialog.querySelector('[data-product-buy]').textContent = purchaseLabel;
     dialog.querySelector('header button').onclick = close;
     dialog.dataset.product = code;

@@ -496,7 +496,7 @@ try {
   await dashboard.native.locator('[data-course-code="calories"] h3').click()
   await dashboard.native.locator('.mc-product-overlay__dialog').waitFor({state:'visible'})
   assert.equal(await dashboard.native.locator('.mc-product-sheet h1').textContent(),'Калорийный курс')
-  assert.equal(await dashboard.native.locator('[data-course-code="calories"] .account-course-lock svg').count(),1)
+  assert.equal(await dashboard.native.locator('[data-course-code="calories"] .account-course-state-icon').count(),0)
   assert.equal(await dashboard.native.locator('.account-grid').count(),1,'Sales popup must preserve the cabinet behind it')
   await dashboard.native.locator('[data-product-buy="single:calories"]').click()
   await dashboard.native.locator('.mc-native-checkout__dialog').waitFor({state:'visible'})
