@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>Админка · Похудение — это есть.рф</title>
+  <link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg">
+  <link rel="stylesheet" href="/assets/site-typography.css">
+  <link rel="stylesheet" href="/admin/static/admin-hub.css">
+</head>
+<body>
+  <header class="hub-header">
+    <div class="hub-inner">
+      <a class="hub-brand" href="/admin">
+        <img src="/assets/brain-logo.png" alt="">
+        <span>Похудение — это есть.рф</span>
+      </a>
+      <h1>Админка</h1>
+      <button class="hub-button hub-logout" id="hub-logout" type="button">Выйти</button>
+    </div>
+  </header>
+  <main class="hub-main">
+    <nav class="hub-tabs" aria-label="Разделы админки" role="tablist">
+      <button type="button" id="hub-tab-project" role="tab" data-section="project" aria-controls="hub-panel" aria-selected="true">Проект похудения</button>
+      <button type="button" id="hub-tab-personal" role="tab" data-section="personal" aria-controls="hub-panel" aria-selected="false" tabindex="-1">Личное</button>
+      <button type="button" id="hub-tab-technical" role="tab" data-section="technical" aria-controls="hub-panel" aria-selected="false" tabindex="-1">Техническое</button>
+    </nav>
+    <p class="hub-status" id="hub-status" role="status">Загружаю каталог…</p>
+    <div class="hub-recovery" id="hub-recovery" hidden>
+      <button class="hub-button" id="hub-retry" type="button">Повторить</button>
+      <a href="/crm">Открыть реестр людей</a>
+    </div>
+    <section id="hub-panel" role="tabpanel" aria-labelledby="hub-tab-project" tabindex="0" hidden></section>
+  </main>
+  <script src="/admin/static/admin-hub.js" defer></script>
+</body>
+</html>

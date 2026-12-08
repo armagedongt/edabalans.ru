@@ -31,7 +31,7 @@ sources = [
 [[modules]]
 id = "platform.crm"
 reads_from = ["messaging.telegram.attribution", "platform.commerce", "products.masterclass.runtime", "products.masterclass.offers", "products.dqs", "admin.control"]
-admin_catalog = [{ category = "clients", order = 10, url = "/admin/client-board/", label = "Доска клиентов", icon = "☷", description = "Клиенты, лиды, продажи, история контактов и вопросы сверки." }]
+admin_catalog = [{ category = "clients", order = 10, url = "/admin/client-board/", label = "Доска клиентов", hub_label = "CRM", icon = "☷", description = "Клиенты, лиды, продажи, история контактов и вопросы сверки." }]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.crm.md"
 owns_files = [
@@ -56,7 +56,11 @@ owns_routes = ["*/admin/client-board*", "*/admin/api/crm/reconciliation*"]
 [[modules]]
 id = "platform.commerce"
 reads_from = ["platform", "platform.web_design", "messaging.telegram.attribution", "platform.content", "products.masterclass.runtime"]
-admin_catalog = [{ category = "commerce", order = 20, url = "/admin/pricing", label = "Цены и тарифы", icon = "🏷️", description = "Цены продуктов, тарифы и дополнительные предложения." }, { category = "commerce", order = 40, url = "/finance", label = "Финансовая модель", icon = "📊", description = "Расчёт потока, выручки, рекламы, нагрузки и маржи." }, { category = "commerce", order = 50, url = "/admin/tilda-mailing", label = "Перенос кабинетов — письма", icon = "✉️", description = "Подготовленные письма, правки, исключения и отдельный запуск отправки." }]
+admin_catalog = [
+  { category = "commerce", order = 20, url = "/admin/pricing", label = "Цены и тарифы", icon = "🏷️", description = "Цены продуктов, тарифы и дополнительные предложения." },
+  { category = "commerce", order = 40, url = "/finance", label = "Финансовая модель", icon = "📊", description = "Расчёт потока, выручки, рекламы, нагрузки и маржи." },
+  { category = "commerce", order = 50, url = "/admin/tilda-mailing", label = "Перенос кабинетов — письма", hub_section = "technical", icon = "✉️", description = "Шаблоны писем, исключения и управление отправкой." },
+]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.commerce.md"
 depends_on = ["platform.auth", "platform.crm", "messaging.telegram"]
@@ -623,6 +627,7 @@ owns_routes = ["*/api/calories/course*"]
 
 [[modules]]
 id = "products.recipes"
+admin_catalog = [{ category = "applications", order = 32, url = "https://похудение-это-есть.рф/recipes", label = "Система рецептов", icon = "🥗", description = "Каталог и калькулятор рецептов." }]
 parent = "products"
 card = "docs/knowledge-base/modules/catalog/products.recipes.md"
 owns_files = [
@@ -1096,7 +1101,14 @@ owns_files = ["docs/ADMIN_ARCHITECTURE.md"]
 [[modules]]
 id = "admin.control"
 reads_from = ["platform.web_design", "admin.project-knowledge", "products", "products.strength", "products.dqs", "products.metabolism", "messaging.telegram.engine", "products.catalog"]
-admin_catalog = [{ category = "external", order = 10, url = "/weather/", label = "Погода", icon = "🌦️", description = "Личный погодный экран и карта." }, { category = "external", order = 20, url = "/game/", label = "Игра для Серёжи и Сонечки", icon = "💗", description = "Отдельная личная игра для двоих." }, { category = "external", order = 30, url = "https://app.edabalans.ru/sherbakova/", label = "Сайт Щербаковой", icon = "🌿", description = "Изолированный preview стороннего сайта." }]
+admin_catalog = [
+  { category = "clients", order = 12, url = "/admin/client-diary?view=apps", label = "Дашборд клиента", icon = "📈", description = "Дневник, таблицы и графики по выбранному человеку." },
+  { category = "applications", order = 5, url = "https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/lk", label = "Личный кабинет", icon = "⌂", description = "Курсы, приложения и доступы пользователя." },
+  { category = "external", order = 5, url = "/timeboard/", label = "Тайм-доска", hub_section = "personal", icon = "◷", description = "Дела, календарь и напоминания." },
+  { category = "external", order = 10, url = "/weather/", label = "Погода", hub_section = "personal", icon = "🌦️", description = "Личный погодный экран и карта." },
+  { category = "external", order = 20, url = "/game/", label = "Игра для Серёжи и Сонечки", hub_section = "personal", icon = "💗", description = "Отдельная личная игра для двоих." },
+  { category = "external", order = 30, url = "https://app.edabalans.ru/sherbakova/", label = "Сайт Щербаковой", hub_section = "technical", icon = "🌿", description = "Изолированный предпросмотр отдельного сайта." },
+]
 parent = "admin"
 card = "docs/knowledge-base/modules/catalog/admin.control.md"
 owns_files = [
@@ -1105,6 +1117,8 @@ owns_files = [
   "backend/app/admin_assets.py", "backend/tests/test_admin_loading.py",
   "backend/app/static/admin.css", "backend/app/static/admin.html", "backend/app/static/admin.js", "backend/app/static/admin-favicon.svg",
   "backend/app/static/admin-catalog.html",
+  "backend/app/static/admin-hub.html", "backend/app/static/admin-hub.css", "backend/app/static/admin-hub.js",
+  "work/owner-admin-hub/**",
   "backend/app/static/admin-shell.css", "backend/app/static/admin-shell.js",
   "backend/app/static/crm.css", "backend/app/static/crm.html", "backend/app/static/crm.js",
   "backend/tests/browser/admin-shell.e2e.mjs",
@@ -1309,7 +1323,7 @@ telegram_order = 90
 id = "admin.travel"
 parent = "admin"
 card = "docs/knowledge-base/modules/catalog/admin.travel.md"
-admin_catalog = [{ category = "applications", order = 80, url = "/travel", label = "Путешествие", icon = "✈️", description = "Личный маршрут, программа и калькулятор расходов." }]
+admin_catalog = [{ category = "applications", order = 80, url = "/travel", label = "Путешествие", hub_section = "personal", icon = "✈️", description = "Личный маршрут, программа и калькулятор расходов." }]
 owns_files = ["backend/app/travel_service.py", "backend/app/travel_routes.py", "backend/app/static/travel/**", "backend/scripts/publish_travel_plan.py", "backend/tests/test_travel.py", "backend/tests/travel-calc.test.mjs"]
 owns_routes = ["*/travel", "*/travel/*", "*/travel/assets/*", "*/api/travel/*", "*/admin/travel", "*/admin/travel/*", "*/admin/api/travel/*"]
 depends_on = ["platform.auth", "admin.control", "operations.delivery"]

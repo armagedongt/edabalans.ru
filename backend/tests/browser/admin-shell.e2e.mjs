@@ -14,7 +14,7 @@ const staticRoot = path.join(repositoryRoot, "backend/app/static");
 const modulesToml = readFileSync(path.join(repositoryRoot, "docs/modules.toml"), "utf8");
 const projectMap = { modules: modulesToml.split(/\r?\n(?=\[\[modules\]\])/).map((block) => {
   const id = block.match(/^id\s*=\s*"([^"]+)"/m)?.[1];
-  const catalog = block.match(/^admin_catalog\s*=\s*\[(.*)\]$/m)?.[1] || "";
+  const catalog = block.match(/^admin_catalog\s*=\s*\[([^\]]*)\]\s*$/m)?.[1] || "";
   const admin_catalog = [...catalog.matchAll(/\{([^{}]+)\}/g)].map((entry) => {
     const item = {};
     for (const field of entry[1].matchAll(/(category|order|url|label|description|icon)\s*=\s*(?:"((?:\\.|[^"])*)"|(\d+))/g)) {

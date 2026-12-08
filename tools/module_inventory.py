@@ -576,7 +576,20 @@ def validate_registry(repo: Path, registry: dict[str, Any]) -> tuple[list[dict[s
             if category not in ADMIN_CATALOG_CATEGORIES: errors.append(f"{module_id}: admin_catalog has invalid category {category!r}")
             if not url.startswith(("/", "https://")): errors.append(f"{module_id}: admin_catalog url must be an absolute path or https URL")
             if not label or not description or not icon or not isinstance(order, int): errors.append(f"{module_id}: admin_catalog needs label, description, icon and integer order")
-            admin_catalog.append({"category": category, "url": url, "label": label, "description": description, "icon": icon, "order": order})
+            entry = {"category": category, "url": url, "label": label, "description": description, "icon": icon, "order": order}
+            if "hub_section" in item:
+                hub_section = item["hub_section"]
+                if hub_section not in ("project", "personal", "technical"):
+                    errors.append(f"{module_id}: admin_catalog has invalid hub_section {hub_section!r}")
+                else:
+                    entry["hub_section"] = hub_section
+            if "hub_label" in item:
+                hub_label = item["hub_label"]
+                if not isinstance(hub_label, str) or not hub_label.strip():
+                    errors.append(f"{module_id}: admin_catalog hub_label must contain text")
+                else:
+                    entry["hub_label"] = hub_label.strip()
+            admin_catalog.append(entry)
         telegram_fields = (
             module.get("telegram_code"),
             module.get("telegram_name"),

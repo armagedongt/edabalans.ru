@@ -49,6 +49,24 @@ def test_navigation_is_authenticated_and_only_contains_catalog_fields(tmp_path, 
     assert c.get('/admin/api/navigation').status_code == 503
 
 
+def test_admin_landing_uses_existing_session_and_versioned_hub_assets():
+    guest = TestClient(app, base_url='https://admin.xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai')
+    login = guest.get('/admin')
+    assert login.status_code == 200 and 'id="login-form"' in login.text
+    assert guest.get('/admin/static/admin-hub.js').status_code == 401
+
+    admin = client()
+    home = admin.get('/admin', follow_redirects=False)
+    assert home.status_code == 200 and home.headers['cache-control'] == 'no-store'
+    assert all(tab in home.text for tab in ('Проект похудения', 'Личное', 'Техническое'))
+    asset = re.search(r'(/admin/static/admin-hub\.js\?v=[0-9a-f]{64})', home.text)
+    assert asset is not None
+    assert admin.get(asset[1]).status_code == 200
+    assert guest.get(asset[1]).status_code == 401
+    assert admin.get('/control', follow_redirects=False).headers['location'] == '/admin'
+    assert admin.get('/crm?people=leads').status_code == 200
+
+
 def test_code_versions_cache_and_authentication_boundaries():
     c = client()
     page = c.get('/crm')
