@@ -421,11 +421,11 @@ def test_login_creates_shared_admin_session() -> None:
     assert "Domain=.edabalans.ru" in response.headers["set-cookie"]
     assert "SameSite=strict" in response.headers["set-cookie"]
     page = client.get("/admin", follow_redirects=False)
-    assert page.status_code == 303
-    assert page.headers["location"] == "/admin/client-board/"
-    page = client.get("/admin")
     assert page.status_code == 200
-    assert 'id="workspace"' in page.text
+    assert 'id="hub-panel"' in page.text
+    board = client.get("/admin/client-board/")
+    assert board.status_code == 200
+    assert 'id="workspace"' in board.text
     assert "Разделы админки" in client.get("/admin?view=menu").text
 
 
@@ -455,14 +455,14 @@ def test_admin_session_last_30_days_and_password_rotation_revokes_it(monkeypatch
     assert any("Max-Age=2592000" in value for value in login.headers.get_list("set-cookie"))
     token = client.cookies.get("edabalans_admin")
     monkeypatch.setattr(auth.time, "time", lambda: start + 29 * 86400)
-    assert 'id="workspace"' in client.get("/admin").text
+    assert 'id="hub-panel"' in client.get("/admin").text
     monkeypatch.setattr(auth.time, "time", lambda: start + 31 * 86400)
     assert 'id="login-form"' in client.get(
         "/admin", headers={"Cookie": f"edabalans_admin={token}"},
     ).text
     monkeypatch.setattr(auth.time, "time", lambda: start)
     client.cookies.set("edabalans_admin", token, domain=".edabalans.ru", path="/")
-    assert 'id="workspace"' in client.get("/admin").text
+    assert 'id="hub-panel"' in client.get("/admin").text
     monkeypatch.setattr(get_settings(), "admin_password", "rotated-test-password")
     assert 'id="login-form"' in client.get("/admin").text
     assert client.post("/admin/api/login", json={
@@ -477,7 +477,7 @@ def test_admin_cookie_cross_subdomain_and_logout() -> None:
         "username": "admin@example.com", "password": "test-admin-password",
     }).status_code == 200
     assert len([c for c in client.cookies.jar if c.name == "edabalans_admin"]) == 1
-    assert 'id="workspace"' in client.get("https://app.edabalans.ru/admin").text
+    assert 'id="hub-panel"' in client.get("https://app.edabalans.ru/admin").text
     assert 'id="login-form"' in client.get("https://unrelated.example/admin").text
     client.cookies.set("edabalans_admin", "legacy-host-cookie", domain="edabalans.ru", path="/")
     assert client.post("/admin/api/logout").status_code == 200
@@ -492,6 +492,6 @@ def test_independent_host_login_does_not_expand_cookie_trust() -> None:
     })
     assert response.status_code == 200
     assert "Domain=" not in response.headers["set-cookie"]
-    assert 'id="workspace"' in client.get("/admin").text
+    assert 'id="hub-panel"' in client.get("/admin").text
     assert client.post("/admin/api/logout").status_code == 200
     assert 'id="login-form"' in client.get("/admin").text
