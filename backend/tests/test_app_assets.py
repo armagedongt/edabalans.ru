@@ -485,6 +485,7 @@ def test_maintenance_blocks_direct_product_interfaces_without_running_the_app(mo
 def test_app_visual_catalog_is_public_noindex_preview() -> None:
     response = client.get("/preview/app-visual-catalog")
     assert response.status_code == 200
+    assert 'href="/preview/app-visual-catalog/brandbook"' in response.text
     assert response.headers["x-robots-tag"] == "noindex, nofollow"
     assert response.headers["cache-control"] == "no-cache"
     assert '<meta name="robots" content="noindex,nofollow">' in response.text
@@ -537,6 +538,14 @@ def test_app_visual_catalog_is_public_noindex_preview() -> None:
     assert 'data-library-pattern="homepage-recognition"' in response.text
     assert 'href="/preview/homepage-recognition"' in response.text
     assert client.get("/preview/app-visual-catalog/").status_code == 200
+
+
+def test_interface_brandbook_uses_the_shared_assets() -> None:
+    response = client.get("/preview/app-visual-catalog/brandbook")
+    assert response.status_code == 200
+    assert response.headers["x-robots-tag"] == "noindex, nofollow"
+    assert "/assets/site-typography.css" in response.text
+    assert "/assets/ui-icons/lucide.svg#circle-help" in response.text
 
 
 def test_shared_content_gallery_asset_is_public_without_captions() -> None:

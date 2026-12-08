@@ -63,6 +63,7 @@ implementation_status: implemented
 - два соседних correction log — история подтверждённых изменений этих правил.
 - `backend/app/static/ui-icons/lucide.svg` — общий локальный SVG-спрайт [Lucide](https://lucide.dev/icons) для интерфейсных иконок.
 - `backend/app/static/app-visual-catalog/index.html` — тестовый визуальный каталог;
+- `/preview/app-visual-catalog/brandbook` — действующие образцы и общие правила;
   его варианты являются материалом для выбора, а не автоматически принятым
   дизайном конкретного продукта.
 

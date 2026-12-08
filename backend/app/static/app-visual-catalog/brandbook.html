@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="preload" href="/assets/fonts/manrope-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/manrope-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/unbounded-800-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/unbounded-800-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/site-typography.css?v=20261208-brandbook">
+  <title>Брендбук интерфейсов</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;color:var(--ed-color-ink);background:#f4f9fc}
+    main{max-width:980px;margin:auto;padding:clamp(16px,3vw,28px)}
+    h1{margin:4px 0 16px;font-size:clamp(25px,4vw,36px);line-height:1.2}
+    h2{margin:0 0 8px;font-size:20px;line-height:1.3}
+    p{margin:6px 0;color:var(--ed-color-text)}
+    section{margin:12px 0;padding:16px;border:1px solid #d5e5ee;border-radius:var(--ed-control-radius);background:white}
+    .wordmark{font-family:var(--ed-font-brand);font-weight:var(--ed-brand-weight);letter-spacing:var(--ed-brand-tracking);color:var(--ed-color-action-hover)}
+    .line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
+    .swatch{padding:8px;border:1px solid #d5e5ee;border-radius:8px}
+    .swatch span{display:block;height:34px;margin-bottom:4px;border-radius:5px;background:var(--color)}
+    .swatch small{display:block;color:var(--ed-color-text)}
+    .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(75px,1fr));gap:8px}
+    .tools>div{display:grid;justify-items:center;gap:4px}
+    .tool,.status-button{display:inline-grid;place-items:center;min-height:36px;border:1px solid #b8dff5;border-radius:8px;background:#fff;color:#0879b3}
+    .tool{width:36px;padding:0}
+    button.tool{cursor:pointer}
+    .tool svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--ed-icon-nav-stroke);stroke-linecap:round;stroke-linejoin:round}
+    .tool[aria-pressed=true]{background:var(--ed-tool-mark-surface);border-color:var(--ed-tool-mark-border);color:var(--ed-tool-mark)}
+    .status-button{padding-inline:10px;font-weight:var(--ed-control-weight);background:#eaf6ff}
+    .status-soon{background:#fff5d5;border-color:#e4c574;color:#513306}
+    .status-gray{background:#f1f3f5;border-color:#d5dce1;color:var(--ed-color-text)}
+    dialog{width:min(420px,calc(100% - 24px));padding:16px;border:1px solid #b8dff5;border-radius:var(--ed-control-radius);color:var(--ed-color-ink)}
+    dialog::backdrop{background:#17213155}
+    dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    dialog header h2{margin:0}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="wordmark">ПОХУДЕНИЕ — ЭТО ЕСТЬ.РФ</div>
+    <h1>Брендбук интерфейсов</h1>
+    <section>
+      <h2>Палитра</h2>
+      <div class="grid">
+        <div class="swatch" style="--color:var(--ed-color-action)"><span></span>Фирменный синий<small data-value="--ed-color-action"></small></div>
+        <div class="swatch" style="--color:var(--ed-color-action-hover)"><span></span>Синий при наведении<small data-value="--ed-color-action-hover"></small></div>
+        <div class="swatch" style="--color:var(--ed-orange-action)"><span></span>Оранжевое действие<small data-value="--ed-orange-action"></small></div>
+        <div class="swatch" style="--color:var(--ed-orange-action-hover)"><span></span>Оранжевый при наведении<small data-value="--ed-orange-action-hover"></small></div>
+        <div class="swatch" style="--color:var(--ed-tool-mark-surface)"><span></span>Активный инструмент<small data-value="--ed-tool-mark-surface"></small></div>
+        <div class="swatch" style="--color:var(--ed-color-ink)"><span></span>Основной текст<small data-value="--ed-color-ink"></small></div>
+      </div>
+    </section>
+    <section>
+      <h2>Кнопки и статусы</h2>
+      <div class="line">
+        <span class="ed-orange-action ed-orange-action--raised">Войти</span>
+        <span class="ed-orange-action ed-short-action">Купить</span>
+        <span class="status-button status-soon ed-short-action">Скоро</span>
+        <span class="status-button status-gray">Доступ закрыт</span>
+        <span class="status-button">Открыть</span>
+      </div>
+      <p>Оранжевая кнопка ЛК: <span data-value="--ed-orange-action-height"></span> высотой, радиус <span data-value="--ed-orange-action-radius"></span>, белый текст. У «Купить» и «Скоро» одинаковая ширина в одном ряду. Тень у формы входа подключается отдельно.</p>
+    </section>
+    <section>
+      <h2>Шрифты</h2>
+      <p><strong>Manrope</strong> для интерфейса и текста. Основной текст <span data-value="--ed-text-size"></span>, подпись <span data-value="--ed-label-size"></span>, короткое действие <span data-value="--ed-orange-action-size"></span>.</p>
+      <p><strong>Unbounded 800</strong> для фирменной надписи и первого экрана публичной страницы.</p>
+    </section>
+    <section>
+      <h2>Иконки Lucide</h2>
+      <div class="tools">
+        <div><button class="tool" id="show-help" type="button" aria-label="Подсказка"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></button><small>Помощь</small></div>
+        <div><span class="tool"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#pencil"/></svg></span><small>Правка</small></div>
+        <div><span class="tool"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#plus"/></svg></span><small>Добавить</small></div>
+        <div><button class="tool" id="show-eye" type="button" aria-label="Просмотр" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#eye"/></svg></button><small>Просмотр</small></div>
+        <div><span class="tool"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chart-column"/></svg></span><small>Статистика</small></div>
+        <div><span class="tool"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#arrow-right"/></svg></span><small>Перейти</small></div>
+        <div><span class="tool"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#x"/></svg></span><small>Закрыть</small></div>
+      </div>
+    </section>
+    <section>
+      <h2>Отступы и окна</h2>
+      <p>Боковой отступ задаёт контейнер, связанные строки имеют одинаковые поля. В этом примере внутренний отступ карточки 16 px, между близкими элементами 8–12 px.</p>
+      <p>Подсказка открывается рядом с действием. Для короткой задачи подходит окно, для длинной или с отдельным адресом — страница. Окно закрывается крестиком, клавишей Escape и кликом снаружи.</p>
+    </section>
+  </main>
+  <dialog aria-labelledby="help-title">
+    <header><h2 id="help-title">Подсказка</h2><form method="dialog"><button class="tool" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#x"/></svg></button></form></header>
+    <p>Нажмите в свободной области за пределами окна, чтобы его закрыть.</p>
+  </dialog>
+  <script>
+    const styles = getComputedStyle(document.documentElement);
+    document.querySelectorAll('[data-value]').forEach(node => { node.textContent = styles.getPropertyValue(node.dataset.value).trim(); });
+    const dialog = document.querySelector('dialog');
+    const help = document.querySelector('#show-help');
+    help.addEventListener('click', () => dialog.showModal());
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
+      const {top, right, bottom, left} = dialog.getBoundingClientRect();
+      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dialog.close();
+    });
+    dialog.addEventListener('close', () => help.focus({preventScroll:true}));
+    document.querySelector('#show-eye').addEventListener('click', event => {
+      const control = event.currentTarget;
+      control.setAttribute('aria-pressed', String(control.getAttribute('aria-pressed') !== 'true'));
+    });
+  </script>
+</body>
+</html>

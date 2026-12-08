@@ -410,6 +410,16 @@ def app_visual_catalog_preview() -> FileResponse:
     return response
 
 
+@router.get("/preview/app-visual-catalog/brandbook", include_in_schema=False)
+def interface_brandbook_preview() -> FileResponse:
+    response = public_asset(
+        STATIC_DIR / "app-visual-catalog" / "brandbook.html",
+        stable_loader=True,
+    )
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
 @router.get(
     "/preview/homepage-recognition/crying-character.png",
     include_in_schema=False,

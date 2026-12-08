@@ -29,6 +29,17 @@
   --ed-color-text:#3f4b55;
   --ed-color-action:#27aff5;
   --ed-color-action-hover:#118ed8;
+  --ed-orange-action:#ff682e;
+  --ed-orange-action-hover:#f05b24;
+  --ed-orange-action-text:#fff;
+  --ed-orange-action-radius:13px;
+  --ed-orange-action-size:15px;
+  --ed-orange-action-height:46px;
+  --ed-orange-action-shadow:0 8px 18px rgb(255 104 46 / .24);
+  --ed-short-action-width:80px;
+  --ed-tool-mark:#9a4d0a;
+  --ed-tool-mark-surface:#ffead4;
+  --ed-tool-mark-border:#d99a56;
   --ed-color-action-gold:linear-gradient(135deg,#ffd47d,#e8ae45);
   --ed-color-action-gold-hover:linear-gradient(135deg,#ff934f,#ffd47d);
   --ed-icon-nav-stroke:1.75;
@@ -47,6 +58,22 @@
   --ed-article-h3:23px;
 }
 html,body{font-family:var(--ed-font-body);font-size:var(--ed-text-size);font-weight:var(--ed-text-weight);line-height:var(--ed-text-leading)}
+.ed-orange-action{
+  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
+  min-block-size:var(--ed-orange-action-height);padding-inline:12px;border:0;
+  border-radius:var(--ed-orange-action-radius);background:var(--ed-orange-action);
+  color:var(--ed-orange-action-text);font:var(--ed-control-weight) var(--ed-orange-action-size)/1.2 var(--ed-font-body);
+  cursor:pointer;transition:background-color .15s,transform .15s;
+}
+.ed-orange-action:not(:disabled):is(:hover,:focus-visible){background:var(--ed-orange-action-hover);transform:translateY(-1px)}
+.ed-orange-action:focus-visible{outline:3px solid rgba(35,159,233,.34);outline-offset:2px}
+.ed-orange-action:disabled{opacity:.65;cursor:default}
+.ed-orange-action--raised{box-shadow:var(--ed-orange-action-shadow)}
+.ed-short-action{inline-size:var(--ed-short-action-width)}
+@media(prefers-reduced-motion:reduce){
+  .ed-orange-action{transition:none}
+  .ed-orange-action:not(:disabled):is(:hover,:focus-visible){transform:none}
+}
 /* Keep the page and public menu at the same native, full scrollbar width.
    :root overrides older page-local html rules without changing gallery strips. */
 html:root,.site-menu-panel{scrollbar-width:auto;scrollbar-color:#7ed2ff #eefaff}
