@@ -40,6 +40,9 @@
       return ['planWeight','planReps','factWeight','factReps','rpe'].some(function(key){return !empty(set[key]);}) || !!set.completed;
     });
   }
+  function sessionHasRecord(session){
+    return session.exercises.some(hasRecord);
+  }
   function compareSessions(left,right){
     var a=Number(left.number)||0,b=Number(right.number)||0;
     if(a&&b)return a-b;
@@ -47,7 +50,7 @@
     return String(left.createdAt||'').localeCompare(String(right.createdAt||''));
   }
   function displayNumbers(sessions){
-    var saved=Array.from(new Set(sessions.map(function(session){return Number(session.number);}).filter(function(number){
+    var saved=Array.from(new Set(sessions.filter(sessionHasRecord).map(function(session){return Number(session.number);}).filter(function(number){
       return Number.isInteger(number)&&number>0;
     }))).sort(function(left,right){return left-right;});
     return new Map(saved.map(function(number,index){return [number,index+1];}));
@@ -77,7 +80,7 @@
     }
     var indices=sessions.map(function(_,index){return index;}).sort(function(a,b){return compareSessions(sessions[a],sessions[b]);});
     var allHistory=options.all&&focus<0;
-    if(allHistory)indices=indices.filter(function(index){return sessions[index].exercises.some(hasRecord);});
+    if(allHistory)indices=indices.filter(function(index){return sessionHasRecord(sessions[index]);});
     var aligned=options.compact!==true,maxRecords=0;
     rows.forEach(function(row){
       row.indices=indices.filter(function(index){
@@ -99,7 +102,7 @@
     var upcoming=indices.filter(function(index){return options.pendingIds.has(sessions[index].session_id) || index===focus;});
     return {rows:rows,indices:indices,upcoming:upcoming,columns:Math.max(1,maxRecords),aligned:aligned};
   }
-  var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate,hasFact:hasFact,hasRecord:hasRecord,compareSessions:compareSessions,displayNumbers:displayNumbers,journalLayout:journalLayout};
+  var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate,hasFact:hasFact,hasRecord:hasRecord,sessionHasRecord:sessionHasRecord,compareSessions:compareSessions,displayNumbers:displayNumbers,journalLayout:journalLayout};
   if(typeof module!=='undefined' && module.exports) module.exports=api;
   else root.StrengthJournalModel=api;
 })(typeof window!=='undefined' ? window : globalThis);

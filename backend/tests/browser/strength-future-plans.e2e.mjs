@@ -12,6 +12,7 @@ const user={user_id:'fixture',email:'future@example.test',can_coach:true,can_cal
 let version=1,writes=[];
 let sessions=[
   {session_id:'not-in-current-template',workout_type:1,session_number:73,date:'2026-12-01',source:'app',weight:15},
+  {session_id:'dated-empty',workout_type:2,session_number:74,date:'2026-12-02',source:'app',weight:''},
   {session_id:'done',workout_type:1,session_number:75,date:'2026-12-03',source:'app',weight:60},
   {session_id:'first',workout_type:1,session_number:null,date:'',source:'app',created_at:'2026-12-04T10:00:00Z',weight:0},
   {session_id:'second',workout_type:2,session_number:null,date:'',source:'app',created_at:'2026-12-04T11:00:00Z',weight:20},
@@ -22,7 +23,7 @@ function workout(type,catalogOnly=false) {
   return {version,selected_type:type,workout_types:workoutTypes,exercise_catalog:[exercise,{...otherExercise,active:type===1}],sessions:rows,
     session_exercises:rows.map(row=>({session_id:row.session_id,...exerciseFor(row)})),
     sets:rows.map(row=>({session_id:row.session_id,exercise_id:exerciseFor(row).exercise_id,
-      set_number:1,role:'work',plan_weight:row.weight,plan_reps:8}))};
+      set_number:1,role:'work',plan_weight:row.weight,plan_reps:row.session_id==='dated-empty'?'':8}))};
 }
 const browser=await chromium.launch();
 try {
@@ -46,7 +47,7 @@ try {
         sessions.push({...body.session,workout_type:body.workout_type,weight:body.session.exercises[0].sets[0].plan_weight});
         return route.fulfill({json:{ok:true,version,session:body.session}});
       }
-      if(!body.start_from_queue&&body.session.session_id==='second'){
+      if(!body.start_from_queue&&['second','dated-empty'].includes(body.session.session_id)){
         return route.fulfill({json:{ok:true,version,session:body.session}});
       }
       if(!body.start_from_queue){
@@ -59,9 +60,9 @@ try {
       assert.equal(body.workout_type,2);
       assert.equal(body.session.session_id,'second');
       assert.equal(body.session.date,'2026-12-05');
-      const [hidden,done,first,second,created]=sessions;
+      const [hidden,empty,done,first,second,created]=sessions;
       const session={...second,session_number:76,date:body.session.date,weight:first.weight};
-      sessions=[hidden,done,session,{...second,session_id:'remaining'},created];
+      sessions=[hidden,empty,done,session,{...second,session_id:'remaining'},created];
       return route.fulfill({json:{ok:true,version,session,workout:workout(2)}});
     }
     const asset=new URL(url.pathname.replace(/^\/(assets\/)?/,''),assets);
@@ -74,14 +75,31 @@ try {
   await page.getByRole('button',{name:'Низ',exact:true}).click();
   assert.equal(await page.locator('.st-date-cell [data-workout-id="not-in-current-template"]').count(),0);
   assert.equal(await page.locator('.st-date-cell [data-workout-id="done"]').textContent(),'№2','numbering includes sessions outside the selected template');
+  const emptyNumber=page.locator('.st-date-cell [data-workout-id="dated-empty"]');
+  assert.equal(await emptyNumber.textContent(),'','a blank dated workout has no number');
+  const emptyCard=page.locator('article[data-session-index="1"][data-exercise-id="bench-press"]');
+  const emptyWeight=emptyCard.getByRole('textbox',{name:'План вес',exact:true});
+  const emptyReps=emptyCard.getByRole('textbox',{name:'План повторения',exact:true});
+  for(const [value,label] of [['0','№2'],['','']]){
+    await emptyWeight.fill(value);
+    await emptyWeight.press('Tab');
+    await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
+    assert(await emptyReps.evaluate(field=>field===document.activeElement),'saving must preserve focus in the next field');
+    await emptyReps.blur();
+    await page.waitForFunction(number=>document.querySelector('.st-date-cell [data-workout-id="dated-empty"]')?.textContent===number,label);
+    assert.equal(await emptyNumber.textContent(),label);
+  }
+  await page.getByRole('button',{name:'Все',exact:true}).click();
+  assert.equal(await emptyNumber.count(),0,'a blank dated workout is skipped in All');
+  await page.getByRole('button',{name:'Низ',exact:true}).click();
   const snapshots=()=>page.locator('article[data-exercise-id="bench-press"] [data-field="planWeight"]').evaluateAll(fields=>fields.map(field=>field.value));
-  assert.deepEqual(await snapshots(),['60','0','20']);
+  assert.deepEqual(await snapshots(),['','60','0','20']);
   const drafts=page.getByRole('button',{name:'Выбрать черновик',exact:true});
   assert.equal(await drafts.count(),2);
   assert.deepEqual(await drafts.allTextContents(),['','']);
   await page.getByRole('button',{name:'Новая тренировка',exact:true}).click();
   await page.waitForFunction(()=>document.querySelectorAll('[aria-label="Выбрать черновик"]').length===3);
-  assert(!writes[0].start_from_queue);
+  assert(!writes.at(-1).start_from_queue);
   await drafts.nth(1).click();
   const draft=page.getByRole('dialog',{name:'Черновик тренировки'});
   await draft.waitFor();
@@ -127,18 +145,7 @@ try {
   await page.keyboard.press('Escape');
   await overview.waitFor({state:'hidden'});
   assert.equal(await drafts.count(),2);
-  assert.deepEqual(await snapshots(),['60','12','20','']);
-  await number.click();
-  await overview.getByRole('button',{name:'Удалить упражнение из тренировки'}).click();
-  const removal=page.getByRole('alertdialog',{name:'Удалить упражнение'});
-  await removal.getByRole('button',{name:'Удалить из тренировки'}).click();
-  await overview.getByText('Нет упражнений').waitFor();
-  await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
-  assert.deepEqual(writes.at(-1).session.exercises,[]);
-  assert.deepEqual(writes.at(-1).session.removed_exercise_ids,['bench-press']);
-  assert.equal(await overview.getByRole('button',{name:'Удалить тренировку',exact:true}).count(),0);
-  await overview.getByRole('button',{name:'Закрыть',exact:true}).click();
-  await overview.waitFor({state:'hidden'});
+  assert.deepEqual(await snapshots(),['','60','12','20','']);
   const secondNumber=page.locator('.st-date-cell [data-workout-id="second"]');
   await page.getByRole('button',{name:'Удалить тренировку №2',exact:true}).click();
   await page.getByRole('alertdialog',{name:'Удалить тренировку',exact:true}).getByRole('button',{name:'Удалить тренировку',exact:true}).click();
@@ -146,10 +153,23 @@ try {
   await page.getByRole('button',{name:'Отменить действие',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.st-date-cell [data-workout-id="second"]')?.textContent==='№3');
   assert.equal(writes.at(-1).session.session_number,75,'undo restores the stored key of the deleted session');
-  await page.getByRole('button',{name:'Удалить тренировку №3',exact:true}).click();
+  await number.click();
+  await overview.getByRole('button',{name:'Удалить упражнение из тренировки'}).click();
+  const removal=page.getByRole('alertdialog',{name:'Удалить упражнение'});
+  await removal.getByRole('button',{name:'Удалить из тренировки'}).click();
+  const emptyOverview=page.getByRole('dialog',{name:'Тренировка',exact:true});
+  await emptyOverview.getByText('Нет упражнений').waitFor();
+  assert.equal(await emptyOverview.locator('h2').textContent(),'—','a dated workout without records does not consume a visible number');
+  await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
+  assert.deepEqual(writes.at(-1).session.exercises,[]);
+  assert.deepEqual(writes.at(-1).session.removed_exercise_ids,['bench-press']);
+  assert.equal(await emptyOverview.getByRole('button',{name:'Удалить тренировку',exact:true}).count(),0);
+  await emptyOverview.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await emptyOverview.waitFor({state:'hidden'});
+  await secondNumber.locator('..').getByRole('button',{name:'Удалить тренировку',exact:true}).click();
   await page.getByRole('alertdialog',{name:'Удалить тренировку',exact:true}).getByRole('button',{name:'Удалить тренировку',exact:true}).click();
   await overview.waitFor({state:'hidden'});
-  await number.waitFor({state:'detached'});
+  await secondNumber.waitFor({state:'detached'});
   assert.equal(writes.at(-1).session.deleted,true);
   const controls=await page.locator('.st-progression-toggle,.st-view-toggle,.st-toolbar-add').evaluateAll(nodes=>nodes.map(node=>node.className));
   assert.deepEqual(controls,['st-progression-toggle','st-view-toggle','st-toolbar-add']);

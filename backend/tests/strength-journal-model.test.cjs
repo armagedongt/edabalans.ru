@@ -196,16 +196,20 @@ test('All sorts separate workouts by globally assigned number regardless of miss
  assert.deepEqual(journalLayout(input).indices,[1,4,3,0]);
  assert(journalLayout(input).rows.every(row=>JSON.stringify(row.indices)==='[1,4,3,0]'));
 });
-test('display numbering closes removed positions without changing dates, drafts or saved identities',()=>{
- const first={session_id:'upper',number:90,workoutType:1,date:'2026-12-03'};
- const removed={session_id:'removed',number:91,workoutType:1,date:'2026-12-04'};
- const last={session_id:'lower',number:94,workoutType:2,date:'2026-12-05'};
- const draft={session_id:'plan',number:null,workoutType:2,date:''};
- const sessions=[last,draft,first];
+test('display numbering skips empty workouts and closes deleted positions without changing saved identities',()=>{
+ const first={session_id:'upper',number:90,workoutType:1,date:'2026-12-03',exercises:[{sets:[{planReps:10}]}]};
+ const removed={session_id:'removed',number:91,workoutType:1,date:'2026-12-04',exercises:[{note:'Сделал'}]};
+ const datedEmpty={session_id:'dated-empty',number:92,date:'2026-12-04',exercises:[]};
+ const undatedEmpty={session_id:'undated-empty',number:93,date:'',exercises:[{sets:[{}]}]};
+ const last={session_id:'lower',number:94,workoutType:2,date:'',exercises:[{sets:[{factWeight:0,factReps:10}]}]};
+ const draft={session_id:'plan',number:null,workoutType:2,date:'',exercises:[{sets:[{planReps:10}]}]};
+ const sessions=[last,undatedEmpty,draft,first,datedEmpty];
  const before=structuredClone(sessions);
  assert.deepEqual([...displayNumbers(sessions)],[[90,1],[94,2]]);
  assert.deepEqual([...displayNumbers([...sessions,removed])],[[90,1],[91,2],[94,3]]);
  assert.deepEqual(sessions,before);
+ datedEmpty.exercises.push({sets:[{planWeight:0}]});
+ assert.deepEqual([...displayNumbers(sessions)],[[90,1],[92,2],[94,3]]);
 });
 test('All hides empty workouts in both views and keeps plans, fact and notes',()=>{
  const input=journalFixture();input.all=true;input.compact=false;

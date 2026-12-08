@@ -1592,7 +1592,7 @@
 </style>
 
 <link rel="stylesheet" href="/assets/strength-journal.css?v=20261208-fit-equal-set-fields">
-<script src="/assets/strength-journal-model.js?v=20261208-workout-sequence"></script>
+<script src="/assets/strength-journal-model.js?v=20261208-record-sequence"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script>
 (function(){
@@ -2960,7 +2960,7 @@ function syncPersistedSession(body,saved){
   session.workoutType = Number(saved.workout_type || body.workout_type || session.workoutType || app.workoutType);
   workout.sessions.sort(StrengthJournalModel.compareSessions);
   app.selectedIndex = selectedBeforeSave ? workout.sessions.indexOf(selectedBeforeSave) : -1;
-
+  return session;
 }
 
 
@@ -2985,7 +2985,7 @@ function flushSessionSave(timerKey){
     .then(function(result){
 
       var createdSession = app.creatingSession && String(app.creatingSession) === String(body.session.session_id || '');
-      syncPersistedSession(body,result.session);
+      var session=syncPersistedSession(body,result.session);
       app.version = Number(result.version || app.version);
       if(createdSession){
         app.creatingSession = false;
@@ -3009,6 +3009,9 @@ function flushSessionSave(timerKey){
       renderManagerSavingOnly();
       if(createdSession){
         render();
+      }else if(session && Boolean(workoutDisplayNumber(session))!==Boolean(session.number&&StrengthJournalModel.sessionHasRecord(session))){
+        app.workoutNumbersDirty=true;
+        refreshWorkoutNumbersWhenIdle();
       }
 
       flushTemplateSave();
@@ -3703,6 +3706,7 @@ function renderAdminList(){
 ========================================================= */
 
 function renderClient(){
+  app.workoutNumbersDirty=false;
   app.workoutDisplayNumbers=StrengthJournalModel.displayNumbers(currentWorkout().sessions);
   if(app.modal&&app.modal.type==='manager')app.modal={type:'templates'};
   applyJournalScale();
@@ -3926,10 +3930,6 @@ function visibleSessions(){
 }
 
 
-function sessionHasRecord(session){
-  return session.exercises.some(exerciseHasRecord);
-}
-
 function journalSessionIndices(){
   return app.allExercises?currentWorkout().sessions.map(function(_,index){return index;}):templateSessionIndices();
 }
@@ -4053,8 +4053,28 @@ function workoutDisplayNumber(session){
   return app.workoutDisplayNumbers?.get(Number(session.number))||null;
 }
 function workoutNumberSuffix(session){
-  return session.number?' №'+esc(workoutDisplayNumber(session)):'';
+  var number=workoutDisplayNumber(session);
+  return number?' №'+esc(number):'';
 }
+var workoutNumberPointerDown=false;
+function refreshWorkoutNumbersWhenIdle(){
+  if(app.mode!=='client'||!app.workoutNumbersDirty||workoutNumberPointerDown||
+      document.activeElement?.matches('#strength-app input:not([readonly]), #strength-app textarea'))return;
+  renderWithoutViewportJump();
+}
+function deferWorkoutNumberRefresh(){
+  if(app.workoutNumbersDirty)setTimeout(refreshWorkoutNumbersWhenIdle,0);
+}
+function releaseWorkoutNumberPointer(){
+  if(!workoutNumberPointerDown)return;
+  workoutNumberPointerDown=false;
+  deferWorkoutNumberRefresh();
+}
+root.addEventListener('focusout',deferWorkoutNumberRefresh);
+root.addEventListener('pointerdown',function(){workoutNumberPointerDown=true;},true);
+window.addEventListener('pointerup',releaseWorkoutNumberPointer,true);
+window.addEventListener('pointercancel',releaseWorkoutNumberPointer,true);
+window.addEventListener('blur',releaseWorkoutNumberPointer);
 function journalFutureDraft(day){
   return !day.date&&!day.dateUnknown&&(day.source==='app'||day.number===null)&&!day.exercises.some(function(exercise){
     return StrengthJournalModel.hasFact(exercise)||exercise.sets.some(function(set){return set.completed;});
@@ -4110,12 +4130,14 @@ function journalSendPlan(index,session){
   return '<button class="st-send-plan" data-strength-send-plan data-session-index="'+index+'" onclick="ST.sendTelegram('+index+')" aria-label="Отправить план'+workoutNumberSuffix(session)+'" title="Отправить план'+workoutNumberSuffix(session)+'"><span class="st-send-plane" aria-hidden="true"></span></button>';
 }
 function journalExerciseTools(index,exerciseId,separate){
-  var remove='<button class="st-toolbar-delete st-card-delete" data-exercise-id="'+esc(exerciseId)+'" onclick="ST.openExerciseRemoval('+index+',this.dataset.exerciseId)" aria-label="Удалить упражнение из тренировки №'+esc(workoutDisplayNumber(currentWorkout().sessions[index]))+'" title="Выбрать, откуда удалить упражнение">×</button>';
+  var remove='<button class="st-toolbar-delete st-card-delete" data-exercise-id="'+esc(exerciseId)+'" onclick="ST.openExerciseRemoval('+index+',this.dataset.exerciseId)" aria-label="Удалить упражнение из тренировки'+workoutNumberSuffix(currentWorkout().sessions[index])+'" title="Выбрать, откуда удалить упражнение">×</button>';
   var info='<button class="st-exercise-info" data-exercise-id="'+esc(exerciseId)+'" onclick="ST.openExerciseInfo(this.dataset.exerciseId)" aria-label="Информация об упражнении">i</button>';
   return separate?remove+'<span class="st-modern-tools">'+info+'</span>':'<div class="st-modern-tools">'+remove+info+'</div>';
 }
 function journalDate(index,session,className,exerciseId){
-  var number='<button class="st-session-number'+(session.number?'':' st-session-draft')+'" onclick="ST.openWorkoutOverview('+index+',this)" aria-haspopup="dialog" aria-expanded="'+(app.modal?.type==='workoutOverview'&&app.modal.sessionId===session.session_id)+'" data-workout-id="'+esc(session.session_id)+'" data-overview-exercise="'+esc(exerciseId||'')+'" aria-label="'+(session.number?'Выбрать тренировку'+workoutNumberSuffix(session):'Выбрать черновик')+'" aria-pressed="'+(index===app.selectedIndex)+'">'+(session.number?'№'+esc(workoutDisplayNumber(session)):journalIcon('eye'))+'</button>';
+  var displayNumber=workoutDisplayNumber(session);
+  var label=displayNumber?'Выбрать тренировку'+workoutNumberSuffix(session):session.date?'Выбрать тренировку':'Выбрать черновик';
+  var number='<button class="st-session-number'+(displayNumber?'':' st-session-draft')+'" onclick="ST.openWorkoutOverview('+index+',this)" aria-haspopup="dialog" aria-expanded="'+(app.modal?.type==='workoutOverview'&&app.modal.sessionId===session.session_id)+'" data-workout-id="'+esc(session.session_id)+'" data-overview-exercise="'+esc(exerciseId||'')+'" aria-label="'+label+'" aria-pressed="'+(index===app.selectedIndex)+'">'+(displayNumber?'№'+esc(displayNumber):journalIcon('eye'))+'</button>';
   return '<div class="'+className+'" data-session-index="'+index+'">'+number+
     journalDateField(index,session)+(exerciseId?journalExerciseTools(index,exerciseId,true):'<button class="st-toolbar-delete" onclick="ST.deleteSession('+index+')" aria-label="Удалить тренировку'+workoutNumberSuffix(session)+'" title="Удалить всю тренировку'+workoutNumberSuffix(session)+'">×</button>'+journalSendPlan(index,session))+'</div>';
 }
@@ -4634,17 +4656,6 @@ function renderExerciseRows(
 
   return html;
 
-}
-
-
-function exerciseHasNumbers(exercise){
-  return !!exercise && (exercise.sets || []).some(function(set){
-    return ['planWeight','planReps','factWeight','factReps','rpe'].some(function(field){return !blank(set[field]);}) || !!set.completed;
-  });
-}
-
-function exerciseHasRecord(exercise){
-  return !!exercise && (exerciseHasNumbers(exercise) || !!String(exercise.note || '').trim() || !!String(exercise.coachNote || '').trim());
 }
 
 
@@ -5333,14 +5344,15 @@ function renderDatePicker(modal){
 
 function renderWorkoutOverview(index,overview,covered){
   var day=currentWorkout().sessions[index];
-  var title=day.number?'Тренировка'+workoutNumberSuffix(day):'Черновик тренировки';
+  var displayNumber=workoutDisplayNumber(day);
+  var title=displayNumber||day.date?'Тренировка'+workoutNumberSuffix(day):'Черновик тренировки';
   var template=esc(templateTitle(day.workoutType));
   var exercises=day.exercises.map(function(exercise,order){
     var item=catalogItemById(exercise.id)||{exercise_id:exercise.id};
     return renderHistoryExercise(index,item,order,exercise.sets.length,true);
   }).join('');
   return '<div class="st-modal-bg st-overview-screen"'+(covered?' inert':'')+'><section class="st-modal st-workout-overview" role="dialog" aria-modal="true" aria-labelledby="st-overview-title">'+
-    '<header class="st-overview-header st-modal-heading"><h2 id="st-overview-title" class="st-modal-title" aria-label="'+title+'">'+(day.number?'#'+esc(workoutDisplayNumber(day)):'—')+'</h2>'+
+    '<header class="st-overview-header st-modal-heading"><h2 id="st-overview-title" class="st-modal-title" aria-label="'+title+'">'+(displayNumber?'#'+esc(displayNumber):'—')+'</h2>'+
     '<span class="st-overview-template" title="'+template+'">'+template+'</span>'+journalDateField(index,day)+
     '<button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header>'+
     '<div class="st-overview-body" data-workout-id="'+esc(day.session_id)+'">'+
