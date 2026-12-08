@@ -11,8 +11,9 @@
     main { max-width: 760px; margin: auto; padding: 18px 16px 0; }
     h1 { font-size: clamp(21px, 4vw, 27px); margin: 0 0 8px; }
     nav ul { margin: 0; padding-left: 1.3em; }
+    nav details { margin-top: 6px; }
     nav [aria-current="page"] { color: inherit; }
-    #footer-preview .eb-footer a { text-underline-offset: auto; text-decoration-thickness: auto; }
+    #footer-preview .eb-footer a:not(.eb-footer__legal-lines a, .eb-footer__refined-contacts a) { text-underline-offset: auto; text-decoration-thickness: auto; }
   </style>
 </head>
 <body>
@@ -22,12 +23,17 @@
       <ul>
         <li><a href="?view=private-compact">В ЛК · утверждённый подвал</a></li>
         <li><a href="?view=public-adaptive">Вне ЛК · ПК в две колонки</a></li>
-        <li><a href="?view=public-mobile-text">Мобильный · контакты и юридический текст одним размером</a></li>
-        <li><a href="?view=public-mobile-small">Мобильный · юридический текст мельче</a></li>
-        <li><a href="?view=public-mobile-panel">Мобильный · две плашки с контактами</a></li>
-        <li><a href="?view=public-mobile-legal-first">Мобильный · юридические строки первыми</a></li>
-        <li><a href="?view=public-mobile-contacts-first">Мобильный · контакты первыми, юридическая часть строками</a></li>
+        <li><a href="?view=public-mobile-text">Мобильный · контакты текстом</a> · <a href="?view=public-mobile-text-offer-last">оферта внизу</a></li>
+        <li><a href="?view=public-mobile-panel">Мобильный · две синие плашки</a> · <a href="?view=public-mobile-panel-icons">значки после названий</a></li>
       </ul>
+      <details>
+        <summary>Прежние варианты</summary>
+        <ul>
+          <li><a href="?view=public-mobile-small">Юридический текст мельче</a></li>
+          <li><a href="?view=public-mobile-legal-first">Юридические строки первыми</a></li>
+          <li><a href="?view=public-mobile-contacts-first">Контакты первыми, юридическая часть строками</a></li>
+        </ul>
+      </details>
     </nav>
   </main>
   <div id="footer-preview"></div>
@@ -36,6 +42,8 @@
     const requestedView = new URLSearchParams(location.search).get('view');
     const active = variants.find(link => new URL(link.href).searchParams.get('view') === requestedView) || variants[0];
     active.setAttribute('aria-current', 'page');
+    const group = active.closest('details');
+    if (group) group.open = true;
     document.getElementById('footer-preview').setAttribute('data-edabalans-footer', new URL(active.href).searchParams.get('view'));
   </script>
   <script src="/site-footer.js" defer></script>

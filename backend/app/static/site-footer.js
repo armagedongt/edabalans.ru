@@ -18,7 +18,7 @@
     disclaimer: publicRoot + '/legal/disclaimer'
   };
 
-  var PUBLIC_MOBILE = ['public-mobile-text', 'public-mobile-small', 'public-mobile-panel', 'public-mobile-legal-first', 'public-mobile-contacts-first'];
+  var PUBLIC_MOBILE = ['public-mobile-text', 'public-mobile-small', 'public-mobile-panel', 'public-mobile-legal-first', 'public-mobile-contacts-first', 'public-mobile-text-offer-last', 'public-mobile-panel-icons'];
 
   var CSS = [
     '.eb-footer{--eb-footer-gap:29px;box-sizing:border-box;width:100%;padding-block-start:var(--eb-footer-gap);background:transparent;color:inherit;font:var(--ed-text-weight,400) var(--type-body,var(--ed-text-size,16px))/var(--ed-text-leading,1.55) var(--ed-font-body,Manrope,Arial,sans-serif)}',
@@ -83,15 +83,27 @@
       '.eb-footer__documents{grid-area:documents;margin-top:0}.eb-footer__document-pair{flex-direction:row;justify-content:flex-start;flex-wrap:wrap;gap:0 .35em}' +
     '}',
     '.eb-footer__mobile-preview{display:none}',
+    '.eb-footer__legal-lines{font-size:min(14px,2.52cqi);line-height:1.55;white-space:nowrap;-webkit-text-size-adjust:none;text-size-adjust:none}',
+    '.eb-footer__legal-lines p{margin:0}',
+    '.eb-footer__mobile-preview :is(.eb-footer__legal-lines,.eb-footer__refined-contacts) a{text-decoration-skip-ink:none;text-underline-offset:.14em;text-decoration-color:rgba(23,92,173,.42);text-decoration-thickness:1px}',
+    '.eb-footer__mobile-preview .eb-footer__legal-lines a{text-decoration-color:rgba(35,43,59,.36)}',
+    '.eb-footer__refined-contacts a{font-weight:700}',
+    '.eb-footer__refined-contacts--cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}',
+    '.eb-footer__refined-contacts--cards .eb-footer__preview-card{display:grid;align-content:start;gap:4px;padding:7px 5px 6px;font-size:min(13px,4.2cqi);line-height:1.4}',
+    '.eb-footer__preview-buttons,.eb-footer__preview-round-pair{display:flex;align-items:center;justify-content:center;gap:4px}',
+    '.eb-footer__preview-buttons a{display:flex;min-width:0;flex:1;align-items:center;justify-content:center;gap:2px;min-height:31px;border:1px solid #c9daee;border-radius:4px;background:#fff;padding-inline:2px;box-sizing:border-box;font-size:min(12px,3.25cqi)}',
+    '.eb-footer__preview-buttons .eb-footer__preview-icon{width:10px;height:10px}',
+    '.eb-footer__preview-round-pair a{display:flex;align-items:center;gap:3px;min-height:29px}',
+    '.eb-footer__preview-icon{width:12px;height:12px;flex:none;border-radius:50%;object-fit:contain;vertical-align:middle}',
+    '.eb-footer__preview-icon--telegram{background:#229ed9;padding:2px;filter:none}',
+    '.eb-footer__preview-icon--telegram img{display:block;width:100%;height:100%;filter:brightness(0) invert(1)}',
     '.eb-footer__preview-contacts p,.eb-footer__preview-legal p{margin:0}',
     '.eb-footer__preview-contacts a{color:#175cad}',
     '.eb-footer__preview-contacts{display:grid;gap:3px}',
     '.eb-footer__preview-legal{overflow-wrap:break-word}',
     '.eb-footer__preview-legal p + p{margin-top:3px}',
-    '.eb-footer--public-mobile-small .eb-footer__preview-legal,.eb-footer--public-mobile-panel .eb-footer__preview-legal{font-size:.875em}',
-    '.eb-footer--public-mobile-panel .eb-footer__preview-contacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}',
+    '.eb-footer--public-mobile-small .eb-footer__preview-legal{font-size:.875em}',
     '.eb-footer__preview-card{padding:7px 4px;background:#edf3fa;border:1px solid #d5e0ee;border-radius:8px}',
-    '.eb-footer__preview-card .eb-footer__contact-pair{display:block}',
     '@container eb-footer (max-width:659px){'+
       '.eb-footer--mobile-preview .eb-footer__row{display:none}' +
       '.eb-footer__mobile-preview{display:grid;gap:12px;text-align:center;font-size:var(--ed-label-size,14px);line-height:1.55}' +
@@ -119,7 +131,7 @@
     return '<footer class="eb-footer eb-footer--private-compact" aria-label="Подвал личного кабинета">' +
       '<div class="eb-footer__inner"><div class="eb-footer__compact-row">' +
       '<div><p>' + link(LINKS.offer, 'Оферта') + ' / ' + link(LINKS.disclaimer, 'Образовательный дисклеймер') + '</p>' +
-      '<p>' + link(LINKS.privacy, 'Политика обработки персданных') + '</p>' +
+      '<p>' + link(LINKS.privacy, 'Политика обработки перс. данных') + '</p>' +
       '<p>Копирование материалов запрещено</p></div>' +
       '<div class="eb-footer__compact-owner"><p><button type="button" class="eb-footer__contacts-trigger" aria-haspopup="dialog">Контакты для связи</button></p>' +
       '<p>ИП Воронцов Сергей</p><p class="eb-footer__inn">ИНН 230409966750</p></div></div></div>' +
@@ -129,11 +141,42 @@
       '<p><span class="eb-footer__contacts-label">Написать мне лично:</span>' + contactPair(LINKS.telegram, LINKS.max) + '</p></dialog></footer>';
   }
 
+  function mobileLegalLines(offerLast) {
+    var privacy = link(LINKS.privacy, 'Политика обработки перс. данных');
+    var offer = link(LINKS.offer, 'Оферта');
+    var disclaimer = link(LINKS.disclaimer, 'Образовательный дисклеймер');
+    return '<div class="eb-footer__legal-lines"><p>© ' + new Date().getFullYear() +
+      ' ИП Воронцов Сергей Сергеевич ИНН 230409966750</p><p>' + privacy + ' / ' +
+      (offerLast ? '' : offer + ' / ') + disclaimer + '</p><p>' +
+      (offerLast ? offer + '. ' : '') + 'Копирование материалов запрещено</p></div>';
+  }
+
+  function mobileIconPair(telegram, max, iconsAfter) {
+    var paperPlane = '<span class="eb-footer__preview-icon eb-footer__preview-icon--telegram"><img alt="" src="' + publicRoot + '/intensive/assets/roadmap/telegram-plane.svg"></span>';
+    var maxLogo = '<img class="eb-footer__preview-icon" alt="" src="' + publicRoot + '/assets/max-logo.png">';
+    return '<span class="' + (iconsAfter ? 'eb-footer__preview-round-pair' : 'eb-footer__preview-buttons') + '">' +
+      link(telegram, iconsAfter ? 'Telegram' + paperPlane : paperPlane + '<span>Telegram</span>') +
+      link(max, iconsAfter ? 'MAX' + maxLogo : maxLogo + '<span>MAX</span>') + '</span>';
+  }
+
+  function revisedMobilePreview(mode) {
+    var panels = mode === 'public-mobile-panel' || mode === 'public-mobile-panel-icons';
+    var iconsAfter = mode === 'public-mobile-panel-icons';
+    var group = panels ? ' eb-footer__refined-contacts--cards' : '';
+    var card = panels ? ' class="eb-footer__preview-card"' : '';
+    function row(label, telegram, max) {
+      return '<p' + card + '>' + label + (panels ? mobileIconPair(telegram, max, iconsAfter) : ': ' + contactPair(telegram, max)) + '</p>';
+    }
+    return '<div class="eb-footer__mobile-preview"><div class="eb-footer__preview-contacts eb-footer__refined-contacts' + group + '">' +
+      row('Читать мой канал', LINKS.telegramChannel, LINKS.maxChannel) +
+      row('Написать мне лично', LINKS.telegram, LINKS.max) + '</div>' +
+      mobileLegalLines(mode === 'public-mobile-text-offer-last') + '</div>';
+  }
+
   function publicMobilePreview(mode) {
-    var card = mode === 'public-mobile-panel' ? ' class="eb-footer__preview-card"' : '';
-    var contacts = '<div class="eb-footer__preview-contacts">' +
-      '<p' + card + '>Читать мой канал: ' + contactPair(LINKS.telegramChannel, LINKS.maxChannel) + '</p>' +
-      '<p' + card + '>Написать мне лично: ' + contactPair(LINKS.telegram, LINKS.max) + '</p></div>';
+    if (mode.startsWith('public-mobile-text') || mode.startsWith('public-mobile-panel')) return revisedMobilePreview(mode);
+    var contacts = '<div class="eb-footer__preview-contacts"><p>Читать мой канал: ' + contactPair(LINKS.telegramChannel, LINKS.maxChannel) + '</p>' +
+      '<p>Написать мне лично: ' + contactPair(LINKS.telegram, LINKS.max) + '</p></div>';
     var owner = '© ' + new Date().getFullYear() + ' ИП Воронцов Сергей ИНН 230409966750 ' + link(LINKS.offer, 'Оферта');
     var documents = link(LINKS.privacy, 'Политика обработки персональных данных') + ' ' +
       link(LINKS.disclaimer, 'Образовательный дисклеймер');
