@@ -242,9 +242,7 @@ def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{(tmp_path / 'lead-board.sqlite3').as_posix()}")
     Base.metadata.create_all(engine)
     monkeypatch.setenv("TIMEBOARD_DB", str(tmp_path / "timeboard.sqlite3"))
-    monkeypatch.setattr("app.client_board_routes.get_settings", lambda: type("Settings", (), {
-        "crm_board_owner_email_aliases": " OWNER-ALIAS@example.test ",
-    })())
+    (tmp_path / "crm-board-owner-emails.txt").write_text(" OWNER-ALIAS@example.test " + chr(10), encoding="utf-8")
     with Session(engine) as db:
         owner, owner_telegram, owner_alias, recent, earlier, unknown, confirmed, estimated = [User(display_name=name) for name in (
             "Owner", "Owner second", "Owner alias", "Recent lead", "Earlier lead", "Unknown start", "Confirmed card", "Estimated only",

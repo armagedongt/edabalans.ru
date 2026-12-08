@@ -200,8 +200,13 @@ BOARD_OWNER_TELEGRAM_IDS = ("446056103", "5677281049")
 
 
 def board_owner_ids(db):
-    aliases = set(filter(None, (address.strip().lower() for address in get_settings().crm_board_owner_email_aliases.split(","))))
-    owner_emails = {ACCOUNT_MANAGER_EMAIL, *aliases}
+    aliases_path = storage_path().with_name("crm-board-owner-emails.txt")
+    try:
+        aliases = aliases_path.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        aliases = []
+    owner_emails = {ACCOUNT_MANAGER_EMAIL}
+    owner_emails.update(address.strip().lower() for address in aliases if address.strip())
     ids = set(db.scalars(select(UserEmail.user_id).where(UserEmail.email_normalized.in_(owner_emails))))
     ids.update(db.scalars(select(MessengerAccount.user_id).where(
         MessengerAccount.platform == "telegram", MessengerAccount.platform_user_id.in_(BOARD_OWNER_TELEGRAM_IDS),
