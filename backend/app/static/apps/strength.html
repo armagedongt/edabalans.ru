@@ -1592,7 +1592,7 @@
 </style>
 
 <link rel="stylesheet" href="/assets/strength-journal.css?v=20261208-fit-equal-set-fields">
-<script src="/assets/strength-journal-model.js?v=20261208-compact-removals"></script>
+<script src="/assets/strength-journal-model.js?v=20261208-template-records"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script>
 (function(){
@@ -6538,7 +6538,7 @@ window.ST = {
     var canAssign=lists[type]&&item.catalog_active!==false&&['base','custom'].includes(item.source);
     if(!canAssign&&!restoring)return;
     app.modal=null;
-    if(app.allExercises&&app.journalView==='exercise'){
+    if((app.allExercises&&app.journalView==='exercise')||(!app.allExercises&&type!==Number(app.workoutType))){
       app.journalBlankEdit={sessionId:day.session_id,exerciseId:id};
       app.axisTargetSession=day.session_id;
     }

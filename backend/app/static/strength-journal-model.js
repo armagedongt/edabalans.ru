@@ -77,7 +77,7 @@
       row.indices=indices.filter(function(index){
         var session=sessions[index],id=String(row.item.exercise_id);
         var exercise=session.exercises.find(function(ex){return String(ex.id)===id;});
-        if(allHistory&&options.compact){
+        if((allHistory&&options.compact)||(!options.all&&focus<0&&Number(session.workoutType)!==Number(options.type))){
           var edited=options.blankEdit;
           return Boolean(exercise&&(hasRecord(exercise)||(!exercise.planCleared&&edited?.sessionId===session.session_id&&edited.exerciseId===id)));
         }

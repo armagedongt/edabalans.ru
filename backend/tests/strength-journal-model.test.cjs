@@ -114,6 +114,31 @@ test('All groups current template rows in order once, followed by exercises abse
   assert.deepEqual(moved.find(r=>r.item.exercise_id==='curl').indices,[0,1,3,4]);
   assert(rows.every(row=>row.indices.length===4),'All aligns the columns of workouts with content');
 });
+test('foreign workouts require a matching exercise with actual content in both views',()=>{
+  const input=journalFixture();
+  input.sessions.push({session_id:'legs-with-removed-upper-exercise',number:37,workoutType:2,
+    exercises:[{id:'legs',sets:[{factReps:10}]}],removedExerciseIds:['curl']});
+  input.sessions.push({session_id:'legs-with-blank-upper-exercise',workoutType:2,
+    exercises:[{id:'curl',sets:[{}]},{id:'legs',sets:[{planReps:12}]}]});
+  input.sessions.push({session_id:'foreign-note',workoutType:2,exercises:[{id:'curl',sets:[],note:'Note'}]});
+  input.sessions.push({session_id:'foreign-done',workoutType:2,exercises:[{id:'curl',sets:[{completed:true}]}]});
+  const before=structuredClone(input.sessions);
+  for(const compact of [false,true]){
+    input.compact=compact;
+    const layout=journalLayout(input);
+    assert(!layout.indices.includes(5),'a deletion in another template must not create a column');
+    assert(!layout.indices.includes(6),'a blank matching card in another template must not reserve space');
+    assert(layout.indices.includes(1),'recorded facts in another template remain visible');
+    assert(layout.indices.includes(4),'a matching plan without a date remains visible');
+    assert(layout.indices.includes(7),'a matching note remains visible');
+    assert(layout.indices.includes(8),'a matching completion mark remains visible');
+    input.blankEdit={sessionId:input.sessions[6].session_id,exerciseId:'curl'};
+    assert(journalLayout(input).indices.includes(6),'a card just added by the user stays available for entry');
+    input.blankEdit=null;
+  }
+  assert.deepEqual(input.sessions,before);
+});
+
 test('entering facts preserves card order and does not change the stored plan identities',()=>{
   const input=journalFixture();
   const before=journalLayout(input).rows.map(r=>r.indices);
@@ -128,12 +153,15 @@ test('a nonselected future session survives either a zero-weight-only or a reps-
     Object.assign(input.sessions[4].exercises[0].sets[0],partial);
     assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4),JSON.stringify(partial));
     Object.assign(input.sessions[4].exercises[0].sets[0],{planWeight:'',planReps:''});
-    assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4),'clearing a plan keeps the nonselected empty card');
+    assert(!journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4),'clearing a foreign plan hides the now-empty card');
+    input.sessions[4].workoutType=input.type;
+    assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4),'an empty card in its own template stays editable');
   }
 });
 test('an explicitly removed card leaves room for the empty cell and the add action',()=>{
   const input=journalFixture();input.selectedIndex=2;input.compact=false;
   assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='press').indices.includes(2));
+  input.sessions[4].workoutType=input.type;
   input.selectedIndex=3;input.sessions[4].exercises[0].sets[0].planWeight='';input.sessions[4].exercises[0].sets[0].planReps='';
   input.sessions[4].exercises[1].sets[0].planWeight='';input.sessions[4].exercises[1].sets[0].planReps='';
   assert(journalLayout(input).rows.find(r=>r.item.exercise_id==='curl').indices.includes(4));
