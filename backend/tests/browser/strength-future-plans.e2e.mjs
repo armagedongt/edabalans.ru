@@ -163,6 +163,41 @@ try {
   assert.equal(await plan.inputValue(),'12','the minus control removes the last set');
   await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
   assert.equal(writes.at(-1).session.exercises[0].sets.length,1);
+  await page.setViewportSize({width:390,height:770});
+  await page.evaluate(()=>{
+    const viewport=Object.assign(new EventTarget(),{height:770,offsetTop:0,scale:1});
+    Object.defineProperty(window,'visualViewport',{value:viewport,configurable:true});
+  });
+  await overview.getByRole('button',{name:'Примечание к упражнению',exact:true}).click();
+  const note=page.locator('.st-note-modal'),field=note.getByRole('textbox',{name:'Ваш комментарий'});
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Сохранить');
+  await field.fill('Первая строка\n'.repeat(30));
+  await page.evaluate(()=>{
+    Object.assign(visualViewport,{height:285,offsetTop:25});
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await page.waitForFunction(()=>document.querySelector('.st-note-overlay').style.getPropertyValue('--st-note-height')==='285px');
+  const height=await field.evaluate(element=>element.offsetHeight);
+  await field.press('End');
+  await field.press('x');
+  assert((await field.inputValue()).endsWith('x'));
+  assert.equal(await field.evaluate(element=>element.offsetHeight),height,'typing only scrolls the textarea');
+  assert(await field.evaluate(element=>element.scrollHeight-element.scrollTop-element.clientHeight<parseFloat(getComputedStyle(element).lineHeight)),'the last typed line stays visible inside the textarea');
+  const visible=await field.evaluate(element=>{
+    const body=element.closest('.st-note-body').getBoundingClientRect();
+    const field=element.getBoundingClientRect();
+    return field.top>=body.top-1&&field.bottom<=body.bottom+1;
+  });
+  assert(visible,'the editor stays within the scrollable visible body');
+  const saveButton=await note.getByRole('button',{name:'Сохранить',exact:true}).boundingBox();
+  assert(saveButton&&saveButton.y+saveButton.height<=310,'save remains above the keyboard');
+  const expectedNote=await field.inputValue();
+  await note.getByRole('button',{name:'Сохранить',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
+  assert.equal(writes.at(-1).session.exercises[0].note,expectedNote);
+  await page.evaluate(()=>delete window.visualViewport);
+  await page.setViewportSize({width:1440,height:950});
   await page.keyboard.press('Escape');
   await overview.waitFor({state:'hidden'});
   assert.equal(await drafts.count(),2);

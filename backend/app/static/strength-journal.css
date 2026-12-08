@@ -331,7 +331,17 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 #strength-app .st-session-toolbar .st-progression-toggle svg{width:21px;height:21px;stroke-width:var(--ed-icon-nav-stroke,1.75);stroke-linecap:round;stroke-linejoin:round}
 #strength-app .st-session-toolbar>.st-toolbar-side button.st-progression-toggle[aria-pressed="false"]{color:#62677a;background:#f2f4f7}
 #strength-app .st-set-actions button{flex:1;min-width:0;width:calc(34px * var(--st-row-scale,1));min-height:calc(34px * var(--st-row-scale,1));padding:0;border:1px solid var(--st-accent-line);border-radius:7px;background:#fff;color:var(--st-accent);font-size:17px}
-#strength-app .st-note-field textarea{box-sizing:border-box;height:80px;min-height:80px;line-height:20px;overflow:hidden}
+#strength-app .st-note-overlay{top:var(--st-note-top,0px);bottom:auto;height:var(--st-note-height,100dvh);box-sizing:border-box;padding:8px;overflow:hidden}
+#strength-app .st-note-modal{box-sizing:border-box;display:flex;flex-direction:column;max-height:100%;overflow:hidden;padding:clamp(10px,2.7vw,16px)}
+.st-note-modal .st-modal-title{flex:none;margin:0;font-size:clamp(15px,3vw,19px);line-height:1.25}
+.st-note-body{min-height:0;overflow:auto;overscroll-behavior:contain}
+.st-note-body .st-note-field{margin:8px 0}
+#strength-app .st-note-body textarea{box-sizing:border-box;height:80px;min-height:32px;max-height:var(--st-note-field-limit,none);line-height:1.4;overflow:auto;overscroll-behavior:contain}
+#strength-app .st-note-body .st-user-note textarea{height:142px}
+.st-note-modal .st-modal-actions{flex:none;margin-top:8px}
+@media (max-width:700px){
+ #strength-app .st-note-body textarea{font-size:16px}
+}
 #strength-app .st-note-field textarea[readonly]{cursor:default}
 
 /* Template editor is a normal page: document vertical scrolling, horizontal columns. */

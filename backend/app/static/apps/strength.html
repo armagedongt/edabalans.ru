@@ -1591,7 +1591,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261208-rep-records">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261208-note-viewport">
 <script src="/assets/strength-journal-model.js?v=20261208-performed-history"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script>
@@ -3739,6 +3739,7 @@ function renderClient(){
   var oldOverviewBody=root.querySelector('.st-overview-body');
   var overviewScroll=oldOverviewBody?.dataset.workoutId===overview?.sessionId?oldOverviewBody?.scrollTop:0;
   if(app.deliveryDispose){app.deliveryDispose();app.deliveryDispose=null;}
+  if(app.noteViewportDispose){app.noteViewportDispose();app.noteViewportDispose=null;}
   var oldBoard=root.querySelector('.st-template-board');
   if(oldBoard)app.boardScroll={left:oldBoard.scrollLeft,top:oldBoard.scrollTop,pageY:window.scrollY};
   if(app.boardDispose){app.boardDispose();app.boardDispose=null;}
@@ -3753,7 +3754,7 @@ function renderClient(){
     if(!control.hasAttribute('title'))control.title=control.getAttribute('aria-label');
   });
   renderManagedActions();renderSavingOnly();syncModalLock();bindJournalAxes();
-  root.querySelectorAll('.st-note-field textarea').forEach(function(field){ST.autoGrow(field);});
+  if(app.modal?.type==='note')mountNoteViewport();
   if(app.modal && app.modal.type==='confirmDelivery')mountDeliveryMessenger(app.modal);
   if(templatePageOpen())mountTemplateBoard();
   observeJournalWidth();
@@ -4395,6 +4396,42 @@ function applyTemplateBoardLists(lists,remember,stay,target){
     changes.push(...addExercisesToDays(type,catalog.filter(function(item){return added.includes(item.exercise_id);}),target));app.workouts[type].catalog=copyCatalog(catalog).map(function(item,index){var position=order.indexOf(String(item.exercise_id));item.active=position>=0;item.sort_order=position>=0?position+1:order.length+index+1;return item;});
   });
   queueTemplateSave(changes);if(!stay)render();
+}
+function mountNoteViewport(){
+  var overlay=root.querySelector('.st-note-overlay'),body=overlay?.querySelector('.st-note-body');
+  if(!body)return;
+  var viewport=window.visualViewport,frame=0;
+  function fit(){
+    if(!overlay.isConnected){app.noteViewportDispose?.();return;}
+    var editing=overlay.contains(document.activeElement)&&document.activeElement.matches('textarea:not([readonly])');
+    var reduced=viewport&&viewport.scale===1&&viewport.height+60<window.innerHeight;
+    if(reduced){
+      overlay.style.setProperty('--st-note-height',viewport.height+'px');
+      overlay.style.setProperty('--st-note-top',viewport.offsetTop+'px');
+    }else{
+      overlay.style.removeProperty('--st-note-height');
+      overlay.style.removeProperty('--st-note-top');
+    }
+    body.style.removeProperty('--st-note-field-limit');
+    body.style.setProperty('--st-note-field-limit',Math.max(32,body.clientHeight-30)+'px');
+    if(!editing)return;
+    var field=document.activeElement,fieldRect=field.getBoundingClientRect(),bodyRect=body.getBoundingClientRect();
+    if(fieldRect.bottom>bodyRect.bottom)body.scrollTop+=fieldRect.bottom-bodyRect.bottom;
+    else if(fieldRect.top<bodyRect.top)body.scrollTop-=bodyRect.top-fieldRect.top;
+  }
+  function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(fit);}
+  viewport?.addEventListener('resize',schedule);
+  viewport?.addEventListener('scroll',schedule);
+  overlay.addEventListener('focusin',schedule);
+  window.addEventListener('resize',schedule);
+  app.noteViewportDispose=function(){
+    cancelAnimationFrame(frame);
+    viewport?.removeEventListener('resize',schedule);
+    viewport?.removeEventListener('scroll',schedule);
+    overlay.removeEventListener('focusin',schedule);
+    window.removeEventListener('resize',schedule);
+  };
+  fit();
 }
 function mountTemplateBoard(){
   var board=root.querySelector('.st-template-board');if(!board)return;
@@ -5386,18 +5423,18 @@ function renderModal(){
       );
 
     return (
-      '<div class="st-modal-bg">'+
-        '<div class="st-modal">'+
-          '<div class="st-modal-title">'+
-            esc(exerciseDisplayName(catalogItemById(ex.id), ex.name))+
+      '<div class="st-modal-bg st-note-overlay">'+
+        '<section class="st-modal st-note-modal" role="dialog" aria-modal="true" aria-labelledby="st-note-title">'+
+          '<h2 class="st-modal-title" id="st-note-title" tabindex="-1">'+esc(exerciseDisplayName(catalogItemById(ex.id), ex.name))+'</h2>'+
+          '<div class="st-note-body">'+
+            '<label class="st-note-field st-coach-note">Комментарий тренера<textarea id="st-coach-note-text" class="st-modal-textarea" rows="3" '+(app.canCoach?'':'readonly')+' maxlength="20000" aria-label="Комментарий тренера">'+esc(ex.coachNote || '')+'</textarea></label>'+
+            '<label class="st-note-field st-user-note">Ваш комментарий<textarea id="st-note-text" class="st-modal-textarea" rows="5" aria-label="Ваш комментарий">'+esc(ex.note || '')+'</textarea></label>'+
           '</div>'+
-          '<label class="st-note-field st-coach-note">Комментарий тренера<textarea id="st-coach-note-text" class="st-modal-textarea" rows="3" oninput="ST.autoGrow(this)" '+(app.canCoach?'':'readonly')+' maxlength="20000" aria-label="Комментарий тренера">'+esc(ex.coachNote || '')+'</textarea></label>'+
-          '<label class="st-note-field st-user-note">Ваш комментарий<textarea id="st-note-text" class="st-modal-textarea" rows="3" oninput="ST.autoGrow(this)" aria-label="Ваш комментарий">'+esc(ex.note || '')+'</textarea></label>'+
           '<div class="st-modal-actions">'+
-            '<button class="st-modal-btn st-modal-close" onclick="ST.closeModal()">Закрыть</button>'+
-            '<button class="st-modal-btn st-modal-save" onclick="ST.saveNote()">Сохранить</button>'+
+            '<button type="button" class="st-modal-btn st-modal-close" onclick="ST.closeModal()">Закрыть</button>'+
+            '<button type="button" class="st-modal-btn st-modal-save" onclick="ST.saveNote()">Сохранить</button>'+
           '</div>'+
-        '</div>'+
+        '</section>'+
       '</div>'
     );
 
@@ -6434,7 +6471,7 @@ window.ST = {
 
   autoGrow:function(field){
     field.style.height = 'auto';
-    field.style.height = Math.max(field.closest('.st-note-field')?80:34,field.scrollHeight)+'px';
+    field.style.height = Math.max(34,field.scrollHeight)+'px';
   },
 
   openExerciseHistory:function(id){
@@ -6857,8 +6894,8 @@ window.ST = {
       sessionIndex:index,
       exerciseId:id
     };
-
     render();
+    root.querySelector('#st-note-title')?.focus({preventScroll:true});
 
   },
 
@@ -7600,7 +7637,7 @@ document.addEventListener('keydown',function(event){
   if(app.startingDraft)return;
   var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open]');
   if(dropdown&&event.key==='Escape'){dropdown.open=false;dropdown.querySelector('summary').focus();return;}
-  if(app.modal&&(app.modal.returnOverview||['journalExerciseRemoval','sessionDate','deleteWorkout','workoutOverview','calendarDay','statsDate','exerciseMove','analyticsHelp','analyticsCalendar','analysisDialog','confirmDelivery'].includes(app.modal.type))){
+  if(app.modal&&(app.modal.returnOverview||['journalExerciseRemoval','sessionDate','deleteWorkout','workoutOverview','calendarDay','statsDate','exerciseMove','analyticsHelp','analyticsCalendar','analysisDialog','confirmDelivery','note'].includes(app.modal.type))){
     if(event.key==='Escape'){
       event.preventDefault();
       if(app.rpeMenu){app.rpeMenu=null;renderWithoutViewportJump();}
@@ -7611,7 +7648,7 @@ document.addEventListener('keydown',function(event){
       var activeModal=root.querySelector('.st-modal-bg:not([inert]) .st-modal');
       var targets=activeModal?Array.from(activeModal.querySelectorAll('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),a[href],summary,[tabindex="0"]')).filter(function(element){return element.getClientRects().length;}):[];
       var focused=document.activeElement,first=targets[0],last=targets[targets.length-1];
-      if(first&&(!activeModal.contains(focused)||(event.shiftKey?focused===first:focused===last))){
+      if(first&&(!targets.includes(focused)||(event.shiftKey?focused===first:focused===last))){
         event.preventDefault();
         (event.shiftKey?last:first).focus();
       }
