@@ -36,7 +36,7 @@
         '<div class="legacy-upgrade-options">' + cards.map(function (card, index) {
           return '<article class="account-card"><h3>' + esc(card.title) + '</h3><ul>' +
             card.details.map(function (item) { return '<li>' + esc(item.name) + '</li>'; }).join('') +
-            '</ul><button class="account-open purchase" data-confirmed-buy="' + index + '">Купить за ' + money(card.price) + '</button></article>';
+            '</ul><button class="account-open purchase" data-confirmed-buy="' + index + '">Хочу · ' + money(card.price) + '</button></article>';
         }).join('') + '</div>';
       var buttons = Array.from(holder.querySelectorAll('[data-confirmed-buy]'));
       buttons.forEach(function (button, index) {

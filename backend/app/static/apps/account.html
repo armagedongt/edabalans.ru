@@ -1,18 +1,18 @@
 <link rel="stylesheet" href="/assets/site-typography.css?v=20261206-full-cabinet">
 <div id="account-app"></div>
 
-<link rel="stylesheet" href="/assets/account-visual.css?v=20261208-cabinet-primary">
+<link rel="stylesheet" href="/assets/account-visual.css?v=20261208-final-cabinet">
 <link rel="stylesheet" href="/assets/account-theme.css?v=20261205-account-cards">
 <script src="/assets/account-theme.js?v=20261205-account-cards"></script>
 <link rel="stylesheet" href="/assets/masterclass-discussion.css?v=20261205-account-cards">
-<script src="/assets/masterclass-discussion.js?v=20261205-account-cards"></script>
+<script src="/assets/masterclass-discussion.js?v=20261208-settings"></script>
 <link rel="stylesheet" href="/assets/course-product-popup.css?v=20261018-typography">
-<script src="/assets/course-product-popup.js?v=20260925"></script>
-<script src="/assets/account-legacy-offer.js?v=20261203-upgrade-ladder"></script>
+<script src="/assets/course-product-popup.js?v=20261208-final-offers"></script>
+<script src="/assets/account-legacy-offer.js?v=20261208-final-offers"></script>
 <link rel="stylesheet" href="/assets/masterclass.css?v=20261018-typography">
 <link rel="stylesheet" href="/assets/public-program-card.css?v=20261008-unified">
 <script src="/assets/public-program-card.js?v=20261008-unified"></script>
-<script src="/assets/masterclass.js?v=20261204-staged-pricing"></script>
+<script src="/assets/masterclass.js?v=20261208-final-offers"></script>
 <script>
 (function(){
   'use strict';
@@ -21,25 +21,13 @@
   if(['compact','full'].indexOf(accountLayout)<0){try{accountLayout=localStorage.getItem(layoutKey)}catch(error){}}
   if(['compact','full'].indexOf(accountLayout)<0)accountLayout='compact';
   var accountData=null,currentApp='';
-  var buyLabel=new URL(location.href).searchParams.get('purchase_label')==='acquire'?'Приобрести':'Купить';
+  var buyLabel='Хочу';
   var compactApplicationEmoji=new Map([['dqs','🥑'],['strength','💪'],['metabolism','🔥'],['recipes','🍲']]);
   function layoutControl(){return '<button type="button" class="account-view-toggle" data-account-layout aria-label="Вид кабинета"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="3" y="14" width="7" height="6" rx="1.5"/><rect x="14" y="14" width="7" height="6" rx="1.5"/></svg></button>'}
   function applyAccountLayout(){
     root.dataset.accountLayout=accountLayout;
     var options=new URL(location.href).searchParams;
-    var acquire=buyLabel==='Приобрести';
     root.dataset.accountHelp=options.get('help')==='soft-orange'?'soft-orange':'blue';
-    root.dataset.accountBuy=acquire?'acquire':'buy';
-    root.querySelectorAll('.account-open.purchase:not([data-tier-upgrades])').forEach(function(button){
-      if(!['Купить','Приобрести'].includes(button.textContent.trim()))return;
-      button.textContent=buyLabel;
-      var label=button.getAttribute('aria-label');
-      if(label)button.setAttribute('aria-label',label.replace(/^(Купить|Приобрести)/,buyLabel));
-    });
-    root.querySelectorAll('button[data-full-soon]').forEach(function(button){
-      button.textContent=accountLayout==='full'?'Скоро':buyLabel;
-      button.title=accountLayout==='full'?'':'Когда откроется доступ';
-    });
     root.querySelectorAll('[data-full-open-label]').forEach(function(button){
       button.setAttribute('aria-label',accountLayout==='full'?button.dataset.fullOpenLabel:button.dataset.compactOpenLabel);
     });
@@ -49,7 +37,7 @@
   function bindProfileMenu(data){
     var button=root.querySelector('[data-account-profile]'),menu=root.querySelector('.account-profile-menu');if(!button||!menu)return;
     button.onclick=function(){menu.hidden=!menu.hidden;button.setAttribute('aria-expanded',String(!menu.hidden))};
-    if(data.account_manager?.can_manage)import(host+'/assets/app-client-picker.mjs?v=20261205-app-switch')
+    if(data.account_manager?.can_manage)import(host+'/assets/app-client-picker.mjs?v=20261208-final-cabinet')
       .then(function(module){if(button.isConnected)module.mount(root,'account',data.account_manager,host)})
       .catch(function(error){console.warn('Выбор клиента:',error.message)});
   }
@@ -78,8 +66,6 @@
   function accountIcon(path){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+path+'</svg>'}
   var settingsIcon=accountIcon('<path d="M10 3h4l.6 2.5a7 7 0 0 1 1.8 1l2.5-.7 2 3.5-1.8 1.8a7 7 0 0 1 0 2l1.8 1.8-2 3.5-2.5-.7a7 7 0 0 1-1.8 1L14 21h-4l-.6-2.5a7 7 0 0 1-1.8-1l-2.5.7-2-3.5 1.8-1.8a7 7 0 0 1 0-2L3.1 9.3l2-3.5 2.5.7a7 7 0 0 1 1.8-1L10 3Z"/><circle cx="12" cy="12" r="3"/>');
   var backIcon=accountIcon('<path d="m11 5-7 7 7 7M4 12h16"/>');
-  var lockIcon=accountIcon('<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>');
-  var waitingIcon=accountIcon('<path d="M6 4h12M6 20h12M8 4v3l4 5-4 5v3m8-16v3l-4 5 4 5v3"/>');
   function accountHeader(){
     return '<header class="account-head"><div class="account-head-brand"><p class="account-kicker">Похудение — это есть!</p><div class="account-title-row"><h1>Личный кабинет</h1></div></div><div class="account-head-tools"><button type="button" class="account-settings-toggle" data-account-settings aria-label="Настройки" title="Настройки">'+settingsIcon+'</button>'+layoutControl()+'</div><div class="account-identity-row"><div class="account-session"><button type="button" class="account-profile-toggle" data-account-profile aria-expanded="false" title="'+esc(identity.email)+'"><strong class="account-session-email">'+esc(identity.email)+'</strong><span class="account-profile-chevron" aria-hidden="true">'+fullIcon('chevron-down')+'</span></button><div class="account-profile-menu" hidden><a class="account-logout" href="/lk">Выйти</a></div></div></div></header>';
   }
@@ -294,9 +280,9 @@
     var canOpen=Boolean(item.app)&&item.owned&&!locked&&!item.maintenance,canBuy=offerAvailable&&purchasable.indexOf(item.product_code)>=0;
     var publicTariffs=offerAvailable&&item.purchase_mode==='public_masterclass_tariffs';
     var cardCls=canOpen?' available-card':canBuy&&item.product_code==='consultation'?' featured':'';
-    var action=canOpen?'<button class="account-open available" data-app="'+esc(item.app)+'" aria-label="'+esc('Открыть '+item.title)+'"><span class="account-course-open-text">Открыть</span><span class="account-compact-arrow" aria-hidden="true">'+fullIcon('arrow-right')+'</span></button>':canBuy?'<button class="account-open purchase" data-offer-product="'+esc(item.product_code)+'">Купить</button>':publicTariffs?'<button class="account-open purchase" data-offer-product="masterclass" data-public-masterclass="true">Купить</button>':'<button class="account-open" disabled>'+esc(item.state==='masterclass_locked'?'После мастер-класса':item.maintenance?'На ремонте':locked?'Доступ закрыт':item.ready?'Доступ закрыт':'Скоро')+'</button>';
+    var action=canOpen?'<button class="account-open available" data-app="'+esc(item.app)+'" aria-label="'+esc('Открыть '+item.title)+'"><span class="account-course-open-text">Открыть</span><span class="account-compact-arrow" aria-hidden="true">'+fullIcon('arrow-right')+'</span></button>':canBuy?'<button class="account-open purchase" data-offer-product="'+esc(item.product_code)+'">'+buyLabel+'</button>':publicTariffs?'<button class="account-open purchase" data-offer-product="masterclass" data-public-masterclass="true">'+buyLabel+'</button>':'<button class="account-open" disabled>'+esc(item.state==='masterclass_locked'?'После мастер-класса':item.maintenance?'На ремонте':locked?'Доступ закрыт':item.ready?'Доступ закрыт':'Скоро')+'</button>';
     var canPreview=!publicTariffs&&!(accountData.legacy_portal&&(accountData.legacy_portal.available||accountData.legacy_portal.confirmed_upgrade))&&offerAvailable&&item.ready&&['calories','training','recipes','consultation'].indexOf(item.product_code)>=0;
-    if(canPreview)action='<button class="account-open purchase" data-product-sale="'+esc(item.product_code)+'" data-offer-product="'+esc(item.product_code)+'">Купить</button>';
+    if(canPreview)action='<button class="account-open purchase" data-product-sale="'+esc(item.product_code)+'" data-offer-product="'+esc(item.product_code)+'">'+buyLabel+'</button>';
     if(item.state==='consultation_locked'&&!locked)action=consultationContact();
     const waitsForAccess=!item.ready||['masterclass_locked','consultation_locked'].includes(item.state);
     var status=canOpen?'open':!item.maintenance&&waitsForAccess&&!canBuy&&!publicTariffs?'soon':'closed';
@@ -306,7 +292,7 @@
     if(status==='soon'&&item.state!=='consultation_locked')action=fullSoon(fullTitle,item.state==='masterclass_locked');
     var visibleTitle=fullTitle===title?esc(title):'<span class="account-compact-label">'+esc(title)+'</span><span class="account-full-label">'+esc(fullTitle)+'</span>';
     action=action.replace(/^(<button|<a)/,'$1 aria-describedby="'+headingId+'"');
-    return '<article class="account-card'+cardCls+'" data-course-code="'+esc(item.code)+'" data-card-state="'+status+'"><span class="account-course-state-icon account-course-lock">'+lockIcon+'</span><span class="account-course-state-icon account-course-wait">'+waitingIcon+'</span><span class="account-course-state-icon account-course-open">'+fullIcon('check')+'</span><div class="account-card-copy"><h3 id="'+headingId+'">'+visibleTitle+'</h3><p>'+esc(item.summary)+'</p></div>'+action+'</article>';
+    return '<article class="account-card'+cardCls+'" data-course-code="'+esc(item.code)+'" data-card-state="'+status+'"><div class="account-card-copy"><h3 id="'+headingId+'">'+visibleTitle+'</h3><p>'+esc(item.summary)+'</p></div>'+action+'</article>';
   }
   function applicationIcon(code){var emoji=compactApplicationEmoji.get(code);if(emoji)return '<span class="application-icon application-icon-'+esc(code)+'" data-app-code="'+esc(code)+'" aria-hidden="true">'+emoji+'</span>';var icons={dqs:'<path d="M6 5.5h12M6 12h12M6 18.5h12"/><circle cx="4" cy="5.5" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18.5" r="1"/>',strength:'<path d="M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12"/>',recipes:'<path d="M5 10h14v2a7 7 0 0 1-14 0v-2Z"/><path d="M8 6c0-1 1-1.5 1-2.5M12 6c0-1 1-1.5 1-2.5M16 6c0-1 1-1.5 1-2.5M7 20h10"/>',metabolism:'<path d="M13.5 3.5c.7 3-1.6 4.2-2.6 6.2-.8 1.6-.2 3.1 1.1 4.1-.1-2 1.3-3 2.8-4.4 1.5 1.6 2.2 3.4 2.2 5.2A5 5 0 0 1 7 14c0-3.5 2.1-6.3 6.5-10.5Z"/>'};return '<span class="application-icon application-icon-'+esc(code)+'" data-app-code="'+esc(code)+'" aria-hidden="true"><svg viewBox="0 0 24 24">'+(icons[code]||icons.dqs)+'</svg></span>'}
   var applicationOfferProducts={recipes:'recipes',metabolism:'calories'};
@@ -325,7 +311,7 @@
     var label=item.maintenance?'На ремонте':soon?'Скоро':'Доступ закрыт';
     var action=canOpen?'<button class="account-open available application-primary" data-app="'+esc(item.app)+'" data-compact-open-label="'+esc('Открыть '+title)+'" data-full-open-label="'+esc('Открыть '+item.title)+'"><span class="account-compact-label">Открыть</span><span class="account-full-label">'+fullIcon('arrow-right')+'</span></button>'
       :canContinue?'<button class="account-open available account-resume" data-app="'+esc(item.action_app)+'">'+esc(item.action_label||'Продолжить Мастер-класс')+'</button>'
-      :offer?'<button class="account-open purchase application-primary" data-offer-product="'+offer+'" data-public-masterclass="'+String(offer==='masterclass')+'" aria-label="'+esc('Купить доступ: '+title)+'">Купить</button>'
+      :offer?'<button class="account-open purchase application-primary" data-offer-product="'+offer+'" data-public-masterclass="'+String(offer==='masterclass')+'" aria-label="'+esc(buyLabel+': '+title)+'">'+buyLabel+'</button>'
       :soon?fullSoon(item.title,item.state==='masterclass_locked'):'<button class="account-open" disabled>'+label+'</button>';
     return '<article class="application-card" data-application-code="'+esc(item.code)+'" data-card-state="'+(canOpen?'open':soon?'soon':'closed')+'">'+applicationIcon(item.code)+'<div class="account-card-copy"><h3>'+esc(title)+'</h3><p>'+esc(item.summary)+'</p></div>'+action+'</article>';
   }
@@ -375,14 +361,14 @@
       button.disabled=false;
       button.className='account-open purchase application-primary';
       button.dataset.offerProduct=product;
-      button.setAttribute('aria-label',buyLabel+' доступ: '+item.title);
+      button.setAttribute('aria-label',buyLabel+': '+item.title);
       button.textContent=buyLabel;
       button.onclick=function(){openOffer(product,false)};
     });
     sortAccountCards(applications);
   }
   var accountReady=accountRequest.then(function(data){accountData=data;
-    return openRequestedResource(data).then(function(opened){if(opened)return nestedLoad;if(openRequestedCourse(data))return nestedLoad;dashboard(data,{});offerContext(data).then(function(context){refreshOffers(accountData,context);var buy=new URL(location.href).searchParams.get('buy');if(buy)Array.prototype.some.call(root.querySelectorAll('[data-offer-product]'),function(button){if(button.getAttribute('data-offer-product')===buy&&!button.disabled){button.click();return true}return false})});var product=new URL(location.href).searchParams.get('product');if(product)window.EdabalansProductPopup.show(product);return null});
+    return openRequestedResource(data).then(function(opened){if(opened)return nestedLoad;if(openRequestedCourse(data))return nestedLoad;dashboard(data,{});offerContext(data).then(function(context){refreshOffers(accountData,context);var buy=new URL(location.href).searchParams.get('buy');if(buy)Array.prototype.some.call(root.querySelectorAll('[data-offer-product]'),function(button){if(button.getAttribute('data-offer-product')===buy&&!button.disabled){button.click();return true}return false})});var product=new URL(location.href).searchParams.get('product');if(product)window.EdabalansProductPopup.show(product,buyLabel);return null});
   });
   window.EdabalansEmbed.waitUntilReady(root,accountReady);
 }());

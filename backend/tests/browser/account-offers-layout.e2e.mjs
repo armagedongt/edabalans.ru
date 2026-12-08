@@ -126,9 +126,9 @@ async function captureAccount() {
     assert(await page.locator('.application-card').first().evaluate(card=>Math.abs(card.getBoundingClientRect().width-card.parentNode.getBoundingClientRect().width)<1));
     const recordings=page.locator('[data-course-code="recordings"]');
     const plannedCourse=recordings.locator('.account-full-soon');
-    assert.equal(await plannedCourse.textContent(),'Купить');
+    assert.equal(await plannedCourse.textContent(),'Скоро');
     assert(await plannedCourse.isEnabled());
-    assert(!(await recordings.locator('.account-course-wait svg').isVisible()));
+    assert.equal(await page.locator('.account-course-state-icon').count(),0);
     const trainingAction=page.locator('[data-application-code="strength"] .account-open');
     assert.equal(await trainingAction.evaluate(button=>getComputedStyle(button).opacity),'1');
     assert(await trainingAction.locator('svg').isVisible());
@@ -141,15 +141,16 @@ async function captureAccount() {
     assert.equal(await page.locator('[data-application-code="dqs"] h3').textContent(),'Система оценки качества питания');
     const appOpen=page.locator('[data-application-code="dqs"] .account-open');
     const appBuy=page.locator('[data-application-code="recipes"] .purchase');
+    assert.equal(await appBuy.textContent(),'Хочу');
     assert.equal(await appBuy.evaluate(el=>getComputedStyle(el).opacity),'1');
     assert.equal(await appBuy.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 104, 46)');
     assert.equal(await appOpen.locator('use').getAttribute('href'),'/assets/ui-icons/lucide.svg#arrow-right');
-    assert.equal(await waitingStatus.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 104, 46)');
+    assert.equal(await waitingStatus.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 212, 125)');
     await checkAvailabilityOrder(page);
     if(width===360){
       await page.evaluate(()=>{ document.documentElement.dataset.accountTheme='dark'; });
-      assert.equal(await waitingStatus.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 104, 46)');
-      assert.equal(await plannedCourse.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 104, 46)');
+      assert.equal(await waitingStatus.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 212, 125)');
+      assert.equal(await plannedCourse.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 212, 125)');
       await page.evaluate(()=>{ document.documentElement.dataset.accountTheme='light'; });
     }
     const footer=page.locator('.eb-footer');
@@ -166,12 +167,12 @@ async function captureAccount() {
     const upgradeColor=await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor);
     assert.equal(upgradeColor,'rgb(38, 175, 255)');
     await upgrade.hover();
-    assert.equal(await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor),upgradeColor);
+    await page.waitForFunction(el=>getComputedStyle(el).backgroundColor==='rgb(30, 159, 229)',await upgrade.elementHandle());
     const grid = page.locator('.account-grid');
     assert(Math.abs((await upgrade.boundingBox()).width-(await grid.boundingBox()).width)<1);
     assert(Math.abs((await upgrade.boundingBox()).x-(await grid.boundingBox()).x)<1);
     const purchase=page.locator('[data-product-sale="calories"]');
-    assert.equal(await purchase.textContent(),'Купить');
+    assert.equal(await purchase.textContent(),'Хочу');
     const masterclass=page.locator('[data-course-code="masterclass"]');
     const openCourse=masterclass.getByRole('button',{name:/Открыть Мастер-класс/});
     assert(await openCourse.locator('svg').isVisible());
@@ -294,6 +295,7 @@ async function captureOffers() {
   </script>`;
   await page.setContent(`<!doctype html><meta charset="utf-8"><style>${manropeFace}</style><style id="edabalans-masterclass-css">${masterclassCss}</style><style>${articleTypography}${articleNote}${programCardCss.replace(/^@import[^;]+;/gm, '')}</style><style>${accountThemeCss}</style><div id="masterclass-offers-app"></div>${setup}<script>${programCardJs}</script><script>${masterclassJs}</script>`, {waitUntil: 'domcontentloaded'});
   await page.locator('.mc-offer-card').first().waitFor();
+  assert.deepEqual(await page.locator('[data-offer]').allTextContents(),offerData.offers.map(()=> 'Хочу'));
   await page.evaluate(() => document.fonts.ready);
   assert(await page.evaluate(() => document.fonts.check('16px Manrope')), 'Manrope fixture font is unavailable');
   for (const width of [360, 430, 768, 1440]) {
@@ -309,6 +311,7 @@ async function captureOffers() {
   await page.evaluate(() => { document.documentElement.dataset.accountTheme = 'light'; });
   await page.locator('[data-product-info="recipes"]').click();
   await page.locator('.edb-program-card h3').first().waitFor();
+  assert.match(await page.locator('[data-product-buy]').first().textContent(),/^Хочу · /);
   assert.equal(await page.locator('.edb-program-card').evaluate(el => el.innerHTML), offerData.product_presentations.recipes.canonical_html, 'product content and order must remain unchanged');
   for (const width of [360, 1440]) {
     await page.setViewportSize({width, height: 1000});

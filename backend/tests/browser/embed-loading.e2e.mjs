@@ -554,7 +554,7 @@ try {
   await maintenance.native.waitForFunction(()=>window.__accountOfferContext?.focusable_product_codes)
   assert.equal(await maintenance.native.locator('[data-offer-product="calories"]').count(),0,'Late offers must not enable maintenance purchases')
   await maintenance.native.locator('button[data-account-layout]').click()
-  const compactTrainingAction=trainingCard.getByRole('button',{name:'Купить',exact:true})
+  const compactTrainingAction=trainingCard.getByRole('button',{name:'Скоро',exact:true})
   assert.equal(await compactTrainingAction.getAttribute('data-offer-product'),null)
   await compactTrainingAction.click()
   await explanation.getByText('Точная дата открытия пока не объявлена.',{exact:false}).waitFor()
