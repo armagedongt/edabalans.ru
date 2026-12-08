@@ -244,8 +244,16 @@ try {
   assert.match(await analysis.locator('.st-rep-records dl').textContent(),/8 повторений60.*10 повторений53.*12 повторений46/);
   const point=analysis.locator('.chart-point').first();
   assert.notEqual(await point.evaluate(el=>getComputedStyle(el).fill),'rgb(255, 255, 255)');
+  const tooltip=analysis.locator('.st-chart-tooltip');
+  await analysis.locator('.chart-observed').hover();
+  await tooltip.waitFor();
+  assert.match(await tooltip.textContent(),/60 кг × 8/);
+  assert.equal(await tooltip.locator('b.rpe9').textContent(),'9');
   await analysis.locator('.chart-observed').focus();
-  assert.match(await analysis.locator('.st-chart-detail').textContent(),/60 × 8/);
+  await page.keyboard.press('Escape');
+  await tooltip.waitFor({state:'hidden'});
+  await page.keyboard.press('Enter');
+  await tooltip.waitFor();
   await analysis.getByRole('button',{name:'Закрыть',exact:true}).click();
   await page.locator('.st-stats-summary').getByRole('button',{name:'Календарь'}).click();
   const calendar=page.getByRole('dialog',{name:'Календарь',exact:true});
@@ -257,7 +265,9 @@ try {
   assert.equal(await page.locator('.st-volume-stats tbody tr').count(),0);
   await page.getByRole('button',{name:'Вернуться к тренировкам',exact:true}).click();
   await page.locator('.st-date-cell [data-workout-id="done"]').click();
-  await page.getByRole('dialog',{name:'Тренировка №2'}).getByRole('button',{name:/Изменить дату упражнения/}).click();
+  const exerciseTools=page.getByRole('dialog',{name:'Тренировка №2'}).locator('.st-overview-exercise-tools');
+  assert.deepEqual(await exerciseTools.getByRole('button').evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-label'))),['Изменить дату упражнения: Жим штанги','Удалить упражнение из тренировки']);
+  await exerciseTools.getByRole('button',{name:/Изменить дату упражнения/}).click();
   const transfer=page.getByRole('dialog',{name:'Перенести упражнение',exact:true});
   await transfer.getByRole('button',{name:'01.12.2026',exact:true}).click();
   await transfer.locator('[data-target="not-in-current-template"]').click();

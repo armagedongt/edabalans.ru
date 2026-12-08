@@ -1591,7 +1591,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261208-note-viewport">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261209-overview-analytics">
 <script src="/assets/strength-journal-model.js?v=20261208-performed-history"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script>
@@ -4178,10 +4178,12 @@ function renderHistoryExercise(index,item,order,maxSets,inOverview=false){
   var html='<article style="'+journalExerciseTone(order,inOverview?session.workoutType:app.workoutType)+'" class="st-modern-exercise '+(inOverview?'st-overview-exercise':'st-history-column')+'" data-session-index="'+index+'" data-exercise-id="'+id+'">';
   if(!inOverview&&!app.journalLayout.aligned)html+=journalDate(index,session,'st-history-date',exercise.id);
   var name=exerciseNameHtml(item,exercise.name);
-  var tools=inOverview?'<button type="button" class="st-overview-delete"'+data+' onclick="ST.openExerciseRemoval('+index+',this.dataset.exerciseId)" aria-label="Удалить упражнение из тренировки">×</button>':
-    app.journalLayout.aligned?journalExerciseTools(index,exercise.id):'';
-  var moveDate=inOverview?'<button type="button" class="st-overview-move-date st-overview-icon"'+data+' onclick="ST.openExerciseMove('+index+',this.dataset.exerciseId)" aria-label="Изменить дату упражнения: '+esc(exercise.name)+'" title="Перенести упражнение в тренировку на другую дату">'+journalIcon('calendar')+'</button>':'';
-  html+='<header class="st-modern-head"><div class="st-modern-title"><span class="st-exercise-number">'+(order+1)+'</span>'+moveDate+(inOverview?'<h3>'+name+'</h3>':'<strong>'+name+'</strong>')+'</div>'+tools+'</header>'+
+  var tools=!inOverview&&app.journalLayout.aligned?journalExerciseTools(index,exercise.id):'';
+  if(inOverview){
+    var moveDate='<button type="button" class="st-overview-move-date st-overview-icon"'+data+' onclick="ST.openExerciseMove('+index+',this.dataset.exerciseId)" aria-label="Изменить дату упражнения: '+esc(exercise.name)+'" title="Перенести упражнение в тренировку на другую дату">'+journalIcon('calendar')+'</button>';
+    tools='<div class="st-overview-exercise-tools">'+moveDate+'<button type="button" class="st-overview-delete"'+data+' onclick="ST.openExerciseRemoval('+index+',this.dataset.exerciseId)" aria-label="Удалить упражнение из тренировки">×</button>'+'</div>';
+  }
+  html+='<header class="st-modern-head"><div class="st-modern-title"><span class="st-exercise-number">'+(order+1)+'</span>'+(inOverview?'<h3>'+name+'</h3>':'<strong>'+name+'</strong>')+'</div>'+tools+'</header>'+
     '<section class="st-modern-editor"><div class="st-grid-labels">'+
     (inOverview?'':'<button type="button" class="st-clear-exercise-plan"'+data+' onclick="ST.clearExercisePlan('+args+')" aria-label="Очистить план упражнения" title="Очистить план упражнения" '+(emptyPlan?'disabled':'')+'>×</button>')+
     '<span class="st-plan-label">'+(inOverview?'':renderCopyButton(exercise.id,index,false,'',emptyPlan))+'<span>План</span></span><span class="st-fact-label">'+(inOverview?'':renderCopyButton(exercise.id,index,true,'',!exerciseHasFact(exercise)))+'<span>Факт</span></span><span>RPE</span></div>';
@@ -5087,7 +5089,8 @@ function renderStatistics(){
     return '<button type="button" aria-pressed="'+(!app.statsRange&&period[0]===app.statsMonths)+'" onclick="ST.setStatsMonths('+period[0]+')">'+period[1]+'</button>';
   }).join('');
   var dates=['from','to'].map(function(key){
-    return '<button class="st-modal-btn" type="button" onclick="ST.openStatsDate(\''+key+'\')">'+(key==='from'?'С':'По')+' '+(app.statsRange?.[key]?formatDate(app.statsRange[key]):'…')+' '+journalIcon('calendar')+'</button>';
+    var label=key==='from'?'С':'По',date=app.statsRange?.[key];
+    return '<button type="button" class="st-range-date" aria-label="'+(key==='from'?'Начало периода':'Конец периода')+(date?' · '+formatDate(date):'')+'" aria-haspopup="dialog" data-date-selected="'+Boolean(date)+'" onclick="ST.openStatsDate(\''+key+'\')"><span>'+label+' '+(date?formatDate(date):'…')+'</span>'+journalIcon('calendar')+'</button>';
   }).join('');
   var rows=Array.from(items.values()).sort(function(a,b){return b.total-a.total||b.sessions-a.sessions||a.name.localeCompare(b.name,'ru');}).map(function(item){
     var points=statsHistory(item.id).filter(function(point){return point.date>=range.from&&point.date<=range.to;});
@@ -5095,7 +5098,7 @@ function renderStatistics(){
     var link=latest?'<button type="button" class="st-modal-btn" data-exercise-id="'+esc(item.id)+'" onclick="ST.openAnalysisDialog(this.dataset.exerciseId)" aria-label="Анализ · '+esc(item.name)+'">'+digits.format(latest.estimate)+' кг ↗</button>':'—';
     return '<tr><th scope="row">'+esc(item.name)+'</th><td>'+item.sessions+'</td><td>'+item.total+'</td><td>'+(weeks>0?digits.format(item.dated/weeks):'—')+'</td><td>'+(item.best?digits.format(item.best.weight)+' кг × '+item.best.reps:'—')+'</td><td>'+link+'</td></tr>';
   }).join('');
-  return '<section class="st-card st-volume-stats"><div class="st-stats-filters"><div class="st-volume-period" role="group" aria-label="Период">'+periods+'</div><div class="st-stats-range">'+dates+'</div></div>'+
+  return '<section class="st-card st-volume-stats"><div class="st-stats-filters"><div class="st-volume-period" role="group" aria-label="Период">'+periods+'</div><div class="st-stats-range" role="group" aria-label="Свой период">'+dates+'</div></div>'+
     '<div class="st-stats-summary"><span><strong>'+sessions+'</strong> тренировок</span><span><strong>'+total+'</strong> рабочих подходов</span><span><strong>'+digits.format(volume)+'</strong> кг · внешний вес × повторы</span><button type="button" class="st-modal-btn" onclick="ST.openAnalyticsCalendar()">'+journalIcon('calendar')+' Календарь</button></div>'+
     (rows?'<table><thead><tr><th scope="col">Упражнение</th><th scope="col">Тренировки</th><th scope="col">Рабочие подходы '+statsHelpButton('work')+'</th><th scope="col">В неделю '+statsHelpButton('frequency')+'</th><th scope="col">Макс. вес</th><th scope="col">8ПМ '+statsHelpButton('maximum')+'</th></tr></thead><tbody>'+rows+'</tbody></table>':'<p>За этот период нет заполненных упражнений.</p>')+'</section>';
 }
@@ -5197,17 +5200,19 @@ function renderChart(history){
   }).join('');
   var path=history.map(function(point,index){return (index?'L':'M')+x(index)+' '+y(point.estimate);}).join(' ');
   var marks=history.map(function(point,index){
-    var px=x(index),py=y(point.estimate),label=formatDate(point.date),detail=label+' · '+round1(point.estimate)+' кг · подход '+point.set+': '+point.weight+' × '+point.reps+' · RPE '+point.rpe;
-    var control=point.observed,controlText=control?label+' · '+control.weight+' × 8 @'+control.rpe:'';
-    function mark(className,position,radius,text){
-      return '<circle class="'+className+'" cx="'+px+'" cy="'+position+'" r="'+radius+'" tabindex="0" role="button" aria-label="'+esc(text)+'" data-chart-detail="'+esc(text)+'" onmouseenter="ST.showChartPoint(this)" onfocus="ST.showChartPoint(this)" onclick="ST.showChartPoint(this)"><title>'+esc(text)+'</title></circle>';
+    var px=x(index),py=y(point.estimate),date=formatDate(point.date),control=point.observed;
+    function mark(className,position,radius,set,summary){
+      var approach='Подход '+set.set+' · '+set.weight+' кг × '+set.reps;
+      var text=[date,summary,approach,'RPE '+set.rpe].join(' · ');
+      return '<circle class="'+className+'" cx="'+px+'" cy="'+position+'" r="'+radius+'" tabindex="0" role="button" aria-label="'+esc(text)+'" data-chart-date="'+esc(date)+'" data-chart-summary="'+esc(summary)+'" data-chart-approach="'+esc(approach)+'" data-chart-rpe="'+set.rpe+'" onpointerenter="if(event.pointerType===\'mouse\') ST.showChartPoint(this)" onpointerleave="if(event.pointerType===\'mouse\'&&document.activeElement!==this) ST.hideChartPoint(this)" onfocus="ST.showChartPoint(this)" onblur="ST.hideChartPoint(this)" onclick="ST.showChartPoint(this)" onkeydown="ST.chartPointKey(this,event)"></circle>';
     }
-    return mark('chart-point',py,5,detail)+
-      (control?mark('chart-observed',y(control.weight),6,controlText):'')+
-      '<text class="chart-label" transform="translate('+px+' '+(bottom+8)+') rotate(-90)" text-anchor="end">'+label+'</text>';
+    return mark('chart-point',py,5,point,'Расчётный 8ПМ · '+round1(point.estimate)+' кг')+
+      (control?mark('chart-observed',y(control.weight),6,control,'Контрольный подход'):'')+
+      '<text class="chart-label" transform="translate('+px+' '+(bottom+8)+') rotate(-90)" text-anchor="end">'+date+'</text>';
   }).join('');
   return '<section class="st-card st-chart-card"><div class="st-chart-legend"><span>Расчёт</span><span>Контрольный подход</span></div>'+
-    '<output class="st-chart-detail" aria-live="polite">Выберите точку графика</output><div class="st-chart-scroll" tabindex="0" aria-label="График прогресса">'+
+    '<div class="st-chart-tooltip" hidden aria-hidden="true"><strong></strong><span data-chart-value></span><span data-chart-set></span><span class="st-chart-effort">RPE <b></b></span></div>'+
+    '<div class="st-chart-scroll" tabindex="0" aria-label="График прогресса" onscroll="ST.scrollChart(this)">'+
     '<svg viewBox="0 0 '+width+' '+height+'" style="min-width:'+minWidth+'px">'+grid+'<path class="chart-line" d="'+path+'"/>'+marks+'</svg></div></section>';
 }
 
@@ -6222,7 +6227,41 @@ window.ST = {
     renderWithoutViewportJump();
   },
   searchAnalysis:function(field){field.nextElementSibling.innerHTML=analysisChoices(field.value);},
-  showChartPoint:function(point){point.closest('.st-chart-card').querySelector('.st-chart-detail').textContent=point.dataset.chartDetail;},
+  showChartPoint:function(point){
+    var chart=point.closest('.st-chart-card'),tip=chart.querySelector('.st-chart-tooltip');
+    tip.querySelector('strong').textContent=point.dataset.chartDate;
+    tip.querySelector('[data-chart-value]').textContent=point.dataset.chartSummary;
+    tip.querySelector('[data-chart-set]').textContent=point.dataset.chartApproach;
+    var rpe=tip.querySelector('.st-chart-effort b');
+    rpe.textContent=point.dataset.chartRpe;
+    rpe.className=rpeClass(point.dataset.chartRpe);
+    tip.hidden=false;
+    var mark=point.getBoundingClientRect(),card=chart.getBoundingClientRect();
+    var scale=card.width/chart.offsetWidth||1;
+    var left=(mark.left+mark.width/2-card.left)/scale-tip.offsetWidth/2;
+    var legend=chart.querySelector('.st-chart-legend').getBoundingClientRect();
+    var minTop=(legend.bottom-card.top)/scale+4;
+    var top=(mark.top-card.top)/scale-tip.offsetHeight-8;
+    if(top<minTop)top=(mark.bottom-card.top)/scale+8;
+    tip.style.left=Math.max(8,Math.min(left,chart.clientWidth-tip.offsetWidth-8))+'px';
+    tip.style.top=Math.max(minTop,Math.min(top,chart.clientHeight-tip.offsetHeight-8))+'px';
+  },
+  hideChartPoint:function(control){control.closest('.st-chart-card').querySelector('.st-chart-tooltip').hidden=true;},
+  scrollChart:function(scroller){
+    var point=document.activeElement,tip=scroller.closest('.st-chart-card').querySelector('.st-chart-tooltip');
+    if(tip.hidden)return;
+    if(point.matches('[data-chart-rpe]')&&scroller.contains(point)){
+      var mark=point.getBoundingClientRect(),area=scroller.getBoundingClientRect();
+      if(mark.right>area.left&&mark.left<area.right){ST.showChartPoint(point);return;}
+    }
+    tip.hidden=true;
+  },
+  chartPointKey:function(point,event){
+    if(!['Escape','Enter',' '].includes(event.key))return;
+    if(event.key==='Escape'&&point.closest('.st-chart-card').querySelector('.st-chart-tooltip').hidden)return;
+    event.preventDefault();event.stopPropagation();
+    if(event.key==='Escape')ST.hideChartPoint(point);else ST.showChartPoint(point);
+  },
   setStatsMonths:function(months){
     app.statsRange=null;
     var keepFocus=document.activeElement?.matches('.st-volume-period button');
@@ -7597,6 +7636,7 @@ document.addEventListener(
 
 
 root.addEventListener('click',function(event){
+  if(!event.target.closest('[data-chart-rpe]'))root.querySelectorAll('.st-chart-tooltip:not([hidden])').forEach(function(tip){tip.hidden=true;});
   var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open],.st-analysis-picker[open]');
   if(dropdown&&!dropdown.contains(event.target))dropdown.open=false;
 });
