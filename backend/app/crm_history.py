@@ -2,6 +2,7 @@
 
 import hashlib
 import uuid
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 
@@ -16,9 +17,22 @@ def record_hash(key):
     return hashlib.sha256(key.encode()).hexdigest()
 
 
+def serialize_evidence(row):
+    payload = row.raw_payload or {}
+    source_url = (payload.get("data") or {}).get("url")
+    if isinstance(source_url, str):
+        try:
+            parts = urlsplit(source_url)
+            if parts.scheme == "https" and parts.netloc in {"docs.google.com", "mail.google.com"}:
+                return dict(payload, source_link=source_url)
+        except ValueError:
+            pass
+    return payload
+
+
 def evidence_for(db, user_id):
     return [
-        row.raw_payload for row in db.scalars(
+        serialize_evidence(row) for row in db.scalars(
             select(LegacyImportRecord).where(
                 LegacyImportRecord.source == EVIDENCE_SOURCE, LegacyImportRecord.user_id == user_id,
             ).order_by(LegacyImportRecord.source_row_number, LegacyImportRecord.id)
@@ -30,7 +44,7 @@ def unassigned_evidence(db, offset, limit):
     rows = list(db.scalars(select(LegacyImportRecord).where(
         LegacyImportRecord.source == EVIDENCE_SOURCE, LegacyImportRecord.user_id.is_(None),
     ).order_by(LegacyImportRecord.external_record_id, LegacyImportRecord.id).offset(offset).limit(limit + 1)))
-    return {"rows": [row.raw_payload for row in rows[:limit]], "more": len(rows) > limit}
+    return {"rows": [serialize_evidence(row) for row in rows[:limit]], "more": len(rows) > limit}
 
 
 def serialize_question(row):

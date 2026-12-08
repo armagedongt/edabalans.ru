@@ -126,7 +126,7 @@
         const status = row["как учтено"] || row["режим"] || row["основание привязки"] || "";
         const value = row.amount ?? row["сумма"];
         const paid = row.paid_at || row["дата оплаты"];
-        const url = row.url && /^https:\/\/(docs|mail)\.google\.com\//.test(row.url) ? row.url : "";
+        const url = record.source_link && record.source_link.startsWith("https://") ? record.source_link : "";
         return `<details class="crm-row"><summary>${esc(label)}${value != null ? ` · ${esc(value)} ${esc(row.currency || "₽")}` : ""}${paid ? ` · ${date(paid, false)}` : ""}</summary>
           <div class="crm-row-meta">${esc(status)}</div>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Открыть источник</a>` : ""}
           <pre class="crm-history-details">${esc(JSON.stringify(row, null, 2))}</pre></details>`;

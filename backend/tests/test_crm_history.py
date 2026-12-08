@@ -25,9 +25,9 @@ def test_history_import_keeps_payment_and_admin_decision_on_replay():
             "schema": 1,
             "evidence": [
                 {"key": "receipt/1", "owner": owner, "state": "archive",
-                 "source": "test", "data": {"amount": "1000.00"}},
+                 "source": "test", "data": {"amount": "1000.00", "url": "https://docs.google.com/example"}},
                 {"key": "receipt/2", "owner": None, "state": "archive",
-                 "source": "test", "data": {"amount": "2000.00"}},
+                 "source": "test", "data": {"amount": "2000.00", "url": "https://docs.google.com@example.org/example"}},
             ],
             "issues": [{"key": "issue/1", "owner": owner, "state": "open",
                         "source": "Оплата", "data": {"caption": "Уточнить состав", "note": ""}}],
@@ -53,7 +53,9 @@ def test_history_import_keeps_payment_and_admin_decision_on_replay():
         assert counts == {"evidence_existing": 2, "issues_existing": 1, "payment_links_existing": 1, "names_existing": 1}
         assert questions(db, "closed", 0, 10)["rows"][0]["note"] == "Подтверждено"
         assert evidence_for(db, user.id)[0]["data"]["amount"] == "1000.00"
+        assert evidence_for(db, user.id)[0]["source_link"] == "https://docs.google.com/example"
         assert unassigned_evidence(db, 0, 10)["rows"][0]["data"]["amount"] == "2000.00"
+        assert "source_link" not in unassigned_evidence(db, 0, 10)["rows"][0]
         assert existing_payment.user_id == user.id
 
         other = User(display_name="Someone else")
