@@ -97,7 +97,8 @@
     const channels = (person.messengers || []).map(account =>
       [account.platform === "telegram" ? "Telegram" : account.platform === "max" ? "MAX" : account.platform,
         account.username || account.platform_user_id].filter(Boolean).join(" "));
-    const paid = person.purchase_count ? `${person.purchase_count} · ${money(person.total_ltv_rub ?? person.ltv_rub)}` : "—";
+    const paid = person.purchase_count ? `${person.purchase_count} · ${money(person.total_ltv_rub ?? person.ltv_rub)}`
+      : person.historical_purchase ? "Историческая покупка" : "—";
     return `<tr>
       <td>${cardLink(person.id,person.display_name || person.email || "Без имени")}
         ${person.email && person.display_name ? `<small>${esc(person.email)}</small>` : ""}</td>
@@ -129,6 +130,7 @@
     const query = new URLSearchParams(filter);
     query.set("offset",offset);
     query.set("limit",pageSize + 1);
+    if (!sales) query.set("include_historical","true");
     if (snapshot) query.set("snapshot_at",snapshot);
     const [rows, products, tags] = await Promise.all([
       request((sales ? "payments?" : "users?") + query),
@@ -139,7 +141,8 @@
     const columns = sales ? ["Дата","Человек","Что куплено","Статус","Сумма"]
       : ["Человек","Мессенджеры","Источник","Первый тариф","Оплаты","Заметки"];
     const links = sales
-      ? `<a class="control" href="${esc(linkTo({view:"reconciliation",status:"archive"}))}">Архив без карточки</a>` : "";
+      ? `<a class="control" href="${esc(linkTo({view:"historical-sales"}))}">Исторические оплаты</a>
+        <a class="control" href="${esc(linkTo({view:"reconciliation",status:"archive"}))}">Архив без карточки</a>` : "";
     root.innerHTML = `<div class="board-register-header"><h2>${heading}</h2>${links}</div>
       ${filters(products,tags)}
       <div class="card board-register-scroll" role="region" aria-label="${heading}" tabindex="0">
@@ -182,7 +185,9 @@
         const user = await request("users",Object.fromEntries(new FormData(form)));
         root.innerHTML = `<section class="card board-register-filters">
           <h2>Кабинет создан</h2><p>Письмо с данными для входа поставлено в очередь.</p>
+          ${user.password ? '<p>Пароль для ручной передачи <code data-password></code></p>' : ""}
           <a class="control" href="${esc(linkTo({view:"history",user:user.user_id}))}">Открыть карточку</a></section>`;
+        if (user.password) root.querySelector("[data-password]").textContent = user.password;
       } catch (error) {
         message.textContent = error.message;
         button.disabled = false;

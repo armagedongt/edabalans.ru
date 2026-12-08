@@ -43,6 +43,7 @@ from app.account_security import decrypt_password, encrypt_password, generate_pa
 from app.account_onboarding_service import queue_direct_credential_email
 from app.app_service import EMAIL_RE, normalize_email
 from app.config import Settings
+from app.crm_history import paid_evidence
 from app.masterclass_routes import (
     questions,
 )
@@ -180,6 +181,7 @@ def list_users(
     buyer_kind: str = "all", product_code: str = "", first_seen_from: date | None = None,
     first_seen_to: date | None = None, masterclass_access: bool | None = None,
     accompaniment_status: str = "all", tag_id: uuid.UUID | None = None,
+    include_historical: bool = False,
     limit: int = 100,
     offset: int = 0,
 ) -> list[dict]:
@@ -257,9 +259,17 @@ def list_users(
         .limit(min(max(limit, 1), 250))
         .offset(max(offset, 0))
     )
+    historical_purchase = exists(select(LegacyImportRecord.id).where(
+        LegacyImportRecord.user_id == User.id, *paid_evidence(),
+    ))
+    if include_historical:
+        stmt = stmt.add_columns(historical_purchase.label("historical_purchase"))
     if buyers_only or buyer_kind == "buyers":
-        stmt = stmt.where(purchases > 0)
-    elif buyer_kind == "non_buyers": stmt = stmt.where(purchases == 0)
+        stmt = stmt.where(or_(purchases > 0, historical_purchase) if include_historical else purchases > 0)
+    elif buyer_kind == "non_buyers":
+        stmt = stmt.where(purchases == 0)
+        if include_historical:
+            stmt = stmt.where(~historical_purchase)
     if product_code: stmt = stmt.where(exists(select(Payment.id).join(Product, Product.id == Payment.product_id).where(Payment.user_id == User.id, Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES), Product.code == product_code)))
     if first_seen_from: stmt = stmt.where(User.first_seen_at >= datetime.combine(first_seen_from, time.min, tzinfo=MOSCOW_TZ).astimezone(timezone.utc))
     if first_seen_to: stmt = stmt.where(User.first_seen_at < datetime.combine(first_seen_to + timedelta(days=1), time.min, tzinfo=MOSCOW_TZ).astimezone(timezone.utc))
@@ -353,6 +363,7 @@ def list_users(
             "email": row["email"],
             "telegram": row["telegram"],
             "purchase_count": row["purchase_count"] or 0,
+            "historical_purchase": bool(row.get("historical_purchase")),
             "ltv_rub": money(row["ltv_rub"]),
             "estimated_ltv_rub": money(row["estimated_ltv_rub"]),
             "total_ltv_rub": money(row["ltv_rub"]) + money(row["estimated_ltv_rub"]),

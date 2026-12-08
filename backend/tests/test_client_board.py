@@ -26,12 +26,13 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
     monkeypatch.setenv("TIMEBOARD_DB", str(tmp_path / "timeboard.sqlite3"))
     monkeypatch.setattr("app.client_board_records.get_settings", lambda: type("Settings", (), {"app_auth_secret": "local-board-test-secret"})())
     with Session(engine) as db:
-        buyer, old, another, probe = [User(display_name=x) for x in ("Buyer", "Old", "Another", "Probe")]
+        buyer, old, another, probe, legacy = [User(display_name=x) for x in ("Buyer", "Old", "Another", "Probe", "Archive only")]
         course = Resource(code="ACCESS_STRENGTH", name="Курс тренировок")
         dqs = Resource(code="dqs", name="DQS")
-        db.add_all([buyer, old, another, probe, course, dqs])
+        db.add_all([buyer, old, another, probe, legacy, course, dqs])
         db.flush()
         ids = [str(x.id) for x in (buyer, old, another, probe)]
+        legacy_id = str(legacy.id)
         db.add_all([
             UserEmail(user_id=old.id, email_original="main@example.test", email_normalized="main@example.test",
                       source="test"),
@@ -59,6 +60,11 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
         db.add(LegacyImportRecord(
             import_batch_id=batch.id, user_id=buyer.id, source=EVIDENCE_SOURCE, source_row_number=1,
             row_hash="receipt", status="archived", raw_payload={"data": {"amount": "5000"}},
+        ))
+        db.add(LegacyImportRecord(
+            import_batch_id=batch.id, user_id=legacy.id, source=EVIDENCE_SOURCE, source_row_number=2,
+            row_hash="legacy-sale", status="archived",
+            raw_payload={"state": "source_paid", "data": {"amount": "5000", "paid_at": "2025-01-03"}},
         ))
         db.commit()
 
@@ -98,6 +104,11 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
         for key in ("alias@example.test", "@archive_example", "+79991234567"):
             result = client.get("/admin/api/users", params={"q": key, "buyer_kind": "all"})
             assert [item["id"] for item in result.json()] == [ids[1]]
+        buyers = client.get("/admin/api/users?buyer_kind=buyers&include_historical=true&q=Archive+only").json()
+        assert [(row["id"], row["purchase_count"], row["historical_purchase"]) for row in buyers] == [(legacy_id, 0, True)]
+        assert client.get("/admin/api/users?buyer_kind=non_buyers&include_historical=true&q=Archive+only").json() == []
+        sales = client.get("/admin/api/crm/reconciliation/purchases?q=Archive").json()
+        assert [(row["owner"], row["data"]["amount"]) for row in sales["rows"]] == [(legacy_id, "5000")]
         assert clients[ids[0]]["total"] == 16900
         card = client.get(target).json()
         assert [p["amount"] for p in card["payments"]] == [16800,100]

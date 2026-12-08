@@ -94,7 +94,7 @@ def board_page(request: Request, credentials=Depends(security)):
             except ValueError:
                 pass
         view = request.query_params.get("view")
-        if view in {"reconciliation", "history", "leads", "sales", "create"}:
+        if view in {"reconciliation", "history", "historical-sales", "leads", "sales", "create"}:
             query["view"] = view
         for key in ("tab", "status", "category", "from", "back", "q", "buyer_kind", "product_code", "offset",
                     "tag_id", "first_seen_from", "first_seen_to", "masterclass_access", "accompaniment_status",

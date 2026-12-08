@@ -4,7 +4,7 @@
   const apiRoot = "/admin/api/crm/reconciliation";
   const params = new URLSearchParams(location.search);
   const view = params.get("view");
-  const active = ["reconciliation", "history"].includes(view);
+  const active = ["reconciliation", "history", "historical-sales"].includes(view);
   const panel = document.querySelector("#board-reconciliation");
   const states = {open: "Открытые", deferred: "Отложенные", closed: "Закрытые", archive: "Архив без карточки"};
   const pageSize = 50;
@@ -49,6 +49,7 @@
   panel.hidden = false;
   panel.innerHTML = '<p class="empty" role="status">Загружаю данные…</p>';
   if (view === "reconciliation") document.querySelector('[data-board-view="reconciliation"]')?.setAttribute("aria-current", "page");
+  if (view === "historical-sales") document.querySelector('[data-board-view="sales"]')?.setAttribute("aria-current", "page");
 
   async function fetchAdmin(path, method = "GET", data = null) {
     const response = await fetch(path, {
@@ -120,18 +121,87 @@
       </nav>`;
   }
 
+  async function showHistoricalSales() {
+    const start = Math.max(0,Number.parseInt(params.get("offset"),10) || 0);
+    const q = params.get("q") || "";
+    const query = new URLSearchParams({offset:start,limit:pageSize,q});
+    const {rows,more} = await fetchAdmin(apiRoot + "/purchases?" + query);
+    const state = {view,q,offset:start};
+    panel.innerHTML = `<div class="board-history-actions">
+      <a class="control" href="${esc(linkTo({view:"sales"}))}">К продажам</a></div>
+      <h2 class="board-history-title">Исторические оплаты</h2>
+      <form class="card board-register-filters" action="${route}">
+        <input type="hidden" name="view" value="historical-sales">
+        <label>Поиск<input type="search" name="q" maxlength="255" value="${esc(q)}" placeholder="Имя, почта или назначение"></label>
+        <button class="primary" type="submit">Показать</button>
+      </form>
+      ${rows.length ? rows.map(item => `<section class="card board-history-card">
+        <a href="${esc(linkTo({view:"history",user:item.owner,from:view,back:new URLSearchParams(state)}))}">
+          ${esc(item.display_name || item.data?.email || "Без имени")}</a>
+        ${records([item])}</section>`).join("") : '<p class="empty">Исторические оплаты не найдены</p>'}
+      <nav class="board-history-actions" aria-label="Страницы">
+        ${start ? `<a class="control" href="${esc(linkTo({...state,offset:Math.max(0,start-pageSize)}))}">Назад</a>` : ""}
+        ${more ? `<a class="control" href="${esc(linkTo({...state,offset:start+pageSize}))}">Дальше</a>` : ""}
+      </nav>`;
+  }
+
+  function bindCourseEditor(userPath) {
+    const details = panel.querySelector("[data-profile-courses]");
+    const editor = details.querySelector("[data-course-editor]");
+    function render(courses, message = "") {
+      editor.innerHTML = courses.map(course => `<form class="board-history-form board-history-record" data-course="${esc(course.resource_code)}">
+        <h4>${esc(course.name)}</h4><fieldset${course.available ? "" : " disabled"}>
+          <label><input type="checkbox" name="entitled"${course.entitled ? " checked" : ""}> Право на курс</label>
+          <label><input type="checkbox" name="start_open"${course.start_open ? " checked" : ""}${course.entitled ? "" : " disabled"}> Открыть старт</label>
+          <label><input type="checkbox" name="all_lessons_open"${course.all_lessons_open ? " checked" : ""}${course.start_open ? "" : " disabled"}> Открыть все уроки</label>
+          <button type="submit" class="control">Сохранить</button>
+        </fieldset><span role="status">${message === course.resource_code ? "Сохранено" : ""}</span></form>`).join("");
+    }
+    let loaded = false;
+    details.addEventListener("toggle", async () => {
+      if (!details.open || loaded) return;
+      loaded = true;
+      try { render((await fetchAdmin(userPath + "/course-accesses")).courses); }
+      catch (error) { editor.textContent = error.message; loaded = false; }
+    });
+    editor.addEventListener("change", (event) => {
+      const {entitled,start_open,all_lessons_open} = event.target.form.elements;
+      if (!entitled.checked) start_open.checked = false;
+      if (!start_open.checked) all_lessons_open.checked = false;
+      start_open.disabled = !entitled.checked;
+      all_lessons_open.disabled = !start_open.checked;
+    });
+    editor.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.target;
+      const code = form.dataset.course;
+      const data = Object.fromEntries([...form.querySelectorAll("input")].map(input => [input.name,input.checked]));
+      editor.querySelectorAll("fieldset").forEach(fieldset => { fieldset.disabled = true; });
+      try {
+        const result = await fetchAdmin(userPath + "/course-accesses/" + encodeURIComponent(code),"PUT",data);
+        render(result.courses,code);
+      } catch (error) {
+        const courses = await fetchAdmin(userPath + "/course-accesses").catch(() => null);
+        if (courses) render(courses.courses);
+        else loaded = false;
+        const status = [...editor.querySelectorAll("[data-course]")].find(item => item.dataset.course === code)?.querySelector("[role=status]");
+        if (status) status.textContent = error.message;
+      }
+    });
+  }
+
   async function showProfile() {
     const id = params.get("user");
     if (!id) throw new Error("Карточка не указана");
     const userPath = "/admin/api/users/" + encodeURIComponent(id);
     const user = await fetchAdmin(userPath);
     const source = params.get("from");
-    const from = ["leads", "sales", "reconciliation"].includes(source) ? source : "reconciliation";
+    const from = ["leads", "sales", "reconciliation", "historical-sales"].includes(source) ? source : "reconciliation";
     const back = {view: from};
     if (from === "reconciliation" && params.has("status")) back.status = params.get("status");
     if (from === "reconciliation" && params.has("category")) back.category = params.get("category");
     const previous = new URLSearchParams(params.get("back") || "");
-    const backUrl = ["leads", "sales"].includes(from) && previous.get("view") === from
+    const backUrl = ["leads", "sales", "historical-sales"].includes(from) && previous.get("view") === from
       ? linkTo(previous) : linkTo(back);
     const row = (title, text) => `<div class="item"><div><b>${esc(title)}</b><p class="muted note-text">${esc(text)}</p></div></div>`;
     const group = (title, rows) => `<section class="card board-history-card"><h3>${title}</h3>${rows.join("") || '<p class="muted">Нет записей</p>'}</section>`;
@@ -160,6 +230,16 @@
       <h2>${esc(user.display_name || user.emails?.[0]?.email || "Без имени")}</h2>
       <p class="muted">${esc((user.emails || []).map(x => x.email).join(", "))}</p>
       <a class="control" href="${esc(linkTo({user: id, tab: "payments"}))}" data-active-card hidden>Рабочая карточка</a>
+      <details><summary>Почта и вход</summary>
+        <form class="board-history-form" data-profile-form="email">
+          <label>Привязать почту<input type="email" name="email" maxlength="320" required></label>
+          <div class="board-history-actions"><button class="primary">Привязать</button></div><span class="muted" role="status"></span>
+        </form>
+        <div class="board-history-actions">
+          ${user.credential?.password_available ? '<button type="button" class="control" data-credential="reveal">Показать пароль</button>' : ""}
+          ${user.emails?.length ? '<button type="button" class="control" data-credential="reset">Задать новый пароль</button>' : ""}
+        </div><output data-password></output>
+      </details>
       <details><summary>Изменить имя</summary><form class="board-history-form" data-profile-form="name">
         <label>Имя<input name="display_name" maxlength="255" value="${esc(user.display_name)}" required></label>
         <div class="board-history-actions"><button class="primary">Сохранить</button></div><span class="muted" role="status"></span>
@@ -170,6 +250,8 @@
       </form></details>
       </section>
       ${entries.join("")}
+      <section class="card board-history-card"><details data-profile-courses><summary>Управление доступом к курсам</summary>
+        <div data-course-editor><p>Загружаю права…</p></div></details></section>
       <section class="card board-history-card"><h3>История из источников</h3>
       ${records(user.historical_sources || []) || '<p class="muted">Исторических записей пока нет</p>'}</section>`;
     fetchAdmin(route + "api/" + encodeURIComponent(id)).then(() => {
@@ -182,13 +264,30 @@
         const button = form.querySelector("button");
         button.disabled = true;
         try {
-          const name = form.dataset.profileForm === "name";
-          await fetchAdmin(userPath + (name ? "" : "/notes"), name ? "PATCH" : "POST", Object.fromEntries(new FormData(form)));
+          const action = form.dataset.profileForm;
+          const suffix = {name:"", note:"/notes", email:"/email"}[action];
+          await fetchAdmin(userPath + suffix, action === "name" ? "PATCH" : "POST", Object.fromEntries(new FormData(form)));
           await showProfile();
         } catch (error) { form.querySelector("[role=status]").textContent = error.message; }
         finally { button.disabled = false; }
       });
     }
+    for (const button of panel.querySelectorAll("[data-credential]")) {
+      button.addEventListener("click", async () => {
+        const action = button.dataset.credential;
+        if (action === "reset" && user.credential?.exists &&
+            !window.confirm("Текущий пароль перестанет работать, а все входы клиента завершатся. Продолжить?")) return;
+        const output = panel.querySelector("[data-password]");
+        button.disabled = true;
+        output.textContent = "";
+        try {
+          const result = await fetchAdmin(userPath + "/credential/" + action, "POST", {});
+          output.textContent = result.password;
+        } catch (error) { output.textContent = error.message; }
+        finally { button.disabled = false; }
+      });
+    }
+    bindCourseEditor(userPath);
   }
 
   panel.addEventListener("click", (event) => {
@@ -216,7 +315,7 @@
   });
   panel.addEventListener("submit", async (event) => {
     const form = event.target.closest(".board-history-form");
-    if (!form || form.dataset.profileForm) return;
+    if (!form || form.dataset.profileForm || form.dataset.course) return;
     event.preventDefault();
     const buttons = form.querySelectorAll("button");
     buttons.forEach((button) => { button.disabled = true; });
@@ -237,5 +336,6 @@
     } catch (error) { form.querySelector("[role=status]").textContent = error.message; }
     finally { buttons.forEach((button) => { button.disabled = false; }); }
   });
-  (view === "history" ? showProfile() : showQueue()).catch(showError);
+  const render = {history:showProfile,reconciliation:showQueue,"historical-sales":showHistoricalSales}[view];
+  render().catch(showError);
 })();

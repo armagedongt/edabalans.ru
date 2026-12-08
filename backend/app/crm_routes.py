@@ -32,7 +32,7 @@ from app.auth import (
 from app.config import Settings, get_settings
 from app.admin_assets import admin_file, version_admin_html
 from app.site_links import public_site_origin
-from app.crm_history import add_question, evidence_for, questions, set_question_state, unassigned_evidence
+from app.crm_history import add_question, evidence_for, historical_purchases, questions, set_question_state, unassigned_evidence
 from app.crm_service import (
     add_note,
     add_tag,
@@ -615,12 +615,13 @@ def admin_users(
     masterclass_access: bool | None = Query(default=None),
     accompaniment_status: str = Query(default="all", pattern="^(all|active|former)$"),
     tag_id: uuid.UUID | None = Query(default=None),
+    include_historical: bool = False,
     limit: int = Query(default=100, ge=1, le=250),
     offset: int = Query(default=0, ge=0),
     _: str = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> list[dict]:
-    return list_users(db, query=q, buyers_only=buyers_only, buyer_kind=buyer_kind, product_code=product_code, first_seen_from=first_seen_from, first_seen_to=first_seen_to, masterclass_access=masterclass_access, accompaniment_status=accompaniment_status, tag_id=tag_id, limit=limit, offset=offset)
+    return list_users(db, query=q, buyers_only=buyers_only, buyer_kind=buyer_kind, product_code=product_code, first_seen_from=first_seen_from, first_seen_to=first_seen_to, masterclass_access=masterclass_access, accompaniment_status=accompaniment_status, tag_id=tag_id, include_historical=include_historical, limit=limit, offset=offset)
 
 
 @router.get("/admin/api/users/{user_id}")
@@ -668,6 +669,17 @@ def admin_reconciliation_archive(
     db: Session = Depends(get_db),
 ) -> dict:
     return unassigned_evidence(db, offset, limit)
+
+
+@router.get("/admin/api/crm/reconciliation/purchases")
+def admin_historical_purchases(
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+    q: str = Query("", max_length=255),
+    _: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    return historical_purchases(db, offset, limit, q)
 
 
 @router.post("/admin/api/crm/reconciliation", status_code=201)

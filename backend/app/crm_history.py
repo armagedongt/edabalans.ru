@@ -4,13 +4,25 @@ import hashlib
 import uuid
 from urllib.parse import urlsplit
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, or_, select
 
-from app.models import ImportBatch, LegacyImportRecord, User
+from app.models import ImportBatch, LegacyImportRecord, User, UserEmail
 
 EVIDENCE_SOURCE = "crm_reconciliation_evidence_v1"
 ISSUE_SOURCE = "crm_reconciliation_issues_v1"
 QUESTION_STATES = {"open", "deferred", "closed"}
+PAID_EVIDENCE_STATES = (
+    "source_paid", "ledger_history", "archived_payment", "historical_provider",
+    "confirmed_in_yookassa", "verified_provider_history", "payment_matched",
+    "linked_existing_history", "payment_review",
+)
+
+
+def paid_evidence():
+    return (
+        LegacyImportRecord.source == EVIDENCE_SOURCE,
+        LegacyImportRecord.raw_payload["state"].as_string().in_(PAID_EVIDENCE_STATES),
+    )
 
 
 def record_hash(key):
@@ -47,6 +59,24 @@ def unassigned_evidence(db, offset, limit):
     state_counts, _ = question_counts(db)
     return {"rows": [serialize_evidence(row) for row in rows[:limit]], "more": len(rows) > limit,
             "state_counts": state_counts}
+
+
+def historical_purchases(db, offset, limit, query):
+    data = LegacyImportRecord.raw_payload["data"]
+    rows = (select(LegacyImportRecord, User.display_name)
+            .join(User, User.id == LegacyImportRecord.user_id)
+            .where(*paid_evidence(), User.merged_into_user_id.is_(None)))
+    if query.strip():
+        pattern = f"%{query.strip()}%"
+        rows = rows.where(or_(
+            User.display_name.ilike(pattern), data["email"].as_string().ilike(pattern),
+            data["purpose_raw"].as_string().ilike(pattern), data["product_name_raw"].as_string().ilike(pattern),
+            exists(select(UserEmail.id).where(UserEmail.user_id == User.id, UserEmail.email_normalized.ilike(pattern))),
+        ))
+    result = db.execute(rows.order_by(data["paid_at"].as_string().desc().nullslast(), LegacyImportRecord.id)
+                        .offset(offset).limit(limit + 1)).all()
+    return {"rows": [dict(serialize_evidence(row), owner=str(row.user_id), display_name=name)
+                     for row, name in result[:limit]], "more": len(result) > limit}
 
 
 def serialize_question(row):
