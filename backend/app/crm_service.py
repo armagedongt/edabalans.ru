@@ -277,7 +277,18 @@ def list_users(
     if buyers_only or buyer_kind == "buyers":
         stmt = stmt.where(buyer)
     elif buyer_kind == "non_buyers":
-        stmt = stmt.where(~buyer)
+        if compact:
+            paid_users = select(Payment.user_id).where(
+                Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES), Payment.user_id.is_not(None),
+            )
+            stmt = stmt.where(User.id.not_in(paid_users))
+            if include_historical:
+                historical_buyers = select(LegacyImportRecord.user_id).where(
+                    *paid_evidence(), LegacyImportRecord.user_id.is_not(None),
+                )
+                stmt = stmt.where(User.id.not_in(historical_buyers))
+        else:
+            stmt = stmt.where(~buyer)
     if product_code: stmt = stmt.where(exists(select(Payment.id).join(Product, Product.id == Payment.product_id).where(Payment.user_id == User.id, Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES), Product.code == product_code)))
     if first_seen_from: stmt = stmt.where(User.first_seen_at >= datetime.combine(first_seen_from, time.min, tzinfo=MOSCOW_TZ).astimezone(timezone.utc))
     if first_seen_to: stmt = stmt.where(User.first_seen_at < datetime.combine(first_seen_to + timedelta(days=1), time.min, tzinfo=MOSCOW_TZ).astimezone(timezone.utc))

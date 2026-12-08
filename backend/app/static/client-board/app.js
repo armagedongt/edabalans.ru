@@ -41,6 +41,10 @@ let openedProfile='';
 q('#search').value=boardParams.get('q')||'';
 const peopleScope=q('#search-all-people');
 if(peopleScope)peopleScope.checked=leadScope!=='non_buyers';
+const leadOptions=new URLSearchParams();
+for(const key of ['product_code','tag_id','first_seen_from','first_seen_to','masterclass_access','accompaniment_status']){
+ if(boardParams.get(key))leadOptions.set(key,boardParams.get(key));
+}
 function profile(id){return {...clients.find(x=>x.id===id),...details[id]};}
 async function request(path,body){
  const headers={'X-Client-Board-Request':'1'};
@@ -119,6 +123,8 @@ function drawList(){
   }
   document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.filter===filter)));
   if(peopleScope)peopleScope.closest('label').hidden=filter!=='leads';
+  const reset=q('[data-action="clear-lead-filters"]');
+  if(reset)reset.hidden=filter!=='leads'||!leadOptions.size;
   q('#search').placeholder=filter==='leads'?'Имя, почта, телефон или мессенджер':'Имя или почта';
   q('#search').setAttribute('aria-label',q('#search').placeholder);
   if(filter==='leads'){drawLeads();return;}
@@ -176,16 +182,17 @@ async function loadLeads(offset=0){
  leadController?.abort();
  const controller=new AbortController();
  leadController=controller;
- leadState='loading';drawLeads();
- const query=new URLSearchParams({buyer_kind:leadScope,include_historical:'true',compact:'true',
-   q:q('#search').value.trim(),limit:leadPageSize+1,offset});
+ leadOffset=offset;leadState='loading';drawLeads();
+ const query=new URLSearchParams(leadOptions);
+ for(const [key,value] of Object.entries({buyer_kind:leadScope,include_historical:'true',compact:'true',
+   q:q('#search').value.trim(),limit:leadPageSize+1,offset}))query.set(key,value);
  try{
    const response=await fetch('/admin/api/users?'+query,{cache:'no-store',signal:controller.signal});
    if(response.status===401){location.href='/admin?'+new URLSearchParams({next:location.pathname+location.search});return;}
    if(!response.ok)throw Error('Список не загрузился');
    const rows=await response.json();
    if(controller.signal.aborted||filter!=='leads')return;
-   leadOffset=offset;leadMore=rows.length>leadPageSize;leadRows=rows.slice(0,leadPageSize);
+   leadMore=rows.length>leadPageSize;leadRows=rows.slice(0,leadPageSize);
    leadState='ready';drawLeads();
  }catch(error){
    if(controller.signal.aborted||filter!=='leads')return;
@@ -464,6 +471,12 @@ async function openCard(id,focusTasks){
  q('#workspace').classList.add('detail-open');drawList();
  if(clients.some(person=>person.id===id))renderDetail();
  if(innerWidth<=980)window.scrollTo(0,0);
+ if(!rosterLoaded&&leadRows.some(person=>person.id===id&&person.buyer)){
+   openedProfile='';
+   q('#detail').innerHTML='<p class="empty" role="status">Загружаю карточку…</p>';
+   await refresh().catch(()=>{});
+   if(selected!==id)return;
+ }
  await loadSelectedCard();
  if(focusTasks&&selected===id)q('#tasks')?.scrollIntoView({block:'nearest'});
 }
@@ -495,6 +508,14 @@ document.addEventListener('click',event=>{
   if(d.accessKey){attempt(()=>toggleAccess(d.accessKey,Number(d.accessRank)));return;}
   if(d.filter){chooseFilter(d.filter);return;}
   if(d.leadPage){attempt(()=>loadLeads(Math.max(0,leadOffset+Number(d.leadPage)*leadPageSize)));return;}
+  if(d.action==='clear-lead-filters'){
+    const url=new URL(location.href);
+    for(const key of leadOptions.keys())url.searchParams.delete(key);
+    for(const key of [...leadOptions.keys()])leadOptions.delete(key);
+    history.replaceState(null,'',url);
+    drawList();attempt(loadLeads);
+    return;
+  }
   if(d.open){attempt(()=>openCard(d.open,d.section==='tasks'));return;}
   if(d.chat){const p=profile(d.id);showModal('contact',names[d.chat],'<p class="subtitle">'+escapeHTML(p.name||p.email||'Без имени')+' · ID '+escapeHTML(p.contacts[d.chat].id||'не указан')+'</p><p><a class="control" href="'+base+'/?view=history&amp;user='+encodeURIComponent(p.id)+'">Открыть контакты</a></p>',false);return;}
   if(d.tab){tab=d.tab;chosenDay=0;renderDetail();if(tab==='materials')attempt(()=>loadMaterials(selected)); if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(selected));return;}
@@ -678,7 +699,14 @@ if(!window.BoardReconciliation?.active && !window.BoardRegister?.active){
  document.querySelector('[data-board-view="clients"]')?.setAttribute('aria-current','page');
  if(filter==='leads'){
    drawList();attempt(loadLeads);
-   if(selected){q('#workspace').classList.add('detail-open');attempt(loadSelectedCard);}
+   if(selected){
+     const requested=selected;
+     q('#workspace').classList.add('detail-open');
+     attempt(async()=>{
+       if(leadScope!=='non_buyers')await refresh().catch(()=>{});
+       if(selected===requested)await loadSelectedCard();
+     });
+   }
    else renderDetail();
  }else attempt(refresh);
  setInterval(()=>{if(filter!=='leads'&&!document.hidden&&!q('#dialog').open)attempt(refresh);},60000);
