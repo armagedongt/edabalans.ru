@@ -20,3 +20,10 @@ html[data-account-theme="dark"] .edb-product-popup footer { background: var(--ac
 html[data-account-theme="dark"] .edb-product-popup header button { color: var(--account-theme-ink); }
 html[data-account-theme="dark"] .edb-product-popup a { color: var(--account-theme-blue); }
 html[data-account-theme="dark"] .edb-product-popup button:disabled { background: var(--account-theme-bg); color: var(--account-theme-muted); border-color: var(--account-theme-border); }
+
+body:has(#account-app) .edb-product-popup button[data-product-buy]:enabled{
+  background:var(--ed-orange-action,#ff682e);color:#fff;border-color:transparent;
+}
+body:has(#account-app) .edb-product-popup button[data-product-buy]:enabled:hover{
+  background:var(--ed-orange-action-hover,#f05b24);box-shadow:0 1px 3px #7f361b29;
+}

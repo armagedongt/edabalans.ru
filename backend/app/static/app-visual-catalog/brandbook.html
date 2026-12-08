@@ -192,25 +192,34 @@
   <script>
     const styles = getComputedStyle(document.documentElement);
     document.querySelectorAll('[data-value]').forEach(node => { node.textContent = styles.getPropertyValue(node.dataset.value).trim(); });
-    if (['127.0.0.1','localhost'].includes(location.hostname)) {
+    const isLocalPreview = ['127.0.0.1','localhost'].includes(location.hostname);
+    async function showWorkingComponents() {
+      let context;
+      if (isLocalPreview) context={can_manage:true,actor:{user_id:'owner',email:'demo@example.test'}};
+      else {
+        const response=await fetch('/api/apps/manager/context',{credentials:'same-origin',cache:'no-store'});
+        if(!response.ok)return;
+        context=await response.json();
+      }
+      if(!context.can_manage)return;
       for(const example of document.querySelectorAll('[data-local-frame]')){
         example.addEventListener('toggle',()=>{
           if(!example.open||example.querySelector('iframe'))return;
+          const fallback=example.querySelector('a');
           const frame=document.createElement('iframe');
           frame.title=example.querySelector('summary').textContent;
-          frame.src=example.dataset.localFrame;
-          example.querySelector('p').replaceWith(frame);
+          frame.src=isLocalPreview?example.dataset.localFrame:fallback.href;
+          example.append(frame);
         });
       }
       const picker=document.getElementById('brandbook-client-picker');
       const switcher=document.getElementById('brandbook-app-switch');
-      import('/assets/app-client-picker.mjs').then(({mount})=>{
-        const context={can_manage:true,actor:{user_id:'owner',email:'demo@example.test'}};
-        mount(picker,'strength',context,location.origin);
-        mount(switcher,'account',context,location.origin);
-        picker.hidden=switcher.hidden=false;
-      }).catch(()=>{});
+      const {mount}=await import('/assets/app-client-picker.mjs?v=20261208-final-cabinet');
+      mount(picker,'strength',context,location.origin);
+      mount(switcher,'account',context,location.origin);
+      picker.hidden=switcher.hidden=false;
     }
+    showWorkingComponents().catch(()=>{});
     document.querySelector('#show-eye').addEventListener('click', event => {
       const control = event.currentTarget;
       control.setAttribute('aria-pressed', String(control.getAttribute('aria-pressed') !== 'true'));
