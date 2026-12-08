@@ -17,7 +17,7 @@ const projectMap = { modules: modulesToml.split(/\r?\n(?=\[\[modules\]\])/).map(
   const catalog = block.match(/^admin_catalog\s*=\s*\[([^\]]*)\]\s*$/m)?.[1] || "";
   const admin_catalog = [...catalog.matchAll(/\{([^{}]+)\}/g)].map((entry) => {
     const item = {};
-    for (const field of entry[1].matchAll(/(category|order|url|label|description|icon)\s*=\s*(?:"((?:\\.|[^"])*)"|(\d+))/g)) {
+    for (const field of entry[1].matchAll(/(category|order|url|label|description|icon|hub_section|hub_label)\s*=\s*(?:"((?:\\.|[^"])*)"|(\d+))/g)) {
       item[field[1]] = field[3] == null ? JSON.parse(`"${field[2]}"`) : Number(field[3]);
     }
     return item;
@@ -95,7 +95,8 @@ const server = createServer((request, response) => {
   const url = new URL(request.url, "http://127.0.0.1");
   if (url.pathname === "/admin") {
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    return response.end(readFileSync(path.join(staticRoot, "admin-catalog.html")));
+    const page = url.searchParams.get("view") === "menu" ? "admin-catalog.html" : "admin-hub.html";
+    return response.end(readFileSync(path.join(staticRoot, page)));
   }
   if (url.pathname === "/favicon.png") {
     response.writeHead(200, { "Content-Type": "image/png" });
@@ -122,6 +123,8 @@ const server = createServer((request, response) => {
   }
   const assets = {
     "/admin/static/admin.css": "admin.css",
+    "/admin/static/admin-hub.css": "admin-hub.css",
+    "/admin/static/admin-hub.js": "admin-hub.js",
     "/admin/static/admin-shell.css": "admin-shell.css",
     "/admin/static/admin-shell.js": "admin-shell.js",
     "/admin/static/admin.js": "admin.js",
@@ -243,9 +246,25 @@ if (process.env.ADMIN_SHELL_PREVIEW_ONLY === "1") {
 const browser = await chromium.launch({ headless: true });
 const evidence = process.env.ADMIN_SHELL_EVIDENCE_DIR;
 
-for (const width of [360, 430, 759, 761, 768, 1440]) {
+for (const width of [390, 1440]) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   await page.goto(`http://127.0.0.1:${port}/admin`);
+  const catalog = page.getByRole("tabpanel");
+  const crm = catalog.getByRole("link", { name: /^CRM / });
+  assert.equal(new URL(await crm.getAttribute("href")).pathname, "/admin/client-board/");
+  await catalog.getByRole("link", { name: /^Брендбук / }).waitFor();
+  await page.getByRole("tab", { name: "Личное", exact: true }).click();
+  await catalog.getByRole("link", { name: /^Путешествие / }).waitFor();
+  assert.equal(await crm.count(), 0);
+  await page.getByRole("tab", { name: "Техническое", exact: true }).click();
+  await catalog.getByRole("link", { name: /^Перенос кабинетов — письма / }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.close();
+}
+
+for (const width of [360, 430, 759, 761, 768, 1440]) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  await page.goto(`http://127.0.0.1:${port}/admin?view=menu`);
   await page.getByRole("link", { name: "Финансовая модель" }).waitFor();
   assert.ok(await page.locator(".admin-brand img").evaluate((node) => node.complete && node.naturalWidth > 0));
   assert.equal(await page.getByText("Служебное", { exact: true }).count(), 1);
@@ -257,9 +276,9 @@ for (const width of [360, 430, 759, 761, 768, 1440]) {
   assert.equal(await page.locator('.admin-nav-disabled:has-text("Telegram-бот")').getAttribute("href"), null);
   assert.ok(await page.locator("body").evaluate((node) => node.scrollWidth <= node.clientWidth));
   assert.equal(await page.getByRole("link", { name: "Доска клиентов", exact: true }).locator(".admin-nav-icon").textContent(), "☷");
-  assert.equal(await page.getByRole("link", { name: "DQS" }).locator(".admin-nav-icon").textContent(), "🥑");
-  assert.equal(await page.getByRole("link", { name: "Силовые" }).locator(".admin-nav-icon").textContent(), "💪");
-  assert.equal(await page.getByRole("link", { name: "Метаболизм" }).locator(".admin-nav-icon").textContent(), "🔥");
+  assert.equal(await page.getByRole("link", { name: "DQS", exact: true }).locator(".admin-nav-icon").textContent(), "🥑");
+  assert.equal(await page.getByRole("link", { name: "Силовые", exact: true }).locator(".admin-nav-icon").textContent(), "💪");
+  assert.equal(await page.getByRole("link", { name: "Метаболизм", exact: true }).locator(".admin-nav-icon").textContent(), "🔥");
   assert.equal(await page.getByRole("link", { name: "Определитель допродаж" }).locator(".admin-nav-icon").textContent(), "🎯");
   const offerCategory = await page.getByRole("link", { name: "Определитель допродаж" }).evaluate((node) => { let current = node.previousElementSibling; while (current && current.tagName !== "SPAN") current = current.previousElementSibling; return current?.textContent.trim(); });
   const contentCategory = await page.getByRole("link", { name: "Каталог материалов" }).evaluate((node) => { let current = node.previousElementSibling; while (current && current.tagName !== "SPAN") current = current.previousElementSibling; return current?.textContent.trim(); });
@@ -559,7 +578,7 @@ for (const [name, route] of Object.entries(integratedPages)) {
   assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "Силовые", exact: true }).getAttribute("href"), "/admin/strength?user=u1");
   assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "Метаболизм", exact: true }).getAttribute("href"), "/admin/metabolism?user=u1");
   assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "Продукты и описания", exact: true }).getAttribute("href"), "/admin/products?user=u1");
-  assert.equal(await page.getByRole("link", { name: "Личный кабинет" }).getAttribute("href"), "/lk");
+  assert.equal(await page.locator(".admin-shell-footer").getByRole("link", { name: "Личный кабинет" }).getAttribute("href"), "/lk");
   await page.close();
 }
 
