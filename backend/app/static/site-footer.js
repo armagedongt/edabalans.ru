@@ -18,6 +18,8 @@
     disclaimer: publicRoot + '/legal/disclaimer'
   };
 
+  var PUBLIC_MOBILE = ['public-mobile-text', 'public-mobile-small', 'public-mobile-panel', 'public-mobile-legal-first', 'public-mobile-contacts-first'];
+
   var CSS = [
     '.eb-footer{--eb-footer-gap:29px;box-sizing:border-box;width:100%;padding-block-start:var(--eb-footer-gap);background:transparent;color:inherit;font:var(--ed-text-weight,400) var(--type-body,var(--ed-text-size,16px))/var(--ed-text-leading,1.55) var(--ed-font-body,Manrope,Arial,sans-serif)}',
     'body:has(#article:not([hidden], [hidden] *)) .eb-footer{font-size:var(--ed-article-size,17px)}',
@@ -80,16 +82,23 @@
       '.eb-footer__mobile{display:none}.eb-footer__desktop{display:inline}.eb-footer__document-pair .eb-footer__offer{display:contents}' +
       '.eb-footer__documents{grid-area:documents;margin-top:0}.eb-footer__document-pair{flex-direction:row;justify-content:flex-start;flex-wrap:wrap;gap:0 .35em}' +
     '}',
-    '.eb-footer--private-compact-blue .eb-footer__contacts-trigger{color:#175cad;font-weight:inherit}',
-    '.eb-footer:is(.eb-footer--private-compact,.eb-footer--public-adaptive) a{text-underline-offset:auto;text-decoration-thickness:auto}',
-    '@media(max-width:700px){.eb-footer--public-adaptive{--eb-footer-gutter:20px}}',
+    '.eb-footer__mobile-preview{display:none}',
+    '.eb-footer__preview-contacts p,.eb-footer__preview-legal p{margin:0}',
+    '.eb-footer__preview-contacts a{color:#175cad}',
+    '.eb-footer__preview-contacts{display:grid;gap:3px}',
+    '.eb-footer__preview-legal{overflow-wrap:break-word}',
+    '.eb-footer__preview-legal p + p{margin-top:3px}',
+    '.eb-footer--public-mobile-small .eb-footer__preview-legal,.eb-footer--public-mobile-panel .eb-footer__preview-legal{font-size:.875em}',
+    '.eb-footer--public-mobile-panel .eb-footer__preview-contacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}',
+    '.eb-footer__preview-card{padding:7px 4px;background:#edf3fa;border:1px solid #d5e0ee;border-radius:8px}',
+    '.eb-footer__preview-card .eb-footer__contact-pair{display:block}',
     '@container eb-footer (max-width:659px){'+
-      '.eb-footer--public-adaptive .eb-footer__row{grid-template-columns:max-content max-content;justify-content:space-between;grid-template-areas:"owner read" "documents write" "documents rights";column-gap:8px;text-align:left;font-size:min(var(--ed-label-size,14px),calc(2.4cqi - .2px));white-space:nowrap;line-height:1.55;-webkit-text-size-adjust:none;text-size-adjust:none}' +
-      '.eb-footer--public-adaptive .eb-footer__owner{grid-area:owner;font-size:inherit}.eb-footer--public-adaptive .eb-footer__details{display:inline}.eb-footer--public-adaptive :is(.eb-footer__mobile,.eb-footer__rights-short){display:none}.eb-footer--public-adaptive .eb-footer__desktop{display:inline}' +
-      '.eb-footer--public-adaptive .eb-footer__documents{grid-area:documents;margin:0;font-size:inherit}.eb-footer--public-adaptive .eb-footer__document-pair{flex-direction:row;align-items:baseline;gap:.35em}' +
-      '.eb-footer--public-adaptive .eb-footer__row .eb-footer__read{grid-area:read;margin:0}.eb-footer--public-adaptive .eb-footer__write{grid-area:write}.eb-footer--public-adaptive .eb-footer__rights{grid-area:rights;display:block}' +
-      '.eb-footer--public-adaptive .eb-footer__row :is(.eb-footer__read,.eb-footer__write,.eb-footer__rights){font-size:inherit;line-height:inherit;text-align:right}.eb-footer--public-adaptive .eb-footer__contact-pair a{color:#175cad}' +
-    '}'
+      '.eb-footer--mobile-preview .eb-footer__row{display:none}' +
+      '.eb-footer__mobile-preview{display:grid;gap:12px;text-align:center;font-size:var(--ed-label-size,14px);line-height:1.55}' +
+    '}',
+    '.eb-footer--private-compact a{text-underline-offset:auto;text-decoration-thickness:auto}',
+    '@media(max-width:700px){.eb-footer--mobile-preview{--eb-footer-gutter:24px}}',
+    '@container eb-footer (min-width:660px){.eb-footer--public a{text-underline-offset:auto;text-decoration-thickness:auto}.eb-footer--public .eb-footer__contact-pair a{color:#175cad}}'
   ].join('');
 
   function link(url, text) {
@@ -106,26 +115,45 @@
       ' <span class="day-discussion-privacy">' + link(LINKS.privacy, 'Политика обработки персональных данных') + '</span>';
   }
 
-  function compactPrivateMarkup(mode) {
-    var style = mode === 'private-compact-blue' ? ' eb-footer--private-compact-blue' : '';
-    return '<footer class="eb-footer eb-footer--private-compact' + style + '" aria-label="Подвал личного кабинета">' +
+  function compactPrivateMarkup() {
+    return '<footer class="eb-footer eb-footer--private-compact" aria-label="Подвал личного кабинета">' +
       '<div class="eb-footer__inner"><div class="eb-footer__compact-row">' +
-      '<div><p>' + link(LINKS.privacy, 'Полит. обработки персональных данных') + '</p>' +
-      '<p>' + link(LINKS.offer, 'Оферта') + '. ' + link(LINKS.disclaimer, 'Образовательный дисклеймер') + '</p>' +
+      '<div><p>' + link(LINKS.offer, 'Оферта') + ' / ' + link(LINKS.disclaimer, 'Образовательный дисклеймер') + '</p>' +
+      '<p>' + link(LINKS.privacy, 'Политика обработки персданных') + '</p>' +
       '<p>Копирование материалов запрещено</p></div>' +
-      '<div class="eb-footer__compact-owner"><p>ИП Воронцов Сергей</p><p class="eb-footer__inn">ИНН 230409966750</p>' +
-      '<p><button type="button" class="eb-footer__contacts-trigger" aria-haspopup="dialog">Контакты для связи</button></p></div></div></div>' +
+      '<div class="eb-footer__compact-owner"><p><button type="button" class="eb-footer__contacts-trigger" aria-haspopup="dialog">Контакты для связи</button></p>' +
+      '<p>ИП Воронцов Сергей</p><p class="eb-footer__inn">ИНН 230409966750</p></div></div></div>' +
       '<dialog class="eb-footer__contacts" aria-label="Контакты для связи">' +
       '<form method="dialog"><button class="eb-footer__contacts-close" type="submit" aria-label="Закрыть">×</button></form>' +
       '<h2>Контакты для связи</h2><p><span class="eb-footer__contacts-label">Читать мой канал:</span>' + contactPair(LINKS.telegramChannel, LINKS.maxChannel) + '</p>' +
       '<p><span class="eb-footer__contacts-label">Написать мне лично:</span>' + contactPair(LINKS.telegram, LINKS.max) + '</p></dialog></footer>';
   }
 
+  function publicMobilePreview(mode) {
+    var card = mode === 'public-mobile-panel' ? ' class="eb-footer__preview-card"' : '';
+    var contacts = '<div class="eb-footer__preview-contacts">' +
+      '<p' + card + '>Читать мой канал: ' + contactPair(LINKS.telegramChannel, LINKS.maxChannel) + '</p>' +
+      '<p' + card + '>Написать мне лично: ' + contactPair(LINKS.telegram, LINKS.max) + '</p></div>';
+    var owner = '© ' + new Date().getFullYear() + ' ИП Воронцов Сергей ИНН 230409966750 ' + link(LINKS.offer, 'Оферта');
+    var documents = link(LINKS.privacy, 'Политика обработки персональных данных') + ' ' +
+      link(LINKS.disclaimer, 'Образовательный дисклеймер');
+    var rights = 'Копирование материалов запрещено';
+    var grouped = mode === 'public-mobile-legal-first' || mode === 'public-mobile-contacts-first';
+    var legal = '<div class="eb-footer__preview-legal">' + (grouped
+      ? '<p>' + owner + '</p><p>' + documents + '</p><p>' + rights + '</p>'
+      : '<p>' + owner + ' ' + documents + ' ' + rights + '</p>') + '</div>';
+    return '<div class="eb-footer__mobile-preview">' +
+      (mode === 'public-mobile-legal-first' ? legal + contacts : contacts + legal) + '</div>';
+  }
+
   function footerMarkup(mode) {
-    if (mode === 'private-compact' || mode === 'private-compact-blue') return compactPrivateMarkup(mode);
-    var publicAdaptive = mode === "public-adaptive";
-    if (publicAdaptive) mode = "public";
-    return '<footer class="eb-footer eb-footer--' + mode + (publicAdaptive ? ' eb-footer--public-adaptive' : '') + '" aria-label="Подвал сайта">' +
+    if (mode === 'private' || mode === 'private-compact') return compactPrivateMarkup();
+    var mobileVariant = mode === 'public-adaptive' ? PUBLIC_MOBILE[0] : mode;
+    var isPreview = PUBLIC_MOBILE.includes(mobileVariant);
+    var variantClass = isPreview ? ' eb-footer--mobile-preview eb-footer--' + mobileVariant : '';
+    if (isPreview) mode = 'public';
+    if (mode === 'private-legacy') mode = 'private';
+    return '<footer class="eb-footer eb-footer--' + mode + variantClass + '" aria-label="Подвал сайта">' +
       '<div class="eb-footer__inner"><div class="eb-footer__row">' +
         '<p class="eb-footer__owner"><span class="eb-footer__year">© ' + new Date().getFullYear() + ' </span>ИП Воронцов Сергей ' +
           '<span class="eb-footer__details"><span class="eb-footer__inn">ИНН 230409966750</span>' +
@@ -138,7 +166,7 @@
           '<div class="eb-footer__document-pair"><span class="eb-footer__desktop eb-footer__offer">' + link(LINKS.offer, 'Оферта') + '</span>' +
             '<span class="eb-footer__desktop" aria-hidden="true">/</span>' + link(LINKS.disclaimer, 'Образовательный дисклеймер') + '</div>' +
         '</div><p class="eb-footer__rights">'+(mode==='private'?'Копирование запрещено!':'Копирование материалов запрещено')+'</p>' +
-      '</div></div>' +
+      '</div>' + (isPreview ? publicMobilePreview(mobileVariant) : '') + '</div>' +
     '</footer>';
   }
 
@@ -152,7 +180,7 @@
 
   function modeFor(root, requestedMode) {
     var variant = requestedMode || root.getAttribute('data-edabalans-footer');
-    if (variant === 'private-compact' || variant === 'private-compact-blue' || variant === 'public-adaptive') return variant;
+    if (variant === 'private-compact' || variant === 'private-legacy' || variant === 'public-adaptive' || PUBLIC_MOBILE.includes(variant)) return variant;
     if (requestedMode === 'private') return 'private';
     if (requestedMode === 'public') return 'public';
     return root.getAttribute('data-edabalans-footer') === 'private' ? 'private' : 'public';
@@ -165,7 +193,7 @@
     if (root.getAttribute('data-edabalans-footer-mounted') === mode) return;
     root.setAttribute('data-edabalans-footer-mounted', mode);
     root.innerHTML = footerMarkup(mode);
-    if (mode === 'private-compact' || mode === 'private-compact-blue') {
+    if (mode === 'private' || mode === 'private-compact') {
       var dialog = root.querySelector('.eb-footer__contacts');
       var trigger = root.querySelector('.eb-footer__contacts-trigger');
       trigger.onclick = function () { dialog.showModal(); };
