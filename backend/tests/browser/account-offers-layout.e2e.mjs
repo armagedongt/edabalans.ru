@@ -13,6 +13,7 @@ const accountFragment = await readFile(new URL('apps/account.html', staticRoot),
 const lucideSprite = await readFile(new URL('ui-icons/lucide.svg', staticRoot), 'utf8');
 const installation = await readFile(new URL('account-install.html', staticRoot), 'utf8');
 const discussionCss = await readFile(new URL('masterclass-discussion.css', staticRoot), 'utf8');
+const pickerJs = await readFile(new URL('app-client-picker.mjs', staticRoot), 'utf8');
 const discussionJs = await readFile(new URL('masterclass-discussion.js', staticRoot), 'utf8');
 const accountCss = await readFile(new URL('account-visual.css', staticRoot), 'utf8');
 const accountThemeJs = await readFile(new URL('account-theme.js', staticRoot), 'utf8');
@@ -30,6 +31,7 @@ const accountData = {
   email: 'sergey@example.test',
   state: 'ready',
   masterclass_upgrade_available: true,
+  account_manager:{can_manage:true,actor:{email:'sergey@example.test'}},
   legal: {required: false, documents: []},
   courses: [
     {code: 'masterclass', title: 'Мастер-класс по изменению питания и пищевых привычек', summary: '20 дней последовательной программы.', tariff: 'С консультацией', app: 'masterclass-course', owned: true, ready: true, maintenance: false},
@@ -79,6 +81,7 @@ async function captureAccount() {
     const path = new URL(route.request().url()).pathname;
     if(path==='/lk/install')return route.fulfill({contentType:'text/html',body:installation});
     if(path==='/assets/ui-icons/lucide.svg')return route.fulfill({contentType:'image/svg+xml',body:lucideSprite});
+    if(path==='/assets/app-client-picker.mjs')return route.fulfill({contentType:'text/javascript',body:pickerJs});
     if(path==='/assets/masterclass-discussion.js')return route.fulfill({contentType:'text/javascript',body:discussionJs});
     if(path.startsWith('/assets/')&&path.endsWith('.css')){
       const css=await readFile(new URL(path.slice('/assets/'.length),staticRoot),'utf8').catch(()=> '');
@@ -209,11 +212,31 @@ async function captureAccount() {
         return area.right<=bounds.right&&area.bottom<=bounds.bottom;
       });
     })), `course content fits inside its card at ${width}`);
+    const switcher=page.getByRole('button',{name:'Выбрать приложение'});
+    await switcher.waitFor();
+    assert.equal(await switcher.locator('.ed-switch-label').textContent(),'Личный кабинет');
+    assert(await switcher.locator('.ed-switch-label').evaluate(label=>label.clientWidth>=label.scrollWidth));
+    if(width<=900){
+      const [controls,headerRow]=await Promise.all([page.locator('.ed-app-switch-bar').boundingBox(),page.locator('.account-identity-row').boundingBox()]);
+      assert(Math.abs(controls.width-headerRow.width)<1,`mobile selectors fill their row at ${width}`);
+    }
+    await switcher.click();
+    const currentApp=page.getByRole('navigation',{name:'Приложения'}).locator('[aria-current="page"]');
+    assert(await currentApp.isVisible());
+    await currentApp.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('.ed-app-switch-inline').count(),0);
+    assert(await switcher.evaluate(button=>document.activeElement===button));
     const [titleBox, sessionBox] = await Promise.all([
       page.locator('.account-title-row h1').boundingBox(),
       page.locator('.account-session').boundingBox(),
     ]);
-    assert(titleBox && sessionBox && sessionBox.y >= titleBox.y + titleBox.height, `account session must stay below title at ${width}`);
+    assert(titleBox && sessionBox);
+    if(width<=900)assert(sessionBox.y >= titleBox.y + titleBox.height, `account session must stay below title at ${width}`);
+    else{
+      const toolsBox=await page.locator('.account-head-tools').boundingBox();
+      assert(sessionBox.x>=titleBox.x+titleBox.width&&sessionBox.x+sessionBox.width<=toolsBox.x+1,`account session belongs between title and tools at ${width}`);
+    }
     assert(sessionBox.x >= titleBox.x-1, `account session must remain within the header at ${width}`);
     if (width === 768) {
       const columns = await page.locator('.application-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length);

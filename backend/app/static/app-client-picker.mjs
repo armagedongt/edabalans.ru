@@ -1,3 +1,5 @@
+const switchIcons = {dashboard:'layout-grid',account:'user-round',strength:'dumbbell',dqs:'chart-column',metabolism:'flame',recipes:'soup'};
+const switchIcon = (name, className) => `<span class="${className}" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/assets/ui-icons/lucide.svg#${name}"></use></svg></span>`;
 const supported = new Set(['account', 'strength', 'dqs', 'metabolism', 'recipes']);
 const appPaths = {account:'/lk', strength: '/training', dqs: '/dqs', metabolism: '/metabolism', recipes: '/recipes'};
 const appLabels = {account:'Личный кабинет', strength:'Силовые', dqs:'DQS', metabolism:'Калькулятор метаболизма', recipes:'Рецепты'};
@@ -48,14 +50,19 @@ export function mount(root, app, context, host, admin) {
       .ed-client-search button{display:grid;place-items:center;padding:0;border:1px solid var(--ed-app-line,#dce9f1);border-radius:8px;background:#fff;color:var(--ed-work-action,#0879b3)}
       .ed-client-search button[aria-pressed="true"]{border-color:var(--ed-work-action,#0879b3);background:var(--ed-work-soft,#edf8ff)}
       .ed-client-search svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-      .ed-strength-app-switch{position:relative;min-width:0}
-      .ed-strength-app-label{display:none}
-      #strength-app[data-journal-header="desktop"] .ed-strength-app-switch button{display:flex;align-items:center;gap:4px;box-sizing:border-box}
-      #strength-app[data-journal-header="desktop"] .ed-strength-app-switch img{width:24px;height:24px}
-      #strength-app[data-journal-header="desktop"] .ed-strength-app-label{display:inline}
-      #strength-app[data-journal-header="desktop"] .ed-strength-app-switch button::after{content:'';flex:none;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
-      #strength-app[data-journal-header="desktop"] .ed-strength-app-switch button[aria-expanded="true"]::after{transform:translateY(2px) rotate(225deg)}
-      .ed-app-switch-inline{position:absolute;inset:calc(100% + 4px) 0 auto auto;z-index:5;width:max-content;max-width:min(280px,70vw);padding:4px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:#fff;box-shadow:0 6px 16px #173a5320;font:700 13px/1.3 var(--ed-font-body,Manrope,Arial,sans-serif)}
+      .ed-anchored-app-switch{position:relative;min-width:0}
+      .ed-app-switch-trigger{display:flex;align-items:center;gap:5px;margin:0;padding:4px 7px;min-height:36px;font-weight:700}
+      .ed-switch-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+      .ed-switch-icon,.ed-switch-chevron{display:grid;place-items:center;flex:none;width:20px;height:20px}
+      .ed-switch-chevron{margin-inline-start:auto;border-radius:6px;background:var(--ed-work-soft,#edf8ff)}
+      .ed-switch-icon svg,.ed-switch-chevron svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+      .ed-app-switch-trigger[aria-expanded="true"] .ed-switch-chevron svg{transform:rotate(180deg)}
+      #strength-app .ed-strength-app-switch .ed-app-switch-trigger{min-width:0;font:700 13px/1.25 var(--ed-font-body,Manrope,Arial,sans-serif)}
+      #strength-app[data-journal-header="desktop"] .st-session-toolbar .st-header-tools:has(>.ed-strength-app-switch>.ed-app-switch-trigger){grid-template-columns:134px}
+      #strength-app[data-journal-header="mobile"] .st-top:has(>.st-header-tools>.ed-strength-app-switch){grid-template-columns:minmax(0,1fr) max-content}
+      #strength-app[data-journal-header="mobile"] .st-header-tools:has(>.ed-strength-app-switch){grid-template-columns:118px;grid-auto-columns:32px}
+      #strength-app[data-journal-header="mobile"] .ed-strength-app-switch :is(.ed-switch-icon,.ed-switch-chevron){width:17px}
+      .ed-app-switch-inline{position:absolute;inset:calc(100% + 4px) 0 auto auto;z-index:75;width:max-content;max-width:min(280px,calc(100vw - 24px));padding:4px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:#fff;box-shadow:0 6px 16px #173a5320;font:700 13px/1.3 var(--ed-font-body,Manrope,Arial,sans-serif)}
       .ed-app-switch-inline nav{display:grid}
       .ed-app-switch-inline a{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:6px;min-height:36px;padding:4px 8px;border-radius:6px;color:var(--ed-work-action,#0879b3);text-decoration:none}
       .ed-app-switch-inline a:is(:hover,:focus-visible,[aria-current]){background:var(--ed-work-soft,#edf8ff)}
@@ -83,18 +90,16 @@ export function mount(root, app, context, host, admin) {
     return url;
   }
   let closeInlineApps;
-  const inlineApps = () => root.dataset.journalHeader === 'desktop';
+  const inlineApps = () => app === 'account' || app === 'strength';
   function bindAppNavigation(panel, close, isOpen, inline) {
     const nav = panel.querySelector('nav'), status = panel.querySelector('[role=status]');
-    const icons = {dashboard:'▦',account:'👤',strength:'💪',dqs:'🥑',metabolism:'🔥',recipes:'🍲'};
     const labels = {dashboard:'Дашборд',account:'Личный кабинет',strength:'Силовые',dqs:'DQS',metabolism:'Кальк. метаболизма',recipes:'Рецепты'};
     function add(code, label, url) {
       const link = document.createElement('a');
       link.href = url.href;
       if (inline) {
-        const icon = document.createElement('span');
-        icon.setAttribute('aria-hidden','true'); icon.textContent = icons[code];
-        link.append(icon, document.createTextNode(labels[code]));
+        link.innerHTML = switchIcon(switchIcons[code], 'ed-switch-icon');
+        link.append(document.createTextNode(labels[code]));
       } else link.textContent = label;
       if (code === app) link.setAttribute('aria-current','page');
       nav.append(link);
@@ -145,9 +150,14 @@ export function mount(root, app, context, host, admin) {
     button.setAttribute('aria-label','Выбрать приложение');
     button.setAttribute('aria-haspopup','dialog');
     button.textContent = 'Приложения ▾';
-    if(app==='account')button.innerHTML='<span>Приложения</span><span class="account-profile-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/assets/ui-icons/lucide.svg#chevron-down"></use></svg></span>';
+    if(inlineApps()){
+      button.classList.add('ed-app-switch-trigger');
+      button.innerHTML=switchIcon(switchIcons[app], 'ed-switch-icon')+'<span class="ed-switch-label">'+appLabels[app]+'</span>'+switchIcon('chevron-down','ed-switch-chevron');
+      button.removeAttribute('aria-haspopup');
+      button.setAttribute('aria-expanded','false');
+    }
     button.onclick = () => {
-      const slot = button.closest('.ed-strength-app-switch');
+      const slot = button.closest('.ed-anchored-app-switch');
       if (slot && inlineApps()) {
         if (button.getAttribute('aria-expanded') === 'true') { closeInlineApps?.(); return; }
         closeInlineApps?.();
@@ -157,13 +167,18 @@ export function mount(root, app, context, host, admin) {
         function outside(event){ if(!slot.contains(event.target))close(); }
         function escape(event){ if(event.key==='Escape'){event.preventDefault();close();button.focus();} }
         function close(){
+          const returnFocus = panel.contains(document.activeElement);
           panel.remove(); button.setAttribute('aria-expanded','false');
+          if(returnFocus) button.focus({preventScroll:true});
           document.removeEventListener('click',outside);
           document.removeEventListener('keydown',escape);
           closeInlineApps=undefined;
         }
         bindAppNavigation(panel,close,()=>panel.isConnected,true);
         slot.append(panel); button.setAttribute('aria-expanded','true');
+        const bounds = panel.getBoundingClientRect();
+        const correction = Math.max(0,12-bounds.left)-Math.max(0,bounds.right-innerWidth+12);
+        if(correction)panel.style.translate = `${correction}px 0`;
         document.addEventListener('click',outside);
         document.addEventListener('keydown',escape);
         closeInlineApps=close;
@@ -214,7 +229,11 @@ export function mount(root, app, context, host, admin) {
         if (session) {
           const bar = document.createElement('div');
           bar.className = 'ed-app-switch-bar';
-          session.before(bar); bar.append(session, appSwitchButton());
+          session.before(bar);
+          const switchSlot = document.createElement('div');
+          switchSlot.className='ed-anchored-app-switch';
+          switchSlot.append(appSwitchButton());
+          bar.append(session, switchSlot);
         }
       }
       return;
@@ -229,20 +248,10 @@ export function mount(root, app, context, host, admin) {
         if (header && !header.querySelector('.ed-app-switch-button')) {
           const slot = header.querySelector('[data-strength-app-icon]');
           const switcher = appSwitchButton();
-          if (slot) {
-            const wrapper = document.createElement('div');
-            wrapper.className='ed-strength-app-switch';
-            const label=document.createElement('span');
-            label.className='ed-strength-app-label'; label.textContent='Силовые';
-            switcher.replaceChildren(slot.querySelector('img'),label);
-            switcher.setAttribute('aria-expanded','false');
-            wrapper.append(switcher); slot.replaceWith(wrapper);
-          } else header.append(switcher);
-        }
-        const trigger=header?.querySelector('.ed-strength-app-switch .ed-app-switch-button');
-        if(trigger){
-          if(root.dataset.journalHeader==='desktop')trigger.removeAttribute('aria-haspopup');
-          else trigger.setAttribute('aria-haspopup','dialog');
+          const wrapper = document.createElement('div');
+          wrapper.className='ed-anchored-app-switch ed-strength-app-switch';
+          wrapper.append(switcher);
+          if(slot)slot.replaceWith(wrapper);else header.append(wrapper);
         }
       }
       return;

@@ -130,15 +130,16 @@ try{for(const width of [360,430,768,1440]){
  await filter.click();await input.fill('');await rows.filter({hasText:'anna@example.test'}).waitFor();lateRelease();await page.waitForTimeout(80);assert.equal(await rows.filter({hasText:'late@example.test'}).count(),0);
  await page.evaluate(()=>window.canSwitch=true);await rows.filter({hasText:'anna@example.test'}).click();await page.waitForURL('**/training?app_user='+ids[0]);assert.equal(reads,1);
  await page.getByRole('button',{name:'Выбрать приложение'}).click();
- const wide=width>=820;
- const apps=page.getByRole(wide?'navigation':'dialog',{name:'Приложения'});
- assert.equal(await page.getByRole('button',{name:'Выбрать приложение',exact:true}).getAttribute('aria-haspopup'),wide?null:'dialog');
- for(const name of [wide?'Кальк. метаболизма':'Калькулятор метаболизма','Рецепты']){
+ const apps=page.getByRole('navigation',{name:'Приложения'});
+ assert.equal(await page.getByRole('button',{name:'Выбрать приложение',exact:true}).getAttribute('aria-expanded'),'true');
+ assert(await apps.locator('[aria-current="page"]').getByText('Силовые').isVisible());
+ assert(await page.locator('.ed-app-switch-trigger .ed-switch-label').evaluate(label=>label.clientWidth>=label.scrollWidth));
+ for(const name of ['Кальк. метаболизма','Рецепты']){
   const link=apps.getByRole('link',{name,exact:true});
   assert.equal(new URL(await link.getAttribute('href')).searchParams.get('app_user'),ids[0]);
  }
- const appBox=await apps.boundingBox();assert(appBox.width<=width&&appBox.x+appBox.width<=width);
- const dashboard=new URL(await apps.getByRole('link',{name:wide?'Дашборд':'Дашборд клиента',exact:true}).getAttribute('href'));
+ const appBox=await apps.boundingBox();assert(appBox.x>=0&&appBox.width<=width&&appBox.x+appBox.width<=width);
+ const dashboard=new URL(await apps.getByRole('link',{name:'Дашборд',exact:true}).getAttribute('href'));
  assert.equal(dashboard.origin,new URL(page.url()).origin);
  assert.equal(dashboard.searchParams.get('user'),ids[0]);
  assert.equal(dashboard.searchParams.get('view'),'apps');
