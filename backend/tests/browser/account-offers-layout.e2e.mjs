@@ -35,6 +35,7 @@ const accountData = {
     {code: 'masterclass', title: 'Мастер-класс по изменению питания и пищевых привычек', summary: '20 дней последовательной программы.', tariff: 'С консультацией', app: 'masterclass-course', owned: true, ready: true, maintenance: false},
     {code: 'recordings', title: 'Разборы реальных дневников питания', ready: false, owned: false},
     {code: 'calories', title: 'Мини-курс «Калорийный»', summary: 'Практика энергетического баланса.', app: 'calories-course', owned: false, ready: true, maintenance: false, product_code: 'calories'},
+    {code: 'strength', title: 'Тренировки', product_code: 'training', owned: true, ready: true, state: 'masterclass_locked'},
   ],
   applications: [
     {code: 'dqs', title: 'Система оценки качества питания', summary: 'Оценка качества питания.', app: 'dqs', owned: true, ready: true, maintenance: false, can_resend_link: true},
@@ -63,8 +64,14 @@ const offerData = {
   },
 };
 
-const browser = await chromium.launch({headless: true});
+const browser = await chromium.launch({headless: true, executablePath: process.env.QA_CHROMIUM_EXECUTABLE || undefined});
 const context = await browser.newContext({viewport: {width: 1440, height: 1000}, reducedMotion: 'reduce'});
+
+async function checkAvailabilityOrder(page) {
+  const cards = grid => page.locator(grid).evaluate(el=>Array.from(el.children,card=>card.dataset.courseCode||card.dataset.applicationCode));
+  assert.deepEqual(await cards('.account-grid'),['masterclass','recordings','strength','calories']);
+  assert.deepEqual(await cards('.application-grid'),['dqs','strength','metabolism','recipes']);
+}
 
 async function captureAccount() {
   const page = await context.newPage();
@@ -96,6 +103,7 @@ async function captureAccount() {
   </script>`;
   await page.setContent(`<!doctype html><meta charset="utf-8"><style>${siteTokens}${manropeFace}${accountCss}</style><style>${accountThemeCss}</style><style>${discussionCss}</style>${setup}<script>${accountThemeJs}</script>${accountFragment.replace(/<link\b[^>]*>/g, '').replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, tag => tag.includes('/assets/masterclass-discussion.js') ? '<script>'+discussionJs+'</script>' : '')}<div data-edabalans-footer="private"></div><script>${footerJs}</script>`, {waitUntil: 'domcontentloaded'});
   await page.getByRole('heading',{name:'Личный кабинет'}).waitFor();
+  await page.locator('[data-application-code="recipes"] .purchase').waitFor();
   await page.evaluate(() => document.fonts.ready);
   assert(await page.evaluate(() => document.fonts.check('16px Manrope')), 'Manrope fixture font is unavailable');
   for (const width of [360, 430, 431, 720, 760, 761, 768, 900, 901, 1440]) {
@@ -109,13 +117,15 @@ async function captureAccount() {
     if([360,430,768,1440].includes(width))await page.screenshot({path:`${out}/account-compact-${width}.png`,fullPage:true});
     assert(await page.locator('.application-card').first().evaluate(card=>Math.abs(card.getBoundingClientRect().width-card.parentNode.getBoundingClientRect().width)<1));
     const recordings=page.locator('[data-course-code="recordings"]');
-    assert(await recordings.getByRole('button',{name:'Скоро',exact:true}).isDisabled());
+    const plannedCourse=recordings.locator('.account-full-soon');
+    assert.equal(await plannedCourse.textContent(),'Купить');
+    assert(await plannedCourse.isEnabled());
     assert(await recordings.locator('.account-course-wait svg').isVisible());
     const trainingAction=page.locator('[data-application-code="strength"] .account-open');
     assert.equal(await trainingAction.evaluate(button=>getComputedStyle(button).opacity),'1');
     assert(await trainingAction.locator('svg').isVisible());
     const waitingApp=page.locator('[data-application-code="metabolism"]');
-    const waitingStatus=waitingApp.getByRole('button',{name:'Скоро',exact:true});
+    const waitingStatus=waitingApp.locator('.account-full-soon');
     assert(await waitingStatus.isVisible());
     const waitingTitle=(await waitingApp.getByRole('heading').boundingBox());
     assert((await waitingStatus.boundingBox()).x>=waitingTitle.x+waitingTitle.width);
@@ -123,13 +133,14 @@ async function captureAccount() {
     const appOpen=page.locator('[data-application-code="dqs"] .account-open');
     const appBuy=page.locator('[data-application-code="recipes"] .purchase');
     assert.equal(await appBuy.evaluate(el=>getComputedStyle(el).opacity),'1');
-    assert.equal(await appBuy.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(244, 106, 53)');
+    assert.equal(await appBuy.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 104, 46)');
     assert.equal(await appOpen.locator('use').getAttribute('href'),'/assets/ui-icons/lucide.svg#arrow-right');
-    assert.equal(await waitingStatus.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 212, 125)');
+    assert.equal(await waitingStatus.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 104, 46)');
+    await checkAvailabilityOrder(page);
     if(width===360){
       await page.evaluate(()=>{ document.documentElement.dataset.accountTheme='dark'; });
-      assert.equal(await waitingStatus.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 212, 125)');
-      assert.equal(await recordings.getByRole('button',{name:'Скоро',exact:true}).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 212, 125)');
+      assert.equal(await waitingStatus.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 104, 46)');
+      assert.equal(await plannedCourse.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 104, 46)');
       await page.evaluate(()=>{ document.documentElement.dataset.accountTheme='light'; });
     }
     const footer=page.locator('.eb-footer');
@@ -159,7 +170,7 @@ async function captureAccount() {
     assert.equal(await masterclass.locator('.account-pricing-tariff').isVisible(),false);
     await page.mouse.move(1,1);
     await page.waitForFunction(el=>getComputedStyle(el).backgroundColor==='rgb(234, 246, 255)',await masterclass.elementHandle());
-    assert.equal(await purchase.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(244, 106, 53)');
+    assert.equal(await purchase.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 104, 46)');
     assert(await purchase.evaluate(el=>el.offsetLeft>el.parentElement.querySelector('h3').offsetLeft));
     assert.deepEqual(await header.locator('.account-head-tools button').evaluateAll(buttons=>buttons.map(button=>button.className)),[
       'account-settings-toggle','account-view-toggle','account-theme-toggle',
@@ -167,10 +178,23 @@ async function captureAccount() {
     await page.locator('button[data-account-layout]').click();
     assert(await masterclass.locator('.account-pricing-tariff').isVisible());
     assert.equal(await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(38, 175, 255)');
-    assert.equal(await purchase.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(244, 106, 53)');
+    assert.equal(await purchase.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 104, 46)');
+    assert.equal(await waitingStatus.textContent(),'Скоро');
+    assert.equal(await waitingStatus.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 212, 125)');
+    assert.equal(await appBuy.evaluate(el=>getComputedStyle(el).height),await waitingStatus.evaluate(el=>getComputedStyle(el).height));
+    for (const card of [recordings,purchase.locator('..'),waitingApp,appBuy.locator('..')]) {
+      assert.equal(await card.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(241, 243, 245)');
+    }
+    await checkAvailabilityOrder(page);
     assert(await appOpen.locator('svg').isVisible());
     assert.equal(await appOpen.innerText(),'');
     assert(await waitingStatus.isEnabled());
+    if(width===360){
+      await page.locator('[data-course-code="strength"] .account-full-soon').click();
+      const dialog=page.locator('dialog.account-soon-dialog');
+      assert(await dialog.getByText('Откроется после завершения Мастер-класса.').isVisible());
+      await page.keyboard.press('Escape');
+    }
     assert(await page.locator('.account-grid>.account-card').evaluateAll(cards=>cards.every(card=>{
       const bounds=card.getBoundingClientRect();
       return [...card.querySelectorAll('h3,.account-open')].every(element=>{
