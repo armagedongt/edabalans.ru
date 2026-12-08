@@ -93,10 +93,15 @@ async function captureAccount() {
     window.EdabalansAppHost='http://fixture.test';
     window.EdabalansEmbed={waitUntilReady:function(){},load:function(){return Promise.resolve();}};
     window.fetch=function(url,options){
-      var path=String(url), body=options&&options.body?JSON.parse(options.body):{};
+      var path=String(url), body=options&&options.body?(options.body instanceof FormData?Object.fromEntries(options.body):JSON.parse(options.body)):{};
       var payload={};
       if(path.indexOf('/messengers?')>=0) payload={linked:{telegram:{linked:true,preferred:true},max:{linked:false,preferred:false}},preferred_platform:'telegram'};
       else if(path.indexOf('/messenger-links')>=0) payload={platform:body.platform,deep_link:'https://example.test/'+body.platform};
+      else if(path.endsWith('/discussion/day-01/thread')) payload={profile:{name:'Сергей',about:'Старое описание',avatar:null}};
+      else if(path.endsWith('/discussion/day-01/profile')) {
+        if(options.method!=='PUT')return Promise.resolve(new Response('{}',{status:405}));
+        window.savedDiscussionProfile=body;payload={avatar:null};
+      }
       else if(path.indexOf('/account-offers')>=0) payload={focusable_product_codes:['calories','recipes']};
       return Promise.resolve(new Response(JSON.stringify(payload),{status:200,headers:{'Content-Type':'application/json'}}));
     };
@@ -120,7 +125,7 @@ async function captureAccount() {
     const plannedCourse=recordings.locator('.account-full-soon');
     assert.equal(await plannedCourse.textContent(),'Купить');
     assert(await plannedCourse.isEnabled());
-    assert(await recordings.locator('.account-course-wait svg').isVisible());
+    assert(!(await recordings.locator('.account-course-wait svg').isVisible()));
     const trainingAction=page.locator('[data-application-code="strength"] .account-open');
     assert.equal(await trainingAction.evaluate(button=>getComputedStyle(button).opacity),'1');
     assert(await trainingAction.locator('svg').isVisible());
@@ -225,7 +230,23 @@ async function captureAccount() {
   assert((await notices.getByRole('switch').boundingBox()).height>=44);
   assert.equal(await notices.getByRole('heading').count(),0);
   assert(await page.locator('.account-install-hint').isVisible());
-  await page.getByRole('button',{name:'Установите на телефон как приложение',exact:true}).click();
+  const settings=page.locator('.account-settings-dialog');
+  assert.equal(await settings.locator('.account-messenger-row').count(),2);
+  assert.equal(await settings.getByText('Подключён',{exact:false}).count(),1);
+  const description=settings.getByLabel('О себе',{exact:true});
+  await description.waitFor();
+  assert.equal(await description.inputValue(),'Старое описание');
+  await description.fill('Новое описание');
+  await settings.getByLabel('Фотография',{exact:true}).setInputFiles({
+    name:'avatar.png',mimeType:'image/png',
+    buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAen63NgAAAAASUVORK5CYII=','base64'),
+  });
+  await settings.getByRole('button',{name:'Сохранить',exact:true}).click();
+  await settings.getByText('Сохранено.',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.savedDiscussionProfile.about),'Новое описание');
+  assert.equal(await page.evaluate(()=>window.savedDiscussionProfile.photo?.name),'avatar.png');
+  assert.equal(await page.evaluate(()=>window.savedDiscussionProfile.visible),'true');
+  await page.getByRole('button',{name:'Инструкция для iPhone и Android',exact:true}).click();
   const frame=page.frameLocator('.account-settings-dialog iframe');
   await frame.getByRole('heading',{name:'Как установить личный кабинет',exact:true}).waitFor();
   await frame.getByRole('link',{name:'Android',exact:true}).click();

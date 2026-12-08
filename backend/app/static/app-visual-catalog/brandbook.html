@@ -13,7 +13,7 @@
   <style>
     *{box-sizing:border-box}
     body{margin:0;color:var(--ed-color-ink);background:#f4f9fc}
-    main{max-width:980px;margin:auto;padding:clamp(16px,3vw,28px)}
+    main{--example-radius:8px;--example-gold:#ffcf55;--example-gold-edge:#805904;max-width:980px;margin:auto;padding:clamp(16px,3vw,28px)}
     h1{margin:4px 0 16px;font-size:clamp(25px,4vw,36px);line-height:1.2;font-weight:var(--ed-heading-weight)}
     h2{margin:0 0 8px;font-size:20px;line-height:1.3;font-weight:var(--ed-heading-weight)}
     h3{margin:0 0 6px;font-size:16px;line-height:1.3}
@@ -33,29 +33,60 @@
     .tool{width:36px;height:36px;padding:0}
     button.tool{cursor:pointer}
     .tool svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--ed-icon-nav-stroke);stroke-linecap:round;stroke-linejoin:round}
-    .tool[aria-pressed=true]{background:var(--ed-tool-mark-surface);border-color:var(--ed-tool-mark-border);color:var(--ed-tool-mark)}
+    #show-eye{border-radius:7px}
+    #show-eye svg{width:22px;height:22px}
+    #show-eye[aria-pressed=true]{background:var(--ed-tool-mark-surface);border-color:var(--ed-tool-mark-border);color:var(--ed-tool-mark)}
     .status-button{padding:7px 12px;font-weight:var(--ed-control-weight);background:var(--ed-work-soft)}
-    .status-public{min-height:var(--ed-cta-height);border:0;border-radius:var(--ed-cta-radius);background:var(--ed-color-action);color:#fff;font-size:var(--ed-cta-size)}
-    .status-public:hover{background:var(--ed-color-action-hover)}
-    .status-cabinet{background:var(--ed-account-primary-action);color:#fff;border-color:var(--ed-account-primary-action)}
-    .status-cabinet:hover{border-color:var(--ed-work-action);box-shadow:0 2px 6px #173a532b}
-    .status-work{background:var(--ed-work-action);color:#fff;border-color:var(--ed-work-action)}
-    .status-work:hover{background:var(--ed-work-hover)}
+    .status-cabinet{min-height:48px;padding:3px 12px;background:var(--ed-account-primary-action);color:#fff;border-color:var(--ed-account-primary-action);font-size:15px;line-height:1.3;text-align:center}
+    .status-cabinet:hover{border-color:var(--ed-work-action);box-shadow:0 2px 3px #173a533d}
+    .status-work{background:#fff}
+    .status-work:hover,.status-selected{background:var(--ed-work-selected);border-color:var(--ed-work-action)}
     .status-create{background:var(--ed-create-surface);border-color:var(--ed-create-border);color:var(--ed-create-text)}
     .status-gray{background:var(--ed-status-closed);border-color:var(--ed-status-closed-line);color:var(--ed-color-text)}
-    .star{color:var(--ed-favorite-ink);font-size:24px;line-height:1}
+    .star{display:inline-grid;place-items:center;width:34px;height:36px}
+    .star svg{width:24px;height:24px;fill:var(--example-gold);stroke:var(--example-gold-edge);stroke-width:1.75;stroke-linejoin:round}
+    #buttons :is(.ed-orange-action,.ed-soon-action){border-radius:var(--example-radius)}
+    .public-samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:8px}
+    .public-samples figure{margin:0;padding:8px;border:1px solid var(--ed-work-border);border-radius:var(--example-radius)}
+    .public-samples figcaption{font-size:13px;margin-top:6px}
+    .public-chip{display:grid;place-items:center;min-height:48px;padding:6px;border:1px solid transparent;border-radius:var(--example-radius);font-size:14px;font-weight:800;text-align:center;color:#fff}
+    .public-chip-hero{background:linear-gradient(135deg,#ff4745,#ff6940 52%,#f4bd36)}
+    .public-chip-gold{background:linear-gradient(135deg,#ffd47d,#e8ae45);color:var(--ed-color-ink)}
+    .public-chip-outline{background:#fff;color:var(--ed-work-action);border-color:var(--ed-work-border)}
+    .public-chip-intensive{background:#26a8ef}
+    .examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
+    .example{min-width:0;padding:12px;border:1px solid var(--ed-work-border);border-radius:var(--example-radius)}
+    .example label{display:block;color:var(--ed-color-text);font-size:14px}
+    .example :is(input[type=search],input[type=date]){display:block;width:100%;min-width:0;min-height:40px;padding:7px 9px;border:1px solid var(--ed-work-border);border-radius:var(--example-radius);background:#fff;color:var(--ed-color-ink);font:inherit}
+    .example :is(input,button,summary):focus-visible{outline:2px solid var(--ed-work-action);outline-offset:1px}
+    .example-results{list-style:none;padding:0;margin:6px 0 0}
+    .example-results li{padding:7px 8px;border-bottom:1px solid var(--ed-status-closed-line);font-size:14px}
+    .example-results li:hover{background:var(--ed-work-soft)}
+    .example-empty,.example p{font-size:14px}
+    .example-select{margin:0}
+    .example-select summary{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:40px;padding:4px 8px;border:1px solid var(--ed-work-border);border-radius:var(--example-radius);background:#fff;list-style:none;font-size:13px}
+    .example-select summary::-webkit-details-marker{display:none}
+    .example-select svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75}
+    .example-select[open] svg{transform:rotate(180deg)}
+    .example-select button{margin-top:5px;width:100%;font:inherit;text-align:left;justify-items:start}
+    .scroll-example{height:102px;overflow:auto;scrollbar-width:auto;scrollbar-color:#7ed2ff #eefaff;scrollbar-gutter:stable;border:1px solid var(--ed-work-border);border-radius:var(--example-radius)}
+    .scroll-example ul{padding:8px 8px 8px 28px;margin:0;font-size:14px;line-height:2}
+    .scroll-example::-webkit-scrollbar{width:16px}
+    .scroll-example::-webkit-scrollbar-track{background:#eefaff}
+    .scroll-example::-webkit-scrollbar-thumb{border:2px solid #eefaff;border-radius:999px;background:#7ed2ff}
+    .scroll-example::-webkit-scrollbar-thumb:hover{background:#42b8f5}
     .sample{display:grid;gap:4px;padding-block:10px;border-bottom:1px solid var(--ed-status-closed-line)}
     .sample:last-child{border-bottom:0;padding-bottom:0}
     .sample p{margin:0}
     .compact-example{min-height:var(--ed-compact-action-height);border-radius:var(--ed-compact-action-radius);font-size:13px;font-weight:750}
     .course-demo{display:grid;grid-template-columns: minmax(0, .8fr) minmax(0,1.2fr);gap:10px;margin-top:12px}
-    .course-sidebar{padding:12px;border-radius:12px;background:var(--ed-course-sidebar);color:#fff}
+    .course-sidebar{padding:12px;border-radius:var(--example-radius);background:var(--ed-course-sidebar);color:#fff}
     .course-sidebar-dark{background:var(--ed-course-sidebar-dark)}
     .course-sidebar p,.course-task p{color:inherit}
-    .course-task{padding:12px;border-radius:18px;background:var(--ed-course-task);color:#fff}
+    .course-task{padding:12px;border-radius:var(--example-radius);background:var(--ed-course-task);color:#fff}
     .course-task-locked{background:var(--ed-course-task-locked)}
-    .course-nav{display:inline-grid;place-items:center;min-height:44px;padding:7px 12px;border:1px solid var(--ed-work-border);border-radius:12px;background:var(--ed-work-soft);color:var(--ed-work-action);font-size:15px;font-weight:600}
-    .course-nav-header{min-height:36px;font-size:13px;font-weight:800}
+    .course-nav{display:inline-grid;place-items:center;min-height:44px;padding:7px 12px;border:1px solid var(--ed-work-border);border-radius:var(--example-radius);background:var(--ed-work-soft);color:var(--ed-work-action);font:700 14px/1.3 var(--ed-font-body)}
+    .course-nav-header{min-height:36px}
     .course-nav:hover{background:var(--ed-work-selected)}
     .course-nav-forward{background:linear-gradient(135deg,var(--ed-course-forward-start),var(--ed-course-forward-end));color:#fff;border-color:transparent}
     .course-nav-forward:hover{background:var(--ed-course-forward-hover)}
@@ -86,8 +117,8 @@
         <div class="swatch" style="--color:var(--ed-orange-action)"><span></span><strong>Вход и покупка</strong><p>Основное действие «Войти», «Купить» или «Оплатить». Текст белый. У формы входа допустима небольшая тень.</p><small data-value="--ed-orange-action"></small></div>
         <div class="swatch" style="--color:var(--ed-orange-action-hover)"><span></span><strong>Наведение на покупку</strong><p>Та же оранжевая кнопка при наведении. Размеры, радиус и текст остаются на месте.</p><small data-value="--ed-orange-action-hover"></small></div>
         <div class="swatch" style="--color:var(--ed-status-soon)"><span></span><strong>Скоро</strong><p>В полном ЛК отмечает курс или приложение, которое откроется позже. Условия открытия видны по нажатию.</p><small data-value="--ed-status-soon"></small></div>
-        <div class="swatch" style="--color:var(--ed-favorite-ink)"><span></span><strong>Звезда избранного</strong><p>Заполненная звезда у клиента, добавленного в избранное.</p><small data-value="--ed-favorite-ink"></small></div>
-        <div class="swatch" style="--color:var(--ed-tool-mark)"><span></span><strong>Активный просмотр</strong><p>Цвет иконки глаза в «Силовых», когда режим просмотра включён.</p><small data-value="--ed-tool-mark"></small></div>
+        <div class="swatch" style="--color:var(--example-gold)"><span></span><strong>Звезда избранного</strong><p>Золотая заливка и тёмный контур. Локальный вариант для селектора клиента.</p><small>#FFCF55 · контур #805904</small></div>
+        <div class="swatch" style="--color:var(--ed-tool-mark-surface)"><span></span><strong>Глаз в «Силовых»</strong><p>В режиме «Схлопнуть пустые клетки» фон персиковый. Цвет контура и самой иконки виден на кнопке ниже.</p><small data-value="--ed-tool-mark-surface"></small></div>
         <div class="swatch" style="--color:var(--ed-create-surface)"><span></span><strong>Добавить запись</strong><p>Зелёный плюс в админке и приложениях. Светлый зелёный также отмечает подтверждённый или завершённый статус.</p><small data-value="--ed-create-surface"></small></div>
         <div class="swatch" style="--color:var(--ed-status-closed)"><span></span><strong>Закрытая карточка</strong><p>Общий фон закрытого продукта в полном ЛК. Жёлтая или оранжевая кнопка внутри сообщает, что можно сделать.</p><small data-value="--ed-status-closed"></small></div>
         <div class="swatch" style="--color:var(--ed-color-ink)"><span></span><strong>Основной текст</strong><p>Заголовки, названия карточек и значения в рабочих экранах. Для пояснений используется вторичный цвет.</p><small data-value="--ed-color-ink"></small></div>
@@ -97,32 +128,79 @@
       <h2>Кнопки и статусы</h2>
       <div class="sample">
         <div class="line"><button class="ed-orange-action ed-orange-action--raised" type="button">Войти</button><button class="ed-orange-action ed-short-action" type="button">Купить</button><span class="ed-soon-action ed-short-action">Скоро</span></div>
-        <p>Оранжевый с белым текстом для входа и покупки. Жёлтый показывает ожидание. У «Купить» и «Скоро» высота <span data-value="--ed-orange-action-height"></span> и ширина <span data-value="--ed-short-action-width"></span>. Общий радиус <span data-value="--ed-orange-action-radius"></span>. Тень используется у выделенного действия, как у входа.</p>
+        <p>Оранжевый с белым текстом для входа и покупки. Жёлтый показывает ожидание. У «Купить» и «Скоро» высота <span data-value="--ed-orange-action-height"></span> и ширина <span data-value="--ed-short-action-width"></span>. В локальном образце скругление 8 px. Тень используется у выделенного действия, как у входа.</p>
         <div class="line"><span class="ed-orange-action ed-short-action compact-example">Купить</span><span class="ed-soon-action ed-short-action compact-example">Скоро</span></div>
-        <p>В плотной строке высота <span data-value="--ed-compact-action-height"></span>. В компактном ЛК «Купить» оранжевая и для будущих материалов. Песочные часы рядом с курсом и пояснение по нажатию показывают ожидание.</p>
+        <p>В плотной строке высота <span data-value="--ed-compact-action-height"></span>. В компактном ЛК «Купить» оранжевая и для будущих материалов. Для будущего курса по нажатию открывается пояснение о сроке доступа.</p>
       </div>
       <div class="sample">
-        <div class="line"><span class="status-button status-work">Выбрать клиента</span><span class="status-button">Фильтр выбран</span><span class="status-button status-create">＋ Добавить</span><span class="status-button status-gray">Доступ закрыт</span><span class="star" aria-label="В избранном" role="img">★</span></div>
-        <p>Синий для рабочих действий, фокуса, поиска и фильтров. Мягкий зелёный выделяет создание записи или подтверждённый результат. Серый обозначает отсутствие доступа. Янтарная звезда показывает, что запись уже в избранном.</p>
+        <div class="line"><span class="status-button status-work">Выбрать клиента</span><span class="status-button status-selected">Фильтр выбран</span><span class="status-button status-create">＋ Добавить</span><span class="status-button status-gray">Доступ закрыт</span><span class="star" aria-label="В избранном" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#star"/></svg></span></div>
+        <p>«Выбрать клиента» и фильтр используют одну форму. Выбранный фильтр получает голубую заливку и более заметный контур. Зелёный показывает добавление или подтверждение, серый — отсутствие доступа.</p>
       </div>
       <div class="sample">
-        <div class="line"><span class="status-button status-cabinet">Открыть</span><span class="status-button status-cabinet">Дополнительная помощь вашему похудению</span></div>
-        <p>Ярко-голубая заливка выделяет открытие курса в полном ЛК и переход к дополнительной помощи. При наведении усиливаются контур или тень. В компактной карточке курс открывается по рабочей синей стрелке.</p>
+        <div class="line"><span class="status-button status-cabinet">Открыть</span><span class="status-button status-cabinet">Дополнительная помощь вашему похудению</span><span class="status-button status-cabinet">Начать</span></div>
+        <p>«Начать» показана в той же форме, что «Открыть» и «Дополнительная помощь»: 48 px, скругление 8 px, белый Manrope. В компактном ЛК курс открывается по рабочей синей стрелке.</p>
       </div>
       <div class="sample">
-        <div class="line"><span class="status-button status-public">Начать</span></div>
-        <p>Для главного действия на публичной странице используется фирменный голубой, более яркий и крупный, чем синий рабочих экранов.</p>
+        <h3>Действующие кнопки на сайте</h3>
+        <div class="public-samples">
+          <figure><span class="public-chip public-chip-hero">Выбрать тариф</span><figcaption>Главная, первый экран · 54 px на телефоне</figcaption></figure>
+          <figure><span class="public-chip status-cabinet">Начать</span><figcaption>Главная, обычный тариф · 56 px</figcaption></figure>
+          <figure><span class="public-chip public-chip-gold">Начать</span><figcaption>Главная, выделенный тариф · золотой градиент</figcaption></figure>
+          <figure><span class="public-chip public-chip-outline">Начать</span><figcaption>Главная, тариф со светлой кнопкой</figcaption></figure>
+          <figure><span class="public-chip public-chip-intensive">Открыть второй день</span><figcaption>Интенсив, в конце первого дня · 54 px</figcaption></figure>
+        </div>
+        <p>Цвета сняты с действующих страниц. Образцы выше показывают цвета в общей форме. <a href="/#pricing">Тарифы на главной</a> · <a href="/intensive/day-1">День 1 интенсива</a></p>
       </div>
     </section>
     <section id="courses">
       <h2>Курсы в личном кабинете</h2>
       <div class="line"><span class="course-nav course-nav-header">← Назад</span><span class="course-nav course-nav-header">Оглавление</span><span class="course-nav course-nav-forward">Дальше →</span><span class="course-nav" aria-disabled="true">Закрыто</span></div>
-      <p>В шапке курса компактные кнопки от 36 px. Внизу материала навигация от 44 px и с радиусом 12 px. «Дальше» использует золотистый градиент, возврат и оглавление оформлены синим.</p>
+      <p>Локальный образец. Manrope 14 px / 700 и скругление 8 px у всех действий. В шапке высота от 36 px, внизу — от 44 px. Синие «Назад» и «Оглавление» возвращают к материалам, золотистая «Дальше» ведёт к следующему.</p>
       <div class="course-demo">
         <div class="course-sidebar"><strong>Оглавление</strong><p>День 1 · Открыт</p></div>
         <div class="course-task"><strong>Задание</strong><p>Зелёный выделяет учебное действие.</p></div>
         <div class="course-sidebar course-sidebar-dark"><strong>Оглавление</strong><p>Тёмная тема</p></div>
         <div class="course-task course-task-locked"><strong>Задание откроется позже</strong><p>Фон светлее, статус указан текстом.</p></div>
+      </div>
+    </section>
+    <section id="interactive">
+      <h2>Поиск и управление</h2>
+      <div class="examples">
+        <div class="example" data-search-demo>
+          <h3>Поиск клиентов</h3>
+          <label for="client-search">Имя или почта</label>
+          <input type="search" id="client-search" placeholder="Например, Анна" aria-controls="client-results">
+          <ul class="example-results" id="client-results"><li>Анна Морозова · anna@example.test</li><li>Вера Соколова · vera@example.test</li><li>Павел Орлов · pavel@example.test</li></ul>
+          <p class="example-empty" hidden>Никого не нашли.</p>
+        </div>
+        <div class="example" data-search-demo>
+          <h3>Поиск упражнений</h3>
+          <label for="exercise-search">Название упражнения</label>
+          <input type="search" id="exercise-search" placeholder="Например, жим" aria-controls="exercise-results">
+          <ul class="example-results" id="exercise-results"><li>Жим гантелей лёжа</li><li>Приседания со штангой</li><li>Тяга верхнего блока</li></ul>
+          <p class="example-empty" hidden>Упражнений не нашли.</p>
+        </div>
+        <div class="example">
+          <h3>Раскрывающаяся навигация</h3>
+          <details class="example-select">
+            <summary><span>Тренировка A</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chevron-down"/></svg></summary>
+            <button type="button" class="status-button status-work">Тренировка A</button>
+            <button type="button" class="status-button status-work">Тренировка B</button>
+          </details>
+          <p>Как в мобильных «Силовых»: шеврон разворачивается, выбор закрывает список.</p>
+        </div>
+        <div class="example">
+          <h3>Дата и окно</h3>
+          <label for="remind-date">Дата напоминания</label>
+          <input type="date" id="remind-date">
+          <p>Такое поле используется в напоминаниях на доске клиентов. Системный календарь открывается из поля.</p>
+          <button type="button" class="status-button status-work" data-help-open>Показать окно</button>
+        </div>
+        <div class="example">
+          <h3>Полоса прокрутки</h3>
+          <div class="scroll-example" tabindex="0" aria-label="Пример прокручиваемого списка"><ul><li>Первые шаги</li><li>Продуктовые категории</li><li>Планирование еды</li><li>Сборка тарелки</li><li>Закрепление привычек</li></ul></div>
+          <p>Голубой ползунок #7ED2FF, фон #EEFAFF, при наведении #42B8F5. Ширина WebKit 16 px. На телефоне отображение зависит от браузера.</p>
+        </div>
       </div>
     </section>
     <section id="type">
@@ -137,7 +215,7 @@
         <div><button class="tool" id="show-help" type="button" aria-label="Подсказка"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></button><small>Помощь</small></div>
         <div><span class="tool"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#pencil"/></svg></span><small>Правка</small></div>
         <div><span class="tool"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#plus"/></svg></span><small>Добавить</small></div>
-        <div><button class="tool" id="show-eye" type="button" aria-label="Просмотр" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#eye"/></svg></button><small>Просмотр</small></div>
+        <div><button class="tool" id="show-eye" type="button" aria-label="Просмотр" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#eye"/></svg></button><small>Схлопнуть пустые клетки</small></div>
         <div><span class="tool"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chart-column"/></svg></span><small>Статистика</small></div>
         <div><span class="tool"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#arrow-right"/></svg></span><small>Перейти</small></div>
         <div><span class="tool"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#x"/></svg></span><small>Закрыть</small></div>
@@ -147,42 +225,59 @@
         <div class="tools" id="sprite-inventory"></div>
       </details>
     </section>
-    <section id="dialogs">
+    <section>
       <h2>Отступы и окна</h2>
       <p>Боковой отступ задаёт контейнер, связанные строки имеют одинаковые поля. В этом примере внутренний отступ карточки 16 px, между близкими элементами 8–12 px.</p>
       <p>Подсказка открывается рядом с действием. Для короткой задачи подходит окно, для длинной или с отдельным адресом — страница. Окно закрывается крестиком, клавишей Escape и кликом снаружи.</p>
-      <button class="status-button status-work" type="button" id="show-exercise-dialog">Пример окна выбора действия</button>
-      <p>У календаря приложения есть выбор месяца, выделение сегодня и кнопка «Выбрать сегодня». Нажатие на день сразу записывает дату. Для периода «С» и «По» используют тот же календарь. <a href="/training?view=statistics">Календарь в силовых</a></p>
     </section>
   </main>
   <dialog aria-labelledby="help-title">
     <header><h2 id="help-title">Подсказка</h2><form method="dialog"><button class="tool" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#x"/></svg></button></form></header>
     <p>Нажмите в свободной области за пределами окна, чтобы его закрыть.</p>
   </dialog>
-  <dialog id="exercise-dialog" aria-labelledby="exercise-dialog-title">
-    <header><h2 id="exercise-dialog-title">Разведение гантелей в стороны</h2><form method="dialog"><button class="tool" aria-label="Закрыть">×</button></form></header>
-    <form method="dialog" class="line"><button class="status-button status-work" type="submit">Удалить из тренировки</button><button class="status-button status-cabinet" type="submit">Удалить из шаблона</button></form>
-    <p>При удалении из шаблона записи тренировок сохраняются. При удалении из тренировки удаляются её план, факт и примечания по этому упражнению.</p>
-  </dialog>
   <script>
     const styles = getComputedStyle(document.documentElement);
     document.querySelectorAll('[data-value]').forEach(node => { node.textContent = styles.getPropertyValue(node.dataset.value).trim(); });
     const dialog = document.querySelector('dialog');
-    const help = document.querySelector('#show-help');
-    help.addEventListener('click', () => dialog.showModal());
+    let helpTrigger;
+    for(const trigger of document.querySelectorAll('#show-help,[data-help-open]')){
+      trigger.addEventListener('click', () => {
+        helpTrigger = trigger;
+        dialog.showModal();
+      });
+    }
+    for(const demo of document.querySelectorAll('[data-search-demo]')){
+      const field=demo.querySelector('input');
+      const items=Array.from(demo.querySelectorAll('li'));
+      field.addEventListener('input', () => {
+        const query=field.value.trim().toLocaleLowerCase('ru');
+        for(const item of items) item.hidden=!item.textContent.toLocaleLowerCase('ru').includes(query);
+        demo.querySelector('.example-empty').hidden=items.some(item=>!item.hidden);
+      });
+    }
+    const nav=document.querySelector('.example-select');
+    const navSummary=nav.querySelector('summary');
+    nav.addEventListener('click', event => {
+      const choice=event.target.closest('button');
+      if(!choice)return;
+      navSummary.querySelector('span').textContent=choice.textContent;
+      nav.open=false;
+      navSummary.focus();
+    });
+    document.addEventListener('click', event => {
+      if(!nav.contains(event.target)) nav.open=false;
+    });
+    nav.addEventListener('keydown', event => {
+      if(event.key!=='Escape'||!nav.open)return;
+      nav.open=false;
+      navSummary.focus();
+    });
     dialog.addEventListener('click', event => {
       if (event.target !== dialog) return;
       const {top, right, bottom, left} = dialog.getBoundingClientRect();
       if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dialog.close();
     });
-    dialog.addEventListener('close', () => help.focus({preventScroll:true}));
-    const exerciseDialog=document.querySelector('#exercise-dialog'),exerciseTrigger=document.querySelector('#show-exercise-dialog');
-    exerciseTrigger.addEventListener('click',()=>exerciseDialog.showModal());
-    exerciseDialog.addEventListener('click',event=>{if(event.target===exerciseDialog){
-      const {top,right,bottom,left}=exerciseDialog.getBoundingClientRect();
-      if(event.clientX<left||event.clientX>right||event.clientY<top||event.clientY>bottom)exerciseDialog.close();
-    }});
-    exerciseDialog.addEventListener('close',()=>exerciseTrigger.focus({preventScroll:true}));
+    dialog.addEventListener('close', () => helpTrigger?.focus({preventScroll:true}));
     document.querySelector('#show-eye').addEventListener('click', event => {
       const control = event.currentTarget;
       control.setAttribute('aria-pressed', String(control.getAttribute('aria-pressed') !== 'true'));

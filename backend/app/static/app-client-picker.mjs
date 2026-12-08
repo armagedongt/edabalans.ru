@@ -145,6 +145,7 @@ export function mount(root, app, context, host, admin) {
     button.setAttribute('aria-label','Выбрать приложение');
     button.setAttribute('aria-haspopup','dialog');
     button.textContent = 'Приложения ▾';
+    if(app==='account')button.innerHTML='<span>Приложения</span><span class="account-profile-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/assets/ui-icons/lucide.svg#chevron-down"></use></svg></span>';
     button.onclick = () => {
       const slot = button.closest('.ed-strength-app-switch');
       if (slot && inlineApps()) {

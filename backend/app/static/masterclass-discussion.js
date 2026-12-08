@@ -1153,6 +1153,12 @@
       }
 
       function editProfile() {
+        if (location.pathname === '/lk' || location.pathname === '/lk/') {
+          const settingsUrl = new URL('/lk', location.origin);
+          settingsUrl.searchParams.set('account_settings', 'profile');
+          location.assign(settingsUrl);
+          return;
+        }
         if (!settings.hidden) return;
         settingsScroll = scrollY;
         pausePlayers(timeline);

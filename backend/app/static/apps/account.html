@@ -21,12 +21,23 @@
   if(['compact','full'].indexOf(accountLayout)<0){try{accountLayout=localStorage.getItem(layoutKey)}catch(error){}}
   if(['compact','full'].indexOf(accountLayout)<0)accountLayout='compact';
   var accountData=null,currentApp='';
+  var buyLabel=new URL(location.href).searchParams.get('purchase_label')==='acquire'?'Приобрести':'Купить';
   var compactApplicationEmoji=new Map([['dqs','🥑'],['strength','💪'],['metabolism','🔥'],['recipes','🍲']]);
   function layoutControl(){return '<button type="button" class="account-view-toggle" data-account-layout aria-label="Вид кабинета"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="3" y="14" width="7" height="6" rx="1.5"/><rect x="14" y="14" width="7" height="6" rx="1.5"/></svg></button>'}
   function applyAccountLayout(){
     root.dataset.accountLayout=accountLayout;
+    var options=new URL(location.href).searchParams;
+    var acquire=buyLabel==='Приобрести';
+    root.dataset.accountHelp=options.get('help')==='soft-orange'?'soft-orange':'blue';
+    root.dataset.accountBuy=acquire?'acquire':'buy';
+    root.querySelectorAll('.account-open.purchase:not([data-tier-upgrades])').forEach(function(button){
+      if(!['Купить','Приобрести'].includes(button.textContent.trim()))return;
+      button.textContent=buyLabel;
+      var label=button.getAttribute('aria-label');
+      if(label)button.setAttribute('aria-label',label.replace(/^(Купить|Приобрести)/,buyLabel));
+    });
     root.querySelectorAll('button[data-full-soon]').forEach(function(button){
-      button.textContent=accountLayout==='full'?'Скоро':'Купить';
+      button.textContent=accountLayout==='full'?'Скоро':buyLabel;
       button.title=accountLayout==='full'?'':'Когда откроется доступ';
     });
     root.querySelectorAll('[data-full-open-label]').forEach(function(button){
@@ -70,14 +81,14 @@
   var lockIcon=accountIcon('<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>');
   var waitingIcon=accountIcon('<path d="M6 4h12M6 20h12M8 4v3l4 5-4 5v3m8-16v3l-4 5 4 5v3"/>');
   function accountHeader(){
-    return '<header class="account-head"><div class="account-head-brand"><p class="account-kicker">Похудение — это есть!</p><div class="account-title-row"><h1>Личный кабинет</h1></div></div><div class="account-head-tools"><button type="button" class="account-settings-toggle" data-account-settings aria-label="Настройки" title="Настройки">'+settingsIcon+'</button>'+layoutControl()+'</div><div class="account-identity-row"><div class="account-session"><button type="button" class="account-profile-toggle" data-account-profile aria-expanded="false" title="'+esc(identity.email)+'"><strong class="account-session-email">'+esc(identity.email)+'</strong><span class="account-profile-chevron" aria-hidden="true">⌄</span></button><div class="account-profile-menu" hidden><a class="account-logout" href="/lk">Выйти</a></div></div></div></header>';
+    return '<header class="account-head"><div class="account-head-brand"><p class="account-kicker">Похудение — это есть!</p><div class="account-title-row"><h1>Личный кабинет</h1></div></div><div class="account-head-tools"><button type="button" class="account-settings-toggle" data-account-settings aria-label="Настройки" title="Настройки">'+settingsIcon+'</button>'+layoutControl()+'</div><div class="account-identity-row"><div class="account-session"><button type="button" class="account-profile-toggle" data-account-profile aria-expanded="false" title="'+esc(identity.email)+'"><strong class="account-session-email">'+esc(identity.email)+'</strong><span class="account-profile-chevron" aria-hidden="true">'+fullIcon('chevron-down')+'</span></button><div class="account-profile-menu" hidden><a class="account-logout" href="/lk">Выйти</a></div></div></div></header>';
   }
   function settingsFromUrl(){return new URL(location.href).searchParams.get('account_settings')}
   function showSettings(view,push){
     var dialog=root.querySelector('.account-settings-dialog');
     if(!dialog)return false;
     if(push){var url=new URL(location.href);url.searchParams.set('account_settings',view);history.pushState({...history.state,edabalansAccountSettings:true},'',url);}
-    if(view!=='settings'&&view!=='install'){if(dialog.open)dialog.close();return false}
+    if(view!=='settings'&&view!=='install'&&view!=='profile'){if(dialog.open)dialog.close();return false}
     var installing=view==='install';
     dialog.querySelector('.account-settings-content').hidden=installing;
     var frame=dialog.querySelector('iframe');
@@ -97,7 +108,9 @@
       dialog.dataset.loaded='true';
       var notices=dialog.querySelector('[data-account-notifications]');
       if(window.EdabalansMasterclassDiscussion)window.EdabalansMasterclassDiscussion.mountNotifications(notices,{showHeading:false});
+      mountAccountDiscussionProfile(dialog.querySelector('[data-account-discussion-profile]'));
     }
+    if(view==='profile')dialog.querySelector('#account-discussion-profile-title').focus();
     return true;
   }
   function backFromSettings(){
@@ -110,31 +123,76 @@
     var dialog=document.createElement('dialog');
     dialog.className='account-settings-dialog';
     dialog.setAttribute('aria-labelledby','account-settings-title');
-    dialog.innerHTML='<header><button type="button" data-settings-back aria-label="Назад">'+backIcon+'</button><h2 id="account-settings-title">Настройки</h2></header><div class="account-settings-content"><button type="button" data-install-open class="account-install-link">Установите на телефон как приложение</button><p class="account-install-hint"><span aria-hidden="true">✦ ↑</span> Откройте инструкцию, чтобы добавить значок кабинета на главный экран телефона.</p><section aria-label="Подключённые мессенджеры"><div id="account-messengers" class="account-messengers" hidden></div></section><section aria-label="Уведомления"><div data-account-notifications></div></section></div><iframe title="Как установить личный кабинет" hidden></iframe>';
+    dialog.innerHTML='<header><button type="button" data-settings-back aria-label="Назад">'+backIcon+'</button><h2 id="account-settings-title">Настройки</h2></header><div class="account-settings-content"><section class="account-settings-communications" aria-labelledby="account-communications-title"><h3 id="account-communications-title">Мессенджеры и уведомления</h3><div id="account-messengers" class="account-messengers" hidden></div><div data-account-notifications aria-label="Настройки уведомлений"></div></section><section aria-labelledby="account-install-title"><h3 id="account-install-title">Установка на телефон</h3><p class="account-install-hint">Добавьте личный кабинет на главный экран телефона.</p><button type="button" data-install-open class="account-install-link">Инструкция для iPhone и Android</button></section><section data-account-discussion-profile aria-labelledby="account-discussion-profile-title"><h3 id="account-discussion-profile-title" tabindex="-1">Профиль для обсуждений</h3><p>Имя, фото и описание будут видны участникам обсуждений внутри Мастер-класса.</p><form class="account-discussion-profile-form" hidden><label>Ваше имя<input name="name" maxlength="80" autocomplete="name"></label><label>О себе<textarea name="about" rows="3" maxlength="500"></textarea></label><div class="account-discussion-photo"><img alt="Фото профиля" hidden><label>Фотография<input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"></label><span data-profile-photo-status></span><button type="button" data-profile-remove hidden>Убрать фото</button></div><button type="submit">Сохранить</button></form><p data-profile-status role="status"></p></section></div><iframe title="Как установить личный кабинет" hidden></iframe>';
     root.appendChild(dialog);
     trigger.onclick=function(){showSettings('settings',true)};
     dialog.querySelector('[data-settings-back]').onclick=backFromSettings;
     dialog.querySelector('[data-install-open]').onclick=function(){showSettings('install',true)};
+    dialog.addEventListener('click',function(event){if(event.target===dialog)backFromSettings()});
     dialog.addEventListener('cancel',function(event){event.preventDefault();backFromSettings()});
     dialog.addEventListener('close',function(){if(trigger.isConnected)trigger.focus()});
     showSettings(settingsFromUrl(),false);
   }
   function bindLogout(){var link=root.querySelector('.account-logout');if(!link)return;link.onclick=function(event){event.preventDefault();try{localStorage.removeItem('edabalans_identity_v1');localStorage.removeItem('dqs_email')}catch(error){}fetch(host+'/api/account-auth/logout',{method:'POST',credentials:'same-origin'}).finally(function(){location.assign('/lk')})}}
   function messengerRequest(path,options){return fetch(host+'/api/masterclass'+path,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},options||{})).then(function(response){return response.json().then(function(payload){if(!response.ok)throw new Error(typeof payload.detail==='string'?payload.detail:'Не удалось обновить мессенджеры');return payload})})}
-  function messengerLine(summary){var parts=[];parts.push('Telegram: '+(summary.linked.telegram.linked?'подключён':'не подключён'));parts.push('MAX: '+(summary.linked.max.linked?'подключён':'не подключён'));if(summary.preferred_platform)parts.push('основной — '+(summary.preferred_platform==='telegram'?'Telegram':'MAX'));return parts.join(' · ')}
+  function mountAccountDiscussionProfile(card){
+    var form=card.querySelector('form'),status=card.querySelector('[data-profile-status]');
+    var photo=form.elements.photo,remove=form.querySelector('[data-profile-remove]'),label=form.querySelector('[data-profile-photo-status]'),avatar=form.querySelector('img');
+    var profile,removePhoto=false;
+    var endpoint='/api/masterclass/discussion/day-01';
+    async function request(path,options){
+      var response=await fetch(endpoint+path,Object.assign({credentials:'same-origin',cache:'no-store'},options));
+      var payload=await response.json().catch(function(){return {}});
+      if(!response.ok){var error=new Error(typeof payload.detail==='string'?payload.detail:'Не удалось обновить профиль. Попробуйте ещё раз.');error.status=response.status;throw error}
+      return payload;
+    }
+    function showPhoto(){
+      avatar.hidden=!profile.avatar||removePhoto;
+      if(profile.avatar)avatar.src=profile.avatar;else avatar.removeAttribute('src');
+      remove.hidden=removePhoto||(!profile.avatar&&!photo.files[0]);
+      label.textContent=photo.files[0]?.name||(removePhoto?'Фото будет удалено после сохранения.':profile.avatar?'Фото загружено':'Фото пока нет');
+    }
+    photo.onchange=function(){removePhoto=false;showPhoto()};
+    remove.onclick=function(){photo.value='';removePhoto=Boolean(profile.avatar);showPhoto()};
+    form.onsubmit=async function(event){
+      event.preventDefault();
+      var save=form.querySelector('[type=submit]');
+      var data=new FormData(form);
+      if(!photo.files[0])data.delete('photo');
+      data.set('remove_photo',removePhoto);
+      data.set('visible',Boolean(data.get('name').trim()||data.get('about').trim()||photo.files[0]||(!removePhoto&&profile.avatar)));
+      save.disabled=true;status.textContent='Сохраняю…';
+      try{
+        var saved=await request('/profile',{method:'PUT',body:data});
+        profile={avatar:saved.avatar};
+        photo.value='';removePhoto=false;showPhoto();
+        status.textContent='Сохранено.';
+      }catch(error){status.textContent=error.message}
+      finally{save.disabled=false}
+    };
+    status.textContent='Загружаю профиль…';
+    request('/thread').then(function(data){
+      profile=data.profile;
+      if(!profile)throw new Error('Профиль пока недоступен.');
+      form.elements.name.value=profile.name;
+      form.elements.about.value=profile.about;
+      showPhoto();
+      status.textContent='';form.hidden=false;
+    }).catch(function(error){
+      status.textContent=[401,403,404].includes(error.status)?'Редактирование откроется вместе с доступом к обсуждениям.':error.message;
+    });
+  }
   function renderAccountMessengers(panel,summary){
+    var both=summary.linked.telegram.linked&&summary.linked.max.linked;
     var actions=['telegram','max'].map(function(platform){
       var state=summary.linked[platform],label=platform==='telegram'?'Telegram':'MAX';
-      if(state.linked)return '<span class="messenger-state connected">✓ '+label+(state.preferred?' — основной':'')+'</span>';
-      return '<button type="button" class="messenger-connect" data-account-connect="'+platform+'">Подключить '+label+'</button>';
+      var control=!state.linked?'<button type="button" data-account-connect="'+platform+'">Подключить<span class="account-settings-sr-only"> '+label+'</span></button>'
+        :both&&summary.preferred_platform!==platform?'<button type="button" data-account-preferred="'+platform+'">Сделать основным<span class="account-settings-sr-only"> '+label+'</span></button>'
+        :'<small class="messenger-state connected">✓ '+(both?'Основной':'Подключён')+'</small>';
+      return '<div class="account-messenger-row"><strong>'+label+'</strong>'+control+'</div>';
     }).join('');
-    var preferred='';
-    if(summary.linked.telegram.linked&&summary.linked.max.linked){
-      preferred='<div class="messenger-preferred"><span>Основной:</span>'+['telegram','max'].map(function(platform){
-        return '<button type="button" data-account-preferred="'+platform+'" '+(summary.preferred_platform===platform?'disabled':'')+'>'+(platform==='telegram'?'Telegram':'MAX')+'</button>';
-      }).join('')+'</div>';
-    }
-    panel.innerHTML='<div class="messenger-editor"><div><strong>Подключённые мессенджеры</strong><span>'+esc(messengerLine(summary))+'</span></div><div class="messenger-actions">'+actions+'</div>'+preferred+'<p>Подключите минимум один. Если поменялся номер или аккаунт, напишите мне в личные сообщения.</p><p data-messenger-error role="status" hidden></p></div>';
+    var instructions=both?'':'<p>Откройте бота кнопкой подключения и нажмите «Старт».</p>';
+    panel.innerHTML='<div class="messenger-editor">'+instructions+'<div class="account-messenger-list">'+actions+'</div><p data-messenger-error role="status" hidden></p></div>';
     panel.querySelectorAll('[data-account-connect]').forEach(function(button){
       button.onclick=async function(){
         var status=panel.querySelector('[data-messenger-error]');
@@ -151,7 +209,7 @@
         button.disabled=true;
         messengerRequest('/messengers/preferred',{method:'POST',body:JSON.stringify({email:identity.email,platform:button.dataset.accountPreferred})})
           .then(function(next){renderAccountMessengers(panel,next)})
-          .catch(function(error){button.disabled=false;window.alert(error.message)});
+          .catch(function(error){var status=panel.querySelector('[data-messenger-error]');status.textContent=error.message;status.hidden=false;button.disabled=false});
       };
     });
   }
@@ -159,7 +217,7 @@
     var panel=root.querySelector('#account-messengers');
     if(!panel)return;
     var owns=(data.courses||[]).some(function(item){return item.code==='masterclass'&&item.owned});
-    if(!owns||data.state!=='ready'){panel.parentNode.hidden=true;return}
+    if(!owns||data.state!=='ready'){panel.hidden=true;return}
     panel.hidden=false;
     panel.textContent='Загружаю мессенджеры…';
     try{
@@ -299,7 +357,7 @@
       var cardElement=courseCards.get(item.code),button=cardElement&&cardElement.querySelector('.account-open');
       if(!button||button.dataset.productSale)return;
       if(item.product_code==='consultation')cardElement.classList.add('featured');
-      cardElement.dataset.cardState='closed';button.disabled=false;button.className='account-open purchase';button.textContent='Купить';
+      cardElement.dataset.cardState='closed';button.disabled=false;button.className='account-open purchase';button.textContent=buyLabel;
       delete button.dataset.fullSoon;delete button.dataset.afterMasterclass;button.removeAttribute('aria-haspopup');
       button.removeAttribute('title');
       button.setAttribute('data-offer-product',item.product_code);
@@ -317,8 +375,8 @@
       button.disabled=false;
       button.className='account-open purchase application-primary';
       button.dataset.offerProduct=product;
-      button.setAttribute('aria-label','Купить доступ: '+item.title);
-      button.textContent='Купить';
+      button.setAttribute('aria-label',buyLabel+' доступ: '+item.title);
+      button.textContent=buyLabel;
       button.onclick=function(){openOffer(product,false)};
     });
     sortAccountCards(applications);
