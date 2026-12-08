@@ -277,7 +277,6 @@ button.access-toggle:active:not(:disabled){transform:translateY(0) scale(.97)}
 .board-brand{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
 .board-brand h1{font-size:clamp(14px,2vw,17px);letter-spacing:-.02em}
 .board-brand a::after{content:"/";color:var(--muted);font:500 13px Manrope}
-@media(min-width:981px){.detail{scrollbar-width:none;scrollbar-gutter:auto}.detail::-webkit-scrollbar{display:none}}
 .client-row{border-radius:0}
 #clients>.client-row:first-child{border-start-start-radius:calc(var(--radius) - 2px);border-start-end-radius:calc(var(--radius) - 2px)}
 #clients>.client-row:last-child{border-end-start-radius:calc(var(--radius) - 2px);border-end-end-radius:calc(var(--radius) - 2px)}
