@@ -1591,7 +1591,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261208-journal-review">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261208-rep-records">
 <script src="/assets/strength-journal-model.js?v=20261208-performed-history"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script>
@@ -3439,7 +3439,7 @@ function screenKey(view){
 }
 function screenUrl(view){
   var url=new URL(location.href);
-  if(view.mainTab==='stats')url.searchParams.set('view',view.statsTab==='calendar'?'stats':view.statsTab);
+  if(view.mainTab==='stats')url.searchParams.set('view',view.statsTab);
   else url.searchParams.delete('view');
   return url.pathname+url.search+url.hash;
 }
@@ -4053,7 +4053,7 @@ function renderPreviousExecutions(exercise){
 
 
 function journalIcon(kind){
-  var names={progression:'calculator',undo:'undo-2',redo:'redo-2',back:'arrow-left',
+  var names={progression:'calculator',undo:'undo-2',redo:'redo-2',back:'arrow-left',forward:'arrow-right',close:'x',
     stats:'chart-no-axes-combined',account:'user-round',eye:'eye',calendar:'calendar-days',
     add:'plus',statistics:'chart-column',help:'circle-help',edit:'pencil'};
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#'+names[kind]+'"/></svg>';
@@ -4179,7 +4179,8 @@ function renderHistoryExercise(index,item,order,maxSets,inOverview=false){
   var name=exerciseNameHtml(item,exercise.name);
   var tools=inOverview?'<button type="button" class="st-overview-delete"'+data+' onclick="ST.openExerciseRemoval('+index+',this.dataset.exerciseId)" aria-label="Удалить упражнение из тренировки">×</button>':
     app.journalLayout.aligned?journalExerciseTools(index,exercise.id):'';
-  html+='<header class="st-modern-head"><div class="st-modern-title"><span class="st-exercise-number">'+(order+1)+'</span>'+(inOverview?'<h3>'+name+'</h3>':'<strong>'+name+'</strong>')+'</div>'+tools+'</header>'+
+  var moveDate=inOverview?'<button type="button" class="st-overview-move-date st-overview-icon"'+data+' onclick="ST.openExerciseMove('+index+',this.dataset.exerciseId)" aria-label="Изменить дату упражнения: '+esc(exercise.name)+'" title="Перенести упражнение в тренировку на другую дату">'+journalIcon('calendar')+'</button>':'';
+  html+='<header class="st-modern-head"><div class="st-modern-title"><span class="st-exercise-number">'+(order+1)+'</span>'+moveDate+(inOverview?'<h3>'+name+'</h3>':'<strong>'+name+'</strong>')+'</div>'+tools+'</header>'+
     '<section class="st-modern-editor"><div class="st-grid-labels">'+
     (inOverview?'':'<button type="button" class="st-clear-exercise-plan"'+data+' onclick="ST.clearExercisePlan('+args+')" aria-label="Очистить план упражнения" title="Очистить план упражнения" '+(emptyPlan?'disabled':'')+'>×</button>')+
     '<span class="st-plan-label">'+(inOverview?'':renderCopyButton(exercise.id,index,false,'',emptyPlan))+'<span>План</span></span><span class="st-fact-label">'+(inOverview?'':renderCopyButton(exercise.id,index,true,'',!exerciseHasFact(exercise)))+'<span>Факт</span></span><span>RPE</span></div>';
@@ -4952,12 +4953,14 @@ function renderCalendar(){
   var firstWeekday=(new Date(year,month,1).getDay()+6)%7;
   var days=new Date(year,month+1,0).getDate();
   var monthSessions=new Map(),templates=new Set();
-  for(var day=1;day<=days;day++){
-    var date=dateKey(year,month,day),items=sessionsForDate(date);
-    if(!items.length)continue;
-    monthSessions.set(date,items);
-    items.forEach(function(item){templates.add(item.type);});
-  }
+  var monthPrefix=dateKey(year,month,1).slice(0,7);
+  allDatedSessions().forEach(function(item){
+    var date=item.session.date;
+    if(!date.startsWith(monthPrefix))return;
+    if(!monthSessions.has(date))monthSessions.set(date,[]);
+    monthSessions.get(date).push(item);
+    templates.add(item.type);
+  });
   var legend=Array.from(templates).map(function(type){
     return '<span class="st-legend-item"><span class="st-legend-dot" style="background:'+calendarTone(type)+'"></span>'+esc(templateTitle(type))+'</span>';
   }).join('');
@@ -4985,8 +4988,8 @@ function renderCalendar(){
   }
   return '<div class="st-calendar-wrap"><section class="st-card st-calendar-card">'+
     '<div class="st-calendar-top"><h2 class="st-calendar-title">'+monthName(month)+' '+year+'</h2>'+
-    '<div class="st-calendar-nav"><button type="button" class="st-cal-arrow" aria-label="Предыдущий месяц" onclick="ST.prevMonth()">‹</button>'+
-    '<button type="button" class="st-cal-arrow" aria-label="Следующий месяц" onclick="ST.nextMonth()">›</button></div></div>'+
+    '<div class="st-calendar-nav"><button type="button" class="st-cal-arrow" aria-label="Предыдущий месяц" onclick="ST.prevMonth()">'+journalIcon('back')+'</button>'+
+    '<button type="button" class="st-cal-arrow" aria-label="Следующий месяц" onclick="ST.nextMonth()">'+journalIcon('forward')+'</button></div></div>'+
     '<div class="st-calendar-legend">'+legend+'</div><div class="st-week-head">'+weekdays+'</div>'+
     '<div class="st-calendar-grid">'+cells+'</div>'+
     (agenda?'<ul class="st-calendar-agenda" aria-label="Тренировки месяца">'+agenda+'</ul>':'')+'</section></div>';
@@ -5112,6 +5115,24 @@ function analysisChoices(query){
     return '<button type="button" class="st-modal-btn" data-exercise-id="'+esc(item.exercise_id)+'" onclick="ST.selectAnalysisExercise(this.dataset.exerciseId)">'+esc(exerciseDisplayName(item))+'</button>';
   }).join('')||'<p>Упражнения не найдены.</p>';
 }
+function analysisRepRecords(exerciseId,period){
+  var mode=catalogItemById(exerciseId)?.training?.mode;
+  if(mode&&mode!=='external')return '';
+  var best=new Map([[8,0],[10,0],[12,0]]);
+  currentWorkout().sessions.forEach(function(day){
+    if(period&&(day.date?(day.date<period.from||day.date>period.to):!period.includeUndated))return;
+    var exercise=findExercise(day,exerciseId);
+    exercise?.sets.forEach(function(set){
+      var reps=Number(set.factReps),weight=Number(set.factWeight);
+      if(set.role==='work'&&best.has(reps)&&Number.isFinite(weight)&&weight>best.get(reps))best.set(reps,weight);
+    });
+  });
+  var digits=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+  var entries=Array.from(best,function([reps,weight]){
+    return '<div><dt>'+reps+' повторений</dt><dd>'+(weight?digits.format(weight)+' кг':'—')+'</dd></div>';
+  }).join('');
+  return '<section class="st-card st-rep-records" aria-label="Фактические рекорды"><h3>Фактические рекорды</h3><dl>'+entries+'</dl></section>';
+}
 function renderAnalysis(exerciseId,period){
   var catalog=rankedExercises(analysisExercises());
   if(!catalog.length)return '<p class="st-empty">Нет упражнений для анализа.</p>';
@@ -5123,7 +5144,7 @@ function renderAnalysis(exerciseId,period){
     '<details class="st-analysis-picker"><summary>'+esc(exerciseDisplayName(selected))+journalChevron()+'</summary><div class="st-analysis-picker-panel">'+
     '<input type="search" aria-label="Найти упражнение" placeholder="Найти упражнение" oninput="ST.searchAnalysis(this)"><div class="st-analysis-choices">'+analysisChoices('')+'</div></div></details>'+
     '<div class="st-analysis-number"><span>Расчётный максимум ×8</span> <strong>'+(latest?round1(latest.estimate)+' кг':'—')+'</strong> '+statsHelpButton('maximum')+'</div></div>'+
-    (latest?renderChart(history):'<p class="st-card st-empty">Недостаточно данных для расчёта.</p>')+'</div>';
+    (latest?renderChart(history):'<p class="st-card st-empty">Недостаточно данных для расчёта.</p>')+analysisRepRecords(selected.exercise_id,period)+'</div>';
 }
 
 function renderChart(history){
@@ -5242,10 +5263,12 @@ function renderWorkoutOverview(index,overview,covered){
   }).join('');
   return '<div class="st-modal-bg st-overview-screen"'+(covered?' inert':'')+'><section class="st-modal st-workout-overview" role="dialog" aria-modal="true" aria-labelledby="st-overview-title">'+
     '<header class="st-overview-header st-modal-heading">'+
-    '<button type="button" class="st-modal-btn" onclick="ST.stepOverview(-1)" '+(!overviewNeighbour(day,-1)?'disabled':'')+' aria-label="Предыдущая тренировка">'+journalIcon('back')+'</button><h2 id="st-overview-title" class="st-modal-title" aria-label="'+title+'">'+(displayNumber?'#'+esc(displayNumber):'—')+'</h2>'+
+    '<button type="button" class="st-overview-icon" onclick="ST.closeModal()" aria-label="Назад">'+journalIcon('back')+'</button><h2 id="st-overview-title" class="st-modal-title" aria-label="'+title+'">'+(displayNumber?'#'+esc(displayNumber):'—')+'</h2>'+
     journalDateField(index,day)+'<span class="st-overview-template" title="'+template+'">'+template+'</span>'+
-    '<button type="button" class="st-modal-btn" onclick="ST.stepOverview(1)" '+(!overviewNeighbour(day,1)?'disabled':'')+' aria-label="Следующая тренировка"><span class="st-next-arrow">'+journalIcon('back')+'</span></button>'+
-    '<button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header>'+
+    '<div class="st-overview-navigation" role="group" aria-label="Листать тренировки">'+
+    '<button type="button" class="st-overview-icon" onclick="ST.stepOverview(-1)" '+(!overviewNeighbour(day,-1)?'disabled':'')+' aria-label="Предыдущая тренировка">'+journalIcon('back')+'</button>'+
+    '<button type="button" class="st-overview-icon" onclick="ST.stepOverview(1)" '+(!overviewNeighbour(day,1)?'disabled':'')+' aria-label="Следующая тренировка">'+journalIcon('forward')+'</button></div>'+
+    '<button type="button" class="st-overview-icon st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">'+journalIcon('close')+'</button></header>'+
     '<div class="st-overview-body" data-workout-id="'+esc(day.session_id)+'">'+
     (exercises?'<div class="st-overview-cards">'+exercises+'</div>':'<p>Нет упражнений</p>')+
     (overview.calendarDate?'<div class="st-modal-actions"><button type="button" class="st-modal-btn" data-workout-id="'+esc(day.session_id)+'" onclick="ST.jumpToSession(this.dataset.workoutId)">Открыть в журнале</button></div>':'')+
@@ -5877,13 +5900,18 @@ window.ST = {
     app.modal=app.modal.returnOverview||null;
     ST.setDate(currentWorkout().sessions.indexOf(day),date);
   },
-  openExerciseMove:function(){
-    var previous=app.modal,source=modalWorkout();
-    if(previous?.type!=='journalExerciseRemoval'||!source)return;
+  openExerciseMove:function(index,id){
+    var previous=app.modal;
+    if(!['journalExerciseRemoval','workoutOverview'].includes(previous?.type)||hasSaveConflict())return;
+    var fromOverview=previous.type==='workoutOverview';
+    var source=fromOverview?currentWorkout().sessions[index]:modalWorkout();
+    var exerciseId=fromOverview?id:previous.exerciseId;
+    if(!source||source.session_id!==previous.sessionId||!findExercise(source,exerciseId))return;
     var date=new Date((source.date||todayKey())+'T12:00:00');
-    app.modal={type:'exerciseMove',sessionId:source.session_id,exerciseId:previous.exerciseId,
-      dateMonth:date.getFullYear()*12+date.getMonth(),dateDraft:'',returnOverview:previous.returnOverview};
+    app.modal={type:'exerciseMove',sessionId:source.session_id,exerciseId:exerciseId,
+      dateMonth:date.getFullYear()*12+date.getMonth(),dateDraft:'',returnOverview:fromOverview?previous:previous.returnOverview};
     renderWithoutViewportJump();
+    root.querySelector('.st-modal:not([aria-labelledby="st-overview-title"]) .st-modal-close')?.focus({preventScroll:true});
   },
   confirmExerciseMove:async function(target){
     var modal=app.modal;
@@ -6150,7 +6178,7 @@ window.ST = {
     app.modal={type:'analyticsHelp',key:key,returnAnalytics:app.modal?.type==='analysisDialog'?app.modal:null};
     renderWithoutViewportJump();
   },
-  openAnalysisDialog:function(id){app.modal={type:'analysisDialog',id:id,period:statsPeriod()};renderWithoutViewportJump();},
+  openAnalysisDialog:function(id){app.modal={type:'analysisDialog',id:id,period:{...statsPeriod(),includeUndated:!app.statsMonths&&!app.statsRange}};renderWithoutViewportJump();},
   openAnalyticsCalendar:function(){app.modal={type:'analyticsCalendar'};renderWithoutViewportJump();},
   selectAnalysisExercise:function(id){
     if(app.modal?.type==='analysisDialog')app.modal.id=id;else app.statsExerciseId=id;
@@ -7668,7 +7696,7 @@ function showFatal(error){
 
 function readScreenLocation(){
   var view=new URLSearchParams(location.search).get('view');
-  app.mainTab=['stats','statistics','analysis'].includes(view)?'stats':'training';
+  app.mainTab=['stats','statistics','analysis','calendar'].includes(view)?'stats':'training';
   app.statsTab=view==='analysis'||view==='calendar'?view:'statistics';
 }
 

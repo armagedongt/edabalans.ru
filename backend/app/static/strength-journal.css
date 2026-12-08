@@ -575,7 +575,7 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 .st-workout-overview.st-modal{display:flex;flex-direction:column;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;padding:0;border-radius:0;background:var(--st-bg)}
 .st-overview-header.st-modal-heading{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:clamp(6px,1vw,12px);flex:none;margin:0;padding:8px max(8px,calc((100% - 1200px)/2));background:#fff;box-shadow:0 2px 6px #173a5320;position:relative;z-index:1}
 .st-overview-header .st-modal-title{margin:0;font-size:clamp(15px,2.4vw,20px);white-space:nowrap}
-.st-overview-template{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#526373;font-size:13px}
+.st-overview-template{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--st-text);font-size:clamp(14px,1.45vw,18px);font-weight:700}
 #strength-app .st-overview-header .st-journal-date-text{box-sizing:border-box;width:100%;height:34px;padding:0 21px 0 4px;border:1px solid var(--st-accent-line);border-radius:7px;background:#fff;color:var(--st-text);text-align:center;font:700 12px var(--ed-font-body,Manrope,Arial,sans-serif);cursor:pointer}
 #strength-app .st-overview-header .st-date-picker{height:34px}
 .st-overview-header .st-date-field:has(:placeholder-shown){width:72px}
@@ -640,10 +640,23 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 #strength-app :is(.st-calendar-wrap,.st-volume-stats,.st-analysis){width:min(100%,1000px);box-sizing:border-box;margin:12px auto 0}
 #strength-app .st-calendar-grid .st-calendar-day{min-height:clamp(35px,8vh,68px)}
 #strength-app .st-calendar-card{padding:clamp(10px,2vw,20px)}
-#strength-app .st-overview-header{grid-template-columns:auto auto auto minmax(0,1fr) auto auto;width:min(calc(100% - 16px),1200px);box-sizing:border-box;margin-inline:auto;padding-inline:8px}
-#strength-app .st-overview-header>.st-modal-btn{padding:0;width:clamp(30px,5vw,42px);height:34px}
-.st-overview-header .st-modal-btn:disabled{opacity:.35}
-.st-next-arrow{display:inline-flex;transform:rotate(180deg)}
+#strength-app .st-overview-header{grid-template-columns:auto auto auto minmax(0,1fr) auto auto;gap:clamp(4px,.75vw,12px);width:min(calc(100% - 16px),1200px);box-sizing:border-box;margin-inline:auto;padding-inline:8px}
+#strength-app .st-overview-icon,#strength-app .st-overview-header .st-modal-close{display:grid;place-items:center;flex:none;width:clamp(28px,5vw,36px);height:34px;padding:0;border:1px solid var(--st-accent-line);border-radius:8px;background:#fff;color:var(--st-accent);cursor:pointer}
+#strength-app .st-overview-icon svg,#strength-app .st-cal-arrow svg{display:block;width:19px;height:19px}
+#strength-app .st-overview-icon:not(:disabled):hover{background:var(--st-accent-soft);border-color:var(--st-accent)}
+#strength-app .st-overview-icon:disabled{opacity:.42;cursor:default}
+#strength-app .st-overview-move-date{width:28px;height:28px}
+#strength-app .st-overview-move-date svg{width:16px;height:16px}
+.st-overview-navigation{display:flex;gap:3px}
+@media(max-width:420px){
+ #strength-app .st-overview-header{gap:3px;padding-inline:4px}
+ #strength-app .st-overview-header .st-overview-icon{width:24px}
+ #strength-app .st-overview-header .st-overview-navigation{gap:0}
+ #strength-app .st-overview-header .st-overview-navigation button{border-color:transparent}
+ #strength-app .st-overview-header .st-date-field{width:86px}
+ #strength-app .st-overview-header .st-journal-date-text{font-size:11px}
+}
+#strength-app .st-cal-arrow{padding:0}
 .st-editor-day-dots{display:flex;justify-content:center;gap:3px;min-height:5px}
 .st-editor-day-dots i{width:5px;height:5px;border-radius:50%;box-shadow:0 0 0 1px #52687b66}
 .st-history-setting{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px}
@@ -673,8 +686,15 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 .st-analysis-choices{display:grid;gap:4px;margin-top:6px;max-height:min(350px,50vh);overflow:auto}
 .st-analysis-choices button{text-align:left}
 .st-chart-detail{display:block;min-height:1.6em;font-size:clamp(12px,1.7vw,15px)}
-.st-chart-scroll circle{cursor:pointer;stroke:transparent;stroke-width:6px}
-.st-chart-scroll circle:hover,.st-chart-scroll circle:focus-visible{stroke:#103d5a77;outline:none}
+.st-chart-scroll circle{cursor:pointer;stroke:#fff;stroke-width:1.75;vector-effect:non-scaling-stroke}
+.st-chart-scroll .chart-point{fill:var(--st-accent)}
+.st-chart-scroll circle:hover,.st-chart-scroll circle:focus-visible{stroke:#103d5a;stroke-width:2.5;outline:none}
+.st-rep-records{margin-top:8px;padding:10px 12px}
+.st-rep-records h3{margin:0 0 6px;font-size:15px}
+.st-rep-records dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.st-rep-records dl div{border-top:1px solid var(--st-accent-line);padding-top:5px}
+.st-rep-records dt{font-size:12px}
+.st-rep-records dd{margin:0;font-weight:700}
 #strength-app .st-analytics-dialog{width:min(1050px,96vw);max-width:unset}
 #strength-app .st-analytics-dialog .st-analysis,#strength-app .st-analytics-dialog .st-calendar-wrap{margin-top:0}
 .st-delivery-title{font-size:clamp(14px,2vw,18px);font-weight:700}

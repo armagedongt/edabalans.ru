@@ -25,7 +25,9 @@ function workout(type,catalogOnly=false) {
     sets:rows.flatMap(row=>[{session_id:row.session_id,exercise_id:exerciseFor(row).exercise_id,
       set_number:1,role:'work',plan_weight:row.weight,plan_reps:row.session_id==='dated-empty'?'':8,
       ...(row.session_id==='done'?{fact_weight:60,fact_reps:8,rpe:9}:{})},...(mixedStats&&row.session_id==='done'?
-      [{role:'warmup',fact_reps:8,rpe:9},{role:'work',fact_reps:8,rpe:7},{role:'work',fact_reps:8,rpe:''},{role:'work',plan_reps:8,rpe:9}].map((set,index)=>({
+      [{role:'warmup',fact_reps:8,rpe:9},{role:'work',fact_reps:8,rpe:7},{role:'work',fact_reps:8,rpe:''},{role:'work',plan_reps:8,rpe:9},
+        {role:'work',fact_reps:10,fact_weight:53,rpe:''},{role:'work',fact_reps:12,fact_weight:46,rpe:''},
+        {role:'warmup',fact_reps:12,fact_weight:70,rpe:10}].map((set,index)=>({
         session_id:row.session_id,exercise_id:exerciseFor(row).exercise_id,set_number:index+2,fact_weight:10,...set
       })):[])])};
 }
@@ -195,21 +197,32 @@ try {
   assert.equal(await page.locator('.st-toolbar-add svg').count(),1);
   mixedStats=true;
   await page.reload();
+  await page.goto(origin+'/training?view=calendar');
+  await page.locator('.st-calendar-grid').waitFor();
+  await page.reload();
+  await page.locator('.st-calendar-grid').waitFor();
   await page.getByRole('button',{name:'Статистика',exact:true}).click();
   await page.locator('.st-volume-stats').waitFor();
   assert.match(await page.locator('.st-stats-summary').textContent(),/1 рабочих подходов480 кг/);
   await page.getByRole('button',{name:'Анализ · Жим штанги',exact:true}).click();
   const analysis=page.getByRole('dialog',{name:'Анализ',exact:true});
+  assert.match(await analysis.locator('.st-rep-records dl').textContent(),/8 повторений60.*10 повторений53.*12 повторений46/);
+  const point=analysis.locator('.chart-point').first();
+  assert.notEqual(await point.evaluate(el=>getComputedStyle(el).fill),'rgb(255, 255, 255)');
   await analysis.locator('.chart-observed').focus();
   assert.match(await analysis.locator('.st-chart-detail').textContent(),/60 × 8/);
   await analysis.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await page.locator('.st-stats-summary').getByRole('button',{name:'Календарь'}).click();
+  const calendar=page.getByRole('dialog',{name:'Календарь',exact:true});
+  await calendar.locator('[data-calendar-date="2026-12-03"]').click();
+  await page.getByRole('dialog',{name:'Тренировка №2'}).getByRole('button',{name:'Назад',exact:true}).click();
+  await calendar.getByRole('button',{name:'Закрыть',exact:true}).click();
   await page.locator('.st-stats-range button').first().click();
   await page.getByRole('dialog',{name:'Начало периода',exact:true}).getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
   assert.equal(await page.locator('.st-volume-stats tbody tr').count(),0);
   await page.getByRole('button',{name:'Вернуться к тренировкам',exact:true}).click();
   await page.locator('.st-date-cell [data-workout-id="done"]').click();
-  await page.getByRole('dialog',{name:'Тренировка №2'}).getByRole('button',{name:'Удалить упражнение из тренировки'}).click();
-  await page.getByRole('button',{name:'Перенести в тренировку'}).click();
+  await page.getByRole('dialog',{name:'Тренировка №2'}).getByRole('button',{name:/Изменить дату упражнения/}).click();
   const transfer=page.getByRole('dialog',{name:'Перенести упражнение',exact:true});
   await transfer.getByRole('button',{name:'01.12.2026',exact:true}).click();
   await transfer.locator('[data-target="not-in-current-template"]').click();
