@@ -132,19 +132,12 @@ curl --fail --silent --show-error --max-time 15 \
 curl --fail --silent --show-error --max-time 15 \
     --resolve edabalans.ru:443:127.0.0.1 \
     https://edabalans.ru/ready >/dev/null
-telegram_ready=false
-for _ in {1..8}; do
-    if curl --fail --silent --show-error --max-time 15 \
-        --resolve edabalans.ru:443:127.0.0.1 \
-        https://edabalans.ru/api/health/telegram >/dev/null; then
-        telegram_ready=true
-        break
-    fi
-    sleep 10
-done
-if [[ "${telegram_ready}" != "true" ]]; then
-    echo "Telegram readiness did not become healthy" >&2
-    exit 1
+# Telegram polling depends on an external route. Its incident is monitored
+# independently and an outage must not roll back a healthy site release.
+if ! curl --fail --silent --show-error --max-time 10 \
+    --resolve edabalans.ru:443:127.0.0.1 \
+    https://edabalans.ru/api/health/telegram >/dev/null; then
+    echo "Warning: Telegram readiness check failed; continuing site deployment" >&2
 fi
 max_configured="$(docker compose exec -T telegram-bot python -c \
     'import os; print("yes" if os.environ.get("MAX_BOT_TOKEN") else "no")')"

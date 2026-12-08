@@ -300,6 +300,9 @@ Cloudflare logs могут быть sampled: они не заменяют пол
 Порядок нового MAX-выпуска: server commit → успешный CI → штатный deploy
 ботов/Caddy → проверка публичной `/api/health/max` → отдельный `pnpm deploy`
 watchdog. Нельзя сначала включить в Worker отсутствующий MAX endpoint.
+Server deploy проверяет Telegram readiness один раз и записывает отказ как
+предупреждение. Публичный readiness и watchdog продолжают показывать инцидент.
+
 Server deploy проверяет MAX readiness, если MAX токен настроен; ошибка обнаружения
 конфигурации не должна молча пропустить проверку. Нужны только затронутые сервисы;
 текущая классификация docs также пересобирает backend. Миграций в MAX health нет.

@@ -247,14 +247,13 @@
     var soon=!item.maintenance&&(!item.ready||['entitled_locked','masterclass_locked'].includes(item.state));
     var offerAvailable=!item.owned&&!locked&&!item.maintenance&&!soon;
     var offer=offerAvailable?applicationOffer(item,purchasable,hasPublicTariffs):'';
-    var title=item.code==='dqs'?'Diet Quality Score':item.title;
-    var visibleTitle=item.code==='dqs'?'<span class="account-compact-label">'+esc(title)+'</span><span class="account-full-label">'+esc(item.title)+'</span>':esc(title);
+    var title=item.title;
     var label=item.maintenance?'На ремонте':soon?'Скоро':'Доступ закрыт';
     var action=canOpen?'<button class="account-open available application-primary" data-app="'+esc(item.app)+'" data-compact-open-label="'+esc('Открыть '+title)+'" data-full-open-label="'+esc('Открыть '+item.title)+'"><span class="account-compact-label">Открыть</span><span class="account-full-label">'+fullIcon('arrow-right')+'</span></button>'
       :canContinue?'<button class="account-open available account-resume" data-app="'+esc(item.action_app)+'">'+esc(item.action_label||'Продолжить Мастер-класс')+'</button>'
       :offer?'<button class="account-open purchase application-primary" data-offer-product="'+offer+'" data-public-masterclass="'+String(offer==='masterclass')+'" aria-label="'+esc('Купить доступ: '+title)+'">Купить</button>'
       :soon?fullSoon(item.title,item.state==='masterclass_locked'):'<button class="account-open" disabled>'+label+'</button>';
-    return '<article class="application-card" data-application-code="'+esc(item.code)+'" data-card-state="'+(canOpen?'open':soon?'soon':'closed')+'">'+applicationIcon(item.code)+'<div class="account-card-copy"><h3>'+visibleTitle+'</h3>'+(item.owned&&soon&&!locked?'<span class="account-full-label application-entitled">Доступ есть</span>':'')+'<p>'+esc(item.summary)+'</p></div>'+action+'</article>';
+    return '<article class="application-card" data-application-code="'+esc(item.code)+'" data-card-state="'+(canOpen?'open':soon?'soon':'closed')+'">'+applicationIcon(item.code)+'<div class="account-card-copy"><h3>'+esc(title)+'</h3>'+(item.owned&&soon&&!locked?'<span class="account-full-label application-entitled">Доступ есть</span>':'')+'<p>'+esc(item.summary)+'</p></div>'+action+'</article>';
   }
   function legacyPortal(data){return ''}
   function legalSummary(value){return String(value||'').split(/\n\s*\n/).map(function(paragraph){return '<span class="legal-paragraph">'+esc(paragraph)+'</span>'}).join('')}

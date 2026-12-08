@@ -37,7 +37,7 @@ const accountData = {
     {code: 'calories', title: 'Мини-курс «Калорийный»', summary: 'Практика энергетического баланса.', app: 'calories-course', owned: false, ready: true, maintenance: false, product_code: 'calories'},
   ],
   applications: [
-    {code: 'dqs', title: 'Diet Quality Score', summary: 'Оценка качества питания.', app: 'dqs', owned: true, ready: true, maintenance: false, can_resend_link: true},
+    {code: 'dqs', title: 'Система оценки качества питания', summary: 'Оценка качества питания.', app: 'dqs', owned: true, ready: true, maintenance: false, can_resend_link: true},
     {code: 'strength', title: 'Дневник силовых тренировок', summary: 'История тренировок.', app: 'strength', owned: true, ready: true},
     {code: 'recipes', title: 'Калькулятор и каталог рецептов', summary: 'Ваши рецепты.', owned: false, ready: true},
     {code: 'metabolism', title: 'Калькулятор метаболизма', summary: 'Расход энергии.', owned: true, ready: true, state: 'masterclass_locked'},
@@ -119,6 +119,7 @@ async function captureAccount() {
     assert(await waitingStatus.isVisible());
     const waitingTitle=(await waitingApp.getByRole('heading').boundingBox());
     assert((await waitingStatus.boundingBox()).x>=waitingTitle.x+waitingTitle.width);
+    assert.equal(await page.locator('[data-application-code="dqs"] h3').textContent(),'Система оценки качества питания');
     const appOpen=page.locator('[data-application-code="dqs"] .account-open');
     const appBuy=page.locator('[data-application-code="recipes"] .purchase');
     assert.equal(await appBuy.evaluate(el=>getComputedStyle(el).opacity),'1');
