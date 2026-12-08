@@ -151,9 +151,9 @@ def test_legacy_control_and_people_redirect_to_single_admin_surfaces() -> None:
     login = client.post("/admin/api/login", json={"username": "admin@example.com", "password": "test-admin-password"})
     assert login.status_code == 200
     assert client.get("/control", follow_redirects=False).headers["location"] == "/admin"
-    people = client.get("/admin/users?user=client-id&q=ivan", follow_redirects=False)
+    people = client.get("/admin/users?q=ivan", follow_redirects=False)
     assert people.status_code == 303
-    assert people.headers["location"] == "/crm?user=client-id&q=ivan"
+    assert people.headers["location"] == "/admin/client-board/?view=leads&buyer_kind=all&q=ivan"
 
 
 def test_admin_api_requires_authentication() -> None:
@@ -396,7 +396,7 @@ def test_unified_shell_is_loaded_by_main_admin_surfaces() -> None:
         json={"username": "admin@example.com", "password": "test-admin-password"},
     )
     assert login.status_code == 200
-    for path in ("/admin", "/crm", "/admin/content", "/admin/library", "/admin/knowledge-base", "/admin/courses", "/admin/products"):
+    for path in ("/admin?view=menu", "/crm", "/admin/content", "/admin/library", "/admin/knowledge-base", "/admin/courses", "/admin/products"):
         response = client.get(path)
         assert response.status_code == 200, path
         assert "/admin/static/admin-shell.css" in response.text, path
@@ -422,10 +422,11 @@ def test_login_creates_shared_admin_session() -> None:
     assert "SameSite=strict" in response.headers["set-cookie"]
     page = client.get("/admin", follow_redirects=False)
     assert page.status_code == 303
-    assert page.headers["location"] == "/crm"
+    assert page.headers["location"] == "/admin/client-board/"
     page = client.get("/admin")
     assert page.status_code == 200
-    assert 'id="crm-app"' in page.text
+    assert 'id="workspace"' in page.text
+    assert "Разделы админки" in client.get("/admin?view=menu").text
 
 
 def test_login_rejects_wrong_password() -> None:
@@ -454,14 +455,14 @@ def test_admin_session_last_30_days_and_password_rotation_revokes_it(monkeypatch
     assert any("Max-Age=2592000" in value for value in login.headers.get_list("set-cookie"))
     token = client.cookies.get("edabalans_admin")
     monkeypatch.setattr(auth.time, "time", lambda: start + 29 * 86400)
-    assert 'id="crm-app"' in client.get("/admin").text
+    assert 'id="workspace"' in client.get("/admin").text
     monkeypatch.setattr(auth.time, "time", lambda: start + 31 * 86400)
     assert 'id="login-form"' in client.get(
         "/admin", headers={"Cookie": f"edabalans_admin={token}"},
     ).text
     monkeypatch.setattr(auth.time, "time", lambda: start)
     client.cookies.set("edabalans_admin", token, domain=".edabalans.ru", path="/")
-    assert 'id="crm-app"' in client.get("/admin").text
+    assert 'id="workspace"' in client.get("/admin").text
     monkeypatch.setattr(get_settings(), "admin_password", "rotated-test-password")
     assert 'id="login-form"' in client.get("/admin").text
     assert client.post("/admin/api/login", json={
@@ -476,7 +477,7 @@ def test_admin_cookie_cross_subdomain_and_logout() -> None:
         "username": "admin@example.com", "password": "test-admin-password",
     }).status_code == 200
     assert len([c for c in client.cookies.jar if c.name == "edabalans_admin"]) == 1
-    assert 'id="crm-app"' in client.get("https://app.edabalans.ru/admin").text
+    assert 'id="workspace"' in client.get("https://app.edabalans.ru/admin").text
     assert 'id="login-form"' in client.get("https://unrelated.example/admin").text
     client.cookies.set("edabalans_admin", "legacy-host-cookie", domain="edabalans.ru", path="/")
     assert client.post("/admin/api/logout").status_code == 200
@@ -491,6 +492,6 @@ def test_independent_host_login_does_not_expand_cookie_trust() -> None:
     })
     assert response.status_code == 200
     assert "Domain=" not in response.headers["set-cookie"]
-    assert 'id="crm-app"' in client.get("/admin").text
+    assert 'id="workspace"' in client.get("/admin").text
     assert client.post("/admin/api/logout").status_code == 200
     assert 'id="login-form"' in client.get("/admin").text

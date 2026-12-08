@@ -338,7 +338,9 @@ def admin_index(
     credentials: HTTPBasicCredentials | None = Depends(security),
 ) -> Response:
     if admin_identity(request, credentials):
-        return RedirectResponse("/crm", status_code=303)
+        if request.query_params.get("view") == "menu":
+            return protected_file("admin-catalog.html", request)
+        return RedirectResponse("/admin/client-board/", status_code=303)
     return protected_file("admin-login.html")
 
 
@@ -472,12 +474,17 @@ def content_catalog_page(
     return protected_file("content-catalog.html")
 
 @router.get("/admin/users", include_in_schema=False)
-def legacy_admin_users(request: Request, credentials: HTTPBasicCredentials | None = Depends(security)) -> Response:
-    allowed = {key: value for key, value in request.query_params.items() if key in {"user", "q"} and value}
-    suffix = f"?{urlencode(allowed)}" if allowed else ""
-    if not admin_identity(request, credentials):
-        return RedirectResponse(f"/admin?{urlencode({'next': f'/crm{suffix}'})}", status_code=303)
-    return RedirectResponse(f"/crm{suffix}", status_code=303)
+def legacy_admin_users(request: Request) -> Response:
+    if user := request.query_params.get("user"):
+        try:
+            target = {"user": str(uuid.UUID(user))}
+        except ValueError:
+            target = {"view": "leads", "buyer_kind": "all"}
+    else:
+        target = {"view": "leads", "buyer_kind": "all"}
+    if "view" in target and (query := request.query_params.get("q")):
+        target["q"] = query[:255]
+    return RedirectResponse("/admin/client-board/?" + urlencode(target), status_code=303)
 
 
 @router.get("/admin/client-diary/history", include_in_schema=False)
@@ -557,7 +564,10 @@ def crm_index(
                 pass
         return RedirectResponse("/admin/client-board/?" + urlencode(target), status_code=303)
     if request.query_params.get("people") == "leads":
-        return RedirectResponse("/admin/client-board/?view=leads", status_code=303)
+        target = {"view": "leads"}
+        if query := request.query_params.get("q"):
+            target["q"] = query[:255]
+        return RedirectResponse("/admin/client-board/?" + urlencode(target), status_code=303)
     if view == "payments":
         return RedirectResponse("/admin/client-board/?view=sales", status_code=303)
     if request.query_params.get("create") == "1":

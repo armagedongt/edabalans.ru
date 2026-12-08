@@ -218,7 +218,7 @@ def test_tariff_is_in_product_line_and_customer_html_is_escaped():
         assert "Тариф:" not in row.message_text
         assert 'href="tg://user?id=123"' in row.message_text
         assert "&lt;b&gt;A&amp;B&lt;/b&gt;" in row.message_text
-        assert f"crm?user={user.id}" in row.message_text
+        assert f"/admin/client-board/?user={user.id}" in row.message_text
 
 
 def test_payment_uuid_is_authoritative_even_when_email_belongs_to_another_card():

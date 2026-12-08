@@ -204,7 +204,7 @@ def _payment_contact_lines(db: Session, payment: Payment) -> list[str]:
                 pass
             card_label = "Карточка из персональной ссылки"
     if contact_id:
-        lines.append(f'<a href="{admin_site_origin()}/crm?user={contact_id}">{card_label}</a>')
+        lines.append(f'<a href="{admin_site_origin()}/admin/client-board/?user={contact_id}">{card_label}</a>')
     return lines
 
 

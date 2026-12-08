@@ -256,7 +256,7 @@
           }).join("")}
           <a href="${standaloneApplicationHref("recipes", standaloneUser)}">Рецепты</a>
           <a href="${standaloneApplicationHref("account", standaloneUser)}">Личный кабинет</a>
-          ${user.id ? `<a href="/crm?user=${encodeURIComponent(user.id)}">CRM</a>` : ""}
+          ${user.id ? `<a href="/admin/client-board/?user=${encodeURIComponent(user.id)}">CRM</a>` : ""}
           ${code === "strength" && user.id ? '<a class="admin-managed-back" href="/admin/strength">Все клиенты в «Силовых»</a>' : ""}
           </nav><p role="status"></p>
         </dialog>
@@ -398,7 +398,7 @@
 
   function switcher(user, modules, context) {
     const items = [
-      { code: "crm", label: "CRM", exists: true, href: `/crm?user=${user.id}` },
+      { code: "crm", label: "CRM", exists: true, href: `/admin/client-board/?user=${user.id}` },
       ...["dqs", "strength", "metabolism"].map((code) => ({ code, label: labels[code], exists: modules[code].exists || modules[code].has_access, hasState: modules[code].exists, href: `/admin/${code}?user=${user.id}` })),
       { code: "telegram", label: "Telegram", exists: modules.telegram.exists, href: `/bot?view=contacts&user=${user.id}` }
     ];
@@ -435,7 +435,7 @@
       ${switcher(user, modules, context || "users")}
       <div class="admin-detail-grid ${context ? "app-context" : ""}">
         <article class="admin-card"><h3>${context ? labels[context] : "Сводка по приложениям"}</h3><div id="admin-app-panel">${context ? appDetails(context, appDetail) : moduleOverview(modules)}</div></article>
-        <article class="admin-card"><h3>Быстрые переходы</h3><div class="admin-links"><a class="admin-action alt" href="/crm?user=${user.id}">Карточка CRM</a>${modules.telegram.exists ? `<a class="admin-action alt" href="/bot?view=contacts&user=${user.id}">Пользователь в боте</a>` : ""}${modules.dqs.exists || modules.dqs.has_access ? `<a class="admin-action alt" href="/admin/dqs?user=${user.id}">DQS</a>` : ""}${modules.strength.exists || modules.strength.has_access ? `<a class="admin-action alt" href="/admin/strength?user=${user.id}">Силовые</a>` : ""}${modules.metabolism.exists || modules.metabolism.has_access ? `<a class="admin-action alt" href="/admin/metabolism?user=${user.id}">Метаболизм</a>` : ""}</div><div class="admin-note" style="margin-top:14px">В DQS, силовых и метаболизме изменения выполняются тем же интерфейсом, который видит человек, и записываются в журнал.</div></article>
+        <article class="admin-card"><h3>Быстрые переходы</h3><div class="admin-links"><a class="admin-action alt" href="/admin/client-board/?user=${user.id}">Карточка CRM</a>${modules.telegram.exists ? `<a class="admin-action alt" href="/bot?view=contacts&user=${user.id}">Пользователь в боте</a>` : ""}${modules.dqs.exists || modules.dqs.has_access ? `<a class="admin-action alt" href="/admin/dqs?user=${user.id}">DQS</a>` : ""}${modules.strength.exists || modules.strength.has_access ? `<a class="admin-action alt" href="/admin/strength?user=${user.id}">Силовые</a>` : ""}${modules.metabolism.exists || modules.metabolism.has_access ? `<a class="admin-action alt" href="/admin/metabolism?user=${user.id}">Метаболизм</a>` : ""}</div><div class="admin-note" style="margin-top:14px">В DQS, силовых и метаболизме изменения выполняются тем же интерфейсом, который видит человек, и записываются в журнал.</div></article>
       </div><div class="admin-footer">Все разделы связаны одним users.id; данные не копируются между приложениями.</div>`;
     document.getElementById("admin-back").onclick = () => { location.href = context ? `/admin/${context}` : "/admin/users"; };
     const openButton = document.getElementById("admin-open-app");

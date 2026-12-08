@@ -272,12 +272,17 @@ def list_users(
         stmt = stmt.where(paid_accompaniment, ~active_accompaniment)
     if tag_id: stmt = stmt.where(exists(select(UserTag.user_id).where(UserTag.user_id == User.id, UserTag.tag_id == tag_id)))
     if query.strip():
-        pattern = f"%{query.strip()}%"
+        needle = query.strip()
+        pattern = f"%{needle}%"
+        messenger_pattern = f"%{needle.lstrip('@') or needle}%"
         stmt = stmt.where(
             or_(
                 User.display_name.ilike(pattern),
-                email.ilike(pattern),
-                telegram.ilike(pattern),
+                exists(select(UserEmail.id).where(UserEmail.user_id == User.id, UserEmail.email_normalized.ilike(pattern))),
+                exists(select(UserPhone.id).where(UserPhone.user_id == User.id,
+                       or_(UserPhone.phone_original.ilike(pattern), UserPhone.phone_normalized.ilike(pattern)))),
+                exists(select(MessengerAccount.id).where(MessengerAccount.user_id == User.id,
+                       or_(MessengerAccount.username.ilike(messenger_pattern), MessengerAccount.platform_user_id.ilike(pattern)))),
             )
         )
     rows = db.execute(stmt).mappings().all()

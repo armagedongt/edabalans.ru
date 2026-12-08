@@ -1,0 +1,15 @@
+.board-register-header{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:12px 0}
+.board-register-header h2{flex:1}
+.board-register-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:14px;margin:12px 0}
+.board-register-filters label{display:grid;gap:4px;flex:1 1 145px;min-width:0}
+.board-register-filters :is(input,select){width:100%;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;color:var(--ink);background:#fff}
+.board-register-filters [role=status]{flex-basis:100%}
+.board-register-filters [role=status]:empty{display:none}
+.board-register-scroll{overflow:auto}
+.board-register-table{width:100%;min-width:680px;border-collapse:collapse;text-align:left}
+.board-register-table :is(th,td){padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.board-register-table tr:last-child td{border-bottom:0}
+.board-register-table td{overflow-wrap:anywhere;max-width:320px}
+.board-register-table small{display:block;color:var(--muted)}
+.board-register-table a{color:var(--blue);font-weight:700}
+.board-register-table a:hover{text-decoration:underline}

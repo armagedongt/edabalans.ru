@@ -69,7 +69,7 @@
       ['Другие оплаты сопровождения',num(data.support.other_payments)],['Поступления сопровождения',money(data.support.amount_rub)],
       ['Фактически проведённые консультации','нет журнала'],['Длительность разовых оплат','требуется назначение периода'],['Клуб','источник не подключён']
     ]);
-    table('fact-people',data.people.map(x=>{const link=document.createElement('a');link.href='/crm?user='+encodeURIComponent(x.user_id);link.textContent=x.name;return[link,money(x.period_revenue),money(x.observed_ltv),num(x.support.payment_count)];}));
+    table('fact-people',data.people.map(x=>{const link=document.createElement('a');link.href='/admin/client-board/?user='+encodeURIComponent(x.user_id);link.textContent=x.name;return[link,money(x.period_revenue),money(x.observed_ltv),num(x.support.payment_count)];}));
     const coverage=byId('fact-coverage');coverage.replaceChildren();
     const notes=[`Подтверждённые оплаты CRM в рублях, с точной датой и известной суммой. Оплат с неизвестной или оценочной датой в истории: ${data.coverage.undated_payments}.`,
       `Неразобранных назначений за период: ${data.coverage.unclassified_payments}. Расходы внесены за ${expenses.months_recorded} из ${expenses.months_total} месяцев.`,

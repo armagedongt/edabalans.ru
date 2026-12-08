@@ -130,9 +130,9 @@
     const back = {view: from};
     if (from === "reconciliation" && params.has("status")) back.status = params.get("status");
     if (from === "reconciliation" && params.has("category")) back.category = params.get("category");
-    const referrer = document.referrer ? new URL(document.referrer) : null;
-    const backUrl = referrer?.origin === location.origin && referrer.pathname === route &&
-      referrer.searchParams.get("view") === from ? referrer.pathname + referrer.search : linkTo(back);
+    const previous = new URLSearchParams(params.get("back") || "");
+    const backUrl = ["leads", "sales"].includes(from) && previous.get("view") === from
+      ? linkTo(previous) : linkTo(back);
     const row = (title, text) => `<div class="item"><div><b>${esc(title)}</b><p class="muted note-text">${esc(text)}</p></div></div>`;
     const group = (title, rows) => `<section class="card board-history-card"><h3>${title}</h3>${rows.join("") || '<p class="muted">Нет записей</p>'}</section>`;
     const entries = [

@@ -550,4 +550,4 @@ if(!window.BoardReconciliation?.active && !window.BoardRegister?.active){
  document.querySelector('[data-board-view="clients"]')?.setAttribute('aria-current','page');
  attempt(refresh);
  setInterval(()=>{if(!document.hidden&&!q('#dialog').open)attempt(refresh);},60000);
-}
+} else q('.notification-trigger').hidden=true;

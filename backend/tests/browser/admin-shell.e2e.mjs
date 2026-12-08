@@ -95,7 +95,7 @@ const server = createServer((request, response) => {
   const url = new URL(request.url, "http://127.0.0.1");
   if (url.pathname === "/admin") {
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    return response.end(readFileSync(path.join(staticRoot, "crm.html")));
+    return response.end(readFileSync(path.join(staticRoot, "admin-catalog.html")));
   }
   if (url.pathname === "/favicon.png") {
     response.writeHead(200, { "Content-Type": "image/png" });
@@ -256,7 +256,7 @@ for (const width of [360, 430, 759, 761, 768, 1440]) {
   assert.equal(await page.locator('.admin-nav-disabled:has-text("Telegram-бот")').count(), 1);
   assert.equal(await page.locator('.admin-nav-disabled:has-text("Telegram-бот")').getAttribute("href"), null);
   assert.ok(await page.locator("body").evaluate((node) => node.scrollWidth <= node.clientWidth));
-  assert.equal(await page.getByRole("link", { name: "CRM" }).locator(".admin-nav-icon").textContent(), "👥");
+  assert.equal(await page.getByRole("link", { name: "Доска клиентов", exact: true }).locator(".admin-nav-icon").textContent(), "☷");
   assert.equal(await page.getByRole("link", { name: "DQS" }).locator(".admin-nav-icon").textContent(), "🥑");
   assert.equal(await page.getByRole("link", { name: "Силовые" }).locator(".admin-nav-icon").textContent(), "💪");
   assert.equal(await page.getByRole("link", { name: "Метаболизм" }).locator(".admin-nav-icon").textContent(), "🔥");
@@ -347,7 +347,7 @@ for (const [name, route] of Object.entries(integratedPages)) {
   for (const width of [360, 430, 768, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(`http://127.0.0.1:${port}${route}`);
-    await page.getByRole("link", { name: "CRM" }).waitFor();
+    await page.locator(".admin-shell-nav").getByRole("link", { name: "Доска клиентов", exact: true }).waitFor();
     if (name === "crm" && width === 1440) {
       await page.locator(".crm-people-table tbody tr[data-user-id='u3']").waitFor();
       assert.equal(await page.locator(".crm-people-table tbody tr[data-user-id='u3'] .crm-table-messenger-slot--telegram .crm-contact-button").count(), 0);
@@ -394,7 +394,7 @@ for (const [name, route] of Object.entries(integratedPages)) {
       assert.ok(userQueries.includes("a") && userQueries.includes("anna"));
       await search.fill("error");
       await page.waitForTimeout(380);
-      assert.equal(await page.getByText("CRM", { exact:true }).count(), 2);
+      assert.equal(await page.locator(".admin-shell-nav").getByRole("link", {name: "Доска клиентов", exact: true}).count(), 1);
       assert.match(await page.locator("#crm-user-results").textContent(), /Люди не загрузились/);
       assert.equal(await search.inputValue(), "error");
       assert.equal(await search.evaluate((node) => document.activeElement === node), true);
@@ -554,7 +554,7 @@ for (const [name, route] of Object.entries(integratedPages)) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 560 } });
   await page.goto(`http://127.0.0.1:${port}/crm?user=u1`);
   await page.locator(".admin-shell-nav").getByRole("link", { name: "DQS", exact: true }).waitFor();
-  assert.equal(await page.getByRole("link", { name: "CRM" }).getAttribute("href"), "/crm?user=u1");
+  assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "Доска клиентов", exact: true }).getAttribute("href"), "/admin/client-board/?user=u1");
   assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "DQS", exact: true }).getAttribute("href"), "/admin/dqs?user=u1");
   assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "Силовые", exact: true }).getAttribute("href"), "/admin/strength?user=u1");
   assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "Метаболизм", exact: true }).getAttribute("href"), "/admin/metabolism?user=u1");

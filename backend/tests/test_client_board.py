@@ -14,7 +14,10 @@ from app.client_board_routes import START, actual_dqs_dates
 from app.database import Base, get_db
 from app.main import app
 from app.crm_history import EVIDENCE_SOURCE
-from app.models import ClientNote, DqsState, ImportBatch, LegacyImportRecord, OwnerPaymentNotification, Payment, Resource, User, UserAccess
+from app.models import (
+    ClientNote, DqsState, ImportBatch, LegacyImportRecord, MessengerAccount, OwnerPaymentNotification,
+    Payment, Resource, User, UserAccess, UserEmail, UserPhone,
+)
 
 
 def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monkeypatch):
@@ -29,6 +32,15 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
         db.add_all([buyer, old, another, probe, course, dqs])
         db.flush()
         ids = [str(x.id) for x in (buyer, old, another, probe)]
+        db.add_all([
+            UserEmail(user_id=old.id, email_original="main@example.test", email_normalized="main@example.test",
+                      source="test"),
+            UserEmail(user_id=old.id, email_original="alias@example.test", email_normalized="alias@example.test",
+                      is_primary=False, source="test"),
+            MessengerAccount(user_id=old.id, platform="max", username="archive_example", platform_user_id="12345678",
+                             source="test"),
+            UserPhone(user_id=old.id, phone_original="+7 999 123-45-67", phone_normalized="+79991234567", source="test"),
+        ])
         for user, when, amount, code in (
             (buyer, START, 16800, None), (buyer, START-timedelta(days=1), 100, None),
             (old, START-timedelta(minutes=1), 10000, None),
@@ -63,6 +75,10 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
     queue_request = client.get(base + "/?view=reconciliation", follow_redirects=False)
     assert parse_qs(urlsplit(queue_request.headers["location"]).query)["next"] == [base + "/?view=reconciliation"]
     old_queue = client.get("/crm?view=reconciliation", follow_redirects=False)
+    archive = client.get("/admin/client-board/?view=reconciliation&status=archive", follow_redirects=False)
+    assert "status%3Darchive" in archive.headers["location"]
+    old_search = client.get("/crm?people=leads&q=ivan", follow_redirects=False)
+    assert old_search.headers["location"] == "/admin/client-board/?view=leads&q=ivan"
     assert old_queue.headers["location"] == base + "/?view=reconciliation"
     for old_url, target_view in (("/crm?people=leads", "leads"), ("/crm?view=payments", "sales"),
                                  ("/crm?create=1", "create")):
@@ -79,6 +95,9 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
         assert result.status_code == 200 and result.headers["cache-control"] == "no-store"
         clients = {x["id"]: x for x in result.json()["clients"]}
         assert set(clients) == {ids[0], ids[2]}
+        for key in ("alias@example.test", "@archive_example", "+79991234567"):
+            result = client.get("/admin/api/users", params={"q": key, "buyer_kind": "all"})
+            assert [item["id"] for item in result.json()] == [ids[1]]
         assert clients[ids[0]]["total"] == 16900
         card = client.get(target).json()
         assert [p["amount"] for p in card["payments"]] == [16800,100]
