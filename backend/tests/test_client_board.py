@@ -26,13 +26,16 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
     monkeypatch.setenv("TIMEBOARD_DB", str(tmp_path / "timeboard.sqlite3"))
     monkeypatch.setattr("app.client_board_records.get_settings", lambda: type("Settings", (), {"app_auth_secret": "local-board-test-secret"})())
     with Session(engine) as db:
-        buyer, old, another, probe, legacy = [User(display_name=x) for x in ("Buyer", "Old", "Another", "Probe", "Archive only")]
+        buyer, old, another, probe, legacy, lead = [
+            User(display_name=x) for x in ("Buyer", "Old", "Another", "Probe", "Archive only", "No purchase")
+        ]
         course = Resource(code="ACCESS_STRENGTH", name="Курс тренировок")
         dqs = Resource(code="dqs", name="DQS")
-        db.add_all([buyer, old, another, probe, legacy, course, dqs])
+        db.add_all([buyer, old, another, probe, legacy, lead, course, dqs])
         db.flush()
         ids = [str(x.id) for x in (buyer, old, another, probe)]
         legacy_id = str(legacy.id)
+        lead_id = str(lead.id)
         db.add_all([
             UserEmail(user_id=old.id, email_original="main@example.test", email_normalized="main@example.test",
                       source="test"),
@@ -66,6 +69,12 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
             row_hash="legacy-sale", status="archived",
             raw_payload={"state": "source_paid", "data": {"amount": "5000", "paid_at": "2025-01-03"}},
         ))
+        db.add(LegacyImportRecord(
+            import_batch_id=batch.id, source=EVIDENCE_SOURCE, source_row_number=3,
+            row_hash="unassigned-sale", status="archived", raw_payload={"state": "source_paid"},
+        ))
+        db.add(Payment(source="robokassa", product_name_raw="Unassigned", payment_status="paid",
+                       amount=5000, paid_at=START))
         db.commit()
 
     def db_override():
@@ -110,6 +119,8 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
         assert compact == [{"id": legacy_id, "display_name": "Archive only", "email": None,
                             "telegram": None, "buyer": True}]
         assert client.get("/admin/api/users?compact=true&buyer_kind=non_buyers&include_historical=true&q=Archive+only").json() == []
+        leads = client.get("/admin/api/users?compact=true&buyer_kind=non_buyers&include_historical=true").json()
+        assert [(row["id"], row["buyer"]) for row in leads] == [(lead_id, False)]
         first = client.get("/admin/api/users?compact=true&limit=1").json()
         second = client.get("/admin/api/users?compact=true&limit=1&offset=1").json()
         assert len(first) == len(second) == 1 and first[0]["id"] != second[0]["id"]

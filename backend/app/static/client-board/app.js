@@ -60,7 +60,11 @@ function refresh(){
  refreshing=(async()=>{
   const data=await request(''); clients=data.clients; today=data.today; paymentNotifications=data.paymentNotifications||[];rosterLoaded=true;
   updateNotificationBadge();
-  if(filter==='leads'){drawList();return;}
+  if(filter==='leads'){
+    drawList();
+    if(q('#detail .person-head')&&clients.some(person=>person.id===selected))await loadSelectedCard();
+    return;
+  }
   const requested=new URLSearchParams(location.search).get('user');
   if(!requested&&!clients.some(p=>p.id===selected&&matchesFilter(p))){selected=clients.find(matchesFilter)?.id||'';tab='overview';chosenDay=0;}
   drawList();
@@ -638,7 +642,15 @@ document.addEventListener('click',event=>{
   if(d.action==='archive'||d.action==='restore')showModal(d.action,d.action==='archive'?'Архивировать клиента':'Вернуть клиента', '<p class="subtitle">История платежей и заметок сохраняется.</p>');
   if(b.id==='refresh'){
     if(window.BoardReconciliation?.active||window.BoardRegister?.active)location.reload();
-    else if(filter==='leads')attempt(()=>loadLeads(leadOffset));
+    else if(filter==='leads')attempt(async()=>{
+      let cardRefresh;
+      if(q('#detail .person-head'))cardRefresh=refresh();
+      else if(selected&&openedProfile===selected){
+        openedProfile='';
+        cardRefresh=loadSelectedCard();
+      }
+      await Promise.all([loadLeads(leadOffset),cardRefresh]);
+    });
     else attempt(async()=>{await refresh();say('Данные обновлены');});
   }
 });
@@ -703,7 +715,7 @@ if(!window.BoardReconciliation?.active && !window.BoardRegister?.active){
      const requested=selected;
      q('#workspace').classList.add('detail-open');
      attempt(async()=>{
-       if(leadScope!=='non_buyers')await refresh().catch(()=>{});
+       await refresh().catch(()=>{});
        if(selected===requested)await loadSelectedCard();
      });
    }
