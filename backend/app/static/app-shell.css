@@ -1,13 +1,13 @@
-@import url("/assets/site-typography.css?v=20261018-brand-hero");
+@import url("/assets/site-typography.css?v=20261208-brandbook");
 :root{
   --ed-app-bg:#f5f5f7;
   --ed-app-card:#fff;
   --ed-app-text:#17172b;
   --ed-app-muted:#7b8094;
   --ed-app-line:#e7e7ef;
-  --ed-app-accent:#6f3de8;
-  --ed-app-accent-strong:#4f28b7;
-  --ed-app-accent-soft:#f5f1ff;
+  --ed-app-accent:var(--ed-work-action,#0879b3);
+  --ed-app-accent-strong:var(--ed-work-hover,#086a9d);
+  --ed-app-accent-soft:var(--ed-work-soft,#edf8ff);
   --ed-app-shadow:0 5px 18px rgba(20,20,40,.08);
   --ed-app-radius-large:16px;
   --ed-app-radius-small:10px;
@@ -36,12 +36,12 @@
 }
 
 .ed-app-account-link:hover{
-  border-color:#cfc6ec;
+  border-color:var(--ed-work-border,#b9dff3);
   color:var(--ed-app-accent);
 }
 
 .ed-app-account-link:focus-visible{
-  outline:3px solid #d9cff8;
+  outline:3px solid var(--ed-work-selected,#d9effb);
   outline-offset:2px;
 }
 

@@ -155,7 +155,7 @@ async function captureAccount() {
     assert.equal(await upgrade.locator('svg:visible').count(),1);
     await page.mouse.move(1,1);
     const upgradeColor=await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor);
-    assert.equal(upgradeColor,'rgb(38, 175, 255)');
+    assert.equal(upgradeColor,'rgb(8, 121, 179)');
     await upgrade.hover();
     assert.equal(await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor),upgradeColor);
     const grid = page.locator('.account-grid');
@@ -169,7 +169,7 @@ async function captureAccount() {
     assert.equal(await openCourse.innerText(),'');
     assert.equal(await masterclass.locator('.account-pricing-tariff').isVisible(),false);
     await page.mouse.move(1,1);
-    await page.waitForFunction(el=>getComputedStyle(el).backgroundColor==='rgb(234, 246, 255)',await masterclass.elementHandle());
+    await page.waitForFunction(el=>getComputedStyle(el).backgroundColor==='rgb(237, 248, 255)',await masterclass.elementHandle());
     assert.equal(await purchase.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 104, 46)');
     assert(await purchase.evaluate(el=>el.offsetLeft>el.parentElement.querySelector('h3').offsetLeft));
     assert.deepEqual(await header.locator('.account-head-tools button').evaluateAll(buttons=>buttons.map(button=>button.className)),[
@@ -177,7 +177,7 @@ async function captureAccount() {
     ]);
     await page.locator('button[data-account-layout]').click();
     assert(await masterclass.locator('.account-pricing-tariff').isVisible());
-    assert.equal(await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(38, 175, 255)');
+    assert.equal(await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(8, 121, 179)');
     assert.equal(await purchase.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 104, 46)');
     assert.equal(await waitingStatus.textContent(),'Скоро');
     assert.equal(await waitingStatus.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 212, 125)');

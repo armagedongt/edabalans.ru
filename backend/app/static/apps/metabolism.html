@@ -32,9 +32,9 @@
     #metabolism-app .mw-caption{font-size:12px;color:#62677a;margin-top:3px}
     #metabolism-app .mw-variants{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
     #metabolism-app .mw-variant{display:grid;grid-template-columns:minmax(0,1fr) 32px;align-items:center;border:1px solid #e7e7ef;border-radius:8px;background:#fff;min-width:0;overflow-wrap:anywhere}
-    #metabolism-app .mw-variant[data-selected=true]{border-color:#6f3de8;background:#f5f1ff;color:#4f28b7}
+    #metabolism-app .mw-variant[data-selected=true]{border-color:var(--ed-work-action,#0879b3);background:var(--ed-work-soft,#edf8ff);color:var(--ed-work-hover,#086a9d)}
     #metabolism-app .mw-variant button{border:0;background:transparent;color:inherit;text-align:left;min-width:0}
-    #metabolism-app .mw-variant .mw-variant-edit{padding:0;width:32px;min-height:32px;text-align:center;color:#4f28b7;font-size:16px}
+    #metabolism-app .mw-variant .mw-variant-edit{padding:0;width:32px;min-height:32px;text-align:center;color:var(--ed-work-hover,#086a9d);font-size:16px}
     #metabolism-app .mw-variant-editor{padding:6px 10px;min-width:0}
     #metabolism-app .mw-variant-editor label{display:block;font-size:12px}
     #metabolism-app .mw-variant-editor input{width:100%;min-width:0;border:1px solid #dedee6;border-radius:5px;background:#fff;color:#17172b;padding:3px 5px;font-size:14px}
@@ -49,7 +49,7 @@
     #metabolism-app .mw-right{display:grid;gap:12px;min-width:0}
     #metabolism-app .mw-hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
     #metabolism-app .mw-stat{border-radius:10px;background:#f5f5f7;padding:12px;min-width:0}
-    #metabolism-app .mw-stat:first-child{background:#f5f1ff;color:#4f28b7}
+    #metabolism-app .mw-stat:first-child{background:var(--ed-work-soft,#edf8ff);color:var(--ed-work-hover,#086a9d)}
     #metabolism-app .mw-stat span{display:block;font-size:12px;margin-bottom:8px}
     #metabolism-app .mw-stat strong{font-size:23px;font-weight:600;white-space:nowrap}
     #metabolism-app .mw-stat small{display:block;font-size:12px;margin-top:3px}
@@ -57,15 +57,15 @@
     #metabolism-app .mw-line{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #e7e7ef;font-size:13px}
     #metabolism-app .mw-line b{font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
     #metabolism-app details{margin-top:12px;color:#62677a;font-size:13px}
-    #metabolism-app summary{cursor:pointer;color:#4f28b7}
+    #metabolism-app summary{cursor:pointer;color:var(--ed-work-hover,#086a9d)}
     #metabolism-app table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
     #metabolism-app th,#metabolism-app td{padding:6px 5px;border-bottom:1px solid #e7e7ef;text-align:right;overflow-wrap:anywhere;font-weight:400;font-variant-numeric:tabular-nums}
     #metabolism-app th:first-child,#metabolism-app td:first-child{text-align:left;width:35%}
     #metabolism-app th{color:#62677a;font-size:12px}
-    #metabolism-app .mw-selected{background:#f5f1ff;color:#4f28b7}
+    #metabolism-app .mw-selected{background:var(--ed-work-soft,#edf8ff);color:var(--ed-work-hover,#086a9d)}
     #metabolism-app .mw-mobile-nav{display:none;gap:5px;margin-bottom:12px}
     #metabolism-app .mw-mobile-nav button{flex:1;min-width:0;padding:9px 5px}
-    #metabolism-app .mw-mobile-nav button[aria-pressed=true]{background:#6f3de8;color:#fff;border-color:#6f3de8}
+    #metabolism-app .mw-mobile-nav button[aria-pressed=true]{background:var(--ed-work-action,#0879b3);color:#fff;border-color:var(--ed-work-action,#0879b3)}
     #metabolism-app .mw-footer{font-size:12px;color:#62677a;margin-top:10px}
     #metabolism-app .mw-phone{max-width:430px}
     #metabolism-app .mw-phone .mw-workspace{display:block}
@@ -141,13 +141,13 @@
     #metabolism-app .mw-picker{position:relative;margin:0;color:#17172b}
     #metabolism-app .mw-picker summary{list-style:none;color:inherit;display:flex;align-items:center;gap:8px;min-height:40px}
     #metabolism-app .mw-picker summary::-webkit-details-marker{display:none}
-    #metabolism-app .mw-picker svg{width:18px;height:18px;flex:none;color:#6f3de8}
+    #metabolism-app .mw-picker svg{width:18px;height:18px;flex:none;color:var(--ed-work-action,#0879b3)}
     #metabolism-app .mw-picker-menu{position:absolute;z-index:2;top:100%;left:0;width:min(320px,100%);padding:8px;background:#fff;border:1px solid #e7e7ef;border-radius:10px;box-shadow:0 6px 20px #14142814}
     #metabolism-app .mw-picker-menu button{display:block;width:100%;text-align:left;margin:3px 0}
     #metabolism-app .mw-picker-menu button:disabled{cursor:default;color:#62677a;background:#f5f5f7}
-    #metabolism-app :is(button,a,summary,input,select):focus-visible{outline:2px solid #6f3de8;outline-offset:3px}
+    #metabolism-app :is(button,a,summary,input,select):focus-visible{outline:2px solid var(--ed-work-action,#0879b3);outline-offset:3px}
     #metabolism-app .mw-person summary small{display:block;color:#62677a;font-weight:400;font-size:12px;margin:4px 0 8px}
-    #metabolism-app .mw-edit{font-size:12px;color:#4f28b7;margin-left:6px}
+    #metabolism-app .mw-edit{font-size:12px;color:var(--ed-work-hover,#086a9d);margin-left:6px}
     #metabolism-app .mw-stat{padding:10px}
     #metabolism-app .mw-stat span{min-height:17px;margin-bottom:4px;line-height:1.4}
     #metabolism-app .mw-stat strong{font-size:21px}
@@ -214,7 +214,7 @@
       #metabolism-app [data-section=nutrition]{margin-top:10px}
     }
     #metabolism-app button.mw-help{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;min-width:24px;padding:0;margin-left:3px;border-radius:50%;border-color:#dedee6;color:#62677a;font-size:12px;font-weight:500;vertical-align:middle}
-    #metabolism-app button.mw-help:hover{background:#f5f1ff;border-color:#6f3de8;color:#4f28b7}
+    #metabolism-app button.mw-help:hover{background:var(--ed-work-soft,#edf8ff);border-color:var(--ed-work-action,#0879b3);color:var(--ed-work-hover,#086a9d)}
     #metabolism-app .mw-field-caption{min-width:0;display:flex;align-items:center;gap:3px;flex-wrap:wrap}
     #metabolism-app .mw-field-caption label{display:inline;margin:0}
     #metabolism-app .mw-work-fields .mw-field-caption label,#metabolism-app .mw-phone .mw-work-fields .mw-field-caption label{display:inline;margin:0}

@@ -383,7 +383,7 @@ def test_client_apps_share_design_tokens_account_link_and_single_footer(monkeypa
     monkeypatch.setitem(PRODUCT_CONNECTIONS["recipes"], "maintenance", False)
     shell = client.get("/assets/app-shell.css")
     assert shell.status_code == 200
-    assert "--ed-app-accent:#6f3de8" in shell.text
+    assert "--ed-app-accent:var(--ed-work-action,#0879b3)" in shell.text
     assert "--ed-app-radius-large:16px" in shell.text
     assert "--ed-app-radius-small:10px" in shell.text
     assert "--ed-app-radius-control:8px" in shell.text

@@ -1,5 +1,5 @@
 /* Единый актуальный каркас и оформление. Светлая/тёмная тема: account-theme.css. */
-#account-app { --ink: #17172b; --muted: #7b8094; --paper: #f5f5f7; --card: #fff; --line: #e7e7ef; --accent: #6f3de8; --accent-soft: #f5f1ff; --radius-large: 16px; --radius-small: 10px; --radius-control: 8px; box-sizing: border-box; min-height: 100vh; margin: 0px; background: var(--paper); color: var(--ink); font: 16px / 1.5 var(--ed-font-body, Manrope, Arial, sans-serif); }
+#account-app { --ink: #17172b; --muted: #7b8094; --paper: #f5f5f7; --card: #fff; --line: #e7e7ef; --accent: var(--ed-work-action,#0879b3); --accent-soft: var(--ed-work-soft,#edf8ff); --radius-large: 16px; --radius-small: 10px; --radius-control: 8px; box-sizing: border-box; min-height: 100vh; margin: 0px; background: var(--paper); color: var(--ink); font: 16px / 1.5 var(--ed-font-body, Manrope, Arial, sans-serif); }
 #account-app * { box-sizing: border-box; }
 .legacy-upgrade { margin-top: 24px; min-height: 0; gap: 14px; }
 #account-app .account-card.legacy-upgrade-first { border: 2px solid var(--accent); }
@@ -305,16 +305,16 @@ html[data-account-theme="dark"] #account-app:not([data-account-layout="full"]) .
 #account-app[data-account-layout]{
   --account-purchase-fill:var(--ed-orange-action,#ff682e);
   --account-soon-fill:var(--ed-status-soon,#ffd47d);
-  --account-help-fill:#26afff;
+  --account-help-fill:var(--ed-work-action,#0879b3);
   --account-short-action:var(--ed-short-action-width,80px);
-  --account-unavailable:#f1f3f5;
-  --account-unavailable-line:#d5dce1;
+  --account-unavailable:var(--ed-status-closed,#f1f3f5);
+  --account-unavailable-line:var(--ed-status-closed-line,#d5dce1);
   --account-unavailable-ink:#3f4b55;
   --account-card-size:clamp(15px,1.8vw,18px);
   --account-section-size:clamp(18px,2.4vw,23px);
   --account-action-size:88px;
-  --account-neutral:#eaf6ff;
-  --account-neutral-line:#b8dff5;
+  --account-neutral:var(--ed-work-soft,#edf8ff);
+  --account-neutral-line:var(--ed-work-border,#b9dff3);
   --account-open-surface:#e6f5eb;
   --account-open-line:#99c9ae;
   --account-soon-line:#e4c574;
@@ -456,7 +456,7 @@ html[data-account-theme="dark"] #account-app[data-account-layout]{
 #account-app[data-account-layout="full"] .account-compact-label{display:none}
 #account-app[data-account-layout="full"] .account-full-label{display:inline}
 #account-app[data-account-layout="full"]{
-  --account-full-open:#26afff;
+  --account-full-open:var(--ed-work-action,#0879b3);
   --account-open-surface:var(--account-neutral);
   --account-open-line:var(--account-neutral-line);
   --account-full-shadow:0 7px 19px #173a532b;
@@ -475,7 +475,7 @@ html[data-account-theme="dark"] #account-app[data-account-layout="full"]{
   background:var(--account-purchase-fill);color:#fff;border-color:var(--account-purchase-fill);
 }
 #account-app[data-account-layout="full"] :is(.account-grid,.application-grid) .account-open.account-full-soon{
-  background:var(--account-soon-fill);color:#513306;border-color:var(--account-soon-line);
+  background:var(--account-soon-fill);color:var(--ed-status-soon-text,#513306);border-color:var(--account-soon-line);
 }
 #account-app[data-account-layout="full"] .account-grid{gap:16px}
 #account-app[data-account-layout="full"] .account-grid>.account-card{
@@ -585,7 +585,8 @@ html[data-account-theme="dark"] #account-app[data-account-layout="full"]{
 }
 #account-app[data-account-layout="compact"] .account-pricing-tariff{display:none}
 #account-app[data-account-layout="compact"] :is(.account-grid,.application-grid) .account-open{
-  min-height:32px;padding:4px 8px;border:1px solid transparent;line-height:1.2
+  min-height:var(--ed-compact-action-height,32px);padding:4px 8px;border:1px solid transparent;line-height:1.2;
+  border-radius:var(--ed-compact-action-radius,8px)
 }
 #account-app[data-account-layout="compact"] .application-card:has(.application-primary){
   grid-template-columns:auto minmax(0,1fr) auto

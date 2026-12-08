@@ -14,26 +14,54 @@
     *{box-sizing:border-box}
     body{margin:0;color:var(--ed-color-ink);background:#f4f9fc}
     main{max-width:980px;margin:auto;padding:clamp(16px,3vw,28px)}
-    h1{margin:4px 0 16px;font-size:clamp(25px,4vw,36px);line-height:1.2}
-    h2{margin:0 0 8px;font-size:20px;line-height:1.3}
+    h1{margin:4px 0 16px;font-size:clamp(25px,4vw,36px);line-height:1.2;font-weight:var(--ed-heading-weight)}
+    h2{margin:0 0 8px;font-size:20px;line-height:1.3;font-weight:var(--ed-heading-weight)}
+    h3{margin:0 0 6px;font-size:16px;line-height:1.3}
     p{margin:6px 0;color:var(--ed-color-text)}
     section{margin:12px 0;padding:16px;border:1px solid #d5e5ee;border-radius:var(--ed-control-radius);background:white}
-    .wordmark{font-family:var(--ed-font-brand);font-weight:var(--ed-brand-weight);letter-spacing:var(--ed-brand-tracking);color:var(--ed-color-action-hover)}
+    .wordmark{display:flex;align-items:center;gap:6px;font-family:var(--ed-font-brand);font-size:clamp(10px,2.7vw,15px);font-weight:var(--ed-brand-weight);letter-spacing:var(--ed-brand-tracking);color:var(--ed-color-action-hover)}
+    .wordmark img{width:24px;height:24px;object-fit:contain}
     .line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
     .swatch{padding:8px;border:1px solid #d5e5ee;border-radius:8px}
     .swatch span{display:block;height:34px;margin-bottom:4px;border-radius:5px;background:var(--color)}
     .swatch small{display:block;color:var(--ed-color-text)}
     .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(75px,1fr));gap:8px}
-    .tools>div{display:grid;justify-items:center;gap:4px}
-    .tool,.status-button{display:inline-grid;place-items:center;min-height:36px;border:1px solid #b8dff5;border-radius:8px;background:#fff;color:#0879b3}
-    .tool{width:36px;padding:0}
+    .tools>div{display:grid;justify-items:center;gap:4px;min-width:0;text-align:center}
+    .tool,.status-button{display:inline-grid;place-items:center;min-height:36px;border:1px solid var(--ed-work-border);border-radius:8px;background:#fff;color:var(--ed-work-action)}
+    .tool{width:36px;height:36px;padding:0}
     button.tool{cursor:pointer}
     .tool svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--ed-icon-nav-stroke);stroke-linecap:round;stroke-linejoin:round}
     .tool[aria-pressed=true]{background:var(--ed-tool-mark-surface);border-color:var(--ed-tool-mark-border);color:var(--ed-tool-mark)}
-    .status-button{padding-inline:10px;font-weight:var(--ed-control-weight);background:#eaf6ff}
-    .status-soon{background:#fff5d5;border-color:#e4c574;color:#513306}
-    .status-gray{background:#f1f3f5;border-color:#d5dce1;color:var(--ed-color-text)}
+    .status-button{padding:7px 12px;font-weight:var(--ed-control-weight);background:var(--ed-work-soft)}
+    .status-public{min-height:var(--ed-cta-height);border:0;border-radius:var(--ed-cta-radius);background:var(--ed-color-action);color:#fff;font-size:var(--ed-cta-size)}
+    .status-public:hover{background:var(--ed-color-action-hover)}
+    .status-work{background:var(--ed-work-action);color:#fff;border-color:var(--ed-work-action)}
+    .status-work:hover{background:var(--ed-work-hover)}
+    .status-create{background:var(--ed-create-surface);border-color:var(--ed-create-border);color:var(--ed-create-text)}
+    .status-gray{background:var(--ed-status-closed);border-color:var(--ed-status-closed-line);color:var(--ed-color-text)}
+    .star{color:var(--ed-favorite-ink);font-size:24px;line-height:1}
+    .sample{display:grid;gap:4px;padding-block:10px;border-bottom:1px solid var(--ed-status-closed-line)}
+    .sample:last-child{border-bottom:0;padding-bottom:0}
+    .sample p{margin:0}
+    .compact-example{min-height:var(--ed-compact-action-height);border-radius:var(--ed-compact-action-radius);font-size:13px;font-weight:750}
+    .course-demo{display:grid;grid-template-columns: minmax(0, .8fr) minmax(0,1.2fr);gap:10px;margin-top:12px}
+    .course-sidebar{padding:12px;border-radius:12px;background:var(--ed-course-sidebar);color:#fff}
+    .course-sidebar-dark{background:var(--ed-course-sidebar-dark)}
+    .course-sidebar p,.course-task p{color:inherit}
+    .course-task{padding:12px;border-radius:18px;background:var(--ed-course-task);color:#fff}
+    .course-task-locked{background:var(--ed-course-task-locked)}
+    .course-nav{display:inline-grid;place-items:center;min-height:44px;padding:7px 12px;border:1px solid var(--ed-work-border);border-radius:12px;background:var(--ed-work-soft);color:var(--ed-work-action);font-size:15px;font-weight:600}
+    .course-nav-header{min-height:36px;font-size:13px;font-weight:800}
+    .course-nav:hover{background:var(--ed-work-selected)}
+    .course-nav-forward{background:linear-gradient(135deg,var(--ed-course-forward-start),var(--ed-course-forward-end));color:#fff;border-color:transparent}
+    .course-nav-forward:hover{background:var(--ed-course-forward-hover)}
+    .course-nav[aria-disabled=true]{background:var(--ed-status-closed);border-color:var(--ed-status-closed-line);color:var(--ed-color-text)}
+    details{margin-top:14px}
+    summary{cursor:pointer;color:var(--ed-work-action);font-weight:700}
+    #sprite-inventory{margin-top:10px}
+    #sprite-inventory small{overflow-wrap:anywhere;font-size:11px}
+    @media(max-width:480px){.course-demo{grid-template-columns:1fr}}
     dialog{width:min(420px,calc(100% - 24px));padding:16px;border:1px solid #b8dff5;border-radius:var(--ed-control-radius);color:var(--ed-color-ink)}
     dialog::backdrop{background:#17213155}
     dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -42,36 +70,59 @@
 </head>
 <body>
   <main>
-    <div class="wordmark">ПОХУДЕНИЕ — ЭТО ЕСТЬ.РФ</div>
+    <div class="wordmark"><img src="/assets/brain-logo.png" alt="">ПОХУДЕНИЕ — ЭТО ЕСТЬ.РФ</div>
     <h1>Брендбук интерфейсов</h1>
-    <section>
+    <section id="palette">
       <h2>Палитра</h2>
       <div class="grid">
         <div class="swatch" style="--color:var(--ed-color-action)"><span></span>Фирменный синий<small data-value="--ed-color-action"></small></div>
-        <div class="swatch" style="--color:var(--ed-color-action-hover)"><span></span>Синий при наведении<small data-value="--ed-color-action-hover"></small></div>
-        <div class="swatch" style="--color:var(--ed-orange-action)"><span></span>Оранжевое действие<small data-value="--ed-orange-action"></small></div>
+        <div class="swatch" style="--color:var(--ed-work-action)"><span></span>Рабочий синий<small data-value="--ed-work-action"></small></div>
+        <div class="swatch" style="--color:var(--ed-work-soft)"><span></span>Мягкий рабочий фон<small data-value="--ed-work-soft"></small></div>
+        <div class="swatch" style="--color:var(--ed-work-border)"><span></span>Рабочая рамка<small data-value="--ed-work-border"></small></div>
+        <div class="swatch" style="--color:var(--ed-orange-action)"><span></span>Вход и покупка<small data-value="--ed-orange-action"></small></div>
         <div class="swatch" style="--color:var(--ed-orange-action-hover)"><span></span>Оранжевый при наведении<small data-value="--ed-orange-action-hover"></small></div>
-        <div class="swatch" style="--color:var(--ed-tool-mark-surface)"><span></span>Активный инструмент<small data-value="--ed-tool-mark-surface"></small></div>
+        <div class="swatch" style="--color:var(--ed-status-soon)"><span></span>Скоро<small data-value="--ed-status-soon"></small></div>
+        <div class="swatch" style="--color:var(--ed-favorite-ink)"><span></span>Звезда избранного<small data-value="--ed-favorite-ink"></small></div>
+        <div class="swatch" style="--color:var(--ed-create-surface)"><span></span>Добавление<small data-value="--ed-create-surface"></small></div>
+        <div class="swatch" style="--color:var(--ed-status-closed)"><span></span>Закрытая карточка<small data-value="--ed-status-closed"></small></div>
         <div class="swatch" style="--color:var(--ed-color-ink)"><span></span>Основной текст<small data-value="--ed-color-ink"></small></div>
       </div>
     </section>
-    <section>
+    <section id="buttons">
       <h2>Кнопки и статусы</h2>
-      <div class="line">
-        <span class="ed-orange-action ed-orange-action--raised">Войти</span>
-        <span class="ed-orange-action ed-short-action">Купить</span>
-        <span class="status-button status-soon ed-short-action">Скоро</span>
-        <span class="status-button status-gray">Доступ закрыт</span>
-        <span class="status-button">Открыть</span>
+      <div class="sample">
+        <div class="line"><button class="ed-orange-action ed-orange-action--raised" type="button">Войти</button><button class="ed-orange-action ed-short-action" type="button">Купить</button><span class="ed-soon-action ed-short-action">Скоро</span></div>
+        <p>Оранжевый с белым текстом для входа и покупки. Жёлтый показывает ожидание. У «Купить» и «Скоро» высота <span data-value="--ed-orange-action-height"></span> и ширина <span data-value="--ed-short-action-width"></span>. Общий радиус <span data-value="--ed-orange-action-radius"></span>. Тень используется у выделенного действия, как у входа.</p>
+        <div class="line"><span class="ed-orange-action ed-short-action compact-example">Купить</span><span class="ed-soon-action ed-short-action compact-example">Скоро</span></div>
+        <p>В плотной строке высота <span data-value="--ed-compact-action-height"></span>. В компактном ЛК «Купить» оранжевая и для будущих материалов. Песочные часы рядом с курсом и пояснение по нажатию показывают ожидание.</p>
       </div>
-      <p>Оранжевая кнопка ЛК: <span data-value="--ed-orange-action-height"></span> высотой, радиус <span data-value="--ed-orange-action-radius"></span>, белый текст. У «Купить» и «Скоро» одинаковая ширина в одном ряду. Тень у формы входа подключается отдельно.</p>
+      <div class="sample">
+        <div class="line"><span class="status-button status-work">Открыть</span><span class="status-button">Фильтр выбран</span><span class="status-button status-create">＋ Добавить</span><span class="status-button status-gray">Доступ закрыт</span><span class="star" aria-label="В избранном" role="img">★</span></div>
+        <p>Синий для рабочих действий, фокуса, поиска и фильтров. Мягкий зелёный выделяет создание записи или подтверждённый результат. Серый обозначает отсутствие доступа. Янтарная звезда показывает, что запись уже в избранном.</p>
+      </div>
+      <div class="sample">
+        <div class="line"><span class="status-button status-public">Начать</span></div>
+        <p>Для главного действия на публичной странице используется фирменный голубой, более яркий и крупный, чем синий рабочих экранов.</p>
+      </div>
     </section>
-    <section>
+    <section id="courses">
+      <h2>Курсы в личном кабинете</h2>
+      <div class="line"><span class="course-nav course-nav-header">← Назад</span><span class="course-nav course-nav-header">Оглавление</span><span class="course-nav course-nav-forward">Дальше →</span><span class="course-nav" aria-disabled="true">Закрыто</span></div>
+      <p>В шапке курса компактные кнопки от 36 px. Внизу материала навигация от 44 px и с радиусом 12 px. «Дальше» использует золотистый градиент, возврат и оглавление оформлены синим.</p>
+      <div class="course-demo">
+        <div class="course-sidebar"><strong>Оглавление</strong><p>День 1 · Открыт</p></div>
+        <div class="course-task"><strong>Задание</strong><p>Зелёный выделяет учебное действие.</p></div>
+        <div class="course-sidebar course-sidebar-dark"><strong>Оглавление</strong><p>Тёмная тема</p></div>
+        <div class="course-task course-task-locked"><strong>Задание откроется позже</strong><p>Фон светлее, статус указан текстом.</p></div>
+      </div>
+    </section>
+    <section id="type">
       <h2>Шрифты</h2>
-      <p><strong>Manrope</strong> для интерфейса и текста. Основной текст <span data-value="--ed-text-size"></span>, подпись <span data-value="--ed-label-size"></span>, короткое действие <span data-value="--ed-orange-action-size"></span>.</p>
+      <p><strong>Manrope</strong> для интерфейса, блога и учебных материалов. Обычный текст <span data-value="--ed-text-size"></span> / 400, подпись <span data-value="--ed-label-size"></span>, основное действие <span data-value="--ed-orange-action-size"></span> / 800.</p>
+      <p>На текущей ширине текст статьи <span data-value="--ed-article-size"></span> / 400, заголовок её раздела <span data-value="--ed-article-h2"></span> / 800.</p>
       <p><strong>Unbounded 800</strong> для фирменной надписи и первого экрана публичной страницы.</p>
     </section>
-    <section>
+    <section id="icons">
       <h2>Иконки Lucide</h2>
       <div class="tools">
         <div><button class="tool" id="show-help" type="button" aria-label="Подсказка"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></button><small>Помощь</small></div>
@@ -82,6 +133,10 @@
         <div><span class="tool"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#arrow-right"/></svg></span><small>Перейти</small></div>
         <div><span class="tool"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#x"/></svg></span><small>Закрыть</small></div>
       </div>
+      <details>
+        <summary>Локальный набор Lucide <span id="sprite-count"></span></summary>
+        <div class="tools" id="sprite-inventory"></div>
+      </details>
     </section>
     <section>
       <h2>Отступы и окна</h2>
@@ -109,6 +164,29 @@
       const control = event.currentTarget;
       control.setAttribute('aria-pressed', String(control.getAttribute('aria-pressed') !== 'true'));
     });
+    const sprite='/assets/ui-icons/lucide.svg';
+    const svgNS='http://www.w3.org/2000/svg';
+    const inventory=document.querySelector('#sprite-inventory');
+    fetch(sprite).then(response => {
+      if(!response.ok)throw new Error('sprite');
+      return response.text();
+    }).then(source => {
+      const symbols=new DOMParser().parseFromString(source,'image/svg+xml').querySelectorAll('symbol[id]');
+      document.querySelector('#sprite-count').textContent='· '+symbols.length;
+      for(const symbol of symbols){
+        const cell=document.createElement('div'),frame=document.createElement('span'),label=document.createElement('small');
+        const icon=document.createElementNS(svgNS,'svg'),use=document.createElementNS(svgNS,'use');
+        frame.className='tool';
+        icon.setAttribute('viewBox','0 0 24 24');
+        icon.setAttribute('aria-hidden','true');
+        use.setAttribute('href',sprite+'#'+symbol.id);
+        icon.append(use);
+        frame.append(icon);
+        label.textContent=symbol.id;
+        cell.append(frame,label);
+        inventory.append(cell);
+      }
+    }).catch(() => { inventory.textContent='Не удалось загрузить список иконок.'; });
   </script>
 </body>
 </html>

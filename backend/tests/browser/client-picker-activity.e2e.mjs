@@ -7,7 +7,7 @@ const root=new URL('../../app/static/',import.meta.url),module=await readFile(ne
 const output=process.env.QA_OUT;assert(output);await mkdir(output,{recursive:true});
 const ids=[1,2,3,4].map(n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'));
 const clients=[['Анна','anna@example.test',true,1],['Борис','boris@example.test',true,45],['Виктор','viktor@example.test',false,0],['Поздний','late@example.test',false,0]].map(([display_name,email,used,days],i)=>({user_id:ids[i],display_name,email,has_record:used,has_plan:i===0,has_fact:i===0,last_workout_date:i===0?'2026-11-30':null,has_opened_app:used,first_opened_at:used?'2026-01-01T00:00:00Z':null,last_opened_at:used?new Date(Date.now()-days*86400000).toISOString():null}));
-const browser=await chromium.launch(),evidence=[];
+const browser=await chromium.launch({executablePath:process.env.QA_CHROMIUM_EXECUTABLE||undefined}),evidence=[];
 try{for(const width of [360,430,768,1440]){
  const page=await browser.newPage({viewport:{width,height:900}}),requests=[],errors=[];let reads=0,lateRelease,lateGate=null,serverFavorites=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -57,6 +57,7 @@ try{for(const width of [360,430,768,1440]){
  await input.fill('');
  const savedFavorite=dialog.locator('#ed-client-favorites').getByRole('button',{name:'Убрать из избранного: Виктор',exact:true});
  await savedFavorite.waitFor();
+ assert.equal(await savedFavorite.evaluate(el=>getComputedStyle(el).color),'rgb(167, 93, 16)');
  assert.equal(reads,0,'favorite does not open or switch the account');
  lateGate=new Promise(resolve=>{lateRelease=resolve;});
  await input.fill('Поздний');
@@ -64,6 +65,7 @@ try{for(const width of [360,430,768,1440]){
  assert.equal(await savedFavorite.count(),0,'starting a search hides the favorites group immediately');
  lateRelease();
  await input.fill('');await filter.click();
+ assert.equal(await filter.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(237, 248, 255)');
  await rows.filter({hasText:'anna@example.test'}).waitFor();
  assert.equal(await rows.count(),2);
  assert((await rows.first().innerText()).includes('Последняя тренировка · 30.11.2026'));

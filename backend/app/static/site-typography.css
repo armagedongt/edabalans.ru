@@ -29,6 +29,28 @@
   --ed-color-text:#3f4b55;
   --ed-color-action:#27aff5;
   --ed-color-action-hover:#118ed8;
+  --ed-work-action:#0879b3;
+  --ed-work-hover:#086a9d;
+  --ed-work-soft:#edf8ff;
+  --ed-work-border:#b9dff3;
+  --ed-work-selected:#d9effb;
+  --ed-favorite-ink:#a75d10;
+  --ed-status-soon:#ffd47d;
+  --ed-status-soon-text:#513306;
+  --ed-status-closed:#f1f3f5;
+  --ed-status-closed-line:#d5dce1;
+  --ed-create-text:#215e42;
+  --ed-create-surface:#e8f4ec;
+  --ed-create-border:#c7dfce;
+  --ed-course-sidebar:linear-gradient(160deg,#34baf7 0%,var(--ed-color-action) 48%,#1e9fe5 100%);
+  --ed-course-sidebar-dark:linear-gradient(160deg,#282c33,#202329 55%,#1b1e24);
+  --ed-course-forward-start:#ffc25a;
+  --ed-course-forward-end:#f39a2f;
+  --ed-course-forward-hover:linear-gradient(135deg,#ffb744,#ee8f23);
+  --ed-course-task:linear-gradient(135deg,#49c873,#2eab60);
+  --ed-course-task-locked:linear-gradient(135deg,#93d9aa,#67bf85);
+  --ed-course-task-dark:linear-gradient(135deg,#236442,#185134);
+  --ed-course-task-locked-dark:linear-gradient(135deg,#294b39,#253e31);
   --ed-orange-action:#ff682e;
   --ed-orange-action-hover:#f05b24;
   --ed-orange-action-text:#fff;
@@ -37,6 +59,8 @@
   --ed-orange-action-height:46px;
   --ed-orange-action-shadow:0 8px 18px rgb(255 104 46 / .24);
   --ed-short-action-width:80px;
+  --ed-compact-action-height:32px;
+  --ed-compact-action-radius:8px;
   --ed-tool-mark:#9a4d0a;
   --ed-tool-mark-surface:#ffead4;
   --ed-tool-mark-border:#d99a56;
@@ -70,6 +94,12 @@ html,body{font-family:var(--ed-font-body);font-size:var(--ed-text-size);font-wei
 .ed-orange-action:disabled{opacity:.65;cursor:default}
 .ed-orange-action--raised{box-shadow:var(--ed-orange-action-shadow)}
 .ed-short-action{inline-size:var(--ed-short-action-width)}
+.ed-soon-action{
+  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
+  min-block-size:var(--ed-orange-action-height);padding-inline:10px;border:0;
+  border-radius:var(--ed-orange-action-radius);background:var(--ed-status-soon);
+  color:var(--ed-status-soon-text);font:var(--ed-control-weight) var(--ed-orange-action-size)/1.2 var(--ed-font-body);
+}
 @media(prefers-reduced-motion:reduce){
   .ed-orange-action{transition:none}
   .ed-orange-action:not(:disabled):is(:hover,:focus-visible){transform:none}
