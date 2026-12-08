@@ -118,7 +118,7 @@
         <button class="admin-shell-control" data-action="hide" type="button" title="Скрыть меню" aria-label="Скрыть меню">×</button>
       </div>
     </div>
-    <nav class="admin-nav admin-shell-nav" aria-label="Разделы админки"><a href="${withClientContext("/crm")}"><span class="admin-nav-icon">👥</span><span class="admin-nav-copy"><b>CRM</b></span></a></nav>
+    <nav class="admin-nav admin-shell-nav" aria-label="Разделы админки"><a href="${withClientContext("/admin/client-board/")}"><span class="admin-nav-icon">☷</span><span class="admin-nav-copy"><b>Доска клиентов</b></span></a></nav>
     <div class="admin-shell-footer"><a class="admin-shell-account" href="/lk"><span class="admin-nav-icon">⌂</span><span>Личный кабинет</span></a><button class="admin-shell-logout" type="button"><span class="admin-nav-icon">↪</span><span>Выйти</span></button></div>`;
 
   const backdrop = document.createElement("div");

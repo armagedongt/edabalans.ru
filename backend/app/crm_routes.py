@@ -547,6 +547,21 @@ def crm_index(
     request: Request,
     credentials: HTTPBasicCredentials | None = Depends(security),
 ) -> Response:
+    view = request.query_params.get("view")
+    if view == "reconciliation":
+        target = {"view": view}
+        if candidate := request.query_params.get("user"):
+            try:
+                target = {"view": "history", "user": str(uuid.UUID(candidate)), "from": "reconciliation"}
+            except ValueError:
+                pass
+        return RedirectResponse("/admin/client-board/?" + urlencode(target), status_code=303)
+    if request.query_params.get("people") == "leads":
+        return RedirectResponse("/admin/client-board/?view=leads", status_code=303)
+    if view == "payments":
+        return RedirectResponse("/admin/client-board/?view=sales", status_code=303)
+    if request.query_params.get("create") == "1":
+        return RedirectResponse("/admin/client-board/?view=create", status_code=303)
     if not admin_identity(request, credentials):
         return RedirectResponse("/admin?next=/crm", status_code=303)
     return protected_file("crm.html")
@@ -628,10 +643,11 @@ def admin_reconciliation_questions(
     state: Literal["open", "deferred", "closed"] = "open",
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
+    category: str | None = Query(None, min_length=1, max_length=255),
     _: str = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
-    return questions(db, state, offset, limit)
+    return questions(db, state, offset, limit, category)
 
 
 @router.get("/admin/api/crm/reconciliation/archive")

@@ -400,3 +400,13 @@ button.access-toggle:active:not(:disabled){transform:translateY(0) scale(.97)}
 @media(max-width:390px){
   .detail .stats .stat:last-child b{font-size:11.5px}
 }
+.board-history-title{margin-bottom:12px}
+.board-history-card{padding:14px;margin:10px 0;overflow-wrap:anywhere}
+.board-history-card>*+*{margin-top:8px}
+.board-history-actions{display:flex;flex-wrap:wrap;gap:8px}
+.board-history-form{display:grid;gap:8px;margin-top:8px}
+.board-history-form label{display:grid;gap:4px}
+.board-history-form input,.board-history-form textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px}
+.board-history-record{padding:8px 0;border-bottom:1px solid var(--line)}
+.board-history-record pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
+.bar-actions .control[aria-current="page"]{background:var(--selected);color:var(--blue)}

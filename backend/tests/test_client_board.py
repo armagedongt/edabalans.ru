@@ -13,7 +13,8 @@ from app.auth import require_admin
 from app.client_board_routes import START, actual_dqs_dates
 from app.database import Base, get_db
 from app.main import app
-from app.models import ClientNote, DqsState, OwnerPaymentNotification, Payment, Resource, User, UserAccess
+from app.crm_history import EVIDENCE_SOURCE
+from app.models import ClientNote, DqsState, ImportBatch, LegacyImportRecord, OwnerPaymentNotification, Payment, Resource, User, UserAccess
 
 
 def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monkeypatch):
@@ -40,6 +41,13 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
         payment = db.scalar(select(Payment).where(Payment.user_id == buyer.id, Payment.paid_at == START))
         db.add(UserAccess(user_id=buyer.id, resource_id=course.id, source_payment_id=payment.id,
                           source="purchase", granted_at=START))
+        batch = ImportBatch(source=EVIDENCE_SOURCE, status="completed")
+        db.add(batch)
+        db.flush()
+        db.add(LegacyImportRecord(
+            import_batch_id=batch.id, user_id=buyer.id, source=EVIDENCE_SOURCE, source_row_number=1,
+            row_hash="receipt", status="archived", raw_payload={"data": {"amount": "5000"}},
+        ))
         db.commit()
 
     def db_override():
@@ -52,6 +60,14 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
     assert client.get(base + "/", follow_redirects=False).status_code == 303
     requested = client.get(base + "/?user=" + ids[0], follow_redirects=False)
     assert parse_qs(urlsplit(requested.headers["location"]).query)["next"] == [base + "/?user=" + ids[0]]
+    queue_request = client.get(base + "/?view=reconciliation", follow_redirects=False)
+    assert parse_qs(urlsplit(queue_request.headers["location"]).query)["next"] == [base + "/?view=reconciliation"]
+    old_queue = client.get("/crm?view=reconciliation", follow_redirects=False)
+    assert old_queue.headers["location"] == base + "/?view=reconciliation"
+    for old_url, target_view in (("/crm?people=leads", "leads"), ("/crm?view=payments", "sales"),
+                                 ("/crm?create=1", "create")):
+        redirect = client.get(old_url, follow_redirects=False)
+        assert redirect.headers["location"] == base + "/?view=" + target_view
     assert client.get(base + "/static/app.js").status_code == 401
     assert client.get(base + "/api").status_code == 401
     app.dependency_overrides[require_admin] = lambda: "admin"
@@ -64,7 +80,9 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
         clients = {x["id"]: x for x in result.json()["clients"]}
         assert set(clients) == {ids[0], ids[2]}
         assert clients[ids[0]]["total"] == 16900
-        assert [p["amount"] for p in client.get(target).json()["payments"]] == [16800,100]
+        card = client.get(target).json()
+        assert [p["amount"] for p in card["payments"]] == [16800,100]
+        assert card["historicalSources"] == [{"data": {"amount": "5000"}}]
         notice = clients[ids[0]]["milestones"][0]
         assert notice["kind"] == "payment"
         assert notice["title"] == "Уточнить назначение оплаты"

@@ -4,7 +4,7 @@ import hashlib
 import uuid
 from urllib.parse import urlsplit
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.models import ImportBatch, LegacyImportRecord, User
 
@@ -44,7 +44,9 @@ def unassigned_evidence(db, offset, limit):
     rows = list(db.scalars(select(LegacyImportRecord).where(
         LegacyImportRecord.source == EVIDENCE_SOURCE, LegacyImportRecord.user_id.is_(None),
     ).order_by(LegacyImportRecord.external_record_id, LegacyImportRecord.id).offset(offset).limit(limit + 1)))
-    return {"rows": [serialize_evidence(row) for row in rows[:limit]], "more": len(rows) > limit}
+    state_counts, _ = question_counts(db)
+    return {"rows": [serialize_evidence(row) for row in rows[:limit]], "more": len(rows) > limit,
+            "state_counts": state_counts}
 
 
 def serialize_question(row):
@@ -56,13 +58,32 @@ def serialize_question(row):
     }
 
 
-def questions(db, state, offset, limit):
+def question_counts(db, state=None):
+    source = LegacyImportRecord.raw_payload["source"].as_string()
+    scope = LegacyImportRecord.source == ISSUE_SOURCE
+    counts = db.execute(select(LegacyImportRecord.status, source, func.count()).where(scope)
+                        .group_by(LegacyImportRecord.status, source)).all()
+    state_counts = dict.fromkeys(sorted(QUESTION_STATES), 0)
+    category_counts = {}
+    for status, name, count in counts:
+        if status in state_counts:
+            state_counts[status] += count
+        if name is not None and (not state or state == status):
+            category_counts[name] = category_counts.get(name, 0) + count
+    return state_counts, category_counts
+
+
+def questions(db, state, offset, limit, category=None):
+    state_counts, category_counts = question_counts(db, state)
     query = select(LegacyImportRecord).where(LegacyImportRecord.source == ISSUE_SOURCE)
     if state:
         query = query.where(LegacyImportRecord.status == state)
+    if category is not None:
+        query = query.where(LegacyImportRecord.raw_payload["source"].as_string() == category)
     query = query.order_by(LegacyImportRecord.created_at.desc(), LegacyImportRecord.id).offset(offset).limit(limit + 1)
     rows = list(db.scalars(query))
-    return {"rows": [serialize_question(row) for row in rows[:limit]], "more": len(rows) > limit}
+    return {"rows": [serialize_question(row) for row in rows[:limit]], "more": len(rows) > limit,
+            "state_counts": state_counts, "category_counts": category_counts}
 
 
 def add_question(db, caption, note, owner, admin):

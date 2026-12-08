@@ -45,8 +45,13 @@ function refresh(){
  refreshing=(async()=>{
   const data=await request(''); clients=data.clients; today=data.today; paymentNotifications=data.paymentNotifications||[];
 
+  const requested=new URLSearchParams(location.search).get('user');
+  if(requested && requested===selected && !clients.some(p=>p.id===requested) && !document.body.dataset.preview){
+    location.replace(base+'/?'+new URLSearchParams({view:'history',user:requested}));
+    return;
+  }
   if(!clients.some(p=>p.id===selected)){selected=clients.find(p=>!p.archived)?.id||'';tab='overview';chosenDay=0;}
-  if(selected&&new URLSearchParams(location.search).get('user'))q('#workspace').classList.add('detail-open');
+  if(selected&&requested)q('#workspace').classList.add('detail-open');
   drawList();
   updateNotificationBadge();
   if(selected&&(innerWidth>980||q('#workspace').classList.contains('detail-open')))await loadCard(selected);
@@ -326,7 +331,8 @@ function renderDetail(){
    overview:()=>finance+closeout+tasksPanel(p)+notesPanel(p)+consultationPanel(p)+(p.archived||closeout?'':'<div class="archive-action">'+archive+'</div>'),
    course:()=>coursesPanel(p),
    access:()=>accessPanel(p)+offerPanel(p)+contactsPanel(p),
-   payments:()=>paid,
+   payments:()=>paid+(p.historicalSources?.length && window.BoardReconciliation
+       ? section('История из источников',window.BoardReconciliation.records(p.historicalSources)) : ''),
    materials:()=>materialPanel(p),
  };
  pane.innerHTML=head+modules[tab]();
@@ -377,7 +383,7 @@ document.addEventListener('click',event=>{
   if(d.accessKey){attempt(()=>toggleAccess(d.accessKey,Number(d.accessRank)));return;}
   if(d.filter){filter=d.filter;drawList();return;}
   if(d.open){attempt(()=>openCard(d.open,d.section==='tasks'));return;}
-  if(d.chat){const p=profile(d.id);showModal('contact',names[d.chat],'<p class="subtitle">'+escapeHTML(p.name||p.email||'Без имени')+' · ID '+escapeHTML(p.contacts[d.chat].id||'не указан')+'</p><p><a class="control" href="/crm?user='+encodeURIComponent(p.id)+'">Открыть контакты в CRM</a></p>',false);return;}
+  if(d.chat){const p=profile(d.id);showModal('contact',names[d.chat],'<p class="subtitle">'+escapeHTML(p.name||p.email||'Без имени')+' · ID '+escapeHTML(p.contacts[d.chat].id||'не указан')+'</p><p><a class="control" href="'+base+'/?view=history&amp;user='+encodeURIComponent(p.id)+'">Открыть контакты</a></p>',false);return;}
   if(d.tab){tab=d.tab;chosenDay=0;renderDetail();if(tab==='materials')attempt(()=>loadMaterials(selected)); if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(selected));return;}
   if(d.day){const n=Number(d.day);chosenDay=chosenDay===n?0:n;renderDetail();q('.day[data-day="'+n+'"]')?.focus({preventScroll:true});return;}
   if(d.action==='status'){
@@ -493,7 +499,10 @@ document.addEventListener('click',event=>{
   });
   if(d.action==='done')attempt(async()=>{await mutate({action:'done',id:d.task});say('В обработанных');});
   if(d.action==='archive'||d.action==='restore')showModal(d.action,d.action==='archive'?'Архивировать клиента':'Вернуть клиента', '<p class="subtitle">История платежей и заметок сохраняется.</p>');
-  if(b.id==='refresh')attempt(async()=>{await refresh();say('Данные обновлены');});
+  if(b.id==='refresh'){
+    if(window.BoardReconciliation?.active||window.BoardRegister?.active)location.reload();
+    else attempt(async()=>{await refresh();say('Данные обновлены');});
+  }
 });
 q('#search').addEventListener('input',drawList);
 q('#dialog').addEventListener('close',()=>{const value=q('input[name=new-password]');if(value&&!q('#dialog').open)value.value='';});
@@ -537,5 +546,8 @@ q('#dialog-form').addEventListener('submit',event=>{
   }finally{q('#dialog-save').disabled=false;}
  });
 });
-attempt(refresh);
-setInterval(()=>{if(!document.hidden&&!q('#dialog').open)attempt(refresh);},60000);
+if(!window.BoardReconciliation?.active && !window.BoardRegister?.active){
+ document.querySelector('[data-board-view="clients"]')?.setAttribute('aria-current','page');
+ attempt(refresh);
+ setInterval(()=>{if(!document.hidden&&!q('#dialog').open)attempt(refresh);},60000);
+}

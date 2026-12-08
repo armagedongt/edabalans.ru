@@ -30,6 +30,7 @@ from app.course_structure_service import course_context_for_user
 from app.application_access_service import APP_CODES, application_matrix_state, set_application_matrix_cell
 from app.course_access_service import COURSE_RESOURCE_CODES, course_entry_unlocked
 from app.crm_service import add_note, course_access_states, update_course_access_state
+from app.crm_history import evidence_for
 from app.database import get_db
 from app.legacy_course_access import course_resource
 from app.legacy_upgrade_service import confirmed_offer_payload
@@ -85,19 +86,25 @@ def reply(data):
 def board_page(request: Request, credentials=Depends(security)):
     if not admin_identity(request, credentials):
         target = "/admin/client-board/"
+        query = {}
         candidate = request.query_params.get("user")
         if candidate:
             try:
-                target += "?user=" + str(UUID(candidate))
+                query["user"] = str(UUID(candidate))
             except ValueError:
                 pass
+        view = request.query_params.get("view")
+        if view in {"reconciliation", "history", "leads", "sales", "create"}:
+            query["view"] = view
+        if query:
+            target += "?" + urlencode(query)
         return RedirectResponse("/admin?" + urlencode({"next": target}), status_code=303, headers=HEADERS)
     return FileResponse(STATIC / "client-board" / "index.html", headers=HEADERS)
 
 
 @router.get("/static/{name}")
 def board_asset(
-    name: Literal["app.js", "styles.css", "personal-offer.js", "personal-offer.css", "max-logo.png", "telegram-plane.svg", "manrope-cyrillic.woff2", "manrope-latin.woff2"],
+    name: Literal["app.js", "styles.css", "reconciliation.js", "register.js", "register.css", "personal-offer.js", "personal-offer.css", "max-logo.png", "telegram-plane.svg", "manrope-cyrillic.woff2", "manrope-latin.woff2"],
     _: str = Depends(require_admin),
 ):
     paths = {
@@ -477,6 +484,7 @@ def card(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(g
         "offers":offers, "offerState":offer_state, "seen":seen, "notes":notes,
         "dqsLast":dates[-1] if dates else None, "dqsWeek":sum((now.astimezone(MOSCOW).date()-timedelta(days=6)).isoformat() <= x <= now.astimezone(MOSCOW).date().isoformat() for x in dates),
         "activity":local(activity),
+        "historicalSources": evidence_for(db, user_id),
         "canClose": bool(day_payload) and all(day["done"] for day in day_payload) and not sub
         and set(bought) <= {"ACCESS_MASTERCLASS", "ACCESS_DQS"}
         and len(payments) == 1,

@@ -75,4 +75,8 @@ def test_manual_question_without_customer_is_persisted():
         add_question(db, "Платёж без аккаунта", "Нужен подтверждённый контакт", None, "test")
         db.commit()
     with Session(engine) as db:
-        assert questions(db, "open", 0, 10)["rows"][0]["owner"] is None
+        result = questions(db, "open", 0, 10, "Ручной вопрос")
+        assert result["rows"][0]["owner"] is None
+        assert result["state_counts"] == {"open": 1, "deferred": 0, "closed": 0}
+        assert result["category_counts"] == {"Ручной вопрос": 1}
+        assert questions(db, "open", 0, 10, "Оплата")["rows"] == []

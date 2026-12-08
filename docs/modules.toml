@@ -31,7 +31,7 @@ sources = [
 [[modules]]
 id = "platform.crm"
 reads_from = ["messaging.telegram.attribution", "platform.commerce", "products.masterclass.runtime", "products.masterclass.offers", "products.dqs", "admin.control"]
-admin_catalog = [{ category = "clients", order = 10, url = "/crm", label = "CRM", icon = "👥", description = "Люди, покупки, доступы, теги и заметки." }, { category = "clients", order = 11, url = "/admin/client-board/", label = "Доска клиентов", icon = "☷", description = "Активные клиенты, учебный прогресс и следующие контакты." }]
+admin_catalog = [{ category = "clients", order = 10, url = "/admin/client-board/", label = "Доска клиентов", icon = "☷", description = "Клиенты, лиды, продажи, история контактов и вопросы сверки." }]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.crm.md"
 owns_files = [
