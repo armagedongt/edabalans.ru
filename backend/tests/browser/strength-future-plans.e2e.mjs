@@ -7,18 +7,21 @@ const html=await readFile(new URL('apps/strength.html',assets),'utf8');
 const origin='http://127.0.0.1:8823';
 const workoutTypes=[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}];
 const exercise={exercise_id:'bench-press',exercise_name:'Жим штанги',source:'base',active:true,sort_order:1};
+const otherExercise={exercise_id:'reverse-fly',exercise_name:'Разведение рук',source:'base',sort_order:2};
 const user={user_id:'fixture',email:'future@example.test',can_coach:true,can_calculate_progression:true};
 let version=1,writes=[];
 let sessions=[
+  {session_id:'not-in-current-template',workout_type:1,session_number:73,date:'2026-12-01',source:'app',weight:15},
   {session_id:'done',workout_type:1,session_number:75,date:'2026-12-03',source:'app',weight:60},
   {session_id:'first',workout_type:1,session_number:null,date:'',source:'app',created_at:'2026-12-04T10:00:00Z',weight:0},
   {session_id:'second',workout_type:2,session_number:null,date:'',source:'app',created_at:'2026-12-04T11:00:00Z',weight:20},
 ];
 function workout(type,catalogOnly=false) {
   const rows=catalogOnly?[]:sessions;
-  return {version,selected_type:type,workout_types:workoutTypes,exercise_catalog:[exercise],sessions:rows,
-    session_exercises:rows.map(row=>({session_id:row.session_id,...exercise})),
-    sets:rows.map(row=>({session_id:row.session_id,exercise_id:exercise.exercise_id,
+  const exerciseFor=row=>row.session_id==='not-in-current-template'?otherExercise:exercise;
+  return {version,selected_type:type,workout_types:workoutTypes,exercise_catalog:[exercise,{...otherExercise,active:type===1}],sessions:rows,
+    session_exercises:rows.map(row=>({session_id:row.session_id,...exerciseFor(row)})),
+    sets:rows.map(row=>({session_id:row.session_id,exercise_id:exerciseFor(row).exercise_id,
       set_number:1,role:'work',plan_weight:row.weight,plan_reps:8}))};
 }
 const browser=await chromium.launch();
@@ -35,6 +38,14 @@ try {
       const body=request.postDataJSON();
       writes.push(body);
       version++;
+      if(body.session.deleted){
+        sessions=sessions.filter(session=>session.session_id!==body.session.session_id);
+        return route.fulfill({json:{ok:true,version,session:body.session}});
+      }
+      if(body.restore_session_number){
+        sessions.push({...body.session,workout_type:body.workout_type,weight:body.session.exercises[0].sets[0].plan_weight});
+        return route.fulfill({json:{ok:true,version,session:body.session}});
+      }
       if(!body.start_from_queue&&body.session.session_id==='second'){
         return route.fulfill({json:{ok:true,version,session:body.session}});
       }
@@ -48,9 +59,9 @@ try {
       assert.equal(body.workout_type,2);
       assert.equal(body.session.session_id,'second');
       assert.equal(body.session.date,'2026-12-05');
-      const [done,first,second,created]=sessions;
+      const [hidden,done,first,second,created]=sessions;
       const session={...second,session_number:76,date:body.session.date,weight:first.weight};
-      sessions=[done,session,{...second,session_id:'remaining'},created];
+      sessions=[hidden,done,session,{...second,session_id:'remaining'},created];
       return route.fulfill({json:{ok:true,version,session,workout:workout(2)}});
     }
     const asset=new URL(url.pathname.replace(/^\/(assets\/)?/,''),assets);
@@ -61,6 +72,8 @@ try {
   });
   await page.goto(origin+'/training');
   await page.getByRole('button',{name:'Низ',exact:true}).click();
+  assert.equal(await page.locator('.st-date-cell [data-workout-id="not-in-current-template"]').count(),0);
+  assert.equal(await page.locator('.st-date-cell [data-workout-id="done"]').textContent(),'№2','numbering includes sessions outside the selected template');
   const snapshots=()=>page.locator('article[data-exercise-id="bench-press"] [data-field="planWeight"]').evaluateAll(fields=>fields.map(field=>field.value));
   assert.deepEqual(await snapshots(),['60','0','20']);
   const drafts=page.getByRole('button',{name:'Выбрать черновик',exact:true});
@@ -84,10 +97,10 @@ try {
   await draft.waitFor();
   await draft.getByRole('button',{name:'Заполнить факт по плану'}).click();
   await datePicker.getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
-  const number=page.locator('.st-session-number[aria-label="Выбрать тренировку №76"]');
-  const overview=page.getByRole('dialog',{name:'Тренировка №76'});
+  const number=page.locator('.st-session-number[aria-label="Выбрать тренировку №3"]');
+  const overview=page.getByRole('dialog',{name:'Тренировка №3'});
   await overview.waitFor();
-  assert.equal(await overview.locator('h2').textContent(),'#76');
+  assert.equal(await overview.locator('h2').textContent(),'#3');
   assert.equal(await number.getAttribute('aria-expanded'),'true');
   assert((await overview.getByRole('heading',{level:3}).count())>0);
   const plan=overview.getByRole('textbox',{name:'План вес'});
@@ -102,6 +115,7 @@ try {
   assert.equal(await overview.locator('.st-progression,.st-clear-exercise-plan,.st-plan-label button,.st-fact-label button').count(),0);
   await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
   const saved=writes.at(-1).session.exercises[0].sets[0];
+  assert.equal(writes.at(-1).session.session_number,76,'display numbering preserves the saved order key');
   assert.deepEqual([saved.plan_weight,saved.fact_weight,saved.fact_reps,saved.rpe,saved.role],[12,12,9,8,'warmup']);
   await overview.getByRole('button',{name:'Добавить подход'}).click();
   await plan.nth(1).fill('18');
@@ -125,7 +139,14 @@ try {
   assert.equal(await overview.getByRole('button',{name:'Удалить тренировку',exact:true}).count(),0);
   await overview.getByRole('button',{name:'Закрыть',exact:true}).click();
   await overview.waitFor({state:'hidden'});
-  await page.getByRole('button',{name:'Удалить тренировку №76',exact:true}).click();
+  const secondNumber=page.locator('.st-date-cell [data-workout-id="second"]');
+  await page.getByRole('button',{name:'Удалить тренировку №2',exact:true}).click();
+  await page.getByRole('alertdialog',{name:'Удалить тренировку',exact:true}).getByRole('button',{name:'Удалить тренировку',exact:true}).click();
+  assert.equal(await secondNumber.textContent(),'№2','deleting an earlier session closes its display-number gap');
+  await page.getByRole('button',{name:'Отменить действие',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('.st-date-cell [data-workout-id="second"]')?.textContent==='№3');
+  assert.equal(writes.at(-1).session.session_number,75,'undo restores the stored key of the deleted session');
+  await page.getByRole('button',{name:'Удалить тренировку №3',exact:true}).click();
   await page.getByRole('alertdialog',{name:'Удалить тренировку',exact:true}).getByRole('button',{name:'Удалить тренировку',exact:true}).click();
   await overview.waitFor({state:'hidden'});
   await number.waitFor({state:'detached'});

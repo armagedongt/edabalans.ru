@@ -46,6 +46,12 @@
     if(a||b)return a?-1:1;
     return String(left.createdAt||'').localeCompare(String(right.createdAt||''));
   }
+  function displayNumbers(sessions){
+    var saved=Array.from(new Set(sessions.map(function(session){return Number(session.number);}).filter(function(number){
+      return Number.isInteger(number)&&number>0;
+    }))).sort(function(left,right){return left-right;});
+    return new Map(saved.map(function(number,index){return [number,index+1];}));
+  }
   // This is a projection only: plans stay in their saved session, never in the catalogue.
   function journalLayout(options){
     var sessions=options.sessions,seen=new Set(),rows=[],focus=sessions.findIndex(function(s){return s.session_id===options.focusId;});
@@ -93,7 +99,7 @@
     var upcoming=indices.filter(function(index){return options.pendingIds.has(sessions[index].session_id) || index===focus;});
     return {rows:rows,indices:indices,upcoming:upcoming,columns:Math.max(1,maxRecords),aligned:aligned};
   }
-  var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate,hasFact:hasFact,hasRecord:hasRecord,compareSessions:compareSessions,journalLayout:journalLayout};
+  var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate,hasFact:hasFact,hasRecord:hasRecord,compareSessions:compareSessions,displayNumbers:displayNumbers,journalLayout:journalLayout};
   if(typeof module!=='undefined' && module.exports) module.exports=api;
   else root.StrengthJournalModel=api;
 })(typeof window!=='undefined' ? window : globalThis);

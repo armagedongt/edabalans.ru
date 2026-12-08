@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {completion,pastePlan,blankSets,parseRussianDate}=require('../app/static/strength-journal-model.js');
-const {journalLayout,hasFact}=require('../app/static/strength-journal-model.js');
+const {journalLayout,hasFact,displayNumbers}=require('../app/static/strength-journal-model.js');
 const plan={planWeight:60,planReps:8,factWeight:60,factReps:8};
 test('completion compares weight before repetitions and leaves partial records neutral',()=>{
   for(const [weight,reps,expected] of [[60,8,'done'],[60,9,'over'],[61,6,'over'],[59,20,'under'],[60,7,'under'],['',8,'neutral'],[60,'','neutral']]){
@@ -195,6 +195,17 @@ test('All sorts separate workouts by globally assigned number regardless of miss
  input.sessions.forEach((s,i)=>{s.number=[9,2,5,7,3][i];s.date=i%2?'':'2026-12-03';});
  assert.deepEqual(journalLayout(input).indices,[1,4,3,0]);
  assert(journalLayout(input).rows.every(row=>JSON.stringify(row.indices)==='[1,4,3,0]'));
+});
+test('display numbering closes removed positions without changing dates, drafts or saved identities',()=>{
+ const first={session_id:'upper',number:90,workoutType:1,date:'2026-12-03'};
+ const removed={session_id:'removed',number:91,workoutType:1,date:'2026-12-04'};
+ const last={session_id:'lower',number:94,workoutType:2,date:'2026-12-05'};
+ const draft={session_id:'plan',number:null,workoutType:2,date:''};
+ const sessions=[last,draft,first];
+ const before=structuredClone(sessions);
+ assert.deepEqual([...displayNumbers(sessions)],[[90,1],[94,2]]);
+ assert.deepEqual([...displayNumbers([...sessions,removed])],[[90,1],[91,2],[94,3]]);
+ assert.deepEqual(sessions,before);
 });
 test('All hides empty workouts in both views and keeps plans, fact and notes',()=>{
  const input=journalFixture();input.all=true;input.compact=false;
