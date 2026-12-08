@@ -30,6 +30,13 @@ pnpm exec wrangler secret put RELAY_TOKEN --name "$PRODUCTION_RELAY_NAME"
 `telegram_route=relay`: эта точка означает, что настоящий long polling уже прошёл
 через Worker до Telegram и вернулся в бот.
 
+Если с production VM HTTPS на порту 443 обрывается до ответа HTTP, проверить
+тот же relay через HTTPS на порту `8443`. Сначала проверить `GET /health` и
+авторизованный `getMe` из контейнера бота. Если обе проверки успешны, изменить
+только порт в `TELEGRAM_API_BASE_URL`, применить конфигурацию к контейнерам
+`telegram-bot` и `backend` и повторно проверить `/api/health/telegram`.
+Работа через `8443` подтверждена на production 08.12.2026.
+
 Production-имя намеренно не записывается в `wrangler.jsonc`: там находится только
 безопасное локальное template-имя. Оно передаётся deploy-команде через обязательную
 переменную `PRODUCTION_RELAY_NAME` из runtime, иначе публикация завершается ошибкой.

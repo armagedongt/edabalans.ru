@@ -1176,6 +1176,7 @@ owns_files = [
   "infra/systemd/edabalans-deploy-poll.*", "docs/OPERATIONS.md",
   "backend/app/__init__.py", "backend/app/config.py", "backend/app/main.py",
   "backend/tests/test_health.py", "tools/tests/test_deploy_policy.py", "tools/tests/test_max_health_deploy.py",
+  "tools/tests/test_telegram_health_deploy.py",
   "infra/fail2ban/**", "infra/scripts/install-docker.sh",
 ]
 owns_routes = ["*/health", "*/ready"]
