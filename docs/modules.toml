@@ -35,11 +35,11 @@ admin_catalog = [{ category = "clients", order = 10, url = "/crm", label = "CRM"
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.crm.md"
 owns_files = [
-  "backend/app/crm_service.py",
+  "backend/app/crm_service.py", "backend/app/crm_history.py", "backend/app/importers/crm_history.py",
   "backend/app/client_board_routes.py", "backend/app/static/client-board/**",
   "backend/app/client_board_calendar.py", "backend/app/client_board_milestones.py", "backend/app/client_board_records.py",
   "backend/tests/test_client_board*.py",
-  "backend/tests/test_crm_cleanup_catalogs.py",
+  "backend/tests/test_crm_cleanup_catalogs.py", "backend/tests/test_crm_history.py",
   "docs/CRM_CORE_DESIGN.md",
   "docs/CRM_DATA_MODEL.md",
   "backend/migrations/versions/20260822_0002_crm_core.py",
@@ -51,7 +51,7 @@ owns_tables = [
   "users", "user_emails", "user_phones", "messenger_accounts", "tags",
   "user_tags", "client_notes", "user_merge_events",
 ]
-owns_routes = ["*/admin/client-board*"]
+owns_routes = ["*/admin/client-board*", "*/admin/api/crm/reconciliation*"]
 
 [[modules]]
 id = "platform.commerce"

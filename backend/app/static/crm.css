@@ -428,3 +428,9 @@ button { cursor: pointer; }
 }
 
 .crm-journey-card { grid-column:1 / -1; min-width:0; }
+.crm-reconciliation-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
+.crm-reconciliation-form { display: grid; gap: 8px; margin-top: 12px; }
+.crm-reconciliation-form label { display: grid; gap: 4px; }
+.crm-reconciliation-form input, .crm-reconciliation-form textarea { width: 100%; font: inherit; }
+.crm-reconciliation-form > button { justify-self: start; }
+.crm-history-details { white-space: pre-wrap; overflow-wrap: anywhere; }

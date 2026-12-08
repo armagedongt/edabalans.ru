@@ -33,6 +33,16 @@ def test_crm_requires_authentication() -> None:
     assert response.headers["location"] == "/admin?next=/crm"
 
 
+def test_crm_reconciliation_endpoints_require_admin() -> None:
+    client = make_client()
+    path = "/admin/api/crm/reconciliation"
+    assert client.get(path).status_code == 401
+    assert client.get(path + "/archive").status_code == 401
+    assert client.post(path, json={"caption": "Example"}).status_code == 401
+    assert client.patch(path + "/00000000-0000-0000-0000-000000000001",
+                        json={"state": "closed", "version": 0}).status_code == 401
+
+
 def test_user_detail_opens_and_marks_an_unmapped_historical_tariff() -> None:
     engine = create_engine("sqlite+pysqlite:///:memory:")
     Base.metadata.create_all(engine)

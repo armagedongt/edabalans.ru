@@ -6,7 +6,8 @@
     view: "users", query: "", users: [], payments: [], tags: [], offset: 0,
     paymentOffset: 0, paymentSnapshotAt: null, userProducts: null, userTags: null, userRequest: null, userDetails: new Map(),
     paymentFilters: { q: "", product_code: "", date_from: "", date_to: "", amount_kind: "all" }, userFilters: { buyer_kind: "all", product_code: "", first_seen_from: "", first_seen_to: "", masterclass_access: "", accompaniment_status: "all", tag_id: "" },
-    courseAccessPreview: null, addManualAccountOpen: false, addPaidOfferOpen: false
+    courseAccessPreview: null, addManualAccountOpen: false, addPaidOfferOpen: false,
+    reconciliationState: "open", reconciliationOffset: 0, reconciliationRequest: 0
   };
   const pageSize = 100;
   const paymentPageSize = 100;
@@ -76,6 +77,7 @@
             <button class="crm-tab ${active === "users" || active === "buyers" ? "active" : ""}" data-view="users">Люди</button>
             <button class="crm-tab ${active === "payments" ? "active" : ""}" data-view="payments">Оплаты</button>
             <button class="crm-tab ${active === "tags" ? "active" : ""}" data-view="tags">Теги</button>
+            <button class="crm-tab ${active === "reconciliation" ? "active" : ""}" data-view="reconciliation">Непонятки</button>
           </div>${active === "users" ? '<div class="crm-head-actions"><button class="crm-btn alt small" id="add-paid-offer">Персональное предложение</button><button class="crm-btn small" id="add-manual-account">Добавить человека</button></div>' : ""}
         </div>
       </div>`;
@@ -106,8 +108,119 @@
 
   function bindTop() {
     root.querySelectorAll("[data-view]").forEach((button) => {
-      button.addEventListener("click", () => showView(button.dataset.view).catch(showError));
+      button.addEventListener("click", () => {
+        const view = button.dataset.view;
+        const url = new URL(location.href);
+        if (view === "reconciliation") url.searchParams.set("view", view);
+        else if (url.searchParams.get("view") === "reconciliation") url.searchParams.delete("view");
+        if (url.href !== location.href) history.pushState(null, "", url);
+        showView(view).catch(showError);
+      });
     });
+  }
+
+  function historicalRecords(records) {
+    return records.map((record) => {
+        const row = record.data || {};
+        const label = row["название"] || row.purpose_raw || row.product_name_raw || row["Мастер-класс"] || row.source || record.source;
+        const status = row["как учтено"] || row["режим"] || row["основание привязки"] || "";
+        const value = row.amount ?? row["сумма"];
+        const paid = row.paid_at || row["дата оплаты"];
+        const url = row.url && /^https:\/\/(docs|mail)\.google\.com\//.test(row.url) ? row.url : "";
+        return `<details class="crm-row"><summary>${esc(label)}${value != null ? ` · ${esc(value)} ${esc(row.currency || "₽")}` : ""}${paid ? ` · ${date(paid, false)}` : ""}</summary>
+          <div class="crm-row-meta">${esc(status)}</div>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Открыть источник</a>` : ""}
+          <pre class="crm-history-details">${esc(JSON.stringify(row, null, 2))}</pre></details>`;
+    }).join("");
+  }
+
+  function historicalSections(user) {
+    const records = user.historical_sources || [];
+    if (!records.length) return "";
+    return `<details class="crm-card"><summary class="crm-card-title">История из источников (${records.length})</summary>
+      ${historicalRecords(records)}</details>`;
+  }
+
+  async function renderReconciliation() {
+    const request = ++state.reconciliationRequest;
+    const archived = state.reconciliationState === "archive";
+    const params = new URLSearchParams({ offset: state.reconciliationOffset });
+    if (!archived) params.set("state", state.reconciliationState);
+    let result;
+    try {
+      result = await api("/admin/api/crm/reconciliation" + (archived ? "/archive?" : "?") + params);
+    } catch (error) {
+      if (state.view === "reconciliation" && request === state.reconciliationRequest) throw error;
+      return;
+    }
+    if (state.view !== "reconciliation" || request !== state.reconciliationRequest) return;
+    const cases = archived ? `<section class="crm-card">${historicalRecords(result.rows)}</section>` : result.rows.map((item) => `<article class="crm-card">
+      <h2 class="crm-card-title">${esc(item.caption)}</h2>
+      <p class="crm-row-meta">${esc(item.category)}</p>
+      ${item.suggestion ? `<p>${esc(item.suggestion)}</p>` : ""}
+      ${item.owner ? `<a href="/crm?view=reconciliation&user=${encodeURIComponent(item.owner)}">Открыть карточку</a>` : ""}
+      ${item.incoming ? `<details><summary>Данные источника</summary><pre class="crm-history-details">${esc(JSON.stringify(item.incoming, null, 2))}</pre></details>` : ""}
+      ${item.current && Object.keys(item.current).length ? `<details><summary>Данные CRM</summary><pre class="crm-history-details">${esc(JSON.stringify(item.current, null, 2))}</pre></details>` : ""}
+      <form class="crm-reconciliation-form" data-case="${esc(item.id)}" data-version="${item.version}">
+        <label>Заметка<textarea name="note" maxlength="4000" rows="2">${esc(item.note)}</textarea></label>
+        <div class="crm-reconciliation-actions">
+          <button type="submit" class="crm-btn alt small" value="${item.state}">Сохранить заметку</button>
+          ${item.state === "closed" ? '<button type="submit" class="crm-btn alt small" value="open">Вернуть в работу</button>' :
+            `${item.state === "deferred" ? '<button type="submit" class="crm-btn alt small" value="open">Вернуть в работу</button>' :
+              '<button type="submit" class="crm-btn alt small" value="deferred">Отложить</button>'}
+              <button type="submit" class="crm-btn alt small" value="closed">Закрыть</button>`}
+        </div><div class="crm-row-meta" role="status"></div>
+      </form></article>`).join("");
+    root.innerHTML = top("reconciliation") + `
+      <section class="crm-card">
+        <div class="crm-reconciliation-actions" aria-label="Состояние вопроса">
+          ${[["open", "Открытые"], ["deferred", "Отложенные"], ["closed", "Закрытые"], ["archive", "Архив без карточки"]].map(([value, name]) =>
+            `<button type="button" class="crm-btn alt small" data-case-state="${value}" aria-pressed="${state.reconciliationState === value}">${name}</button>`).join("")}
+        </div>
+        <details><summary>Добавить вопрос</summary>
+          <form id="new-reconciliation-question" class="crm-reconciliation-form">
+            <label>Заголовок<input name="caption" maxlength="255" required></label>
+            <label>Заметка<textarea name="note" maxlength="4000" rows="2"></textarea></label>
+            <button type="submit" class="crm-btn small">Добавить</button><div class="crm-row-meta" role="status"></div>
+          </form>
+        </details>
+      </section>
+      ${result.rows.length ? cases : '<p class="crm-empty">Пока пусто</p>'}
+      <div class="crm-reconciliation-actions">
+        ${state.reconciliationOffset ? '<button type="button" class="crm-btn alt small" data-case-page="-50">Назад</button>' : ""}
+        ${result.more ? '<button type="button" class="crm-btn alt small" data-case-page="50">Дальше</button>' : ""}
+      </div>`;
+    bindTop();
+    root.querySelectorAll("[data-case-state]").forEach((button) => button.addEventListener("click", () => {
+      state.reconciliationState = button.dataset.caseState;
+      state.reconciliationOffset = 0;
+      renderReconciliation().catch(showError);
+    }));
+    root.querySelectorAll("[data-case-page]").forEach((button) => button.addEventListener("click", () => {
+      state.reconciliationOffset += Number(button.dataset.casePage);
+      renderReconciliation().catch(showError);
+    }));
+    root.querySelectorAll(".crm-reconciliation-form").forEach((form) => form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const buttons = form.querySelectorAll("button");
+      buttons.forEach((button) => { button.disabled = true; });
+      const values = new FormData(form);
+      const note = values.get("note");
+      const item = form.dataset.case;
+      try {
+        const body = item ? { state: event.submitter.value, note, version: Number(form.dataset.version) } :
+          { caption: values.get("caption"), note };
+        await api("/admin/api/crm/reconciliation" + (item ? "/" + encodeURIComponent(item) : ""), {
+          method: item ? "PATCH" : "POST", body: JSON.stringify(body)
+        });
+        if (!item) state.reconciliationState = "open";
+        state.reconciliationOffset = 0;
+        await renderReconciliation();
+      } catch (error) {
+        form.querySelector("[role=status]").textContent = error.message;
+      } finally {
+        buttons.forEach((button) => { button.disabled = false; });
+      }
+    }));
   }
 
   function loadUserDetail(id) {
@@ -896,6 +1009,7 @@
         <div class="crm-row-meta">По подписке: ${user.coaching_payments.monthly_payments} · Другие оплаты сопровождения: ${user.coaching_payments.other_payments}${user.coaching_payments.unknown_amount_count ? ` · Без подтверждённой суммы в рублях: ${user.coaching_payments.unknown_amount_count}` : ""}</div>` : '<div class="crm-row-meta">Сведения об оплатах сопровождения не загружены.</div>'}
         <div class="crm-card-sub">Считаются подтверждённые оплаты с назначением «сопровождение». Свободная оплата должна быть связана с человеком и услугой. Число оплат не заменяет даты реально проведённой работы.</div>
       </section>
+      ${historicalSections(user)}
       <section class="crm-card crm-note-card"><div class="crm-card-title">Заметки</div>
         <div class="crm-note-layout"><form class="crm-form" id="note-form"><textarea class="crm-textarea" id="note-body" placeholder="Добавить комментарий о клиенте"></textarea><button class="crm-btn small" type="submit">Сохранить заметку</button></form>
         <div class="crm-note-history">${user.notes.slice(0, 3).map((item) => `<div class="crm-row"><div>${esc(item.body)}</div><div class="crm-row-meta">${date(item.created_at, true)} · ${esc(item.author)}</div></div>`).join("") || '<div class="crm-empty">Заметок пока нет</div>'}${user.notes.length > 3 ? `<div class="crm-row-meta">Ещё ${user.notes.length - 3} заметок</div>` : ""}</div></div>
@@ -1165,6 +1279,7 @@
     if (view !== state.view && view === "payments") { state.paymentOffset = 0; state.paymentSnapshotAt = null; }
     state.view = view;
     if (view === "payments") return renderPayments();
+    if (view === "reconciliation") return renderReconciliation();
     if (view === "access") return renderAccessReviews();
     if (view === "tags") return renderTagAudit();
     if (view === "structure") return renderStructure();
@@ -1180,22 +1295,29 @@
   async function initialise() {
     const params = new URLSearchParams(location.search); state.query = params.get("q") || "";
     if (params.get("people") === "leads") state.userFilters.buyer_kind = "non_buyers";
+    const requestedView = params.get("view");
+    const view = ["payments", "reconciliation"].includes(requestedView) ? requestedView : "users";
     const initialUser = params.get("user");
     if (initialUser) {
+      state.view = view;
       await openUser(initialUser, false);
       if (location.hash === "#course-access") document.getElementById("course-access")?.scrollIntoView();
       return;
     }
-    const view = params.get("view") === "payments" ? "payments" : "users";
     state.addManualAccountOpen = view === "users" && params.get("create") === "1";
     await showView(view);
     if (state.addManualAccountOpen) document.getElementById("manual-account-email")?.focus();
   }
 
   window.addEventListener("popstate", () => {
-    const userId = new URLSearchParams(location.search).get("user");
-    if (userId) openUser(userId, false).catch(showError);
-    else showView(new URLSearchParams(location.search).get("view") === "payments" ? "payments" : "users").catch(showError);
+    const params = new URLSearchParams(location.search);
+    const userId = params.get("user");
+    const requestedView = params.get("view");
+    const view = ["payments", "reconciliation"].includes(requestedView) ? requestedView : "users";
+    if (userId) {
+      state.view = view;
+      openUser(userId, false).catch(showError);
+    } else showView(view).catch(showError);
   });
 
   initialise().catch(showError);

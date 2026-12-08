@@ -32,6 +32,7 @@ from app.auth import (
 from app.config import Settings, get_settings
 from app.admin_assets import admin_file, version_admin_html
 from app.site_links import public_site_origin
+from app.crm_history import add_question, evidence_for, questions, set_question_state, unassigned_evidence
 from app.crm_service import (
     add_note,
     add_tag,
@@ -606,6 +607,73 @@ def admin_user(
     result = user_detail(db, user_id)
     if result is None:
         raise HTTPException(status_code=404, detail="user not found")
+    result["historical_sources"] = evidence_for(db, user_id)
+    return result
+
+
+class ReconciliationQuestionCreate(BaseModel):
+    caption: str = Field(min_length=1, max_length=255)
+    note: str = Field(default="", max_length=4000)
+    owner: uuid.UUID | None = None
+
+
+class ReconciliationQuestionDecision(BaseModel):
+    state: Literal["open", "deferred", "closed"]
+    note: str = Field(default="", max_length=4000)
+    version: int = Field(ge=0)
+
+
+@router.get("/admin/api/crm/reconciliation")
+def admin_reconciliation_questions(
+    state: Literal["open", "deferred", "closed"] = "open",
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+    _: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    return questions(db, state, offset, limit)
+
+
+@router.get("/admin/api/crm/reconciliation/archive")
+def admin_reconciliation_archive(
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+    _: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    return unassigned_evidence(db, offset, limit)
+
+
+@router.post("/admin/api/crm/reconciliation", status_code=201)
+def admin_reconciliation_add(
+    payload: ReconciliationQuestionCreate,
+    admin: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    if not payload.caption.strip():
+        raise HTTPException(422, "Введите заголовок")
+    try:
+        result = add_question(db, payload.caption.strip(), payload.note.strip(), payload.owner, admin)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    db.commit()
+    return result
+
+
+@router.patch("/admin/api/crm/reconciliation/{record_id}")
+def admin_reconciliation_update(
+    record_id: uuid.UUID,
+    payload: ReconciliationQuestionDecision,
+    admin: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        result = set_question_state(db, record_id, payload.state, payload.note.strip(), payload.version, admin)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    if result is None:
+        raise HTTPException(404, "Вопрос не найден")
+    db.commit()
     return result
 
 
