@@ -1,5 +1,6 @@
 """Template metadata and membership use the versioned StrengthState document."""
 from copy import deepcopy
+from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
@@ -201,3 +202,41 @@ def take_future_plans(workouts: list[dict], draft: dict, catalogue: list[dict], 
                 residual.update(session_id=str(uuid4()), session_number=None)
             remaining.append(residual)
     return dated, remaining
+def workout_status(exercises: list[dict]) -> str:
+    return "filled" if any(row.get("rpe") not in (None, "")
+                           for exercise in exercises for row in exercise.get("sets", [])) else "planned"
+
+
+def move_session_exercise(workouts: list[dict], source_id: str, target_id: str,
+                          exercise_id: str, *, can_coach: bool = False) -> tuple[list[dict], dict]:
+    if not source_id or not target_id or source_id == target_id or not exercise_id:
+        raise ValueError("INVALID_SESSION")
+    by_id = {str(workout.get("session_id")): workout for workout in workouts}
+    source, target = by_id.get(source_id), by_id.get(target_id)
+    if source is None or target is None or not target.get("date"):
+        raise ValueError("Выберите сохранённую тренировку с датой")
+    source_exercises, target_exercises = source.get("exercises", []), target.get("exercises", [])
+    exercise = next((item for item in source_exercises if item.get("exercise_id") == exercise_id), None)
+    if exercise is None:
+        raise ValueError("Упражнение уже отсутствует в исходной тренировке")
+    if not can_coach and (exercise.get("coach_note") or exercise.get("progression_evidence")):
+        raise ValueError("Упражнение с данными тренера может перенести только тренер")
+    if any(item.get("exercise_id") == exercise_id for item in target_exercises):
+        raise ValueError("В выбранной тренировке это упражнение уже есть")
+
+    updated_source = {
+        **source,
+        "exercises": [item for item in source_exercises if item is not exercise],
+        "removed_exercise_ids": list(dict.fromkeys([*source.get("removed_exercise_ids", []), exercise_id])),
+    }
+    updated_target = {
+        **target,
+        "exercises": [*target_exercises, {**exercise, "sort_order": max(
+            (int(item.get("sort_order") or 0) for item in target_exercises), default=0) + 1}],
+        "removed_exercise_ids": [item for item in target.get("removed_exercise_ids", []) if item != exercise_id],
+    }
+    now = datetime.now(timezone.utc).isoformat()
+    for workout in (updated_source, updated_target):
+        workout.update(status=workout_status(workout["exercises"]), updated_at=now)
+    updated = {source_id: updated_source, target_id: updated_target}
+    return [updated.get(str(workout.get("session_id")), workout) for workout in workouts], updated_source

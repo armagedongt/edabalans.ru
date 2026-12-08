@@ -1846,6 +1846,27 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
             workout = strength_payload(db, state, user.id, workout_type, catalog_only=str(body.get("catalog_only") or "") == "1")
             workout["selected_type"] = workout_type
             payload = {"ok": True, "user": user_payload, "workout": workout}
+        elif action == "moveStrengthExercise":
+            if request.method != "POST":
+                raise HTTPException(405, "Требуется POST")
+            from app.strength_completion import reconcile_pending_alert
+            from app.strength_templates import move_session_exercise
+
+            state = db.scalar(select(StrengthState).where(StrengthState.id == state.id)
+                              .execution_options(populate_existing=True).with_for_update())
+            if state is None:
+                raise ValueError("STRENGTH_STATE_NOT_FOUND")
+            if body.get("version") is None or int(body["version"]) != int(state.version or 0):
+                raise ValueError("STRENGTH_STATE_CONFLICT")
+            source_id = str(body.get("source_session_id") or "")
+            target_id = str(body.get("target_session_id") or "")
+            exercise_id = str(body.get("exercise_id") or "")
+            state.workouts, source = move_session_exercise(state.workouts or [], source_id, target_id, exercise_id,
+                                                           can_coach=can_coach or bool(admin_username))
+            reconcile_pending_alert(db, user.id, source_id, source)
+            state.version += 1
+            workout = strength_payload(db, state, user.id, int(body.get("workout_type") or 1))
+            payload = {"ok": True, "workout": workout, "version": state.version}
         elif action == "saveSession":
             workout_type = int(body.get("workout_type") or 0)
             session = body.get("session") or {}
@@ -1879,7 +1900,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 reconcile_pending_alert(db, user.id, requested_session_id)
                 payload = {"ok": True, "session": {"session_id": requested_session_id, "deleted": True}, "version": state.version}
             else:
-                from app.strength_templates import future_workout, take_future_plans
+                from app.strength_templates import future_workout, take_future_plans, workout_status
 
                 all_numbers = [int(w.get("session_number") or 0) for w in workouts if isinstance(w, dict)]
                 existing = next((w for w in workouts if requested_session_id and str(w.get("session_id")) == requested_session_id), None)
@@ -1960,10 +1981,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                         raise ValueError("INVALID_REMOVED_EXERCISES")
                     present = {str(exercise.get("exercise_id")) for exercise in item.get("exercises", [])}
                     item["removed_exercise_ids"] = [code for code in dict.fromkeys(removed) if code not in present]
-                item["status"] = "filled" if any(
-                    set_item.get("rpe") not in (None, "")
-                    for exercise in item.get("exercises", []) for set_item in exercise.get("sets", [])
-                ) else "planned"
+                item["status"] = workout_status(item.get("exercises", []))
                 workouts = [w for w in workouts if str(w.get("session_id")) != session_id]
                 workouts.append(item)
                 state.workouts = workouts
@@ -2146,7 +2164,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
             state.workouts = add_workout_exercises(
                 state.workouts or [], body["workout_exercise_additions"], strength_account_catalog(db, state)
             )
-        if admin_username and action in {"saveSession", "saveExerciseSettings", "saveExerciseCatalog", "saveWorkoutTypes"} and payload.get("ok"):
+        if admin_username and action in {"saveSession", "moveStrengthExercise", "saveExerciseSettings", "saveExerciseCatalog", "saveWorkoutTypes"} and payload.get("ok"):
             db.add(AdminAppEdit(
                 admin_username=admin_username,
                 target_user_id=user.id,

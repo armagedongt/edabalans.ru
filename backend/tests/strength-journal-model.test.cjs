@@ -228,6 +228,15 @@ test('All hides empty workouts in both views and keeps plans, fact and notes',()
  assert.deepEqual(input.sessions,before,'hiding empty cards never changes the stored workouts');
 });
 
+test('performed history contains only exercises and cards with actual repetitions',()=>{
+ const input=journalFixture();
+ Object.assign(input,{all:true,performedOnly:true,compact:true});
+ const layout=journalLayout(input);
+ assert.deepEqual(layout.rows.map(row=>row.item.exercise_id),['press','curl','retired']);
+ assert.deepEqual(layout.indices,[0,1]);
+ assert.deepEqual(layout.rows.find(row=>row.item.exercise_id==='curl').indices,[0,1]);
+});
+
 test('All hides a cleared workout while a focused workout can still restore removed exercises',()=>{
  const input=journalFixture();input.all=true;input.compact=true;
  input.sessions[4].exercises=[];

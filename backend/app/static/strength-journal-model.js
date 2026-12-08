@@ -43,6 +43,9 @@
   function sessionHasRecord(session){
     return session.exercises.some(hasRecord);
   }
+  function performed(set){
+    return Number.isFinite(Number(set.factReps))&&Number(set.factReps)>0;
+  }
   function compareSessions(left,right){
     var a=Number(left.number)||0,b=Number(right.number)||0;
     if(a&&b)return a-b;
@@ -68,14 +71,16 @@
       sessions[focus].exercises.forEach(function(ex){add(savedItem(ex),'');});
       if(!options.compact)(sessions[focus].removedExerciseIds||[]).forEach(function(id){add(savedItem({id:id,name:id}),'');});
     }else{
-      options.templates.forEach(function(template){
+      if(!options.performedOnly)options.templates.forEach(function(template){
         if(template.active===false || (!options.all && Number(template.workout_type)!==Number(options.type)))return;
         (options.catalogues[template.workout_type] || []).slice().sort(function(a,b){return Number(a.sort_order)-Number(b.sort_order);}).forEach(function(item){
           if(item.active!==false && String(item.active)!=='false' && item.catalog_active!==false)add(item,options.all?template.title:'');
         });
       });
       if(options.all)sessions.forEach(function(session){
-        session.exercises.forEach(function(ex){add(savedItem(ex),'Вне текущих шаблонов');});
+        session.exercises.forEach(function(ex){
+          if(!options.performedOnly||(ex.sets||[]).some(performed))add(savedItem(ex),options.performedOnly?'':'Вне текущих шаблонов');
+        });
       });
     }
     var indices=sessions.map(function(_,index){return index;}).sort(function(a,b){return compareSessions(sessions[a],sessions[b]);});
@@ -86,6 +91,7 @@
       row.indices=indices.filter(function(index){
         var session=sessions[index],id=String(row.item.exercise_id);
         var exercise=session.exercises.find(function(ex){return String(ex.id)===id;});
+        if(options.performedOnly)return Boolean(exercise&&(exercise.sets||[]).some(performed));
         if((allHistory&&options.compact)||(!options.all&&focus<0&&Number(session.workoutType)!==Number(options.type))){
           var edited=options.blankEdit;
           return Boolean(exercise&&(hasRecord(exercise)||(!exercise.planCleared&&edited?.sessionId===session.session_id&&edited.exerciseId===id)));
@@ -102,7 +108,7 @@
     var upcoming=indices.filter(function(index){return options.pendingIds.has(sessions[index].session_id) || index===focus;});
     return {rows:rows,indices:indices,upcoming:upcoming,columns:Math.max(1,maxRecords),aligned:aligned};
   }
-  var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate,hasFact:hasFact,hasRecord:hasRecord,sessionHasRecord:sessionHasRecord,compareSessions:compareSessions,displayNumbers:displayNumbers,journalLayout:journalLayout};
+  var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate,hasFact:hasFact,hasRecord:hasRecord,sessionHasRecord:sessionHasRecord,performed:performed,compareSessions:compareSessions,displayNumbers:displayNumbers,journalLayout:journalLayout};
   if(typeof module!=='undefined' && module.exports) module.exports=api;
   else root.StrengthJournalModel=api;
 })(typeof window!=='undefined' ? window : globalThis);

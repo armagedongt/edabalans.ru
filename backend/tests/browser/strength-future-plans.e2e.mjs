@@ -9,7 +9,7 @@ const workoutTypes=[{workout_type:1,title:'Верх',active:true},{workout_type:
 const exercise={exercise_id:'bench-press',exercise_name:'Жим штанги',source:'base',active:true,sort_order:1};
 const otherExercise={exercise_id:'reverse-fly',exercise_name:'Разведение рук',source:'base',sort_order:2};
 const user={user_id:'fixture',email:'future@example.test',can_coach:true,can_calculate_progression:true};
-let version=1,writes=[];
+let version=1,writes=[],mixedStats=false;
 let sessions=[
   {session_id:'not-in-current-template',workout_type:1,session_number:73,date:'2026-12-01',source:'app',weight:15},
   {session_id:'dated-empty',workout_type:2,session_number:74,date:'2026-12-02',source:'app',weight:''},
@@ -22,8 +22,12 @@ function workout(type,catalogOnly=false) {
   const exerciseFor=row=>row.session_id==='not-in-current-template'?otherExercise:exercise;
   return {version,selected_type:type,workout_types:workoutTypes,exercise_catalog:[exercise,{...otherExercise,active:type===1}],sessions:rows,
     session_exercises:rows.map(row=>({session_id:row.session_id,...exerciseFor(row)})),
-    sets:rows.map(row=>({session_id:row.session_id,exercise_id:exerciseFor(row).exercise_id,
-      set_number:1,role:'work',plan_weight:row.weight,plan_reps:row.session_id==='dated-empty'?'':8}))};
+    sets:rows.flatMap(row=>[{session_id:row.session_id,exercise_id:exerciseFor(row).exercise_id,
+      set_number:1,role:'work',plan_weight:row.weight,plan_reps:row.session_id==='dated-empty'?'':8,
+      ...(row.session_id==='done'?{fact_weight:60,fact_reps:8,rpe:9}:{})},...(mixedStats&&row.session_id==='done'?
+      [{role:'warmup',fact_reps:8,rpe:9},{role:'work',fact_reps:8,rpe:7},{role:'work',fact_reps:8,rpe:''},{role:'work',plan_reps:8,rpe:9}].map((set,index)=>({
+        session_id:row.session_id,exercise_id:exerciseFor(row).exercise_id,set_number:index+2,fact_weight:10,...set
+      })):[])])};
 }
 const browser=await chromium.launch();
 try {
@@ -39,6 +43,13 @@ try {
       const body=request.postDataJSON();
       writes.push(body);
       version++;
+      if(body.action==='moveStrengthExercise'){
+        const moved=workout(body.workout_type);
+        for(const row of [...moved.session_exercises,...moved.sets]){
+          if(row.session_id===body.source_session_id&&row.exercise_id===body.exercise_id)row.session_id=body.target_session_id;
+        }
+        return route.fulfill({json:{ok:true,version,workout:moved}});
+      }
       if(body.session.deleted){
         sessions=sessions.filter(session=>session.session_id!==body.session.session_id);
         return route.fulfill({json:{ok:true,version,session:body.session}});
@@ -72,6 +83,9 @@ try {
     }catch{return route.abort();}
   });
   await page.goto(origin+'/training');
+  await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
+  await page.getByRole('button',{name:'Скрыта',exact:true}).click();
+  await page.getByRole('button',{name:'Вернуться к тренировкам',exact:true}).click();
   await page.getByRole('button',{name:'Низ',exact:true}).click();
   assert.equal(await page.locator('.st-date-cell [data-workout-id="not-in-current-template"]').count(),0);
   assert.equal(await page.locator('.st-date-cell [data-workout-id="done"]').textContent(),'№2','numbering includes sessions outside the selected template');
@@ -93,8 +107,9 @@ try {
     await page.waitForFunction(number=>document.querySelector('.st-date-cell [data-workout-id="dated-empty"]')?.textContent===number,label);
     assert.equal(await emptyNumber.textContent(),label);
   }
-  await page.getByRole('button',{name:'Все',exact:true}).click();
+  await page.getByRole('button',{name:'История упражнений',exact:true}).click();
   assert.equal(await emptyNumber.count(),0,'a blank dated workout is skipped in All');
+  assert.equal(await page.locator('[data-row-exercise="reverse-fly"]').count(),0,'plan-only exercises are absent from performed history');
   await page.getByRole('button',{name:'Низ',exact:true}).click();
   const snapshots=()=>page.locator('article[data-exercise-id="bench-press"] [data-field="planWeight"]').evaluateAll(fields=>fields.map(field=>field.value));
   assert.deepEqual(await snapshots(),['','60','0','20']);
@@ -178,6 +193,30 @@ try {
   const controls=await page.locator('.st-progression-toggle,.st-view-toggle,.st-toolbar-add').evaluateAll(nodes=>nodes.map(node=>node.className));
   assert.deepEqual(controls,['st-progression-toggle','st-view-toggle','st-toolbar-add']);
   assert.equal(await page.locator('.st-toolbar-add svg').count(),1);
+  mixedStats=true;
+  await page.reload();
+  await page.getByRole('button',{name:'Статистика',exact:true}).click();
+  await page.locator('.st-volume-stats').waitFor();
+  assert.match(await page.locator('.st-stats-summary').textContent(),/1 рабочих подходов480 кг/);
+  await page.getByRole('button',{name:'Анализ · Жим штанги',exact:true}).click();
+  const analysis=page.getByRole('dialog',{name:'Анализ',exact:true});
+  await analysis.locator('.chart-observed').focus();
+  assert.match(await analysis.locator('.st-chart-detail').textContent(),/60 × 8/);
+  await analysis.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await page.locator('.st-stats-range button').first().click();
+  await page.getByRole('dialog',{name:'Начало периода',exact:true}).getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
+  assert.equal(await page.locator('.st-volume-stats tbody tr').count(),0);
+  await page.getByRole('button',{name:'Вернуться к тренировкам',exact:true}).click();
+  await page.locator('.st-date-cell [data-workout-id="done"]').click();
+  await page.getByRole('dialog',{name:'Тренировка №2'}).getByRole('button',{name:'Удалить упражнение из тренировки'}).click();
+  await page.getByRole('button',{name:'Перенести в тренировку'}).click();
+  const transfer=page.getByRole('dialog',{name:'Перенести упражнение',exact:true});
+  await transfer.getByRole('button',{name:'01.12.2026',exact:true}).click();
+  await transfer.locator('[data-target="not-in-current-template"]').click();
+  assert.equal(writes.at(-1).action,'moveStrengthExercise');
+  assert.equal(writes.at(-1).source_session_id,'done');
+  assert.equal(writes.at(-1).target_session_id,'not-in-current-template');
+  await page.getByRole('dialog',{name:'Тренировка №1'}).locator('[data-exercise-id="bench-press"]').first().waitFor();
   assert.deepEqual(errors,[]);
   console.log('Undated drafts and per-exercise plan queue PASS');
 }finally{await browser.close();}

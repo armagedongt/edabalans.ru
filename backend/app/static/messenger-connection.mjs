@@ -24,16 +24,19 @@ export async function mount(host, api) {
     if (!host.isConnected) { controller.abort(); return; }
     if (busy) return;
     busy = true;
+    let connected = false;
     host.textContent = 'Проверяю подключённый мессенджер…';
     try {
       const summary = await api.state();
       if (!host.isConnected) return;
       api.onState(summary);
       if (summary.destination) {
+        connected = true;
         const platform = summary.destination;
         const recipient = summary.recipient;
         const label = recipient ? [recipient.name, recipient.username ? '@'+recipient.username.replace(/^@/,'') : recipient.platform_user_id].filter(Boolean).join(' · ') : '';
-        host.innerHTML = '<p>Получатель в '+names[platform]+': '+escape(label || 'подключённый аккаунт')+'.</p><p>Бот-отправитель: <a href="'+escape(summary.bot_links[platform])+'" target="_blank" rel="noopener">'+names[platform]+'</a> ('+escape(summary.bot_links[platform])+').</p>';
+        host.innerHTML = '<p>Получатель в '+names[platform]+': '+escape(label || 'подключённый аккаунт')+'.</p>'+
+          (api.compact ? '' : '<p>Бот-отправитель: <a href="'+escape(summary.bot_links[platform])+'" target="_blank" rel="noopener">'+names[platform]+'</a> ('+escape(summary.bot_links[platform])+').</p>');
       } else {
         const failures = [];
         await Promise.all(Object.keys(names).filter(platform => !summary.linked[platform].linked && (!links[platform] || Date.now() >= expires[platform])).map(async platform => {
@@ -58,7 +61,7 @@ export async function mount(host, api) {
       api.onState({destination:null});
     } finally {
       busy = false;
-      if (host.isConnected) {
+      if (host.isConnected && (!api.compact || !connected)) {
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'st-modal-btn'; button.textContent = 'Проверить подключение'; button.onclick = refresh;
         host.appendChild(button);

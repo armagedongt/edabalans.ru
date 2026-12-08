@@ -147,15 +147,22 @@
         <div class="tools" id="sprite-inventory"></div>
       </details>
     </section>
-    <section>
+    <section id="dialogs">
       <h2>Отступы и окна</h2>
       <p>Боковой отступ задаёт контейнер, связанные строки имеют одинаковые поля. В этом примере внутренний отступ карточки 16 px, между близкими элементами 8–12 px.</p>
       <p>Подсказка открывается рядом с действием. Для короткой задачи подходит окно, для длинной или с отдельным адресом — страница. Окно закрывается крестиком, клавишей Escape и кликом снаружи.</p>
+      <button class="status-button status-work" type="button" id="show-exercise-dialog">Пример окна выбора действия</button>
+      <p>У календаря приложения есть выбор месяца, выделение сегодня и кнопка «Выбрать сегодня». Нажатие на день сразу записывает дату. Для периода «С» и «По» используют тот же календарь. <a href="/training?view=statistics">Календарь в силовых</a></p>
     </section>
   </main>
   <dialog aria-labelledby="help-title">
     <header><h2 id="help-title">Подсказка</h2><form method="dialog"><button class="tool" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#x"/></svg></button></form></header>
     <p>Нажмите в свободной области за пределами окна, чтобы его закрыть.</p>
+  </dialog>
+  <dialog id="exercise-dialog" aria-labelledby="exercise-dialog-title">
+    <header><h2 id="exercise-dialog-title">Разведение гантелей в стороны</h2><form method="dialog"><button class="tool" aria-label="Закрыть">×</button></form></header>
+    <form method="dialog" class="line"><button class="status-button status-work" type="submit">Удалить из тренировки</button><button class="status-button status-cabinet" type="submit">Удалить из шаблона</button></form>
+    <p>При удалении из шаблона записи тренировок сохраняются. При удалении из тренировки удаляются её план, факт и примечания по этому упражнению.</p>
   </dialog>
   <script>
     const styles = getComputedStyle(document.documentElement);
@@ -169,6 +176,13 @@
       if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dialog.close();
     });
     dialog.addEventListener('close', () => help.focus({preventScroll:true}));
+    const exerciseDialog=document.querySelector('#exercise-dialog'),exerciseTrigger=document.querySelector('#show-exercise-dialog');
+    exerciseTrigger.addEventListener('click',()=>exerciseDialog.showModal());
+    exerciseDialog.addEventListener('click',event=>{if(event.target===exerciseDialog){
+      const {top,right,bottom,left}=exerciseDialog.getBoundingClientRect();
+      if(event.clientX<left||event.clientX>right||event.clientY<top||event.clientY>bottom)exerciseDialog.close();
+    }});
+    exerciseDialog.addEventListener('close',()=>exerciseTrigger.focus({preventScroll:true}));
     document.querySelector('#show-eye').addEventListener('click', event => {
       const control = event.currentTarget;
       control.setAttribute('aria-pressed', String(control.getAttribute('aria-pressed') !== 'true'));

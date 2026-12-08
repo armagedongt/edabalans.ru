@@ -5,12 +5,64 @@ import pytest
 from sqlalchemy import select
 
 from app.models import StrengthState, AdminAppEdit
-from app.strength_templates import normalize_templates, take_future_plans
+from app.strength_templates import move_session_exercise, normalize_templates, take_future_plans
 from test_admin_apps import make_client, add_user, login
 
 
 def templates():
     return [{"workout_type": n, "title": f"Шаблон {n}", "active": True, "sort_order": n} for n in (1, 2, 3)]
+
+
+def test_moving_a_strength_exercise_preserves_facts_and_checks_the_destination():
+    exercise = {"exercise_id": "reverse-fly", "note": "Сделано стоя", "coach_note": "Проверено",
+                "sets": [{"plan_weight": 7, "fact_weight": 8, "fact_reps": 12, "completed": True, "rpe": 9}]}
+    source = {"session_id": "source", "date": "2026-12-03", "session_number": 31, "exercises": [exercise]}
+    target = {"session_id": "target", "date": "2026-12-05", "session_number": 32, "exercises": [],
+              "removed_exercise_ids": ["reverse-fly"]}
+    original = deepcopy([source, target])
+    with pytest.raises(ValueError, match="может перенести только тренер"):
+        move_session_exercise([source, target], "source", "target", "reverse-fly")
+    workouts, updated_source = move_session_exercise([source, target], "source", "target", "reverse-fly", can_coach=True)
+    assert updated_source["exercises"] == []
+    assert updated_source["removed_exercise_ids"] == ["reverse-fly"]
+    assert workouts[1]["exercises"] == [{**exercise, "sort_order": 1}]
+    assert workouts[1]["removed_exercise_ids"] == []
+    assert workouts[1]["session_number"] == 32
+    with pytest.raises(ValueError, match="уже есть"):
+        move_session_exercise([source, {**target, "exercises": [exercise]}], "source", "target",
+                              "reverse-fly", can_coach=True)
+    assert [source, target] == original
+
+
+def test_exercise_move_api_persists_both_workouts_and_rejects_stale_version():
+    client, factory = make_client()
+    source = {"session_id": "source", "date": "2026-12-03", "workout_type": 1, "session_number": 31,
+              "status": "filled", "exercises": [{"exercise_id": "reverse-fly", "sets": [{"rpe": 9}]}]}
+    target = {"session_id": "target", "date": "2026-12-05", "workout_type": 2, "session_number": 32,
+              "status": "planned", "exercises": []}
+    with factory() as db:
+        user = add_user(db, "move@example.test", "Клиент")
+        user_id = str(user.id)
+        db.add(StrengthState(user_id=user.id, version=5, workout_types=templates(),
+                             workouts=[source, target], hidden_exercises=[]))
+        db.commit()
+    login(client)
+    body = {"action": "moveStrengthExercise", "target_user_id": user_id, "version": 4,
+            "source_session_id": "source", "target_session_id": "target", "exercise_id": "reverse-fly"}
+    assert client.post("/api/apps/strength", json=body).json()["error"] == "STRENGTH_STATE_CONFLICT"
+    with factory() as db:
+        assert db.scalar(select(StrengthState)).workouts == [source, target]
+    moved = client.post("/api/apps/strength", json={**body, "version": 5}).json()
+    assert moved["ok"] and moved["version"] == 6
+    assert [(row["session_id"], row["exercise_id"]) for row in moved["workout"]["session_exercises"]] == [
+        ("target", "reverse-fly"),
+    ]
+    with factory() as db:
+        state = db.scalar(select(StrengthState))
+        assert state.version == 6
+        assert state.workouts[0]["exercises"] == [] and state.workouts[0]["status"] == "planned"
+        assert state.workouts[1]["exercises"][0]["sets"] == [{"rpe": 9}]
+        assert state.workouts[1]["status"] == "filled"
 
 
 def test_template_order_names_addition_and_deletion_preserve_workout_history():
