@@ -542,7 +542,8 @@ try {
     assert.equal(await card.getByRole('button',{name:'На ремонте',exact:true}).isDisabled(),true)
     assert.equal(await card.locator('[data-app],[data-offer-product]').count(),0)
   }
-  const comingSoon=maintenance.native.getByRole('button',{name:'Скоро',exact:true})
+  const trainingCard=maintenance.native.locator('[data-course-code="strength"]')
+  const comingSoon=trainingCard.getByRole('button',{name:'Скоро',exact:true})
   await comingSoon.click()
   const explanation=maintenance.native.getByRole('dialog',{name:'Мини-курс «Тренировки»'})
   await explanation.getByText('Точная дата открытия пока не объявлена.',{exact:false}).waitFor()
@@ -553,7 +554,12 @@ try {
   await maintenance.native.waitForFunction(()=>window.__accountOfferContext?.focusable_product_codes)
   assert.equal(await maintenance.native.locator('[data-offer-product="calories"]').count(),0,'Late offers must not enable maintenance purchases')
   await maintenance.native.locator('button[data-account-layout]').click()
-  assert.equal(await comingSoon.isDisabled(),true,'Compact view must preserve the existing Soon state')
+  const compactTrainingAction=trainingCard.getByRole('button',{name:'Купить',exact:true})
+  assert.equal(await compactTrainingAction.getAttribute('data-offer-product'),null)
+  await compactTrainingAction.click()
+  await explanation.getByText('Точная дата открытия пока не объявлена.',{exact:false}).waitFor()
+  await explanation.getByRole('button',{name:'Закрыть',exact:true}).click()
+  await explanation.waitFor({state:'detached'})
   for(const title of ['Калорийный курс','Система рецептов']){
     const card=maintenance.native.locator('.account-card').filter({has:maintenance.native.getByRole('heading',{name:title,exact:true})})
     assert.equal(await card.getByRole('button',{name:'На ремонте',exact:true}).isDisabled(),true,'Compact view must preserve maintenance locks')
