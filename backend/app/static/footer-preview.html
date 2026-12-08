@@ -23,12 +23,13 @@
       <ul>
         <li><a href="?view=private-compact">В ЛК · утверждённый подвал</a></li>
         <li><a href="?view=public-adaptive">Вне ЛК · ПК в две колонки</a></li>
-        <li><a href="?view=public-mobile-text">Мобильный · контакты текстом</a> · <a href="?view=public-mobile-text-offer-last">оферта внизу</a></li>
-        <li><a href="?view=public-mobile-panel">Мобильный · две синие плашки</a> · <a href="?view=public-mobile-panel-icons">значки после названий</a></li>
+        <li><a href="?view=public-mobile-text-offer-last">Мобильный · утверждённые контакты текстом</a></li>
+        <li><a href="?view=public-mobile-panel">Мобильный · запасной вариант с двумя плашками</a></li>
       </ul>
       <details>
         <summary>Прежние варианты</summary>
         <ul>
+          <li><a href="?view=public-mobile-text">Все ссылки в средней строке</a></li>
           <li><a href="?view=public-mobile-small">Юридический текст мельче</a></li>
           <li><a href="?view=public-mobile-legal-first">Юридические строки первыми</a></li>
           <li><a href="?view=public-mobile-contacts-first">Контакты первыми, юридическая часть строками</a></li>
@@ -39,7 +40,8 @@
   <div id="footer-preview"></div>
   <script>
     const variants = Array.from(document.querySelectorAll('nav a'));
-    const requestedView = new URLSearchParams(location.search).get('view');
+    const queryView = new URLSearchParams(location.search).get('view');
+    const requestedView = queryView === 'public-mobile-panel-icons' ? 'public-mobile-panel' : queryView;
     const active = variants.find(link => new URL(link.href).searchParams.get('view') === requestedView) || variants[0];
     active.setAttribute('aria-current', 'page');
     const group = active.closest('details');
