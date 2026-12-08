@@ -10,13 +10,13 @@ from sqlalchemy.orm import Session
 os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 
 from app.auth import require_admin
-from app.client_board_routes import START, actual_dqs_dates
+from app.client_board_routes import ACCOUNT_MANAGER_EMAIL, BOARD_OWNER_TELEGRAM_IDS, START, actual_dqs_dates, followup_store
 from app.database import Base, get_db
 from app.main import app
 from app.crm_history import EVIDENCE_SOURCE
 from app.models import (
-    ClientNote, DqsState, ImportBatch, LegacyImportRecord, MessengerAccount, OwnerPaymentNotification,
-    Payment, Resource, User, UserAccess, UserEmail, UserPhone,
+    AttributionEvent, ClientNote, DqsState, ImportBatch, LegacyImportRecord, MessengerAccount, OwnerPaymentNotification,
+    Payment, Resource, TelegramTrackingEvent, User, UserAccess, UserEmail, UserPhone,
 )
 
 
@@ -101,6 +101,7 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
         assert redirect.headers["location"] == base + "/?view=" + target_view
     assert client.get(base + "/static/app.js").status_code == 401
     assert client.get(base + "/api").status_code == 401
+    assert client.get(base + "/api/leads").status_code == 401
     app.dependency_overrides[require_admin] = lambda: "admin"
     api = base + "/api"
     target = api + "/" + ids[0]
@@ -121,6 +122,15 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
         assert client.get("/admin/api/users?compact=true&buyer_kind=non_buyers&include_historical=true&q=Archive+only").json() == []
         leads = client.get("/admin/api/users?compact=true&buyer_kind=non_buyers&include_historical=true").json()
         assert [(row["id"], row["buyer"]) for row in leads] == [(lead_id, False)]
+        assert client.get(api).json()["leadCount"] == 1
+        board_leads = client.get(api + "/leads").json()
+        assert [(row["id"], row["buyer"]) for row in board_leads] == [(lead_id, False)]
+        saved_search = client.get(api + "/leads", params={"q": "Archive only", "buyer_kind": "all"}).json()
+        assert [(row["id"], row["buyer"]) for row in saved_search] == [(legacy_id, True)]
+        old_buyer = client.get(api + "/leads", params={"q": "alias@example.test", "buyer_kind": "all"}).json()
+        assert [(row["id"], row["total"]) for row in old_buyer] == [(ids[1], 10000)]
+        assert saved_search[0]["total"] is None
+
         first = client.get("/admin/api/users?compact=true&limit=1").json()
         second = client.get("/admin/api/users?compact=true&limit=1&offset=1").json()
         assert len(first) == len(second) == 1 and first[0]["id"] != second[0]["id"]
@@ -227,3 +237,65 @@ def test_dqs_counts_days_with_actual_portions():
 def test_dqs_ignores_out_of_range_calendar_days():
     state = DqsState(start_date="9999-12-31", days={"1": {"p": [1]}, "2": {"p": [1]}})
     assert actual_dqs_dates(state) == ["9999-12-31"]
+
+def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{(tmp_path / 'lead-board.sqlite3').as_posix()}")
+    Base.metadata.create_all(engine)
+    monkeypatch.setenv("TIMEBOARD_DB", str(tmp_path / "timeboard.sqlite3"))
+    with Session(engine) as db:
+        owner, owner_telegram, recent, earlier, unknown, confirmed, estimated = [User(display_name=name) for name in (
+            "Owner", "Owner second", "Recent lead", "Earlier lead", "Unknown start", "Confirmed card", "Estimated only",
+        )]
+        db.add_all((owner, owner_telegram, recent, earlier, unknown, confirmed, estimated))
+        db.flush()
+        db.add_all((
+            UserEmail(user_id=owner.id, email_original=ACCOUNT_MANAGER_EMAIL, email_normalized=ACCOUNT_MANAGER_EMAIL,
+                      source="test"),
+            MessengerAccount(user_id=owner_telegram.id, platform="telegram", platform_user_id=BOARD_OWNER_TELEGRAM_IDS[1],
+                             source="test"),
+            MessengerAccount(user_id=recent.id, platform="max", platform_user_id="recorded-recent",
+                             source="test", main_scenario_seen_at=START + timedelta(days=2)),
+            MessengerAccount(user_id=earlier.id, platform="telegram", platform_user_id="recorded-earlier",
+                             username="example_lead", source="test"),
+            TelegramTrackingEvent(user_id=earlier.id, event_type="start_first", occurred_at=START),
+            AttributionEvent(user_id=recent.id, event_type="first_seen", utm_source="example-source", occurred_at=START),
+            TelegramTrackingEvent(user_id=recent.id, event_type="intensive_onepage_end", occurred_at=START),
+            Payment(user_id=owner.id, source="robokassa", product_name_raw="Example", payment_status="paid",
+                    amount=1500, paid_at=START),
+            Payment(user_id=estimated.id, source="robokassa", product_name_raw="Example", payment_status="paid",
+                    amount=900, amount_is_estimated=True, paid_at=START - timedelta(days=1)),
+        ))
+        recent_id, earlier_id, unknown_id, confirmed_id = map(str, (recent.id, earlier.id, unknown.id, confirmed.id))
+        db.commit()
+
+    def db_override():
+        with Session(engine) as db:
+            yield db
+
+    app.dependency_overrides[get_db] = db_override
+    app.dependency_overrides[require_admin] = lambda: "admin"
+    api = "/admin/client-board/api"
+    client = TestClient(app, base_url="https://testserver")
+    try:
+        with followup_store(write=True) as store:
+            store.execute("INSERT INTO client_board_roster (user_id, mode) VALUES (?, ?)", (confirmed_id, "masterclass"))
+        roster = client.get(api).json()
+        assert roster["leadCount"] == 3
+        assert [row["id"] for row in roster["clients"]] == [confirmed_id]
+        first = client.get(api + "/leads", params={"limit": 1})
+        assert first.headers["cache-control"] == "no-store"
+        assert len(first.json()) == 1
+        lead = first.json()[0]
+        assert lead["id"] == recent_id
+        assert lead["first_source"] == "example-source"
+        assert lead["stage"] == "Дочитал интенсив"
+        assert lead["contacts"]["max"]["id"] == "recorded-recent"
+        second = client.get(api + "/leads", params={"offset": 1}).json()
+        assert [row["id"] for row in second] == [earlier_id, unknown_id]
+        assert second[-1]["first_bot_start"] is None
+        assert client.get(api + "/leads", params={"buyer_kind": "all", "q": "Owner"}).json() == []
+        estimate = client.get(api + "/leads", params={"buyer_kind": "all", "q": "Estimated only"}).json()[0]
+        assert estimate["buyer"] is True and estimate["total"] is None
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()

@@ -29,7 +29,8 @@ from app.config import get_settings
 from app.course_structure_service import course_context_for_user
 from app.application_access_service import APP_CODES, application_matrix_state, set_application_matrix_cell
 from app.course_access_service import COURSE_RESOURCE_CODES, course_entry_unlocked
-from app.crm_service import add_note, course_access_states, update_course_access_state
+from app.account_auth_routes import ACCOUNT_MANAGER_EMAIL
+from app.crm_service import add_note, count_board_leads, course_access_states, list_users, update_course_access_state
 from app.crm_history import evidence_for
 from app.database import get_db
 from app.legacy_course_access import course_resource
@@ -38,7 +39,7 @@ from app.masterclass_routes import build_offers, course_context_for_member, cour
 from app.models import (
     AccountSession, ClientNote, DqsState, MasterclassDayProgress, MasterclassEvent,
     MasterclassStepProgress, MessengerAccount, OfferCheckout, OwnerPaymentNotification, Payment, Product,
-    RecurringSubscription, Resource, User, UserAccess, UserEmail,
+    RecurringSubscription, Resource, TelegramTrackingEvent, User, UserAccess, UserEmail,
 )
 from app.owner_payment_notification_service import EVENT_FAILED, EVENT_PAID, EVENT_SUBSCRIPTION_CANCELLED, EVENT_UNFINISHED
 from app.payment_metrics import COACHING_MONTHLY, CONFIRMED_PAYMENT_STATUSES
@@ -194,6 +195,18 @@ def board_roster():
         )}
 
 
+# Both accounts' exact Telegram identities are confirmed in PROJECT_IDENTITY.md.
+BOARD_OWNER_TELEGRAM_IDS = ("446056103", "5677281049")
+
+
+def board_owner_ids(db):
+    ids = set(db.scalars(select(UserEmail.user_id).where(UserEmail.email_normalized == ACCOUNT_MANAGER_EMAIL)))
+    ids.update(db.scalars(select(MessengerAccount.user_id).where(
+        MessengerAccount.platform == "telegram", MessengerAccount.platform_user_id.in_(BOARD_OWNER_TELEGRAM_IDS),
+    )))
+    return ids
+
+
 def seed_buyers(db, user_id=None, roster=None):
     if roster is None:
         roster = board_roster()
@@ -316,9 +329,11 @@ def payment_purpose_key(user_id: UUID, payment_id: UUID) -> str:
 @router.get("/api")
 def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
     roster = board_roster()
-    buyers = seed_buyers(db, roster=roster)
+    excluded_ids = board_owner_ids(db)
+    buyers = {uid: value for uid, value in seed_buyers(db, roster=roster).items() if uid not in excluded_ids}
+    lead_count = count_board_leads(db, excluded_ids | buyers.keys())
     if not buyers:
-        return reply({"clients": [], "paymentNotifications": [], "today": datetime.now(MOSCOW).date().isoformat()})
+        return reply({"clients": [], "leadCount": lead_count, "paymentNotifications": [], "today": datetime.now(MOSCOW).date().isoformat()})
     ids = list(buyers)
     users = db.scalars(select(User).where(User.id.in_(ids))).all()
     emails = grouped(db, select(UserEmail).where(UserEmail.user_id.in_(ids)).order_by(UserEmail.is_primary.desc()))
@@ -410,7 +425,65 @@ def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
             "latest": latest.isoformat(), "course": service_mode == "masterclass" or bool(mk) or bool(days), "courseFinished": course_finished,
         })
     result.sort(key=lambda x: (not x["archived"], any(not y["done"] for y in x["tasks"]) or bool(x["signals"] or x["milestones"]), x["latest"]), reverse=True)
-    return reply({"clients": result, "paymentNotifications": payment_notifications(db, ids), "today": today.isoformat()})
+    return reply({"clients": result, "leadCount": lead_count, "paymentNotifications": payment_notifications(db, ids), "today": today.isoformat()})
+
+
+LEAD_STAGES = (
+    (("intensive_masterclass_click",), "Перешёл к мастер-классу"),
+    (("intensive_onepage_end",), "Дочитал интенсив"),
+    (("intensive_onepage_open", "intensive_onepage_reading_start", "intensive_day_1_open", "day_1_open"), "Открыл интенсив"),
+    (("site_home_open", "intensive_main_open", "intensive_home_open"), "Открыл главную"),
+)
+LEAD_EVENT_TYPES = {event for events, _ in LEAD_STAGES for event in events}
+
+
+@router.get("/api/leads")
+def leads(
+    q: str = "", buyer_kind: Literal["non_buyers", "all", "buyers"] = "non_buyers",
+    limit: int = 26, offset: int = 0, product_code: str = "", tag_id: UUID | None = None,
+    first_seen_from: date | None = None, first_seen_to: date | None = None,
+    masterclass_access: bool | None = None, accompaniment_status: str = "all",
+    _: str = Depends(require_admin), db: Session = Depends(get_db),
+):
+    roster = board_roster()
+    roster_ids = set(db.scalars(select(User.id).where(
+        User.id.in_(roster), User.status == "active", User.merged_into_user_id.is_(None),
+    ))) if roster else set()
+    excluded_ids = board_owner_ids(db)
+    if buyer_kind == "non_buyers":
+        excluded_ids.update(roster_ids)
+    rows = list_users(
+        db, query=q[:255], buyer_kind=buyer_kind, limit=min(limit, 26), offset=offset,
+        product_code=product_code, tag_id=tag_id, first_seen_from=first_seen_from, first_seen_to=first_seen_to,
+        masterclass_access=masterclass_access, accompaniment_status=accompaniment_status,
+        include_historical=True, compact=True, board_leads=True, excluded_ids=excluded_ids,
+    )
+    person_ids = [UUID(row["id"]) for row in rows]
+    contacts = grouped(db, select(MessengerAccount).where(MessengerAccount.user_id.in_(person_ids)).order_by(
+        MessengerAccount.is_deliverable.desc(), MessengerAccount.is_preferred.desc(), MessengerAccount.created_at.desc(),
+    ))
+    stages = defaultdict(set)
+    if person_ids:
+        for uid, event_type in db.execute(select(
+            TelegramTrackingEvent.user_id, TelegramTrackingEvent.event_type,
+        ).where(
+            TelegramTrackingEvent.user_id.in_(person_ids), TelegramTrackingEvent.event_type.in_(LEAD_EVENT_TYPES),
+        ).distinct()):
+            stages[uid].add(event_type)
+    for row, uid in zip(rows, person_ids):
+        row["buyer"] = row["buyer"] or uid in roster_ids
+        row["contacts"] = contact_payload(contacts[uid])
+        row["subscriptions"] = {}
+        for messenger in contacts[uid]:
+            if messenger.platform in ("telegram", "max"):
+                row["subscriptions"].setdefault(messenger.platform, messenger.subscription_status)
+        first_start = row["first_bot_start"]
+        row["first_bot_start"] = local(first_start)
+        row["stage"] = next(
+            (label for kinds, label in LEAD_STAGES if stages[uid].intersection(kinds)),
+            "Вошёл в бот" if first_start else "Этап не зафиксирован",
+        )
+    return reply(rows)
 
 
 @router.get("/api/{user_id}")

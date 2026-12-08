@@ -35,7 +35,7 @@
       const heading = data["название"] || data.purpose_raw || data.product_name_raw || data["Мастер-класс"] || data.source || source;
       const amount = data.amount ?? data["сумма"];
       const when = data.paid_at || data["дата оплаты"];
-      const label = [state === "candidate" ? "Предварительная связь" : "",
+      const label = [source && source !== heading ? source : "", state === "candidate" ? "Предварительная связь" : "",
         data["как учтено"] || data["режим"] || data["основание привязки"] || ""].filter(Boolean).join(" · ");
       return `<details class="board-history-record"><summary>${esc(heading)}${amount == null ? "" : ` · ${esc(amount)} ${esc(data.currency || "₽")}`}${when ? ` · ${esc(when)}` : ""}</summary>
         ${label ? `<p class="muted">${esc(label)}</p>` : ""}
@@ -43,7 +43,21 @@
         <pre>${json(data)}</pre></details>`;
     }).join("");
   }
-  window.BoardReconciliation = {active, records, showProfile};
+  const supplementaryLabels = {
+    id: "Идентификатор CRM", status: "Статус записи", data_origin: "Происхождение данных",
+    accompaniment_status: "Статус сопровождения", first_seen_at: "Первое появление",
+    access_review_status: "Статус проверки доступов", access_review_note: "Заметка о проверке доступов",
+    tilda_access_status: "Доступ в Tilda", tilda_membership: "Снимок кабинета Tilda",
+    product_progress: "Прогресс продуктов", emails: "Почтовые адреса", credential: "Состояние входа",
+    messengers: "Мессенджеры", phones: "Телефоны", purchase_count: "Число покупок",
+    coaching_payments: "Оплаты сопровождения", ltv_rub: "Подтверждённая сумма",
+    estimated_ltv_rub: "Оценочная сумма", total_ltv_rub: "Полная учтённая сумма",
+    payments: "Платёжные записи", purchased_products: "Купленные продукты", accesses: "Выданные права",
+    observed_contacts: "Контакты, замеченные при оплате", browser_journey: "События в браузере",
+    attribution: "Источники и переходы", tags: "Теги", notes: "Заметки", masterclass: "События и анкеты Мастер-класса",
+  };
+
+  window.BoardReconciliation = {active, records, showProfile, loadPerson, profileSections, profileEditors, bindProfileEditors, additionalFields};
   if (!active || !panel) return;
   document.querySelector("#workspace").hidden = true;
   panel.hidden = false;
@@ -51,9 +65,9 @@
   if (view === "reconciliation") document.querySelector('[data-board-view="reconciliation"]')?.setAttribute("aria-current", "page");
   if (view === "historical-sales") document.querySelector('[data-board-view="sales"]')?.setAttribute("aria-current", "page");
 
-  async function fetchAdmin(path, method = "GET", data = null) {
+  async function fetchAdmin(path, method = "GET", data = null, signal = undefined) {
     const response = await fetch(path, {
-      method, credentials: "same-origin", cache: "no-store",
+      method, signal, credentials: "same-origin", cache: "no-store",
       headers: data ? {"Content-Type": "application/json", "X-Client-Board-Request": "1"} : {},
       body: data ? JSON.stringify(data) : undefined,
     });
@@ -147,6 +161,7 @@
 
   function bindCourseEditor(panel,userPath) {
     const details = panel.querySelector("[data-profile-courses]");
+    if (!details) return;
     const editor = details.querySelector("[data-course-editor]");
     function render(courses, message = "") {
       editor.innerHTML = courses.map(course => `<form class="board-history-form board-history-record" data-course="${esc(course.resource_code)}">
@@ -190,22 +205,36 @@
     });
   }
 
-  async function showProfile(panel = document.querySelector("#board-reconciliation"), id = params.get("user"), embedded = false) {
-    if (!id) throw new Error("Карточка не указана");
-    const userPath = "/admin/api/users/" + encodeURIComponent(id);
-    const user = await fetchAdmin(userPath);
-    if (!panel.isConnected) return;
-    const source = params.get("from");
-    const from = ["leads", "sales", "reconciliation", "historical-sales"].includes(source) ? source : "reconciliation";
-    const back = {view: from};
-    if (from === "reconciliation" && params.has("status")) back.status = params.get("status");
-    if (from === "reconciliation" && params.has("category")) back.category = params.get("category");
-    const previous = new URLSearchParams(params.get("back") || "");
-    const backUrl = ["leads", "sales", "historical-sales"].includes(from) && previous.get("view") === from
-      ? linkTo(previous) : linkTo(back);
-    const row = (title, text) => `<div class="item"><div><b>${esc(title)}</b><p class="muted note-text">${esc(text)}</p></div></div>`;
-    const group = (title, rows) => `<section class="card board-history-card"><h3>${title}</h3>${rows.join("") || '<p class="muted">Нет записей</p>'}</section>`;
-    const entries = [
+  function loadPerson(id, signal) {
+    return fetchAdmin("/admin/api/users/" + encodeURIComponent(id), "GET", null, signal);
+  }
+
+  function additionalFields(user, used = []) {
+    const standard = new Set(used);
+    const rows = Object.entries(supplementaryLabels).flatMap(([key, title]) => {
+      if (standard.has(key)) return [];
+      let value = user[key];
+      if (key === "credential" && value) {
+        const {exists, password_available, password_version, issued_via, created_at, updated_at} = value;
+        value = {exists, password_available, password_version, issued_via, created_at, updated_at};
+      }
+      if (key === "browser_journey" && Array.isArray(value)) {
+        value = value.map(({event_type, occurred_at, page_url, action, source_bot, raw_query}) => ({
+          event_type, occurred_at, page_url: typeof page_url === "string" ? page_url.split(/[?#]/, 1)[0] : page_url,
+          action, source_bot, utm_source: raw_query?.utm_source, utm_campaign: raw_query?.utm_campaign,
+        }));
+      }
+      if (value == null || value === "" || (Array.isArray(value) && !value.length)) return [];
+      return [`<dt>${esc(title)}</dt><dd>${typeof value === "object" ? `<pre>${json(value)}</pre>` : esc(value)}</dd>`];
+    });
+    const history = records(user.historical_sources || []);
+    return `${rows.length ? `<dl class="board-additional-fields">${rows.join("")}</dl>` : ""}
+      ${history ? `<section class="board-additional-history"><h4>Исторические источники</h4>${history}</section>` : ""}
+      ${rows.length || history ? "" : '<p class="muted">Дополнительных сведений пока нет</p>'}`;
+  }
+
+  function profileRows(user, row, group) {
+    return [
       group("Контакты", [
         ...(user.emails || []).map(x => row(x.email, [x.primary && "Основная", emailStatus[x.verification_status] || x.verification_status].filter(Boolean).join(" · "))),
         ...(user.messengers || []).map(x => row({telegram: "Telegram", max: "MAX"}[x.platform] || x.platform,
@@ -225,6 +254,32 @@
       group("Теги", (user.tags || []).map(x => row(x.name, x.category))),
       group("Заметки", (user.notes || []).map(x => row(x.body, [x.author, date(x.created_at)].filter(Boolean).join(" · ")))),
     ];
+  }
+
+  function profileSections(user) {
+    const row = (title, text) => `<div class="item"><div><b>${esc(title)}</b><p class="muted note-text">${esc(text)}</p></div></div>`;
+    const group = (title, rows) => `<section class="card section-card"><div class="section-head"><h3>${title}</h3></div>${rows.join("") || '<p class="muted">Нет записей</p>'}</section>`;
+    const [contacts, payments, accesses, source, tags, notes] = profileRows(user, row, group);
+    const courses = group("Прогресс курсов", (user.product_progress || []).map(x =>
+      row(x.name, x.total ? `${x.completed} из ${x.total}` : "")));
+    return {contacts, payments, accesses, source, tags, notes, courses};
+  }
+
+  async function showProfile(panel = document.querySelector("#board-reconciliation"), id = params.get("user"), embedded = false) {
+    if (!id) throw new Error("Карточка не указана");
+    const userPath = "/admin/api/users/" + encodeURIComponent(id);
+    const user = await loadPerson(id);
+    if (!panel.isConnected) return;
+    const source = params.get("from");
+    const from = ["leads", "sales", "reconciliation", "historical-sales"].includes(source) ? source : "reconciliation";
+    const back = {view: from};
+    if (from === "reconciliation" && params.has("status")) back.status = params.get("status");
+    if (from === "reconciliation" && params.has("category")) back.category = params.get("category");
+    const previous = new URLSearchParams(params.get("back") || "");
+    const backUrl = ["leads", "sales", "historical-sales"].includes(from) && previous.get("view") === from
+      ? linkTo(previous) : linkTo(back);
+    const {contacts, payments, accesses, source: origin, tags, notes} = profileSections(user);
+    const entries = [contacts, payments, accesses, origin, tags, notes];
     const backControl = embedded ? '<button type="button" class="control back" data-action="back">К списку</button>'
       : `<a class="control" href="${esc(backUrl)}">Назад</a>`;
     panel.innerHTML = `${backControl}
@@ -232,24 +287,8 @@
       <h2>${esc(user.display_name || user.emails?.[0]?.email || "Без имени")}</h2>
       <p class="muted">${esc((user.emails || []).map(x => x.email).join(", "))}</p>
       <a class="control" href="${esc(linkTo({user: id, tab: "payments"}))}" data-active-card hidden>Рабочая карточка</a>
-      <details><summary>Почта и вход</summary>
-        <form class="board-history-form" data-profile-form="email">
-          <label>Привязать почту<input type="email" name="email" maxlength="320" required></label>
-          <div class="board-history-actions"><button class="primary">Привязать</button></div><span class="muted" role="status"></span>
-        </form>
-        <div class="board-history-actions">
-          ${user.credential?.password_available ? '<button type="button" class="control" data-credential="reveal">Показать пароль</button>' : ""}
-          ${user.emails?.length ? '<button type="button" class="control" data-credential="reset">Задать новый пароль</button>' : ""}
-        </div><output data-password></output>
-      </details>
-      <details><summary>Изменить имя</summary><form class="board-history-form" data-profile-form="name">
-        <label>Имя<input name="display_name" maxlength="255" value="${esc(user.display_name)}" required></label>
-        <div class="board-history-actions"><button class="primary">Сохранить</button></div><span class="muted" role="status"></span>
-      </form></details>
-      <details><summary>Добавить заметку</summary><form class="board-history-form" data-profile-form="note">
-        <label>Заметка<textarea name="body" maxlength="4000" required></textarea></label>
-        <div class="board-history-actions"><button class="primary">Добавить</button></div><span class="muted" role="status"></span>
-      </form></details>
+      ${profileEditors(user, "access")}
+      ${profileEditors(user, "overview")}
       </section>
       ${entries.join("")}
       <section class="card board-history-card"><details data-profile-courses><summary>Управление доступом к курсам</summary>
@@ -260,6 +299,33 @@
       const link = panel.querySelector("[data-active-card]");
       if (link) link.hidden = false;
     }).catch(() => {});
+    bindProfileEditors(panel, user, () => showProfile(panel, id, embedded));
+  }
+
+  function profileEditors(user, tab) {
+    if (tab === "access") return `<details><summary>Почта и вход</summary>
+        <form class="board-history-form" data-profile-form="email">
+          <label>Привязать почту<input type="email" name="email" maxlength="320" required></label>
+          <div class="board-history-actions"><button class="primary">Привязать</button></div><span class="muted" role="status"></span>
+        </form>
+        <div class="board-history-actions">
+          ${user.credential?.password_available ? '<button type="button" class="control" data-credential="reveal">Показать пароль</button>' : ""}
+          ${user.emails?.length ? '<button type="button" class="control" data-credential="reset">Задать новый пароль</button>' : ""}
+        </div><output data-password></output>
+      </details>`;
+    if (tab === "overview") return `<details><summary>Изменить имя</summary><form class="board-history-form" data-profile-form="name">
+        <label>Имя<input name="display_name" maxlength="255" value="${esc(user.display_name)}" required></label>
+        <div class="board-history-actions"><button class="primary">Сохранить</button></div><span class="muted" role="status"></span>
+      </form></details>
+      <details><summary>Добавить заметку</summary><form class="board-history-form" data-profile-form="note">
+        <label>Заметка<textarea name="body" maxlength="4000" required></textarea></label>
+        <div class="board-history-actions"><button class="primary">Добавить</button></div><span class="muted" role="status"></span>
+      </form></details>`;
+    return "";
+  }
+
+  function bindProfileEditors(panel, user, reload) {
+    const userPath = "/admin/api/users/" + encodeURIComponent(user.id);
     for (const form of panel.querySelectorAll("[data-profile-form]")) {
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -269,7 +335,7 @@
           const action = form.dataset.profileForm;
           const suffix = {name:"", note:"/notes", email:"/email"}[action];
           await fetchAdmin(userPath + suffix, action === "name" ? "PATCH" : "POST", Object.fromEntries(new FormData(form)));
-          if (form.isConnected) await showProfile(panel,id,embedded);
+          if (form.isConnected) await reload();
         } catch (error) { form.querySelector("[role=status]").textContent = error.message; }
         finally { button.disabled = false; }
       });

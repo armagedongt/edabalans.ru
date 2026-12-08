@@ -412,27 +412,18 @@ button.access-toggle:active:not(:disabled){transform:translateY(0) scale(.97)}
 .board-history-record pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
 .bar-actions .control[aria-current="page"]{background:var(--selected);color:var(--blue)}
 
-.board-search-scope:not([hidden]){
-  display:flex;align-items:center;gap:7px;min-height:28px;padding-inline:4px;
-  color:var(--ink);font-size:12px;font-weight:700;cursor:pointer
-}
-.board-search-scope input{margin:0;accent-color:var(--blue)}
-.board-lead-row{
-  display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) max-content;
-  align-items:center;min-height:42px;gap:8px;padding:5px 10px;
-  border-bottom:1px solid var(--line);background:var(--card,#fff)
-}
-.board-lead-row:hover,.board-lead-row.selected{background:var(--selected)}
-.board-lead-row:first-child{border-start-start-radius:calc(var(--radius) - 2px);border-start-end-radius:calc(var(--radius) - 2px)}
-.board-lead-row:last-child{border-end-start-radius:calc(var(--radius) - 2px);border-end-end-radius:calc(var(--radius) - 2px);border-bottom:0}
-.board-lead-row .name,.board-lead-row small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.board-lead-row small{color:var(--muted)}
-.board-lead-row .status{grid-column:3;justify-content:center}
+.board-lead-row .lead-source{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 .board-lead-pager{display:flex;justify-content:flex-end;gap:6px;padding:7px 10px}
+.board-additional>summary{cursor:pointer;font-weight:800}
+.board-additional[open]>summary{margin-bottom:10px}
+.board-additional-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;margin:0}
+.board-additional-fields dt{font-weight:700}
+.board-additional-fields dd{min-width:0;margin:0;overflow-wrap:anywhere}
+.board-additional pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.board-additional-history{margin-top:12px}
 @media(min-width:981px){
   body:has(> #workspace[hidden]){height:auto;min-height:100dvh;overflow:visible}
   body:has(> #workspace[hidden]) > main{flex:none;padding-bottom:24px}
-  .list-tools:has(.board-search-scope:not([hidden])){grid-template-rows:34px 34px auto}
 }
 @media(max-width:430px){
   .board-lead-row{gap:5px;padding-inline:7px}

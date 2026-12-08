@@ -37,12 +37,12 @@ let chosenDay=0,mode='',editId='',toastTimer,refreshing=null,paymentNotification
 const leadPageSize=25;
 let leadRows=[],leadOffset=0,leadMore=false,leadController,leadTimer,leadState='idle';
 let leadScope=['all','buyers'].includes(boardParams.get('buyer_kind'))?boardParams.get('buyer_kind'):'non_buyers';
-let openedProfile='';
+let profileController, leadCount;
+const generalProfiles = new Map();
 q('#search').value=boardParams.get('q')||'';
-const peopleScope=q('#search-all-people');
-if(peopleScope)peopleScope.checked=leadScope!=='non_buyers';
 const leadOptions=new URLSearchParams();
-for(const key of ['product_code','tag_id','first_seen_from','first_seen_to','masterclass_access','accompaniment_status']){
+const leadOptionKeys=['product_code','tag_id','first_seen_from','first_seen_to','masterclass_access','accompaniment_status'];
+for(const key of leadOptionKeys){
  if(boardParams.get(key))leadOptions.set(key,boardParams.get(key));
 }
 function profile(id){return {...clients.find(x=>x.id===id),...details[id]};}
@@ -58,7 +58,7 @@ async function request(path,body){
 function refresh(){
  if(refreshing)return refreshing;
  refreshing=(async()=>{
-  const data=await request(''); clients=data.clients; today=data.today; paymentNotifications=data.paymentNotifications||[];rosterLoaded=true;
+  const data=await request(''); clients=data.clients; leadCount=data.leadCount; today=data.today; paymentNotifications=data.paymentNotifications||[];rosterLoaded=true;
   updateNotificationBadge();
   if(filter==='leads'){
     drawList();
@@ -81,21 +81,27 @@ async function loadCard(id){
 }
 async function loadSelectedCard(){
  const id=selected;
+ profileController?.abort();
  if(!id){renderDetail();return;}
- if(clients.some(person=>person.id===id)){
-   openedProfile='';
-   return loadCard(id);
- }
- if(openedProfile===id)return;
- openedProfile=id;
- const host=document.createElement('div');
- host.innerHTML='<p class="empty" role="status">Загружаю карточку…</p>';
- q('#detail').replaceChildren(host);
- try{await window.BoardReconciliation.showProfile(host,id,true);}
- catch(error){
-   if(!host.isConnected)return;
-   openedProfile='';
-   host.innerHTML='<button type="button" class="control back" data-action="back">К списку</button><p class="empty" role="alert">'+escapeHTML(error.message)+'</p><button type="button" class="control" data-open="'+escapeHTML(id)+'">Повторить</button>';
+ if(clients.some(person=>person.id===id))return loadCard(id);
+ renderDetail();
+ await loadGeneralProfile(id);
+}
+async function loadGeneralProfile(id){
+ profileController?.abort();
+ const controller=new AbortController();
+ profileController=controller;
+ try{
+   const user=await window.BoardReconciliation.loadPerson(id,controller.signal);
+   if(controller.signal.aborted||id!==selected)return;
+   generalProfiles.set(id,user);
+   if(!clients.some(person=>person.id===id))renderDetail();
+   return user;
+ }catch(error){
+   if(controller.signal.aborted||id!==selected)return;
+   const pane=q('#detail');
+   if(clients.some(person=>person.id===id))throw error;
+   pane.innerHTML='<button type="button" class="control back" data-action="back">К списку</button><p class="empty" role="alert">'+escapeHTML(error.message)+'</p><button type="button" class="control" data-open="'+escapeHTML(id)+'">Повторить</button>';
  }
 }
 async function mutate(payload){
@@ -116,7 +122,7 @@ function chatButton(p,channel){
   const image='<img class="brand-icon" alt="" src="'+base+'/static/'+(channel==='tg'?'telegram-plane.svg':'max-logo.png')+'">';
   const label=names[channel]+(target?'':' · нет связи');
   if(target?.url)return '<a class="messenger-icon" href="'+escapeHTML(target.url)+'" target="_blank" rel="noopener noreferrer" title="'+label+'" aria-label="'+label+'">'+image+'</a>';
-  return '<button type="button" class="messenger-icon" data-chat="'+channel+'" data-id="'+p.id+'" title="'+label+'" aria-label="'+label+'" '+(target?'':'disabled')+'>'+image+'</button>';
+  return '<button type="button" class="messenger-icon" data-chat="'+channel+'" data-id="'+escapeHTML(p.id)+'" title="'+label+'" aria-label="'+label+'" '+(target?'':'disabled')+'>'+image+'</button>';
 }
 function drawList(){
   const people=clients;
@@ -124,11 +130,12 @@ function drawList(){
   if(rosterLoaded){
     q('#active-count').textContent=active.length;
     q('#attention-count').textContent=active.filter(flagged).length;
+    q('#archive-count').textContent=people.length-active.length;
+    q('#lead-count').textContent=Number.isInteger(leadCount)?nfmt.format(leadCount):'';
   }
   document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.filter===filter)));
-  if(peopleScope)peopleScope.closest('label').hidden=filter!=='leads';
   const reset=q('[data-action="clear-lead-filters"]');
-  if(reset)reset.hidden=filter!=='leads'||!leadOptions.size;
+  if(reset)reset.hidden=filter!=='leads'||(!leadOptions.size&&leadScope==='non_buyers');
   q('#search').placeholder=filter==='leads'?'Имя, почта, телефон или мессенджер':'Имя или почта';
   q('#search').setAttribute('aria-label',q('#search').placeholder);
   if(filter==='leads'){drawLeads();return;}
@@ -157,8 +164,20 @@ function boardUrl(includeUser=true){
    url.searchParams.delete('q');
    url.searchParams.delete('buyer_kind');
  }
+ for(const key of leadOptionKeys){
+   if(filter==='leads'&&leadOptions.has(key))url.searchParams.set(key,leadOptions.get(key));
+   else url.searchParams.delete(key);
+ }
  if(includeUser&&selected)url.searchParams.set('user',selected);else url.searchParams.delete('user');
  history.replaceState(null,'',url);
+}
+function leadFacts(person){
+ const start=person.first_bot_start;
+ const days=start&&today?Math.max(0,Math.round((Date.parse(today)-Date.parse(start.slice(0,10)))/86400000)):null;
+ const status={subscribed:'подписан',unsubscribed:'отписался',not_subscribed:'не подписан',unknown:'нет данных'};
+ const subscriptions=Object.entries(person.subscriptions||{}).map(([platform,value])=>
+   (platform==='telegram'?'Telegram':'MAX')+': '+(status[value]||value));
+ return [start?'В боте с '+dm(start)+(days==null?'':' · '+days+' дн.'):'Старт в боте не зафиксирован',...subscriptions];
 }
 function drawLeads(){
  const list=q('#clients');
@@ -172,9 +191,17 @@ function drawLeads(){
  }
  list.innerHTML=leadRows.length?leadRows.map(person=>{
    const name=person.display_name||person.email||person.telegram||'Без имени';
-   const contact=person.email&&name!==person.email?person.email:person.telegram;
-   return '<div class="board-lead-row'+(selected===person.id?' selected':'')+'"><button type="button" class="name" data-open="'+escapeHTML(person.id)+'">'+escapeHTML(name)+'</button>'+
-     (contact?'<small>'+escapeHTML(contact)+'</small>':'')+'<span class="status">'+(person.buyer?'Покупатель':'Лид')+'</span></div>';
+   const client=clients.find(row=>row.id===person.id);
+   const p={id:person.id,contacts:person.contacts||{}};
+   const stage=client?(client.coaching?'Сопровождение':client.day?'День '+client.day+'/20':client.state):
+     (person.buyer?(person.tariff||'Покупатель'):person.stage||'Этап не зафиксирован');
+   const amount=client?total(client):person.total;
+   const last=person.buyer?(amount==null?'—':nfmt.format(amount)):(person.first_source||'—');
+   const title=person.buyer?stage:[stage,...leadFacts(person)].join(' · ');
+   return '<div class="client-row board-lead-row'+(selected===p.id?' selected':'')+'">'+
+     '<div class="identity"><div class="client-title"><button type="button" class="name" data-open="'+escapeHTML(p.id)+'" title="'+escapeHTML(name+' · '+title)+'" aria-description="'+escapeHTML(title)+'">'+escapeHTML(name)+'</button></div></div>'+
+     '<div class="row-alert"></div><div class="mini-chat">'+chatButton(p,'tg')+chatButton(p,'max')+'</div>'+
+     '<div class="row-status"><span class="status" title="'+escapeHTML(title)+'">'+escapeHTML(stage)+'</span></div><div class="row-total lead-source" title="'+escapeHTML(last)+'">'+escapeHTML(last)+'</div></div>';
  }).join(''):'<p class="empty">Люди не найдены</p>';
  if(leadOffset||leadMore){
    list.insertAdjacentHTML('beforeend','<nav class="board-lead-pager" aria-label="Страницы списка">'+
@@ -188,10 +215,10 @@ async function loadLeads(offset=0){
  leadController=controller;
  leadOffset=offset;leadState='loading';drawLeads();
  const query=new URLSearchParams(leadOptions);
- for(const [key,value] of Object.entries({buyer_kind:leadScope,include_historical:'true',compact:'true',
+ for(const [key,value] of Object.entries({buyer_kind:leadScope,
    q:q('#search').value.trim(),limit:leadPageSize+1,offset}))query.set(key,value);
  try{
-   const response=await fetch('/admin/api/users?'+query,{cache:'no-store',signal:controller.signal});
+   const response=await fetch(base+'/api/leads?'+query,{cache:'no-store',signal:controller.signal});
    if(response.status===401){location.href='/admin?'+new URLSearchParams({next:location.pathname+location.search});return;}
    if(!response.ok)throw Error('Список не загрузился');
    const rows=await response.json();
@@ -207,8 +234,10 @@ function chooseFilter(next){
  if(next===filter)return;
  clearTimeout(leadTimer);leadController?.abort();
  filter=next;
+ leadScope='non_buyers';
+ for(const key of leadOptionKeys)leadOptions.delete(key);
  selected=filter==='leads'?'':clients.find(matchesFilter)?.id||'';
- tab='overview';chosenDay=0;openedProfile='';
+ tab='overview';chosenDay=0;profileController?.abort();generalProfiles.clear();
  q('#workspace').classList.remove('detail-open');
  boardUrl(false);
  if(filter==='leads'){
@@ -429,27 +458,76 @@ function notesPanel(p,full=false){
  const notes=full?p.notes:p.notes.slice(0,1);
  return section('Заметки',notes.map(o=>item(dm(o.date),o.body)).join('')||'<p class="muted">Заметок пока нет</p>','<button type="button" class="control" data-action="note">'+icon('plus')+'Добавить</button>');
 }
-function renderDetail(){
- const pane=q('#detail');
- if(!selected){pane.innerHTML='<p class="card empty">'+(filter==='leads'?'Выберите человека слева':'Пока нет клиентов')+'</p>';return;}
- if(!details[selected]){pane.innerHTML='<p class="card empty">Загружаю карточку…</p>';return;}
- const p=profile(selected);
+function personHeader(p, showApps=true){
  const userQuery=encodeURIComponent(p.id);
  const dashboardLink=document.body.dataset.preview?'dashboard-existing.html':'/admin/client-diary?view=apps&amp;user='+userQuery;
  const apps='<nav class="app-links person-apps" aria-label="Приложения клиента"><a class="control" href="'+dashboardLink+'" target="_blank" rel="noopener">📈 Дашборд</a>'+
    '<a class="control" href="/training?app_user='+userQuery+'" target="_blank" rel="noopener">💪 Силовые</a>'+
    '<a class="control" href="/metabolism?app_user='+userQuery+'" target="_blank" rel="noopener">🔥 Метаболизм</a></nav>';
- const head='<button type="button" class="control back" data-action="back">'+icon('back')+'К списку</button><div class="card person-head"><div class="person-row">'+
+ return '<button type="button" class="control back" data-action="back">'+icon('back')+'К списку</button><div class="card person-head"><div class="person-row">'+
    '<div class="person-title"><h2 title="'+escapeHTML(p.name||p.email||'Без имени')+'">'+escapeHTML(p.name||p.email||'Без имени')+'</h2></div>'+
-   apps+'<div class="person-actions">'+chatButton(p,'tg')+chatButton(p,'max')+
+   (showApps?apps:'')+'<div class="person-actions">'+chatButton(p,'tg')+chatButton(p,'max')+
    '<button type="button" class="icon-btn copy-link" data-action="copy-link" aria-label="Скопировать ссылку на карточку" title="Скопировать ссылку на карточку">'+icon('link')+'</button>'+
    '</div></div><nav class="tabs person-tabs" aria-label="Разделы карточки">'+Object.entries(tabs).map(([k,v])=>'<button type="button" data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</nav></div>';
+}
+function generalPerson(user){
+ const contact=(platform)=>{
+   const account=user.messengers?.find(item=>item.platform===platform);
+   if(!account)return null;
+   const id=account.platform_user_id;
+   const handle=String(account.username||'').replace(/^@/,'');
+   const url=platform==='telegram'&&/^[a-zA-Z0-9_]{5,32}$/.test(handle)?'https://t.me/'+handle:'';
+   return {id,url};
+ };
+ return {id:user.id,name:user.display_name,email:user.emails?.find(x=>x.primary)?.email||user.emails?.[0]?.email,
+   contacts:{tg:contact('telegram'),max:contact('max')}};
+}
+function supplementaryPanel(user, used=[]){
+ const values=user?window.BoardReconciliation.additionalFields(user,used):'<p class="muted" role="status">Загружаю сведения…</p>';
+ return '<details class="card section-card board-additional" data-additional><summary>Дополнительно</summary><div data-additional-fields>'+values+'</div></details>';
+}
+function renderGeneralDetail(pane,user){
+ const profileUI=window.BoardReconciliation;
+ const p=generalPerson(user);
+ const sections=profileUI.profileSections(user);
+ const row=leadRows.find(person=>person.id===user.id);
+ const messengers=user.messengers||[];
+ const recordedStart=messengers.map(account=>account.main_scenario_seen_at).filter(Boolean).sort()[0];
+ const facts={
+   first_bot_start:row?.first_bot_start||recordedStart,
+   subscriptions:row?.subscriptions||Object.fromEntries(messengers
+     .filter(account=>account.platform==='telegram'||account.platform==='max')
+     .map(account=>[account.platform,account.subscription_status])),
+ };
+ const leadInfo=section('В боте',leadFacts(facts).map(fact=>item(fact)).join(''));
+ const editors=profileUI.profileEditors(user,tab);
+ const courseEditor='<details data-profile-courses><summary>Управление доступом к курсам</summary><div data-course-editor><p>Загружаю права…</p></div></details>';
+ const used=['first_seen_at','product_progress'];
+ const groups={
+   overview:sections.source+leadInfo+sections.tags+sections.notes+(editors?section('Редактирование',editors):'')+supplementaryPanel(user,used),
+   course:sections.courses,
+   access:sections.accesses+sections.contacts+section('Управление доступом',courseEditor)+section('Вход в личный кабинет',editors),
+   payments:sections.payments,
+   materials:section('Разборы и файлы','<p class="muted">Материалы в этой карточке пока не доступны.</p>'),
+ };
+ pane.innerHTML=personHeader(p,false)+groups[tab];
+ profileUI.bindProfileEditors(pane,user,()=>loadGeneralProfile(user.id));
+}
+function renderDetail(){
+ const pane=q('#detail');
+ if(!selected){pane.innerHTML='<p class="card empty">'+(filter==='leads'?'Выберите человека слева':'Пока нет клиентов')+'</p>';return;}
+ const rosterPerson=clients.some(person=>person.id===selected);
+ const user=generalProfiles.get(selected);
+ if(!rosterPerson&&user){renderGeneralDetail(pane,user);return;}
+ if(!details[selected]){pane.innerHTML='<p class="card empty" role="status">Загружаю карточку…</p>';return;}
+ const p=profile(selected);
+ const head=personHeader(p);
  const finance='<div class="stats">'+stat('Оплачено',money(total(p)))+stat('Ближайшая оплата',p.next?dm(p.next)+' · '+money(p.nextAmount):'Нет даты','','gold')+stat('Тариф',p.coaching?'Сопровождение':escapeHTML(p.state),p.supportUntil?'До '+dm(p.supportUntil):'',p.coaching?'green':'')+'</div>';
  const archive='<button type="button" class="control" data-action="'+(p.archived?'restore':'archive')+'">'+(p.archived?'Вернуть из архива':'В архив')+'</button>';
  const paid=section('История оплат',p.payments.map(x=>item(x.title,dm(x.date),'<strong class="row-total">'+nfmt.format(x.amount)+' '+escapeHTML(x.currency==='RUB'?'₽':x.currency)+'</strong>')).join(''));
  const closeout=p.archived?section('В архиве','',archive):p.canClose&&!pending(p).length?section('Можно завершить','<p class="muted">Все дни пройдены. Можно убрать карточку из активных.</p>',archive):'';
  const modules={
-   overview:()=>finance+closeout+tasksPanel(p)+notesPanel(p)+consultationPanel(p)+(p.archived||closeout?'':'<div class="archive-action">'+archive+'</div>'),
+   overview:()=>finance+closeout+tasksPanel(p)+notesPanel(p)+consultationPanel(p)+supplementaryPanel(user)+(p.archived||closeout?'':'<div class="archive-action">'+archive+'</div>'),
    course:()=>coursesPanel(p),
    access:()=>accessPanel(p)+offerPanel(p)+contactsPanel(p),
    payments:()=>paid+(p.historicalSources?.length && window.BoardReconciliation
@@ -466,6 +544,7 @@ function say(text){
 }
 async function openCard(id,focusTasks){
  const changed=selected!==id;
+ if(changed)generalProfiles.clear();
  selected=id;tab='overview';chosenDay=0;
  const url=new URL(location.href);
  url.searchParams.set('user',id);
@@ -476,7 +555,6 @@ async function openCard(id,focusTasks){
  if(clients.some(person=>person.id===id))renderDetail();
  if(innerWidth<=980)window.scrollTo(0,0);
  if(!rosterLoaded&&leadRows.some(person=>person.id===id&&person.buyer)){
-   openedProfile='';
    q('#detail').innerHTML='<p class="empty" role="status">Загружаю карточку…</p>';
    await refresh().catch(()=>{});
    if(selected!==id)return;
@@ -500,6 +578,17 @@ async function credentialRequest(action,id=selected){
  return data;
 }
 function attempt(action){Promise.resolve().then(action).catch(error=>say(error.message));}
+q('#detail').addEventListener('toggle',event=>{
+ const block=event.target;
+ if(!block.matches('details[data-additional]')||!block.open||generalProfiles.has(selected))return;
+ const id=selected;
+ const fields=block.querySelector('[data-additional-fields]');
+ loadGeneralProfile(id).then(user=>{
+   if(user&&fields.isConnected)fields.innerHTML=window.BoardReconciliation.additionalFields(user);
+ }).catch(error=>{
+   if(fields.isConnected)fields.textContent=error.message;
+ });
+},true);
 document.addEventListener('click',event=>{
   if(chosenDay&&!event.target.closest('#day-popover, .day[data-day]')){
     q('#day-popover')?.remove();
@@ -513,16 +602,28 @@ document.addEventListener('click',event=>{
   if(d.filter){chooseFilter(d.filter);return;}
   if(d.leadPage){attempt(()=>loadLeads(Math.max(0,leadOffset+Number(d.leadPage)*leadPageSize)));return;}
   if(d.action==='clear-lead-filters'){
-    const url=new URL(location.href);
-    for(const key of leadOptions.keys())url.searchParams.delete(key);
-    for(const key of [...leadOptions.keys()])leadOptions.delete(key);
-    history.replaceState(null,'',url);
+    for(const key of leadOptionKeys)leadOptions.delete(key);
+    leadScope='non_buyers';
+    boardUrl();
     drawList();attempt(loadLeads);
     return;
   }
   if(d.open){attempt(()=>openCard(d.open,d.section==='tasks'));return;}
-  if(d.chat){const p=profile(d.id);showModal('contact',names[d.chat],'<p class="subtitle">'+escapeHTML(p.name||p.email||'Без имени')+' · ID '+escapeHTML(p.contacts[d.chat].id||'не указан')+'</p><p><a class="control" href="'+base+'/?view=history&amp;user='+encodeURIComponent(p.id)+'">Открыть контакты</a></p>',false);return;}
-  if(d.tab){tab=d.tab;chosenDay=0;renderDetail();if(tab==='materials')attempt(()=>loadMaterials(selected)); if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(selected));return;}
+  if(d.chat){
+    const raw=generalProfiles.get(d.id);
+    const lead=leadRows.find(row=>row.id===d.id);
+    const p=clients.some(person=>person.id===d.id)?profile(d.id):raw?generalPerson(raw):
+      {id:d.id,name:lead?.display_name,email:lead?.email,contacts:lead?.contacts||{}};
+    if(!p.contacts?.[d.chat])return;
+    showModal('contact',names[d.chat],'<p class="subtitle">'+escapeHTML(p.name||p.email||'Без имени')+' · ID '+escapeHTML(p.contacts[d.chat].id||'не указан')+'</p><p><a class="control" href="'+base+'/?view=history&amp;user='+encodeURIComponent(p.id)+'">Открыть контакты</a></p>',false);return;}
+  if(d.tab){
+   tab=d.tab;chosenDay=0;renderDetail();
+   if(clients.some(person=>person.id===selected)){
+     if(tab==='materials')attempt(()=>loadMaterials(selected));
+     if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(selected));
+   }
+   return;
+ }
   if(d.day){const n=Number(d.day);chosenDay=chosenDay===n?0:n;renderDetail();q('.day[data-day="'+n+'"]')?.focus({preventScroll:true});return;}
   if(d.action==='status'){
     const wrap=b.closest('.row-status');
@@ -643,12 +744,10 @@ document.addEventListener('click',event=>{
   if(b.id==='refresh'){
     if(window.BoardReconciliation?.active||window.BoardRegister?.active)location.reload();
     else if(filter==='leads')attempt(async()=>{
-      let cardRefresh;
-      if(q('#detail .person-head'))cardRefresh=refresh();
-      else if(selected&&openedProfile===selected){
-        openedProfile='';
-        cardRefresh=loadSelectedCard();
-      }
+      const id=selected;
+      const cardRefresh=refresh().then(()=>{
+        if(id&&id===selected&&!clients.some(person=>person.id===id))return loadGeneralProfile(id);
+      });
       await Promise.all([loadLeads(leadOffset),cardRefresh]);
     });
     else attempt(async()=>{await refresh();say('Данные обновлены');});
@@ -660,12 +759,7 @@ q('#search').addEventListener('input',()=>{
  clearTimeout(leadTimer);leadController?.abort();
  leadTimer=setTimeout(()=>attempt(loadLeads),280);
 });
-peopleScope?.addEventListener('change',event=>{
- leadScope=event.target.checked?'all':'non_buyers';
- boardUrl(Boolean(new URLSearchParams(location.search).get('user')));
- clearTimeout(leadTimer);
- attempt(loadLeads);
-});
+
 q('#dialog').addEventListener('close',()=>{const value=q('input[name=new-password]');if(value&&!q('#dialog').open)value.value='';});
 q('#dialog-form').addEventListener('submit',event=>{
  event.preventDefault();
@@ -718,8 +812,10 @@ if(!window.BoardReconciliation?.active && !window.BoardRegister?.active){
        await refresh().catch(()=>{});
        if(selected===requested)await loadSelectedCard();
      });
+   } else {
+     renderDetail();
+     attempt(refresh);
    }
-   else renderDetail();
  }else attempt(refresh);
  setInterval(()=>{if(filter!=='leads'&&!document.hidden&&!q('#dialog').open)attempt(refresh);},60000);
 } else q('.notification-trigger').hidden=true;

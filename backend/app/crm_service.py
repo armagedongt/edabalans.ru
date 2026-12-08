@@ -174,6 +174,25 @@ def _user_scalar_subqueries():
     return email, telegram, purchases, actual_ltv, estimated_ltv, first_purchase, last_purchase
 
 
+def non_buyer_conditions(include_historical: bool):
+    paid_users = select(Payment.user_id).where(
+        Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES), Payment.user_id.is_not(None),
+    )
+    conditions = [User.id.not_in(paid_users)]
+    if include_historical:
+        historical_buyers = select(LegacyImportRecord.user_id).where(
+            *paid_evidence(), LegacyImportRecord.user_id.is_not(None),
+        )
+        conditions.append(User.id.not_in(historical_buyers))
+    return conditions
+
+
+def count_board_leads(db: Session, excluded_ids: set[uuid.UUID]) -> int:
+    return db.scalar(select(func.count(User.id)).where(
+        User.merged_into_user_id.is_(None), User.id.not_in(excluded_ids), *non_buyer_conditions(True),
+    )) or 0
+
+
 def list_users(
     db: Session,
     query: str = "",
@@ -185,6 +204,8 @@ def list_users(
     compact: bool = False,
     limit: int = 100,
     offset: int = 0,
+    board_leads: bool = False,
+    excluded_ids: set[uuid.UUID] | None = None,
 ) -> list[dict]:
     email, telegram, purchases, actual_ltv, estimated_ltv, first_purchase, last_purchase = _user_scalar_subqueries()
     initial_product_code = (
@@ -274,19 +295,39 @@ def list_users(
                     .order_by(None).order_by(User.created_at.desc(), User.id.desc()))
     elif include_historical:
         stmt = stmt.add_columns(historical_purchase.label("historical_purchase"))
+    if excluded_ids:
+        stmt = stmt.where(User.id.not_in(excluded_ids))
+    if board_leads:
+        scenario_start = (
+            select(func.min(MessengerAccount.main_scenario_seen_at))
+            .where(MessengerAccount.user_id == User.id)
+            .correlate(User)
+            .scalar_subquery()
+        )
+        tracked_start = (
+            select(func.min(TelegramTrackingEvent.occurred_at))
+            .where(TelegramTrackingEvent.user_id == User.id,
+                   TelegramTrackingEvent.event_type.in_(("start_first", "max_first_touch")))
+            .correlate(User)
+            .scalar_subquery()
+        )
+        first_start = func.coalesce(scenario_start, tracked_start)
+        stmt = (stmt.add_columns(first_source.label("first_source"), first_start.label("first_bot_start"))
+                .order_by(None).order_by(first_start.desc().nullslast(), User.created_at.desc(), User.id.desc()))
+        if buyer_kind != "non_buyers":
+            exact_amount_exists = exists(select(Payment.id).where(
+                Payment.user_id == User.id, Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES),
+                Payment.amount.is_not(None), Payment.currency == "RUB", Payment.amount_is_estimated.is_(False),
+            ))
+            stmt = stmt.add_columns(
+                case((exact_amount_exists, actual_ltv), else_=None).label("exact_total"),
+                initial_product_code.label("initial_product_code"),
+            )
     if buyers_only or buyer_kind == "buyers":
         stmt = stmt.where(buyer)
     elif buyer_kind == "non_buyers":
         if compact:
-            paid_users = select(Payment.user_id).where(
-                Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES), Payment.user_id.is_not(None),
-            )
-            stmt = stmt.where(User.id.not_in(paid_users))
-            if include_historical:
-                historical_buyers = select(LegacyImportRecord.user_id).where(
-                    *paid_evidence(), LegacyImportRecord.user_id.is_not(None),
-                )
-                stmt = stmt.where(User.id.not_in(historical_buyers))
+            stmt = stmt.where(*non_buyer_conditions(include_historical))
         else:
             stmt = stmt.where(~buyer)
     if product_code: stmt = stmt.where(exists(select(Payment.id).join(Product, Product.id == Payment.product_id).where(Payment.user_id == User.id, Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES), Product.code == product_code)))
@@ -316,7 +357,17 @@ def list_users(
         )
     rows = db.execute(stmt).mappings().all()
     if compact:
-        return [dict(row, id=str(row["id"])) for row in rows]
+        result = [dict(row, id=str(row["id"])) for row in rows]
+        if board_leads and buyer_kind != "non_buyers":
+            tariffs = {
+                code: tariff_label(db, code)
+                for code in {row["initial_product_code"] for row in rows if row["initial_product_code"]}
+            }
+            for row in result:
+                amount = row.pop("exact_total")
+                row["total"] = money(amount) if amount is not None else None
+                row["tariff"] = tariffs.get(row.pop("initial_product_code"))
+        return result
     tariff_by_product_code = {
         code: tariff_label(db, code)
         for code in {row["initial_product_code"] for row in rows if row["initial_product_code"]}
