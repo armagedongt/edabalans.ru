@@ -683,7 +683,7 @@ def test_masterclass_fragments_and_shared_assets_are_public(monkeypatch) -> None
     account = client.get("/apps/account.html").text
     assert '<div class="account-title-row"><h1>Личный кабинет</h1>' in account
     assert 'class="account-settings-dialog"' in account or "dialog.className='account-settings-dialog'" in account
-    assert "Подключённые мессенджеры" in account
+    assert 'id="account-communications-title">Мессенджеры и уведомления</h3>' in account
     assert "Привязанные мессенджеры" not in account
     assert "Вы вошли как" not in account
     assert "host+'/api/account-auth/logout'" in account
