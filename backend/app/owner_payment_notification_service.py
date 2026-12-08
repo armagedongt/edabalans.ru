@@ -8,10 +8,12 @@ import hashlib
 import hmac
 from html import escape
 import json
+import re
 import urllib.error
 import urllib.request
+from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import Uuid, and_, bindparam, func, inspect, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.access_service import DISCUSSION_ACCESS
@@ -29,6 +31,7 @@ EVENT_FAILED = "failed"
 EVENT_UNFINISHED = "unfinished"
 EVENT_SUBSCRIPTION_CANCELLED = "subscription_cancelled"
 LIVE_PROBE_CHECKOUT_KIND = "robokassa_live_probe"
+MESSENGER_LABELS = {"telegram": "Telegram", "max": "MAX"}
 
 
 def owner_payment_alert_configuration_error(settings: Settings) -> str | None:
@@ -105,12 +108,104 @@ def _source_label(payment: Payment, checkout: OfferCheckout | None) -> str:
     return "Не сохранено"
 
 
-def _buyer_user_id(db: Session, payment: Payment):
+def _email_contact_user_id(db: Session, email: str | None) -> UUID | None:
+    if not email:
+        return None
+    return db.scalar(select(UserEmail.user_id).where(UserEmail.email_normalized == email.strip().lower()))
+
+
+def _messenger_delivery_status(db: Session, account: MessengerAccount) -> str:
+    if not account.platform_user_id:
+        return "доставка не подтверждена"
+    if not account.is_deliverable:
+        return "бот недоступен"
+    if account.linked_at is None:
+        return "доставка не подтверждена"
+
+    tables = inspect(db.connection())
+    if not tables.has_table("tg_contacts") or not tables.has_table("tg_bot_instances"):
+        return "доставка не подтверждена"
+    # Match the user's platform and exact bot contact, as in messenger_resolver.
+    statuses = set(db.scalars(text("""
+        SELECT c.status
+        FROM tg_contacts c JOIN tg_bot_instances b ON b.id = c.bot_instance_id
+        WHERE c.user_id = :user_id AND c.telegram_user_id = :platform_id
+          AND ((b.code = 'max') = :is_max) AND c.chat_id <> ''
+    """).bindparams(bindparam("user_id", type_=Uuid())), {
+        "user_id": account.user_id, "platform_id": account.platform_user_id, "is_max": account.platform == "max",
+    }))
+    if "active" in statuses:
+        return "бот доступен"
+    if statuses:
+        return "бот недоступен"
+    return "доставка не подтверждена"
+
+
+def _messenger_line(db: Session, account: MessengerAccount, *, observed: bool = False) -> str:
+    label = MESSENGER_LABELS[account.platform]
+    username = (account.username or "").strip().lstrip("@")
+    platform_id = account.platform_user_id
+    name = escape(username or account.first_name or platform_id or "профиль известен")
+    if account.platform == "telegram":
+        if re.fullmatch(r"[a-zA-Z0-9_]{3,64}", username):
+            name = f'<a href="https://t.me/{username}">{name}</a>'
+        elif platform_id and platform_id.isascii() and platform_id.isdecimal():
+            name = f'<a href="tg://user?id={platform_id}">{name}</a>'
+    delivery = _messenger_delivery_status(db, account)
+    provenance = "из персональной ссылки" if observed else "в карточке"
+    return f"{label}: {name} · {provenance} · {delivery}"
+
+
+def _payment_contact_lines(db: Session, payment: Payment) -> list[str]:
     if payment.user_id:
-        return payment.user_id
-    return db.scalar(select(UserEmail.user_id).where(
-        UserEmail.email_normalized == (payment.email_at_purchase or "").strip().lower()
-    ))
+        lines = [f"Связь оплаты: <code>{payment.user_id}</code>"]
+        contact_id = payment.user_id
+        card_label = "Карточка клиента"
+    else:
+        lines = ["Связь оплаты: UUID не записан"]
+        contact_id = _email_contact_user_id(db, payment.email_at_purchase)
+        card_label = "Карточка по email"
+        if contact_id:
+            lines.append(f"Контакт по email: <code>{contact_id}</code>")
+
+    accounts = db.scalars(select(MessengerAccount).where(
+        MessengerAccount.user_id == contact_id,
+        MessengerAccount.platform.in_(MESSENGER_LABELS),
+    ).order_by(
+        MessengerAccount.platform_user_id.is_not(None).desc(), MessengerAccount.is_deliverable.desc(),
+        MessengerAccount.is_preferred.desc(), MessengerAccount.created_at.desc(), MessengerAccount.id,
+    )).all() if contact_id else []
+    by_platform = {}
+    for account in accounts:
+        by_platform.setdefault(account.platform, account)
+    for platform, label in MESSENGER_LABELS.items():
+        account = by_platform.get(platform)
+        if account:
+            lines.append(_messenger_line(db, account))
+        elif contact_id:
+            lines.append(f"{label}: контакта в карточке нет")
+        else:
+            lines.append(f"{label}: карточка по оплате или email не найдена")
+
+    from app.browser_journey_service import observed_accounts
+
+    observed = (payment.raw_payload or {}).get("observed_browser")
+    if isinstance(observed, dict):
+        if observed.get("source_bot"):
+            lines.append(f"Бот: {escape(str(observed['source_bot']))}")
+        known_ids = {(account.platform, account.platform_user_id) for account in by_platform.values()}
+        for account in observed_accounts(db, observed):
+            if account.platform in MESSENGER_LABELS and (account.platform, account.platform_user_id) not in known_ids:
+                lines.append(_messenger_line(db, account, observed=True))
+        if not contact_id:
+            try:
+                contact_id = UUID(str(observed["user_id"]))
+            except (KeyError, ValueError):
+                pass
+            card_label = "Карточка из персональной ссылки"
+    if contact_id:
+        lines.append(f'<a href="{admin_site_origin()}/crm?user={contact_id}">{card_label}</a>')
+    return lines
 
 
 def _product_label(db: Session, payment: Payment, checkout: OfferCheckout | None) -> str:
@@ -151,37 +246,7 @@ def _message_for_payment(
              f"Место покупки: {escape(_source_label(payment, checkout))}", ""]
     if payment.email_at_purchase:
         lines.append(f"Email: {escape(payment.email_at_purchase)}")
-    user_id = _buyer_user_id(db, payment)
-    accounts = db.scalars(select(MessengerAccount).where(
-        MessengerAccount.user_id == user_id, MessengerAccount.platform_user_id.is_not(None),
-        MessengerAccount.is_deliverable.is_(True),
-    ).order_by(MessengerAccount.platform)).all() if user_id else []
-    from app.browser_journey_service import observed_accounts
-    observed = (payment.raw_payload or {}).get("observed_browser")
-    seen = {(account.platform, account.platform_user_id) for account in accounts}
-    accounts.extend(account for account in observed_accounts(db, observed)
-                    if (account.platform, account.platform_user_id) not in seen)
-    if observed and observed.get("source_bot"):
-        lines.append(f"Бот: {escape(str(observed['source_bot']))}")
-    if not accounts:
-        lines.append("Мессенджер: не привязан")
-    for account in accounts:
-        name = account.username or account.first_name or account.platform_user_id
-        observed_only = (account.platform, account.platform_user_id) not in seen
-        provenance = " (из персональной ссылки)" if observed_only else ""
-        if account.platform == "telegram":
-            url = f"https://t.me/{account.username}" if account.username else f"tg://user?id={account.platform_user_id}"
-            label = "Telegram"
-        elif account.platform == "max":
-            # MAX user IDs are not public profile URLs.
-            lines.append(f"MAX: {escape(name)}{provenance or ' (привязан)'}")
-            continue
-        else:
-            continue
-        lines.append(f'{label}: <a href="{escape(url, quote=True)}">{escape(name)}</a>{provenance}')
-    contact_id = user_id or (observed or {}).get("user_id")
-    if contact_id:
-        lines.append(f'<a href="{admin_site_origin()}/crm?user={escape(str(contact_id), quote=True)}">Карточка клиента</a>')
+    lines.extend(_payment_contact_lines(db, payment))
     if payment.external_order_id:
         lines.extend(("", f"Счёт: {escape(payment.external_order_id)}"))
     if event_kind == EVENT_FAILED and failure_reason:

@@ -5,7 +5,7 @@ import pytest
 
 os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
 
-from sqlalchemy import create_engine, select  # noqa: E402
+from sqlalchemy import create_engine, select, text  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
@@ -221,6 +221,98 @@ def test_tariff_is_in_product_line_and_customer_html_is_escaped():
         assert f"crm?user={user.id}" in row.message_text
 
 
+def test_payment_uuid_is_authoritative_even_when_email_belongs_to_another_card():
+    with _factory()() as db:
+        primary, historical = User(), User()
+        db.add_all([primary, historical])
+        db.flush()
+        payment = _paid_payment()
+        payment.user_id = primary.id
+        db.add_all([
+            payment,
+            UserEmail(user_id=historical.id, email_original=payment.email_at_purchase,
+                      email_normalized=payment.email_at_purchase, source="legacy"),
+            MessengerAccount(user_id=historical.id, platform="telegram", platform_user_id="123",
+                             username="historical_profile", source="legacy"),
+        ])
+        db.flush()
+
+        message = notification_service.enqueue_paid_payment_notification(db, payment).message_text
+
+        assert f"Связь оплаты: <code>{primary.id}</code>" in message
+        assert "Telegram: контакта в карточке нет" in message
+        assert "MAX: контакта в карточке нет" in message
+        assert "historical_profile" not in message and str(historical.id) not in message
+
+
+def test_email_lookup_does_not_claim_link_or_hide_unreachable_messenger():
+    with _factory()() as db:
+        user = User()
+        db.add(user)
+        db.flush()
+        payment = _paid_payment()
+        db.add_all([
+            payment,
+            UserEmail(user_id=user.id, email_original=payment.email_at_purchase,
+                      email_normalized=payment.email_at_purchase, source="legacy"),
+            MessengerAccount(user_id=user.id, platform="telegram", platform_user_id="123",
+                             username="fixture_buyer", source="legacy", is_deliverable=False),
+            MessengerAccount(user_id=user.id, platform="max", platform_user_id="345",
+                             first_name="Покупатель MAX", source="account", is_deliverable=True),
+        ])
+        db.flush()
+
+        message = notification_service.enqueue_paid_payment_notification(db, payment).message_text
+
+        assert "Связь оплаты: UUID не записан" in message
+        assert f"Контакт по email: <code>{user.id}</code>" in message
+        assert 'Telegram: <a href="https://t.me/fixture_buyer">fixture_buyer</a> · в карточке · бот недоступен' in message
+        assert "MAX: Покупатель MAX · в карточке · доставка не подтверждена" in message
+        assert payment.user_id is None
+
+
+def test_messenger_username_without_platform_id_is_profile_only():
+    with _factory()() as db:
+        user = User()
+        db.add(user)
+        db.flush()
+        payment = _paid_payment()
+        payment.user_id = user.id
+        db.add_all([payment, MessengerAccount(user_id=user.id, platform="telegram",
+                    username="fixture_buyer", source="legacy", is_deliverable=True)])
+        db.flush()
+        message = notification_service.enqueue_paid_payment_notification(db, payment).message_text
+
+        assert 'Telegram: <a href="https://t.me/fixture_buyer">fixture_buyer</a> · в карточке · доставка не подтверждена' in message
+
+
+@pytest.mark.parametrize("bot,status,expected", [
+    ("max", "active", "бот доступен"),
+    ("max", "blocked", "бот недоступен"),
+    ("sales", "active", "доставка не подтверждена"),
+])
+def test_bot_delivery_uses_exact_active_contact_for_the_matching_platform(bot, status, expected):
+    with _factory()() as db:
+        db.execute(text("CREATE TABLE tg_bot_instances (id TEXT, code TEXT)"))
+        db.execute(text("CREATE TABLE tg_contacts (bot_instance_id TEXT, user_id TEXT, telegram_user_id TEXT, "
+                        "chat_id TEXT, status TEXT)"))
+        user = User()
+        db.add(user)
+        db.flush()
+        payment = _paid_payment()
+        payment.user_id = user.id
+        db.add_all([payment, MessengerAccount(user_id=user.id, platform="max", platform_user_id="123",
+                    first_name="Покупатель MAX", source="account", linked_at=datetime.now(timezone.utc))])
+        db.execute(text("INSERT INTO tg_bot_instances VALUES ('fixture', :bot)"), {"bot": bot})
+        db.execute(text("INSERT INTO tg_contacts VALUES ('fixture', :user_id, '123', '123', :status)"),
+                   {"user_id": user.id.hex, "status": status})
+        db.flush()
+
+        message = notification_service.enqueue_paid_payment_notification(db, payment).message_text
+
+        assert f"MAX: Покупатель MAX · в карточке · {expected}" in message
+
+
 def test_discussion_is_in_tariff_receipt_when_it_was_in_the_checkout():
     factory = _factory()
     with factory() as db:
@@ -269,7 +361,7 @@ def test_linking_messenger_refreshes_existing_notification_without_another_purch
         db.commit()
     assert notification_service.send_one_owner_payment_notification(settings)
     assert len(delivered) == 2 and delivered[0][0] == delivered[1][0]
-    assert "не привязан" in delivered[0][1]
+    assert "Telegram: контакта в карточке нет" in delivered[0][1]
     assert 'href="https://t.me/buyer"' in delivered[1][1]
     assert not notification_service.send_one_owner_payment_notification(settings)
 
