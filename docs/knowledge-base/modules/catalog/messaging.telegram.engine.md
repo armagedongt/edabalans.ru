@@ -69,6 +69,34 @@ implementation_status: implemented
 
 Системный engine не владеет продуктовым смыслом отдельных цепочек.
 
+## Чтение истории запусков для CRM
+
+`GET /bot-api/users/{user_id}/runs` использует действующую admin-аутентификацию.
+`user_id` — UUID карточки CRM. При отсутствии карточки ответ `404`, при наличии
+карточки без запусков — `200` с пустым `runs`. Ответ `{user_id, runs}` отдаётся
+с `Cache-Control: private, no-store`.
+
+- Запуск содержит `run_id`, `contact_id`, `bot_code`, `platform`,
+  `sequence_code`, `sequence_name`, `sequence_version_id`, `sequence_version`,
+  `status`, `current_step_key`, `started_at`, `finished_at`, `next_action_at`,
+  `time_scale` и `steps`. Запуски идут от новых к старым по времени старта.
+  `platform` относится к контакту запуска, а фактическая площадка попытки
+  сохраняется отдельно в квитанции.
+- Шаги идут в порядке `position` из версии конкретного запуска. Шаг содержит
+  `step_key`, `position`, `kind`, `label`, `enabled`, `deliveries` и
+  `observed_clicks`.
+- Квитанции сопоставляются по `run_id` и `step_key`, порядок от старых к новым.
+  Поля квитанции — `delivery_id`, `status`, `attempt_count`,
+  `platform_message_id`, `target_platform`, `target_contact_id`, `error_code`,
+  `created_at`, `scheduled_at`, `sent_at`. `target_platform` и `target_contact_id`
+  берутся из квитанции последней попытки и могут быть `null`.
+  Даты — ISO 8601 или `null`. Пустой `deliveries` означает отсутствие
+  квитанции. По нему нельзя определить, был ли шаг пропущен.
+- `observed_clicks: null` означает отсутствие точной привязки клика к шагу.
+  Действующие персональные ссылки переиспользуются, а факт открытия статьи
+  относится к контакту. Этот GET не связывает открытие со шагом по времени.
+  Прямые отправки вне графа остаются в имеющихся журналах событий.
+
 ## Источники истины
 
 Telegram service code, runtime sequences/steps/edges, deliveries and update receipts.

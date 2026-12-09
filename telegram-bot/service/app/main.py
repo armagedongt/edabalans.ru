@@ -8,7 +8,7 @@ import json
 import logging
 import secrets
 import time
-from uuid import NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid5
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -37,7 +37,8 @@ from app.temporary_entry import BLOCKED_STATUSES, pause_marketing, temporary_res
 from app.public_menu import COMMAND_ALIASES, COMMAND_CONTENT, send_command_message
 from app.metrika import MetrikaOfflineClient, sync_offline_conversions
 from app.masterclass_dispatch import dispatch_due_masterclass_notifications
-from app.models import BotInstance, BotRoute, Broadcast, BroadcastRecipient, Contact, ContentItem, CrmMessengerAccount, CrmTag, CrmUserTag, ManualMessage, MessengerLinkToken, OwnerPaymentAlertDelivery, Sequence, SequenceRun, SequenceStep, SequenceVersion, StepDelivery, TrackingEvent, TrackingLink, TrackingLinkAlias, TrackingLinkTag, UpdateReceipt, UtmTagRule
+from app.models import BotInstance, BotRoute, Broadcast, BroadcastRecipient, Contact, ContentItem, CrmMessengerAccount, CrmTag, CrmUser, CrmUserTag, ManualMessage, MessengerLinkToken, OwnerPaymentAlertDelivery, Sequence, SequenceRun, SequenceStep, SequenceVersion, StepDelivery, TrackingEvent, TrackingLink, TrackingLinkAlias, TrackingLinkTag, UpdateReceipt, UtmTagRule
+from app.run_history import user_run_history
 from app.messenger_resolver import preferred_destination
 from app.masterclass_link import consume_masterclass_link
 from app.intensive_access import get_or_create_intensive_access_link
@@ -2054,6 +2055,17 @@ def user_bot_state(user_id: str, session: Session = Depends(get_db)) -> dict:
     if not state:
         raise HTTPException(404, "Telegram contact not found")
     return state
+
+
+@app.get("/bot-api/users/{user_id}/runs", dependencies=[Depends(require_admin)])
+def crm_user_runs(user_id: UUID, response: Response, session: Session = Depends(get_db)) -> dict:
+    response.headers["Cache-Control"] = "private, no-store"
+    if not settings.admin_username or not settings.admin_password:
+        raise HTTPException(401, "Authentication required")
+    crm_id = str(user_id)
+    if session.get(CrmUser, crm_id) is None:
+        raise HTTPException(404, "CRM user not found")
+    return {"user_id": crm_id, "runs": user_run_history(session, crm_id)}
 
 
 @app.get("/bot-api/contacts/{contact_id}/start-preview", dependencies=[Depends(require_admin)])
