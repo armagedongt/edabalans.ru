@@ -1610,7 +1610,7 @@ body{
 .dqs-tut-save svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75}
 .dqs-sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .dqs-floating-save{
-  position:fixed;z-index:25;inset:auto 0 calc(env(safe-area-inset-bottom,0px) + 7px);
+  position:fixed;z-index:25;inset:auto 0 calc(env(safe-area-inset-bottom,0px) + 26px);
   display:flex;justify-content:center;pointer-events:none;
 }
 .dqs-floating-save .dqs-save-status:not(:empty){
@@ -2110,6 +2110,7 @@ let savingDays = {};
 
 let saveTimer = null;
 let saveStatusText = '';
+let savedStatusTimer;
 APP_CONTEXT.canSwitchClient = () => !Object.values(dirtyDays).some(Boolean) && !Object.values(savingDays).some(Boolean);
 
 let tutorialStep = 0;
@@ -4923,6 +4924,7 @@ function markDayChanged(
     day
   );
 
+  clearTimeout(savedStatusTimer);
   saveStatusText =
     'Сохраняю...';
 
@@ -5058,6 +5060,13 @@ async function saveDayToServer(
         renderCurrentView(
           true
         );
+        clearTimeout(savedStatusTimer);
+        savedStatusTimer = setTimeout(() => {
+          if(currentDay !== dayNumber || saveStatusText !== 'Сохранено')return;
+          saveStatusText = '';
+          const status = document.querySelector('#dqs-app .dqs-floating-save [role="status"]');
+          if(status)status.textContent = '';
+        }, 2400);
       }
 
     }else{
