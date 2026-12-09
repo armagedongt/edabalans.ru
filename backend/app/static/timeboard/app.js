@@ -3,6 +3,7 @@ const $ = selector => root.querySelector(selector);
 const sheet = $('.sheet');
 const dialog = $('.editor');
 const content = $('.editor-content');
+const isJournal = new URLSearchParams(location.search).get('view')==='journal';
 const icons = {outside:'📍',with_sonya:'💗',training:'🏋️',competitions:'🏁',work:'💼',client_payments:'💰',posts:'✍️',finance:'💳',history:'📓'};
 const filterLabels = {training:'Тренировки',with_sonya:'Свидания',work:'Консультации',client_payments:'Оплаты клиентов',finance:'Мои расходы',outside:'Дела в городе',posts:'Публикации',competitions:'Соревнования',history:'Дневник'};
 const selectedCategories = new Set();
@@ -60,7 +61,7 @@ async function request(path, packet) {
   };
   const response = await fetch('api/'+path, options);
   if (response.status === 401) {
-    location.replace('/admin?next=/timeboard/');
+    location.replace(isJournal?'/admin?next='+encodeURIComponent('/timeboard/?view=journal'):'/admin?next=/timeboard/');
     throw Error('Сессия закончилась. Войдите снова.');
   }
   const data = await response.json().catch(()=>null);
@@ -288,6 +289,7 @@ function openSonya(key) {
 }
 
 function render() {
+  if(isJournal) {renderJournal(); return;}
   $('.scroll').classList.toggle('compact',mode!=='table');
   $('.scroll').classList.toggle('titles',mode==='titles');
   $('[data-reset]').hidden = mode!=='table';
@@ -299,6 +301,28 @@ function render() {
   sheet.innerHTML = boardDates().filter(key=>showPast || key>=todayKey()).map(row).join('');
   setWidths();
   renderFilters();
+}
+
+function renderJournal() {
+  root.classList.add('journal');
+  document.title='Ход дня';
+  $('[data-filter="all"]').hidden=true;
+  $('.category-picker').hidden=true;
+  $('.journal-title').hidden=false;
+  const back=$('.journal-link');
+  back.href='/timeboard/'; back.textContent='← Планы'; back.setAttribute('aria-label','Вернуться к планам');
+  for(const selector of ['[data-past]','[data-reset]','[data-notifications]','.menu-link']) $(selector).hidden=true;
+  $('.column-heads').innerHTML='';
+  const entries=state.entries.filter(entry=>entry.cat==='history');
+  const dates=[...new Set(entries.map(entry=>entry.date))].sort().reverse();
+  sheet.innerHTML=dates.map(key=>'<section class="journal-day row" data-row="'+key+'">'+
+    '<h2 class="journal-date">'+tileDate(key)+' <small>'+weekdays[weekday(key)]+'</small><small>'+key.slice(0,4)+'</small></h2>'+
+    '<div class="journal-records">'+entries.filter(entry=>entry.date===key).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99') || a.id.localeCompare(b.id)).map(entry=>
+      '<article class="journal-entry"><div class="record-heading"><strong>'+safe(entry.title)+'</strong>'+
+      (canEdit?editButton(entry)+removeButton(entry):'')+'</div>'+
+      (entry.time || entry.duration?'<p>'+[entry.time,entry.duration && entry.duration+' мин'].filter(Boolean).map(safe).join(' · ')+'</p>':'')+
+      (entry.note?'<p class="journal-text">'+safe(entry.note)+'</p>':'')+
+      (entry.url?'<a href="'+safe(entry.url)+'" rel="noreferrer noopener">Открыть ссылку</a>':'')+'</article>').join('')+'</div></section>').join('') || '<p class="details-empty">Записей пока нет.</p>';
 }
 
 function renderFilters() {
@@ -342,11 +366,11 @@ function selectOptions(values,selected) {
 }
 
 function editEntry(key,cat,entry) {
-  const e = entry || {date:key,cat};
+  const e = entry || {date:key,cat,title:isJournal?'Ход дня':''};
   openDialog(entry?'Редактировать запись':'Новая запись',
     '<form id="entry-form" data-id="'+(entry?.id||'')+'"><div class="form-grid">'+
     '<label>Дата<input name="date" type="date" required value="'+safe(e.date)+'"></label>'+
-    '<label>Категория<select name="cat">'+selectOptions(state.categories,e.cat)+'</select></label>'+
+    '<label>Категория<select name="cat">'+selectOptions(isJournal?{history:'Ход дня'}:state.categories,e.cat)+'</select></label>'+
     '<label>Время<input name="time" type="time" value="'+safe(e.time)+'"></label>'+
     '<label>Минуты<input name="duration" type="number" min="1" max="1440" value="'+safe(e.duration)+'"></label>'+
     '<label class="wide">Действие<input name="title" required maxlength="160" value="'+safe(e.title)+'"></label>'+
@@ -609,7 +633,8 @@ root.addEventListener('click',event=>{
   } else if (d.history) {
     replay(d.history);
   } else if (canEdit && 'create' in d) {
-    openCreate();
+    if(isJournal) editEntry(todayKey(),'history');
+    else openCreate();
   } else if (canEdit && 'add' in d) {
     editEntry(d.key || todayKey(),d.cat || 'outside');
   } else if (canEdit && d.edit) {
@@ -703,7 +728,7 @@ root.addEventListener('submit',event=>{
   if (!canEdit || form.id!=='entry-form') return;
   event.preventDefault();
   const values = Object.fromEntries(new FormData(form));
-  if (!boardDates().includes(values.date)) {
+  if (!isJournal && !boardDates().includes(values.date)) {
     status('Этой даты ещё нет на доске. Новые даты добавляются через Codex.');
     return;
   }

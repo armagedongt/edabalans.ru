@@ -105,3 +105,31 @@ test('notification date is expanded and scrolled on board startup, Today still s
   assert.ok(scrolled.includes('[data-row="2026-12-10"]'));
   node('#today').onclick();assert.equal(scrolled.at(-1),'[data-row="2026-12-09"]');
 });
+
+test('day log opens all diary dates newest first, escapes notes and excludes plans',async()=>{
+  const source=readFileSync(new URL('../app/static/timeboard/app.js',import.meta.url),'utf8');
+  const nodes=new Map();
+  function node(selector){
+    if(!nodes.has(selector))nodes.set(selector,{hidden:false,style:{setProperty(){}},classList:{add(){}},querySelector:node,querySelectorAll:()=>[],addEventListener(){},scrollIntoView(){},setAttribute(){}});
+    return nodes.get(selector);
+  }
+  const entries=[
+    {id:'a'.repeat(32),date:'2026-12-08',cat:'history',title:'Вчера',note:'Отдых'},
+    {id:'b'.repeat(32),date:'2026-12-09',cat:'history',title:'Ход дня',note:'17:20–19:40 — работа\n<script>bad()</script>'},
+    {id:'c'.repeat(32),date:'2026-12-09',cat:'work',title:'Private planning task',note:'Not part of journal'}
+  ];
+  const context=vm.createContext({document:{querySelector:node,addEventListener(){},fonts:{ready:{then(){}}}},
+    location:{search:'?view=journal'},Date,Intl,URLSearchParams,Set,Map,
+    ResizeObserver:class{observe(){}},setInterval(){},
+    fetch:async path=>({ok:true,status:200,json:async()=>path.endsWith('session')?{canEdit:true}:{revision:1,categories:{history:'Дневник'},entries}})});
+  vm.runInContext(source,context);await new Promise(resolve=>setImmediate(resolve));
+  const html=node('.sheet').innerHTML;
+  assert.ok(html.indexOf('2026-12-09')<html.indexOf('2026-12-08'));
+  assert.ok(html.includes('17:20–19:40 — работа'));
+  assert.ok(html.includes('&lt;script&gt;bad()&lt;/script&gt;'));
+  assert.equal(html.includes('Private planning task'),false);
+  assert.equal(html.includes('data-sonya'),false);
+  assert.equal(node('.journal-link').href,'/timeboard/');
+  assert.equal(node('[data-filter="all"]').hidden,true);
+  assert.equal(node('.journal-title').hidden,false);
+});

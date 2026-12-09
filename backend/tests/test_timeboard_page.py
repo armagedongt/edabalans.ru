@@ -267,3 +267,14 @@ def test_timeboard_uses_shared_login_and_rejects_expired_session(tmp_path, monke
     assert client.get("/timeboard/", follow_redirects=False).status_code == 303
     blocked = client.get("/timeboard/api/state")
     assert blocked.status_code == 401 and "www-authenticate" not in blocked.headers
+
+
+def test_day_log_preserves_private_login_return():
+    from urllib.parse import parse_qs, urlsplit
+    client = TestClient(app)
+    response = client.get("/timeboard/?view=journal", follow_redirects=False)
+    assert response.status_code == 303
+    assert parse_qs(urlsplit(response.headers["location"]).query)["next"] == ["/timeboard/?view=journal"]
+    response = client.get("/timeboard/?view=journal", auth=AUTH)
+    assert response.status_code == 200
+    assert 'href="/timeboard/?view=journal"' in response.text

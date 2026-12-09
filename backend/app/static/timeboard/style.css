@@ -247,7 +247,22 @@ body{margin:0;background:#fff}
 #week-board-final #history-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}
 #week-board-final .add-options{display:flex;gap:8px}
 #week-board-final .add-options>button{flex:1;min-height:40px}
+#week-board-final .toolbar{grid-template-columns:auto minmax(0,1fr) auto auto auto}
+#week-board-final .journal-link{display:flex;align-items:center;justify-content:center;gap:5px;height:var(--board-control-height);padding:5px 8px;border:1px solid var(--line);border-radius:6px;color:inherit;text-decoration:none;white-space:nowrap}
+#week-board-final.journal .toolbar{grid-template-columns:auto minmax(0,1fr) auto auto}
+#week-board-final.journal .sheet{min-width:0;width:100%}
+#week-board-final.journal .journal-day{grid-template-columns:90px minmax(0,1fr);align-items:start;gap:10px;padding:12px 0}
+#week-board-final .journal-date{margin:0;padding:8px;font-size:14px;font-weight:600;background:var(--soft);border-radius:7px}
+#week-board-final .journal-date small{display:block;font-size:11px}
+#week-board-final .journal-records{display:grid!important;gap:10px;padding:0!important}
+#week-board-final .journal-entry{background:#edf8f7;border-radius:7px;padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+#week-board-final .journal-entry .record-heading{flex-wrap:wrap}
+#week-board-final .journal-entry p{margin:6px 0}
+#week-board-final .journal-text{white-space:pre-wrap}
 @media(max-width:600px){
+ #week-board-final:not(.journal) .journal-link>span:last-child{display:none}
+ #week-board-final.journal .journal-day{grid-template-columns:68px minmax(0,1fr);gap:6px}
+ #week-board-final .journal-entry{padding:8px;font-size:12px}
  #week-board-final .compact .row{grid-template-columns:76px minmax(0,1fr);grid-template-rows:36px minmax(32px,1fr)}
  #week-board-final .compact .row>:first-child{grid-column:1;grid-row:1;padding:2px 6px 2px 2px}
  #week-board-final .compact .row>:nth-child(2){grid-column:1;grid-row:2;align-items:flex-start;padding:2px 6px 2px 2px}

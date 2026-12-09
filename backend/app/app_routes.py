@@ -265,6 +265,8 @@ def timeboard_redirect(request: Request, credentials=Depends(security)) -> Redir
 @router.get("/timeboard/", include_in_schema=False)
 def timeboard_page(request: Request, credentials=Depends(security)) -> Response:
     if not admin_identity(request, credentials):
+        if request.query_params.get("view") == "journal":
+            return RedirectResponse("/admin?" + urlencode({"next": "/timeboard/?view=journal"}), status_code=303, headers=TIMEBOARD_HEADERS)
         return RedirectResponse("/admin?next=/timeboard/", status_code=303, headers=TIMEBOARD_HEADERS)
     return FileResponse(TIMEBOARD_DIR / "index.html", headers=TIMEBOARD_HEADERS)
 
