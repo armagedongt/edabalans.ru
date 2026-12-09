@@ -270,7 +270,7 @@ function compactDetails(key,view) {
 
 function openSonya(key) {
   const dated = entriesFor(key,'sonya').filter(entry=>!['weekly','indicator','comment'].includes(entry.sonyaRole));
-  const regular = state.entries.filter(entry=>entry.cat==='sonya' && entry.sonyaRole==='weekly' && entry.date<=key && weekday(entry.date)===weekday(key));
+  const regular = state.entries.filter(entry=>entry.cat==='sonya' && entry.sonyaRole==='weekly' && entry.date<=key && (!entry.endDate || key<=entry.endDate) && weekday(entry.date)===weekday(key));
   const schedule = (dated.some(entry=>entry.sonyaRole==='override') ? [] : regular).concat(dated);
   const comments = currentSonyaComments(key);
   const fullText = comments.find(entry=>entry.sonyaFullText);

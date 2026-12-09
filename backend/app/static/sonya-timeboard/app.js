@@ -69,8 +69,9 @@ function createDay(day) {
   date.setAttribute('aria-label',label(day.date)+(day.phase==='period'?' · метка цикла':day.phase==='ovulation'?' · метка овуляции':''));
   const content = el('div',null,'day-content'), events = el('div',null,'events');
   if (!day.meetings.length && isFree(day)) events.append(el('span','Свободно','free-day'));
-  for (const meeting of day.meetings) {
-    const button = el('button','Наша встреча'+(meeting.time?' · '+meeting.time:''),'meeting');
+  if (day.meetings.length) {
+    const times = [...new Set(day.meetings.map(meeting=>meeting.time).filter(Boolean))];
+    const button = el('button','Наша встреча'+(times.length?' · '+times.join(', '):''),'meeting');
     button.onclick = () => openMeetings(day); events.append(button);
   }
   if (events.childElementCount) {content.classList.add('with-tags'); content.append(events);}
@@ -86,9 +87,11 @@ function refreshRow(key) {
 function openMeetings(day) {
   document.querySelector('#date-title').textContent=label(day.date);
   const meetings=document.querySelector('#meetings'); meetings.replaceChildren();
+  meetings.append(el('h3','Наша встреча'));
+  const shown = new Set();
   for (const meeting of day.meetings) {
-    meetings.append(el('h3','Наша встреча'+(meeting.time?' · '+meeting.time:'')));
-    if (meeting.comment) meetings.append(el('p',meeting.comment));
+    const text = [meeting.time,meeting.comment].filter(Boolean).join(' · ');
+    if (text && !shown.has(text)) {meetings.append(el('p',text)); shown.add(text);}
   }
   dialog.showModal();
 }

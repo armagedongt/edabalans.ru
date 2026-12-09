@@ -53,7 +53,8 @@ def public_projection(entries):
         key = day.isoformat()
         dated = [e for e in entries if e["cat"] == "sonya" and e["date"] == key]
         weekly = [e for e in entries if e["cat"] == "sonya" and e.get("sonyaRole") == "weekly"
-                  and e["date"] <= key and date.fromisoformat(e["date"]).weekday() == day.weekday()]
+                  and e["date"] <= key and (not e.get("endDate") or key <= e["endDate"])
+                  and date.fromisoformat(e["date"]).weekday() == day.weekday()]
         override = any(e.get("sonyaRole") == "override" for e in dated)
         schedule = ([] if override else weekly) + [e for e in dated if e.get("sonyaRole", "") not in ("weekly", "indicator", "comment")]
         phase = next((e["phase"] for e in dated if e.get("phase") and e.get("sonyaRole") != "indicator"), None)

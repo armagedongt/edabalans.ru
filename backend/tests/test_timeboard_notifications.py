@@ -209,3 +209,12 @@ def test_client_board_records_are_excluded_from_personal_planning_summary():
     assert ids == ["free-note"]
     assert "Обычная запись" in "\n".join(messages)
     assert "Имя клиента" not in "\n".join(messages)
+
+
+def test_expired_weekly_sonya_schedule_is_not_sent_but_dated_events_remain():
+    weekly = entry("weekly", cat="sonya", date="2026-11-14", sonyaRole="weekly", endDate="2026-11-21")
+    on_end = datetime(2026, 11, 21, tzinfo=UTC).date()
+    after_end = datetime(2026, 11, 28, tzinfo=UTC).date()
+    dated = entry("dated", cat="sonya", date=after_end.isoformat(), title="Подтверждённое занятие")
+    assert [e["id"] for e in day_entries([weekly], on_end)] == ["weekly"]
+    assert [e["id"] for e in day_entries([weekly, dated], after_end)] == ["dated"]

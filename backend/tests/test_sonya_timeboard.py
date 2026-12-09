@@ -285,3 +285,14 @@ def test_converting_read_legacy_note_to_full_text_advances_version(client):
     assert current['updatedAt']!='2026-11-25T10:00:00Z'
     projected=next(d for d in public_projection(timeboard.state()[1]) if d['date']==day['date'])
     assert projected['text']=='Позже' and projected['textVersion']!=day['textVersion']
+
+
+def test_weekly_schedule_stops_after_inclusive_end_date_without_hiding_future_notes():
+    records = [entry(sonyaRole="weekly", date="2026-11-27", endDate="2026-12-25", title="Студия"),
+        entry("2", sonyaRole="comment", date="2027-01-01", note="Уточню позже"),
+        entry("3", sonyaRole="indicator", date="2027-01-01", phase="period")]
+    days = {day["date"]: day for day in public_projection(records)}
+    assert [item["title"] for item in days["2026-12-25"]["schedule"]] == ["Студия"]
+    assert days["2027-01-01"]["schedule"] == []
+    assert days["2027-01-01"]["text"] == "Уточню позже"
+    assert days["2027-01-01"]["phase"] == "period"

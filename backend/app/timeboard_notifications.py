@@ -35,6 +35,7 @@ def day_entries(entries, day):
     overridden = any(e.get("cat") == "sonya" and e.get("sonyaRole") == "override" for e in dated)
     regular = [] if overridden else [e for e in entries if e.get("cat") == "sonya" and
         e.get("sonyaRole") == "weekly" and e["date"] <= key and
+        (not e.get("endDate") or key <= e["endDate"]) and
         datetime.fromisoformat(e["date"]).weekday() == day.weekday()]
     return sorted([e for e in dated + regular if not e.get("done") and e.get("cat") != "history"],
                   key=lambda e: (e.get("time") or "99:99", e["id"]))
