@@ -246,64 +246,67 @@
     return `
       <section class="admin-managed-toolbar admin-client-toolbar ${code === "strength" ? "admin-strength-toolbar" : ""}" aria-label="Клиент и приложение">
         <button class="ed-client-button" id="admin-managed-person" type="button" aria-haspopup="dialog" aria-label="Выбрать клиента" title="${esc(user.display_name || label)}"><span>${esc(label)}</span></button>
-        <button class="ed-client-button admin-client-app-button" id="admin-managed-app" type="button" aria-haspopup="dialog" aria-label="Выбрать приложение" title="${esc(clientApps[code])}"><span>${esc(code === "metabolism" ? "Метаболизм" : clientApps[code])}</span></button>
-        <dialog class="admin-client-apps" aria-label="Приложения">
-          <header><strong>Приложения</strong><button type="button" aria-label="Закрыть" autofocus>×</button></header>
-          <nav>${Object.entries(clientApps).map(([key, name]) => {
+        <div class="ed-anchored-app-switch"><button class="admin-client-app-button" id="admin-managed-app" type="button" aria-expanded="false" aria-label="Выбрать приложение" title="${esc(clientApps[code])}"><span>${esc(code === "metabolism" ? "Метаболизм" : clientApps[code])}</span></button></div>
+        <template data-admin-app-menu><div><nav aria-label="Приложения">${Object.entries(clientApps).map(([key, name]) => {
             const useStandalone = applicationsMode && key !== "client-diary" && key !== code;
             const href = useStandalone ? standaloneApplicationHref(key, standaloneUser) : applicationUserHref(key, user.id);
-            return `<a href="${href}"${key === code ? ' aria-current="page"' : ""}${useStandalone && standaloneUser ? ` data-open-app="${key}"` : ""}>${esc(name)}</a>`;
+            return `<a data-app-menu-icon="${key}" href="${href}"${key === code ? ' aria-current="page"' : ""}${useStandalone && standaloneUser ? ` data-open-app="${key}"` : ""}>${esc(name)}</a>`;
           }).join("")}
-          <a href="${standaloneApplicationHref("recipes", standaloneUser)}">Рецепты</a>
-          <a href="${standaloneApplicationHref("account", standaloneUser)}">Личный кабинет</a>
-          ${user.id ? `<a href="/admin/client-board/?user=${encodeURIComponent(user.id)}">CRM</a>` : ""}
-          ${code === "strength" && user.id ? '<a class="admin-managed-back" href="/admin/strength">Все клиенты в «Силовых»</a>' : ""}
+          <a data-app-menu-icon="recipes" href="${standaloneApplicationHref("recipes", standaloneUser)}">Рецепты</a>
+          <a data-app-menu-icon="account" href="${standaloneApplicationHref("account", standaloneUser)}">Личный кабинет</a>
+          ${user.id ? `<a data-app-menu-icon="dashboard" href="/admin/client-board/?user=${encodeURIComponent(user.id)}">CRM</a>` : ""}
+          ${code === "strength" && user.id ? '<a class="admin-managed-back" data-app-menu-icon="strength" href="/admin/strength">Все клиенты в «Силовых»</a>' : ""}
           </nav><p role="status"></p>
-        </dialog>
+        </div></template>
       </section>`;
   }
 
   function bindManagedToolbar(code, user = {}, maySwitch = () => window.EdabalansAppContext?.canSwitchClient?.() !== false) {
     const toolbar = root.querySelector(".admin-client-toolbar");
-    const dialog = toolbar.querySelector("dialog");
+    const menuTemplate = toolbar.querySelector("[data-admin-app-menu]");
+    const appButton = toolbar.querySelector("#admin-managed-app");
     const button = toolbar.querySelector("#admin-managed-person");
-    const status = dialog.querySelector("[role=status]");
-    let opening = false, revision = 0;
-    dialog.addEventListener("close", () => { revision++; });
-    toolbar.querySelector("#admin-managed-app").onclick = () => dialog.showModal();
-    dialog.querySelector("button").onclick = () => dialog.close();
-    dialog.addEventListener("click", async (event) => {
-      if (event.target === dialog && event.clientX < dialog.getBoundingClientRect().left) dialog.close();
-      const link = event.target.closest("a");
-      if (!link) return;
-      if (opening || !maySwitch()) {
-        event.preventDefault();
-        if (!opening) status.textContent = "Сначала сохраните текущие изменения.";
-        return;
-      }
-      if (link.dataset.openApp && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-        event.preventDefault();
-        opening = true;
-        const started = revision;
-        status.textContent = "Открываю…";
-        const path = `/admin/api/apps/${link.dataset.openApp}/users/${encodeURIComponent(user.id)}`;
-        try {
-          const detail = await api(path, {cache: "no-store"});
-          if (!detail.has_state) await api(path + "/open", {method: "POST"});
-          if (dialog.open && started === revision && maySwitch()) location.assign(link.href);
-        } catch (error) { status.textContent = error.message; }
-        finally { opening = false; }
-      }
-    });
+    const appKey = code === "client-diary" ? "dashboard" : code;
     let pickerRequest;
     function loadPicker() {
-      return pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261209-shared-favorites").then(({ mount }) =>
-        mount(toolbar, code === "client-diary" ? "dashboard" : code, {
+      return pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261209-inline-apps").then(({ mount, bindApplicationMenu }) => {
+        const picker = mount(toolbar, appKey, {
           can_manage: true, selected: { user_id: user.id }
         }, location.origin, {
           button, maySwitch, navigate: (id) => location.assign(applicationUserHref(code, id))
-        })
-      ).catch(error => { pickerRequest = null; throw error; });
+        });
+        bindApplicationMenu(appButton, appKey, appButton.textContent.trim(), close => {
+          const menu = menuTemplate.content.firstElementChild.cloneNode(true);
+          const status = menu.querySelector("[role=status]");
+          let opening = false;
+          menu.addEventListener("click", async event => {
+            const link = event.target.closest("a");
+            if (!link) return;
+            if (link.hasAttribute("aria-current")) { event.preventDefault(); close(); return; }
+            if (opening || !maySwitch()) {
+              event.preventDefault();
+              if (!opening) status.textContent = "Сначала сохраните текущие изменения.";
+              return;
+            }
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            opening = true;
+            status.textContent = "Открываю…";
+            try {
+              if (link.dataset.openApp) {
+                const path = `/admin/api/apps/${link.dataset.openApp}/users/${encodeURIComponent(user.id)}`;
+                const detail = await api(path, {cache: "no-store"});
+                if (!detail.has_state) await api(path + "/open", {method: "POST"});
+              }
+              await picker.finishFavoriteWrites();
+              if (menu.isConnected && maySwitch()) location.assign(link.href);
+            } catch (error) { status.textContent = error.message; }
+            finally { opening = false; }
+          });
+          return menu;
+        });
+        return picker;
+      }).catch(error => { pickerRequest = null; throw error; });
     }
     async function openManagedClient(trigger) {
       if (trigger.disabled) return;
@@ -328,8 +331,9 @@
       }
     }
     button.onclick = () => openManagedClient(button);
+    appButton.onclick = () => loadPicker().then(() => { if (appButton.isConnected) appButton.click(); }).catch(error => console.warn(error));
+    loadPicker().catch(() => {});
     if (code === "strength") {
-      loadPicker().catch(() => {});
       root.querySelector(".admin-managed-app")?.addEventListener("click", event => {
         const trigger = event.target.closest("[data-template-client]");
         if (trigger) openManagedClient(trigger);

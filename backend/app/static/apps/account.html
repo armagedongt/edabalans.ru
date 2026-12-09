@@ -37,7 +37,7 @@
   function bindProfileMenu(data){
     var button=root.querySelector('[data-account-profile]'),menu=root.querySelector('.account-profile-menu');if(!button||!menu)return;
     button.onclick=function(){menu.hidden=!menu.hidden;button.setAttribute('aria-expanded',String(!menu.hidden))};
-    if(data.account_manager?.can_manage)import(host+'/assets/app-client-picker.mjs?v=20261209-shared-favorites')
+    if(data.account_manager?.can_manage)import(host+'/assets/app-client-picker.mjs?v=20261209-inline-apps')
       .then(function(module){if(button.isConnected)module.mount(root,'account',data.account_manager,host)})
       .catch(function(error){console.warn('Выбор клиента:',error.message)});
   }

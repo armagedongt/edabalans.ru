@@ -20,6 +20,7 @@ const appRequests = [];
 const userListRequests = [];
 const managedRuntimeRequests = [];
 const openedProfiles = new Set();
+const favoritesByApp = new Map();
 
 function hasState(appCode, userId) {
   return userId !== newbieId || openedProfiles.has(`${appCode}:${userId}`);
@@ -85,6 +86,16 @@ const server = createServer(async (request, response) => {
     const q = String(url.searchParams.get("q") || "").toLowerCase();
     const users = Object.values(people).filter((user) => !q || `${user.display_name} ${user.email}`.toLowerCase().includes(q));
     return json(response, { ok: true, users: users.map((user) => ({ user_id: user.id, display_name: user.display_name, email: user.email, has_access: true, has_state: hasState(url.searchParams.get("app_code"), user.id), summary: { sessions: 1, filled_sessions: 1 } })) });
+  }
+  if (url.pathname === "/admin/api/apps/client-favorites") {
+    let body = "";
+    if (request.method === "POST") for await (const chunk of request) body += chunk;
+    const input = body ? JSON.parse(body) : Object.fromEntries(url.searchParams);
+    const favorites = favoritesByApp.get(input.app_code) || new Set();
+    if (input.favorite) favorites.add(input.user_id);
+    else if (input.favorite === false) favorites.delete(input.user_id);
+    favoritesByApp.set(input.app_code,favorites);
+    return json(response,{ok:true,favorite_ids:[...favorites]});
   }
   if (url.pathname === "/admin/api/apps/client-directory") {
     userListRequests.push(Object.fromEntries(url.searchParams));
@@ -162,9 +173,19 @@ for (const width of [360, 430, 759, 761, 768, 1440]) {
   assert.equal(await page.locator(".admin-managed-toolbar").count(), 1);
   assert.equal(await page.locator(".st-client-head:visible").count(), 0);
   if (screenshots) await page.screenshot({ path: path.join(screenshots, `strength-admin-direct-${width}.png`), fullPage: false });
+  await page.locator("#admin-managed-app").click();
+  const menu = page.getByRole("navigation", {name: "Приложения"});
+  await menu.waitFor();
+  assert.equal(await menu.getByRole("link", {name: "Силовые", exact: true}).getAttribute("aria-current"), "page");
+  const box = await menu.boundingBox();
+  assert(box.x >= 0 && box.x + box.width <= width);
+  if (screenshots) await page.screenshot({path: path.join(screenshots, `apps-inline-${width}.png`)});
+  await page.keyboard.press("Escape");
+  await menu.waitFor({state:"detached"});
   await page.locator("#admin-managed-person").click();
   const picker = page.getByRole("dialog", { name: "Выбрать клиента" });
   await picker.waitFor();
+  await picker.getByRole("button", {name:"Активные за 30 дней"}).click();
   await picker.getByRole("button", { name: /Валентина Капитанова/, exact: false }).first().waitFor();
   assert.ok(userListRequests.some((item) => item.app_code === "strength" && item.scope === "active"));
   await picker.getByRole("searchbox").fill("valentina@example");
@@ -177,20 +198,22 @@ for (const width of [360, 430, 759, 761, 768, 1440]) {
   assert.ok(appRequests.some((item) => item.action === "getWorkout" && item.target_user_id === "valentina"));
   if (width === 360) {
     await page.getByRole("button", {name: "Управление шаблонами"}).click();
-    await page.getByRole("dialog", {name: "Шаблоны"}).waitFor();
+    await page.locator(".st-template-board-heading").waitFor();
   }
   await page.close();
 }
 
 const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await desktop.addInitScript(() => localStorage.setItem("dqs_tutorial_seen_owner@example.test","1"));
 await desktop.goto(`http://127.0.0.1:${port}/admin/strength?user=owner`);
 await desktop.getByText("Жим штанги лёжа", { exact: true }).first().waitFor();
 assert.equal(await desktop.locator(".admin-sidebar:visible").count(), 1);
 assert.equal(await desktop.locator(".admin-managed-toolbar").count(), 1);
 await desktop.locator("#admin-managed-app").click();
-const apps = desktop.getByRole("dialog", {name: "Приложения"});
-if (screenshots) await desktop.screenshot({ path: path.join(screenshots, "apps-drawer-1440.png") });
-assert.deepEqual((await apps.getByRole("link").allTextContents()).slice(0, 4), ["Дашборд", "DQS", "Силовые", "Калькулятор метаболизма"]);
+const apps = desktop.getByRole("navigation", {name: "Приложения"});
+await apps.waitFor();
+if (screenshots) await desktop.screenshot({ path: path.join(screenshots, "apps-inline-1440.png") });
+assert.deepEqual((await apps.getByRole("link").evaluateAll(links => links.map(link => link.lastChild.textContent.trim()))).slice(0, 4), ["Дашборд", "DQS", "Силовые", "Калькулятор метаболизма"]);
 assert.equal(await desktop.locator(".admin-profile-head").count(), 0);
 assert.equal(await desktop.getByText("Быстрые переходы", { exact: true }).count(), 0);
 assert.equal(await desktop.locator(".st-client-head:visible").count(), 0);
@@ -201,13 +224,13 @@ assert.equal(new URL(desktop.url()).searchParams.get("user"), "owner");
 await desktop.locator("#dqs-app").waitFor();
 await desktop.getByRole("button", {name: "Выбрать клиента"}).click();
 const dqsPicker = desktop.getByRole("dialog", {name: "Выбрать клиента"});
-await dqsPicker.getByRole("button", {name: "Все клиенты"}).click();
 await dqsPicker.getByRole("searchbox").fill("newbie");
-await dqsPicker.getByRole("button", {name: "Добавить в избранное: Новый участник"}).click();
-await dqsPicker.getByRole("button", {name: "Активные · 30 дней"}).click();
+const dqsStar = dqsPicker.getByRole("button", {name: "Избранное в этом приложении: Новый участник"});
+await dqsStar.click();
+await desktop.waitForFunction(() => document.querySelector('[aria-label="Избранное в этом приложении: Новый участник"]')?.ariaPressed === "true");
 await dqsPicker.getByRole("searchbox").clear();
-await dqsPicker.getByRole("button", {name: "Убрать из избранного: Новый участник"}).waitFor();
-assert.ok(userListRequests.some(item => item.app_code === "dqs" && item.scope === "active" && item.favorite_ids === newbieId));
+await dqsPicker.locator("#ed-client-favorites").getByRole("button", {name: "Избранное в этом приложении: Новый участник"}).waitFor();
+assert.ok(userListRequests.some(item => item.app_code === "dqs" && item.scope === "all" && item.q === "newbie"));
 await desktop.close();
 
 for (const appCode of ["dqs", "metabolism"]) {

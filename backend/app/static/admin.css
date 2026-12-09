@@ -73,18 +73,11 @@ body.admin-strength-managed .admin-managed-app .ed-app-account-link{display:inli
 .admin-client-toolbar .ed-client-button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .admin-client-toolbar #admin-managed-person{max-width:calc(60% - 8px)}
 .admin-client-toolbar .ed-client-button::after{content:'▾';color:var(--ed-work-action,#0879b3)}
-.admin-client-toolbar .admin-client-app-button{max-width:45%;color:#087aad;border-color:#addcf4}
+.admin-client-toolbar .ed-anchored-app-switch{max-width:45%}
+.admin-client-toolbar .admin-client-app-button{max-width:100%;color:#087aad;border-color:#addcf4}
 body.ed-admin-shell.client-diary-app-view{padding:0}
 .client-diary-app-view .admin-sidebar,.client-diary-app-view .admin-shell-open,.client-diary-app-view .admin-shell-mobile-open{display:none!important}
 .client-diary-app-view #admin-content{max-width:1480px;margin:auto;--admin-client-toolbar-top:0px}
-.admin-client-apps{position:fixed;inset:0 0 0 auto;margin:0;width:min(350px,100vw);height:100dvh;max-height:100dvh;box-sizing:border-box;padding:18px;border:0;border-radius:14px 0 0 14px;background:white;color:#273b50;box-shadow:0 0 36px #22375025}
-.admin-client-apps::backdrop{background:#17314930}
-.admin-client-apps header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.admin-client-apps header button{border:0;background:none;color:#087aad;font:inherit;font-size:24px;min-width:36px;cursor:pointer}
-.admin-client-apps nav{display:grid;gap:5px}
-.admin-client-apps nav a{padding:9px;border:1px solid #e3edf4;border-radius:8px;color:#087aad;text-decoration:none}
-.admin-client-apps nav a[aria-current],.admin-client-apps nav a:hover{background:#e9f5fc;border-color:#addcf4}
-.admin-client-apps [role=status]{color:#7d4123}
 .client-diary{color:#283b50;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .client-diary section{min-width:0;padding:14px;border:1px solid #dbe5ef;border-radius:14px;background:white}
 .client-diary h2{margin:0;color:#176084;font-size:18px}

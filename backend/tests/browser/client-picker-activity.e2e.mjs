@@ -83,7 +83,7 @@ try{for(const width of [360,430,600,601,768,1440]){
  assert.equal(await filter.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(237, 248, 255)');
  await rows.filter({hasText:'anna@example.test'}).waitFor();
  assert.equal(await rows.count(),2);
- assert((await rows.first().innerText()).includes('Последняя тренировка · 30.11.2026'));
+ assert((await rows.first().innerText()).includes('Последняя тренировка · 30 нояб. 2026'));
  assert((await rows.filter({hasText:'boris@example.test'}).innerText()).includes('Есть запись тренировки'));
  assert.equal(await dialog.locator('#ed-client-favorites').count(),0,'workout filter hides the favorites group');
  await localStar('Анна').click();
@@ -150,12 +150,12 @@ try{for(const width of [360,430,600,601,768,1440]){
  assert.equal(await page.getByRole('button',{name:'Выбрать приложение',exact:true}).getAttribute('aria-expanded'),'true');
  assert(await apps.locator('[aria-current="page"]').getByText('Силовые').isVisible());
  assert(await page.locator('.ed-app-switch-trigger .ed-switch-label').evaluate(label=>label.clientWidth>=label.scrollWidth));
- for(const name of ['Кальк. метаболизма','Рецепты']){
+ for(const name of ['Калькулятор метаболизма','Рецепты']){
   const link=apps.getByRole('link',{name,exact:true});
   assert.equal(new URL(await link.getAttribute('href')).searchParams.get('app_user'),ids[0]);
  }
  const appBox=await apps.boundingBox();assert(appBox.x>=0&&appBox.width<=width&&appBox.x+appBox.width<=width);
- const dashboard=new URL(await apps.getByRole('link',{name:'Дашборд',exact:true}).getAttribute('href'));
+ const dashboard=new URL(await apps.getByRole('link',{name:'Дашборд клиента',exact:true}).getAttribute('href'));
  assert.equal(dashboard.origin,new URL(page.url()).origin);
  assert.equal(dashboard.searchParams.get('user'),ids[0]);
  assert.equal(dashboard.searchParams.get('view'),'apps');

@@ -513,7 +513,7 @@
       if (!supportsClientPicker) return;
       var contextRequest = mount.edabalansManagerContext ? Promise.resolve(mount.edabalansManagerContext) : managerContext();
       return contextRequest.then(function (context) {
-        if (context.can_manage && surface.isConnected) return import(APP_HOST + '/assets/app-client-picker.mjs?v=20261209-shared-favorites').then(function (picker) {
+        if (context.can_manage && surface.isConnected) return import(APP_HOST + '/assets/app-client-picker.mjs?v=20261209-inline-apps').then(function (picker) {
           if (surface.isConnected) picker.mount(surface, app, context, APP_HOST);
         });
       }).catch(function (error) { console.warn('Выбор клиента:', error.message); });
