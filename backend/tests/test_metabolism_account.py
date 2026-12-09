@@ -34,7 +34,7 @@ def test_new_parameters_and_variant_order_preserve_existing_metadata():
 
 
 @pytest.mark.parametrize("value", [
-    {"goal": -1}, {"goal": "2"}, {"goal": True},
+    {"goal": -1}, {"goal": "2"}, {"goal": True}, {"goal": 10**400},
     {"basal_adjustment": float("inf")}, {"basal_adjustment": "100"},
     {"_position": -1}, {"_position": 3}, {"_position": True},
 ])

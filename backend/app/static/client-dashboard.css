@@ -467,9 +467,6 @@ body.resizing-columns { cursor: col-resize; user-select: none; }
 #client-notes details{padding:8px 0;border-bottom:1px solid var(--line)}
 #client-notes textarea{display:block;width:100%;min-height:80px;border:1px solid var(--line);border-radius:8px;font:inherit}
 #client-notes form{margin-top:12px}
-.dashboard-apps{position:fixed;inset:0 0 0 auto;margin:0;width:min(350px,100vw);height:100dvh;max-height:100dvh;border:0;padding:16px;box-sizing:border-box}
-.dashboard-apps::backdrop{background:#17314930}
-.dashboard-apps>a{display:block;padding:12px;color:#0879b3;border-bottom:1px solid #dce7ed;text-decoration:none}
 #diary-three-tables.capture-mode #client-notes form,#diary-three-tables.capture-mode #client-notes a{display:none}
 
 #diary-three-tables .data-table td.note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}

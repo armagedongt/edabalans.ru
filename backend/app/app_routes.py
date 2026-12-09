@@ -2240,7 +2240,11 @@ def apply_metabolism_update(state: MetabolismState, body: dict[str, Any]) -> Non
         for field in ("goal", "basal_adjustment"):
             number = value.get(field)
             if number is not None and number != "":
-                if type(number) not in (int, float) or not math.isfinite(number) or (field == "goal" and number < 0):
+                try:
+                    valid_number = type(number) in (int, float) and math.isfinite(number)
+                except OverflowError:
+                    valid_number = False
+                if not valid_number or (field == "goal" and number < 0):
                     raise ValueError("INVALID_METABOLISM_PARAMETER")
         position = value.get("_position")
         if position is not None and (type(position) is not int or position not in (0, 1, 2)):

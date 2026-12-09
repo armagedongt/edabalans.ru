@@ -45,6 +45,16 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(origin+'/admin/client-diary?user='+id);
   await page.locator('.heat tbody tr').first().waitFor();
+  await page.locator('[data-apps]').click();
+  const appMenu=page.getByRole('navigation',{name:'Приложения',exact:true});
+  await appMenu.waitFor();
+  assert.equal(await appMenu.getByRole('link',{name:'Дашборд клиента',exact:true}).getAttribute('aria-current'),'page');
+  const strengthLink=new URL(await appMenu.getByRole('link',{name:'Силовые',exact:true}).getAttribute('href'));
+  assert.equal(strengthLink.pathname,'/admin/strength');
+  assert.equal(strengthLink.searchParams.get('user'),id);
+  await page.keyboard.press('Escape');
+  await appMenu.waitFor({state:'detached'});
+  assert.equal(posted.length,0,'Opening the dashboard and app menu is read-only');
   assert.equal(await page.locator('[data-total]').textContent(),'4,0');
   assert.equal(await page.locator('.heat tbody tr').count(),30);
   assert.equal(await page.locator('.data-table tbody tr').count(),30);
