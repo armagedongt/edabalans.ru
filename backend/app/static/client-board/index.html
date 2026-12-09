@@ -1,14 +1,12 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Клиенты</title><link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg"><link rel="stylesheet" href="/admin/client-board/static/styles.css"><link rel="stylesheet" href="/admin/client-board/static/personal-offer.css"><link rel="stylesheet" href="/admin/client-board/static/register.css"></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Клиенты</title><link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg"><link rel="stylesheet" href="/admin/client-board/static/styles.css"><link rel="stylesheet" href="/admin/client-board/static/personal-offer.css"><link rel="stylesheet" href="/admin/client-board/static/register.css"><link rel="stylesheet" href="/admin/static/admin-workspaces.css"></head>
 <body>
 <header class="bar">
   <div class="bar-inner">
-    <div class="board-brand"><a href="/admin?view=menu" aria-label="Разделы админки"><img class="brand-logo" src="/assets/brain-logo.png" alt="">ПОХУДЕНИЕ — ЭТО ЕСТЬ.РФ</a><h1>Клиенты</h1></div>
+    <div class="board-brand"><a href="/admin" aria-label="Админка"><img class="brand-logo" src="/assets/brain-logo.png" alt="">ПОХУДЕНИЕ — ЭТО ЕСТЬ.РФ</a><h1 data-admin-workspace="clients">Клиенты</h1></div>
     <nav class="bar-actions" aria-label="Рабочие разделы">
-      <a class="control" href="/admin/client-board/" data-board-view="clients">Клиенты</a>
       <button type="button" class="control notification-trigger" data-action="notifications" aria-label="Уведомления" title="Уведомления"><span data-icon="bell"></span><span id="notification-count" class="badge" hidden></span></button>
       <button type="button" class="control" data-action="offer-new"><span data-icon="link"></span>Персональная ссылка</button>
-      <a class="control" href="/admin/messaging">Мессенджеры</a>
       <a class="control" href="/admin/client-board/?view=sales" data-board-view="sales">Продажи</a>
       <a class="control" href="/admin/client-board/?view=reconciliation" data-board-view="reconciliation">Непонятки</a>
       <a class="control add-person" href="/admin/client-board/?view=create" data-board-view="create" aria-label="Добавить человека" title="Добавить человека"><span data-icon="plus"></span></a>
@@ -38,6 +36,7 @@
 <main id="board-register" hidden></main>
 <dialog id="dialog"><form id="dialog-form"><div class="dialog-title"><h2 id="modal-title"></h2><button class="icon-btn" type="button" data-action="close" aria-label="Закрыть"><span data-icon="close"></span></button></div><div id="dialog-body"></div><div class="dialog-actions"><button type="button" class="control" data-action="close">Закрыть</button><button class="primary" type="submit" id="dialog-save">Сохранить</button></div></form></dialog>
 <div id="toast" role="status" hidden></div>
+<script src="/admin/static/admin-workspaces.js" defer></script>
 <script src="/admin/client-board/static/reconciliation.js"></script>
 <script src="/admin/client-board/static/register.js"></script>
 <script src="/admin/client-board/static/chat.js"></script>

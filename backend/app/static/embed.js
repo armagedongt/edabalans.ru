@@ -344,7 +344,8 @@
       app = appMount.getAttribute('data-edabalans-app');
     }
     if (inlineFooterApps.includes(app) && !appMount.hasAttribute('data-edabalans-admin-user')) {
-      var bodyCard = app === 'dqs' && appMount.querySelector('.dqs-body-card');
+      var bodyCard = app === 'dqs' ? appMount.querySelector('.dqs-body-card')
+        : app === 'recipes' ? appMount.querySelector('.recipe-shell') : null;
       return {host: bodyCard || appMount, mode: 'private-app-inline'};
     }
     if (courseFooterApps.includes(app)) {

@@ -8,6 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg">
   <link rel="stylesheet" href="/assets/site-typography.css">
   <link rel="stylesheet" href="/admin/static/admin-hub.css">
+  <link rel="stylesheet" href="/admin/static/admin-workspaces.css">
 </head>
 <body>
   <header class="hub-header">
@@ -17,7 +18,7 @@
           <img src="/assets/brain-logo.png" alt="">
           <span>Похудение — это есть.рф</span>
         </a>
-        <h1>Админка</h1>
+        <h1 data-admin-workspace="admin">Админка</h1>
       </div>
       <nav class="hub-tabs" aria-label="Разделы админки" role="tablist">
         <button type="button" id="hub-tab-project" role="tab" data-section="project" aria-controls="hub-panel" aria-selected="true">Проект похудения</button>
@@ -35,10 +36,11 @@
     <p class="hub-status" id="hub-status" role="status">Загружаю каталог…</p>
     <div class="hub-recovery" id="hub-recovery" hidden>
       <button class="hub-button" id="hub-retry" type="button">Повторить</button>
-      <a href="/crm">Открыть реестр людей</a>
+      <a href="/admin/client-board/">Открыть CRM</a>
     </div>
     <section id="hub-panel" role="tabpanel" aria-labelledby="hub-tab-project" tabindex="0" hidden></section>
   </main>
+  <script src="/admin/static/admin-workspaces.js" defer></script>
   <script src="/admin/static/admin-hub.js" defer></script>
 </body>
 </html>

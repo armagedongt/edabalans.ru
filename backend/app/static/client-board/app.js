@@ -1008,7 +1008,6 @@ q('#dialog-form').addEventListener('submit',event=>{
  });
 });
 if(!window.BoardReconciliation?.active && !window.BoardRegister?.active){
- document.querySelector('[data-board-view="clients"]')?.setAttribute('aria-current','page');
  if(filter==='leads'){
    drawList();attempt(loadLeads);
    if(selected){

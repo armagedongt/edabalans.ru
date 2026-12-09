@@ -59,10 +59,14 @@ def test_admin_landing_uses_existing_session_and_versioned_hub_assets():
     home = admin.get('/admin', follow_redirects=False)
     assert home.status_code == 200 and home.headers['cache-control'] == 'no-store'
     assert all(tab in home.text for tab in ('Проект похудения', 'Личное', 'Техническое'))
-    asset = re.search(r'(/admin/static/admin-hub\.js\?v=[0-9a-f]{64})', home.text)
-    assert asset is not None
-    assert admin.get(asset[1]).status_code == 200
-    assert guest.get(asset[1]).status_code == 401
+    for filename in ('admin-hub.js', 'admin-workspaces.js', 'admin-workspaces.css'):
+        asset = re.search(rf'(/admin/static/{re.escape(filename)}\?v=[0-9a-f]{{64}})', home.text)
+        assert asset is not None
+        assert admin.get(asset[1]).status_code == 200
+        assert guest.get(asset[1]).status_code == 401
+    board = admin.get('/admin/client-board/')
+    assert board.status_code == 200
+    assert all(f'/admin/static/{asset}' in board.text for asset in ('admin-workspaces.js', 'admin-workspaces.css'))
     assert admin.get('/control', follow_redirects=False).headers['location'] == '/admin'
     assert admin.get('/crm?people=leads').status_code == 200
 

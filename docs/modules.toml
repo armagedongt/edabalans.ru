@@ -1044,7 +1044,7 @@ owns_routes = ["*/bot-api/*broadcast*", "*/bot-api/*manual-message*"]
 
 [[modules]]
 id = "messaging.telegram.engine"
-admin_catalog = [{ category = "service", hub_category = "marketing", order = 40, url = "/admin/messaging", label = "Telegram-бот", icon = "💬", description = "Воронки и материалы Telegram-бота." }]
+admin_catalog = [{ category = "service", hub_category = "marketing", order = 40, url = "/admin/messaging", label = "Telegram-бот", hub_label = "Боты Telegram и MAX", icon = "💬", description = "Воронки и материалы ботов." }]
 parent = "messaging.telegram"
 reads_from = ["platform.content", "platform.commerce", "platform.crm", "products.catalog", "marketing.analytics"]
 card = "docs/knowledge-base/modules/catalog/messaging.telegram.engine.md"
@@ -1124,6 +1124,7 @@ owns_files = [
   "backend/app/static/admin.css", "backend/app/static/admin.html", "backend/app/static/admin.js", "backend/app/static/admin-favicon.svg",
   "backend/app/static/admin-catalog.html",
   "backend/app/static/admin-hub.html", "backend/app/static/admin-hub.css", "backend/app/static/admin-hub.js",
+  "backend/app/static/admin-workspaces.css", "backend/app/static/admin-workspaces.js",
   "work/owner-admin-hub/**",
   "backend/app/static/admin-shell.css", "backend/app/static/admin-shell.js",
   "backend/app/static/crm.css", "backend/app/static/crm.html", "backend/app/static/crm.js",

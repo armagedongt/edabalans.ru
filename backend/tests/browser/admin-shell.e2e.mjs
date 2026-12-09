@@ -124,6 +124,8 @@ const server = createServer((request, response) => {
   const assets = {
     "/admin/static/admin.css": "admin.css",
     "/admin/static/admin-hub.css": "admin-hub.css",
+    "/admin/static/admin-workspaces.css": "admin-workspaces.css",
+    "/admin/static/admin-workspaces.js": "admin-workspaces.js",
     "/admin/static/admin-hub.js": "admin-hub.js",
     "/admin/static/admin-shell.css": "admin-shell.css",
     "/admin/static/admin-shell.js": "admin-shell.js",
@@ -268,7 +270,14 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   assert.deepEqual(await catalog.locator(".hub-group h2").allTextContents(),
     ["Клиенты", "Курсы", "Приложения", "Продукты и оплата", "Контент и привлечение"]);
   const marketing = catalog.getByRole("heading", { name: "Контент и привлечение" }).locator("..");
-  assert.equal(await marketing.getByRole("link", { name: /^Telegram-бот / }).count(), 1);
+  assert.equal(await marketing.getByRole("link", { name: /^Боты Telegram и MAX / }).count(), 1);
+  const workspaceSwitch = header.locator(".admin-workspaces");
+  await workspaceSwitch.locator("summary").click();
+  assert.equal(await workspaceSwitch.getByRole("link", { name: "Клиенты" }).getAttribute("href"), "/admin/client-board/");
+  assert.equal(await workspaceSwitch.getByRole("link", { name: "Боты" }).getAttribute("href"), "/admin/messaging");
+  assert.equal(await workspaceSwitch.getByRole("link", { name: "Админка" }).getAttribute("aria-current"), "page");
+  await page.keyboard.press("Escape");
+  assert.equal(await workspaceSwitch.getAttribute("open"), null);
   assert.equal(await catalog.getByRole("link", { name: /^Брендбук / }).count(), 0);
   assert.equal(await cardsMode.getAttribute("aria-pressed"), "true");
   await listMode.click();
