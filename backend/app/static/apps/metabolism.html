@@ -1,13 +1,13 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Калькулятор метаболизма</title><link rel="stylesheet" href="/assets/site-typography.css"></head><body><div id="metabolism-app"><style>#metabolism-app *{box-sizing: border-box;}
 #metabolism-app{margin: 0px; background: var(--ed-app-bg, rgb(243, 244, 246)); color: rgb(23, 32, 47);}
 #metabolism-app .workspace{width: min(1120px, 100%); margin: auto; padding: 12px clamp(12px, 2.4vw, 24px) 0px;}
-#metabolism-app .top,#metabolism-app dialog header{display: flex; align-items: center; gap: 8px; padding: 8px; background: rgb(255, 255, 255);}
+#metabolism-app .top,#metabolism-app > dialog header{display: flex; align-items: center; gap: 8px; padding: 8px; background: rgb(255, 255, 255);}
 #metabolism-app .top{position: sticky; top: 0px; z-index: 1; border: 1px solid rgb(220, 229, 237); border-radius: 12px; box-shadow: rgba(28, 52, 75, 0.075) 0px 3px 9px;}
-#metabolism-app h1,#metabolism-app h2,#metabolism-app h3,#metabolism-app p,#metabolism-app dl,#metabolism-app dd,#metabolism-app ul{margin: 0px;}
+#metabolism-app :is(h1,h2,h3,p,dl,dd,ul):not([data-edabalans-footer] *){margin: 0px;}
 #metabolism-app h1{flex: 1 1 0%; padding-left: 4px; font-size: clamp(17px, 3vw, 23px); line-height: 1.15;}
-#metabolism-app h2{font-size: 17px; line-height: 1.25;}
-#metabolism-app h3{font-size: 15px; margin-top: 16px;}
-#metabolism-app button,#metabolism-app input,#metabolism-app select{color: inherit; font: inherit;}
+#metabolism-app h2:not([data-edabalans-footer] *){font-size: 17px; line-height: 1.25;}
+#metabolism-app h3:not([data-edabalans-footer] *){font-size: 15px; margin-top: 16px;}
+#metabolism-app :is(button,input,select):not([data-edabalans-footer] *){color: inherit; font: inherit;}
 #metabolism-app button{cursor: pointer;}
 #metabolism-app .icon{flex: 0 0 42px; display: grid; place-items: center; width: 42px; height: 42px; padding: 0px; border: 1px solid var(--ed-work-border); border-radius: 8px; background: rgb(255, 255, 255); color: var(--ed-work-action);}
 #metabolism-app .icon svg{width: 21px; height: 21px; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;}
@@ -45,9 +45,9 @@
 #metabolism-app details label{margin-top: 8px;}
 #metabolism-app .personal-actions{flex-wrap:wrap}
 #metabolism-app .calc-save-status{border-top: 1px solid rgb(220, 229, 237); margin-top: 14px; padding: 14px 0px; font-size: 13px; color: rgb(86, 101, 120);}
-#metabolism-app dialog{padding: 0px; width: min(460px, 100% - 24px); border: 1px solid rgb(220, 229, 237); border-radius: 12px; color: inherit; max-height: 92dvh;}
-#metabolism-app dialog::backdrop{background: rgba(23, 32, 47, 0.4);}
-#metabolism-app dialog header{position: sticky; top: 0px; justify-content: space-between; border-bottom: 1px solid rgb(220, 229, 237); padding-left: 16px;}
+#metabolism-app > dialog{padding: 0px; width: min(460px, 100% - 24px); border: 1px solid rgb(220, 229, 237); border-radius: 12px; color: inherit; max-height: 92dvh;}
+#metabolism-app > dialog::backdrop{background: rgba(23, 32, 47, 0.4);}
+#metabolism-app > dialog header{position: sticky; top: 0px; justify-content: space-between; border-bottom: 1px solid rgb(220, 229, 237); padding-left: 16px;}
 #metabolism-app .dialog-body{padding: 16px;}
 #metabolism-app [hidden]{display: none !important;}
 #metabolism-app .workspace.phone{max-width: 430px;}
@@ -950,7 +950,7 @@ $('#edit-variants').addEventListener('click', () => {
   $('#variants-dialog').showModal();
   $('#variants-editor input').focus();
 });
-for (const dialog of $$('dialog')) {
+for (const dialog of $$(':scope > dialog')) {
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const b=dialog.getBoundingClientRect();if(event.clientX<b.left||event.clientX>b.right||event.clientY<b.top||event.clientY>b.bottom)dialog.close();});
 }
