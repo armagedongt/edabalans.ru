@@ -19,7 +19,7 @@ function connected(value, configured=value) {
   connect.hidden=value; test.hidden=!value; disconnect.hidden=!configured;
 }
 async function inspect() {
-  if (!supported()) {unavailable=true; output.textContent='Открой доску в Chrome на Android по HTTPS.'; return;}
+  if (!supported()) {unavailable=true; output.textContent='Открой доску по HTTPS в обычном Chrome.'; return;}
   const config=await api('config');
   if (!config.enabled) {unavailable=true; output.textContent='Отправка на сервере выключена.'; return;}
   unavailable=false;
