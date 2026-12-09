@@ -1066,6 +1066,7 @@ owns_files = [
   "telegram-bot/service/app/engine.py", "telegram-bot/service/app/formatting.py",
   "telegram-bot/service/app/delivery_registry.py", "telegram-bot/service/app/messenger_resolver.py",
   "telegram-bot/service/app/graph.py", "telegram-bot/service/app/graph_authoring.py", "telegram-bot/service/app/main.py",
+  "telegram-bot/service/app/run_history.py",
   "telegram-bot/service/app/maintenance.py", "telegram-bot/service/app/masterclass_dispatch.py",
   "telegram-bot/service/app/owner_notification_delivery.py",
   "telegram-bot/service/app/metrika.py",
