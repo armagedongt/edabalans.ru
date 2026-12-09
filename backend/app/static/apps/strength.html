@@ -1591,7 +1591,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261209-overview-analytics">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261209-client-apps">
 <script src="/assets/strength-journal-model.js?v=20261208-performed-history"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script>
@@ -3435,6 +3435,7 @@ var screenHistory=null,screenOwner=String(Date.now())+Math.random(),journalWidth
 function screenView(){return {mainTab:app.mainTab,statsTab:app.mainTab==='stats'?app.statsTab:null,modal:app.modal?cloneValue(app.modal):null};}
 function screenKey(view){
   if(view.modal && view.modal.type==='sessionDate')return JSON.stringify({mainTab:view.mainTab,modal:{type:'sessionDate',sessionId:view.modal.sessionId}});
+  if(view.modal?.type==='applications')return JSON.stringify({mainTab:view.mainTab,modal:{type:'applications'}});
   return JSON.stringify(view);
 }
 function screenUrl(view){
@@ -3477,6 +3478,7 @@ window.addEventListener('popstate',function(event){
   var entry=screenHistory.entries[state.position];if(!entry)return;
   var previousView=screenHistory.entries[screenHistory.position].view;
   var tutorialReturn=previousView.modal && previousView.modal.type==='tutorial' && !entry.view.modal;
+  var applicationsReturn=previousView.modal?.type==='applications'&&!entry.view.modal;
   var overviewReturn=previousView.modal?.type==='workoutOverview'&&entry.view.modal?.type!=='workoutOverview'?previousView.modal:null;
   var calendarReturn=previousView.modal?.type==='calendarDay'&&!entry.view.modal?previousView.modal:null;
   var infoReturn=previousView.modal?.type==='exerciseInfo'&&entry.view.modal?.type!=='exerciseInfo'?previousView.modal:null;
@@ -3493,7 +3495,9 @@ window.addEventListener('popstate',function(event){
     app.managerReturnToTemplates=screenHistory.entries.slice(0,state.position).some(function(item){return item.view.modal && item.view.modal.type==='templates';});
   }else{app.managerDraft=null;app.managerUndoStack=[];}
   render();screenHistory.restoring=false;
+  if(app.modal?.type==='applications'&&app.modal.loading)ST.openApplicationSwitcher();
   requestAnimationFrame(function(){
+    if(applicationsReturn)root.querySelector('[data-strength-app-icon]')?.focus({preventScroll:true});
     window.scrollTo(0,entry.scrollY);
     if(infoReturn)focusExerciseInfo(infoReturn);
     if(overviewReturn)focusWorkoutOverview(overviewReturn);
@@ -3577,7 +3581,7 @@ function renderHeaderEmail(expandable){
 }
 function renderHeaderNavigation(showApp,active){
   return '<nav class="st-header-tools" aria-label="Разделы тренировок">'+
-    (showApp?'<span class="st-icon-link st-app-symbol" data-strength-app-icon><img class="st-app-icon" src="/assets/strength-favicon.svg" alt="Силовые тренировки"></span>':'')+
+    (showApp?'<button type="button" class="st-icon-link st-app-symbol" data-strength-app-icon aria-label="Выбрать приложение" aria-haspopup="dialog" onclick="ST.openApplicationSwitcher()"><img class="st-app-icon" src="/assets/strength-favicon.svg" alt=""></button>':'')+
     '<button class="st-help st-icon-link" onclick="ST.openTutorial()" aria-label="Как пользоваться" title="Как пользоваться"'+(active==='tutorial'?' aria-current="page"':'')+'>'+journalIcon('help')+'</button>'+
     '<button class="st-icon-link" onclick="ST.setMainTab(\'stats\',\'statistics\')" aria-label="Статистика" title="Статистика">'+journalIcon('statistics')+'</button>'+
     '<a class="st-icon-link ed-app-account-link" href="'+esc(ACCOUNT_URL)+'" aria-label="Личный кабинет" title="Личный кабинет">'+journalIcon('account')+'</a></nav>';
@@ -5320,7 +5324,21 @@ function renderWorkoutOverview(index,overview,covered){
 function analyticsDialog(title,content,wide){
   return '<div class="st-modal-bg"><section class="st-modal'+(wide?' st-analytics-dialog':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><header class="st-modal-heading"><h2 class="st-modal-title">'+esc(title)+'</h2><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header>'+content+'</section></div>';
 }
+function renderApplicationSwitcher(pending){
+  var routes={dqs:'/dqs',strength:'/training',recipes:'/recipes',metabolism:'/metabolism'};
+  var content=pending.loading?'<p role="status">Загружаю приложения…</p>':pending.error?
+    '<p role="alert">Не удалось загрузить приложения. <button type="button" class="st-modal-btn" onclick="ST.openApplicationSwitcher()">Повторить</button></p>':
+    '<ul class="st-application-list">'+pending.items.filter(function(item){return Object.hasOwn(routes,item.code);}).map(function(item){
+      var title=esc(item.code==='strength'?'Силовые тренировки':item.title);
+      if(item.code==='strength')return '<li><span aria-current="page">'+title+'<small>Текущее приложение</small></span></li>';
+      if(item.app===item.code)return '<li><a href="'+routes[item.code]+'" onclick="ST.guardApplicationSwitch(event)">'+title+'</a></li>';
+      var status=item.maintenance?'На обслуживании':!item.owned?'Нет доступа':'Пока закрыто';
+      return '<li><details><summary>'+title+'<small>'+status+'</small></summary><p>'+esc(item.owned&&item.summary?item.summary:status==='Нет доступа'?'Доступ к приложению не подключён.':status)+'</p></details></li>';
+    }).join('')+'</ul><p class="st-application-switch-status" role="status" hidden></p>';
+  return analyticsDialog('Приложения',content);
+}
 function renderModal(){
+  if(app.modal?.type==='applications')return renderApplicationSwitcher(app.modal);
   if(app.modal?.type==='analyticsHelp'){
     var help=analyticsHelp[app.modal.key];
     return analyticsDialog(help[0],'<p class="st-removal-note">'+esc(help[1])+'</p>');
@@ -5826,6 +5844,30 @@ function showDeliveryNotice(message,error){
 }
 
 window.ST = {
+  guardApplicationSwitch:function(event){
+    if(APP_CONTEXT.canSwitchClient())return;
+    event.preventDefault();
+    var status=root.querySelector('.st-application-switch-status');
+    status.textContent=app.saveError?'Сначала повторите сохранение изменений.':'Дождитесь сохранения изменений.';
+    status.hidden=false;
+  },
+  openApplicationSwitcher:async function(){
+    var pending={type:'applications',loading:true};
+    app.modal=pending;
+    renderWithoutViewportJump();
+    root.querySelector('.st-modal-bg .st-modal-close')?.focus({preventScroll:true});
+    try{
+      var response=await fetch((window.EdabalansAppHost||location.origin)+'/api/account-auth/account',{credentials:'include',cache:'no-store'});
+      if(!response.ok)throw new Error('account unavailable');
+      var account=await response.json();
+      if(!Array.isArray(account.applications)||!account.applications.length)throw new Error('applications unavailable');
+      pending.items=account.applications;
+    }catch(error){pending.error=true;}
+    if(app.modal!==pending)return;
+    pending.loading=false;
+    renderWithoutViewportJump();
+    root.querySelector('.st-modal-bg .st-modal-close')?.focus({preventScroll:true});
+  },
   setScale:function(value){
     value=Number(value);
     if(!Number.isFinite(value) || value<50 || value>150 || value%5!==0)return;
@@ -7559,11 +7601,13 @@ window.ST = {
   closeModal:function(){
     var overview=app.modal?.type==='workoutOverview'?app.modal:null;
     var info=app.modal?.type==='exerciseInfo'?app.modal:null;
+    var applications=app.modal?.type==='applications';
     app.rpeMenu=null;
     app.modal=app.modal?.returnOverview||(overview?.calendarList?{type:'calendarDay',date:overview.calendarDate,calendarAgenda:overview.calendarAgenda,returnAnalytics:overview.returnAnalytics}:app.modal?.returnAnalytics||(info?.boardType===undefined?null:{type:'templates'}));
     render();
     if(info&&!screenHistory?.pending)focusExerciseInfo(info);
     if(overview&&!screenHistory?.pending)focusWorkoutOverview(overview);
+    if(applications&&!screenHistory?.pending)root.querySelector('[data-strength-app-icon]')?.focus({preventScroll:true});
 
   }
 
@@ -7677,7 +7721,7 @@ document.addEventListener('keydown',function(event){
   if(app.startingDraft)return;
   var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open]');
   if(dropdown&&event.key==='Escape'){dropdown.open=false;dropdown.querySelector('summary').focus();return;}
-  if(app.modal&&(app.modal.returnOverview||['journalExerciseRemoval','sessionDate','deleteWorkout','workoutOverview','calendarDay','statsDate','exerciseMove','analyticsHelp','analyticsCalendar','analysisDialog','confirmDelivery','note'].includes(app.modal.type))){
+  if(app.modal&&(app.modal.returnOverview||['journalExerciseRemoval','sessionDate','deleteWorkout','workoutOverview','calendarDay','statsDate','exerciseMove','analyticsHelp','analyticsCalendar','analysisDialog','confirmDelivery','note','applications'].includes(app.modal.type))){
     if(event.key==='Escape'){
       event.preventDefault();
       if(app.rpeMenu){app.rpeMenu=null;renderWithoutViewportJump();}

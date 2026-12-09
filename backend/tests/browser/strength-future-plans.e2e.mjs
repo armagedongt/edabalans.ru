@@ -39,7 +39,13 @@ try {
   await page.clock.setFixedTime(new Date('2026-12-05T12:00:00Z'));
   await page.route(origin+'/**',async route=>{
     const url=new URL(route.request().url()),request=route.request();
-    if(url.pathname==='/training')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><script>window.EdabalansIdentity={source:"native",email:"future@example.test"};</script>'+html});
+    if(url.pathname==='/training')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><script>window.EdabalansIdentity={source:"native",email:"future@example.test"};window.EdabalansAppContext={};</script>'+html});
+    if(url.pathname==='/api/account-auth/account')return route.fulfill({json:{applications:[
+      {code:'strength',title:'Дневник силовых тренировок',app:'strength',owned:true},
+      {code:'dqs',title:'Система оценки качества питания',app:null,owned:false},
+      {code:'recipes',title:'Калькулятор и каталог рецептов',app:'recipes',owned:true},
+      {code:'metabolism',title:'Калькулятор метаболизма',app:null,owned:true,summary:'Откроется после программы.'}
+    ]}});
     if(url.pathname==='/api/apps/strength'){
       if(request.method()==='GET')return route.fulfill({json:{ok:true,user,workout:workout(Number(url.searchParams.get('type'))||1,url.searchParams.has('catalog_only'))}});
       const body=request.postDataJSON();
@@ -85,6 +91,26 @@ try {
     }catch{return route.abort();}
   });
   await page.goto(origin+'/training');
+  const appSwitch=page.getByRole('button',{name:'Выбрать приложение',exact:true});
+  await appSwitch.click();
+  const apps=page.getByRole('dialog',{name:'Приложения',exact:true});
+  assert.equal(await apps.getByRole('link',{name:'Калькулятор и каталог рецептов'}).getAttribute('href'),'/recipes');
+  await apps.locator('summary').filter({hasText:'Система оценки качества питания'}).click();
+  await apps.getByText('Доступ к приложению не подключён.').waitFor();
+  await page.evaluate(()=>{
+    const context=window.EdabalansAppContext;
+    window.restoreAppSwitchGuard=context.canSwitchClient;
+    context.canSwitchClient=()=>false;
+  });
+  await apps.getByRole('link',{name:'Калькулятор и каталог рецептов'}).click();
+  await apps.getByText('Дождитесь сохранения изменений.').waitFor();
+  assert.equal(new URL(page.url()).pathname,'/training');
+  await page.evaluate(()=>{window.EdabalansAppContext.canSwitchClient=window.restoreAppSwitchGuard;});
+  assert.equal(await apps.locator('[aria-current="page"]').textContent(),'Силовые тренировкиТекущее приложение');
+  await page.keyboard.press('Escape');
+  await apps.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>document.activeElement?.matches('[data-strength-app-icon]'));
+
   await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
   await page.getByRole('button',{name:'Скрыта',exact:true}).click();
   await page.getByRole('button',{name:'Вернуться к тренировкам',exact:true}).click();

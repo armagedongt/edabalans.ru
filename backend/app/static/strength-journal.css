@@ -445,7 +445,7 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 #strength-app .st-top-email .ed-client-button{width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .st-header-tools{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:center;gap:4px;min-width:0}
 #strength-app .st-top .st-header-tools :is(.st-icon-link,.ed-app-switch-button){width:100%!important;min-width:0!important;height:36px;margin:0;padding:4px}
-#strength-app .st-top .st-app-symbol{display:grid;place-items:center;cursor:default}
+#strength-app .st-top .st-app-symbol{display:grid;place-items:center;cursor:pointer}
 #strength-app .st-top .st-header-tools .st-app-icon{margin:0}
 #strength-app .st-top .st-header-tools .ed-app-switch-button{justify-content:center}
 .st-template-select{display:none;position:relative;flex:1;min-width:0}
@@ -742,3 +742,10 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
  #strength-app .st-analysis-header>.st-top-email{flex-basis:26%}
  #strength-app .st-analysis-header .st-types{flex:1}
 }
+
+.st-application-list{display:grid;gap:6px;list-style:none;padding:0;margin:0}
+.st-application-list :is(a,summary,[aria-current]){display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:8px 10px;border:1px solid var(--st-accent-line);border-radius:8px;color:var(--st-accent);background:#fff;text-decoration:none}
+.st-application-list small{flex:none;color:#526373;font-size:12px}
+.st-application-list :is(a,summary):hover,.st-application-list [aria-current]{background:var(--st-accent-soft)}
+.st-application-list summary{cursor:pointer}
+.st-application-list details p{margin:4px 10px 6px}
