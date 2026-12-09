@@ -66,7 +66,7 @@ function refresh(){
     return;
   }
   const requested=new URLSearchParams(location.search).get('user');
-  if(!requested&&!clients.some(p=>p.id===selected&&matchesFilter(p))){selected=clients.find(matchesFilter)?.id||'';tab='overview';chosenDay=0;}
+  if(!requested&&!clients.some(p=>p.id===selected&&matchesFilter(p))){selected=clients.find(matchesFilter)?.id||'';chosenDay=0;}
   drawList();
   if(selected&&requested)q('#workspace').classList.add('detail-open');
   if(selected&&(innerWidth>980||q('#workspace').classList.contains('detail-open')))await loadSelectedCard();
@@ -169,6 +169,7 @@ function boardUrl(includeUser=true){
    else url.searchParams.delete(key);
  }
  if(includeUser&&selected)url.searchParams.set('user',selected);else url.searchParams.delete('user');
+ if(tab==='overview')url.searchParams.delete('tab');else url.searchParams.set('tab',tab);
  history.replaceState(null,'',url);
 }
 function leadFacts(person){
@@ -237,7 +238,7 @@ function chooseFilter(next){
  leadScope='non_buyers';
  for(const key of leadOptionKeys)leadOptions.delete(key);
  selected=filter==='leads'?'':clients.find(matchesFilter)?.id||'';
- tab='overview';chosenDay=0;profileController?.abort();generalProfiles.clear();
+ chosenDay=0;profileController?.abort();generalProfiles.clear();
  q('#workspace').classList.remove('detail-open');
  boardUrl(false);
  if(filter==='leads'){
@@ -545,11 +546,9 @@ function say(text){
 async function openCard(id,focusTasks){
  const changed=selected!==id;
  if(changed)generalProfiles.clear();
- selected=id;tab='overview';chosenDay=0;
- const url=new URL(location.href);
- url.searchParams.set('user',id);
- url.searchParams.delete('tab');
- history.replaceState(null,'',url);
+ selected=id;chosenDay=0;
+ if(focusTasks)tab='overview';
+ boardUrl();
  if(changed)q('#detail').scrollTop=0;
  q('#workspace').classList.add('detail-open');drawList();
  if(clients.some(person=>person.id===id))renderDetail();
@@ -617,7 +616,7 @@ document.addEventListener('click',event=>{
     if(!p.contacts?.[d.chat])return;
     showModal('contact',names[d.chat],'<p class="subtitle">'+escapeHTML(p.name||p.email||'Без имени')+' · ID '+escapeHTML(p.contacts[d.chat].id||'не указан')+'</p><p><a class="control" href="'+base+'/?view=history&amp;user='+encodeURIComponent(p.id)+'">Открыть контакты</a></p>',false);return;}
   if(d.tab){
-   tab=d.tab;chosenDay=0;renderDetail();
+   tab=d.tab;chosenDay=0;boardUrl(q('#workspace').classList.contains('detail-open'));renderDetail();
    if(clients.some(person=>person.id===selected)){
      if(tab==='materials')attempt(()=>loadMaterials(selected));
      if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(selected));
