@@ -81,6 +81,7 @@
 | Мастер-класс | `knowledge-base/modules/masterclass/README.md` |
 | Калорийный курс | `knowledge-base/modules/catalog/products.calories.md` → `knowledge-base/modules/calories/COURSE_RUNTIME.md` |
 | Курс по тренировкам: назначение, программа, материалы, источники и вопросы | [Постоянная документация](knowledge-base/modules/training/README.md), модуль `products.training` |
+| Приложение «Силовые тренировки»: экраны, сохранение, права и правила журнала | [Справочник приложения](knowledge-base/modules/catalog/products.strength.md), модуль `products.strength` |
 | Telegram — фактическая логика | `TELEGRAM_BOT_CURRENT_LOGIC.md` |
 | Telegram — дополнительные правила модулей | `knowledge-base/modules/telegram/MODULE_DEVELOPMENT_STANDARD.md` |
 | Каталог материалов | `CONTENT_CATALOG.md` |
