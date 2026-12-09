@@ -13,6 +13,8 @@
   };
   const tabs = Array.from(document.querySelectorAll(".hub-tabs [data-section]"));
   const panel = document.querySelector("#hub-panel");
+  const viewButtons = [...document.querySelectorAll(".hub-views [data-layout]")];
+  const linkedApps = {"/dqs": "/admin/dqs", "/training": "/admin/strength", "/metabolism": "/admin/metabolism"};
   const status = document.querySelector("#hub-status");
   const recovery = document.querySelector("#hub-recovery");
   let selected = tabs.find(tab => tab.dataset.section === new URLSearchParams(location.search).get("section")) || tabs[0];
@@ -55,7 +57,10 @@
       anchor.rel = "noopener noreferrer";
     }
 
-    const icon = element("span", "hub-card-icon", entry.icon);
+    const managedPath = linkedApps[url.pathname];
+    const managedIcon = url.origin !== location.origin && managedPath
+      ? entries.find(item => item.url === managedPath)?.icon : null;
+    const icon = element("span", "hub-card-icon", managedIcon || entry.icon);
     icon.setAttribute("aria-hidden", "true");
     const copy = element("span");
     copy.append(element("strong", "", entry.hub_label || entry.label));
@@ -154,6 +159,21 @@
       status.textContent = "Не удалось выйти. Попробуйте ещё раз.";
     }
   }
+
+  function setLayout(layout) {
+    panel.dataset.layout = layout;
+    for (const button of viewButtons) button.setAttribute("aria-pressed", String(button.dataset.layout === layout));
+  }
+
+  for (const button of viewButtons) button.addEventListener("click", () => {
+    const url = new URL(location.href);
+    const layout = button.dataset.layout;
+    if (layout === "list") url.searchParams.set("layout", layout);
+    else url.searchParams.delete("layout");
+    history.replaceState(null, "", url);
+    setLayout(layout);
+  });
+  setLayout(new URLSearchParams(location.search).get("layout") === "list" ? "list" : "cards");
 
   document.querySelector("#hub-retry").addEventListener("click", load);
   document.querySelector("#hub-logout").addEventListener("click", logout);
