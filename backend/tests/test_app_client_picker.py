@@ -88,6 +88,29 @@ def test_favorites_persist_on_server_and_item_changes_do_not_replace_another_dev
     assert client.post(endpoint,json={'app_code':'strength','user_id':'invalid','favorite':True}).status_code == 422
 
 
+def test_global_favorite_is_independent_of_application_favorites_and_shared_with_admin(setup):
+    client, _, ids, sign_in = setup
+    sign_in(0)
+    endpoint = '/api/apps/manager/favorites'
+    admin_endpoint = '/admin/api/apps/client-favorites'
+    selected = str(ids[1])
+    admin = ('admin', 'admin-test')
+    for code in ('metabolism', 'global'):
+        response = client.post(endpoint, json={'app_code': code, 'user_id': selected, 'favorite': True})
+        assert response.status_code == 200 and response.json()['favorite_ids'] == [selected]
+
+    assert client.get(admin_endpoint, params={'app_code': 'global'}, auth=admin).json()['favorite_ids'] == [selected]
+    assert client.get(endpoint, params={'app_code': 'strength'}).json()['favorite_ids'] == []
+    removed = client.post(admin_endpoint, auth=admin, json={'app_code': 'global', 'user_id': selected, 'favorite': False})
+    assert removed.status_code == 200 and removed.json()['favorite_ids'] == []
+    assert client.get(endpoint, params={'app_code': 'metabolism'}).json()['favorite_ids'] == [selected]
+    assert client.get(endpoint, params={'app_code': 'global'}).json()['favorite_ids'] == []
+
+    sign_in(1)
+    assert client.get(endpoint, params={'app_code': 'global'}).status_code == 401
+    assert client.post(endpoint, json={'app_code': 'global', 'user_id': selected, 'favorite': True}).status_code == 401
+
+
 def test_strength_directory_uses_real_records_not_just_opened_or_model_examples(setup):
     client,factory,ids,sign_in=setup;sign_in(0)
     with factory() as db:

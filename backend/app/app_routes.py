@@ -2330,16 +2330,19 @@ def app_manager_context(request: Request, app_user: str = "", db: Session = Depe
 ClientPickerApp = Literal["account", "strength", "dqs", "metabolism", "recipes", "dashboard"]
 
 
+ClientFavoriteScope = ClientPickerApp | Literal["global"]
+
+
 class ClientFavoritesIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    app_code: ClientPickerApp
+    app_code: ClientFavoriteScope
     user_id: uuid.UUID | None = None
     favorite: bool | None = None
     import_ids: list[uuid.UUID] = Field(default_factory=list, max_length=100)
 
 
 @router.get("/api/apps/manager/favorites")
-def manager_favorites(request: Request, app_code: ClientPickerApp = "strength",
+def manager_favorites(request: Request, app_code: ClientFavoriteScope = "strength",
                       _: str = Depends(require_application_manager), db: Session = Depends(get_db)) -> JSONResponse:
     return JSONResponse(client_favorites(db, favorites_owner(db, request), app_code), headers={"Cache-Control": "no-store"})
 
@@ -2353,7 +2356,7 @@ def save_manager_favorites(body: ClientFavoritesIn, request: Request,
 
 
 @router.get("/admin/api/apps/client-favorites")
-def admin_favorites(request: Request, app_code: ClientPickerApp = "strength",
+def admin_favorites(request: Request, app_code: ClientFavoriteScope = "strength",
                     _: str = Depends(require_admin), db: Session = Depends(get_db)) -> JSONResponse:
     return JSONResponse(client_favorites(db, favorites_owner(db, request), app_code), headers={"Cache-Control": "no-store"})
 

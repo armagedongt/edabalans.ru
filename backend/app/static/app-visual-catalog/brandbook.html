@@ -214,7 +214,7 @@
       }
       const picker=document.getElementById('brandbook-client-picker');
       const switcher=document.getElementById('brandbook-app-switch');
-      const {mount}=await import('/assets/app-client-picker.mjs?v=20261208-final-cabinet');
+      const {mount}=await import('/assets/app-client-picker.mjs?v=20261209-shared-favorites');
       mount(picker,'strength',context,location.origin);
       mount(switcher,'account',context,location.origin);
       picker.hidden=switcher.hidden=false;

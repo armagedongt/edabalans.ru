@@ -8,21 +8,23 @@ const output=process.env.QA_OUT;assert(output);await mkdir(output,{recursive:tru
 const ids=[1,2,3,4].map(n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'));
 const clients=[['Анна','anna@example.test',true,1],['Борис','boris@example.test',true,45],['Виктор','viktor@example.test',false,0],['Поздний','late@example.test',false,0]].map(([display_name,email,used,days],i)=>({user_id:ids[i],display_name,email,has_record:used,has_plan:i===0,has_fact:i===0,last_workout_date:i===0?'2026-11-30':null,has_opened_app:used,first_opened_at:used?'2026-01-01T00:00:00Z':null,last_opened_at:used?new Date(Date.now()-days*86400000).toISOString():null}));
 const browser=await chromium.launch({executablePath:process.env.QA_CHROMIUM_EXECUTABLE||undefined}),evidence=[];
-try{for(const width of [360,430,768,1440]){
- const page=await browser.newPage({viewport:{width,height:900}}),requests=[],errors=[];let reads=0,lateRelease,lateGate=null,serverFavorites=[];
+try{for(const width of [360,430,600,601,768,1440]){
+ const page=await browser.newPage({viewport:{width,height:900}}),requests=[],errors=[];let reads=0,lateRelease,lateGate=null,writeRelease,writeGate=null,serverFavorites={strength:[],global:[]};
  page.on('pageerror',e=>errors.push(e.message));
  const handleRoute=async route=>{
   const url=new URL(route.request().url());
   if(url.pathname==='/training')return route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/site-typography.css"><style>body{margin:0;padding:14px;background:#f5f5f7;font:14px var(--ed-font-body,Arial)}.st-top{display:flex;align-items:center}</style><div id="strength-app" data-journal-header="'+(width>=820?'desktop':'mobile')+'"><div class="st-top"><span class="st-top-email">owner@example.test</span><div class="st-header-tools"><span data-strength-app-icon><img alt="" src="/assets/strength-favicon.svg"></span></div></div></div><script type="module">import {mount} from "/assets/app-client-picker.mjs";const selected=new URL(location.href).searchParams.get("app_user");window.canSwitch=true;window.EdabalansAppContext={canSwitchClient:()=>window.canSwitch};mount(document.querySelector("#strength-app"),"strength",{can_manage:true,actor:{user_id:"owner",email:"owner@example.test"},selected:selected?{user_id:selected,email:"anna@example.test"}:null,dashboard_url:location.origin+"/admin/client-diary"},location.origin);</script></html>'});
   if(url.pathname==='/assets/app-client-picker.mjs')return route.fulfill({contentType:'text/javascript',body:module});
   if(url.pathname==='/api/apps/manager/favorites'){
-   if(route.request().method()==='POST'){
-    const body=JSON.parse(route.request().postData());
-    if(body.import_ids)serverFavorites=[...new Set([...serverFavorites,...body.import_ids])];
-    else if(body.favorite)serverFavorites=[...new Set([...serverFavorites,body.user_id])];
-    else serverFavorites=serverFavorites.filter(id=>id!==body.user_id);
-   }
-   return route.fulfill({json:{ok:true,favorite_ids:serverFavorites}});
+   const body=route.request().method()==='POST' ? JSON.parse(route.request().postData()) : null;
+   const code=body?.app_code ?? url.searchParams.get('app_code');
+   if(body?.favorite && code==='strength' && writeGate) await writeGate;
+   let ids=serverFavorites[code] || [];
+   if(body?.import_ids) ids=[...new Set([...ids,...body.import_ids])];
+   else if(body?.favorite) ids=[...new Set([...ids,body.user_id])];
+   else if(body) ids=ids.filter(id=>id!==body.user_id);
+   serverFavorites[code]=ids;
+   return route.fulfill({json:{ok:true,favorite_ids:ids}});
   }
   if(url.pathname==='/api/apps/manager/users'){
    const params=url.searchParams,scope=params.get('scope'),q=(params.get('q')||'').toLowerCase(),favorites=params.getAll('favorite_ids');requests.push({scope,q,app:params.get('app_code')});
@@ -44,6 +46,8 @@ try{for(const width of [360,430,768,1440]){
  await page.route('http://127.0.0.1:8828/**',handleRoute);
  await page.goto('http://127.0.0.1:8828/training');await page.getByRole('button',{name:'Выбрать клиента',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Выбрать клиента'}),rows=dialog.locator('.ed-client-row');
+ const localStar = name => dialog.getByRole('button',{name:'Избранное в этом приложении: '+name,exact:true});
+ const globalStar = name => dialog.getByRole('button',{name:'Избранное во всех приложениях: '+name,exact:true});
  const input=dialog.getByRole('searchbox'),filter=dialog.getByRole('button',{name:'Есть записи тренировок',exact:true});
  assert.equal(await filter.getAttribute('aria-pressed'),'false');
  assert.equal(await dialog.getByRole('button',{name:'Избранное',exact:true}).count(),0);
@@ -51,13 +55,24 @@ try{for(const width of [360,430,768,1440]){
  await rows.filter({hasText:'viktor@example.test'}).waitFor();
  assert.equal(requests[0].scope,'all');
  assert((await rows.innerText()).includes('Пока нет записей'));
- await dialog.getByRole('button',{name:'Добавить в избранное: Виктор',exact:true}).click();
- await dialog.getByRole('button',{name:'Убрать из избранного: Виктор',exact:true}).waitFor();
+ writeGate=new Promise(resolve=>{writeRelease=resolve;});
+ await localStar('Виктор').click();
+ await globalStar('Виктор').click();
  assert.equal(await dialog.locator('#ed-client-favorites').count(),0,'search shows one matching row, even when it is a favorite');
- await input.fill('');
- const savedFavorite=dialog.locator('#ed-client-favorites').getByRole('button',{name:'Убрать из избранного: Виктор',exact:true});
+ await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
+ await page.getByRole('button',{name:'Выбрать клиента',exact:true}).click();
+ writeRelease();
+ await page.waitForFunction(()=>document.querySelector('[aria-label="Избранное во всех приложениях: Виктор"]')?.ariaPressed==='true');
+ assert.deepEqual(serverFavorites,{strength:[ids[2]],global:[ids[2]]});
+ await page.screenshot({path:path.join(output,`${width}-selected-stars.png`)});
+ const savedFavorite=dialog.locator('#ed-client-favorites').getByRole('button',{name:'Избранное в этом приложении: Виктор',exact:true});
  await savedFavorite.waitFor();
+ assert.equal(await rows.count(),1,'two marks share one row');
+ assert((await savedFavorite.boundingBox()).x<(await globalStar('Виктор').boundingBox()).x);
  assert.equal(await savedFavorite.evaluate(el=>getComputedStyle(el).color),'rgb(167, 93, 16)');
+ await globalStar('Виктор').click();
+ await page.waitForFunction(()=>document.querySelector('[aria-label="Избранное во всех приложениях: Виктор"]')?.ariaPressed==='false');
+ assert.deepEqual(serverFavorites,{strength:[ids[2]],global:[]});
  assert.equal(reads,0,'favorite does not open or switch the account');
  lateGate=new Promise(resolve=>{lateRelease=resolve;});
  await input.fill('Поздний');
@@ -71,11 +86,11 @@ try{for(const width of [360,430,768,1440]){
  assert((await rows.first().innerText()).includes('Последняя тренировка · 30.11.2026'));
  assert((await rows.filter({hasText:'boris@example.test'}).innerText()).includes('Есть запись тренировки'));
  assert.equal(await dialog.locator('#ed-client-favorites').count(),0,'workout filter hides the favorites group');
- await dialog.getByRole('button',{name:'Добавить в избранное: Анна',exact:true}).click();
- await dialog.getByRole('button',{name:'Убрать из избранного: Анна',exact:true}).waitFor();
+ await localStar('Анна').click();
+ await page.waitForFunction(()=>document.querySelector('[aria-label="Избранное в этом приложении: Анна"]')?.ariaPressed==='true');
  assert.equal(await rows.filter({hasText:'anna@example.test'}).count(),1,'favorite appears once among matching clients');
- await dialog.getByRole('button',{name:'Убрать из избранного: Анна',exact:true}).click();
- await dialog.getByRole('button',{name:'Добавить в избранное: Анна',exact:true}).waitFor();
+ await localStar('Анна').click();
+ await page.waitForFunction(()=>document.querySelector('[aria-label="Избранное в этом приложении: Анна"]')?.ariaPressed==='false');
  await input.fill('Анна');
  await page.waitForFunction(()=>document.querySelectorAll('.ed-client-row').length===1);
  assert.equal(await savedFavorite.count(),0,'typed search only shows matching results');
@@ -90,7 +105,7 @@ try{for(const width of [360,430,768,1440]){
   return document.querySelector('#ed-client-favorites .ed-client-row')?.textContent;
  });
  assert(immediatelyVisible?.includes('Виктор'),'first picker render already contains the preloaded favorite');
- await otherPage.getByRole('button',{name:'Убрать из избранного: Виктор',exact:true}).waitFor();
+ await otherPage.getByRole('button',{name:'Избранное в этом приложении: Виктор',exact:true}).waitFor();
  assert.equal(await otherPage.evaluate(()=>localStorage.length),0,'second device sees server favorites without local storage');
  const own=dialog.getByRole('button',{name:'Мои данные',exact:true});
  assert.equal(await dialog.locator('header').getByRole('button',{name:'Мои данные',exact:true}).count(),1);
@@ -99,6 +114,7 @@ try{for(const width of [360,430,768,1440]){
  const identity=rows.filter({hasText:'anna@example.test'}).locator('.ed-client-identity'),activity=rows.filter({hasText:'anna@example.test'}).locator('.ed-client-activity');
  const identityBox=await identity.boundingBox(),activityBox=await activity.boundingBox();assert(activityBox.y>=identityBox.y+identityBox.height,'date stays on the second line');
  assert.equal(await identity.evaluate(el=>getComputedStyle(el).whiteSpace),'nowrap');
+ if(width<=600){const popup=await dialog.boundingBox();assert.deepEqual(popup,{x:0,y:0,width,height:900});}
  await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:path.join(output,`${width}-favorites.png`)});
  assert.equal(await dialog.evaluate(el=>el.scrollWidth>el.clientWidth),false);
  const box=await dialog.boundingBox();assert(box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=900);
