@@ -803,6 +803,10 @@ function showModal(next,title,body,withSave=true){
   mode=next;
   q('#modal-title').textContent=title;
   q('#dialog-body').innerHTML=body;
+  if(next==='notifications'&&window.BoardLeadInbox){
+    q('#dialog-body').insertAdjacentHTML('beforeend',window.BoardLeadInbox.placeholder);
+    window.BoardLeadInbox.mount(q('#dialog-body'));
+  }
   q('#dialog-save').hidden=!withSave;
   q('#dialog').showModal();
 }
@@ -984,7 +988,7 @@ document.addEventListener('click',event=>{
         await request('/'+d.handleUser,change);
         await refreshing?.catch(()=>{});
         await refresh();
-        if(q('#dialog').open&&mode==='notifications')q('#dialog-body').innerHTML=notificationsBody();
+        if(q('#dialog').open&&mode==='notifications')q('#dialog-body > .notification-block').outerHTML=notificationsBody();
         say('В обработанных');
       }finally{b.disabled=false;}
     });
