@@ -108,6 +108,14 @@ class PersonalPaidLinkCreateIn(PersonalLinkCreateIn):
     email: str = Field(min_length=3, max_length=320)
 
 
+def validate_personal_link_dqs(db: Session, user: User | None, resource_codes: list[str]) -> None:
+    if user is None or "dqs" not in resource_codes or "ACCESS_MASTERCLASS" in resource_codes:
+        return
+    active = active_resource_codes(db, user.id)
+    if "ACCESS_MASTERCLASS_LEGACY" in active and "ACCESS_MASTERCLASS" not in active:
+        raise HTTPException(422, "Добавьте текущий Мастер-класс, чтобы предложить DQS")
+
+
 def resource_link_response(
     action: str,
     *,
@@ -955,6 +963,7 @@ def create_personal_link(
     )
     if not email:
         raise HTTPException(422, "У этого человека нет email для персональной ссылки")
+    validate_personal_link_dqs(db, user, body.resource_codes)
     settings_by_code = {item.resource_code: item for item in body.resource_settings}
     if len(settings_by_code) != len(body.resource_settings):
         raise HTTPException(422, "Один продукт нельзя указывать в ссылке дважды")
@@ -1035,6 +1044,7 @@ def create_paid_personal_link(
     if not EMAIL_RE.fullmatch(email):
         raise HTTPException(422, "Введите корректный email")
     target_user = user_for_email(db, email)
+    validate_personal_link_dqs(db, target_user, body.resource_codes)
     if body.final_amount <= 0:
         raise HTTPException(422, "Для оплаты укажите сумму больше нуля")
     needs_initial_password = target_user is None or db.get(AccountCredential, target_user.id) is None

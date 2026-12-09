@@ -32,8 +32,8 @@
   font-size: 14px;
 }
 .board-offer-dialog input[readonly] { background: #f7fafc; }
-.board-offer-dialog [data-offer-app-list] label { display: flex; align-items: center; gap: 8px; min-height: 36px; }
-.board-offer-dialog [data-offer-app-list] input { display: inline-block; width: 18px; min-height: 18px; margin: 0; accent-color: var(--ed-work-action); }
+.board-offer-dialog [data-offer-app-list] label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(126px, 42%); align-items: center; gap: 8px; min-height: 36px; }
+.board-offer-dialog [data-offer-app-list] select { width: 100%; min-height: 34px; padding: 3px 4px; font: inherit; border: 1px solid var(--blue-line); border-radius: 7px; color: var(--blue); background: white; }
 .board-offer-dialog [data-offer-apps] { margin: 0 0 14px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
 .board-offer-mode, .board-offer-email-hint { color: var(--muted, #586878); font-size: 12px; }
 .board-offer-mode { margin: 4px 0 12px; }

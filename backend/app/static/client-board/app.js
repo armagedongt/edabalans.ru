@@ -84,7 +84,12 @@ function refresh(){
 async function loadCard(id){
  const data=await request('/'+id);
  details[id]=data;
- if(selected===id){renderDetail(); if(tab==='materials')await loadMaterials(id); else if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(id,!document.body.dataset.preview));}
+ if(selected===id){
+   renderDetail();
+   if(tab==='materials')await loadMaterials(id);
+   if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(id,!document.body.dataset.preview));
+   if(tab==='access'&&!generalProfiles.has(id))attempt(()=>loadGeneralProfile(id));
+ }
 }
 async function loadSelectedCard(){
  const id=selected;
@@ -105,6 +110,9 @@ async function loadGeneralProfile(id){
    if(!clients.some(person=>person.id===id)){
      renderDetail();
      if(tab==='access')attempt(()=>loadAccessDraft(id));
+   }else if(tab==='access'){
+     const panel=q('#contacts-and-login');
+     if(panel)panel.outerHTML=contactsPanel(profile(id),user);
    }
    return user;
  }catch(error){
@@ -627,16 +635,24 @@ function coursesPanel(p){
  }).join('');
  return program+others;
 }
-function contactsPanel(p){
+function profileContacts(user,platform){
+ return (user?.messengers||[]).filter(row=>row.platform===platform)
+   .map(row=>[row.username,row.platform_user_id].filter(Boolean).join(' · ')).filter(Boolean);
+}
+function contactsPanel(p,user){
  const line=(name,value,action='')=>'<div class="contact-line"><b>'+name+'</b><span>'+escapeHTML(value)+'</span>'+action+'</div>';
  const action=(key,label)=>'<button class="control" type="button" data-action="'+key+'">'+label+'</button>';
  const tg=p.contacts.tg, max=p.contacts.max;
- const email=p.email||'—';
+ const emails=(user?.emails||[]).map(row=>row.email).filter(Boolean);
+ const telegram=profileContacts(user,'telegram');
+ const maxAccounts=profileContacts(user,'max');
+ const phones=(user?.phones||[]).map(row=>row.phone).filter(Boolean);
  return section('Контакты и вход','<div class="contact-grid">'+
-   line('Почта',email,p.email?action('copy-email','Копировать'):'')+
-   line('Telegram',tg?.url?.replace(/^https:\/\/t.me\//,'@')||tg?.id||'—')+
-   line('ID MAX',max?.id||'—')+
-   line('Пароль','',p.email?action('credential-copy','Копировать')+action('credential-set','Задать новый'):'')+'</div>');
+   line('Почта',emails.join(', ')||p.email||'—',p.email?action('copy-email','Копировать'):'')+
+   line('Telegram',telegram.join(', ')||tg?.url?.replace(/^https:\/\/t.me\//,'@')||tg?.id||'—')+
+   line('MAX',maxAccounts.join(', ')||max?.id||'—')+
+   (phones.length?line('Телефон',phones.join(', ')):'')+
+   line('Пароль','',p.email?action('credential-copy','Копировать')+action('credential-set','Задать новый'):'')+'</div>','','contacts-and-login');
 }
 function offerPanel(p){
  const active=p.offers.map(o=>item(o.title,o.expires?'До '+stamp(o.expires):'Личный кабинет','<strong class="row-total">'+money(o.amount)+'</strong>')).join('');
@@ -705,7 +721,7 @@ function renderGeneralDetail(pane,user){
  const groups={
    overview:sections.source+leadInfo+funnelPanel(pane,p.id,!buyer)+sections.tags+notesPanel(p.id)+supplementaryPanel(user,used),
    course:sections.courses,
-   access:accessPanel(p)+offerPanel({...p,offers:[],offerState:'Нет подходящих предложений'})+contactsPanel(p),
+   access:accessPanel(p)+offerPanel({...p,offers:[],offerState:'Нет подходящих предложений'})+contactsPanel(p,user),
    payments:sections.payments,
    materials:section('Разборы и файлы','<p class="muted">Материалы в этой карточке пока не доступны.</p>'),
    chat:chatSection,
@@ -745,7 +761,7 @@ function renderDetail(){
    overview:()=>finance+closeout+tasksPanel(p)+funnelPanel(pane,p.id,false)+notesPanel(p.id)+consultationPanel(p)+
      supplementaryPanel(user)+(p.archived||closeout?'':'<div class="archive-action">'+archive+'</div>'),
    course:()=>coursesPanel(p),
-   access:()=>accessPanel(p)+offerPanel(p)+contactsPanel(p),
+   access:()=>accessPanel(p)+offerPanel(p)+contactsPanel(p,user),
    payments:()=>paid+(p.historicalSources?.length && window.BoardReconciliation
        ? section('История из источников',window.BoardReconciliation.records(p.historicalSources)) : ''),
    materials:()=>materialPanel(p),
@@ -795,16 +811,17 @@ async function openProfileEditor(id){
  if(selected!==id||q('#dialog').open)return;
  editProfileId=id;
  const emails=(user.emails||[]).map(row=>row.email).filter(Boolean);
- const accounts=(platform)=>(user.messengers||[]).filter(row=>row.platform===platform)
-   .map(row=>[row.username,row.platform_user_id].filter(Boolean).join(' · ')).filter(Boolean).join(', ');
+ const phones=(user.phones||[]).map(row=>row.phone).filter(Boolean);
+ const contacts=(title,values)=>'<div class="profile-contact"><b>'+title+'</b><div>'+
+   values.map(value=>'<div>'+escapeHTML(value)+'</div>').join('')+(values.length?'':'—')+'</div></div>';
  showModal('profile','Редактировать карточку',
    '<label>Имя<input name="display_name" maxlength="255" value="'+escapeHTML(user.display_name||'')+'"></label>'+
-   '<label>Привязанная почта<input readonly value="'+escapeHTML(emails.join(', ')||'—')+'"></label>'+
+   contacts('Привязанная почта',emails)+(phones.length?contacts('Телефон',phones):'')+
    '<label>Добавить почту<input type="email" name="email" maxlength="320" placeholder="name@example.com"></label>'+
    '<button type="button" class="control" data-action="profile-email">Привязать почту</button>'+
-   '<label>Telegram<input readonly value="'+escapeHTML(accounts('telegram')||'—')+'"></label>'+
+   contacts('Telegram',profileContacts(user,'telegram'))+
    '<button type="button" class="control" data-messenger-link="telegram">Ссылка для Telegram</button>'+
-   '<label>MAX<input readonly value="'+escapeHTML(accounts('max')||'—')+'"></label>'+
+   contacts('MAX',profileContacts(user,'max'))+
    '<button type="button" class="control" data-messenger-link="max">Ссылка для MAX</button>'+
    '<label data-messenger-result hidden>Ссылка для клиента<input readonly></label>'+
    '<p class="muted" role="status" data-editor-status></p>');
@@ -929,6 +946,7 @@ document.addEventListener('click',event=>{
    if(clients.some(person=>person.id===selected)){
      if(tab==='materials')attempt(()=>loadMaterials(selected));
      if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(selected));
+     if(tab==='access'&&!generalProfiles.has(selected))attempt(()=>loadGeneralProfile(selected));
    }else if(tab==='access'&&selected)attempt(()=>loadAccessDraft(selected));
    return;
  }

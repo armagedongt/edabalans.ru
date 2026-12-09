@@ -172,6 +172,10 @@ def grant_resources(
     from app.application_access_service import APP_CODES
 
     resources = resources_for_codes(db, resource_codes)
+    if source in {"personal_free_link", "paid_personal_link"} and any(
+        code in resources and (start_modes or {}).get(code) == "open" for code in APP_CODES
+    ):
+        db.execute(select(User.id).where(User.id == user.id).with_for_update())
     now = datetime.now(timezone.utc)
     granted: list[str] = []
     for code, resource in resources.items():

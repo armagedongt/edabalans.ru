@@ -53,21 +53,20 @@
         cell.append(button);
       }
     }
-    refreshLevels();
     const list = dialog.querySelector('[data-offer-app-list]');
     list.replaceChildren();
     dialog.querySelector('[data-offer-apps]').hidden = !activeApplications.length;
     for (const [code, name] of activeApplications) {
       const label = document.createElement('label');
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.name = 'open_app';
-      checkbox.value = code;
-      checkbox.disabled = (existingRanks.get(code) || 0) >= 2;
-      if (checkbox.disabled) checkbox.checked = true;
-      label.append(checkbox, ' ' + name);
+      const select = document.createElement('select');
+      select.dataset.appCode = code;
+      for (const [value, text] of [
+        ['', 'Как обычно'], ['1', 'Дать право'], ['2', 'Открыть сразу'],
+      ]) select.add(new Option(text, value));
+      label.append(name, select);
       list.append(label);
     }
+    refreshLevels();
   }
 
   function courseRanks(states, openCourseCodes) {
@@ -104,6 +103,13 @@
       button.title = locked ? 'У клиента уже есть этот доступ' : '';
       button.setAttribute('aria-pressed', String(selected));
       button.textContent = selected ? '✓' : '–';
+    }
+    for (const select of dialog.querySelectorAll('[data-app-code]')) {
+      const existing = existingRanks.get(select.dataset.appCode) || 0;
+      select.disabled = existing >= 2;
+      select.options[0].text = existing >= 2 ? 'Уже открыто' : existing === 1 ? 'Право уже есть' : 'Как обычно';
+      select.options[1].disabled = existing >= 1;
+      if (Number(select.value) <= existing) select.value = '';
     }
   }
 
@@ -167,7 +173,8 @@
     const expiresDays = Number(data.get('expires_days'));
     const entries = [
       ...Array.from(ranks).filter(([code, rank]) => rank > (existingRanks.get(code) || 0)),
-      ...data.getAll('open_app').map(code => [code, 2]),
+      ...Array.from(form.querySelectorAll('[data-app-code]')).filter(select => !select.disabled && select.value)
+        .map(select => [select.dataset.appCode, Number(select.value)]),
     ];
     if (!entries.length) return displayError('Выберите доступ, которого у клиента ещё нет.');
     if (standardAmount !== null && standardAmount < finalAmount) {
@@ -247,8 +254,9 @@
       '<p class="board-offer-mode">Право — открыть по правилам курса. Старт — открыть сразу. Открыто — сразу показать все уроки.</p>' +
       '<p class="board-offer-mode" data-existing-rights hidden>Галочки в рамке уже есть у клиента. В предложение попадут только добавленные доступы.</p>' +
       '<table class="board-offer-table" aria-label="Доступы после оплаты"><thead><tr><th scope="col">Курс</th><th scope="col">Право</th><th scope="col">Старт</th><th scope="col">Открыто</th></tr></thead><tbody></tbody></table>' +
-      '<fieldset data-offer-apps hidden><legend>Открыть приложения сразу</legend>'+
-      '<p class="board-offer-mode">Без отметки действуют обычные правила открытия.</p><div data-offer-app-list></div></fieldset>'+
+      '<fieldset data-offer-apps hidden><legend>Приложения</legend>'+
+      '<p class="board-offer-mode">«Как обычно» сохраняет правила программы. «Дать право» добавляет приложение в предложение, а «Открыть сразу» ещё и включает вход сразу после оплаты.</p>'+
+      '<div data-offer-app-list></div></fieldset>'+
       '<div class="board-offer-amounts"><label>К оплате, ₽<input name="final_amount" type="number" min="0.01" max="10000000" step="0.01" inputmode="decimal" required></label>' +
       '<label>Обычная цена, ₽<input name="standard_amount" type="number" min="0" max="10000000" step="0.01" inputmode="decimal" placeholder="По желанию"></label>' +
       '<label>Срок ссылки, дней<input name="expires_days" type="number" min="1" max="365" value="14" step="1" inputmode="numeric" required></label></div>' +

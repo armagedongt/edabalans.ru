@@ -607,9 +607,15 @@ def grant_payment_access(
             select(PersonalAccessLink).where(PersonalAccessLink.checkout_id == checkout.id)
         )
         if personal_link is not None:
+            from app.application_access_service import APP_CODES
+
             user = db.get(User, payment.user_id)
             if user is None:
                 raise TildaPayloadError("personal offer user is missing")
+            direct_apps = [code for code in checkout.items if code in APP_CODES]
+            if set(direct_apps) - configured_codes:
+                raise TildaPayloadError("offer applications are not configured")
+            resource_codes = list(dict.fromkeys([*resource_codes, *direct_apps]))
             grant_resources(
                 db,
                 user,

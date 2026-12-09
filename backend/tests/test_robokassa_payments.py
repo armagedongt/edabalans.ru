@@ -30,6 +30,7 @@ from app.account_security import token_hash  # noqa: E402
 from app.auth import require_admin  # noqa: E402
 from app.account_auth_routes import COOKIE_NAME  # noqa: E402
 from app.app_auth import create_placement_token  # noqa: E402
+from app.application_access_service import application_access_state  # noqa: E402
 from app.legal_service import LEGAL_DOCUMENTS  # noqa: E402
 from app.main import app  # noqa: E402
 from app.pricing_routes import _preview_checkout_rate_lock, _preview_checkout_rate_state  # noqa: E402
@@ -1243,6 +1244,43 @@ def test_direct_paid_personal_offer_creates_account_only_after_live_result() -> 
         onboarding = db.scalar(select(AccountOnboarding).where(AccountOnboarding.user_id == user.id))
         assert onboarding is not None and onboarding.delivery_mode == "direct_password"
     app.dependency_overrides.clear()
+
+
+def test_paid_personal_offer_can_grant_only_an_application() -> None:
+    client, factory, key = make_client(test_mode=False, account_onboarding_enabled=True)
+    seed_catalog(factory)
+    app.dependency_overrides[require_admin] = lambda: "test-admin"
+    try:
+        with factory() as db:
+            db.add(Resource(code="dqs", name="DQS"))
+            db.commit()
+        created = client.post("/admin/api/personal-access-links", json={
+            "email": "personal-app@example.test",
+            "resource_codes": ["dqs"],
+            "resource_settings": [{"resource_code": "dqs", "start_open": True}],
+            "final_amount": 1000,
+        })
+        assert created.status_code == 200, created.text
+        path = urlsplit(created.json()["url"]).path
+        checkout = client.post(
+            path, data={"accept_offer": "true", "data_consent": "true"},
+            headers={"Origin": "https://app.edabalans.ru"}, follow_redirects=False,
+        )
+        assert checkout.status_code == 303
+        invoice = parse_qs(urlsplit(checkout.headers["location"]).query)["InvId"][0]
+        confirmed = client.post(
+            "/integrations/robokassa/result2",
+            content=signed_result(key, invoice, "1000.00", operation_id="personal-app"),
+        )
+        assert confirmed.status_code == 200, confirmed.text
+        with factory() as db:
+            user = db.scalar(select(User).join(UserEmail).where(
+                UserEmail.email_normalized == "personal-app@example.test",
+            ))
+            assert application_access_state(db, user.id, "dqs")["start_open"]
+            assert db.scalar(select(func.count(UserCoursePolicy.id))) == 0
+    finally:
+        app.dependency_overrides.clear()
 
 
 def test_cancelled_personal_offer_stops_new_opening_but_finishes_existing_invoice() -> None:
