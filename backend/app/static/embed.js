@@ -344,9 +344,8 @@
       app = appMount.getAttribute('data-edabalans-app');
     }
     if (inlineFooterApps.includes(app) && !appMount.hasAttribute('data-edabalans-admin-user')) {
-      var appRoot = appMount.querySelector('#' + (app === 'metabolism-old' ? 'metabolism' : app) + '-app');
-      var bodyCard = app === 'dqs' && appRoot && appRoot.querySelector('.dqs-body-card');
-      return {host: bodyCard || appRoot || appMount, mode: 'private-app-inline'};
+      var bodyCard = app === 'dqs' && appMount.querySelector('.dqs-body-card');
+      return {host: bodyCard || appMount, mode: 'private-app-inline'};
     }
     if (courseFooterApps.includes(app)) {
       return {host: appMount.querySelector(':scope > .main') || appMount, mode: 'private-two-line'};
