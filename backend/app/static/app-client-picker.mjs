@@ -1,5 +1,5 @@
 const switchIcons = {dashboard:'layout-grid',account:'user-round',strength:'dumbbell',dqs:'chart-column',metabolism:'flame',recipes:'soup'};
-const switchIcon = (name, className) => `<span class="${className}" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/assets/ui-icons/lucide.svg#${name}"></use></svg></span>`;
+const switchIcon = (name, className) => `<span class="${className}" aria-hidden="true"><svg viewBox="0 0 24 24">${name === 'chevron-down' ? '<path d="m6 9 6 6 6-6"/>' : `<use href="/assets/ui-icons/lucide.svg#${name}"></use>`}</svg></span>`;
 const supported = new Set(['account', 'strength', 'dqs', 'metabolism', 'recipes']);
 const appPaths = {account:'/lk', strength: '/training', dqs: '/dqs', metabolism: '/metabolism', recipes: '/recipes'};
 const appLabels = {account:'Личный кабинет', strength:'Силовые', dqs:'DQS', metabolism:'Калькулятор метаболизма', recipes:'Рецепты'};

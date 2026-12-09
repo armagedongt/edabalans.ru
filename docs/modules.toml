@@ -10,6 +10,7 @@ derived_outputs = [
 
 [[modules]]
 id = "platform"
+admin_catalog = [{ category = "knowledge", order = 46, url = "/footer-preview", label = "Каталог подвалов", icon = "▤", description = "Подвалы сайта, личного кабинета, курсов и приложений на ПК и телефоне." }]
 reads_from = ["platform.web_design", "platform.content"]
 card = "docs/knowledge-base/modules/catalog/platform.md"
 owns_files = [

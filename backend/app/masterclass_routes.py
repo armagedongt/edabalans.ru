@@ -2619,6 +2619,26 @@ def build_offers(
             "code": "consultation",
             "name": products["consultation"]["name"],
         })
+    if user is not None and owned_resources_override is None:
+        from app.access_routes import account_applications
+        from app.application_access_service import APP_CODES, application_access_state
+
+        application_states = {
+            code: application_access_state(db, user.id, code)
+            for code in APP_CODES
+        }
+        applications = account_applications(
+            owned,
+            False,
+            application_states=application_states,
+            dqs_revealed=application_states["dqs"]["start_open"],
+            metabolism_unlocked=application_states["metabolism"]["start_open"],
+        )
+        owned_products.extend(
+            {"code": f"app:{item['code']}", "name": item["title"]}
+            for item in applications
+            if item["app"]
+        )
     focusable_product_codes = [code for code, _ in missing]
     if discussion_cards:
         focusable_product_codes.append("discussion")

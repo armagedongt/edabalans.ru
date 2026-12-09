@@ -24,6 +24,31 @@
     '.eb-footer{--eb-footer-gap:29px;box-sizing:border-box;width:100%;padding-block-start:var(--eb-footer-gap);background:transparent;color:inherit;font:var(--ed-text-weight,400) var(--type-body,var(--ed-text-size,16px))/var(--ed-text-leading,1.55) var(--ed-font-body,Manrope,Arial,sans-serif)}',
     'body:has(#article:not([hidden], [hidden] *)) .eb-footer{font-size:var(--ed-article-size,17px)}',
     '.eb-footer *{box-sizing:border-box}',
+    '.eb-app-legal{container-type:inline-size;padding:2px 6px 3px;color:var(--ed-app-text,#17172b)}',
+    '.eb-app-legal__row{display:flex;justify-content:center;align-items:center;gap:.45em;white-space:nowrap;font-size:min(11px,2.52cqi);line-height:1.55;-webkit-text-size-adjust:none;text-size-adjust:none}',
+    '.eb-app-legal__row button{appearance:none;display:inline;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:.12em}',
+    '.eb-app-legal__row .eb-footer__contacts-trigger{color:var(--ed-work-action,#0879b3);font-weight:inherit}',
+    '.eb-app-legal__row .eb-app-legal__documents-trigger{color:#596574}',
+    '.eb-app-documents{box-sizing:border-box;width:min(820px,calc(100% - 32px));height:min(740px,calc(100dvh - 32px));margin:auto;padding:0;border:1px solid var(--ed-work-border,#b9dff3);border-radius:12px;background:#fff;color:var(--ed-app-text,#17172b);font:500 14px/1.35 var(--ed-font-body,Manrope,Arial,sans-serif);overflow:hidden}',
+    '.eb-app-documents[open]{display:flex;flex-direction:column}',
+    '.eb-app-documents::backdrop{background:rgba(25,34,48,.4)}',
+    '.eb-app-documents__header{display:flex;align-items:center;justify-content:space-between;padding:8px 11px}',
+    '.eb-app-documents__header h2{margin:0;font:800 17px/1.2 var(--ed-font-body,Manrope,Arial,sans-serif)}',
+    '.eb-app-documents__close{width:34px;height:34px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:#fff;color:var(--ed-work-action,#0879b3);font:inherit;font-size:22px;cursor:pointer}',
+    '.eb-app-documents__actions{display:flex;align-items:center;gap:8px}',
+    '.eb-app-documents__back{border:0;background:transparent;color:var(--ed-work-action,#0879b3);font:inherit;min-height:34px;padding:3px 6px;cursor:pointer}',
+    '.eb-app-documents__panel{flex:1;min-height:0;border-top:1px solid var(--ed-work-border,#b9dff3)}',
+    '.eb-app-documents__panel iframe{display:block;width:100%;height:100%;border:0}',
+    '@media(max-width:600px){.eb-app-documents{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0}}',
+    '.eb-footer--private-two-line{--eb-footer-gap:8px;color:var(--account-theme-muted,#596574)}',
+    '.eb-footer--private-two-line .eb-footer__inner{padding-bottom:12px}',
+    '.eb-footer--private-two-line .eb-footer__inner:after{display:none}',
+    '.eb-private-footer__links,.eb-private-footer__owner{display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;white-space:nowrap;gap:.45em;margin:0;font:500 min(13px,3.6cqi)/1.4 var(--ed-font-body,Manrope,Arial,sans-serif);-webkit-text-size-adjust:none;text-size-adjust:none}',
+    '.eb-private-footer__owner{margin-top:5px}',
+    '.eb-private-footer__links button{appearance:none;display:inline;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}',
+    '.eb-private-footer__links .eb-footer__contacts-trigger{color:var(--account-theme-blue,var(--ed-work-action,#0879b3))}',
+    '@media(max-width:340px){.eb-footer--private-two-line .eb-footer__inner{width:calc(100% - 6px)}}',
+
     '.eb-footer--private-compact{color:var(--ed-app-muted,#555c70);--eb-footer-gutter:20px}',
     '.eb-footer--private-compact .eb-footer__inner{padding-bottom:18px}',
     '.eb-footer__compact-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:min(14px,3.2cqi);line-height:1.55;white-space:nowrap;-webkit-text-size-adjust:none;text-size-adjust:none}',
@@ -131,10 +156,86 @@
       '<p>Копирование материалов запрещено</p></div>' +
       '<div class="eb-footer__compact-owner"><p><button type="button" class="eb-footer__contacts-trigger" aria-haspopup="dialog">Контакты для связи</button></p>' +
       '<p>ИП Воронцов Сергей</p><p class="eb-footer__inn">ИНН 230409966750</p></div></div></div>' +
-      '<dialog class="eb-footer__contacts" aria-label="Контакты для связи">' +
+      contactsDialogMarkup() + '</footer>';
+  }
+
+  function contactsDialogMarkup(title) {
+    title = title || 'Контакты для связи';
+    return '<dialog class="eb-footer__contacts" aria-label="' + title + '">' +
       '<form method="dialog"><button class="eb-footer__contacts-close" type="submit" aria-label="Закрыть">×</button></form>' +
-      '<h2>Контакты для связи</h2><p><span class="eb-footer__contacts-label">Читать мой канал:</span>' + contactPair(LINKS.telegramChannel, LINKS.maxChannel) + '</p>' +
-      '<p><span class="eb-footer__contacts-label">Написать мне лично:</span>' + contactPair(LINKS.telegram, LINKS.max) + '</p></dialog></footer>';
+      '<h2>' + title + '</h2><p><span class="eb-footer__contacts-label">Читать мой канал:</span>' + contactPair(LINKS.telegramChannel, LINKS.maxChannel) + '</p>' +
+      '<p><span class="eb-footer__contacts-label">Написать мне лично:</span>' + contactPair(LINKS.telegram, LINKS.max) + '</p></dialog>';
+  }
+
+  function appInlineMarkup() {
+    return '<footer class="eb-app-legal" aria-label="Документы и контакты"><div class="eb-app-legal__row">' +
+      '<span>© ' + new Date().getFullYear() + ' ИП Воронцов Сергей</span><span aria-hidden="true">·</span><span>Копирование запрещено</span>' +
+      '<span aria-hidden="true">·</span><button type="button" class="eb-app-legal__documents-trigger" aria-haspopup="dialog">Документы</button>' +
+      '<span aria-hidden="true">·</span><button type="button" class="eb-footer__contacts-trigger" aria-haspopup="dialog">Контакты</button></div>' +
+      contactsDialogMarkup("Контакты") + appDocumentsMarkup() + '</footer>';
+  }
+
+  function privateTwoLineMarkup() {
+    return '<footer class="eb-footer eb-footer--private-two-line" aria-label="Документы и контакты"><div class="eb-footer__inner">' +
+      '<div class="eb-private-footer__links"><button type="button" class="eb-app-legal__documents-trigger" data-app-legal-disclaimer aria-haspopup="dialog">Образовательный дисклеймер</button>' +
+      '<span aria-hidden="true">·</span><button type="button" class="eb-app-legal__documents-trigger" aria-haspopup="dialog">Документы</button>' +
+      '<span aria-hidden="true">·</span><button type="button" class="eb-footer__contacts-trigger" aria-haspopup="dialog">Контакты</button></div>' +
+      '<p class="eb-private-footer__owner"><span>© ' + new Date().getFullYear() + ' ИП Воронцов Сергей</span>' +
+      '<span aria-hidden="true">·</span><span>Копирование запрещено</span></p></div>' +
+      contactsDialogMarkup() + appDocumentsMarkup() + '</footer>';
+  }
+
+  function appDocumentsMarkup() {
+    return '<dialog class="eb-app-documents" aria-label="Документы приложения">' +
+      '<header class="eb-app-documents__header"><h2>Документы</h2><div class="eb-app-documents__actions">' +
+      '<button class="eb-app-documents__back" type="button" hidden>К списку</button>' +
+      '<form method="dialog"><button class="eb-app-documents__close" type="submit" aria-label="Закрыть">×</button></form></div></header>' +
+      '<div class="eb-app-documents__panel"><iframe title="Документы проекта" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe></div></dialog>';
+  }
+
+  function bindAppDocuments(root) {
+    var opener;
+    var dialog = root.querySelector('.eb-app-documents');
+    var frame = dialog.querySelector('iframe');
+    var back = dialog.querySelector('.eb-app-documents__back');
+    var indexHref = componentOrigin + '/legal';
+    function showIndex() {
+      back.hidden = true;
+      frame.title = 'Документы проекта';
+      frame.src = indexHref;
+      dialog.querySelector('.eb-app-documents__close').focus();
+    }
+    root.querySelectorAll('.eb-app-legal__documents-trigger').forEach(function (trigger) {
+      trigger.onclick = function () {
+        opener = trigger;
+        dialog.showModal();
+        if (trigger.hasAttribute('data-app-legal-disclaimer')) {
+          back.hidden = false;
+          frame.title = 'Образовательный дисклеймер';
+          frame.src = indexHref + '/disclaimer';
+        } else showIndex();
+      };
+    });
+    back.onclick = showIndex;
+    frame.addEventListener('load', function () {
+      if (!dialog.open) return;
+      var content = frame.contentDocument;
+      var path = content ? new URL(content.URL).pathname : '';
+      back.hidden = /^\/legal\/?$/.test(path) || path === 'blank';
+      var title = content?.querySelector('main h1')?.textContent;
+      frame.title = title || 'Документы проекта';
+      if (content) content.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && dialog.open) {
+          event.preventDefault();
+          dialog.close();
+        }
+      });
+    });
+    dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', function () {
+      frame.removeAttribute('src');
+      opener?.focus();
+    });
   }
 
   function mobileLegalLines(offerLast) {
@@ -177,6 +278,8 @@
   }
 
   function footerMarkup(mode) {
+    if (mode === 'private-app-inline') return appInlineMarkup();
+    if (mode === 'private-two-line') return privateTwoLineMarkup();
     if (mode === 'private' || mode === 'private-compact') return compactPrivateMarkup();
     var mobileVariant = mode === 'public' || mode === 'public-adaptive' ? 'public-mobile-text-offer-last' : mode;
     var isPreview = PUBLIC_MOBILE.includes(mobileVariant);
@@ -210,7 +313,7 @@
 
   function modeFor(root, requestedMode) {
     var variant = requestedMode || root.getAttribute('data-edabalans-footer');
-    if (variant === 'private-compact' || variant === 'private-legacy' || variant === 'public-adaptive' || PUBLIC_MOBILE.includes(variant)) return variant;
+    if (variant === 'private-app-inline' || variant === 'private-two-line' || variant === 'private-compact' || variant === 'private-legacy' || variant === 'public-adaptive' || PUBLIC_MOBILE.includes(variant)) return variant;
     if (requestedMode === 'private') return 'private';
     if (requestedMode === 'public') return 'public';
     return root.getAttribute('data-edabalans-footer') === 'private' ? 'private' : 'public';
@@ -223,7 +326,8 @@
     if (root.getAttribute('data-edabalans-footer-mounted') === mode) return;
     root.setAttribute('data-edabalans-footer-mounted', mode);
     root.innerHTML = footerMarkup(mode);
-    if (mode === 'private' || mode === 'private-compact') {
+    if (mode === 'private-app-inline' || mode === 'private-two-line') bindAppDocuments(root);
+    if (mode === 'private' || mode === 'private-compact' || mode === 'private-app-inline' || mode === 'private-two-line') {
       var dialog = root.querySelector('.eb-footer__contacts');
       var trigger = root.querySelector('.eb-footer__contacts-trigger');
       trigger.onclick = function () { dialog.showModal(); };

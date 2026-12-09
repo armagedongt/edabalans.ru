@@ -1,18 +1,18 @@
 <link rel="stylesheet" href="/assets/site-typography.css?v=20261206-full-cabinet">
 <div id="account-app"></div>
 
-<link rel="stylesheet" href="/assets/account-visual.css?v=20261208-final-cabinet">
-<link rel="stylesheet" href="/assets/account-theme.css?v=20261205-account-cards">
+<link rel="stylesheet" href="/assets/account-visual.css?v=20261209-lk-footer">
+<link rel="stylesheet" href="/assets/account-theme.css?v=20261209-cabinet-app-icons">
 <script src="/assets/account-theme.js?v=20261205-account-cards"></script>
 <link rel="stylesheet" href="/assets/masterclass-discussion.css?v=20261205-account-cards">
 <script src="/assets/masterclass-discussion.js?v=20261208-settings"></script>
 <link rel="stylesheet" href="/assets/course-product-popup.css?v=20261208-final-offers">
 <script src="/assets/course-product-popup.js?v=20261208-final-offers"></script>
 <script src="/assets/account-legacy-offer.js?v=20261208-final-offers"></script>
-<link rel="stylesheet" href="/assets/masterclass.css?v=20261018-typography">
+<link rel="stylesheet" href="/assets/masterclass.css?v=20261209-offers">
 <link rel="stylesheet" href="/assets/public-program-card.css?v=20261008-unified">
 <script src="/assets/public-program-card.js?v=20261008-unified"></script>
-<script src="/assets/masterclass.js?v=20261208-final-offers"></script>
+<script src="/assets/masterclass.js?v=20261209-offers"></script>
 <script>
 (function(){
   'use strict';
@@ -37,7 +37,7 @@
   function bindProfileMenu(data){
     var button=root.querySelector('[data-account-profile]'),menu=root.querySelector('.account-profile-menu');if(!button||!menu)return;
     button.onclick=function(){menu.hidden=!menu.hidden;button.setAttribute('aria-expanded',String(!menu.hidden))};
-    if(data.account_manager?.can_manage)import(host+'/assets/app-client-picker.mjs?v=20261208-final-cabinet')
+    if(data.account_manager?.can_manage)import(host+'/assets/app-client-picker.mjs?v=20261209-cabinet-app-icons')
       .then(function(module){if(button.isConnected)module.mount(root,'account',data.account_manager,host)})
       .catch(function(error){console.warn('Выбор клиента:',error.message)});
   }
@@ -67,7 +67,7 @@
   var settingsIcon=accountIcon('<path d="M10 3h4l.6 2.5a7 7 0 0 1 1.8 1l2.5-.7 2 3.5-1.8 1.8a7 7 0 0 1 0 2l1.8 1.8-2 3.5-2.5-.7a7 7 0 0 1-1.8 1L14 21h-4l-.6-2.5a7 7 0 0 1-1.8-1l-2.5.7-2-3.5 1.8-1.8a7 7 0 0 1 0-2L3.1 9.3l2-3.5 2.5.7a7 7 0 0 1 1.8-1L10 3Z"/><circle cx="12" cy="12" r="3"/>');
   var backIcon=accountIcon('<path d="m11 5-7 7 7 7M4 12h16"/>');
   function accountHeader(){
-    return '<header class="account-head"><div class="account-head-brand"><p class="account-kicker">Похудение — это есть!</p><div class="account-title-row"><h1>Личный кабинет</h1></div></div><div class="account-head-tools"><button type="button" class="account-settings-toggle" data-account-settings aria-label="Настройки" title="Настройки">'+settingsIcon+'</button>'+layoutControl()+'</div><div class="account-identity-row"><div class="account-session"><button type="button" class="account-profile-toggle" data-account-profile aria-expanded="false" title="'+esc(identity.email)+'"><strong class="account-session-email">'+esc(identity.email)+'</strong><span class="account-profile-chevron" aria-hidden="true">'+fullIcon('chevron-down')+'</span></button><div class="account-profile-menu" hidden><a class="account-logout" href="/lk">Выйти</a></div></div></div></header>';
+    return '<header class="account-head"><div class="account-head-brand"><p class="account-kicker">Похудение — это есть!</p><div class="account-title-row"><h1>Личный кабинет</h1></div></div><div class="account-head-tools"><button type="button" class="account-settings-toggle" data-account-settings aria-label="Настройки" title="Настройки">'+settingsIcon+'</button>'+layoutControl()+'</div><div class="account-identity-row"><div class="account-session"><button type="button" class="account-profile-toggle" data-account-profile aria-expanded="false" title="'+esc(identity.email)+'"><strong class="account-session-email">'+esc(identity.email)+'</strong><span class="account-profile-chevron" aria-hidden="true">'+accountIcon('<path d="m6 9 6 6 6-6"/>')+'</span></button><div class="account-profile-menu" hidden><a class="account-logout" href="/lk">Выйти</a></div></div></div></header>';
   }
   function settingsFromUrl(){return new URL(location.href).searchParams.get('account_settings')}
   function showSettings(view,push){
@@ -89,6 +89,9 @@
     if(opening)dialog.showModal();
     var wasInstalling=dialog.dataset.view==='install';
     dialog.dataset.view=view;
+    var back=dialog.querySelector('[data-settings-back]');
+    back.setAttribute('aria-label',installing?'Назад':'Закрыть');
+    back.innerHTML=installing?backIcon:fullIcon('x');
     if(!installing&&(opening||wasInstalling))loadAccountMessengers(accountData);
     if(!installing&&!dialog.dataset.loaded){
       dialog.dataset.loaded='true';
@@ -327,7 +330,7 @@
     root.innerHTML='<div class="account-course" data-edabalans-app="masterclass-offers" data-edabalans-account-offer="true" data-edabalans-public-masterclass="'+String(publicMasterclass)+'" data-edabalans-focus-product="'+esc(product)+'" data-edabalans-account-url="'+esc(accountBaseUrl())+'"></div>';
     window.EdabalansEmbed.load(root.firstElementChild);
   }
-  function dashboard(data,offerContext){accountData=data;if(!requestedCourseApp()&&location.pathname!=='/lk')history.replaceState(history.state,'',accountBaseUrl());window.__accountOfferContext=offerContext||{};var locked=data.state!=='ready'||Boolean(data.legal&&data.legal.required),purchasable=(offerContext&&offerContext.focusable_product_codes)||[];var hasPublicTariffs=(data.courses||[]).some(function(course){return course.purchase_mode==='public_masterclass_tariffs'});root.innerHTML='<main class="account-shell">'+accountHeader()+reviewBanner(data)+legalGate(data)+'<section data-legacy-offer hidden></section>'+(data.masterclass_upgrade_available?'<section class="account-section account-upgrade-action"><button class="account-open purchase" data-offer-product="masterclass" data-tier-upgrades><span>Дополнительная помощь вашему похудению</span><span class="account-upgrade-chevron" aria-hidden="true">'+fullIcon('arrow-right')+'</span></button></section>':'')+'<section class="account-section"><div class="account-section-head"><h2>Курсы и программы</h2></div><div class="account-grid '+(locked?'locked':'')+'">'+(data.courses||[]).map(function(item){return card(item,locked,purchasable)}).join('')+'</div></section><section class="account-section"><div class="account-section-head"><h2>Приложения</h2></div><div class="application-grid">'+(data.applications||[]).map(function(item){return applicationCard(item,locked,hasPublicTariffs,purchasable)}).join('')+'</div></section>'+legacyPortal(data)+'</main>';currentApp='';root.querySelectorAll('.account-grid,.application-grid').forEach(sortAccountCards);applyAccountLayout();bindProfileMenu(data);bindLogout();bindSettings();bindLegal(data);if(window.EdabalansLegacyOffer)window.EdabalansLegacyOffer(root,data,host);Array.prototype.forEach.call(root.querySelectorAll('[data-app]'),function(button){button.onclick=function(){var app=button.getAttribute('data-app');if(!app||button.disabled)return;openAccountApp(app)}});Array.prototype.forEach.call(root.querySelectorAll('[data-product-sale]'),function(button){button.onclick=function(){button.disabled=true;window.EdabalansMasterclassOfferView.showAccountProduct(button.dataset.productSale,button).catch(function(error){window.alert(error.message)}).finally(function(){button.disabled=false})}});Array.prototype.forEach.call(root.querySelectorAll('[data-offer-product]:not([data-product-sale])'),function(button){button.onclick=function(){var product=button.getAttribute('data-offer-product'),publicMasterclass=button.getAttribute('data-public-masterclass')==='true';if(!product||button.disabled)return;openOffer(button.hasAttribute('data-tier-upgrades')?'':product,publicMasterclass)}})}
+  function dashboard(data,offerContext){accountData=data;if(!requestedCourseApp()&&location.pathname!=='/lk')history.replaceState(history.state,'',accountBaseUrl());window.__accountOfferContext=offerContext||{};var locked=data.state!=='ready'||Boolean(data.legal&&data.legal.required),purchasable=(offerContext&&offerContext.focusable_product_codes)||[];var hasPublicTariffs=(data.courses||[]).some(function(course){return course.purchase_mode==='public_masterclass_tariffs'});root.innerHTML='<main class="account-shell">'+accountHeader()+reviewBanner(data)+legalGate(data)+'<section data-legacy-offer hidden></section>'+(data.masterclass_upgrade_available?'<section class="account-section account-upgrade-action"><button class="account-open purchase" data-offer-product="masterclass" data-tier-upgrades><span>Дополнительная&nbsp;помощь <span class="account-upgrade-last-words">вашему похудению</span></span><span class="account-upgrade-chevron" aria-hidden="true">'+fullIcon('arrow-right')+'</span></button></section>':'')+'<section class="account-section"><div class="account-section-head"><h2>Курсы и программы</h2></div><div class="account-grid '+(locked?'locked':'')+'">'+(data.courses||[]).map(function(item){return card(item,locked,purchasable)}).join('')+'</div></section><section class="account-section"><div class="account-section-head"><h2>Приложения</h2></div><div class="application-grid">'+(data.applications||[]).map(function(item){return applicationCard(item,locked,hasPublicTariffs,purchasable)}).join('')+'</div></section>'+legacyPortal(data)+'</main>';currentApp='';root.querySelectorAll('.account-grid,.application-grid').forEach(sortAccountCards);applyAccountLayout();bindProfileMenu(data);bindLogout();bindSettings();bindLegal(data);if(window.EdabalansLegacyOffer)window.EdabalansLegacyOffer(root,data,host);Array.prototype.forEach.call(root.querySelectorAll('[data-app]'),function(button){button.onclick=function(){var app=button.getAttribute('data-app');if(!app||button.disabled)return;openAccountApp(app)}});Array.prototype.forEach.call(root.querySelectorAll('[data-product-sale]'),function(button){button.onclick=function(){button.disabled=true;window.EdabalansMasterclassOfferView.showAccountProduct(button.dataset.productSale,button).catch(function(error){window.alert(error.message)}).finally(function(){button.disabled=false})}});Array.prototype.forEach.call(root.querySelectorAll('[data-offer-product]:not([data-product-sale])'),function(button){button.onclick=function(){var product=button.getAttribute('data-offer-product'),publicMasterclass=button.getAttribute('data-public-masterclass')==='true';if(!product||button.disabled)return;openOffer(button.hasAttribute('data-tier-upgrades')?'':product,publicMasterclass)}})}
   function offerContext(data){var ownsMasterclass=(data.courses||[]).some(function(item){return item.code==='masterclass'&&item.owned});if(data.state!=='ready'||!ownsMasterclass||(data.legacy_portal&&data.legacy_portal.confirmed_upgrade))return Promise.resolve({});return fetch(host+'/api/masterclass/account-offers?email='+encodeURIComponent(identity.email)).then(function(response){return response.ok?response.json():{}}).catch(function(){return{}})}
   var initialAccount=window.EdabalansAccountPayload;window.EdabalansAccountPayload=null;
   var accountRequest=initialAccount&&initialAccount.email===identity.email?Promise.resolve(initialAccount):fetch(host+'/api/account-auth/account',{credentials:'same-origin'}).then(function(response){return response.json().then(function(data){if(!response.ok)throw new Error(data.detail||'Не удалось загрузить кабинет');return data})});

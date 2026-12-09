@@ -161,3 +161,47 @@ html.mc-product-overlay-open,html.mc-product-overlay-open body{overflow:hidden}
   .mc.mc-offer-page>h1{font-size:clamp(32px,10vw,38px)}
   .mc.mc-offer-page .mc-offer-card h2{font-size:21px}
 }
+
+.mc.mc-offer-page--compact{position:relative;padding-block:20px 24px}
+.mc.mc-offer-page--compact>h1{font-size:clamp(23px,5vw,32px);line-height:1.15;letter-spacing:-.02em}
+.mc.mc-offer-page--compact:has(>.mc-offer-close)>h1{padding-inline-end:48px}
+.mc.mc-offer-page--compact>.mc-offer-close,
+.mc.mc-offer-page--compact .mc-offer-info{
+  display:grid;place-items:center;min-height:32px;width:32px;padding:0;
+  border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;
+  background:var(--card);color:var(--ed-work-action,#0879b3);font-size:17px;font-weight:700;
+}
+.mc.mc-offer-page--compact>.mc-offer-close{position:absolute;inset:20px 16px auto auto;font-size:23px}
+.mc.mc-offer-page--compact .mc-offer-info{flex:none}
+.mc-offer-info svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round}
+.mc-offer-page--compact .mc-offer-summary{margin-block:14px;min-height:0}
+.mc-offer-page--compact .mc-offer-summary:empty{display:none}
+.mc-offer-page--compact .mc-offers .mc-owned{padding:0;border:0;background:none;min-height:0;box-shadow:none}
+.mc-offer-page--compact .mc-offer-group{margin-top:16px}
+.mc-offer-page--compact .mc-offer-group>h2{font-size:18px;line-height:1.25;margin:0 0 7px}
+.mc-offer-page--compact .mc-offers .offer-grid{gap:8px}
+.mc.mc-offer-page .mc-offer-card--compact{
+  grid-template-columns:minmax(0,1fr) max-content max-content;align-items:center;
+  gap:6px 9px;padding:11px 12px;border-radius:12px;box-shadow:none;
+}
+.mc-offer-name{display:flex;align-items:center;gap:6px;min-width:0}
+.mc.mc-offer-page .mc-offer-card--compact h2{margin:0;font-size:clamp(15px,3.8vw,19px);font-weight:675;letter-spacing:0;overflow-wrap:anywhere}
+.mc-offer-card--compact .offer-price{font-size:clamp(15px,3.8vw,19px);white-space:nowrap}
+.mc.mc-offer-page .mc-offer-buy{
+  min-height:36px;width:68px;padding:5px;border:1px solid transparent;border-radius:8px;
+  background:var(--ed-orange-action,#ff682e);color:#fff;font-size:14px;font-weight:700;
+}
+.mc.mc-offer-page .mc-offer-buy:disabled{opacity:.55;cursor:not-allowed}
+.mc.mc-offer-page .mc-offer-buy:not(:disabled):hover{filter:brightness(.92)}
+.mc-offer-details{grid-column:1/-1;min-width:0}
+.mc-offer-details:empty{display:none}
+.mc-offer-card--compact .mc-offer-details p{max-width:none;line-height:1.4}
+.mc-offer-details ul{margin:0;padding-inline-start:18px;font-size:14px}
+.mc-offer-discount{display:flex;align-items:baseline;gap:8px}
+@media(max-width:370px){
+  .mc.mc-offer-page--compact{padding-inline:10px}
+  .mc.mc-offer-page .mc-offer-card--compact{gap:5px 6px;padding-inline:8px}
+  .mc-offer-name{gap:4px}
+  .mc.mc-offer-page--compact .mc-offer-info{width:24px;min-height:28px}
+  .mc.mc-offer-page .mc-offer-buy{width:55px}
+}

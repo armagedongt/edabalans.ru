@@ -237,25 +237,18 @@ def test_account_portal_uses_one_request_for_login_check_and_account_data() -> N
 def test_course_footer_contract_is_shared_and_minimal() -> None:
     loader = client.get("/embed.js").text
     assert "data-edabalans-footer-owner" in loader
-    assert 'data-edabalans-footer="private"' in loader
-    assert "function ensureFooterRenderer()" in loader
+    assert "footer.setAttribute('data-edabalans-footer', 'private')" in loader
     assert "APP_HOST + '/site-footer.js'" in loader
-    assert "renderer.mount(footer, 'private')" in loader
+    assert "renderer.mount(footer, legalFooterPlacement(mount).mode)" in loader
     assert "footerRendererPromise = null" in loader
     assert "footerLoadRetries >= 1" in loader
     assert "setTimeout(append, 300)" in loader
-    assert "function legalFooterHtml" not in loader
     assert "Копирование запрещено" not in loader
     assert "Образовательный дисклеймер" not in loader
-    assert 'mount.querySelector(\'[data-edabalans-app="dqs"]\')' in loader
     assert "mount.parentElement.closest('[data-edabalans-footer-owner]')" in loader
-    assert "ensureLegalFooter(mount);" in loader
-    assert "function legalFooterHost(mount)" in loader
-    assert 'var dqsMount = mount.querySelector(\'[data-edabalans-app="dqs"]\')' in loader
-    assert "if (dqsMount) return dqsMount" in loader
-    assert "courseMount.querySelector(':scope > .main')" in loader
-    assert "footer.parentElement !== host" in loader
-    assert "host.appendChild(footer)" in loader
+    assert "appMount.querySelector(':scope > .main')" in loader
+    assert "mode: 'private-two-line'" in loader
+    assert "mode: 'private-app-inline'" in loader
     assert "{childList: true, subtree: true}" in loader
 
 

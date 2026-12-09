@@ -182,3 +182,5 @@ html[data-account-theme="dark"] .course-shell .dqs-material-buttons :is(a,button
 html[data-account-theme="dark"] .course-shell .dqs-material-buttons :is(a,button):hover:not(:disabled){background:#324b5e!important}
 html[data-account-theme="dark"] .ed-loading{background:var(--account-theme-bg)!important;color:var(--account-theme-muted)!important}
 html[data-account-theme="dark"] body:has(>.ed-loading-screen){background:var(--account-theme-bg)!important}
+
+html[data-account-theme="dark"] #account-app{--account-app-open:#18392d;--account-app-open-line:#2d5a48;--account-app-open-ink:#a3ddb6}

@@ -216,7 +216,7 @@ async function captureAccount() {
     const switcher=page.getByRole('button',{name:'Выбрать приложение'});
     await switcher.waitFor();
     assert.equal(await switcher.locator('.ed-switch-label').textContent(),'Личный кабинет');
-    assert(await switcher.locator('.ed-switch-label').evaluate(label=>label.clientWidth>=label.scrollWidth));
+    assert(await switcher.locator('.ed-switch-label').evaluate(label=>label.clientWidth>=label.scrollWidth), `application selector label fits at ${width}px`);
     if(width<=900){
       const [controls,headerRow]=await Promise.all([page.locator('.ed-app-switch-bar').boundingBox(),page.locator('.account-identity-row').boundingBox()]);
       assert(Math.abs(controls.width-headerRow.width)<1,`mobile selectors fill their row at ${width}`);

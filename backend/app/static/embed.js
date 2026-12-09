@@ -331,35 +331,44 @@
     return footerRendererPromise;
   }
 
-  function legalFooterHost(mount) {
-    var dqsMount = mount.querySelector('[data-edabalans-app="dqs"]');
-    if (dqsMount) return dqsMount;
-    var isCourse = ['masterclass-course', 'calories-course', 'recipes-course'].indexOf(
-      mount.getAttribute('data-edabalans-app')
-    ) >= 0;
-    var courseMount = isCourse
-      ? mount
-      : mount.querySelector('[data-edabalans-app="masterclass-course"],[data-edabalans-app="calories-course"],[data-edabalans-app="recipes-course"]');
-    var courseMain = courseMount && courseMount.querySelector(':scope > .main');
-    return courseMain || mount;
+  var courseFooterApps = 'masterclass-course,calories-course,recipes-course'.split(',');
+  var inlineFooterApps = 'dqs,strength,metabolism,recipes,metabolism-old'.split(',');
+  var accountChildSelector = courseFooterApps.concat(inlineFooterApps, ['masterclass-offers'])
+    .map(function (app) { return '[data-edabalans-app="' + app + '"]'; }).join(',');
+
+  function legalFooterPlacement(mount) {
+    var appMount = mount;
+    var app = mount.getAttribute('data-edabalans-app');
+    if (app === 'account') {
+      appMount = mount.querySelector('#account-app > .account-course:is(' + accountChildSelector + ')') || mount;
+      app = appMount.getAttribute('data-edabalans-app');
+    }
+    if (inlineFooterApps.includes(app) && !appMount.hasAttribute('data-edabalans-admin-user')) {
+      var appRoot = appMount.querySelector('#' + (app === 'metabolism-old' ? 'metabolism' : app) + '-app');
+      var bodyCard = app === 'dqs' && appRoot && appRoot.querySelector('.dqs-body-card');
+      return {host: bodyCard || appRoot || appMount, mode: 'private-app-inline'};
+    }
+    if (courseFooterApps.includes(app)) {
+      return {host: appMount.querySelector(':scope > .main') || appMount, mode: 'private-two-line'};
+    }
+    return {host: appMount, mode: app === 'account' || app === 'masterclass-offers' ? 'private-two-line' : 'private'};
   }
 
   function ensureLegalFooter(mount) {
     if (mount.hasAttribute('data-edabalans-footer-owner')) return;
     if (mount.parentElement && mount.parentElement.closest('[data-edabalans-footer-owner]')) return;
     mount.setAttribute('data-edabalans-footer-owner', 'true');
+    var footer = document.createElement('div');
+    footer.setAttribute('data-edabalans-footer', 'private');
     var footerLoadRetries = 0;
     function append() {
-      var host = legalFooterHost(mount);
-      var footer = mount.querySelector('[data-edabalans-footer="private"]');
-      if (!footer) {
-        footer = document.createElement('div');
-        footer.setAttribute('data-edabalans-footer', 'private');
-        host.appendChild(footer);
-      }
-      else if (footer.parentElement !== host) host.appendChild(footer);
+      if (!mount.isConnected) return;
+      var placement = legalFooterPlacement(mount);
+      if (footer.parentElement !== placement.host) placement.host.appendChild(footer);
       ensureFooterRenderer()
-        .then(function (renderer) { renderer.mount(footer, 'private'); })
+        .then(function (renderer) {
+          if (mount.isConnected && footer.isConnected) renderer.mount(footer, legalFooterPlacement(mount).mode);
+        })
         .catch(function () {
           if (footerLoadRetries >= 1) return;
           footerLoadRetries += 1;
@@ -505,7 +514,7 @@
       if (!supportsClientPicker) return;
       var contextRequest = mount.edabalansManagerContext ? Promise.resolve(mount.edabalansManagerContext) : managerContext();
       return contextRequest.then(function (context) {
-        if (context.can_manage && surface.isConnected) return import(APP_HOST + '/assets/app-client-picker.mjs?v=20261208-final-cabinet').then(function (picker) {
+        if (context.can_manage && surface.isConnected) return import(APP_HOST + '/assets/app-client-picker.mjs?v=20261209-cabinet-app-icons').then(function (picker) {
           if (surface.isConnected) picker.mount(surface, app, context, APP_HOST);
         });
       }).catch(function (error) { console.warn('Выбор клиента:', error.message); });

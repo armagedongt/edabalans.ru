@@ -4,49 +4,84 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Варианты подвала</title>
+  <title>Каталог подвалов</title>
   <link rel="stylesheet" href="/assets/site-typography.css">
   <style>
-    body { margin: 0; background: #f5f5f7; color: #232b3b; font: 16px/1.5 var(--ed-font-body, Arial, sans-serif); }
-    main { max-width: 760px; margin: auto; padding: 18px 16px 0; }
-    h1 { font-size: clamp(21px, 4vw, 27px); margin: 0 0 8px; }
-    nav ul { margin: 0; padding-left: 1.3em; }
-    nav details { margin-top: 6px; }
-    nav [aria-current="page"] { color: inherit; }
-    #footer-preview .eb-footer a:not(.eb-footer__legal-lines a, .eb-footer__refined-contacts a) { text-underline-offset: auto; text-decoration-thickness: auto; }
+    body { margin: 0; background: var(--ed-app-bg, #f3f5f7); color: var(--ed-app-text, #17212b); font: 16px/1.45 var(--ed-font-body, Arial, sans-serif); }
+    main { width: min(1240px, calc(100% - 32px)); margin: 20px auto; }
+    a { color: var(--ed-work-action, #0879b3); }
+    h1 { margin: 10px 0 16px; font-size: clamp(24px, 4vw, 32px); }
+    h2 { margin: 0 0 6px; font-size: 19px; }
+    article { margin: 12px 0; padding: 14px; border: 1px solid var(--ed-work-border, #d5e5ee); border-radius: 12px; background: #fff; }
+    .examples { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 12px; }
+    figure { min-width: 0; margin: 0; }
+    figcaption { margin-top: 5px; font-size: 14px; }
+    .frame { height: 115px; overflow: hidden; border: 1px solid var(--ed-work-border, #d5e5ee); border-radius: 8px; background: var(--ed-app-bg, #f3f5f7); }
+    iframe { display: block; border: 0; transform-origin: top left; }
+    html[data-sample] main { width: 100%; margin: 0; }
+    @media(max-width: 720px) { .examples { grid-template-columns: minmax(0, 1fr); } }
   </style>
 </head>
 <body>
   <main>
-    <h1>Варианты подвала</h1>
-    <nav aria-label="Варианты подвала">
-      <ul>
-        <li><a href="?view=private-compact">В ЛК · утверждённый подвал</a></li>
-        <li><a href="?view=public-adaptive">Вне ЛК · ПК в две колонки</a></li>
-        <li><a href="?view=public-mobile-text-offer-last">Мобильный · утверждённые контакты текстом</a></li>
-        <li><a href="?view=public-mobile-panel">Мобильный · запасной вариант с двумя плашками</a></li>
-      </ul>
-      <details>
-        <summary>Прежние варианты</summary>
-        <ul>
-          <li><a href="?view=public-mobile-text">Все ссылки в средней строке</a></li>
-          <li><a href="?view=public-mobile-small">Юридический текст мельче</a></li>
-          <li><a href="?view=public-mobile-legal-first">Юридические строки первыми</a></li>
-          <li><a href="?view=public-mobile-contacts-first">Контакты первыми, юридическая часть строками</a></li>
-        </ul>
-      </details>
-    </nav>
+    <nav><a href="/admin">Админка</a></nav>
+    <h1>Каталог подвалов</h1>
+    <div id="variants"></div>
   </main>
-  <div id="footer-preview"></div>
   <script>
-    const variants = Array.from(document.querySelectorAll('nav a'));
-    const queryView = new URLSearchParams(location.search).get('view');
-    const requestedView = queryView === 'public-mobile-panel-icons' ? 'public-mobile-panel' : queryView;
-    const active = variants.find(link => new URL(link.href).searchParams.get('view') === requestedView) || variants[0];
-    active.setAttribute('aria-current', 'page');
-    const group = active.closest('details');
-    if (group) group.open = true;
-    document.getElementById('footer-preview').setAttribute('data-edabalans-footer', new URL(active.href).searchParams.get('view'));
+    const variants = new Map([
+      ['private-two-line', 'Личный кабинет и курсы'],
+      ['private-app-inline', 'Приложения'],
+      ['public-adaptive', 'Публичные страницы'],
+      ['public-mobile-panel', 'Публичные страницы · запасной вариант с плашками'],
+      ['private-compact', 'Личный кабинет · предыдущий вариант'],
+    ]);
+    const params = new URLSearchParams(location.search);
+    const requested = params.get('sample') || params.get('view');
+    const sample = requested === 'public-mobile-text-offer-last' ? 'public-adaptive'
+      : requested === 'public-mobile-panel-icons' ? 'public-mobile-panel' : requested;
+    const main = document.querySelector('main');
+    if (variants.has(sample)) {
+      document.documentElement.dataset.sample = '';
+      document.title = variants.get(sample);
+      const footer = document.createElement('div');
+      footer.setAttribute('data-edabalans-footer', sample);
+      main.replaceChildren(footer);
+    } else {
+      const list = document.getElementById('variants');
+      for (const [mode, title] of variants) {
+        const card = document.createElement('article');
+        const heading = document.createElement('h2');
+        heading.textContent = title;
+        const examples = document.createElement('div');
+        examples.className = 'examples';
+        for (const [caption, width] of [['ПК', 900], ['Телефон', 360]]) {
+          const figure = document.createElement('figure');
+          const frameBox = document.createElement('div');
+          frameBox.className = 'frame';
+          const frame = document.createElement('iframe');
+          frame.src = '?sample=' + mode;
+          frame.title = title + ' · ' + caption;
+          frame.width = width;
+          frame.height = 210;
+          frameBox.append(frame);
+          new ResizeObserver(([entry]) => {
+            const scale = Math.min(1, entry.contentRect.width / width);
+            frame.style.transform = 'scale(' + scale + ')';
+            frame.style.height = Math.ceil(115 / scale) + 'px';
+          }).observe(frameBox);
+          const label = document.createElement('figcaption');
+          const link = document.createElement('a');
+          link.href = frame.src;
+          link.textContent = caption + ' · ' + width + ' px';
+          label.append(link);
+          figure.append(frameBox, label);
+          examples.append(figure);
+        }
+        card.append(heading, examples);
+        list.append(card);
+      }
+    }
   </script>
   <script src="/site-footer.js" defer></script>
 </body>

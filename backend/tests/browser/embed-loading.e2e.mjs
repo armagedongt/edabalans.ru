@@ -392,7 +392,7 @@ try {
   await openSettings.click()
   await settings.locator('[data-account-preferred="max"]').click()
   await selectedMessenger.waitFor()
-  await settings.getByRole('button',{name:'Назад',exact:true}).click()
+  await settings.getByRole('button',{name:'Закрыть',exact:true}).click()
   await settings.waitFor({state:'hidden'})
   for(const mode of ['full','compact']){
     await compact.native.locator('button[data-account-layout]').click()
@@ -401,7 +401,7 @@ try {
     assert.equal(await compact.native.locator('.account-theme-toggle').count(),1,'Reuse the single existing theme control')
     await openSettings.click()
     await selectedMessenger.waitFor()
-    await settings.getByRole('button',{name:'Назад',exact:true}).click()
+    await settings.getByRole('button',{name:'Закрыть',exact:true}).click()
     await settings.waitFor({state:'hidden'})
   }
   await compact.native.locator('button[data-account-layout]').click()

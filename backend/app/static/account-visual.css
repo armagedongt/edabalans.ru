@@ -310,7 +310,8 @@ html[data-account-theme="dark"] #account-app:not([data-account-layout="full"]) .
   --account-unavailable-line:var(--ed-status-closed-line,#d5dce1);
   --account-unavailable-ink:#3f4b55;
   --account-card-size:clamp(15px,1.8vw,18px);
-  --account-section-size:clamp(18px,2.4vw,23px);
+  --account-section-size:clamp(15px,4.7vw,21px);
+  --account-title-weight:675;
   --account-action-size:88px;
   --account-neutral:var(--ed-work-soft,#edf8ff);
   --account-neutral-line:var(--ed-work-border,#b9dff3);
@@ -332,7 +333,7 @@ html[data-account-theme="dark"] #account-app[data-account-layout]{
 #account-app:has(.application-grid):has(~[data-edabalans-footer="private"]){min-height:0}
 #account-app[data-account-layout] .account-section{margin:24px 0 0}
 #account-app[data-account-layout] .account-section-head{margin-bottom:10px}
-#account-app[data-account-layout] .account-section h2{font-size:var(--account-section-size);line-height:1.2;letter-spacing:-.02em}
+#account-app[data-account-layout] .account-section h2{font-size:var(--account-section-size);font-weight:var(--account-title-weight);line-height:1.25;letter-spacing:0}
 #account-app[data-account-layout] .account-upgrade-action .account-open{
   width:100%;margin:0;border:0;border-radius:12px;background:var(--ed-color-action-gold);color:#16181d;font-weight:650;
   font-size:var(--account-card-size);white-space:normal;line-height:1.3;text-align:center;
@@ -358,11 +359,9 @@ html[data-account-theme="dark"] #account-app[data-account-layout]{
 }
 #account-app :is(.account-card,.application-card) .account-card-copy{min-width:0}
 #account-app[data-account-layout] .account-card-copy h3{
-  margin:0;color:inherit;font-size:var(--account-card-size);font-weight:750;line-height:1.3;letter-spacing:0;
+  margin:0;color:inherit;font-size:var(--account-card-size);font-weight:var(--account-title-weight);line-height:1.3;letter-spacing:0;
   text-align:left;overflow-wrap:anywhere;
 }
-#account-app[data-account-layout] .account-card-copy h3{font-weight:600}
-#account-app[data-account-layout] .application-card h3{font-weight:750}
 #account-app[data-account-layout] .account-card-copy p{margin:5px 0 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
 #account-app[data-account-layout="compact"] .account-card-copy p{display:none}
 #account-app[data-account-layout] .application-icon{
@@ -446,6 +445,18 @@ html[data-account-theme="dark"] #account-app[data-account-layout]{
 
 /* Settings use the same content edges in the header and the cards. */
 #account-app .account-settings-dialog>header{padding-inline:max(16px,calc((100% - 760px)/2 + 16px))}
+#account-app .account-settings-dialog::backdrop{background:rgba(25,34,48,.4)}
+#account-app .account-settings-dialog [data-settings-back] svg{width:18px;height:18px}
+@media(min-width:721px){
+  #account-app .account-settings-dialog{
+    inset:0;margin:auto;width:min(760px,calc(100% - 32px));height:fit-content;
+    max-height:calc(100dvh - 32px);border:1px solid var(--account-theme-border,#dce9f1);border-radius:12px;
+  }
+  #account-app .account-settings-dialog[data-view="install"]{height:min(740px,calc(100dvh - 32px))}
+  #account-app .account-settings-dialog>header{flex:none;padding-inline:16px}
+}
+#account-app .account-settings-dialog:not([data-view="install"])>header h2{order:-1}
+#account-app .account-settings-dialog:not([data-view="install"]) [data-settings-back]{margin-inline-start:auto}
 .account-settings-content{display:grid;align-content:start;gap:12px}
 .account-settings-content>section{min-width:0;margin:0;padding:14px}
 .account-settings-content>section>p{margin:0 0 8px;color:var(--account-theme-muted,#535a68);font-size:14px}
@@ -510,7 +521,7 @@ html[data-account-theme="dark"] #account-app[data-account-layout="full"]{
   align-items:start;gap:14px;min-height:170px;padding:20px;border-radius:16px;
 }
 #account-app[data-account-layout="full"] .account-grid .account-card-copy{grid-column:1}
-#account-app[data-account-layout="full"] .account-grid .account-card-copy h3{font-size:clamp(17px,1.8vw,21px);line-height:1.3}
+#account-app[data-account-layout="full"]{--account-card-size:clamp(17px,1.8vw,19px)}
 #account-app[data-account-layout="full"] .account-grid .account-card>.account-open{
   grid-column:1/-1;width:100%;min-height:48px;
 }
@@ -654,14 +665,25 @@ html[data-account-theme="dark"] #account-app[data-account-layout="full"]{
 #account-app [aria-expanded="true"]>.account-profile-chevron svg{transform:rotate(180deg)}
 #account-app[data-account-layout] .account-head-brand .account-kicker{gap:1px;justify-content:flex-start}
 #account-app[data-account-layout] .account-kicker::before{width:19px;flex-basis:19px;background-position:left center;background-size:19px}
-#account-app[data-account-layout] .account-section h2{font-weight:800}
-#account-app[data-account-layout="full"] .account-upgrade-action [data-tier-upgrades]{min-height:48px;padding-block:4px;font-size:15px;line-height:1.15;font-weight:800}
-#account-app[data-account-layout="compact"] .account-upgrade-action [data-tier-upgrades]{min-height:40px;padding-block:4px;font-size:14px;line-height:1.15;font-weight:800}
+#account-app[data-account-layout] .account-upgrade-action [data-tier-upgrades]{
+  min-height:40px;height:auto;padding-block:8px;
+  font-size:var(--account-section-size);line-height:1.25;font-weight:var(--account-title-weight);
+}
+#account-app[data-account-layout="full"] .account-upgrade-action [data-tier-upgrades]{min-height:48px}
+#account-app .account-upgrade-last-words{white-space:nowrap}
 #account-app[data-account-help="soft-orange"] .account-upgrade-action [data-tier-upgrades]{background:var(--ed-tool-mark-surface,#ffead4);border-color:var(--ed-tool-mark-border,#d99a56);color:#62370e}
 #account-app[data-account-layout="compact"] :is(.application-grid>.application-card,.account-grid>.account-card){grid-template-columns:minmax(0,1fr) auto}
-#account-app[data-account-layout="compact"] .application-grid .application-icon{display:none}
-#account-app[data-account-layout="compact"] :is(.application-grid,.account-grid) .account-card-copy{grid-column:1}
-#account-app[data-account-layout="compact"] :is(.application-grid>.application-card,.account-grid>.account-card)>.account-open{grid-column:2}
+#account-app[data-account-layout="compact"] .account-grid .account-card-copy{grid-column:1}
+#account-app[data-account-layout="compact"] .account-grid>.account-card>.account-open{grid-column:2}
+@media(min-width:901px){
+  #account-app[data-account-layout="compact"] .application-grid .application-icon{display:none}
+}
+@media(max-width:900px){
+  #account-app[data-account-layout="compact"] .application-grid>.application-card{grid-template-columns:29px minmax(0,1fr) auto}
+  #account-app[data-account-layout="compact"] .application-card>.application-icon{display:grid;grid-area:1/1}
+  #account-app[data-account-layout="compact"] .application-card>.account-card-copy{grid-area:1/2}
+  #account-app[data-account-layout="compact"] .application-card>.account-open{grid-area:1/3}
+}
 @media(hover:hover){
   #account-app[data-account-layout] :is(.account-grid,.application-grid) :is(.account-card,.application-card):hover:has(.account-open:not(:disabled)){
     border-color:var(--account-theme-border,var(--ed-work-border));box-shadow:0 1px 3px #153d5226;
@@ -689,6 +711,7 @@ body:has(#account-app[data-account-layout="compact"] .application-grid) .eb-foot
 #account-app[data-account-layout] .account-head .account-session{width:100%}
 #account-app[data-account-layout] .account-head :is(.account-profile-toggle,.ed-app-switch-button){width:100%;min-height:36px}
 #account-app[data-account-layout] .account-head .ed-switch-label{flex:1;text-align:left}
+#account-app[data-account-layout] .account-head .ed-app-switch-trigger{font-size:13px;gap:4px;padding-inline:6px}
 #account-app[data-account-layout] .account-head :is(.ed-switch-icon,.ed-switch-chevron){width:17px}
 @media(min-width:901px){
   #account-app[data-account-layout] .account-head{grid-template-columns:max-content minmax(0,1fr) max-content}
@@ -703,5 +726,26 @@ body:has(#account-app[data-account-layout="compact"] .application-grid) .eb-foot
   #account-app[data-account-layout="full"] .account-grid .account-open.available:hover,
   #account-app[data-account-layout]:not([data-account-help="soft-orange"]) .account-upgrade-action .account-open[data-tier-upgrades]:hover{
     background:#1e9fe5;border-color:transparent;box-shadow:0 1px 3px #12588629;
+  }
+}
+
+/* Open applications use the same green role in both cabinet layouts. */
+#account-app[data-account-layout] .application-grid>.application-card[data-card-state="open"]{
+  --card-surface:var(--account-app-open,var(--ed-create-surface,#e8f4ec));--card-border:var(--account-app-open-line,var(--ed-create-border,#c7dfce))
+}
+#account-app[data-account-layout] .application-grid [data-card-state="open"] .application-primary.available{
+  color:var(--account-app-open-ink,var(--ed-create-text,#215e42))
+}
+#account-app[data-account-layout] .account-head :is(.account-profile-chevron,.ed-switch-chevron){
+  display:grid;place-items:center;flex:0 0 20px;width:20px;height:20px;margin:0;
+  border:0;border-radius:6px;transform:none
+}
+#account-app[data-account-layout] .account-head :is(.account-profile-chevron,.ed-switch-chevron) svg{
+  display:block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round
+}
+
+@media(hover:hover){
+  #account-app[data-account-layout] .application-grid>.application-card[data-card-state="open"]:hover{
+    border-color:var(--card-border)
   }
 }
