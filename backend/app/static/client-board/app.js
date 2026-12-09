@@ -619,7 +619,7 @@ function coursesPanel(p){
   program=section(escapeHTML(master.title),'<div class="course-meta"><b>'+escapeHTML(caption)+'</b><small>'+escapeHTML(count)+'</small></div>'+
     progressStrip('master-class','Дни Мастер-класса',p.days.map(courseStep)));
  }
- const others=allowed.filter(row=>row!==master).map(row=>{
+ const others=allowed.filter(row=>row!==master&&!window.BoardCourseProgress?.handles(row.key)).map(row=>{
    const progress=p.courseProgress?.[row.key];
    return section(escapeHTML(row.title),progress
      ?item(progress.label,progress.detail||'',chip('Открыт'))
@@ -687,7 +687,9 @@ function supplementaryPanel(user, used=[]){
 function renderGeneralDetail(pane,user){
  const profileUI=window.BoardReconciliation;
  const p=generalPerson(user);
- const sections=profileUI.profileSections(user);
+ const sections=profileUI.profileSections({
+   ...user,product_progress:user.product_progress?.filter(row=>!window.BoardCourseProgress?.handles(row.code)),
+ });
  const row=leadRows.find(person=>person.id===user.id);
  const buyer=row?.buyer||user.purchase_count>0||user.historical_purchase===true;
  const messengers=user.messengers||[];
@@ -709,11 +711,13 @@ function renderGeneralDetail(pane,user){
    chat:chatSection,
  };
  pane.innerHTML=personHeader(p,false)+groups[tab];
+ if(tab==='course')window.BoardCourseProgress?.mount(pane,p.id);
  mountChat(pane,p.id);
  bindFunnelPanel(pane,p.id);
 }
 function renderDetail(){
  const pane=q('#detail');
+ if(tab!=='course'||pane.dataset.progressPerson!==selected)window.BoardCourseProgress?.reset();
  const chat=pane.querySelector('[data-board-chat]');
  if(tab==='chat'&&pane.dataset.progressPerson===selected&&window.BoardChat?.isMounted(chat))return;
  window.BoardChat?.close();
@@ -748,7 +752,10 @@ function renderDetail(){
    chat:()=>chatSection,
  };
  pane.innerHTML=head+modules[tab]();
- if(tab==='course')bindProgressStrips(pane,previous);
+ if(tab==='course'){
+   bindProgressStrips(pane,previous);
+   window.BoardCourseProgress?.mount(pane,p.id,previous);
+ }
  mountChat(pane,p.id);
  bindFunnelPanel(pane,p.id);
 }
@@ -1059,6 +1066,7 @@ document.addEventListener('click',event=>{
   if(d.action==='done')attempt(async()=>{await mutate({action:'done',id:d.task});say('В обработанных');});
   if(d.action==='archive'||d.action==='restore')showModal(d.action,d.action==='archive'?'Архивировать клиента':'Вернуть клиента', '<p class="subtitle">История платежей и заметок сохраняется.</p>');
   if(b.id==='refresh'){
+    window.BoardCourseProgress?.reset();
     resetFunnelRequest();
     if(window.BoardReconciliation?.active||window.BoardRegister?.active)location.reload();
     else if(filter==='leads')attempt(async()=>{
