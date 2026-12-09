@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Как пользоваться тренировками</title>
   <link rel="stylesheet" href="/assets/site-typography.css">
-  <link rel="stylesheet" href="tutorial.css?v=20261023">
+  <link rel="stylesheet" href="tutorial.css?v=8">
 </head>
 <body>
   <main id="tutorial">
     <header class="tutorial-header">
       <button id="previous-top" class="top-arrow" aria-label="Предыдущая страница" disabled>←</button>
       <div class="tutorial-heading">
-        <span id="counter"></span>
-        <h1 id="lesson-title">Как пользоваться тренировками</h1>
+        <span id="counter" aria-label="Страница инструкции"></span>
+        <h1 id="lesson-title" tabindex="-1">Как пользоваться тренировками</h1>
       </div>
       <button id="next-top" class="top-arrow" aria-label="Следующая страница" disabled>→</button>
       <button id="close-tutorial" aria-label="Закрыть справку" hidden>×</button>
@@ -23,12 +23,13 @@
       <div id="lesson-lead" hidden></div>
       <div id="screenshots"></div>
       <ol id="lesson-text"></ol>
+      <div id="lesson-after" hidden></div>
     </section>
     <nav class="tutorial-nav" aria-label="Страницы справки">
       <button id="previous" disabled>Назад</button>
       <button id="next" disabled>Далее</button>
     </nav>
   </main>
-  <script src="tutorial.js?v=20261023"></script>
+  <script src="tutorial.js?v=8"></script>
 </body>
 </html>

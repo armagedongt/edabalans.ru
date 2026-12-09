@@ -5324,6 +5324,9 @@ function renderWorkoutOverview(index,overview,covered){
 function analyticsDialog(title,content,wide){
   return '<div class="st-modal-bg"><section class="st-modal'+(wide?' st-analytics-dialog':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><header class="st-modal-heading"><h2 class="st-modal-title">'+esc(title)+'</h2><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header>'+content+'</section></div>';
 }
+function applicationAccountUser(){
+  return new URLSearchParams(location.search).get('account_user') || (APP_CONTEXT.nativeManager ? MANAGED_TARGET : '');
+}
 function renderApplicationSwitcher(pending){
   var routes={dqs:'/dqs',strength:'/training',recipes:'/recipes',metabolism:'/metabolism'};
   var offers={dqs:'masterclass',recipes:'recipes',metabolism:'calories'};
@@ -5332,8 +5335,9 @@ function renderApplicationSwitcher(pending){
     '<ul class="st-application-list">'+pending.items.filter(function(item){return Object.hasOwn(routes,item.code);}).map(function(item){
       var title=esc(item.code==='strength'?'Силовые тренировки':item.title);
       if(item.code==='strength')return '<li><span aria-current="page">'+title+'</span></li>';
-      var href=item.app===item.code?routes[item.code]:'/lk?product='+offers[item.code];
-      return '<li><a href="'+href+'" onclick="ST.guardApplicationSwitch(event)">'+title+'</a></li>';
+      var url=new URL(item.app===item.code?routes[item.code]:'/lk?product='+offers[item.code],location.origin);
+      if(pending.accountUser)url.searchParams.set('account_user',pending.accountUser);
+      return '<li><a href="'+esc(url.pathname+url.search)+'" onclick="ST.guardApplicationSwitch(event)">'+title+'</a></li>';
     }).join('')+'</ul><p class="st-application-switch-status" role="status" hidden></p>';
   return analyticsDialog('Приложения',content);
 }
@@ -5475,7 +5479,7 @@ function renderModal(){
   if(app.modal.type === 'tutorial'){
     return '<section class="st-tutorial-frame" role="dialog" aria-modal="true" aria-label="Как пользоваться тренировками">'+
       renderInternalHeader('Как пользоваться тренировками',{close:true,backLabel:'Закрыть справку',active:'tutorial'})+
-      '<iframe src="/assets/strength-tutorial/index.html?v=20261023" title="Справка по силовым тренировкам" onload="ST.alignTutorialHeader(this)"></iframe></section>';
+      '<iframe src="/assets/strength-tutorial/index.html?v=8" title="Справка по силовым тренировкам" onload="ST.alignTutorialHeader(this)"></iframe></section>';
   }
 
   if(app.modal.type === 'exerciseInfo'){
@@ -5852,12 +5856,14 @@ window.ST = {
     status.hidden=false;
   },
   openApplicationSwitcher:async function(){
-    var pending={type:'applications',loading:true};
+    var pending={type:'applications',loading:true,accountUser:applicationAccountUser()};
     app.modal=pending;
     renderWithoutViewportJump();
     root.querySelector('.st-modal-bg .st-modal-close')?.focus({preventScroll:true});
     try{
-      var response=await fetch((window.EdabalansAppHost||location.origin)+'/api/account-auth/account',{credentials:'include',cache:'no-store'});
+      var options={credentials:'include',cache:'no-store'};
+      if(pending.accountUser)options.headers={'X-Edabalans-Account-User':pending.accountUser};
+      var response=await fetch((window.EdabalansAppHost||location.origin)+'/api/account-auth/account',options);
       if(!response.ok)throw new Error('account unavailable');
       var account=await response.json();
       if(!Array.isArray(account.applications)||!account.applications.length)throw new Error('applications unavailable');

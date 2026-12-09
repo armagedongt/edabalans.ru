@@ -22,13 +22,14 @@ def test_published_tutorial_and_all_illustrations_are_served() -> None:
         assert response.status_code == 200
         assert response.headers["content-type"].startswith(content_type)
     payload = client.get(BASE + "content.json").json()
-    assert len(payload["screens"]) == 7
+    assert payload["version"] == 8
+    assert len(payload["screens"]) == 6
     for photo in payload["illustrations"].values():
         response = client.get(BASE + photo["src"])
         assert response.status_code == 200, photo["src"]
         assert response.headers["content-type"].startswith("image/png")
         width, height = struct.unpack(">II", response.content[16:24])
-        assert (width, height) == (photo["width"] * 3, photo["height"] * 3)
+        assert (width, height) == (photo["width"] * photo["dpr"], photo["height"] * photo["dpr"])
 
 
 def test_tutorial_asset_route_rejects_unknown_and_outside_files() -> None:

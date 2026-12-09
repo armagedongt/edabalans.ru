@@ -9,6 +9,7 @@ const workoutTypes=[{workout_type:1,title:'Верх',active:true},{workout_type:
 const exercise={exercise_id:'bench-press',exercise_name:'Жим штанги',source:'base',active:true,sort_order:1};
 const otherExercise={exercise_id:'reverse-fly',exercise_name:'Разведение рук',source:'base',sort_order:2};
 const user={user_id:'fixture',email:'future@example.test',can_coach:true,can_calculate_progression:true};
+const clientId='11111111-2222-4333-8444-555555555555';
 let version=1,writes=[],mixedStats=false;
 let sessions=[
   {session_id:'not-in-current-template',workout_type:1,session_number:73,date:'2026-12-01',source:'app',weight:15},
@@ -34,18 +35,24 @@ function workout(type,catalogOnly=false) {
 const browser=await chromium.launch();
 try {
   const page=await browser.newPage({viewport:{width:1440,height:950}});
-  const errors=[];
+  const errors=[], accountScopes=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.clock.setFixedTime(new Date('2026-12-05T12:00:00Z'));
   await page.route(origin+'/**',async route=>{
     const url=new URL(route.request().url()),request=route.request();
-    if(url.pathname==='/training')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><script>window.EdabalansIdentity={source:"native",email:"future@example.test"};window.EdabalansAppContext={};</script>'+html});
-    if(url.pathname==='/api/account-auth/account')return route.fulfill({json:{applications:[
+    if(url.pathname==='/training'){
+      const context=url.searchParams.has('app_user')?{mode:'admin',targetUserId:clientId,nativeManager:true}:{};
+      return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><script>window.EdabalansIdentity={source:"native",email:"future@example.test"};window.EdabalansAppContext='+JSON.stringify(context)+';</script>'+html});
+    }
+    if(url.pathname==='/api/account-auth/account'){
+      accountScopes.push(request.headers()['x-edabalans-account-user']);
+      return route.fulfill({json:{applications:[
       {code:'strength',title:'Дневник силовых тренировок',app:'strength',owned:true},
       {code:'dqs',title:'Система оценки качества питания',app:null,owned:false},
       {code:'recipes',title:'Калькулятор и каталог рецептов',app:'recipes',owned:true},
       {code:'metabolism',title:'Калькулятор метаболизма',app:null,owned:true,summary:'Откроется после программы.'}
-    ]}});
+      ]}});
+    }
     if(url.pathname==='/api/apps/strength'){
       if(request.method()==='GET')return route.fulfill({json:{ok:true,user,workout:workout(Number(url.searchParams.get('type'))||1,url.searchParams.has('catalog_only'))}});
       const body=request.postDataJSON();
@@ -97,6 +104,7 @@ try {
   assert.equal(await apps.getByRole('link',{name:'Калькулятор и каталог рецептов'}).getAttribute('href'),'/recipes');
   assert.equal(await apps.getByRole('link',{name:'Система оценки качества питания'}).getAttribute('href'),'/lk?product=masterclass');
   assert.equal(await apps.getByRole('link',{name:'Калькулятор метаболизма'}).getAttribute('href'),'/lk?product=calories');
+  assert.equal(accountScopes.at(-1),undefined);
   assert.equal(await apps.getByText('Нет доступа',{exact:true}).count(),0);
   await page.evaluate(()=>{
     const context=window.EdabalansAppContext;
@@ -111,6 +119,15 @@ try {
   await page.keyboard.press('Escape');
   await apps.waitFor({state:'hidden'});
   await page.waitForFunction(()=>document.activeElement?.matches('[data-strength-app-icon]'));
+
+  for(const scope of ['account_user','app_user']){
+    await page.goto(origin+'/training?'+scope+'='+clientId);
+    await appSwitch.click();
+    assert.equal(await apps.getByRole('link',{name:'Калькулятор и каталог рецептов'}).getAttribute('href'),'/recipes?account_user='+clientId);
+    assert.equal(await apps.getByRole('link',{name:'Система оценки качества питания'}).getAttribute('href'),'/lk?product=masterclass&account_user='+clientId);
+    assert.equal(accountScopes.at(-1),clientId);
+  }
+  await page.goto(origin+'/training');
 
   await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
   await page.getByRole('button',{name:'Скрыта',exact:true}).click();

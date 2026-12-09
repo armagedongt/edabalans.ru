@@ -76,3 +76,13 @@
 #lesson-text li p{margin:0}
 #lesson-text li p+p{margin-top:7px}
 #tutorial-error{color:#69707e}
+
+.shot-plate{position:relative}
+.shot figcaption{margin:2px 6px 6px;color:#526373;font-size:12px;line-height:1.35;text-align:center}
+
+.shot[data-shot="exercise-card"],.shot[data-shot="copy-plan"]{width:100%!important}
+
+.tutorial-header{position:sticky;top:0;z-index:2;background:#fff;padding:6px 0;border-bottom:1px solid #e4edf3}
+#lesson-title:focus{outline:none}
+#lesson-after{margin-top:12px}
+#lesson-after p{margin:0}

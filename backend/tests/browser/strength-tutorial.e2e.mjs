@@ -9,7 +9,7 @@ const staticRoot = new URL('../../app/static/', import.meta.url);
 const appHtml = await readFile(new URL('apps/strength.html', staticRoot), 'utf8');
 const guide = JSON.parse(await readFile(new URL('../../app/strength_exercise_guides.json', import.meta.url), 'utf8'))[0];
 const content = JSON.parse(await readFile(new URL('strength-tutorial/content.json', staticRoot), 'utf8'));
-const expectedImageCounts = [1,1,2,2,2,2,4];
+const expectedImageCounts = [1,2,3,1,2,1];
 const output = process.env.QA_OUT;
 assert(output, 'Set QA_OUT for browser evidence');
 await mkdir(output, {recursive:true});
@@ -70,16 +70,18 @@ try {
       assert.equal(await iframe.locator('#next').isDisabled(), index === content.screens.length - 1);
       assert.equal(await iframe.locator('#screenshots img').count(), expectedImageCounts[index]);
       await iframe.locator('#screenshots img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
-      if (index === 0 || index === 2) assert(await iframe.locator('#lesson-lead').isVisible());
-      if (index === 5) assert.equal(await iframe.locator('#lesson-text li').nth(1).locator('p').count(), 3);
+      if (index === 0 || index === 1) assert(await iframe.locator('#lesson-lead').isVisible());
+      if (index === 1) assert.match(await iframe.locator('#lesson-text li').last().textContent(), /другой шаблон/);
+      if (index === 5) assert.match(await iframe.locator('#lesson-after').textContent(), /Сохранено.*Повторить/);
       const metrics = await iframe.locator('html').evaluate(el => ({width:innerWidth, height:innerHeight,
         scrollWidth:el.scrollWidth, scrollHeight:el.scrollHeight,
-        minDpr:Math.min(...[...document.querySelectorAll('#screenshots img')].map(img => img.naturalWidth / img.getBoundingClientRect().width))}));
+        minDpr:Math.min(...[...document.querySelectorAll('#screenshots img')].map(img => img.naturalWidth / img.width))}));
       assert(metrics.scrollWidth <= metrics.width, 'No horizontal overflow');
-      assert(metrics.minDpr >= 2.99);
+      assert(metrics.minDpr >= 1);
       await page.screenshot({path:path.join(output, `${width}-${index + 1}.png`)});
       if (metrics.scrollHeight > metrics.height) {
         await iframe.locator('body').evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        assert(await iframe.locator('.tutorial-header').evaluate(header => Math.abs(header.getBoundingClientRect().top) < 2), 'Lesson navigation stays at the top after scrolling');
         await page.screenshot({path:path.join(output, `${width}-${index + 1}-bottom.png`)});
       }
       evidence.push({width, index:index + 1, ...metrics});

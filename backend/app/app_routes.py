@@ -893,6 +893,8 @@ def strength_tutorial_asset(asset_path: str) -> FileResponse:
         "top", "card", "copy", "paste", "toolbar", "new-date", "templates",
         "composition", "history-training", "history-exercise", "send-control",
         "send", "saved", "error",
+        "intro", "editor-entry", "template-board", "journal-view", "history-aligned",
+        "history-compact", "workout-date", "exercise-info-entry", "exercise-guide", "exercise-card",
     }
     if asset_path not in pages | {f"images/{name}.png" for name in images}:
         raise HTTPException(status_code=404, detail="tutorial asset not found")
