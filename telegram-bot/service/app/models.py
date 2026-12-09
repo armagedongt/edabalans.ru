@@ -390,6 +390,9 @@ class UserVariable(TimestampMixin, Base):
 class ManualMessage(Base):
     __tablename__ = "tg_manual_messages"
 
+    crm_format: Mapped[str | None] = mapped_column(String(16))
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_text)
     contact_id: Mapped[str] = mapped_column(ForeignKey("tg_contacts.id"), nullable=False, index=True)
     direction: Mapped[str] = mapped_column(String(16), nullable=False)

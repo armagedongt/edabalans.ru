@@ -210,7 +210,7 @@ class MaxClient:
             raise RuntimeError("MAX did not return a media token")
         return payload
 
-    def _upload_media(self, media_type: str, path: Path) -> dict[str, Any]:
+    def upload_local_media(self, media_type: str, path: Path) -> dict[str, Any]:
         with path.open("rb") as stream:
             return self._upload_media_value(media_type, path.name, stream)
 
@@ -307,7 +307,7 @@ class MaxClient:
                 local_path = Path(media_path)
                 if not local_path.is_file():
                     raise RuntimeError(f"MAX media file is unavailable: {media_path}")
-                payload = self._upload_media(max_type, local_path)
+                payload = self.upload_local_media(max_type, local_path)
             attachments.append({"type": max_type, "payload": payload})
         buttons = configuration.get("buttons") or []
         if buttons:

@@ -13,7 +13,9 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -39,6 +41,10 @@ from app.metrika import MetrikaOfflineClient, sync_offline_conversions
 from app.masterclass_dispatch import dispatch_due_masterclass_notifications
 from app.models import BotInstance, BotRoute, Broadcast, BroadcastRecipient, Contact, ContentItem, CrmMessengerAccount, CrmTag, CrmUser, CrmUserTag, ManualMessage, MessengerLinkToken, OwnerPaymentAlertDelivery, Sequence, SequenceRun, SequenceStep, SequenceVersion, StepDelivery, TrackingEvent, TrackingLink, TrackingLinkAlias, TrackingLinkTag, UpdateReceipt, UtmTagRule
 from app.run_history import user_run_history
+from app.crm_chat import (
+    ChatPayload, can_edit, edit_chat_message, edit_deadline, parse_chat_payload,
+    send_attachment, send_chat_text, stage_attachment, validate_chat_text,
+)
 from app.messenger_resolver import preferred_destination
 from app.masterclass_link import consume_masterclass_link
 from app.intensive_access import get_or_create_intensive_access_link
@@ -1976,6 +1982,7 @@ def contact_timeline(contact_id: str, session: Session = Depends(get_db)) -> lis
     contact = session.get(Contact, contact_id)
     if not contact:
         raise HTTPException(404, "Contact not found")
+    platform = "max" if _is_max_contact(session, contact) else "telegram"
     events: list[dict] = []
     for message in session.scalars(
         select(ManualMessage)
@@ -1991,6 +1998,10 @@ def contact_timeline(contact_id: str, session: Session = Depends(get_db)) -> lis
             "status": message.status,
             "occurred_at": message.created_at,
             "platform_message_id": message.platform_message_id,
+            "attachment": message.crm_format if message.crm_format not in {None, "text"} else None,
+            "edited_at": message.edited_at,
+            "editable": can_edit(message),
+            "edit_until": edit_deadline(message, platform) if can_edit(message) else None,
         })
     automated = session.execute(
         select(StepDelivery, ContentItem)
@@ -2066,6 +2077,139 @@ def crm_user_runs(user_id: UUID, response: Response, session: Session = Depends(
     if session.get(CrmUser, crm_id) is None:
         raise HTTPException(404, "CRM user not found")
     return {"user_id": crm_id, "runs": user_run_history(session, crm_id)}
+
+
+def require_crm_chat_admin(request: Request, admin: str = Depends(require_admin)) -> str:
+    if not settings.admin_username or not settings.admin_password:
+        raise HTTPException(401, "Требуется вход администратора")
+    if request.method != "GET" and request.headers.get("X-Client-Board-Request") != "1":
+        raise HTTPException(403, "Обновите Доску клиентов и повторите действие")
+    return admin
+
+
+def _crm_chat_channels(session: Session, user_id: UUID) -> dict:
+    key = str(user_id)
+    user = session.get(CrmUser, key)
+    if user is None or user.merged_into_user_id is not None:
+        raise HTTPException(404, "Карточка не найдена")
+    accounts = list(session.scalars(select(CrmMessengerAccount).where(CrmMessengerAccount.user_id == key)))
+    rows = session.execute(
+        select(Contact, BotInstance.code)
+        .join(BotInstance, BotInstance.id == Contact.bot_instance_id)
+        .where(Contact.user_id == key, BotInstance.code.in_(("test", "max")))
+        .order_by(Contact.last_seen_at.desc().nulls_last(), Contact.id)
+    ).all()
+    result = {}
+    for platform, bot in (("telegram", "test"), ("max", "max")):
+        contacts = [contact for contact, code in rows if code == bot]
+        linked = [account for account in accounts if account.platform == platform]
+        deliverable = next((account for account in linked if account.is_deliverable), None)
+        target = next((item for item in contacts if deliverable and item.telegram_user_id == deliverable.platform_user_id), None)
+        contact = target or (contacts[0] if contacts else None)
+        allowed = bool(target and target.status == "active" and target.telegram_user_id.isdecimal() and (
+            settings.max_bot_token if platform == "max"
+            else settings.telegram_test_bot_token and _maintenance_allows_contact(contact)
+        ))
+        result[platform] = (contact, bool(deliverable and deliverable.is_preferred), allowed)
+    return result
+
+
+@app.get("/bot-api/users/{user_id}/chat", dependencies=[Depends(require_crm_chat_admin)])
+def crm_chat(user_id: UUID, response: Response, session: Session = Depends(get_db)) -> dict:
+    response.headers["Cache-Control"] = "private, no-store"
+    channels = _crm_chat_channels(session, user_id)
+    return {"channels": [
+        {"platform": platform, "contact_id": contact.id if contact else None,
+         "preferred": preferred, "can_send": can_send}
+        for platform, (contact, preferred, can_send) in channels.items()
+    ]}
+
+
+@app.get("/bot-api/users/{user_id}/chat/{platform}", dependencies=[Depends(require_crm_chat_admin)])
+def crm_chat_timeline(
+    user_id: UUID, platform: Literal["telegram", "max"], response: Response,
+    session: Session = Depends(get_db),
+) -> dict:
+    response.headers["Cache-Control"] = "private, no-store"
+    contact, _, can_send = _crm_chat_channels(session, user_id)[platform]
+    return {"contact_id": contact.id if contact else None, "can_send": can_send,
+            "messages": contact_timeline(contact.id, session) if contact else []}
+
+
+def _crm_chat_target(session: Session, user_id: UUID, platform: str, expected_contact: str) -> Contact:
+    contact, _, can_send = _crm_chat_channels(session, user_id)[platform]
+    if contact is None or contact.id != expected_contact:
+        raise HTTPException(409, "Контакт изменился. Обновите переписку")
+    if not can_send:
+        raise HTTPException(409, "Отправка в этот мессенджер сейчас недоступна")
+    return contact
+
+
+async def crm_chat_payload(request: Request, _: str = Depends(require_crm_chat_admin)):
+    async with parse_chat_payload(request) as payload:
+        yield payload
+
+
+@app.post("/bot-api/users/{user_id}/chat/{platform}")
+def crm_chat_send(
+    user_id: UUID, platform: Literal["telegram", "max"], payload: ChatPayload = Depends(crm_chat_payload),
+    admin: str = Depends(require_crm_chat_admin), session: Session = Depends(get_db),
+) -> dict:
+    contact = _crm_chat_target(session, user_id, platform, payload.contact_id)
+    attachment = payload.attachment
+    text_value = validate_chat_text(payload.body, platform, media=attachment is not None)
+    sender = max_client() if platform == "max" else client()
+    with TemporaryDirectory(prefix="crm-chat-") as directory:
+        kind, path = stage_attachment(attachment, Path(directory), platform) if attachment else ("text", None)
+        log = ManualMessage(contact_id=contact.id, direction="out", body_source=text_value,
+                            status="pending", operator_email=admin, crm_format=kind)
+        session.add(log)
+        session.flush()
+        try:
+            destination = contact.telegram_user_id
+            identifier = (send_attachment(sender, destination, kind, path, text_value)
+                          if path else send_chat_text(sender, destination, text_value))
+            if not identifier:
+                raise RuntimeError("Missing message ID")
+        except Exception as exc:
+            logger.warning("CRM message delivery unconfirmed (%s)", type(exc).__name__)
+            log.status = "failed"
+            session.commit()
+            raise HTTPException(502, "Мессенджер не подтвердил отправку. Проверьте переписку перед повтором") from None
+        log.platform_message_id = identifier
+        log.status = "sent"
+        log.created_at = datetime.now(UTC)
+        session.commit()
+    return {"id": log.id, "status": log.status}
+
+
+@app.patch("/bot-api/users/{user_id}/chat/{platform}/{message_id}", dependencies=[Depends(require_crm_chat_admin)])
+def crm_chat_edit(
+    user_id: UUID, platform: Literal["telegram", "max"], message_id: UUID,
+    payload: ChatPayload = Depends(crm_chat_payload), session: Session = Depends(get_db),
+) -> dict:
+    contact = _crm_chat_target(session, user_id, platform, payload.contact_id)
+    message = session.scalar(select(ManualMessage).where(
+        ManualMessage.id == str(message_id), ManualMessage.contact_id == contact.id,
+    ).with_for_update())
+    if message is None or not can_edit(message):
+        raise HTTPException(404, "Это сообщение нельзя изменить из CRM")
+    now = datetime.now(UTC)
+    deadline = edit_deadline(message, platform)
+    if deadline and now >= deadline:
+        raise HTTPException(409, "Срок редактирования сообщения истёк")
+    text_value = validate_chat_text(payload.body, platform, media=message.crm_format != "text")
+    if text_value != message.body_source:
+        sender = max_client() if platform == "max" else client()
+        try:
+            edit_chat_message(sender, contact.telegram_user_id, message, text_value)
+        except Exception as exc:
+            logger.warning("CRM message edit unconfirmed (%s)", type(exc).__name__)
+            raise HTTPException(502, "Мессенджер не подтвердил изменение сообщения") from None
+        message.body_source = text_value
+        message.edited_at = now
+        session.commit()
+    return {"id": message.id, "edited_at": message.edited_at}
 
 
 @app.get("/bot-api/contacts/{contact_id}/start-preview", dependencies=[Depends(require_admin)])

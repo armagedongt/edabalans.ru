@@ -1073,6 +1073,7 @@ owns_files = [
   "telegram-bot/service/app/masterclass_link.py", "telegram-bot/service/app/masterclass_triggers.py",
   "telegram-bot/service/app/calorie_application_delivery.py",
   "telegram-bot/service/app/models.py", "telegram-bot/service/app/schemas.py",
+  "telegram-bot/service/app/crm_chat.py", "backend/migrations/versions/20261209_0057_crm_bot_chat.py",
   "telegram-bot/service/app/seed.py", "telegram-bot/service/app/telegram.py",
   "telegram-bot/service/static/**", "telegram-bot/service/tests/**",
   "telegram-bot/tests/**", "backend/migrations/versions/20260822_0006_telegram_messaging.py",

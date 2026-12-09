@@ -19,7 +19,7 @@ const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true">' + svgPaths[n
 document.querySelectorAll('[data-icon]').forEach(n => { n.innerHTML=icon(n.dataset.icon); });
 const base='/admin/client-board';
 const names = {tg:'Telegram',max:'MAX'};
-const tabs = {overview:'Обзор',course:'Курсы',access:'Доступы',payments:'Оплаты',materials:'Разборы и файлы'};
+const tabs = {overview:'Обзор',course:'Курсы',access:'Доступы',payments:'Оплаты',materials:'Разборы и файлы',chat:'Чат с ботом'};
 const q=s=>document.querySelector(s);
 const escapeHTML = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nfmt = new Intl.NumberFormat('ru-RU');
@@ -39,6 +39,11 @@ let leadRows=[],leadOffset=0,leadMore=false,leadController,leadTimer,leadState='
 let leadScope=['all','buyers'].includes(boardParams.get('buyer_kind'))?boardParams.get('buyer_kind'):'non_buyers';
 let profileController, leadCount;
 const generalProfiles = new Map();
+const chatSection='<section class="card board-chat" data-board-chat aria-label="Чат с ботом"></section>';
+function mountChat(pane,id){
+ const host=pane.querySelector('[data-board-chat]');
+ if(host)window.BoardChat?.mount(host,id);
+}
 q('#search').value=boardParams.get('q')||'';
 const leadOptions=new URLSearchParams();
 const leadOptionKeys=['product_code','tag_id','first_seen_from','first_seen_to','masterclass_access','accompaniment_status'];
@@ -688,13 +693,18 @@ function renderGeneralDetail(pane,user){
    access:sections.accesses+sections.contacts+section('Управление доступом',courseEditor)+section('Вход в личный кабинет',editors),
    payments:sections.payments,
    materials:section('Разборы и файлы','<p class="muted">Материалы в этой карточке пока не доступны.</p>'),
+   chat:chatSection,
  };
  pane.innerHTML=personHeader(p,false)+groups[tab];
+ mountChat(pane,p.id);
  bindFunnelPanel(pane,p.id);
  profileUI.bindProfileEditors(pane,user,()=>loadGeneralProfile(user.id));
 }
 function renderDetail(){
  const pane=q('#detail');
+ const chat=pane.querySelector('[data-board-chat]');
+ if(tab==='chat'&&pane.dataset.progressPerson===selected&&window.BoardChat?.isMounted(chat))return;
+ window.BoardChat?.close();
  const previousStep=tab==='course'&&pane.dataset.progressPerson===selected
    ?pane.querySelector('[data-progress-step][aria-expanded=true]'):null;
  const previous=previousStep?{
@@ -723,9 +733,11 @@ function renderDetail(){
    payments:()=>paid+(p.historicalSources?.length && window.BoardReconciliation
        ? section('История из источников',window.BoardReconciliation.records(p.historicalSources)) : ''),
    materials:()=>materialPanel(p),
+   chat:()=>chatSection,
  };
  pane.innerHTML=head+modules[tab]();
  if(tab==='course')bindProgressStrips(pane,previous);
+ mountChat(pane,p.id);
  bindFunnelPanel(pane,p.id);
 }
 function say(text){
@@ -820,7 +832,7 @@ document.addEventListener('click',event=>{
     b.setAttribute('aria-expanded',String(on));
     if(!on)b.blur();
   }
-  if(d.action==='back'){q('#workspace').classList.remove('detail-open'); boardUrl(false); window.scrollTo(0,0);}
+  if(d.action==='back'){window.BoardChat?.close();q('#workspace').classList.remove('detail-open'); boardUrl(false); window.scrollTo(0,0);}
   if(d.action==='close')q('#dialog').close();
   if(d.action==='note')showModal('note','Заметка о контакте','<label>Тема<input name="title" required maxlength="80"></label><label>Что обсудили<textarea name="body" required maxlength="600"></textarea></label>');
   if(d.action==='remind')showModal('remind','Новое напоминание','<label>Что сделать<input name="label" required maxlength="100"></label><label>Дата<input name="date" type="date" value="'+today+'" required></label>');
