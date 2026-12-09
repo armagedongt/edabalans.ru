@@ -100,7 +100,7 @@ try {
   await page.goto(origin+'/training');
   const appSwitch=page.getByRole('button',{name:'Выбрать приложение',exact:true});
   await appSwitch.click();
-  const apps=page.getByRole('dialog',{name:'Приложения',exact:true});
+  const apps=page.locator('.ed-app-switch-inline').filter({has:page.getByRole('navigation',{name:'Приложения',exact:true})});
   assert.equal(await apps.getByRole('link',{name:'Калькулятор и каталог рецептов'}).getAttribute('href'),'/recipes');
   assert.equal(await apps.getByRole('link',{name:'Система оценки качества питания'}).getAttribute('href'),'/lk?product=masterclass');
   assert.equal(await apps.getByRole('link',{name:'Калькулятор метаболизма'}).getAttribute('href'),'/lk?product=calories');
@@ -115,7 +115,8 @@ try {
   await apps.getByText('Дождитесь сохранения изменений.').waitFor();
   assert.equal(new URL(page.url()).pathname,'/training');
   await page.evaluate(()=>{window.EdabalansAppContext.canSwitchClient=window.restoreAppSwitchGuard;});
-  assert.equal(await apps.locator('[aria-current="page"]').textContent(),'Силовые тренировки');
+  const currentApp=apps.getByRole('link',{name:'Силовые тренировки',exact:true});
+  assert.equal(await currentApp.getAttribute('aria-current'),'page');
   await page.keyboard.press('Escape');
   await apps.waitFor({state:'hidden'});
   await page.waitForFunction(()=>document.activeElement?.matches('[data-strength-app-icon]'));
