@@ -19,6 +19,7 @@ const posted=[];
 const server=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
   const json=data=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data));};
+  if(url.pathname===`/admin/api/apps/metabolism/users/${id}/runtime`)return json({ok:true,version:1,activeVariant:1,variants:{}});
   if(url.pathname.includes('/admin/api/')){
     if(req.method==='POST'){
       let raw='';for await(const chunk of req)raw+=chunk;
@@ -28,8 +29,7 @@ const server=createServer(async(req,res)=>{
     }
     return json(url.pathname.endsWith('/diary')?diary:url.pathname.includes('/apps/dqs/')?dqs:url.pathname.includes('/apps/strength/')?{state:null}:url.pathname.endsWith('/notes')?diary.notes:url.pathname.includes('/apps/client-')?{users:[],more:false}:card);
   }
-  if(url.pathname==='/embed.js'){res.setHeader('Content-Type','text/javascript');return res.end('');}
-  let name=url.pathname==='/admin/client-diary'?'client-dashboard.html':url.pathname.replace(/^\/(?:admin\/static|assets|apps)\//,'');
+  let name=url.pathname==='/admin/client-diary'?'client-dashboard.html':url.pathname.replace(/^\/(?:admin\/static|assets)\//,'').replace(/^\//,'');
   if(name==='dqs-category-rules.js')name='apps/'+name;
   if(name==='brain-logo.png')name='homepage-preview/favicon-no-outline.png';
   try{
@@ -59,7 +59,12 @@ try{
   assert.equal(strengthLink.searchParams.get('user'),id);
   await page.keyboard.press('Escape');
   await appMenu.waitFor({state:'detached'});
-  assert.equal(posted.length,0,'Opening the dashboard and app menu is read-only');
+  const viewSlot=page.locator('.app-header [data-metabolism-view-slot]');
+  await viewSlot.getByRole('button',{name:'Вид телефона',exact:true}).click();
+  assert.equal(await page.locator('#metabolism-app .workspace').evaluate(e=>e.classList.contains('phone')),true);
+  await viewSlot.getByRole('button',{name:'Вид ПК',exact:true}).click();
+  assert.equal(await page.locator('#metabolism-app .workspace').evaluate(e=>e.classList.contains('phone')),false);
+  assert.equal(posted.length,0,'Opening the dashboard and switching view is read-only');
   assert.equal(await page.locator('[data-total]').textContent(),'4,0');
   assert.equal(await page.locator('.heat tbody tr').count(),30);
   assert.equal(await page.locator('.data-table tbody tr').count(),30);

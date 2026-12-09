@@ -36,9 +36,19 @@ page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(10000);
 const capture=async name=>{if(process.env.QA_OUT){await mkdir(process.env.QA_OUT,{recursive:true});await page.screenshot({path:process.env.QA_OUT+'/'+name+'.png',fullPage:true});}};
 const load=async path=>{await page.goto(base+path);try{await page.getByText('Данные загружены',{exact:true}).waitFor();}catch(e){console.error('Owner flow failed',errors,requests,(await page.locator('body').innerText()).slice(0,1000));throw e;}await page.evaluate(()=>document.fonts.ready);};
 try{
-  for(const width of [360,1440]){
+  for(const width of [360,430,600,601,768,1440]){
     await page.setViewportSize({width,height:1000});await load('/owner-shell?app_user='+client);
-    await page.locator('.ed-client-button').waitFor();
+    const toolbar=page.locator('#metabolism-app > .ed-app-switch-bar');
+    const device=toolbar.getByRole('button',{name:'Вид телефона',exact:true});
+    await device.waitFor();
+    const toolbarWidth=(await toolbar.boundingBox()).width;
+    await device.click();
+    assert.equal(await page.locator('.workspace').evaluate(e=>e.classList.contains('phone')),true);
+    assert.equal((await toolbar.boundingBox()).width,toolbarWidth);
+    const desktop=toolbar.getByRole('button',{name:'Вид ПК',exact:true});
+    await capture('native-phone-preview-'+width);
+    await desktop.click();
+    assert.equal(await page.locator('.workspace').evaluate(e=>e.classList.contains('phone')),false);
     assert.equal(await page.evaluate(()=>window.EdabalansAppContext.targetUserId),client);
     await page.locator('.ed-client-button').click();assert.equal(await page.locator('.ed-client-own').isVisible(),true);await capture('native-clients-'+width);await page.keyboard.press('Escape');
     await page.locator('.ed-app-switch-button').click();
@@ -48,9 +58,18 @@ try{
   assert.equal(await page.evaluate(()=>window.EdabalansAppContext.canSwitchClient()),false);
   await page.locator('.ed-client-button').click();await page.locator('.ed-client-own').click();assert.equal(new URL(page.url()).searchParams.get('app_user'),client);await page.keyboard.press('Escape');
   await page.locator('#cancel-person').click();assert.equal(await page.evaluate(()=>window.EdabalansAppContext.canSwitchClient()),true);
-  await page.locator('#device').click();assert.equal(await page.locator('.workspace').evaluate(e=>e.classList.contains('phone')),true);await capture('phone-preview');
   await page.locator('.ed-client-button').click();await page.locator('.ed-client-own').click();await page.waitForURL(u=>!u.searchParams.has('app_user'));await page.getByText('Данные загружены',{exact:true}).waitFor();assert.equal(await page.locator('#steps').inputValue(),'777');
-  await load('/admin-shell');await page.locator('#admin-account').click();await capture('admin-clients');await page.keyboard.press('Escape');
+  const adminToolbar=page.locator('#metabolism-app > .ed-app-switch-bar');
+  for(const width of [360,430,768,1440]){
+    await page.setViewportSize({width,height:1000});
+    await load('/admin-shell');
+    await adminToolbar.getByRole('button',{name:'Вид телефона',exact:true}).click();
+    assert.equal(await page.locator('.workspace').evaluate(e=>e.classList.contains('phone')),true);
+    await capture('admin-phone-preview-'+width);
+    await adminToolbar.getByRole('button',{name:'Вид ПК',exact:true}).click();
+    await capture('admin-desktop-preview-'+width);
+  }
+  await adminToolbar.locator('#admin-account').click();await capture('admin-clients');await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Выбрать приложение',exact:true}).click();await capture('admin-apps');
   const link=page.getByRole('link',{name:'DQS',exact:true});assert.match(await link.getAttribute('href'),new RegExp('/admin/dqs\\?user='+client));await link.click();await page.waitForURL(u=>u.pathname==='/admin/dqs');assert.deepEqual(opened,['dqs']);
   assert.deepEqual(errors,[]);assert.ok(!requests.some(([method,p])=>method==='POST'&&p.includes('activity')));

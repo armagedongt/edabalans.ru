@@ -88,6 +88,7 @@
     calculator.dataset.edabalansAdminUser=id;
     calculator.dataset.edabalansAccountUrl='/admin/metabolism?user='+encodeURIComponent(id);
     calculator.dataset.edabalansApp='metabolism';
+    calculator.metabolismViewSlot=root.querySelector('[data-metabolism-view-slot]');
     window.EdabalansEmbed?.load(calculator);
     const script=document.createElement('script');
     script.src=document.querySelector('script[data-dashboard-ui]').src;
