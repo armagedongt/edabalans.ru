@@ -42,7 +42,7 @@ async function sendTest() {
   output.textContent='Отправляю тест…';
   testNonce=crypto.randomUUID(); testShown=false;
   const result=await api('test',{endpoint:subscription.endpoint,nonce:testNonce});
-  if (!testShown) output.textContent=result.status==='accepted' ? 'Тест принят службой доставки. Проверь уведомление на телефоне.' : result.status==='expired' ? 'Подключение устарело. Отключи его и включи заново.' : result.status==='retry' ? 'Служба доставки просит подождать. Повтори тест через две минуты.' : 'Подтверждения доставки нет. Автоматически повторять тест не буду.';
+  if (!testShown) output.textContent=result.status==='accepted' ? 'Тест принят службой доставки. Проверь уведомление на этом устройстве.' : result.status==='expired' ? 'Подключение устарело. Отключи его и включи заново.' : result.status==='retry' ? 'Служба доставки просит подождать. Повтори тест через две минуты.' : 'Подтверждения доставки нет. Автоматически повторять тест не буду.';
 }
 document.querySelector('[data-notifications]').onclick=()=>run(async()=>{
   document.querySelector('.tools-menu').open=false;
@@ -50,6 +50,7 @@ document.querySelector('[data-notifications]').onclick=()=>run(async()=>{
 });
 connect.onclick=()=>run(async()=>{
   if (!supported()) throw Error('Этот браузер не поддерживает уведомления.');
+  output.textContent=Notification.permission==='granted' ? 'Подключаю устройство…' : 'Ожидаю разрешения Chrome. Подтверди запрос браузера.';
   // Request directly from the user gesture, before asynchronous network work.
   const permission=await Notification.requestPermission();
   if (permission!=='granted') throw Error('Без разрешения Chrome уведомления не подключатся.');

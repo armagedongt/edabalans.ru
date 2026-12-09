@@ -20,15 +20,14 @@
       <button type="button" data-categories aria-expanded="false" aria-controls="category-tags"><span>Категории</span><span aria-hidden="true">⌄</span></button>
       <nav id="category-tags" class="category-filters" aria-label="Категории"></nav>
     </div>
-    <button type="button" class="primary" data-import hidden title="Вставить изменения" aria-label="Добавить изменения из JSON">Добавить</button>
+    <button type="button" class="primary" data-create hidden>Добавить</button>
     <details class="tools-menu">
       <summary aria-label="Меню доски" title="Меню доски">⋯</summary>
       <div class="tools-panel">
-      <button type="button" data-add hidden>Вставить вручную</button>
-      <a href="/timeboard/sonya/">Доска Сони</a>
+      <a class="menu-link" href="/timeboard/sonya/">Доска Сони</a>
       <button type="button" data-notifications>Уведомления</button>
-      <button type="button" id="today">Сегодня</button>
-      <button type="button" data-past aria-expanded="false">Прошедшее</button>
+      <button type="button" id="today" hidden>Сегодня</button>
+      <button type="button" data-past aria-expanded="false">История</button>
       <div class="view-options" role="group" aria-label="Вид доски" hidden>
         <button type="button" data-mode="table">Таблица</button>
         <button type="button" data-mode="compact">Компактно</button>
@@ -39,7 +38,6 @@
       <div class="group" id="history-actions" role="group" aria-label="История правок" hidden>
         <button type="button" data-history="undo" title="Ctrl+Z" aria-keyshortcuts="Control+Z" disabled>Отменить</button>
         <button type="button" data-history="redo" title="Ctrl+Y" aria-keyshortcuts="Control+Y Control+Shift+Z" disabled>Повторить</button>
-        <a href="api/state" title="Текущее состояние доски">JSON</a>
       </div>
       </div>
     </details>

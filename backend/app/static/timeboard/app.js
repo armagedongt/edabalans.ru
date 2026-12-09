@@ -14,6 +14,8 @@ const fields = {date:'Дата',cat:'Категория',title:'Действие
 const periods = {'':'Нет метки',period:'Месячные',ovulation:'Овуляция'};
 const sonyaRoles = {'':'Событие',weekly:'Обычный график',override:'Замена графика на день',indicator:'Индикатор',comment:'Комментарий Сони'};
 const shortDate = key => key.slice(8)+'.'+key.slice(5,7);
+const monthLabels = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+const tileDate = key => Number(key.slice(8))+' '+monthLabels[Number(key.slice(5,7))-1];
 const dayKey = day => day.toISOString().slice(0,10);
 const todayKey = () => new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const dateAt = key => new Date(key+'T12:00:00Z');
@@ -121,7 +123,7 @@ function header() {
 }
 
 function heartIcon() {
-  return '<svg class="heart" aria-hidden="true" viewBox="0 0 24 24"><path class="heart-shape" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/><path class="heart-crack" d="m13 3-3 6 4 4-4 8"/></svg>';
+  return '<svg class="heart" aria-hidden="true" viewBox="0 0 24 24"><path class="heart-shape" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/><path class="heart-crack" d="m13 3-3 6 4 4-4 8"/><path class="heart-arrow" d="M1 19 23 5M18.8 4.1 23 5 21.8 9.2M2 15.7 5 16.5 4.2 20.1"/></svg>';
 }
 
 function row(key) {
@@ -132,7 +134,7 @@ function row(key) {
   const isExpanded = expanded?.key===key;
   const dayExpanded = isExpanded && (mode==='table' || expanded.view==='all');
   const cycle = heart==='period' ? ' cycle' : heart==='ovulation' ? ' peak' : '';
-  const date = button('<span>'+shortDate(key)+'</span><small>'+weekdays[index]+'</small>',
+  const date = button('<span>'+tileDate(key)+'</span><small>'+weekdays[index]+'</small>',
     'data-key="'+key+'" data-view="all" aria-label="Планы дня, '+shortDate(key)+'" aria-expanded="'+dayExpanded+'"',
     'tile date'+(index>4?' weekend':''));
   const unread = currentSonyaComments(key).some(entry=>!entry.done);
@@ -291,7 +293,7 @@ function render() {
   $('[data-reset]').hidden = mode!=='table';
   root.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
   const pastButton = $('[data-past]');
-  pastButton.textContent = showPast ? 'Скрыть прошедшее' : 'Прошедшее';
+  pastButton.textContent = showPast ? 'Скрыть историю' : 'История';
   pastButton.setAttribute('aria-expanded',String(showPast));
   $('.column-heads').innerHTML = mode==='table'?header():'';
   sheet.innerHTML = boardDates().filter(key=>showPast || key>=todayKey()).map(row).join('');
@@ -361,6 +363,11 @@ function editEntry(key,cat,entry) {
     '<div class="group"><button class="primary" type="submit">Применить</button>'+
     (entry ? button('Удалить','data-remove="'+entry.id+'"') : '')+'</div></form>');
   $('[name=title]').focus();
+}
+
+function openCreate() {
+  openDialog('Добавить', '<div class="add-options">'+
+    button('Через JSON','data-import','primary')+button('Вручную','data-add')+'</div>','Закрыть');
 }
 
 function openImport() {
@@ -601,6 +608,8 @@ root.addEventListener('click',event=>{
     if (!submitting) dialog.close();
   } else if (d.history) {
     replay(d.history);
+  } else if (canEdit && 'create' in d) {
+    openCreate();
   } else if (canEdit && 'add' in d) {
     editEntry(d.key || todayKey(),d.cat || 'outside');
   } else if (canEdit && d.edit) {
@@ -805,8 +814,7 @@ run(async()=>{
   state = board;
   canEdit = session.canEdit;
   $('#login').hidden = canEdit;
-  $('[data-import]').hidden = !canEdit;
-  $('[data-add]').hidden = !canEdit;
+  $('[data-create]').hidden = !canEdit;
   $('#history-actions').hidden = !canEdit;
   offerLegacyExport();
   const requestedDate = new URLSearchParams(location.search).get('date');
