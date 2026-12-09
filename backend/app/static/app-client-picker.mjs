@@ -195,7 +195,7 @@ export function mount(root, app, context, host, admin) {
       add('dashboard','Дашборд клиента',dashboard);
     }
     for (const [code,label] of Object.entries(appLabels)) {
-      const link = add(code,label,destination(code,userId));
+      const link = add(code,label,admin?.appHref ? new URL(admin.appHref(code,userId),host) : destination(code,userId));
       if (userId && code !== app && ['strength','dqs','metabolism'].includes(code)) link.dataset.appCode = code;
     }
     let opening = false;
@@ -542,5 +542,5 @@ export function mount(root, app, context, host, admin) {
   if (!admin) observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter:['data-journal-header']});
   decorate();
   preloadFavorites().catch(() => {});
-  return {open,finishFavoriteWrites};
+  return {open,appSwitchButton,finishFavoriteWrites};
 }

@@ -1,10 +1,52 @@
 from datetime import datetime, timezone
 
 import pytest
+import uuid
 from sqlalchemy import select
 
 from test_masterclass_journey import setup, teardown_function
 from app.models import MasterclassEvent, QuestionnaireAnswer, QuestionnaireRun, Resource, User, UserAccess, UserCoursePolicy, UserEmail
+
+
+def test_new_parameters_and_variant_order_preserve_existing_metadata():
+    from app.app_routes import apply_metabolism_update
+    from app.models import MetabolismState
+
+    state = MetabolismState(user_id=uuid.uuid4(), version=1, active_variant=1,
+                            variants={"1": {"weight": 80, "future": {"keep": True}}, "3": {"steps": 9000}})
+    apply_metabolism_update(state, {"version": 1, "activeVariant": 3, "variants": {
+        "1": {"basal_adjustment": 100, "goal": 2.5, "_position": 2}}})
+    assert state.version == 2
+    assert state.active_variant == 3
+    assert state.variants["1"] == {"weight": 80, "future": {"keep": True},
+                                   "basal_adjustment": 100, "goal": 2.5, "_position": 2}
+    apply_metabolism_update(state, {"version": 2, "activeVariant": 1, "variants": {"1": {"deficit": 500}}})
+    assert state.variants["1"]["goal"] == 2.5
+    assert state.variants["1"]["basal_adjustment"] == 100
+    assert state.variants["1"]["_unit"] == "kcal"
+    assert state.variants["3"] == {"steps": 9000}
+    apply_metabolism_update(state, {"version": 3, "activeVariant": 1, "variants": {
+        "1": {"goal": "", "basal_adjustment": ""}}})
+    assert state.version == 4
+    assert state.variants["1"]["goal"] == ""
+    assert state.variants["1"]["basal_adjustment"] == ""
+    assert state.variants["1"]["weight"] == 80
+
+
+@pytest.mark.parametrize("value", [
+    {"goal": -1}, {"goal": "2"}, {"goal": True},
+    {"basal_adjustment": float("inf")}, {"basal_adjustment": "100"},
+    {"_position": -1}, {"_position": 3}, {"_position": True},
+])
+def test_new_parameter_validation_does_not_change_stored_state(value):
+    from app.app_routes import apply_metabolism_update
+    from app.models import MetabolismState
+
+    state = MetabolismState(user_id=uuid.uuid4(), version=1, active_variant=1, variants={"1": {"weight": 80}})
+    with pytest.raises(ValueError):
+        apply_metabolism_update(state, {"version": 1, "activeVariant": 1, "variants": {"1": value}})
+    assert state.version == 1
+    assert state.variants == {"1": {"weight": 80}}
 
 
 def test_person_answers_are_typed_persisted_and_shared_only_with_own_calculator():

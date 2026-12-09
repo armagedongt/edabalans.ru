@@ -2237,6 +2237,14 @@ def apply_metabolism_update(state: MetabolismState, body: dict[str, Any]) -> Non
     # The archived two-variant UI must not discard the third variant or V2 metadata.
     updates = {}
     for key, value in variants.items():
+        for field in ("goal", "basal_adjustment"):
+            number = value.get(field)
+            if number is not None and number != "":
+                if type(number) not in (int, float) or not math.isfinite(number) or (field == "goal" and number < 0):
+                    raise ValueError("INVALID_METABOLISM_PARAMETER")
+        position = value.get("_position")
+        if position is not None and (type(position) is not int or position not in (0, 1, 2)):
+            raise ValueError("INVALID_VARIANT_POSITION")
         merged = {**(state.variants or {}).get(key, {}), **value}
         if "deficit" in value and "_unit" not in value:
             merged.update(_unit="kcal", _percent=0)
@@ -2258,11 +2266,10 @@ def admin_metabolism_get(
     _: str = Depends(require_application_manager),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    parameters = {}
+    user = managed_user(db, user_id)
     if preview_empty:
         require_admin(request, credentials)
-        managed_user(db, user_id)
-        parameters = {"personParameters": person_parameters(db, user_id)}
+    parameters = {"personParameters": person_parameters(db, user_id), "name": user.display_name}
     state = db.scalar(select(MetabolismState).where(MetabolismState.user_id == user_id))
     if state is None and not preview_empty:
         raise HTTPException(status_code=404, detail="application state not found")
@@ -2273,7 +2280,7 @@ def admin_metabolism_get(
         "version": state.version if state else None,
         **parameters,
     }
-    return JSONResponse(payload, headers={"Cache-Control": "no-store"}) if preview_empty else payload
+    return JSONResponse(payload, headers={"Cache-Control": "no-store"})
 
 
 @router.put("/admin/api/apps/metabolism/users/{user_id}/runtime")
@@ -2283,6 +2290,7 @@ async def admin_metabolism_put(
     admin_username: str = Depends(require_application_manager),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
+    managed_user(db, user_id)
     state = db.scalar(select(MetabolismState).where(MetabolismState.user_id == user_id))
     if state is None:
         raise HTTPException(status_code=404, detail="application state not found")

@@ -592,7 +592,7 @@ owns_files = [
   "backend/app/static/apps/metabolism.html", "legacy/google/metabolism/**",
   "backend/app/static/apps/metabolism-old.html", "backend/app/metabolism_service.py",
   "backend/migrations/versions/20260918_0043_metabolism_three_variants.py",
-  "backend/tests/test_metabolism_account.py", "backend/tests/browser/metabolism.e2e.mjs", "docs/knowledge-base/modules/metabolism/**",
+  "backend/tests/test_metabolism_account.py", "backend/tests/browser/metabolism.e2e.mjs", "backend/tests/browser/metabolism-owner.e2e.mjs", "docs/knowledge-base/modules/metabolism/**",
   "work/metabolism-account-integration-20260917/**",
   "backend/app/static/apps/metabolism-visual-v2.html",
   "docs/design-references/metabolism-mobile-v2-20260917/**",

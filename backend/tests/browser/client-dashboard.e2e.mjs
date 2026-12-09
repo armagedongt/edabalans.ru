@@ -95,6 +95,9 @@ try{
     assert.equal(await page.evaluate(()=>document.fonts.check('14px Manrope')),true);
     if(out)await page.screenshot({path:path.join(out,width+'.png'),fullPage:true});
   }
+  await page.evaluate(()=>{window.EdabalansAppContext={canSwitchClient:()=>false};});
+  await page.locator('[data-apps]').click();assert.equal(await page.locator('.dashboard-apps').count(),0);
+  await page.evaluate(()=>{window.EdabalansAppContext={canSwitchClient:()=>true};});
   assert.deepEqual(errors,[]);
   console.log('PASS production bundle: source join, blanks, training save/reload/history, capture, fonts and four widths');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

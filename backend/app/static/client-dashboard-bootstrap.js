@@ -8,24 +8,34 @@
     if(!response.ok)throw new Error(response.status===401?'Войдите в административный аккаунт.':response.status===404?'Клиент или данные не найдены.':'Не удалось загрузить или сохранить данные. Повторите попытку.');
     return response.json();
   };
+  const mayLeave=()=>!root.querySelector('dialog[open]')&&window.EdabalansAppContext?.canSwitchClient?.()!==false&&!root.querySelector('[data-note-form] textarea')?.value.trim();
   const clientButton=root.querySelector('[data-client]');
-  try {
-    const {mount}=await import('/assets/app-client-picker.mjs?v=20261206-lucide');
-    mount(root,'dashboard',{can_manage:true,selected:validId?{user_id:id}:null},location.origin,{
-      button:clientButton,maySwitch:()=>!root.querySelector('dialog[open]'),
-      navigate:uuid=>location.assign('/admin/client-diary?view=apps&user='+encodeURIComponent(uuid))
-    });
-  } catch {clientButton.onclick=()=>{status.textContent='Не удалось открыть список клиентов. Обновите страницу.';};}
   const appButton=root.querySelector('[data-apps]');
-  appButton.onclick=()=>{
-    const dialog=document.createElement('dialog');dialog.className='dashboard-apps';
-    const close=document.createElement('button');close.textContent='✕';close.setAttribute('aria-label','Закрыть');close.onclick=()=>dialog.close();dialog.append(close);
-    for(const [code,label] of [['client-diary','Дашборд'],['dqs','DQS'],['strength','Силовые'],['metabolism','Калькулятор метаболизма']]){
-      const a=document.createElement('a');a.textContent=label;a.href='/admin/'+code+(validId?'?user='+encodeURIComponent(id):'');dialog.append(a);
-    }
-    dialog.onclose=()=>dialog.remove();dialog.onclick=e=>{if(e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();}};
-    root.append(dialog);dialog.showModal();
-  };
+  const publicSite=document.body.dataset.publicSite||'https://похудение-это-есть.рф';
+  const clientUrl=uuid=>'/admin/client-diary?view=apps&user='+encodeURIComponent(uuid);
+  function appHref(code,userId){
+    const publicPath={account:'/lk',recipes:'/recipes'}[code];
+    const url=new URL(publicPath||'/admin/'+code,publicPath?publicSite:location.origin);
+    if(userId)url.searchParams.set(publicPath?(code==='account'?'account_user':'app_user'):'user',userId);
+    if(!publicPath)url.searchParams.set('view','apps');
+    return url.href;
+  }
+  try {
+    const {mount}=await import('/assets/app-client-picker.mjs?v=20261209-inline-apps');
+    const picker=mount(root,'dashboard',{
+      can_manage:true,selected:validId?{user_id:id}:null,dashboard_url:'/admin/client-diary'
+    },location.origin,{
+      button:clientButton,maySwitch:mayLeave,appHref,
+      navigate:uuid=>location.assign(clientUrl(uuid))
+    });
+    const switcher=picker.appSwitchButton();
+    switcher.querySelector('button').setAttribute('data-apps','');
+    appButton.replaceWith(switcher);
+  } catch {
+    const showError=()=>{status.hidden=false;status.textContent='Не удалось открыть список. Обновите страницу.';};
+    clientButton.onclick=showError;
+    appButton.onclick=showError;
+  }
   if(!validId){status.textContent='Выберите клиента в шапке.';return;}
   try {
     const base='/admin/api/users/'+id;

@@ -15,9 +15,9 @@
 #diary-three-tables .timeline button { height: 27px; min-width: 0px; padding: 0px; border: 0px; border-radius: 2px; font-size: 10px; color: rgb(87, 113, 137); background: rgb(238, 242, 245); }
 #diary-three-tables .timeline button[aria-pressed="true"] { background: rgb(214, 234, 247); color: rgb(18, 88, 126); }
 #diary-three-tables .timeline button.edge { background: var(--blue); color: rgb(255, 255, 255); }
-#diary-three-tables table { width: 100%; border-collapse: collapse; font-style: inherit; font-variant-ligatures: inherit; font-variant-caps: inherit; font-variant-east-asian: inherit; font-variant-alternates: inherit; font-variant-position: inherit; font-variant-emoji: inherit; font-weight: inherit; font-stretch: inherit; font-size: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; font-variant-numeric: tabular-nums; }
-#diary-three-tables th, #diary-three-tables td { text-align: center; border: 1px solid rgb(237, 241, 245); padding: 3px 6px; font-weight: 400; height: 23px; }
-#diary-three-tables th { background: rgb(237, 245, 250); color: rgb(56, 96, 119); font-size: 12px; }
+#diary-three-tables table:where(:not(#metabolism-app *)) { width: 100%; border-collapse: collapse; font-style: inherit; font-variant-ligatures: inherit; font-variant-caps: inherit; font-variant-east-asian: inherit; font-variant-alternates: inherit; font-variant-position: inherit; font-variant-emoji: inherit; font-weight: inherit; font-stretch: inherit; font-size: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; font-variant-numeric: tabular-nums; }
+#diary-three-tables th:where(:not(#metabolism-app *)), #diary-three-tables td:where(:not(#metabolism-app *)) { text-align: center; border: 1px solid rgb(237, 241, 245); padding: 3px 6px; font-weight: 400; height: 23px; }
+#diary-three-tables th:where(:not(#metabolism-app *)) { background: rgb(237, 245, 250); color: rgb(56, 96, 119); font-size: 12px; }
 #diary-three-tables .summary { table-layout: fixed; }
 #diary-three-tables .summary col:nth-child(1) { width: 23%; }
 #diary-three-tables .summary col:nth-child(2) { width: 11%; }
@@ -85,7 +85,7 @@ body { margin: 0px; background: rgb(244, 245, 248); }
 #diary-three-tables .app-name { padding-left: 12px; color: var(--blue); }
 #diary-three-tables .global-period { padding: 8px 14px; border-top: 1px solid var(--line); font-size: 12px; }
 #diary-three-tables input { font: inherit; color: var(--ink); border: 1px solid rgb(199, 223, 237); border-radius: 4px; padding: 4px; background: white; }
-#diary-three-tables input[type="number"] { width: 57px; }
+#diary-three-tables input[type="number"]:not(#metabolism-app input) { width: 57px; }
 #diary-three-tables input:focus-visible { outline: 2px solid var(--blue); }
 #diary-three-tables label { display: inline-flex; align-items: center; gap: 5px; }
 #diary-three-tables .surface { padding: 10px 12px; }
@@ -121,9 +121,9 @@ body { margin: 0px; background: rgb(244, 245, 248); }
 #diary-three-tables .data-table td.note { white-space: normal; min-width: 135px; }
 #diary-three-tables .data-table thead th { font-weight: 500; }
 #diary-three-tables .data-table thead .averages th { background: rgb(245, 249, 252); color: rgb(33, 62, 86); font-weight: 650; height: 28px; font-size: 12px; }
-#diary-three-tables table tbody .date-cell { background: rgb(255, 255, 255); position: sticky; left: 0px; z-index: 2; cursor: crosshair; min-width: 69px; user-select: none; }
-#diary-three-tables table tbody .date-cell.in-range { background: rgb(226, 240, 249); }
-#diary-three-tables table tbody .date-cell .day-number { color: rgb(113, 136, 155); font-size: 10px; padding-left: 7px; }
+#diary-three-tables table:where(:not(#metabolism-app *)) tbody .date-cell { background: rgb(255, 255, 255); position: sticky; left: 0px; z-index: 2; cursor: crosshair; min-width: 69px; user-select: none; }
+#diary-three-tables table:where(:not(#metabolism-app *)) tbody .date-cell.in-range { background: rgb(226, 240, 249); }
+#diary-three-tables table:where(:not(#metabolism-app *)) tbody .date-cell .day-number { color: rgb(113, 136, 155); font-size: 10px; padding-left: 7px; }
 #diary-three-tables .outside td, #diary-three-tables .outside th { opacity: 1; }
 #diary-three-tables tr.outside td { color: rgb(135, 148, 162); }
 #diary-three-tables .normal-swatch { background: white; border: 1px solid rgb(174, 189, 203); }
@@ -213,7 +213,7 @@ body.has-fullscreen { overflow: hidden; }
 #diary-three-tables #quality, #diary-three-tables #heat-section, #diary-three-tables #daily-section { width: max-content; max-width: none; }
 #diary-three-tables .surface { padding: 8px 10px; }
 #diary-three-tables .surface > .heading { position: sticky; top: var(--app-header-height); z-index: 10; background: rgb(255, 255, 255); margin: 0px; min-height: 34px; padding: 3px 0px; gap: 8px; }
-#diary-three-tables .surface:not(#chart-section) table thead { position: sticky; top: var(--section-table-top); z-index: 9; background: white; box-shadow: white 0px -1px; }
+#diary-three-tables .surface:not(#chart-section):not(#metabolism-section) table thead { position: sticky; top: var(--section-table-top); z-index: 9; background: white; box-shadow: white 0px -1px; }
 #diary-three-tables .summary-layout { display: flex; gap: 8px; height: 457px; }
 #diary-three-tables .day-rail { display: block; width: 83px; flex: 0 0 83px; height: 457px; overflow-y: auto; scrollbar-width: thin; padding-right: 3px; touch-action: pan-y; }
 #diary-three-tables .day-rail button { display: grid; grid-template-columns: 22px 8px 35px; justify-content: center; align-items: center; width: 100%; height: 22px; min-height: 22px; padding: 0px 1px; gap: 0px; font-style: normal; font-variant: tabular-nums; font-size-adjust: none; font-language-override: normal; font-kerning: auto; font-optical-sizing: auto; font-feature-settings: normal; font-variation-settings: normal; font-weight: 400; font-stretch: normal; font-size: 12px; line-height: 20px; font-family: Manrope, Arial, sans-serif; }
@@ -233,8 +233,8 @@ body.has-fullscreen { overflow: hidden; }
 #diary-three-tables .heat, #diary-three-tables .data-table { width: auto; table-layout: fixed; }
 #diary-three-tables .data-table td, #diary-three-tables .data-table th { padding: 2px 5px; }
 #diary-three-tables .data-table td.note { min-width: 0px; }
-#diary-three-tables table th { position: relative; }
-#diary-three-tables table tbody .date-cell { padding: 1px 5px; min-width: 0px; background: rgb(255, 255, 255); white-space: nowrap; }
+#diary-three-tables table:where(:not(#metabolism-app *)) th { position: relative; }
+#diary-three-tables table:where(:not(#metabolism-app *)) tbody .date-cell { padding: 1px 5px; min-width: 0px; background: rgb(255, 255, 255); white-space: nowrap; }
 #diary-three-tables .date-cell .day-number { font: inherit !important; color: inherit !important; padding: 0px !important; }
 #diary-three-tables .date-cell .day-number, #diary-three-tables .date-cell .day-date, #diary-three-tables .date-cell .date-divider { display: inline-block; text-align: center; font-variant-numeric: tabular-nums; }
 #diary-three-tables .date-cell .day-number { width: 22px; }
@@ -350,7 +350,7 @@ body.resizing-columns { cursor: col-resize; user-select: none; }
 #diary-three-tables .summary td { height: 25px; }
 #diary-three-tables .heat .diversity-head { padding: 0px; text-align: center; vertical-align: middle; }
 #diary-three-tables .vertical-label { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-size: 11px; line-height: 1; }
-#diary-three-tables table tbody .date-cell { text-align: left; padding: 1px 2px !important; }
+#diary-three-tables table:where(:not(#metabolism-app *)) tbody .date-cell { text-align: left; padding: 1px 2px !important; }
 #diary-three-tables .date-cell .day-number { width: 21px !important; text-align: left !important; }
 #diary-three-tables .date-cell .date-divider { width: 6px; text-align: center; }
 #diary-three-tables .date-cell .day-date { width: 35px; text-align: left; }
