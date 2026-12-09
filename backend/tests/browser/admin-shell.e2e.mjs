@@ -17,7 +17,7 @@ const projectMap = { modules: modulesToml.split(/\r?\n(?=\[\[modules\]\])/).map(
   const catalog = block.match(/^admin_catalog\s*=\s*\[([^\]]*)\]\s*$/m)?.[1] || "";
   const admin_catalog = [...catalog.matchAll(/\{([^{}]+)\}/g)].map((entry) => {
     const item = {};
-    for (const field of entry[1].matchAll(/(category|order|url|label|description|icon|hub_section|hub_label)\s*=\s*(?:"((?:\\.|[^"])*)"|(\d+))/g)) {
+    for (const field of entry[1].matchAll(/(category|order|url|label|description|icon|hub_section|hub_label|hub_category|hub_url)\s*=\s*(?:"((?:\\.|[^"])*)"|(\d+))/g)) {
       item[field[1]] = field[3] == null ? JSON.parse(`"${field[2]}"`) : Number(field[3]);
     }
     return item;
@@ -255,11 +255,21 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   const cardsMode = header.getByRole("button", { name: "Карточки", exact: true });
   const crm = catalog.getByRole("link", { name: /^CRM / });
   assert.equal(new URL(await crm.getAttribute("href")).pathname, "/admin/client-board/");
-  await catalog.getByRole("link", { name: /^Брендбук / }).waitFor();
-  const appIcon = card => catalog.getByRole("link", { name: card }).locator(".hub-card-icon").textContent();
-  assert.equal(await appIcon(/^Diet MultiScore /), await appIcon(/^DQS /));
-  assert.equal(await appIcon(/^Дневник силовых /), await appIcon(/^Силовые /));
-  assert.equal(await appIcon(/^Калькулятор метаболизма /), await appIcon(/^Метаболизм /));
+  const appGroup = catalog.getByRole("heading", { name: "Приложения", exact: true }).locator("..");
+  const apps = await appGroup.locator(".hub-card").evaluateAll(cards =>
+    cards.map(card => [card.querySelector("strong").textContent, new URL(card.href).pathname, card.target]));
+  assert.deepEqual(apps, [
+    ["Личный кабинет", "/lk", "_blank"],
+    ["Баланс продуктовых категорий", "/dqs", "_blank"],
+    ["Силовые тренировки", "/training", "_blank"],
+    ["Метаболизм и калории", "/metabolism", "_blank"],
+    ["Система рецептов", "/recipes", "_blank"],
+  ]);
+  assert.deepEqual(await catalog.locator(".hub-group h2").allTextContents(),
+    ["Клиенты", "Курсы", "Приложения", "Продукты и оплата", "Контент и привлечение"]);
+  const marketing = catalog.getByRole("heading", { name: "Контент и привлечение" }).locator("..");
+  assert.equal(await marketing.getByRole("link", { name: /^Telegram-бот / }).count(), 1);
+  assert.equal(await catalog.getByRole("link", { name: /^Брендбук / }).count(), 0);
   assert.equal(await cardsMode.getAttribute("aria-pressed"), "true");
   await listMode.click();
   assert.equal(await catalog.getAttribute("data-layout"), "list");
@@ -270,9 +280,13 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await header.getByRole("tab", { name: "Личное", exact: true }).click();
   await catalog.getByRole("link", { name: /^Путешествие / }).waitFor();
+  const externalProjects = catalog.getByRole("heading", { name: "Сторонние проекты" }).locator("..");
+  await externalProjects.getByRole("link", { name: /^Сайт Щербаковой / }).waitFor();
   assert.equal(await crm.count(), 0);
   await header.getByRole("tab", { name: "Техническое", exact: true }).click();
   await catalog.getByRole("link", { name: /^Перенос кабинетов — письма / }).waitFor();
+  await catalog.getByRole("link", { name: /^Брендбук / }).waitFor();
+  assert.equal(await catalog.getByRole("link", { name: /^Сайт Щербаковой / }).count(), 0);
   assert.equal(await listMode.getAttribute("aria-pressed"), "true");
   await page.reload();
   await catalog.getByRole("link", { name: /^Перенос кабинетов — письма / }).waitFor();

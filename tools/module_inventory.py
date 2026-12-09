@@ -29,6 +29,7 @@ ADMIN_CATALOG_CATEGORIES = {
     "service",
     "knowledge",
     "external",
+    "external_projects",
 }
 RELATION_TYPES = ("reads_from", "writes_to", "depends_on", "events_in", "events_out")
 HTTP_METHODS = {"get", "post", "put", "patch", "delete", "options", "head", "api_route"}
@@ -583,6 +584,18 @@ def validate_registry(repo: Path, registry: dict[str, Any]) -> tuple[list[dict[s
                     errors.append(f"{module_id}: admin_catalog has invalid hub_section {hub_section!r}")
                 else:
                     entry["hub_section"] = hub_section
+            if "hub_category" in item:
+                hub_category = item["hub_category"]
+                if not isinstance(hub_category, str) or hub_category not in ADMIN_CATALOG_CATEGORIES:
+                    errors.append(f"{module_id}: admin_catalog has invalid hub_category {hub_category!r}")
+                else:
+                    entry["hub_category"] = hub_category
+            if "hub_url" in item:
+                hub_url = item["hub_url"]
+                if not isinstance(hub_url, str) or not hub_url.startswith(("/", "https://")):
+                    errors.append(f"{module_id}: admin_catalog hub_url must be an absolute path or https URL")
+                else:
+                    entry["hub_url"] = hub_url
             if "hub_label" in item:
                 hub_label = item["hub_label"]
                 if not isinstance(hub_label, str) or not hub_label.strip():

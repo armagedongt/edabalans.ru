@@ -365,7 +365,7 @@ reads_from = ["platform", "platform.web_design", "platform.content", "admin.proj
 
 [[modules]]
 id = "platform.web_design"
-admin_catalog = [{ category = "applications", order = 70, url = "/preview/app-visual-catalog/brandbook", label = "Брендбук", icon = "🎨", description = "Цвета, кнопки, иконки и правила интерфейсов." }]
+admin_catalog = [{ category = "knowledge", order = 45, url = "/preview/app-visual-catalog/brandbook", label = "Брендбук", icon = "🎨", description = "Цвета, кнопки, иконки и правила интерфейсов." }]
 reads_from = ["platform.content"]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.web_design.md"
@@ -499,7 +499,7 @@ owns_routes = ["*/admin/products", "*/admin/api/product-catalog*"]
 
 [[modules]]
 id = "products.dqs"
-admin_catalog = [{ category = "applications", order = 10, url = "/admin/dqs", label = "DQS", icon = "🥑", description = "Дневник качества рациона и аналитика клиентов." }]
+admin_catalog = [{ category = "applications", order = 10, url = "/admin/dqs", label = "DQS", hub_url = "https://похудение-это-есть.рф/dqs", hub_label = "Баланс продуктовых категорий", icon = "🥑", description = "Дневник баланса продуктовых категорий." }]
 parent = "products"
 card = "docs/knowledge-base/modules/catalog/products.dqs.md"
 depends_on = ["platform.auth", "platform.commerce", "products.masterclass.runtime"]
@@ -518,7 +518,7 @@ owns_routes = ["*/apps/dqs*", "*/api/apps/dqs*", "*/dqs"]
 id = "products.strength"
 reads_from = ["platform.web_design", "platform.content", "platform.crm", "products.masterclass.runtime"]
 events_out = ["messaging.telegram.engine"]
-admin_catalog = [{ category = "applications", order = 20, url = "/admin/strength", label = "Силовые", icon = "💪", description = "Приложение силовых тренировок клиентов." }]
+admin_catalog = [{ category = "applications", order = 20, url = "/admin/strength", label = "Силовые", hub_url = "https://похудение-это-есть.рф/training", hub_label = "Силовые тренировки", icon = "💪", description = "Дневник, планы и статистика тренировок." }]
 parent = "products"
 card = "docs/knowledge-base/modules/catalog/products.strength.md"
 depends_on = ["platform.auth", "platform.commerce", "messaging.telegram.engine", "products.masterclass.messenger-links"]
@@ -583,7 +583,7 @@ sources = [
 
 [[modules]]
 id = "products.metabolism"
-admin_catalog = [{ category = "applications", order = 30, url = "/admin/metabolism", label = "Метаболизм", icon = "🔥", description = "Расчёты калорий и метаболизма клиентов." }]
+admin_catalog = [{ category = "applications", order = 30, url = "/admin/metabolism", label = "Метаболизм", hub_url = "https://похудение-это-есть.рф/metabolism", hub_label = "Метаболизм и калории", icon = "🔥", description = "Расчёт расхода энергии и калорий." }]
 parent = "products"
 card = "docs/knowledge-base/modules/catalog/products.metabolism.md"
 depends_on = ["platform.auth", "platform.commerce"]
@@ -1043,7 +1043,7 @@ owns_routes = ["*/bot-api/*broadcast*", "*/bot-api/*manual-message*"]
 
 [[modules]]
 id = "messaging.telegram.engine"
-admin_catalog = [{ category = "service", order = 10, url = "/admin/messaging", label = "Telegram-бот", icon = "💬", description = "Пока не редактируется в админке: канонические тексты и правила меняются через Codex." }]
+admin_catalog = [{ category = "service", hub_category = "marketing", order = 40, url = "/admin/messaging", label = "Telegram-бот", icon = "💬", description = "Воронки и материалы Telegram-бота." }]
 parent = "messaging.telegram"
 reads_from = ["platform.content", "platform.commerce", "platform.crm", "products.catalog", "marketing.analytics"]
 card = "docs/knowledge-base/modules/catalog/messaging.telegram.engine.md"
@@ -1102,15 +1102,12 @@ owns_files = ["docs/ADMIN_ARCHITECTURE.md"]
 id = "admin.control"
 reads_from = ["platform.web_design", "admin.project-knowledge", "products", "products.strength", "products.dqs", "products.metabolism", "messaging.telegram.engine", "products.catalog"]
 admin_catalog = [
-  { category = "clients", order = 12, url = "/admin/client-diary?view=apps", label = "Дашборд клиента", icon = "▦", description = "Дневник, таблицы и графики по выбранному человеку." },
-  { category = "applications", order = 5, url = "https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/lk", label = "Личный кабинет", icon = "⌂", description = "Курсы, приложения и доступы пользователя." },
-  { category = "applications", order = 9, url = "https://похудение-это-есть.рф/dqs", label = "Diet MultiScore", icon = "🍽️", description = "Открыть дневник продуктовых категорий." },
-  { category = "applications", order = 19, url = "https://похудение-это-есть.рф/training", label = "Дневник силовых", icon = "🏋️", description = "Открыть журнал тренировок." },
-  { category = "applications", order = 29, url = "https://похудение-это-есть.рф/metabolism", label = "Калькулятор метаболизма", icon = "🧮", description = "Открыть расчёты метаболизма." },
+  { category = "clients", order = 12, url = "/admin/client-diary?view=apps", label = "Дашборд клиента", icon = "📈", description = "Дневник, таблицы и графики по выбранному человеку." },
+  { category = "applications", order = 5, url = "https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/lk", label = "Личный кабинет", icon = "👤", description = "Курсы, приложения и доступы пользователя." },
   { category = "external", order = 5, url = "/timeboard/", label = "Тайм-доска", hub_section = "personal", icon = "◷", description = "Дела, календарь и напоминания." },
   { category = "external", order = 10, url = "/weather/", label = "Погода", hub_section = "personal", icon = "🌦️", description = "Личный погодный экран и карта." },
   { category = "external", order = 20, url = "/game/", label = "Игра для Серёжи и Сонечки", hub_section = "personal", icon = "💗", description = "Отдельная личная игра для двоих." },
-  { category = "external", order = 30, url = "https://app.edabalans.ru/sherbakova/", label = "Сайт Щербаковой", hub_section = "technical", icon = "🌿", description = "Изолированный предпросмотр отдельного сайта." },
+  { category = "external_projects", order = 30, url = "https://app.edabalans.ru/sherbakova/", label = "Сайт Щербаковой", hub_section = "personal", icon = "🌿", description = "Изолированный предпросмотр отдельного сайта." },
 ]
 parent = "admin"
 card = "docs/knowledge-base/modules/catalog/admin.control.md"

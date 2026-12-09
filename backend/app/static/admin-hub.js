@@ -3,18 +3,18 @@
 
   const categories = {
     clients: "Клиенты",
+    courses: "Курсы",
     applications: "Приложения",
     commerce: "Продукты и оплата",
-    courses: "Курсы",
     marketing: "Контент и привлечение",
     service: "Мессенджеры",
     knowledge: "Документация и инструменты",
     external: "Сервисы",
+    external_projects: "Сторонние проекты",
   };
   const tabs = Array.from(document.querySelectorAll(".hub-tabs [data-section]"));
   const panel = document.querySelector("#hub-panel");
   const viewButtons = [...document.querySelectorAll(".hub-views [data-layout]")];
-  const linkedApps = {"/dqs": "/admin/dqs", "/training": "/admin/strength", "/metabolism": "/admin/metabolism"};
   const status = document.querySelector("#hub-status");
   const recovery = document.querySelector("#hub-recovery");
   let selected = tabs.find(tab => tab.dataset.section === new URLSearchParams(location.search).get("section")) || tabs[0];
@@ -23,7 +23,7 @@
   function sectionFor(entry) {
     if (entry.hub_section) return entry.hub_section;
     if (entry.category === "knowledge") return "technical";
-    if (entry.category === "external") return "personal";
+    if (entry.category === "external" || entry.category === "external_projects") return "personal";
     return "project";
   }
 
@@ -47,7 +47,7 @@
   }
 
   function makeCard(entry) {
-    const url = safeLink(entry.url);
+    const url = safeLink(entry.hub_url || entry.url);
     if (!url) return null;
     const item = element("li");
     const anchor = element("a", "hub-card");
@@ -57,10 +57,7 @@
       anchor.rel = "noopener noreferrer";
     }
 
-    const managedPath = linkedApps[url.pathname];
-    const managedIcon = url.origin !== location.origin && managedPath
-      ? entries.find(item => item.url === managedPath)?.icon : null;
-    const icon = element("span", "hub-card-icon", managedIcon || entry.icon);
+    const icon = element("span", "hub-card-icon", entry.icon);
     icon.setAttribute("aria-hidden", "true");
     const copy = element("span");
     copy.append(element("strong", "", entry.hub_label || entry.label));
@@ -83,7 +80,7 @@
     const items = entries.filter(entry => sectionFor(entry) === selected.dataset.section);
     panel.replaceChildren();
     for (const [category, title] of Object.entries(categories)) {
-      const cards = items.filter(item => item.category === category)
+      const cards = items.filter(item => (item.hub_category || item.category) === category)
         .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, "ru"))
         .map(makeCard).filter(Boolean);
       if (!cards.length) continue;
