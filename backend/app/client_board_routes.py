@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.auth import admin_identity, require_admin, security
 from app.client_board_calendar import change_reminder, client_consultations, client_reminders, schedule_consultation, schedule_reminder
 from app.client_board_course_progress import board_course_history
+from app.client_board_inbox import INBOX_TITLE, lead_incoming_owner, lead_incoming_page, message_signal_key
 from app.client_board_milestones import milestone_notifications
 from app.client_diary import PREFIX as TRAINING_NOTE_PREFIX, readable_note
 from app.client_board_records import (
@@ -112,7 +113,7 @@ def board_page(request: Request, credentials=Depends(security)):
 
 @router.get("/static/{name}")
 def board_asset(
-    name: Literal["app.js", "chat.js", "course-progress.js", "styles.css", "reconciliation.js", "register.js", "register.css", "personal-offer.js", "personal-offer.css", "max-logo.png", "telegram-plane.svg", "manrope-cyrillic.woff2", "manrope-latin.woff2"],
+    name: Literal["app.js", "chat.js", "course-progress.js", "lead-inbox.js", "styles.css", "reconciliation.js", "register.js", "register.css", "personal-offer.js", "personal-offer.css", "max-logo.png", "telegram-plane.svg", "manrope-cyrillic.woff2", "manrope-latin.woff2"],
     _: str = Depends(require_admin),
 ):
     paths = {
@@ -446,6 +447,68 @@ LEAD_STAGES = (
 LEAD_EVENT_TYPES = {event for events, _ in LEAD_STAGES for event in events}
 
 
+def roster_lead_exclusions(db):
+    roster = board_roster()
+    return set(db.scalars(select(User.id).where(
+        User.id.in_(roster), User.status == "active", User.merged_into_user_id.is_(None),
+    ))) if roster else set()
+
+
+def handled_incoming(keys):
+    if not keys:
+        return set()
+    with followup_store() as store:
+        if store is None or not store.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='client_board_ack'"
+        ).fetchone():
+            return set()
+        placeholders = ",".join("?" for _ in keys)
+        return {row["signal_key"] for row in store.execute(
+            f"SELECT signal_key FROM client_board_ack WHERE signal_key IN ({placeholders})", keys,
+        )}
+
+
+@router.get("/api/lead-inbox")
+def board_lead_inbox(
+    before_at: datetime | None = None, before_id: UUID | None = None,
+    _: str = Depends(require_admin), db: Session = Depends(get_db),
+):
+    if (before_at is None) != (before_id is None):
+        raise HTTPException(422, "Нужны дата и номер сообщения для следующей страницы", headers=HEADERS)
+    exclusions = board_owner_ids(db) | roster_lead_exclusions(db)
+    before = (aware(before_at), before_id) if before_id is not None else None
+    rows, cursor = lead_incoming_page(db, exclusions, handled_incoming, before)
+    for row in rows:
+        row["received_at"] = local(row["received_at"])
+    return reply({
+        "rows": rows,
+        "next": {"before_at": aware(cursor[0]).isoformat(), "before_id": cursor[1]} if cursor else None,
+    })
+
+
+@router.post("/api/lead-inbox/{message_id}/handled")
+def board_handle_lead_incoming(
+    message_id: UUID, request: Request, _: str = Depends(require_admin), db: Session = Depends(get_db),
+):
+    require_board_write(request)
+    exclusions = board_owner_ids(db) | roster_lead_exclusions(db)
+    user_id = lead_incoming_owner(db, message_id, exclusions)
+    if user_id is None:
+        raise HTTPException(404, "Входящее сообщение лида не найдено", headers=HEADERS)
+    key = message_signal_key(message_id)
+    with followup_store(write=True) as store:
+        inserted = store.execute(
+            "INSERT INTO client_board_ack (user_id, signal_key) SELECT ?, ? "
+            "WHERE NOT EXISTS (SELECT 1 FROM client_board_ack WHERE signal_key = ?)",
+            (str(user_id), key, key),
+        )
+        if inserted.rowcount:
+            store.execute("INSERT INTO client_board_signal_log VALUES (?,?,?,?)", (
+                str(user_id), key, INBOX_TITLE, datetime.now(MOSCOW).isoformat(),
+            ))
+    return reply({"ok": True})
+
+
 @router.get("/api/leads")
 def leads(
     q: str = "", buyer_kind: Literal["non_buyers", "all", "buyers"] = "non_buyers",
@@ -454,10 +517,7 @@ def leads(
     masterclass_access: bool | None = None, accompaniment_status: str = "all",
     _: str = Depends(require_admin), db: Session = Depends(get_db),
 ):
-    roster = board_roster()
-    roster_ids = set(db.scalars(select(User.id).where(
-        User.id.in_(roster), User.status == "active", User.merged_into_user_id.is_(None),
-    ))) if roster else set()
+    roster_ids = roster_lead_exclusions(db)
     excluded_ids = board_owner_ids(db)
     if buyer_kind == "non_buyers":
         excluded_ids.update(roster_ids)

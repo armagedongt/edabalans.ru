@@ -361,6 +361,12 @@ button.access-toggle:active:not(:disabled){transform:translateY(0) scale(.97)}
 .detail .stat b{margin-block:2px 0}
 .notification-block .item{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px}
 .notification-block .task-actions>.control{width:auto;min-width:max-content;padding-inline:7px}
+.board-lead-inbox>summary{cursor:pointer;font-weight:800}
+.board-lead-inbox [data-inbox-status]:empty{display:none}
+.board-lead-inbox .task-actions{flex-wrap:wrap}
+@media(max-width:600px){
+  .board-lead-inbox .item{grid-template-columns:minmax(0,1fr)}
+}
 @media(min-width:981px){
   main{padding:7px 12px 0}
   .bar-inner{padding-inline:12px}
