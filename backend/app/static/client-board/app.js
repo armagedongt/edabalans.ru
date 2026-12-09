@@ -238,7 +238,7 @@ function chooseFilter(next){
  leadScope='non_buyers';
  for(const key of leadOptionKeys)leadOptions.delete(key);
  selected=filter==='leads'?'':clients.find(matchesFilter)?.id||'';
- profileController?.abort();generalProfiles.clear();
+ profileController?.abort();generalProfiles.clear();resetFunnelRequest();
  q('#workspace').classList.remove('detail-open');
  boardUrl(false);
  if(filter==='leads'){
@@ -418,7 +418,7 @@ function progressStrip(id,label,steps){
    return '<button type="button" class="progress-step progress-'+state+'" data-progress-step="'+escapeHTML(step.number)+
      '" aria-label="'+escapeHTML(step.title)+'" aria-describedby="'+escapeHTML(description)+'" aria-expanded="false">'+
      escapeHTML(step.number)+'</button><span class="progress-description" id="'+escapeHTML(description)+'">'+
-     escapeHTML([step.title,progressStates[state],...step.facts].join(' · '))+'</span>'+
+     escapeHTML([step.title,step.status||progressStates[state],...step.facts].join(' · '))+'</span>'+
      (step.materials?'<template>'+step.materials+'</template>':'');
  }).join('');
  return '<div class="progress-strip"><div class="progress-scroll" role="group" aria-label="'+escapeHTML(label)+'">'+
@@ -495,6 +495,104 @@ function bindProgressStrips(pane, previous){
    showProgressStep(step);
  }
 }
+const deliveryStates={
+ sent:['complete','Отправлено ботом'],failed:['late','Ошибка отправки'],retrying:['started','Повторяется отправка'],
+ undeliverable:['late','Доставка недоступна'],pending:['open','Ожидает отправки'],
+ skipped:['unknown','В квитанции отмечен пропуск'],
+};
+const runStates={
+ active:'Активен',waiting:'Ожидает',paused:'На паузе',completed:'Завершён',stopped:'Остановлен',
+ error:'Ошибка',branch_pending:'Ожидает перехода в другую цепочку',
+};
+const liveRunStates=new Set(['active','waiting','paused','branch_pending']);
+const botPlatforms={telegram:'Telegram',max:'MAX'};
+let funnelRequest;
+function resetFunnelRequest(){
+ funnelRequest?.controller.abort();
+ funnelRequest=null;
+}
+function funnelStep(step,run,index){
+ const recordedStep=run.current_step_key===step.step_key;
+ const current=recordedStep&&liveRunStates.has(run.status);
+ const delivery=step.deliveries.at(-1);
+ let state='unknown';
+ let status=step.enabled?'Квитанции нет':'Отключён в версии';
+ if(delivery){
+   [state,status]=Object.hasOwn(deliveryStates,delivery.status)
+     ? deliveryStates[delivery.status] : ['unknown','Есть квитанция'];
+ }else if(current&&step.enabled){
+   state='open';
+   status='Текущий шаг';
+ }
+ const facts=[];
+ if(current&&status!=='Текущий шаг')facts.push('Текущий шаг');
+ if(recordedStep&&!current)facts.push('Последний указанный шаг запуска');
+ if(!delivery&&status!=='Квитанции нет')facts.push('Квитанции нет');
+ for(const receipt of step.deliveries){
+   const platform=Object.hasOwn(botPlatforms,receipt.target_platform)?botPlatforms[receipt.target_platform]:'';
+   if(receipt.sent_at)facts.push('Отправка '+progressDate.format(new Date(receipt.sent_at))+(platform?' · '+platform:''));
+   if(receipt.status!=='sent'&&receipt.error_code)facts.push('Код ошибки '+receipt.error_code);
+ }
+ if(step.observed_clicks===null)facts.push('Точной привязки переходов нет');
+ return {number:index+1,title:step.label||step.step_key,state,status,facts};
+}
+function funnelPanel(pane,id,openByDefault){
+ const last=pane.querySelector('[data-funnels]');
+ const open=last?.dataset.person===id?last.open:openByDefault;
+ return '<details class="card section-card board-funnels" data-funnels data-person="'+escapeHTML(id)+'"'+(open?' open':'')+
+   '><summary>Воронки</summary><div data-funnel-content aria-live="polite"></div></details>';
+}
+async function requestFunnelRuns(id,signal){
+ const response=await fetch('/bot-api/users/'+encodeURIComponent(id)+'/runs',{cache:'no-store',signal});
+ if(response.status===401){
+   location.assign('/admin?'+new URLSearchParams({next:location.pathname+location.search}));
+   throw Error('Требуется вход администратора');
+ }
+ if(!response.ok)throw Error('Не удалось загрузить воронки');
+ const data=await response.json();
+ if(data.user_id!==id||!Array.isArray(data.runs))throw Error('Не удалось загрузить воронки');
+ return data.runs;
+}
+function bindFunnelPanel(pane,id){
+ const panel=pane.querySelector('[data-funnels]');
+ if(!panel)return;
+ const content=panel.querySelector('[data-funnel-content]');
+ let loaded=false;
+ async function load(){
+   if(!panel.open||!panel.isConnected||loaded)return;
+   loaded=true;
+   content.innerHTML='<p class="muted" role="status">Загружаю воронки…</p>';
+   if(funnelRequest?.id!==id){
+     resetFunnelRequest();
+     const controller=new AbortController();
+     funnelRequest={id,controller,promise:requestFunnelRuns(id,controller.signal)};
+   }
+   const request=funnelRequest;
+   try{
+     const runs=await request.promise;
+     if(!panel.isConnected||request.controller.signal.aborted)return;
+     content.innerHTML=runs.length?runs.map((run,index)=>{
+       const title=run.sequence_name||run.sequence_code||'Цепочка';
+       const status=Object.hasOwn(runStates,run.status)?runStates[run.status]:run.status;
+       const platform=Object.hasOwn(botPlatforms,run.platform)?botPlatforms[run.platform]:'';
+       const info=[platform,run.sequence_version!=null?'Версия '+run.sequence_version:'',status,
+         run.started_at?'Старт '+progressDate.format(new Date(run.started_at)):'',run.finished_at?'Окончание '+progressDate.format(new Date(run.finished_at)):''].filter(Boolean).join(' · ');
+       const steps=run.steps.map((step,i)=>funnelStep(step,run,i));
+       return '<section class="board-funnel-run"><h4>'+escapeHTML(title)+'</h4><p class="muted">'+escapeHTML(info)+'</p>'+
+         (progressStrip('bot-run-'+index,title,steps)||'<p class="muted">Шаги этой версии не найдены</p>')+'</section>';
+     }).join(''):'<p class="muted">Запусков воронок пока нет</p>';
+     bindProgressStrips(content);
+   }catch(error){
+     if(request.controller.signal.aborted||!panel.isConnected)return;
+     if(funnelRequest===request)funnelRequest=null;
+     loaded=false;
+     content.innerHTML='<p class="muted" role="alert">'+escapeHTML(error.message)+'</p><button class="control" type="button">Повторить</button>';
+     content.querySelector('button').addEventListener('click',load);
+   }
+ }
+ panel.addEventListener('toggle',load);
+ if(panel.open)load();
+}
 function coursesPanel(p){
  const draft=accessDrafts.get(p.id);
  if(!draft)return section('Открытые курсы','<p class="muted">Загружаю список курсов…</p>');
@@ -570,6 +668,7 @@ function renderGeneralDetail(pane,user){
  const p=generalPerson(user);
  const sections=profileUI.profileSections(user);
  const row=leadRows.find(person=>person.id===user.id);
+ const buyer=row?.buyer||user.purchase_count>0||user.historical_purchase===true;
  const messengers=user.messengers||[];
  const recordedStart=messengers.map(account=>account.main_scenario_seen_at).filter(Boolean).sort()[0];
  const facts={
@@ -583,13 +682,15 @@ function renderGeneralDetail(pane,user){
  const courseEditor='<details data-profile-courses><summary>Управление доступом к курсам</summary><div data-course-editor><p>Загружаю права…</p></div></details>';
  const used=['first_seen_at','product_progress'];
  const groups={
-   overview:sections.source+leadInfo+sections.tags+sections.notes+(editors?section('Редактирование',editors):'')+supplementaryPanel(user,used),
+   overview:sections.source+leadInfo+funnelPanel(pane,p.id,!buyer)+sections.tags+sections.notes+
+     (editors?section('Редактирование',editors):'')+supplementaryPanel(user,used),
    course:sections.courses,
    access:sections.accesses+sections.contacts+section('Управление доступом',courseEditor)+section('Вход в личный кабинет',editors),
    payments:sections.payments,
    materials:section('Разборы и файлы','<p class="muted">Материалы в этой карточке пока не доступны.</p>'),
  };
  pane.innerHTML=personHeader(p,false)+groups[tab];
+ bindFunnelPanel(pane,p.id);
  profileUI.bindProfileEditors(pane,user,()=>loadGeneralProfile(user.id));
 }
 function renderDetail(){
@@ -615,7 +716,8 @@ function renderDetail(){
  const paid=section('История оплат',p.payments.map(x=>item(x.title,dm(x.date),'<strong class="row-total">'+nfmt.format(x.amount)+' '+escapeHTML(x.currency==='RUB'?'₽':x.currency)+'</strong>')).join(''));
  const closeout=p.archived?section('В архиве','',archive):p.canClose&&!pending(p).length?section('Можно завершить','<p class="muted">Все дни пройдены. Можно убрать карточку из активных.</p>',archive):'';
  const modules={
-   overview:()=>finance+closeout+tasksPanel(p)+notesPanel(p)+consultationPanel(p)+supplementaryPanel(user)+(p.archived||closeout?'':'<div class="archive-action">'+archive+'</div>'),
+   overview:()=>finance+closeout+tasksPanel(p)+funnelPanel(pane,p.id,false)+notesPanel(p)+consultationPanel(p)+
+     supplementaryPanel(user)+(p.archived||closeout?'':'<div class="archive-action">'+archive+'</div>'),
    course:()=>coursesPanel(p),
    access:()=>accessPanel(p)+offerPanel(p)+contactsPanel(p),
    payments:()=>paid+(p.historicalSources?.length && window.BoardReconciliation
@@ -624,6 +726,7 @@ function renderDetail(){
  };
  pane.innerHTML=head+modules[tab]();
  if(tab==='course')bindProgressStrips(pane,previous);
+ bindFunnelPanel(pane,p.id);
 }
 function say(text){
   q('#toast').hidden=false;
@@ -633,7 +736,7 @@ function say(text){
 }
 async function openCard(id,focusTasks){
  const changed=selected!==id;
- if(changed)generalProfiles.clear();
+ if(changed){generalProfiles.clear();resetFunnelRequest();}
  selected=id;
  if(focusTasks)tab='overview';
  boardUrl();
@@ -828,6 +931,7 @@ document.addEventListener('click',event=>{
   if(d.action==='done')attempt(async()=>{await mutate({action:'done',id:d.task});say('В обработанных');});
   if(d.action==='archive'||d.action==='restore')showModal(d.action,d.action==='archive'?'Архивировать клиента':'Вернуть клиента', '<p class="subtitle">История платежей и заметок сохраняется.</p>');
   if(b.id==='refresh'){
+    resetFunnelRequest();
     if(window.BoardReconciliation?.active||window.BoardRegister?.active)location.reload();
     else if(filter==='leads')attempt(async()=>{
       const id=selected;

@@ -411,6 +411,12 @@ button.access-toggle:active:not(:disabled){transform:translateY(0) scale(.97)}
 .progress-tip{position:absolute;z-index:6;inset-block-start:100%;inset-inline-start:0;width:max-content;max-width:100%;padding:7px 9px;border:1px solid var(--blue-line);border-radius:7px;background:#fff;color:var(--ink);box-shadow:0 4px 12px #203b4f1c;font-size:12px;overflow-wrap:anywhere;pointer-events:none}
 .progress-tip.has-materials{pointer-events:auto;max-height:min(350px,48vh);overflow:auto}
 .progress-tip.has-materials .item:first-of-type{margin-top:5px}
+.board-funnels>summary{cursor:pointer;font-weight:800}
+.board-funnels[open]>summary{margin-bottom:10px}
+.board-funnel-run{min-width:0;overflow-wrap:anywhere}
+.board-funnel-run+.board-funnel-run{margin-top:14px}
+.board-funnel-run h4{margin:0 0 3px}
+.board-funnel-run p{margin:0 0 5px}
 .board-lead-pager{display:flex;justify-content:flex-end;gap:6px;padding:7px 10px}
 .board-additional>summary{cursor:pointer;font-weight:800}
 .board-additional[open]>summary{margin-bottom:10px}

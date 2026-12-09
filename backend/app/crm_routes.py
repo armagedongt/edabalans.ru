@@ -33,7 +33,9 @@ from app.config import Settings, get_settings
 from app.admin_assets import admin_file, version_admin_html
 from app.client_diary import TrainingCorrection, correction_notes, readable_note
 from app.site_links import public_site_origin
-from app.crm_history import add_question, evidence_for, historical_purchases, questions, set_question_state, unassigned_evidence
+from app.crm_history import (
+    PAID_EVIDENCE_STATES, add_question, evidence_for, historical_purchases, questions, set_question_state, unassigned_evidence,
+)
 from app.crm_service import (
     add_note,
     add_tag,
@@ -637,6 +639,9 @@ def admin_user(
     if result is None:
         raise HTTPException(status_code=404, detail="user not found")
     result["historical_sources"] = evidence_for(db, user_id)
+    result["historical_purchase"] = any(
+        evidence.get("state") in PAID_EVIDENCE_STATES for evidence in result["historical_sources"]
+    )
     return result
 
 
