@@ -40,6 +40,10 @@
     '.eb-app-documents__panel{flex:1;min-height:0;border-top:1px solid var(--ed-work-border,#b9dff3)}',
     '.eb-app-documents__panel iframe{display:block;width:100%;height:100%;border:0}',
     '@media(max-width:600px){.eb-app-documents{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0}}',
+    // Full account pages keep their footer in normal flow while filling short viewports.
+    ':where(body > #portal [data-edabalans-app],body > #portal .course-shell > .main,body > [data-edabalans-app],body > .course-shell > .main):has(>[data-edabalans-footer-mounted="private-two-line"]){display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}',
+    ':where([data-edabalans-app],.course-shell>.main)>[data-edabalans-footer-mounted="private-two-line"]{margin-block-start:auto}',
+    '#account-app:has(>[data-edabalans-footer-mounted="private-two-line"])>.account-shell{margin-block:0}',
     '.eb-footer--private-two-line{--eb-footer-gap:8px;color:var(--account-theme-muted,#596574)}',
     '.eb-footer--private-two-line .eb-footer__inner{padding-bottom:12px}',
     '.eb-footer--private-two-line .eb-footer__inner:after{display:none}',
