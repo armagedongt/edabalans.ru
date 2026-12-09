@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import admin_identity, require_admin, security
 from app.client_board_calendar import change_reminder, client_consultations, client_reminders, schedule_consultation, schedule_reminder
+from app.client_board_course_progress import board_course_history
 from app.client_board_milestones import milestone_notifications
 from app.client_diary import PREFIX as TRAINING_NOTE_PREFIX, readable_note
 from app.client_board_records import (
@@ -111,7 +112,7 @@ def board_page(request: Request, credentials=Depends(security)):
 
 @router.get("/static/{name}")
 def board_asset(
-    name: Literal["app.js", "chat.js", "styles.css", "reconciliation.js", "register.js", "register.css", "personal-offer.js", "personal-offer.css", "max-logo.png", "telegram-plane.svg", "manrope-cyrillic.woff2", "manrope-latin.woff2"],
+    name: Literal["app.js", "chat.js", "course-progress.js", "styles.css", "reconciliation.js", "register.js", "register.css", "personal-offer.js", "personal-offer.css", "max-logo.png", "telegram-plane.svg", "manrope-cyrillic.woff2", "manrope-latin.woff2"],
     _: str = Depends(require_admin),
 ):
     paths = {
@@ -586,6 +587,14 @@ def card(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(g
 def require_board_write(request):
     if request.headers.get("X-Client-Board-Request") != "1" or request.headers.get("Sec-Fetch-Site") == "cross-site":
         raise HTTPException(403, "Требуется заголовок X-Client-Board-Request", headers=HEADERS)
+
+
+@router.get("/api/{user_id}/course-progress")
+def board_course_progress(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(get_db)):
+    user = db.get(User, user_id)
+    if user is None or user.merged_into_user_id is not None:
+        raise HTTPException(404, "Карточка не найдена", headers=HEADERS)
+    return reply({"user_id": str(user_id), "courses": board_course_history(db, user, datetime.now(timezone.utc))})
 
 
 def access_matrix_payload(db: Session, user_id: UUID) -> dict:
