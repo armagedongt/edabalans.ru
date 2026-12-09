@@ -12,6 +12,7 @@ const svgPaths = {
   back:'<path d="m14 6-6 6 6 6m-6-6h12"/>',
   close:'<path d="m6 6 12 12M18 6 6 18"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
+  pencil:'<path d="M12 20h9M16 4a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
   check:'<path d="m5 12 4 4L19 6"/>',
   calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18"/>'
 };
@@ -34,6 +35,7 @@ const filters=['active','attention','archived','leads'];
 let clients=[], details={}, today='', selected=boardParams.get('user')||'',tab=Object.hasOwn(tabs,boardParams.get('tab'))?boardParams.get('tab'):'overview';
 let filter=filters.includes(boardParams.get('filter'))?boardParams.get('filter'):boardParams.get('view')==='leads'?'leads':'active';
 let mode='',editId='',toastTimer,refreshing=null,paymentNotifications=[],rosterLoaded=false;
+let editProfileId='', noteBefore='';
 const leadPageSize=25;
 let leadRows=[],leadOffset=0,leadMore=false,leadController,leadTimer,leadState='idle';
 let leadScope=['all','buyers'].includes(boardParams.get('buyer_kind'))?boardParams.get('buyer_kind'):'non_buyers';
@@ -100,7 +102,10 @@ async function loadGeneralProfile(id){
    const user=await window.BoardReconciliation.loadPerson(id,controller.signal);
    if(controller.signal.aborted||id!==selected)return;
    generalProfiles.set(id,user);
-   if(!clients.some(person=>person.id===id))renderDetail();
+   if(!clients.some(person=>person.id===id)){
+     renderDetail();
+     if(tab==='access')attempt(()=>loadAccessDraft(id));
+   }
    return user;
  }catch(error){
    if(controller.signal.aborted||id!==selected)return;
@@ -339,9 +344,10 @@ async function toggleAccess(key,level){
    accessDrafts.set(id,normalizeAccess(await request('/'+id+'/accesses',{code:key,level,enabled})));
    if(selected===id&&tab==='access'){replaceAccessPanel();focusAccess(key,level);}
    if(selected===id)say('Доступ обновлён');
-   const refreshed=await request('/'+id);
-   details[id]=refreshed;
-   if(selected===id&&tab==='course')renderDetail();
+   if(clients.some(person=>person.id===id)){
+     details[id]=await request('/'+id);
+     if(selected===id&&tab==='course')renderDetail();
+   }
  }finally{accessWrites.delete(id);section?.removeAttribute('aria-busy');}
 }
 function accessPanel(p){
@@ -349,14 +355,15 @@ function accessPanel(p){
   if(!draft)return section('Курсы и доступы','<p class="muted">Загружаю права…</p>','','course-access-board');
   const aliases={'рецепты':'система рецептов','курс о калориях':'калорийный курс'};
   const accessName=title=>aliases[title.toLowerCase()]||title.toLowerCase();
-  const related=title=>p.bought.find(record=>accessName(record.title)===accessName(title));
+  const bought=p.bought||[];
+  const related=title=>bought.find(record=>accessName(record.title)===accessName(title));
   const expiry=title=>related(title)?.expires?'<small>До '+dm(related(title).expires)+'</small>':'';
   const courses=draft.courses.map(row=>'<tr><th scope="row">'+escapeHTML(row.title)+expiry(row.title)+'</th>'+
     '<td>'+accessToggle(row,'right',1)+'</td><td>'+accessToggle(row,'start',2)+'</td><td>'+accessToggle(row,'all',3)+'</td></tr>').join('');
   const apps=draft.apps.map(row=>'<tr class="access-app"><th scope="row">'+escapeHTML(row.title)+
     expiry(row.title)+'</th><td>'+accessToggle(row,'right',1)+'</td><td></td><td>'+accessToggle(row,'open',2)+'</td></tr>').join('');
   const represented=new Set([...draft.courses,...draft.apps].map(row=>accessName(row.title)));
-  const other=p.bought.filter(row=>!represented.has(accessName(row.title)));
+  const other=bought.filter(row=>!represented.has(accessName(row.title)));
   const previous=other.length?'<div class="access-other">'+other.map(row=>item(row.title,row.expires?'До '+dm(row.expires):'',chip('Доступ'))).join('')+'</div>':'';
   return '<section class="card access-card" id="course-access-board">'+
     '<table class="client-access-grid"><colgroup><col><col><col><col></colgroup>'+
@@ -366,7 +373,7 @@ function accessPanel(p){
 }
 function replaceAccessPanel(){
   const target=q('#course-access-board');
-  if(target&&selected)target.outerHTML=accessPanel(profile(selected));
+  if(target&&selected)target.outerHTML=accessPanel({...profile(selected),id:selected});
 }
 function consultationPanel(p){
   const rows=p.consultations||[];
@@ -629,16 +636,24 @@ function contactsPanel(p){
    line('Почта',email,p.email?action('copy-email','Копировать'):'')+
    line('Telegram',tg?.url?.replace(/^https:\/\/t.me\//,'@')||tg?.id||'—')+
    line('ID MAX',max?.id||'—')+
-   line('Пароль','',action('credential-copy','Копировать')+action('credential-set','Задать новый'))+'</div>');
+   line('Пароль','',p.email?action('credential-copy','Копировать')+action('credential-set','Задать новый'):'')+'</div>');
 }
 function offerPanel(p){
  const active=p.offers.map(o=>item(o.title,o.expires?'До '+stamp(o.expires):'Личный кабинет','<strong class="row-total">'+money(o.amount)+'</strong>')).join('');
  return section('Доступные предложения',active||'<p class="muted">'+escapeHTML(p.offerState)+'</p>',
    '<button type="button" class="control" data-action="offer-client" '+(p.email?'':'disabled')+'>Персональное предложение</button>');
 }
-function notesPanel(p,full=false){
- const notes=full?p.notes:p.notes.slice(0,1);
- return section('Заметки',notes.map(o=>item(dm(o.date),o.body)).join('')||'<p class="muted">Заметок пока нет</p>','<button type="button" class="control" data-action="note">'+icon('plus')+'Добавить</button>');
+function notesFor(id){
+ if(clients.some(person=>person.id===id))return profile(id).notes||[];
+ return generalProfiles.get(id)?.notes||[];
+}
+function notesPanel(id){
+ const notes=notesFor(id);
+ const row=o=>item(dm(o.date||o.created_at),o.body,o.editable&&o.id
+   ?'<button type="button" class="control" data-action="note-edit" data-note="'+escapeHTML(o.id)+'">Изменить</button>':'');
+ const more=notes.length>1?'<details><summary>Все заметки ('+notes.length+')</summary>'+notes.slice(1).map(row).join('')+'</details>':'';
+ return section('Заметки',(notes.length?row(notes[0])+more:'<p class="muted">Заметок пока нет</p>'),
+   '<button type="button" class="control" data-action="note">'+icon('plus')+'Добавить</button>');
 }
 function personHeader(p, showProgramApps=true){
  const userQuery=encodeURIComponent(p.id);
@@ -647,7 +662,8 @@ function personHeader(p, showProgramApps=true){
    (showProgramApps?'<a class="control" href="/training?app_user='+userQuery+'" target="_blank" rel="noopener">💪 Силовые</a>'+
    '<a class="control" href="/metabolism?app_user='+userQuery+'" target="_blank" rel="noopener">🔥 Метаболизм</a>':'')+'</nav>';
  return '<button type="button" class="control back" data-action="back">'+icon('back')+'К списку</button><div class="card person-head"><div class="person-row">'+
-   '<div class="person-title"><h2 title="'+escapeHTML(p.name||p.email||'Без имени')+'">'+escapeHTML(p.name||p.email||'Без имени')+'</h2></div>'+
+   '<div class="person-title"><h2 title="'+escapeHTML(p.name||p.email||'Без имени')+'">'+escapeHTML(p.name||p.email||'Без имени')+'</h2>'+
+   '<button type="button" class="icon-btn person-edit" data-action="profile-edit" aria-label="Редактировать карточку">'+icon('pencil')+'</button></div>'+
    apps+'<div class="person-actions">'+chatButton(p,'tg')+chatButton(p,'max')+
    '<button type="button" class="icon-btn copy-link" data-action="copy-link" aria-label="Скопировать ссылку на карточку" title="Скопировать ссылку на карточку">'+icon('link')+'</button>'+
    '</div></div><nav class="tabs person-tabs" aria-label="Разделы карточки">'+Object.entries(tabs).map(([k,v])=>'<button type="button" data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</nav></div>';
@@ -683,14 +699,11 @@ function renderGeneralDetail(pane,user){
      .map(account=>[account.platform,account.subscription_status])),
  };
  const leadInfo=section('В боте',leadFacts(facts).map(fact=>item(fact)).join(''));
- const editors=profileUI.profileEditors(user,tab);
- const courseEditor='<details data-profile-courses><summary>Управление доступом к курсам</summary><div data-course-editor><p>Загружаю права…</p></div></details>';
  const used=['first_seen_at','product_progress'];
  const groups={
-   overview:sections.source+leadInfo+funnelPanel(pane,p.id,!buyer)+sections.tags+sections.notes+
-     (editors?section('Редактирование',editors):'')+supplementaryPanel(user,used),
+   overview:sections.source+leadInfo+funnelPanel(pane,p.id,!buyer)+sections.tags+notesPanel(p.id)+supplementaryPanel(user,used),
    course:sections.courses,
-   access:sections.accesses+sections.contacts+section('Управление доступом',courseEditor)+section('Вход в личный кабинет',editors),
+   access:accessPanel(p)+offerPanel({...p,offers:[],offerState:'Нет подходящих предложений'})+contactsPanel(p),
    payments:sections.payments,
    materials:section('Разборы и файлы','<p class="muted">Материалы в этой карточке пока не доступны.</p>'),
    chat:chatSection,
@@ -698,7 +711,6 @@ function renderGeneralDetail(pane,user){
  pane.innerHTML=personHeader(p,false)+groups[tab];
  mountChat(pane,p.id);
  bindFunnelPanel(pane,p.id);
- profileUI.bindProfileEditors(pane,user,()=>loadGeneralProfile(user.id));
 }
 function renderDetail(){
  const pane=q('#detail');
@@ -726,7 +738,7 @@ function renderDetail(){
  const paid=section('История оплат',p.payments.map(x=>item(x.title,dm(x.date),'<strong class="row-total">'+nfmt.format(x.amount)+' '+escapeHTML(x.currency==='RUB'?'₽':x.currency)+'</strong>')).join(''));
  const closeout=p.archived?section('В архиве','',archive):p.canClose&&!pending(p).length?section('Можно завершить','<p class="muted">Все дни пройдены. Можно убрать карточку из активных.</p>',archive):'';
  const modules={
-   overview:()=>finance+closeout+tasksPanel(p)+funnelPanel(pane,p.id,false)+notesPanel(p)+consultationPanel(p)+
+   overview:()=>finance+closeout+tasksPanel(p)+funnelPanel(pane,p.id,false)+notesPanel(p.id)+consultationPanel(p)+
      supplementaryPanel(user)+(p.archived||closeout?'':'<div class="archive-action">'+archive+'</div>'),
    course:()=>coursesPanel(p),
    access:()=>accessPanel(p)+offerPanel(p)+contactsPanel(p),
@@ -771,6 +783,91 @@ function showModal(next,title,body,withSave=true){
   q('#dialog-save').hidden=!withSave;
   q('#dialog').showModal();
 }
+async function openProfileEditor(id){
+ const user=await window.BoardReconciliation.loadPerson(id);
+ if(selected!==id||q('#dialog').open)return;
+ editProfileId=id;
+ const emails=(user.emails||[]).map(row=>row.email).filter(Boolean);
+ const accounts=(platform)=>(user.messengers||[]).filter(row=>row.platform===platform)
+   .map(row=>[row.username,row.platform_user_id].filter(Boolean).join(' · ')).filter(Boolean).join(', ');
+ showModal('profile','Редактировать карточку',
+   '<label>Имя<input name="display_name" maxlength="255" value="'+escapeHTML(user.display_name||'')+'"></label>'+
+   '<label>Привязанная почта<input readonly value="'+escapeHTML(emails.join(', ')||'—')+'"></label>'+
+   '<label>Добавить почту<input type="email" name="email" maxlength="320" placeholder="name@example.com"></label>'+
+   '<button type="button" class="control" data-action="profile-email">Привязать почту</button>'+
+   '<label>Telegram<input readonly value="'+escapeHTML(accounts('telegram')||'—')+'"></label>'+
+   '<button type="button" class="control" data-messenger-link="telegram">Ссылка для Telegram</button>'+
+   '<label>MAX<input readonly value="'+escapeHTML(accounts('max')||'—')+'"></label>'+
+   '<button type="button" class="control" data-messenger-link="max">Ссылка для MAX</button>'+
+   '<label data-messenger-result hidden>Ссылка для клиента<input readonly></label>'+
+   '<p class="muted" role="status" data-editor-status></p>');
+}
+async function prepareMessengerLink(button){
+ const result=q('[data-messenger-result]');
+ const status=q('[data-editor-status]');
+ const path='/admin/api/users/'+encodeURIComponent(editProfileId)+'/messenger-link/'+button.dataset.messengerLink;
+ const controls=q('#dialog-form').querySelectorAll('[data-messenger-link]');
+ controls.forEach(control=>control.disabled=true);
+ result.hidden=true;
+ status.textContent='';
+ try{
+   const data=await window.BoardReconciliation.fetchAdmin(path,'POST',{});
+   if(!result.isConnected||!q('#dialog').open)return;
+   const input=result.querySelector('input');
+   input.value=data.deep_link;
+   result.hidden=false;
+   input.focus();
+   input.select();
+   status.textContent='Одноразовая ссылка действует до '+timeFmt.format(new Date(data.expires_at))+
+     '. Передайте её этому клиенту лично.';
+ }catch(error){status.textContent=error.message;}
+ finally{controls.forEach(control=>control.disabled=false);}
+}
+async function saveProfileEditor(data,action){
+ const id=editProfileId;
+ const path='/admin/api/users/'+encodeURIComponent(id);
+ const api=window.BoardReconciliation.fetchAdmin;
+ const email=data.get('email').trim();
+ if(action==='email'){
+   if(!email)throw Error('Введите почту для привязки');
+   await api(path+'/email','POST',{email});
+ }else{
+   if(email)throw Error('Чтобы сохранить новую почту, нажмите «Привязать почту»');
+   await api(path,'PATCH',{display_name:data.get('display_name').trim()});
+ }
+ await reloadEditedCard(id);
+}
+async function linkProfileEmail(button){
+ const form=q('#dialog-form');
+ const status=q('[data-editor-status]');
+ if(!form.reportValidity())return;
+ const save=q('#dialog-save');
+ button.disabled=true;
+ save.disabled=true;
+ try{
+   const id=editProfileId;
+   await saveProfileEditor(new FormData(form),'email');
+   if(mode==='profile'&&q('#dialog').open&&editProfileId===id){
+     const name=form.elements.display_name.value;
+     q('#dialog').close();
+     await openProfileEditor(id);
+     if(q('#dialog').open&&editProfileId===id)form.elements.display_name.value=name;
+   }
+   say('Почта привязана');
+ }catch(error){status.textContent=error.message;}
+ finally{button.disabled=false;save.disabled=false;}
+}
+async function reloadEditedCard(id){
+ if(selected!==id)return;
+ if(clients.some(person=>person.id===id)){
+   generalProfiles.delete(id);
+   await refreshing?.catch(()=>{});
+   await refresh();
+ }else{
+   await loadGeneralProfile(id);
+   if(filter==='leads')await loadLeads(leadOffset);
+ }
+}
 async function credentialRequest(action,id=selected){
  const response=await fetch('/admin/api/users/'+encodeURIComponent(id)+'/credential/'+action,{
    method:'POST',headers:{'X-Client-Board-Request':'1'},cache:'no-store',
@@ -800,6 +897,8 @@ document.addEventListener('click',event=>{
   const b=event.target.closest('button');
   if(!b)return;
   const d=b.dataset;
+  if(d.messengerLink&&mode==='profile'){attempt(()=>prepareMessengerLink(b));return;}
+  if(d.action==='profile-email'&&mode==='profile'){attempt(()=>linkProfileEmail(b));return;}
   if(d.accessKey){attempt(()=>toggleAccess(d.accessKey,Number(d.accessRank)));return;}
   if(d.filter){chooseFilter(d.filter);return;}
   if(d.leadPage){attempt(()=>loadLeads(Math.max(0,leadOffset+Number(d.leadPage)*leadPageSize)));return;}
@@ -823,7 +922,7 @@ document.addEventListener('click',event=>{
    if(clients.some(person=>person.id===selected)){
      if(tab==='materials')attempt(()=>loadMaterials(selected));
      if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(selected));
-   }
+   }else if(tab==='access'&&selected)attempt(()=>loadAccessDraft(selected));
    return;
  }
   if(d.action==='status'){
@@ -834,7 +933,18 @@ document.addEventListener('click',event=>{
   }
   if(d.action==='back'){window.BoardChat?.close();q('#workspace').classList.remove('detail-open'); boardUrl(false); window.scrollTo(0,0);}
   if(d.action==='close')q('#dialog').close();
-  if(d.action==='note')showModal('note','Заметка о контакте','<label>Тема<input name="title" required maxlength="80"></label><label>Что обсудили<textarea name="body" required maxlength="600"></textarea></label>');
+  if(d.action==='profile-edit')attempt(()=>openProfileEditor(selected));
+  if(d.action==='note'||d.action==='note-edit'){
+    const note=d.note?notesFor(selected).find(row=>row.id===d.note&&row.editable):null;
+    if(d.action==='note-edit'&&!note)return;
+    editProfileId=selected;
+    editId=note?.id||'';
+    noteBefore=note?.body||'';
+    showModal('note',note?'Изменить заметку':'Добавить заметку',
+      '<label>Заметка<textarea name="body" required maxlength="10000"></textarea></label>'+
+      '<p class="muted" role="status" data-editor-status></p>');
+    q('#dialog textarea[name=body]').value=noteBefore;
+  }
   if(d.action==='remind')showModal('remind','Новое напоминание','<label>Что сделать<input name="label" required maxlength="100"></label><label>Дата<input name="date" type="date" value="'+today+'" required></label>');
   if(d.action==='reschedule'){
     editId=d.task;
@@ -862,7 +972,9 @@ document.addEventListener('click',event=>{
   }
   if(d.action==='offer-new'||d.action==='offer-client'){
     const preview=Boolean(document.body.dataset.preview);
-    const email=d.action==='offer-client'?(profile(selected).email||''):'';
+    const email=d.action==='offer-client'?(profile(selected).email||
+      generalProfiles.get(selected)?.emails?.find(row=>row.primary)?.email||
+      generalProfiles.get(selected)?.emails?.[0]?.email||''):'';
     const userId=d.action==='offer-client'?selected:null;
     if(preview&&userId)attempt(async()=>{
       const snapshot=await request('/'+userId+'/accesses');
@@ -871,7 +983,11 @@ document.addEventListener('click',event=>{
     else window.ClientBoardOffer.open({email,preview,userId});
     return;
   }
-  if(d.action==='copy-email')attempt(async()=>{await navigator.clipboard.writeText(profile(selected).email);say('Почта скопирована');});
+  if(d.action==='copy-email')attempt(async()=>{
+    const user=generalProfiles.get(selected);
+    const email=profile(selected).email||(user?generalPerson(user).email:'');
+    if(email){await navigator.clipboard.writeText(email);say('Почта скопирована');}
+  });
   if(d.action==='credential-copy'||d.action==='credential-set'){
     const action=d.action==='credential-copy'?'Копировать пароль':'Задать новый пароль';
     if(document.body.dataset.preview){
@@ -974,11 +1090,30 @@ q('#dialog-form').addEventListener('submit',event=>{
  if(mode==='remind'){payload.label=data.get('label').trim();payload.date=data.get('date');if(!payload.label)return;}
  if(mode==='reschedule'){payload.id=editId;payload.date=data.get('date');}
  if(mode==='schedule'){payload.date=data.get('date');payload.time=data.get('time')||null;payload.duration=data.get('duration')?Number(data.get('duration')):null;}
- if(mode==='note'){payload.label=data.get('title').trim();payload.body=data.get('body').trim();if(!payload.label||!payload.body)return;}
+ const saveMode=mode;
  attempt(async()=>{
-  q('#dialog-save').disabled=true;
+  const buttons=q('#dialog-form').querySelectorAll('button[type=submit]');
+  buttons.forEach(button=>button.disabled=true);
+  const status=q('[data-editor-status]');
+  if(status)status.textContent='';
   try{
-   if(mode==='credential-reset'){
+   if(saveMode==='profile'){
+    await saveProfileEditor(data,'name');
+   }else if(saveMode==='note'){
+    const body=data.get('body').trim();
+    if(!body)throw Error('Введите текст заметки');
+    if(document.body.dataset.preview){
+     await request('/'+editProfileId,{action:'note',label:'Заметка',body});
+     await reloadEditedCard(editProfileId);
+    }else{
+     const api=window.BoardReconciliation.fetchAdmin;
+     const id=editProfileId;
+     const path='/admin/api/users/'+encodeURIComponent(id)+'/notes';
+     if(editId)await api(path+'/'+encodeURIComponent(editId),'PATCH',{body,previous_body:noteBefore});
+     else await api(path,'POST',{body});
+     await reloadEditedCard(id);
+    }
+   }else if(mode==='credential-reset'){
     const target=selected;
     const result=await credentialRequest('reset',target);
     if(selected!==target||mode!=='credential-reset'||!q('#dialog').open){say('Пароль обновлён');return;}
@@ -1003,8 +1138,12 @@ q('#dialog-form').addEventListener('submit',event=>{
     await request('/'+selected+'/materials/'+editId+'/summary',{summary:data.get('summary')});
     await loadMaterials(selected);
    }else await mutate(payload);
-   q('#dialog').close();say('Сохранено');
-  }finally{q('#dialog-save').disabled=false;}
+   if(mode===saveMode&&q('#dialog').open)q('#dialog').close();
+   say('Сохранено');
+  }catch(error){
+   if(status?.isConnected)status.textContent=error.message;
+   else throw error;
+  }finally{buttons.forEach(button=>button.disabled=false);}
  });
 });
 if(!window.BoardReconciliation?.active && !window.BoardRegister?.active){

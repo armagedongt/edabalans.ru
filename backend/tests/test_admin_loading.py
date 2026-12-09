@@ -91,6 +91,23 @@ def test_code_versions_cache_and_authentication_boundaries():
     assert c.get(assets[0], headers={'If-None-Match': response.headers['etag']}).status_code == 401
 
 
+def test_personal_pages_link_back_and_require_an_admin_session():
+    guest = TestClient(app, base_url='https://admin.xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai')
+    admin = client()
+    for slug, title in (
+        ('health', 'Здоровье и спорт'), ('equipment', 'Каптёрка'), ('films', 'Фильмотека'),
+    ):
+        path = f'/admin/personal/{slug}'
+        unauthenticated = guest.get(path, follow_redirects=False)
+        assert unauthenticated.status_code == 303
+        assert unauthenticated.headers['location'] == f'/admin?next={path}'
+        page = admin.get(path)
+        assert page.status_code == 200 and page.headers['cache-control'] == 'no-store'
+        assert f'<h1>{title}</h1>' in page.text
+        assert 'href="/admin?section=personal"' in page.text
+    assert admin.get('/admin/personal/unknown').status_code == 404
+
+
 def test_shared_application_pages_use_current_code_versions():
     c = client()
     for route in ('/admin/dqs', '/admin/strength', '/admin/metabolism'):

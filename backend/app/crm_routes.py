@@ -31,7 +31,7 @@ from app.auth import (
 )
 from app.config import Settings, get_settings
 from app.admin_assets import admin_file, version_admin_html
-from app.client_diary import TrainingCorrection, correction_notes, readable_note
+from app.client_diary import PREFIX as TRAINING_NOTE_PREFIX, TrainingCorrection, correction_notes, readable_note
 from app.site_links import public_site_origin
 from app.crm_history import (
     PAID_EVIDENCE_STATES, add_question, evidence_for, historical_purchases, questions, set_question_state, unassigned_evidence,
@@ -66,7 +66,7 @@ from app.crm_service import (
 from app.application_access_service import set_manual_application_start
 from app.account_onboarding_service import direct_credential_email_configuration_error, queue_admin_message_email
 from app.database import get_db
-from app.models import ClientNote, User
+from app.models import AdminAppEdit, ClientNote, User
 from scripts.generate_masterclass_offer_simulator import render_simulator_page
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -81,6 +81,10 @@ class UserUpdate(BaseModel):
 
 class NoteCreate(BaseModel):
     body: str = Field(min_length=1, max_length=10_000)
+
+
+class NoteUpdate(NoteCreate):
+    previous_body: str = Field(max_length=10_000)
 
 
 class DiaryCategory(BaseModel):
@@ -356,6 +360,35 @@ def control_portal(
     if not admin_identity(request, credentials):
         return RedirectResponse("/admin?next=/admin", status_code=303)
     return RedirectResponse("/admin", status_code=303)
+
+
+_PERSONAL_PAGES = {
+    "health": ("Здоровье и спорт", ("Обзор", "История", "Материалы")),
+    "equipment": ("Каптёрка", ("Вещи и устройства", "Снаряжение", "Сборы")),
+    "films": ("Фильмотека", ("Смотрел", "Хочу посмотреть", "Подборки")),
+}
+
+
+@router.get("/admin/personal/{page}", include_in_schema=False, response_class=HTMLResponse)
+def admin_personal_page(
+    page: str,
+    request: Request,
+    credentials: HTTPBasicCredentials | None = Depends(security),
+) -> Response:
+    if page not in _PERSONAL_PAGES:
+        raise HTTPException(status_code=404, detail="page not found")
+    if not admin_identity(request, credentials):
+        return RedirectResponse(f"/admin?next=/admin/personal/{page}", status_code=303)
+    title, sections = _PERSONAL_PAGES[page]
+    items = "".join(f"<li>{section}</li>" for section in sections)
+    return HTMLResponse(
+        '<!doctype html><html lang="ru"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f'<title>{title}</title></head><body><main>'
+        f'<a href="/admin?section=personal">← Личное</a><h1>{title}</h1>'
+        f'<ul>{items}</ul></main></body></html>',
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.get("/admin/static/{asset_name}", include_in_schema=False)
@@ -742,9 +775,49 @@ def admin_add_note(
     admin: str = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
-    note = add_note(db, user_id, payload.body, admin)
+    body = payload.body.strip()
+    if not body or body.startswith(TRAINING_NOTE_PREFIX):
+        raise HTTPException(status_code=422, detail="Введите текст заметки")
+    note = add_note(db, user_id, body, admin)
     if note is None:
         raise HTTPException(status_code=404, detail="user not found")
+    return {"id": str(note.id), "status": "saved"}
+
+
+@router.patch("/admin/api/users/{user_id}/notes/{note_id}")
+def admin_update_note(
+    user_id: uuid.UUID,
+    note_id: uuid.UUID,
+    payload: NoteUpdate,
+    request: Request,
+    admin: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    if request.headers.get("X-Client-Board-Request") != "1" or request.headers.get("Sec-Fetch-Site") == "cross-site":
+        raise HTTPException(status_code=403, detail="Откройте карточку в CRM")
+    body = payload.body.strip()
+    if not body or body.startswith(TRAINING_NOTE_PREFIX):
+        raise HTTPException(status_code=422, detail="Введите текст заметки")
+    user = db.scalar(select(User).where(User.id == user_id).with_for_update())
+    if user is None or user.merged_into_user_id is not None:
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+    note = db.scalar(select(ClientNote).where(
+        ClientNote.id == note_id, ClientNote.user_id == user_id,
+    ).with_for_update())
+    if note is None:
+        raise HTTPException(status_code=404, detail="Заметка не найдена")
+    if note.body.startswith(TRAINING_NOTE_PREFIX):
+        raise HTTPException(status_code=409, detail="Правка тренировки редактируется в дневнике")
+    if note.body == body:
+        return {"id": str(note.id), "status": "saved"}
+    if note.body != payload.previous_body:
+        raise HTTPException(status_code=409, detail="Заметка уже изменилась. Откройте её заново.")
+    note.body = body
+    db.add(AdminAppEdit(
+        admin_username=admin, target_user_id=user_id, app_code="crm",
+        action="update_client_note", details={"note_id": str(note_id)},
+    ))
+    db.commit()
     return {"id": str(note.id), "status": "saved"}
 
 
@@ -851,6 +924,27 @@ def admin_link_email(user_id: uuid.UUID, payload: EmailLink,
     if not ok:
         raise HTTPException(status_code=409 if result == "email_conflict" else 400, detail=result)
     return {"status": result}
+
+
+@router.post("/admin/api/users/{user_id}/messenger-link/{platform}")
+def admin_create_messenger_link(
+    user_id: uuid.UUID,
+    platform: Literal["telegram", "max"],
+    request: Request,
+    response: Response,
+    _: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    from app.masterclass_routes import create_user_messenger_link
+
+    if request.headers.get("X-Client-Board-Request") != "1" or request.headers.get("Sec-Fetch-Site") == "cross-site":
+        raise HTTPException(status_code=403, detail="Откройте карточку в CRM")
+    user = db.scalar(select(User).where(User.id == user_id).with_for_update())
+    if user is None or user.merged_into_user_id is not None:
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+    response.headers["Cache-Control"] = "no-store"
+    return create_user_messenger_link(db, user, platform, settings)
 
 
 @router.patch("/admin/api/users/{user_id}/access-review")

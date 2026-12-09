@@ -14,6 +14,7 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app.config import Settings, get_settings  # noqa: E402
 from app.auth import require_admin  # noqa: E402
+from app.application_access_service import application_access_state  # noqa: E402
 from app.access_routes import account_applications  # noqa: E402
 from app.account_security import password_hash  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
@@ -130,6 +131,32 @@ def test_free_personal_link_is_bound_to_tilda_email_and_grants_once():
         assert db.scalar(select(func.count(UserAccess.id))) == 2
         assert db.scalar(select(func.count(UserCoursePolicy.id))) == 2
         assert set(db.scalars(select(UserCoursePolicy.unlock_mode))) == {"fully_unlocked"}
+
+
+def test_personal_link_can_open_dqs_without_changing_the_course_start():
+    client, factory, user_id = setup()
+    created = client.post(
+        f"/admin/api/users/{user_id}/personal-access-links",
+        json={
+            "resource_codes": ["ACCESS_MASTERCLASS", "dqs"],
+            "resource_settings": [
+                {"resource_code": "ACCESS_MASTERCLASS", "start_open": False},
+                {"resource_code": "dqs", "start_open": True},
+            ],
+            "final_amount": 0,
+        },
+    )
+    assert created.status_code == 200, created.text
+    with factory() as db:
+        assert not application_access_state(db, user_id, "dqs")["start_open"]
+    token = parse_qs(urlparse(created.json()["url"]).query)["access_token"][0]
+    login_user(client, "client@example.test")
+    claim = client.post(f"/api/access-links/{token}/claim", json={"email": "client@example.test"})
+    assert claim.status_code == 200, claim.text
+    with factory() as db:
+        app_state = application_access_state(db, user_id, "dqs")
+        assert app_state["start_open"] and app_state["manual_start_open"]
+        assert list(db.scalars(select(UserCoursePolicy.start_mode))) == ["auto"]
         user = db.get(User, user_id)
         assert user.access_review_status == "completed"
         assert db.scalar(select(PersonalAccessLink.status)) == "claimed"

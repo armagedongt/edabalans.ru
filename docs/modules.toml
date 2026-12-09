@@ -1110,6 +1110,9 @@ admin_catalog = [
   { category = "external", order = 5, url = "/timeboard/", label = "Тайм-доска", hub_section = "personal", icon = "◷", description = "Дела, календарь и напоминания." },
   { category = "external", order = 10, url = "/weather/", label = "Погода", hub_section = "personal", icon = "🌦️", description = "Личный погодный экран и карта." },
   { category = "external", order = 20, url = "/game/", label = "Игра для Серёжи и Сонечки", hub_section = "personal", icon = "💗", description = "Отдельная личная игра для двоих." },
+  { category = "external", order = 22, url = "/admin/personal/health", label = "Здоровье и спорт", hub_section = "personal", icon = "🩺", description = "Обзор, история и материалы." },
+  { category = "external", order = 24, url = "/admin/personal/equipment", label = "Каптёрка", hub_section = "personal", icon = "🎒", description = "Вещи, снаряжение и сборы." },
+  { category = "external", order = 26, url = "/admin/personal/films", label = "Фильмотека", hub_section = "personal", icon = "🎬", description = "Просмотренное, планы и подборки." },
   { category = "external_projects", order = 30, url = "https://app.edabalans.ru/sherbakova/", label = "Сайт Щербаковой", hub_section = "personal", icon = "🌿", description = "Изолированный предпросмотр отдельного сайта." },
 ]
 parent = "admin"

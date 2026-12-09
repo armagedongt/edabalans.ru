@@ -8,6 +8,11 @@
     ['ACCESS_STRENGTH', 'Курс тренировок'],
   ]);
   const levels = ['Право', 'Старт', 'Открыто'];
+  const applications = new Map([
+    ['dqs', 'Баланс продуктовых категорий'],
+    ['strength', 'Силовые тренировки'],
+    ['metabolism', 'Метаболизм и калории'],
+  ]);
   const amountLimit = 10_000_000;
   const rubles = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 });
   const demoKey = '#offer-demo=';
@@ -18,6 +23,7 @@
   let targetUserId = '';
   let openRevision = 0;
   let activeCourses = [];
+  let activeApplications = [];
   let preview = false;
 
   function displayError(message = '') {
@@ -48,6 +54,20 @@
       }
     }
     refreshLevels();
+    const list = dialog.querySelector('[data-offer-app-list]');
+    list.replaceChildren();
+    dialog.querySelector('[data-offer-apps]').hidden = !activeApplications.length;
+    for (const [code, name] of activeApplications) {
+      const label = document.createElement('label');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.name = 'open_app';
+      checkbox.value = code;
+      checkbox.disabled = (existingRanks.get(code) || 0) >= 2;
+      if (checkbox.disabled) checkbox.checked = true;
+      label.append(checkbox, ' ' + name);
+      list.append(label);
+    }
   }
 
   function courseRanks(states, openCourseCodes) {
@@ -58,16 +78,20 @@
   async function loadExistingRanks(userId) {
     const id = encodeURIComponent(userId);
     const options = { credentials: 'same-origin', cache: 'no-store' };
-    const [statesResponse, cardResponse] = await Promise.all([
-      fetch('/admin/api/users/' + id + '/course-accesses', options),
+    const [response, cardResponse] = await Promise.all([
+      fetch('/admin/client-board/api/' + id + '/accesses', options),
       fetch('/admin/client-board/api/' + id, options),
     ]);
-    if (!statesResponse.ok || !cardResponse.ok) throw new Error('Не удалось загрузить доступы клиента.');
-    const [{ courses: states }, { openCourseCodes }] = await Promise.all([statesResponse.json(), cardResponse.json()]);
-    if (!Array.isArray(states) || !Array.isArray(openCourseCodes)) {
+    if (!response.ok) throw new Error('Не удалось загрузить доступы клиента.');
+    const {courses: states, apps} = await response.json();
+    if (!Array.isArray(states) || !apps || typeof apps !== 'object') {
       throw new Error('Не удалось загрузить доступы клиента.');
     }
-    return courseRanks(states, openCourseCodes);
+    if (!cardResponse.ok && cardResponse.status !== 404) throw new Error('Не удалось загрузить карточку клиента.');
+    const {openCourseCodes = []} = cardResponse.ok ? await cardResponse.json() : {};
+    const result = courseRanks(states, openCourseCodes);
+    for (const [code, app] of Object.entries(apps)) result.set(code, app.start_open ? 2 : app.entitled ? 1 : 0);
+    return result;
   }
 
   function refreshLevels() {
@@ -101,7 +125,7 @@
     } catch {
       return;
     }
-    const names = Array.isArray(data?.codes) ? data.codes.map(code => courses.get(code)).filter(Boolean) : [];
+    const names = Array.isArray(data?.codes) ? data.codes.map(code => courses.get(code) || applications.get(code)).filter(Boolean) : [];
     if (!names.length || !Number.isFinite(data.amount) || data.amount <= 0 || data.amount > amountLimit) return;
 
     const page = document.createElement('main');
@@ -141,7 +165,10 @@
     const standardValue = String(data.get('standard_amount')).trim();
     const standardAmount = standardValue ? Number(standardValue) : null;
     const expiresDays = Number(data.get('expires_days'));
-    const entries = Array.from(ranks).filter(([code, rank]) => rank > (existingRanks.get(code) || 0));
+    const entries = [
+      ...Array.from(ranks).filter(([code, rank]) => rank > (existingRanks.get(code) || 0)),
+      ...data.getAll('open_app').map(code => [code, 2]),
+    ];
     if (!entries.length) return displayError('Выберите доступ, которого у клиента ещё нет.');
     if (standardAmount !== null && standardAmount < finalAmount) {
       return displayError('Обычная стоимость должна быть не ниже суммы к оплате.');
@@ -220,6 +247,8 @@
       '<p class="board-offer-mode">Право — открыть по правилам курса. Старт — открыть сразу. Открыто — сразу показать все уроки.</p>' +
       '<p class="board-offer-mode" data-existing-rights hidden>Галочки в рамке уже есть у клиента. В предложение попадут только добавленные доступы.</p>' +
       '<table class="board-offer-table" aria-label="Доступы после оплаты"><thead><tr><th scope="col">Курс</th><th scope="col">Право</th><th scope="col">Старт</th><th scope="col">Открыто</th></tr></thead><tbody></tbody></table>' +
+      '<fieldset data-offer-apps hidden><legend>Открыть приложения сразу</legend>'+
+      '<p class="board-offer-mode">Без отметки действуют обычные правила открытия.</p><div data-offer-app-list></div></fieldset>'+
       '<div class="board-offer-amounts"><label>К оплате, ₽<input name="final_amount" type="number" min="0.01" max="10000000" step="0.01" inputmode="decimal" required></label>' +
       '<label>Обычная цена, ₽<input name="standard_amount" type="number" min="0" max="10000000" step="0.01" inputmode="decimal" placeholder="По желанию"></label>' +
       '<label>Срок ссылки, дней<input name="expires_days" type="number" min="1" max="365" value="14" step="1" inputmode="numeric" required></label></div>' +
@@ -285,6 +314,7 @@
     ranks = new Map();
     existingRanks = preview ? courseRanks(existingCourses, openCourseCodes) : new Map();
     activeCourses = preview ? Array.from(courses) : [];
+    activeApplications = preview ? Array.from(applications) : [];
     const submitButton = form.querySelector('[data-offer-submit]');
     submitButton.disabled = !preview;
     renderLevels();
@@ -301,8 +331,9 @@
       existingRanks = customerRanks;
       const names = new Map(data.map(({ code, name }) => [code, name]));
       activeCourses = Array.from(courses).filter(([code]) => names.has(code)).map(([code, name]) => [code, names.get(code) || name]);
+      activeApplications = Array.from(applications).filter(([code]) => names.has(code));
       renderLevels();
-      if (!activeCourses.length) throw new Error('Нет действующих курсов.');
+      if (!activeCourses.length && !activeApplications.length) throw new Error('Нет действующих курсов и приложений.');
       if (userId && !email) throw new Error('В карточке клиента нет почты.');
       submitButton.disabled = false;
     } catch (error) {

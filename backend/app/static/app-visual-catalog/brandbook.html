@@ -8,7 +8,7 @@
   <link rel="preload" href="/assets/fonts/manrope-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/unbounded-800-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/unbounded-800-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/site-typography.css?v=20261208-cabinet-primary">
+  <link rel="stylesheet" href="/assets/site-typography.css?v=20261210-category-tones">
   <title>Брендбук интерфейсов</title>
   <style>
     *{box-sizing:border-box}
@@ -161,6 +161,12 @@
         <p><a href="/lk?account_settings=settings">Открыть настройки</a></p>
       </details>
     </section>
+    <section id="category-colors">
+      <h2>Пастельные цвета категорий</h2>
+      <p>Выберите, сколько групп нужно различить. Если их пять, берите цвета с 1 по 5, если восемь — с 1 по 8. Сохраняйте цвет категории при сортировке и фильтрации. Название или иконка остаются видимыми.</p>
+      <p>Подходят для групп упражнений, рядов графика и соседних функциональных карточек. Статусы доступа, предупреждения и кнопки сохраняют свои цвета.</p>
+      <div class="grid" id="category-swatches"></div>
+    </section>
     <section id="type">
       <h2>Шрифты</h2>
       <p><strong>Manrope</strong> для интерфейса, блога и учебных материалов. Обычный текст <span data-value="--ed-text-size"></span> / 400, подпись <span data-value="--ed-label-size"></span>, основное действие <span data-value="--ed-orange-action-size"></span> / 800.</p>
@@ -192,6 +198,26 @@
   <script>
     const styles = getComputedStyle(document.documentElement);
     document.querySelectorAll('[data-value]').forEach(node => { node.textContent = styles.getPropertyValue(node.dataset.value).trim(); });
+    const categoryNames = [
+      'Голубой', 'Жёлтый', 'Бирюзовый', 'Персиковый', 'Лиловый',
+      'Зелёный', 'Розовый', 'Серый', 'Васильковый', 'Жёлто-зелёный',
+      'Небесный', 'Коралловый', 'Мятный', 'Сиренево-розовый', 'Песочный',
+      'Серо-голубой', 'Абрикосовый', 'Шалфейный', 'Лавандовый', 'Аквамариновый',
+    ];
+    const categorySwatches = document.getElementById('category-swatches');
+    categoryNames.forEach((name, index) => {
+      const tone = String(index + 1).padStart(2, '0');
+      const color = styles.getPropertyValue('--ed-category-tone-' + tone).trim();
+      const sample = document.createElement('div');
+      const title = document.createElement('strong');
+      const value = document.createElement('small');
+      sample.className = 'swatch';
+      sample.style.setProperty('--color', color);
+      title.textContent = tone + ' · ' + name;
+      value.textContent = color.toUpperCase();
+      sample.append(document.createElement('span'), title, value);
+      categorySwatches.append(sample);
+    });
     const isLocalPreview = ['127.0.0.1','localhost'].includes(location.hostname);
     async function showWorkingComponents() {
       let context;

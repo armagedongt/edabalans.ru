@@ -192,7 +192,11 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
         assert client.post(matrix, json=protect_purchase, headers=headers).status_code == 422
         open_app = {"code": "dqs", "level": 2, "enabled": True}
         assert client.post(matrix, json=open_app).status_code == 403
-        assert client.post(api + "/" + ids[1] + "/accesses", json=open_app, headers=headers).status_code == 404
+        lead_matrix = api + "/" + lead_id + "/accesses"
+        assert not client.get(lead_matrix).json()["apps"]["dqs"]["entitled"]
+        lead_access = client.post(lead_matrix, json=open_app, headers=headers)
+        assert lead_access.status_code == 200 and lead_access.json()["apps"]["dqs"]["start_open"]
+        assert client.get(api + "/" + lead_id).status_code == 404
         opened = client.post(matrix, json=open_app, headers=headers).json()["apps"]["dqs"]
         assert opened["entitled"] and opened["start_open"] and opened["can_clear_right"]
         assert opened["can_clear_start"]
@@ -220,6 +224,17 @@ def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monke
         assert client.post(target,json={"action":"note","label":"Meeting","body":"Agreed next contact"},headers=headers).status_code == 200
         with Session(engine) as db:
             assert db.scalar(select(ClientNote)).body == "Meeting\nAgreed next contact"
+        board_note = client.get(target).json()["notes"][0]
+        assert board_note["editable"] is True
+        note_url = f"/admin/api/users/{ids[0]}/notes/{board_note['id']}"
+        edit = {"body": "Уточнённая заметка", "previous_body": board_note["body"]}
+        assert client.patch(note_url, json=edit).status_code == 403
+        assert client.patch(note_url, json=edit, headers=headers).status_code == 200
+        assert client.patch(note_url, json=edit, headers=headers).status_code == 200
+        assert client.patch(note_url, json={**edit, "body": "Устаревшая правка"}, headers=headers).status_code == 409
+        other_url = f"/admin/api/users/{lead_id}/notes/{board_note['id']}"
+        assert client.patch(other_url, json=edit, headers=headers).status_code == 404
+        assert client.get(target).json()["notes"][0]["body"] == edit["body"]
         material = {"kind": "diary", "title": "Original", "body": " exact\ntext ", "summary": ""}
         saved = client.post(target + "/materials", json=material, headers=headers)
         assert saved.status_code == 200, saved.text

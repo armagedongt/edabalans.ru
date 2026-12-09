@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.auth import admin_identity, require_admin, security
 from app.client_board_calendar import change_reminder, client_consultations, client_reminders, schedule_consultation, schedule_reminder
 from app.client_board_milestones import milestone_notifications
+from app.client_diary import PREFIX as TRAINING_NOTE_PREFIX, readable_note
 from app.client_board_records import (
     MAX_AUDIO_BYTES, MaterialInput, MaterialSummary, consulted_user_ids, get_audio, get_material,
     save_audio, save_material, saved_materials, update_material_summary,
@@ -559,8 +560,12 @@ def card(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(g
     seen = [{"title":o.title, "amount":float(o.amount), "date":local(o.created_at), "note":o.status}
             for o in db.scalars(select(OfferCheckout).where(OfferCheckout.user_id == user_id)
                                 .order_by(OfferCheckout.created_at.desc()).limit(12))]
-    notes = [{"date":local(n.created_at), "body":n.body} for n in db.scalars(
-        select(ClientNote).where(ClientNote.user_id==user_id).order_by(ClientNote.created_at.desc()).limit(30))]
+    notes = [
+        {"id": str(n.id), "date": local(n.created_at), "body": readable_note(n.body),
+         "editable": not n.body.startswith(TRAINING_NOTE_PREFIX)}
+        for n in db.scalars(select(ClientNote).where(ClientNote.user_id == user_id)
+                            .order_by(ClientNote.created_at.desc(), ClientNote.id).limit(30))
+    ]
     dates = actual_dqs_dates(db.scalar(select(DqsState).where(DqsState.user_id==user_id)))
     activity = db.scalar(select(func.max(AccountSession.last_seen_at)).where(AccountSession.user_id == user_id))
     return reply({
@@ -590,9 +595,17 @@ def access_matrix_payload(db: Session, user_id: UUID) -> dict:
     }
 
 
+def access_matrix_user(db: Session, user_id: UUID, *, lock: bool = False) -> User:
+    query = select(User).where(User.id == user_id, User.merged_into_user_id.is_(None))
+    user = db.scalar(query.with_for_update() if lock else query)
+    if user is None or user_id in board_owner_ids(db):
+        raise HTTPException(404, "Клиент не найден на доске", headers=HEADERS)
+    return user
+
+
 @router.get("/api/{user_id}/accesses")
 def board_accesses(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(get_db)):
-    eligible_user(db, user_id)
+    access_matrix_user(db, user_id)
     return reply(access_matrix_payload(db, user_id))
 
 
@@ -600,8 +613,7 @@ def board_accesses(user_id: UUID, _: str = Depends(require_admin), db: Session =
 def board_update_access(user_id: UUID, value: MatrixChange, request: Request,
                         admin: str = Depends(require_admin), db: Session = Depends(get_db)):
     require_board_write(request)
-    eligible_user(db, user_id)
-    db.scalar(select(User.id).where(User.id == user_id).with_for_update())
+    access_matrix_user(db, user_id, lock=True)
     try:
         if value.code in APP_CODES and value.level <= 2:
             set_application_matrix_cell(db, user_id, value.code, level=value.level, enabled=value.enabled, admin=admin)

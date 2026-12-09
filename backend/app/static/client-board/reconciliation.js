@@ -57,7 +57,7 @@
     attribution: "Источники и переходы", tags: "Теги", notes: "Заметки", masterclass: "События и анкеты Мастер-класса",
   };
 
-  window.BoardReconciliation = {active, records, showProfile, loadPerson, profileSections, profileEditors, bindProfileEditors, additionalFields};
+  window.BoardReconciliation = {active, records, showProfile, loadPerson, fetchAdmin, profileSections, profileEditors, bindProfileEditors, additionalFields};
   if (!active || !panel) return;
   document.querySelector("#workspace").hidden = true;
   panel.hidden = false;

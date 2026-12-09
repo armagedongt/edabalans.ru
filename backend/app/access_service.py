@@ -16,6 +16,7 @@ from app.models import (
     MasterclassEvent,
     User,
     UserAccess,
+    UserApplicationPolicy,
     UserCoursePolicy,
     UserEmail,
 )
@@ -168,6 +169,8 @@ def grant_resources(
     unlock_modes: dict[str, str] | None = None,
     start_modes: dict[str, str] | None = None,
 ) -> list[str]:
+    from app.application_access_service import APP_CODES
+
     resources = resources_for_codes(db, resource_codes)
     now = datetime.now(timezone.utc)
     granted: list[str] = []
@@ -198,6 +201,20 @@ def grant_resources(
             )
             granted.append(code)
         if code == DISCUSSION_ACCESS:
+            continue
+        if code in APP_CODES and source in {"personal_free_link", "paid_personal_link"}:
+            if (start_modes or {}).get(code) == "open":
+                policy = db.scalar(select(UserApplicationPolicy).where(
+                    UserApplicationPolicy.user_id == user.id,
+                    UserApplicationPolicy.app_code == code,
+                ))
+                if policy is None:
+                    db.add(UserApplicationPolicy(
+                        user_id=user.id, app_code=code, start_mode="open", source=source,
+                    ))
+                else:
+                    policy.start_mode = "open"
+                    policy.source = source
             continue
         mode = (unlock_modes or {}).get(code, "paced")
         if mode not in {"paced", "fully_unlocked"}:

@@ -36,6 +36,27 @@
   --ed-work-soft:#edf8ff;
   --ed-work-border:#b9dff3;
   --ed-work-selected:#d9effb;
+  /* Категориальные заливки. Берём подряд от 01 столько оттенков, сколько нужно экрану. */
+  --ed-category-tone-01:#e6eef9;
+  --ed-category-tone-02:#f7eed1;
+  --ed-category-tone-03:#def2ef;
+  --ed-category-tone-04:#fae8dc;
+  --ed-category-tone-05:#ede5f8;
+  --ed-category-tone-06:#e5f3e3;
+  --ed-category-tone-07:#f9e4e4;
+  --ed-category-tone-08:#f0f1f4;
+  --ed-category-tone-09:#dce1fa;
+  --ed-category-tone-10:#edf1cb;
+  --ed-category-tone-11:#d6ebf7;
+  --ed-category-tone-12:#f6ddd9;
+  --ed-category-tone-13:#d7eedf;
+  --ed-category-tone-14:#f4e3f1;
+  --ed-category-tone-15:#f4e4ba;
+  --ed-category-tone-16:#d9e8ed;
+  --ed-category-tone-17:#f1ddce;
+  --ed-category-tone-18:#e4ebd6;
+  --ed-category-tone-19:#e3ddf2;
+  --ed-category-tone-20:#cce9e7;
   --ed-favorite-ink:#a75d10;
   --ed-status-soon:#ffd47d;
   --ed-status-soon-text:#513306;

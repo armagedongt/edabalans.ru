@@ -73,6 +73,7 @@ h1{font-size:clamp(28px,4.4vw,36px);line-height:1.06;font-weight:800;letter-spac
 .person-head{padding:13px 15px 12px}
 .person-row{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .person-title{min-width:0;display:flex;align-items:center;gap:10px}
+.person-title .person-edit{flex:0 0 34px;min-height:34px;padding:0}
 .avatar{display:grid;place-items:center;width:39px;height:39px;background:#e8f3fc;border:1px solid #cce4f7;border-radius:11px;color:var(--blue);font-weight:800;flex:none}
 h2{font-size:clamp(19px,4.6vw,23px);line-height:1.15;letter-spacing:-.026em}
 .person-sub{font-size:11px;color:var(--muted);margin-top:4px}
