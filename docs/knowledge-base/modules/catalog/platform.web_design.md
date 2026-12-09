@@ -56,6 +56,8 @@ implementation_status: implemented
 - `content/design-workflow/skill/sergey-web-design/SKILL.md` — обязательный маршрут;
 - `content/design-workflow/skill/sergey-web-design/references/web-interface-standard.md` —
   общий стандарт сайтов и веб-приложений, включая мобильные таблицы и реестры;
+- `content/design-workflow/skill/sergey-web-design/references/edabalans-interfaces.md` —
+  проектный вход для правок приложений, кабинета и админки;
 - `content/design-workflow/skill/sergey-web-design/references/design-preferences.md` —
   устойчивые визуальные предпочтения;
 - `content/design-workflow/skill/sergey-web-design/references/collaboration-workflow.md` —
