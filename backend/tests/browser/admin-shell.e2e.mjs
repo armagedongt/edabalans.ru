@@ -246,7 +246,7 @@ if (process.env.ADMIN_SHELL_PREVIEW_ONLY === "1") {
 const browser = await chromium.launch({ headless: true });
 const evidence = process.env.ADMIN_SHELL_EVIDENCE_DIR;
 
-for (const width of [390, 1440]) {
+for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1920, 5]]) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   await page.goto(`http://127.0.0.1:${port}/admin`);
   const catalog = page.getByRole("tabpanel");
@@ -264,6 +264,10 @@ for (const width of [390, 1440]) {
   await listMode.click();
   assert.equal(await catalog.getAttribute("data-layout"), "list");
   assert.equal(await catalog.locator(".hub-grid").first().evaluate(node => getComputedStyle(node).display), "block");
+  const groupColumns = await catalog.locator(".hub-group").evaluateAll(groups =>
+    new Set(groups.map(group => Math.round(group.getBoundingClientRect().left))).size);
+  assert.equal(groupColumns, listColumns);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await header.getByRole("tab", { name: "Личное", exact: true }).click();
   await catalog.getByRole("link", { name: /^Путешествие / }).waitFor();
   assert.equal(await crm.count(), 0);
@@ -275,6 +279,7 @@ for (const width of [390, 1440]) {
   assert.equal(await catalog.getAttribute("data-layout"), "list");
   await cardsMode.click();
   assert.equal(await catalog.getAttribute("data-layout"), "cards");
+  assert.equal(await catalog.locator(".hub-grid").first().evaluate(node => getComputedStyle(node).display), "grid");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.close();
 }

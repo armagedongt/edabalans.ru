@@ -94,7 +94,16 @@ button:not(:disabled) { cursor: pointer; }
 .hub-tabs button:hover { color: var(--hub-blue); }
 .hub-views { grid-area: views; display: flex; gap: 3px; white-space: nowrap; }
 .hub-views button[aria-pressed="true"] { border-color: #9dc8e1; background: var(--hub-blue-soft); }
-#hub-panel[data-layout="list"] { max-width: 860px; gap: 18px; }
+#hub-panel[data-layout="list"] {
+  display: block;
+  column-count: var(--hub-list-columns, 1);
+  column-gap: 16px;
+}
+#hub-panel[data-layout="list"] .hub-group {
+  break-inside: avoid;
+  margin-block-end: 16px;
+  overflow-wrap: anywhere;
+}
 #hub-panel[data-layout="list"] .hub-grid {
   display: block;
   border: 1px solid var(--hub-line);
@@ -164,6 +173,15 @@ button:not(:disabled) { cursor: pointer; }
 .hub-status:empty { margin: 0; }
 .hub-recovery { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .hub-recovery a { color: var(--hub-blue); }
+
+@media (min-width: 700px) { .hub-main { --hub-list-columns: 2; } }
+@media (min-width: 960px) { .hub-main { --hub-list-columns: 3; } }
+@media (min-width: 1240px) { .hub-main { --hub-list-columns: 4; } }
+@media (min-width: 1520px) {
+  .hub-main { --hub-list-columns: 5; }
+  /* Use all five columns before stacking shorter categories together. */
+  #hub-panel[data-layout="list"] .hub-group:nth-child(n+2):nth-child(-n+5) { break-before: column; }
+}
 
 @media (min-width: 1061px) and (max-width: 1180px) {
   .hub-tabs button { padding-inline: 5px; font-size: 12px; }
