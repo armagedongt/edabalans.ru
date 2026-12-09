@@ -67,6 +67,7 @@
     var timer = data.expires_at ? '<div class="mc-countdown" id="mc-timer" role="timer"></div>' : '';
     function renderCard(offer) {
       var bundle = offer.composition === 'bundle';
+      var featured = offer.code === 'single:consultation' ? ' is-featured' : '';
       var product = !bundle && offer.items && offer.items[0];
       var hasPresentation = product && (data.product_presentations || {})[product];
       var info = hasPresentation ? '<button type="button" class="mc-offer-info" data-product-info="' + esc(product) +
@@ -77,7 +78,7 @@
       var longText = offer.long_description && !hasPresentation ? '<p>' + esc(offer.long_description) + '</p>' : '';
       var contents = bundle && offer.details && offer.details.length ? '<ul>' +
         offer.details.map(function (item) { return '<li>' + esc(item.name) + '</li>'; }).join('') + '</ul>' : '';
-      return '<article class="mc-offer-card mc-offer-card--compact"><div class="mc-offer-name"><h2>' + esc(offer.title) + '</h2>' + info + '</div>' +
+      return '<article class="mc-offer-card mc-offer-card--compact' + featured + '"><div class="mc-offer-name"><h2>' + esc(offer.title) + '</h2>' + info + '</div>' +
         '<div class="mc-offer-price"><strong class="offer-price">' + money(offer.price) + '</strong></div>' +
         '<button type="button" class="mc-offer-buy" data-offer="' + esc(offer.code) + '" data-offer-title="' + esc(offer.title) +
         '" data-offer-amount="' + esc(offer.price) + '" data-staged="' + String(Boolean(data.staged_upsells)) +
@@ -92,8 +93,16 @@
     var singles = data.offers.filter(function (offer) { return offer.composition !== 'bundle'; });
     var bundles = data.offers.filter(function (offer) { return offer.composition === 'bundle'; });
     var cards = offerGroup('Отдельно', singles) + offerGroup('Комплекты', bundles);
+    var ownedCodes = new Set((data.owned_products || []).map(function (product) { return product.code; }));
+    var accessNotes = [
+      ['app:strength', 'Дневник силовых тренировок открывается с курсом тренировок.'],
+      ['app:metabolism', 'Калькулятор метаболизма открывается после статьи о расходе энергии в Калорийном курсе.'],
+    ].filter(function (item) { return !ownedCodes.has(item[0]); });
+    var note = cards && data.owned_resources && accessNotes.length
+      ? '<p class="mc-offer-access-note">* ' + accessNotes.map(function (item) { return item[1]; }).join(' ') + '</p>'
+      : '';
     return '<section class="mc-offers"><div class="mc-offer-summary' + (timer ? ' has-timer' : '') + '">' + ownedSection + timer + '</div>' +
-      (cards || '<section class="mc-card mc-offer-empty"><h2>Подходящих предложений сейчас нет</h2></section>') + '</section>';
+      (cards || '<section class="mc-card mc-offer-empty"><h2>Подходящих предложений сейчас нет</h2></section>') + note + '</section>';
   }
   function productPresentationMarkup(data,productCode){var product=(data.product_presentations||{})[productCode],actions=(data.product_offer_actions||{})[productCode]||[];if(!product)return '';var features=(product.features||[]).map(function(item){return '<li><strong>'+esc(item.name)+'</strong><span>'+esc(item.description)+'</span></li>';}).join('');var program=(product.program||[]).map(function(item){return '<li><strong>'+esc(item.title)+'</strong><span>'+esc(item.description)+'</span></li>';}).join('');var canonical=product.canonical_html?'<div class="mc-product-section edb-program-card" data-program-card="'+esc(productCode)+'">'+product.canonical_html+'</div>':'<p class="mc-product-intro">'+esc(product.intro)+'</p><section class="mc-product-section"><h2>Что вы получите</h2><ul class="mc-product-features">'+features+'</ul></section><section class="mc-product-section"><h2>Программа</h2><ul class="mc-product-program">'+program+'</ul></section>';var buttons=actions.map(function(action){var note=action.composition==='single'?'Отдельно':'В составе «'+esc(action.title)+'»';var saving=action.saving>0?' <small>вместо '+money(action.standard_price)+' · выгода '+action.saving_percent+'%</small>':'';return '<div class="mc-product-action"><p>'+note+saving+'</p><button type="button" class="mc-product-buy '+(action.composition==='single'?'':'secondary')+'" data-product-buy="'+esc(action.offer_code)+'" data-offer-title="'+esc(action.title)+'" data-offer-amount="'+esc(action.price)+'" data-staged="'+String(Boolean(data.staged_upsells))+'" data-offer-price="'+esc(money(action.price))+'">Хочу · '+money(action.price)+'</button></div>';}).join('');var timer=data.expires_at?'<div class="mc-countdown mc-product-countdown" role="timer"></div>':'';return '<section class="mc-product-sheet '+(product.canonical_html?'has-canonical-program-card':'')+'"><span class="mc-offer-kind">Дополнение к мастер-классу</span><h1>'+esc(product.name)+'</h1>'+(product.canonical_html?'':'<p class="lead">'+esc(product.description)+'</p>')+canonical+timer+'<section class="mc-product-actions">'+buttons+'</section></section>';}
   window.EdabalansMasterclassOfferView={markup:offerMarkup,productPresentationMarkup:productPresentationMarkup,headerMarkup:offerPageHeaderMarkup,showAccountProduct:showAccountProduct,openProduct:openOfferProduct,checkout:nativeCheckout};

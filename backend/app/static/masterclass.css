@@ -205,3 +205,5 @@ html.mc-product-overlay-open,html.mc-product-overlay-open body{overflow:hidden}
   .mc.mc-offer-page--compact .mc-offer-info{width:24px;min-height:28px}
   .mc.mc-offer-page .mc-offer-buy{width:55px}
 }
+
+.mc-offer-access-note{margin:12px 0 0;color:var(--muted);font-size:13px;line-height:1.45}

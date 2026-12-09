@@ -2842,10 +2842,10 @@ def test_offer_simulator_is_generated_from_runtime_css_and_product_catalog():
     ).read_text(encoding="utf-8")
     assert runtime_css in rendered
     assert runtime_js in rendered
-    assert "class=\"mc-offer-card'+featured+'\"" in rendered
+    assert "class=\"mc-offer-card mc-offer-card--compact' + featured + '\"" in rendered
     assert "productPresentationMarkup" in rendered
     assert "headerMarkup:offerPageHeaderMarkup" in rendered
-    assert "var back=ctx.accountOffer?" in rendered
+    assert 'data-account-back aria-label="Закрыть и вернуться в личный кабинет"' in rendered
     assert "account-offers/checkout" in rendered
     assert "${window.EdabalansMasterclassOfferView.headerMarkup()}${window.EdabalansMasterclassOfferView.markup(data)}" in rendered
     assert "data-product-info" in rendered

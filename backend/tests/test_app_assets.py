@@ -598,7 +598,7 @@ def test_masterclass_fragments_and_shared_assets_are_public(monkeypatch) -> None
     assert program_card_css.status_code == 200
     assert "canonical_html" in offers_js.text
     assert "EdabalansProgramCard" in program_card_js.text
-    assert "o.code==='single:consultation'?' is-featured':''" in offers_js.text
+    assert "offer.code === 'single:consultation' ? ' is-featured'" in offers_js.text
     assert ".mc-offer-card.is-featured" in offers_css.text
     assert ".mc.mc-offer-page{--ink:#17191e" in offers_css.text.replace("\r\n", "\n")
     assert "font:500 16px/1.55 var(--ed-font-body, Manrope, Arial, sans-serif)" in offers_css.text
