@@ -33,7 +33,7 @@ const boardParams=new URLSearchParams(location.search);
 const filters=['active','attention','archived','leads'];
 let clients=[], details={}, today='', selected=boardParams.get('user')||'',tab=Object.hasOwn(tabs,boardParams.get('tab'))?boardParams.get('tab'):'overview';
 let filter=filters.includes(boardParams.get('filter'))?boardParams.get('filter'):boardParams.get('view')==='leads'?'leads':'active';
-let chosenDay=0,mode='',editId='',toastTimer,refreshing=null,paymentNotifications=[],rosterLoaded=false;
+let mode='',editId='',toastTimer,refreshing=null,paymentNotifications=[],rosterLoaded=false;
 const leadPageSize=25;
 let leadRows=[],leadOffset=0,leadMore=false,leadController,leadTimer,leadState='idle';
 let leadScope=['all','buyers'].includes(boardParams.get('buyer_kind'))?boardParams.get('buyer_kind'):'non_buyers';
@@ -66,7 +66,7 @@ function refresh(){
     return;
   }
   const requested=new URLSearchParams(location.search).get('user');
-  if(!requested&&!clients.some(p=>p.id===selected&&matchesFilter(p))){selected=clients.find(matchesFilter)?.id||'';chosenDay=0;}
+  if(!requested&&!clients.some(p=>p.id===selected&&matchesFilter(p)))selected=clients.find(matchesFilter)?.id||'';
   drawList();
   if(selected&&requested)q('#workspace').classList.add('detail-open');
   if(selected&&(innerWidth>980||q('#workspace').classList.contains('detail-open')))await loadSelectedCard();
@@ -238,7 +238,7 @@ function chooseFilter(next){
  leadScope='non_buyers';
  for(const key of leadOptionKeys)leadOptions.delete(key);
  selected=filter==='leads'?'':clients.find(matchesFilter)?.id||'';
- chosenDay=0;profileController?.abort();generalProfiles.clear();
+ profileController?.abort();generalProfiles.clear();
  q('#workspace').classList.remove('detail-open');
  boardUrl(false);
  if(filter==='leads'){
@@ -407,6 +407,94 @@ function tasksPanel(p){
   }).join(''):(signals?'':'<p class="muted">Открытых уведомлений нет</p>'))+history,'<button type="button" class="control" data-action="remind">'+icon('plus')+'Добавить</button>','tasks');
 }
 
+const progressStates={complete:'Завершён',started:'В работе',late:'В работе больше 48 часов',
+ open:'Доступен к открытию',locked:'Закрыт',unknown:'Статус не зафиксирован'};
+const progressDate=new Intl.DateTimeFormat('ru-RU',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Moscow'});
+function progressStrip(id,label,steps){
+ if(!steps.length)return '';
+ const buttons=steps.map(step=>{
+   const state=Object.hasOwn(progressStates,step.state)?step.state:'unknown';
+   const description=id+'-step-'+step.number;
+   return '<button type="button" class="progress-step progress-'+state+'" data-progress-step="'+escapeHTML(step.number)+
+     '" aria-label="'+escapeHTML(step.title)+'" aria-describedby="'+escapeHTML(description)+'" aria-expanded="false">'+
+     escapeHTML(step.number)+'</button><span class="progress-description" id="'+escapeHTML(description)+'">'+
+     escapeHTML([step.title,progressStates[state],...step.facts].join(' · '))+'</span>'+
+     (step.materials?'<template>'+step.materials+'</template>':'');
+ }).join('');
+ return '<div class="progress-strip"><div class="progress-scroll" role="group" aria-label="'+escapeHTML(label)+'">'+
+   '<div class="progress-track" style="--step-count:'+steps.length+'">'+buttons+'</div></div>'+
+   '<div class="progress-tip" role="region" aria-label="Подробности шага" hidden></div></div>';
+}
+function courseStep(day){
+ const available=day.unlocked??day.opened;
+ const state=day.stage||(day.done?'complete':day.opened?'started':available?'open':'locked');
+ const facts=[];
+ if(day.opened_at)facts.push('Открыт '+progressDate.format(new Date(day.opened_at)));
+ else if(day.opened||day.done)facts.push('Дата открытия не зафиксирована');
+ if(day.completed_at)facts.push('Завершён '+progressDate.format(new Date(day.completed_at)));
+ else if(day.done)facts.push('Дата завершения не зафиксирована');
+ const materials=available?day.items.map(material=>item(material.title,'',
+   chip(material.done?'Пройден':'Без отметки',material.done?'green':state==='late'?'gold':state==='started'?'pending':'neutral'))).join('')||
+   '<p class="muted">Материалы не найдены</p>':'<p class="muted">День пока закрыт</p>';
+ return {number:day.number,title:'День '+day.number+' · '+day.title,state,facts,materials};
+}
+function showProgressStep(step){
+ const strip=step.closest('.progress-scroll');
+ const tip=strip.nextElementSibling;
+ const bounds=strip.getBoundingClientRect();
+ const cell=step.getBoundingClientRect();
+ const center=cell.left+cell.width/2;
+ if(center<bounds.left||center>bounds.right){tip.hidden=true;return;}
+ const description=step.nextElementSibling;
+ const pinned=step.getAttribute('aria-expanded')==='true';
+ const template=description.nextElementSibling;
+ tip.textContent=description.textContent;
+ tip.classList.toggle('has-materials',pinned&&template?.tagName==='TEMPLATE');
+ if(pinned&&template?.tagName==='TEMPLATE')tip.append(template.content.cloneNode(true));
+ tip.hidden=false;
+ const offset=center-strip.parentElement.getBoundingClientRect().left-tip.offsetWidth/2;
+ tip.style.left=Math.max(0,Math.min(offset,strip.clientWidth-tip.offsetWidth))+'px';
+}
+function closeProgressStrip(strip){
+ strip.querySelector('[aria-expanded=true]')?.setAttribute('aria-expanded','false');
+ strip.nextElementSibling.hidden=true;
+}
+function bindProgressStrips(pane, previous){
+ for(const strip of pane.querySelectorAll('.progress-scroll')){
+   let lastScroll=strip.scrollLeft;
+   const pinned=()=>strip.querySelector('[aria-expanded=true]');
+   for(const step of strip.querySelectorAll('[data-progress-step]')){
+     const preview=()=>showProgressStep(pinned()||step);
+     const restore=()=>{
+       if(pinned())showProgressStep(pinned());
+       else strip.nextElementSibling.hidden=true;
+     };
+     step.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')preview();});
+     step.addEventListener('pointerleave',restore);
+     step.addEventListener('focus',preview);
+     step.addEventListener('blur',restore);
+     step.addEventListener('click',()=>{
+       const wasPinned=pinned()===step;
+       closeProgressStrip(strip);
+       if(wasPinned)return;
+       step.setAttribute('aria-expanded','true');
+       showProgressStep(step);
+     });
+   }
+   strip.addEventListener('scroll',()=>{
+     if(lastScroll!==strip.scrollLeft)closeProgressStrip(strip);
+     lastScroll=strip.scrollLeft;
+   });
+   if(previous?.label!==strip.getAttribute('aria-label'))continue;
+   strip.scrollLeft=previous.scroll;
+   lastScroll=strip.scrollLeft;
+   const step=strip.querySelector('[data-progress-step="'+previous.number+'"]');
+   if(!step)continue;
+   if(previous.focused)step.focus({preventScroll:true});
+   step.setAttribute('aria-expanded','true');
+   showProgressStep(step);
+ }
+}
 function coursesPanel(p){
  const draft=accessDrafts.get(p.id);
  if(!draft)return section('Открытые курсы','<p class="muted">Загружаю список курсов…</p>');
@@ -414,22 +502,12 @@ function coursesPanel(p){
  if(!allowed.length)return section('Открытые курсы','<p class="muted">Открытых курсов пока нет</p>');
  const master=allowed.find(row=>row.key==='ACCESS_MASTERCLASS');
  const current=p.days.find(x=>x.number===p.day);
- const selectedDay=p.days.find(x=>x.number===chosenDay);
  let program='';
  if(master){
   const caption=current?'День '+current.number+' из '+p.days.length+' · '+current.title:'Первый день пока не открыт';
-  const days=p.days.length?'<div class="days" aria-label="Дни Мастер-класса">'+p.days.map(x=>{
-    const open=x.unlocked??x.opened;
-    const stage=x.stage||(x.done?'complete':x.opened?'started':open?'open':'locked');
-    const stageName={complete:'пройден',started:'в работе',late:'в работе больше 48 часов',open:'открыт',locked:'закрыт'}[stage];
-    const label='День '+x.number+' · '+x.title+' · '+stageName;
-    return '<button type="button" class="day progress-'+stage+'" data-day="'+x.number+'" aria-label="'+escapeHTML(label)+'" aria-expanded="'+(chosenDay===x.number)+'">'+x.number+'</button>';
-  }).join('')+'</div>':'';
-  const popover=selectedDay?'<div class="day-popover" id="day-popover" role="region" aria-label="Материалы дня">'+
-   '<strong>'+escapeHTML('День '+selectedDay.number+' · '+selectedDay.title)+'</strong>'+
-   ((selectedDay.unlocked??selectedDay.opened)?selectedDay.items.map(x=>item(x.title,'',chip(x.done?'Пройден':'Без отметки',x.done?'green':selectedDay.stage==='late'?'gold':selectedDay.stage==='started'?'pending':'neutral'))).join('')||'<p class="muted">Материалы не найдены</p>':'<p class="muted">День пока закрыт</p>')+'</div>':'';
   const count=p.done?'Пройдено '+p.done+' из '+p.days.length+' дней':'';
-  program=section(master.title,'<div class="course-meta"><b>'+escapeHTML(caption)+'</b><small>'+escapeHTML(count)+'</small></div><div class="course-days">'+days+popover+'</div>');
+  program=section(escapeHTML(master.title),'<div class="course-meta"><b>'+escapeHTML(caption)+'</b><small>'+escapeHTML(count)+'</small></div>'+
+    progressStrip('master-class','Дни Мастер-класса',p.days.map(courseStep)));
  }
  const others=allowed.filter(row=>row!==master).map(row=>{
    const progress=p.courseProgress?.[row.key];
@@ -516,6 +594,15 @@ function renderGeneralDetail(pane,user){
 }
 function renderDetail(){
  const pane=q('#detail');
+ const previousStep=tab==='course'&&pane.dataset.progressPerson===selected
+   ?pane.querySelector('[data-progress-step][aria-expanded=true]'):null;
+ const previous=previousStep?{
+   number:previousStep.dataset.progressStep,
+   label:previousStep.closest('.progress-scroll').getAttribute('aria-label'),
+   scroll:previousStep.closest('.progress-scroll').scrollLeft,
+   focused:previousStep===document.activeElement,
+ }:null;
+ pane.dataset.progressPerson=selected;
  if(!selected){pane.innerHTML='<p class="card empty">'+(filter==='leads'?'Выберите человека слева':'Пока нет клиентов')+'</p>';return;}
  const rosterPerson=clients.some(person=>person.id===selected);
  const user=generalProfiles.get(selected);
@@ -536,6 +623,7 @@ function renderDetail(){
    materials:()=>materialPanel(p),
  };
  pane.innerHTML=head+modules[tab]();
+ if(tab==='course')bindProgressStrips(pane,previous);
 }
 function say(text){
   q('#toast').hidden=false;
@@ -546,7 +634,7 @@ function say(text){
 async function openCard(id,focusTasks){
  const changed=selected!==id;
  if(changed)generalProfiles.clear();
- selected=id;chosenDay=0;
+ selected=id;
  if(focusTasks)tab='overview';
  boardUrl();
  if(changed)q('#detail').scrollTop=0;
@@ -589,10 +677,10 @@ q('#detail').addEventListener('toggle',event=>{
  });
 },true);
 document.addEventListener('click',event=>{
-  if(chosenDay&&!event.target.closest('#day-popover, .day[data-day]')){
-    q('#day-popover')?.remove();
-    q('.day[aria-expanded=true]')?.setAttribute('aria-expanded','false');
-    chosenDay=0;
+  if(!event.target.closest('#refresh')){
+    for(const strip of q('#detail').querySelectorAll('.progress-scroll')){
+      if(!strip.parentElement.contains(event.target))closeProgressStrip(strip);
+    }
   }
   const b=event.target.closest('button');
   if(!b)return;
@@ -616,14 +704,13 @@ document.addEventListener('click',event=>{
     if(!p.contacts?.[d.chat])return;
     showModal('contact',names[d.chat],'<p class="subtitle">'+escapeHTML(p.name||p.email||'Без имени')+' · ID '+escapeHTML(p.contacts[d.chat].id||'не указан')+'</p><p><a class="control" href="'+base+'/?view=history&amp;user='+encodeURIComponent(p.id)+'">Открыть контакты</a></p>',false);return;}
   if(d.tab){
-   tab=d.tab;chosenDay=0;boardUrl(q('#workspace').classList.contains('detail-open'));renderDetail();
+   tab=d.tab;boardUrl(q('#workspace').classList.contains('detail-open'));renderDetail();
    if(clients.some(person=>person.id===selected)){
      if(tab==='materials')attempt(()=>loadMaterials(selected));
      if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(selected));
    }
    return;
  }
-  if(d.day){const n=Number(d.day);chosenDay=chosenDay===n?0:n;renderDetail();q('.day[data-day="'+n+'"]')?.focus({preventScroll:true});return;}
   if(d.action==='status'){
     const wrap=b.closest('.row-status');
     const on=wrap.classList.toggle('open');
@@ -751,6 +838,10 @@ document.addEventListener('click',event=>{
     });
     else attempt(async()=>{await refresh();say('Данные обновлены');});
   }
+});
+q('#detail').addEventListener('keydown',event=>{
+ if(event.key!=='Escape')return;
+ for(const strip of q('#detail').querySelectorAll('.progress-scroll'))closeProgressStrip(strip);
 });
 q('#search').addEventListener('input',()=>{
  if(filter!=='leads'){drawList();return;}

@@ -1,5 +1,7 @@
+import json
 import os
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from uuid import UUID
 from urllib.parse import parse_qs, urlsplit
 
@@ -10,14 +12,45 @@ from sqlalchemy.orm import Session
 os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 
 from app.auth import require_admin
-from app.client_board_routes import ACCOUNT_MANAGER_EMAIL, BOARD_OWNER_TELEGRAM_IDS, START, actual_dqs_dates, followup_store
+from app.client_board_routes import ACCOUNT_MANAGER_EMAIL, BOARD_OWNER_TELEGRAM_IDS, START, actual_dqs_dates, card, followup_store
 from app.database import Base, get_db
 from app.main import app
 from app.crm_history import EVIDENCE_SOURCE
 from app.models import (
-    AttributionEvent, ClientNote, DqsState, ImportBatch, LegacyImportRecord, MessengerAccount, OwnerPaymentNotification,
-    Payment, Resource, TelegramTrackingEvent, User, UserAccess, UserEmail, UserPhone,
+    AttributionEvent, ClientNote, DqsState, ImportBatch, LegacyImportRecord, MasterclassDayProgress,
+    MessengerAccount, OwnerPaymentNotification, Payment, Resource, TelegramTrackingEvent, User,
+    UserAccess, UserEmail, UserPhone,
 )
+
+
+def test_board_course_dates_come_from_saved_events(monkeypatch):
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr("app.client_board_routes.eligible_user", lambda db, uid: db.get(User, uid))
+    monkeypatch.setattr("app.client_board_routes.course_context_for_member", lambda *_: SimpleNamespace(days={
+        1: {"title": "Первый"}, 2: {"title": "Второй"}, 3: {"title": "Третий"},
+    }))
+    monkeypatch.setattr("app.client_board_routes.course_day_can_open", lambda *_: (True, None))
+    monkeypatch.setattr("app.client_board_routes.build_offers", lambda *_, **__: {"offers": []})
+    opened = datetime(2026, 12, 4, 8, 15, tzinfo=timezone.utc)
+    completed = opened + timedelta(hours=2)
+    with Session(engine) as db:
+        user = User()
+        db.add(user)
+        db.flush()
+        db.add_all([
+            MasterclassDayProgress(user_id=user.id, day_number=1, first_opened_at=opened, completed_at=completed),
+            MasterclassDayProgress(user_id=user.id, day_number=2, first_opened_at=completed),
+        ])
+        db.flush()
+        days = json.loads(card(user.id, db=db).body)["days"]
+    assert [(day["opened_at"], day["completed_at"]) for day in days] == [
+        ("2026-12-04T11:15:00+03:00", "2026-12-04T13:15:00+03:00"),
+        ("2026-12-04T13:15:00+03:00", None),
+        (None, None),
+    ]
+    assert days[0]["stage"] == "complete"
+    assert days[2]["stage"] == "open" and not days[2]["opened"]
 
 
 def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monkeypatch):

@@ -540,7 +540,9 @@ def card(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(g
                 "late" if now - aware(row.first_opened_at) >= timedelta(hours=48) else "started"
             ) if row else "open" if unlocked else "locked"
             day_payload.append({"stage":stage,"number":n, "title":day.get("title"), "opened":bool(row), "unlocked":unlocked,
-                                "done":bool(row and row.completed_at), "items":items})
+                                "done":bool(row and row.completed_at), "items":items,
+                                "opened_at":local(row.first_opened_at) if row else None,
+                                "completed_at":local(row.completed_at) if row else None})
     offers = []
     offer_state = "Нет подходящих предложений"
     personal = confirmed_offer_payload(db, user)
