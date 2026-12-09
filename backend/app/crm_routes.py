@@ -5,7 +5,7 @@ import re
 import uuid
 import time
 from hashlib import sha256
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlencode
@@ -31,6 +31,7 @@ from app.auth import (
 )
 from app.config import Settings, get_settings
 from app.admin_assets import admin_file, version_admin_html
+from app.client_diary import TrainingCorrection, correction_notes, readable_note
 from app.site_links import public_site_origin
 from app.crm_history import add_question, evidence_for, historical_purchases, questions, set_question_state, unassigned_evidence
 from app.crm_service import (
@@ -358,7 +359,7 @@ def control_portal(
 @router.get("/admin/static/{asset_name}", include_in_schema=False)
 def admin_asset(
     request: Request,
-    asset_name: str = ApiPath(pattern="^(admin-favicon\\.svg|admin\\.css|admin\\.js|admin-hub\\.(css|js)|admin-shell\\.css|admin-shell\\.js|finance-facts\\.css|finance-facts\\.js|admin-session\\.css|admin-login\\.css|admin-login\\.js|marketing\\.css|knowledge-base\\.css|knowledge-base\\.js|knowledge-library\\.css|knowledge-library\\.js|course-structure-editor\\.css|course-structure-editor\\.js|course-material-editor\\.css|course-material-editor\\.js|product-catalog-editor\\.css|product-catalog-editor\\.js|content-catalog\\.css|content-catalog\\.js)$"),
+    asset_name: str = ApiPath(pattern="^(client-dashboard(?:-data|-bootstrap|-chart)?\\.(css|js)|admin-favicon\\.svg|admin\\.css|admin\\.js|admin-hub\\.(css|js)|admin-shell\\.css|admin-shell\\.js|finance-facts\\.css|finance-facts\\.js|admin-session\\.css|admin-login\\.css|admin-login\\.js|marketing\\.css|knowledge-base\\.css|knowledge-base\\.js|knowledge-library\\.css|knowledge-library\\.js|course-structure-editor\\.css|course-structure-editor\\.js|course-material-editor\\.css|course-material-editor\\.js|product-catalog-editor\\.css|product-catalog-editor\\.js|content-catalog\\.css|content-catalog\\.js)$"),
     credentials: HTTPBasicCredentials | None = Depends(security),
 ) -> FileResponse:
     is_public_asset = asset_name.startswith("admin-login") or asset_name == "admin-favicon.svg"
@@ -511,7 +512,8 @@ def admin_section(
     if not admin_identity(request, credentials):
         return protected_file("admin-login.html")
     if section in {"client-diary", "dqs", "strength", "metabolism"}:
-        source = (STATIC_DIR / "admin.html").read_text(encoding="utf-8")
+        page = "client-dashboard.html" if section == "client-diary" and not request.url.path.endswith("/history") else "admin.html"
+        source = (STATIC_DIR / page).read_text(encoding="utf-8")
         source = source.replace("<body>", f'<body data-public-site="{public_site_origin()}">', 1)
         if section != "client-diary":
             source = source.replace("/admin/static/admin-favicon.svg", f"/assets/{section}-favicon.svg", 1)
@@ -760,7 +762,7 @@ def _client_notes(db: Session, user_id: uuid.UUID, excluded: list[uuid.UUID] | N
     if excluded:
         query = query.where(ClientNote.id.not_in(excluded))
     notes = db.scalars(query.order_by(ClientNote.created_at.desc(), ClientNote.id).limit(100))
-    return [{"body": note.body, "created_at": note.created_at} for note in notes]
+    return [{"body": readable_note(note.body), "created_at": note.created_at} for note in notes]
 
 
 @router.get("/admin/api/users/{user_id}/diary")
@@ -792,7 +794,26 @@ def admin_client_diary(
         "share_token": _client_diary_share_token(user_id),
         "imported": snapshot.data if snapshot and (history or not snapshot.outdated) else None,
         "notes": _client_notes(db, user_id, snapshot.prior_note_ids if snapshot else None),
+        "training_corrections": correction_notes(db, user_id),
     }
+
+
+@router.post("/admin/api/users/{user_id}/diary/training", status_code=201)
+def admin_diary_training(
+    user_id: uuid.UUID,
+    payload: TrainingCorrection,
+    admin: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> Response:
+    user = db.get(User, user_id)
+    if user is None or user.merged_into_user_id is not None:
+        raise HTTPException(status_code=404, detail="user not found")
+    note = ClientNote(user_id=user_id, body=payload.note_body(), author=admin,
+                      created_at=datetime.now(UTC))
+    db.add(note)
+    db.commit()
+    return JSONResponse({"id": str(note.id), "status": "saved"}, status_code=201,
+                        headers={"Cache-Control": "no-store"})
 
 
 @router.post("/admin/api/users/{user_id}/tags", status_code=201)

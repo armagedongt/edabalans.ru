@@ -61,6 +61,73 @@ def test_current_shared_diary_shows_known_fields_and_preserves_missing_and_dqs(d
     assert client.get(f"/admin/api/users/{uuid.uuid4()}/diary").status_code == 404
 
 
+def test_training_corrections_persist_with_author_and_keep_source_unchanged(diary):
+    client, factory, user_id, path = diary
+    original = json.dumps({"data": {"categories": [], "days": [
+        {"date": "2026-11-09", "weight": 60, "activity": "Walk"}
+    ]}, "prior_note_ids": []})
+    path.write_text(original, encoding="utf-8")
+    url = f"/admin/api/users/{user_id}/diary"
+    payload = {"date": "2026-11-09", "key": "training", "value": 250}
+    assert client.post(url + "/training", json=payload).status_code == 401
+    login(client)
+    for value in (250, 300, None):
+        assert client.post(url + "/training", json={**payload, "value": value}).status_code == 201
+    result = client.get(url).json()
+    assert [row["value"] for row in result["training_corrections"]] == [250, 300, None]
+    assert all(row["who"] == "admin@example.com" and row["at"] for row in result["training_corrections"])
+    assert "Расход тренировки, ккал: не указан" in result["notes"][0]["body"]
+    assert path.read_text(encoding="utf-8") == original
+    with factory() as db:
+        assert db.scalar(select(DqsState)).days == {"1": {"p": [1], "d": [True]}}
+        other = User(display_name="Another client")
+        db.add(other)
+        db.commit()
+        other_id = other.id
+    assert client.post(f"/admin/api/users/{other_id}/diary/training", json={**payload, "value": 900}).status_code == 201
+    assert [row["value"] for row in client.get(url).json()["training_corrections"]] == [250, 300, None]
+    assert [row["value"] for row in client.get(f"/admin/api/users/{other_id}/diary").json()["training_corrections"]] == [900]
+    with factory() as db:
+        merged = User(display_name="Merged", merged_into_user_id=user_id)
+        db.add(merged)
+        db.commit()
+        assert client.post(f"/admin/api/users/{merged.id}/diary/training", json=payload).status_code == 404
+    assert client.post(f"/admin/api/users/{uuid.uuid4()}/diary/training", json=payload).status_code == 404
+
+
+@pytest.mark.parametrize("change", [
+    {"value": -1}, {"value": "250"}, {"value": True}, {"value": 100001},
+    {"date": "2026-02-30"}, {"key": "weight"},
+    {"key": "trainingName", "value": "x" * 181},
+])
+def test_training_correction_rejects_invalid_values(diary, change):
+    client, _, user_id, _ = diary
+    login(client)
+    response = client.post(f"/admin/api/users/{user_id}/diary/training", json={
+        "date": "2026-11-09", "key": "training", "value": 250, **change})
+    assert response.status_code == 422
+
+
+def test_dashboard_route_assets_and_legacy_history_remain_protected(diary):
+    client, _, user_id, path = diary
+    url = f"/admin/client-diary?user={user_id}"
+    assert 'client-dashboard-bootstrap' not in client.get(url).text
+    login(client)
+    page = client.get(url)
+    assert "client-dashboard-bootstrap.js?v=" in page.text
+    import re
+    assets = re.findall(r'(?:src|href)="(/admin/static/client-dashboard[^"?]*\.(?:js|css)\?v=[0-9a-f]{64})"', page.text)
+    assert len(assets) == 5
+    for asset in assets:
+        response = client.get(asset)
+        assert response.status_code == 200
+        assert response.headers["cache-control"].startswith("private")
+    path.write_text('{"data":{"categories":[],"days":[]},"prior_note_ids":[]}', encoding="utf-8")
+    assert "client-dashboard-bootstrap" not in client.get(f"/admin/client-diary/history?user={user_id}").text
+    client.post("/admin/api/logout")
+    assert client.get(assets[0]).status_code == 401
+
+
 def test_outdated_snapshot_remains_history_only(diary):
     client, _, user_id, path = diary
     path.write_text(json.dumps({"data": {"categories": ["Old"], "days": [

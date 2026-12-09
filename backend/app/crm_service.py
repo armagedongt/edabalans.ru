@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import Uuid, bindparam, case, distinct, exists, false, func, or_, select, text, update
 from sqlalchemy.orm import Session
+from app.client_diary import readable_note
 from app.browser_journey_service import observed_accounts
 from app.payment_metrics import CONFIRMED_PAYMENT_STATUSES, coaching_payment_summary
 
@@ -886,7 +887,7 @@ def user_detail(db: Session, user_id: uuid.UUID) -> dict | None:
             for item in tags
         ],
         "notes": [
-            {"id": str(note.id), "body": note.body, "author": note.author, "created_at": note.created_at}
+            {"id": str(note.id), "body": readable_note(note.body), "author": note.author, "created_at": note.created_at}
             for note in notes
         ],
         "masterclass": {

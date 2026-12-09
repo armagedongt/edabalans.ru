@@ -1,0 +1,84 @@
+(async () => {
+  'use strict';
+  const root=document.getElementById('diary-three-tables'),status=root.querySelector('[data-load-status]');
+  const id=new URLSearchParams(location.search).get('user');
+  const validId=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id||'');
+  const api=async(path, options={})=>{
+    const response=await fetch(path,{credentials:'same-origin',cache:'no-store',...options});
+    if(!response.ok)throw new Error(response.status===401?'Войдите в административный аккаунт.':response.status===404?'Клиент или данные не найдены.':'Не удалось загрузить или сохранить данные. Повторите попытку.');
+    return response.json();
+  };
+  const clientButton=root.querySelector('[data-client]');
+  try {
+    const {mount}=await import('/assets/app-client-picker.mjs?v=20261206-lucide');
+    mount(root,'dashboard',{can_manage:true,selected:validId?{user_id:id}:null},location.origin,{
+      button:clientButton,maySwitch:()=>!root.querySelector('dialog[open]'),
+      navigate:uuid=>location.assign('/admin/client-diary?view=apps&user='+encodeURIComponent(uuid))
+    });
+  } catch {clientButton.onclick=()=>{status.textContent='Не удалось открыть список клиентов. Обновите страницу.';};}
+  const appButton=root.querySelector('[data-apps]');
+  appButton.onclick=()=>{
+    const dialog=document.createElement('dialog');dialog.className='dashboard-apps';
+    const close=document.createElement('button');close.textContent='✕';close.setAttribute('aria-label','Закрыть');close.onclick=()=>dialog.close();dialog.append(close);
+    for(const [code,label] of [['client-diary','Дашборд'],['dqs','DQS'],['strength','Силовые'],['metabolism','Калькулятор метаболизма']]){
+      const a=document.createElement('a');a.textContent=label;a.href='/admin/'+code+(validId?'?user='+encodeURIComponent(id):'');dialog.append(a);
+    }
+    dialog.onclose=()=>dialog.remove();dialog.onclick=e=>{if(e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();}};
+    root.append(dialog);dialog.showModal();
+  };
+  if(!validId){status.textContent='Выберите клиента в шапке.';return;}
+  try {
+    const base='/admin/api/users/'+id;
+    const [card,diary,dqs,strength]=await Promise.all([
+      api(base),api(base+'/diary'),api('/admin/api/apps/dqs/users/'+id),api('/admin/api/apps/strength/users/'+id)
+    ]);
+    const source=ClientDashboardData.build(window.EdabalansDqsCategoryRows,dqs.state?.data,diary,strength.state?.data);
+    Object.assign(window,source);
+    window.avg=a=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null;
+    window.f=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d}):'';
+    const months=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+    window.dayLabel=i=>source.date(i).getUTCDate()+' '+months[source.date(i).getUTCMonth()];
+    const links=root.querySelector('[data-client-links]');
+    if(diary.history_available){
+      const link=document.createElement('a');link.href='/admin/client-diary/history?user='+encodeURIComponent(id);
+      link.textContent=diary.history_outdated?'Исторический дневник (Неактуально)':'Исторический дневник';links.append(link);
+    }
+    if(/^[A-Za-z0-9_-]{43}$/.test(diary.share_token||'')){
+      const link=document.createElement('a');link.href=(document.body.dataset.publicSite||'https://похудение-это-есть.рф')+'/client-diary-share#'+diary.share_token;
+      link.textContent='Ссылка для клиента';link.target='_blank';link.rel='noopener noreferrer';links.append(link);
+    }
+    const summaries=diary.imported?.energy_summaries||[];
+    if(summaries.length){
+      const section=root.querySelector('#energy-summary-section');section.hidden=false;
+      for(const row of summaries){
+        const tr=document.createElement('tr');
+        for(const value of [row.start+' — '+row.end,window.f(row.active),window.f(row.resting),window.f(row.total)]){
+          const td=document.createElement('td');td.textContent=value;tr.append(td);
+        }
+        section.querySelector('tbody').append(tr);
+      }
+    }
+    window.dashboardSource={...source,saveTraining:(date,key,value)=>api(base+'/diary/training',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date,key,value})})};
+    const name=(card.display_name&&!card.display_name.includes('@')?card.display_name:card.messengers?.find(m=>m.first_name)?.first_name)||card.display_name||'Клиент';
+    clientButton.textContent=name;root.querySelector('[data-client-name]').textContent=name;
+    document.title=name+' · Дашборд клиента';
+    root.querySelector('[data-crm-link]').href='/admin/client-board/?user='+encodeURIComponent(id);
+    const notes=root.querySelector('[data-notes]');
+    function renderNotes(items){notes.replaceChildren();for(const item of items){const details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('p');summary.textContent=new Date(item.created_at).toLocaleDateString('ru-RU');body.textContent=item.body;details.append(summary,body);notes.append(details);}}
+    renderNotes(diary.notes||[]);
+    root.querySelector('[data-note-form]').onsubmit=async e=>{
+      e.preventDefault();const button=e.target.querySelector('button'),message=root.querySelector('[data-note-status]');button.disabled=true;
+      try {await api(base+'/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({body:e.target.elements.note.value})});renderNotes(await api(base+'/notes'));e.target.reset();message.textContent='Сохранено в CRM.';}
+      catch(error){message.textContent=error.message;}finally{button.disabled=false;}
+    };
+    status.hidden=true;root.querySelector('[data-dashboard-content]').hidden=false;
+    const calculator=root.querySelector('[data-diary-metabolism]');
+    calculator.dataset.edabalansAdminUser=id;
+    calculator.dataset.edabalansAccountUrl='/admin/metabolism?user='+encodeURIComponent(id);
+    calculator.dataset.edabalansApp='metabolism';
+    window.EdabalansEmbed?.load(calculator);
+    const script=document.createElement('script');
+    script.src=document.querySelector('script[data-dashboard-ui]').src;
+    script.onerror=()=>{status.hidden=false;status.textContent='Не удалось открыть дашборд. Обновите страницу.';};document.body.append(script);
+  } catch(error){status.textContent=error.message;}
+})();

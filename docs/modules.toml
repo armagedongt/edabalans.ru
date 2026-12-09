@@ -36,7 +36,7 @@ admin_catalog = [{ category = "clients", order = 10, url = "/admin/client-board/
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.crm.md"
 owns_files = [
-  "backend/app/crm_service.py", "backend/app/crm_history.py", "backend/app/importers/crm_history.py",
+  "backend/app/crm_service.py", "backend/app/client_diary.py", "backend/app/crm_history.py", "backend/app/importers/crm_history.py",
   "backend/app/client_board_routes.py", "backend/app/static/client-board/**",
   "backend/app/client_board_calendar.py", "backend/app/client_board_milestones.py", "backend/app/client_board_records.py",
   "backend/tests/test_client_board*.py",
@@ -1114,6 +1114,9 @@ parent = "admin"
 card = "docs/knowledge-base/modules/catalog/admin.control.md"
 owns_files = [
   "backend/app/crm_routes.py",
+  "backend/app/static/client-dashboard*",
+  "backend/tests/client-dashboard-data.test.mjs",
+  "backend/tests/browser/client-dashboard.e2e.mjs",
   "backend/tests/test_client_diary.py",
   "backend/app/admin_assets.py", "backend/tests/test_admin_loading.py",
   "backend/app/static/admin.css", "backend/app/static/admin.html", "backend/app/static/admin.js", "backend/app/static/admin-favicon.svg",
