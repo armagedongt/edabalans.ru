@@ -325,7 +325,7 @@ def test_application_fragments_use_server_api() -> None:
     assert 'type="email"' not in dqs
     assert "window.EdabalansIdentity" in dqs
     assert "accountIdentity.source === 'native'" in dqs
-    assert "api/account-auth/logout" in dqs
+    assert "api/account-auth/logout" not in dqs
     assert "location.replace('/lk')" in dqs
     assert "dqs-app-footer" not in dqs
     assert "renderAppFooter" not in dqs
@@ -336,28 +336,20 @@ def test_application_fragments_use_server_api() -> None:
     compact_grid = "grid-template-columns:minmax(0,1.36fr) minmax(52px,1fr) minmax(52px,.94fr) 42px"
     assert dqs.count(desktop_grid) == 3  # base, max-width:520px and tutorial preview
     assert compact_grid in dqs  # max-width:385px
-    assert dqs.count('class="dqs-foot-left"') == 2  # diary and scores
-    assert dqs.count('class="dqs-foot-account"') == 2
-    assert dqs.count('onclick="window.EdabalansDqsOpenTutorial()"') == 2
+    assert 'class="dqs-compact-head"' in dqs
+    assert 'data-dqs-day-shift="-1"' in dqs
+    assert 'data-dqs-day-shift="1"' in dqs
+    assert 'aria-label="Вид дневника"' in dqs
+    assert 'class="dqs-foot-account"' not in dqs
+    assert 'data-edabalans-footer=' not in dqs
+    assert dqs.count('onclick="window.EdabalansDqsOpenTutorial()"') == 1
     assert "function masterclassCategoriesUrl()" in dqs
     assert "url.searchParams.set('course_day', '4')" in dqs
     assert "url.searchParams.set('course_material', 'day-04-article-01')" in dqs
     assert 'href="${MASTERCLASS_CATEGORIES_URL}"' in dqs
     assert "opisanie-produktovyh-kategorij" not in dqs
-    dqs_mobile = dqs.split("@media(max-width:520px){", 1)[1].split(
-        "@media(max-width:385px){", 1
-    )[0]
-    dqs_narrow = dqs.split("@media(max-width:385px){", 1)[1].split("</style>", 1)[0]
-    for mobile_rules in (dqs_mobile, dqs_narrow):
-        assert re.search(
-            r"\.dqs-chip-date-text\s*\{\s*font-size:13px", mobile_rules
-        )
-        assert re.search(
-            r"\.dqs-chip-day,\s*\.dqs-chip-score\s*\{\s*font-size:15px",
-            mobile_rules,
-        )
     date_formatter = dqs[
-        dqs.index("function getDateForDay") : dqs.index("function isCurrentDayToday")
+        dqs.index("function getDateForDay") : dqs.index("function buildHelpScale")
     ]
     assert "year:'numeric'" not in date_formatter
     dqs_radii = set(re.findall(r"border-radius:([^;]+)", dqs))
@@ -428,9 +420,9 @@ def test_client_apps_share_design_tokens_account_link_and_single_footer(monkeypa
         assert re.search(r'class=["\'][^"\']*footer', fragments[app_code], re.IGNORECASE) is None
         assert "©" not in fragments[app_code]
 
-    assert 'href="${escapeHtml(ACCOUNT_URL)}"' in fragments["dqs"]
-    assert 'href="/admin/dqs"' in fragments["dqs"]
-    assert re.search(r'dqs-profile-link ed-app-account-link[^>]*>\s*<svg', fragments["dqs"])
+    assert "const accountUrl = MANAGED_TARGET && !APP_CONTEXT.nativeManager ? '/admin/dqs' : ACCOUNT_URL;" in fragments["dqs"]
+    assert 'href="${escapeHtml(accountUrl)}"' in fragments["dqs"]
+    assert "headerIcon(MANAGED_TARGET && !APP_CONTEXT.nativeManager ? 'arrow-left' : 'user-round')" in fragments["dqs"]
     assert "href=\"'+esc(ACCOUNT_URL)+'\"" in fragments["strength"]
     assert "root.querySelector('.open-account').onclick=function(){location.href=accountUrl}" in fragments["recipes"]
     assert "mask:url(" in fragments["recipes"]

@@ -591,6 +591,31 @@ try {
         return box&&box.width>0&&box.x>=0&&box.right<=width;
       },{app,width});
     }
+    if(app==='dqs'){
+      const dqsPage=navigation.native
+      await dqsPage.setViewportSize({width:397,height:720})
+      const date=dqsPage.locator('.dqs-chip-date')
+      assert(await date.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'A long date and its day number fit in the compact header')
+      const dayNumber=async()=>Number((await dqsPage.locator('.dqs-day-index').innerText()).split('№')[1])
+      const currentDay=await dayNumber()
+      const point=await date.boundingBox()
+      const x=Math.ceil(point.x + point.width/2),y=Math.ceil(point.y + point.height/2)
+      const touch=await dqsPage.context().newCDPSession(dqsPage)
+      await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true})
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]})
+      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+65,y}]})
+      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      await touch.detach()
+      assert.equal(await dayNumber(),currentDay-1,'A right swipe opens the preceding diary day')
+      await date.focus()
+      await dqsPage.keyboard.press('ArrowRight')
+      assert.equal(await dayNumber(),currentDay)
+      await dqsPage.keyboard.press('ArrowRight')
+      const confirm=dqsPage.locator('#dqs-modal-ok')
+      await confirm.waitFor({state:'visible'})
+      assert(await confirm.evaluate(button=>button===document.activeElement),'The end-of-range dialog takes focus')
+      await confirm.click()
+    }
     await capture(navigation.native,'navigation-'+app)
     await captureSnapshot(navigation.native,'navigation-'+app)
     await back.click()
