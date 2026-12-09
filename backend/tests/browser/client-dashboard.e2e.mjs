@@ -45,6 +45,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(origin+'/admin/client-diary?user='+id);
   await page.locator('.heat tbody tr').first().waitFor();
+  assert.match(await page.locator('[data-apps]').innerText(),/Дашборд клиента/);
   await page.locator('[data-apps]').click();
   const appMenu=page.getByRole('navigation',{name:'Приложения',exact:true});
   await appMenu.waitFor();

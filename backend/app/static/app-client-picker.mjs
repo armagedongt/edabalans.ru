@@ -228,7 +228,7 @@ export function mount(root, app, context, host, admin) {
     const button = document.createElement('button');
     button.type = 'button';
     button.setAttribute('aria-label','Выбрать приложение');
-    bindApplicationMenu(button,app,appLabels[app],closeMenu => {
+    bindApplicationMenu(button,app,appLabels[app] || 'Дашборд клиента',closeMenu => {
       closeInlineApps?.();
       const panel = document.createElement('div');
       panel.innerHTML = '<nav aria-label="Приложения"></nav><p role="status"></p>';

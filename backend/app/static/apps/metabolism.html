@@ -1055,15 +1055,19 @@ if(adminMode&&!context.previewEmptyMetabolism&&!context.nativeManager){
   const button=$('#admin-account');button.hidden=false;
   const original=$('.top-menu.apps'),iconHtml=original.querySelector('summary').innerHTML;
   original.hidden=true;
-  import('/assets/app-client-picker.mjs?v=20261209-metabolism-navigation').then(({mount})=>{
+  import('/assets/app-client-picker.mjs?v=20261209-inline-apps').then(({mount})=>{
     const picker=mount(root,'metabolism',{
       can_manage:true,selected:{user_id:context.targetUserId},dashboard_url:'/admin/client-diary'
     },location.origin,{button,maySwitch:context.canSwitchClient,
       navigate:id=>location.assign('/admin/metabolism?user='+encodeURIComponent(id)),
       appHref:(code,id)=>['strength','dqs','metabolism'].includes(code)?'/admin/'+code+'?user='+encodeURIComponent(id):new URL((code==='account'?'/lk?account_user=':'/recipes?app_user=')+encodeURIComponent(id),document.body.dataset.publicSite||location.origin).href
     });
-    const slot=document.createElement('div');slot.className='top-menu apps ed-anchored-app-switch';
-    const trigger=picker.appSwitchButton();trigger.classList.add('icon');trigger.innerHTML=iconHtml;slot.append(trigger);original.replaceWith(slot);
+    const slot=picker.appSwitchButton();
+    slot.classList.add('top-menu','apps');
+    const trigger=slot.querySelector('button');
+    trigger.classList.add('icon');
+    trigger.innerHTML=iconHtml;
+    original.replaceWith(slot);
   }).catch(()=>{button.onclick=()=>{status.textContent='Не удалось открыть список клиентов. Обновите страницу.';};});
 }
 $('#personal-form').addEventListener('input',()=>{personalDraft=true;$('#cancel-person').hidden=false;});
