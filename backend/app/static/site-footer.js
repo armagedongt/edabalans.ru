@@ -30,6 +30,7 @@
     '.eb-app-legal__row .eb-footer__contacts-trigger{color:var(--ed-work-action,#0879b3);font-weight:inherit}',
     '.eb-app-legal__row .eb-app-legal__documents-trigger{color:#596574}',
     'body>main[data-edabalans-app="metabolism"]:has(>[data-edabalans-footer-mounted="private-app-inline"]){display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}',
+    'body>main#metabolism-app[data-edabalans-app="metabolism"]:has(>[data-edabalans-footer-mounted="private-app-inline"])>.workspace{margin-block:0}',
     'body>main[data-edabalans-app="metabolism"]>[data-edabalans-footer-mounted="private-app-inline"]{box-sizing:border-box;width:min(1120px,100%);margin: auto auto 0;padding-inline:clamp(12px,2.4vw,24px)}',
     'body>main[data-edabalans-app="metabolism"] .eb-app-legal{padding-inline:0;padding-block-end:max(3px,env(safe-area-inset-bottom))}',
     'body>main[data-edabalans-app="metabolism"] .eb-app-legal__row{font-family:var(--ed-font-body,Manrope,Arial,sans-serif);font-weight:400}',

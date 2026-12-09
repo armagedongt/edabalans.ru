@@ -2166,6 +2166,7 @@ def crm_chat_send(
         session.add(log)
         session.flush()
         try:
+            # The last chat_id can refer to a group. CRM sends to the linked private user.
             destination = contact.telegram_user_id
             identifier = (send_attachment(sender, destination, kind, path, text_value)
                           if path else send_chat_text(sender, destination, text_value))
