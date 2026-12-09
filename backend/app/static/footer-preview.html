@@ -16,8 +16,8 @@
     .examples { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 12px; }
     figure { min-width: 0; margin: 0; }
     figcaption { margin-top: 5px; font-size: 14px; }
-    .frame { height: 115px; overflow: hidden; border: 1px solid var(--ed-work-border, #d5e5ee); border-radius: 8px; background: var(--ed-app-bg, #f3f5f7); }
-    iframe { display: block; border: 0; transform-origin: top left; }
+    .frame { height: 72px; min-height: 26px; overflow: hidden; border: 1px solid var(--ed-work-border, #d5e5ee); border-radius: 8px; background: var(--ed-app-bg, #f3f5f7); }
+    iframe { display: block; border: 0; transform-origin: top left; pointer-events: none; }
     html[data-sample] main { width: 100%; margin: 0; }
     @media(max-width: 720px) { .examples { grid-template-columns: minmax(0, 1fr); } }
   </style>
@@ -63,13 +63,24 @@
           frame.src = '?sample=' + mode;
           frame.title = title + ' · ' + caption;
           frame.width = width;
-          frame.height = 210;
+          frame.height = 220;
+          frame.tabIndex = -1;
           frameBox.append(frame);
-          new ResizeObserver(([entry]) => {
-            const scale = Math.min(1, entry.contentRect.width / width);
+          function fitSample() {
+            const scale = Math.min(1, frameBox.clientWidth / width);
             frame.style.transform = 'scale(' + scale + ')';
-            frame.style.height = Math.ceil(115 / scale) + 'px';
-          }).observe(frameBox);
+            const sampleMain = frame.contentDocument?.querySelector('html[data-sample] main');
+            if (sampleMain) {
+              frame.style.height = Math.max(220, sampleMain.scrollHeight) + 'px';
+              frameBox.style.height = Math.ceil(sampleMain.scrollHeight * scale) + 'px';
+            }
+          }
+          frame.addEventListener('load', () => {
+            const sampleMain = frame.contentDocument?.querySelector('html[data-sample] main');
+            if (sampleMain) new ResizeObserver(fitSample).observe(sampleMain);
+            fitSample();
+          });
+          new ResizeObserver(fitSample).observe(frameBox);
           const label = document.createElement('figcaption');
           const link = document.createElement('a');
           link.href = frame.src;
