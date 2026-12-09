@@ -537,15 +537,15 @@ function notesPanel(p,full=false){
  const notes=full?p.notes:p.notes.slice(0,1);
  return section('Заметки',notes.map(o=>item(dm(o.date),o.body)).join('')||'<p class="muted">Заметок пока нет</p>','<button type="button" class="control" data-action="note">'+icon('plus')+'Добавить</button>');
 }
-function personHeader(p, showApps=true){
+function personHeader(p, showProgramApps=true){
  const userQuery=encodeURIComponent(p.id);
- const dashboardLink=document.body.dataset.preview?'dashboard-existing.html':'/admin/client-diary?view=apps&amp;user='+userQuery;
+ const dashboardLink=document.body.dataset.preview?'dashboard-existing.html':'/admin/client-diary?view=apps&amp;user='+userQuery+(showProgramApps?'':'&amp;from=leads');
  const apps='<nav class="app-links person-apps" aria-label="Приложения клиента"><a class="control" href="'+dashboardLink+'" target="_blank" rel="noopener">📈 Дашборд</a>'+
-   '<a class="control" href="/training?app_user='+userQuery+'" target="_blank" rel="noopener">💪 Силовые</a>'+
-   '<a class="control" href="/metabolism?app_user='+userQuery+'" target="_blank" rel="noopener">🔥 Метаболизм</a></nav>';
+   (showProgramApps?'<a class="control" href="/training?app_user='+userQuery+'" target="_blank" rel="noopener">💪 Силовые</a>'+
+   '<a class="control" href="/metabolism?app_user='+userQuery+'" target="_blank" rel="noopener">🔥 Метаболизм</a>':'')+'</nav>';
  return '<button type="button" class="control back" data-action="back">'+icon('back')+'К списку</button><div class="card person-head"><div class="person-row">'+
    '<div class="person-title"><h2 title="'+escapeHTML(p.name||p.email||'Без имени')+'">'+escapeHTML(p.name||p.email||'Без имени')+'</h2></div>'+
-   (showApps?apps:'')+'<div class="person-actions">'+chatButton(p,'tg')+chatButton(p,'max')+
+   apps+'<div class="person-actions">'+chatButton(p,'tg')+chatButton(p,'max')+
    '<button type="button" class="icon-btn copy-link" data-action="copy-link" aria-label="Скопировать ссылку на карточку" title="Скопировать ссылку на карточку">'+icon('link')+'</button>'+
    '</div></div><nav class="tabs person-tabs" aria-label="Разделы карточки">'+Object.entries(tabs).map(([k,v])=>'<button type="button" data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</nav></div>';
 }

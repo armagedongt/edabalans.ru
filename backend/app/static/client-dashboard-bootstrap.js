@@ -72,7 +72,9 @@
     const name=(card.display_name&&!card.display_name.includes('@')?card.display_name:card.messengers?.find(m=>m.first_name)?.first_name)||card.display_name||'Клиент';
     clientButton.textContent=name;root.querySelector('[data-client-name]').textContent=name;
     document.title=name+' · Дашборд клиента';
-    root.querySelector('[data-crm-link]').href='/admin/client-board/?user='+encodeURIComponent(id);
+    const crm=new URLSearchParams({user:id});
+    if(new URLSearchParams(location.search).get('from')==='leads')crm.set('filter','leads');
+    root.querySelector('[data-crm-link]').href='/admin/client-board/?'+crm;
     const notes=root.querySelector('[data-notes]');
     function renderNotes(items){notes.replaceChildren();for(const item of items){const details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('p');summary.textContent=new Date(item.created_at).toLocaleDateString('ru-RU');body.textContent=item.body;details.append(summary,body);notes.append(details);}}
     renderNotes(diary.notes||[]);
