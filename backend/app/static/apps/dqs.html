@@ -2977,6 +2977,7 @@ function openModal({
   onClose=null
 }){
 
+  const opener = document.activeElement;
   closeModal();
 
   const overlay =
@@ -2993,7 +2994,8 @@ function openModal({
 
   overlay.innerHTML = `
 
-    <div class="dqs-modal-card">
+    <div class="dqs-modal-card" role="dialog" aria-modal="true"
+      ${title ? 'aria-labelledby="dqs-modal-title"' : 'aria-label="Информация"'}>
 
       ${
         emoji
@@ -3008,7 +3010,7 @@ function openModal({
       ${
         title
           ? `
-            <div class="dqs-modal-title">
+            <div class="dqs-modal-title" id="dqs-modal-title">
               ${title}
             </div>
           `
@@ -3042,7 +3044,16 @@ function openModal({
   confirm.onclick = function(){
     closeModal();
     if(typeof onClose === 'function')onClose();
+    else if(opener?.isConnected)opener.focus({preventScroll:true});
   };
+  overlay.addEventListener('keydown', event=>{
+    if(event.key!=='Tab')return;
+    const controls=[...overlay.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled)')];
+    const edge=event.shiftKey ? controls[0] : controls.at(-1);
+    if(document.activeElement!==edge)return;
+    event.preventDefault();
+    (event.shiftKey ? controls.at(-1) : controls[0]).focus();
+  });
   confirm.focus({preventScroll:true});
 }
 

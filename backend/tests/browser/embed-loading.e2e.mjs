@@ -614,6 +614,11 @@ try {
       const confirm=dqsPage.locator('#dqs-modal-ok')
       await confirm.waitFor({state:'visible'})
       assert(await confirm.evaluate(button=>button===document.activeElement),'The end-of-range dialog takes focus')
+      for(const key of ['Tab','Shift+Tab']){
+        await dqsPage.keyboard.press(key)
+        assert(await confirm.evaluate(button=>button.closest('[role="dialog"]').contains(document.activeElement)),
+          'Keyboard focus stays in the end-of-range dialog')
+      }
       await confirm.click()
     }
     await capture(navigation.native,'navigation-'+app)
