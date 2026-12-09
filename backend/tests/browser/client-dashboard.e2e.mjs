@@ -43,8 +43,12 @@ const origin=`http://127.0.0.1:${server.address().port}`,browser=await chromium.
 try{
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(origin+'/admin/client-diary?user='+id);
+  await page.goto(origin+'/admin/client-diary?view=apps&from=leads&user='+id);
   await page.locator('.heat tbody tr').first().waitFor();
+  const crmLink=new URL(await page.locator('[data-crm-link]').getAttribute('href'),origin);
+  assert.equal(crmLink.pathname,'/admin/client-board/');
+  assert.equal(crmLink.searchParams.get('user'),id);
+  assert.equal(crmLink.searchParams.get('filter'),'leads');
   assert.match(await page.locator('[data-apps]').innerText(),/Дашборд клиента/);
   await page.locator('[data-apps]').click();
   const appMenu=page.getByRole('navigation',{name:'Приложения',exact:true});
