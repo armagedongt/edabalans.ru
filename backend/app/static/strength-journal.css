@@ -744,8 +744,5 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 }
 
 .st-application-list{display:grid;gap:6px;list-style:none;padding:0;margin:0}
-.st-application-list :is(a,summary,[aria-current]){display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:8px 10px;border:1px solid var(--st-accent-line);border-radius:8px;color:var(--st-accent);background:#fff;text-decoration:none}
-.st-application-list small{flex:none;color:#526373;font-size:12px}
-.st-application-list :is(a,summary):hover,.st-application-list [aria-current]{background:var(--st-accent-soft)}
-.st-application-list summary{cursor:pointer}
-.st-application-list details p{margin:4px 10px 6px}
+.st-application-list :is(a,[aria-current]){display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:8px 10px;border:1px solid var(--st-accent-line);border-radius:8px;color:var(--st-accent);background:#fff;text-decoration:none}
+.st-application-list a:hover,.st-application-list [aria-current]{background:var(--st-accent-soft)}

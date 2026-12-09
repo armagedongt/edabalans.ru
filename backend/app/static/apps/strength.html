@@ -1591,7 +1591,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261209-client-apps">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261209-app-offers">
 <script src="/assets/strength-journal-model.js?v=20261208-performed-history"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script>
@@ -5326,14 +5326,14 @@ function analyticsDialog(title,content,wide){
 }
 function renderApplicationSwitcher(pending){
   var routes={dqs:'/dqs',strength:'/training',recipes:'/recipes',metabolism:'/metabolism'};
+  var offers={dqs:'masterclass',recipes:'recipes',metabolism:'calories'};
   var content=pending.loading?'<p role="status">Загружаю приложения…</p>':pending.error?
     '<p role="alert">Не удалось загрузить приложения. <button type="button" class="st-modal-btn" onclick="ST.openApplicationSwitcher()">Повторить</button></p>':
     '<ul class="st-application-list">'+pending.items.filter(function(item){return Object.hasOwn(routes,item.code);}).map(function(item){
       var title=esc(item.code==='strength'?'Силовые тренировки':item.title);
-      if(item.code==='strength')return '<li><span aria-current="page">'+title+'<small>Текущее приложение</small></span></li>';
-      if(item.app===item.code)return '<li><a href="'+routes[item.code]+'" onclick="ST.guardApplicationSwitch(event)">'+title+'</a></li>';
-      var status=item.maintenance?'На обслуживании':!item.owned?'Нет доступа':'Пока закрыто';
-      return '<li><details><summary>'+title+'<small>'+status+'</small></summary><p>'+esc(item.owned&&item.summary?item.summary:status==='Нет доступа'?'Доступ к приложению не подключён.':status)+'</p></details></li>';
+      if(item.code==='strength')return '<li><span aria-current="page">'+title+'</span></li>';
+      var href=item.app===item.code?routes[item.code]:'/lk?product='+offers[item.code];
+      return '<li><a href="'+href+'" onclick="ST.guardApplicationSwitch(event)">'+title+'</a></li>';
     }).join('')+'</ul><p class="st-application-switch-status" role="status" hidden></p>';
   return analyticsDialog('Приложения',content);
 }
