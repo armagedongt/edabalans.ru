@@ -137,6 +137,7 @@ Manrope — основной; Unbounded — публичный hero и суще�
 | Курс по тренировкам: содержание, материалы, источники и решения | `products.training` → `docs/knowledge-base/modules/training/README.md`; дальнейшие решения и состояние материалов записывать в владельца факта без отдельного напоминания, старые версии `work/` — доказательства и черновики |
 | Видео и плеер | `backend/app/static/video-player-development/README.md`; готовый профиль/оболочка, без копии движка; неоднозначный профиль согласовать |
 | Название/описание продукта или тарифа | `docs/knowledge-base/PRODUCT_CATALOG.md`; штатная редакция `product-catalog/core`, без migration ради текста |
+| Запись данных о человеке через Codex | [Привязка к карточке CRM](docs/knowledge-base/modules/catalog/platform.crm.md#привязка-данных-к-карточке-через-codex). Сначала установить канонический UUID. При неоднозначности запросить ссылку на карточку до записи. |
 | Административный интерфейс | `docs/ADMIN_ARCHITECTURE.md`; единый `admin_catalog`, без отдельной админки/меню |
 | Telegram-модуль | Общий стандарт модуля плюс `docs/knowledge-base/modules/telegram/MODULE_DEVELOPMENT_STANDARD.md`; sequence/edges из runtime graph |
 | DQS/силовые legacy | `legacy/google/README.md`, схемы и код; не выполнять `SUPERSEDED_INTEGRATIONS_PLAN.md` |
