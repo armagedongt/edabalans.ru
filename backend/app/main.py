@@ -74,6 +74,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.travel_routes import router as travel_router, TravelBodyLimit
 from app.marketing_routes import router as marketing_router
 from app.personal_tracking_routes import router as personal_tracking_router
+from app.timeboard_push import PushBodyLimit
 from app.browser_journey_routes import router as browser_journey_router
 from app.channel_bridge_routes import router as channel_bridge_router
 from app.channel_entry_routes import router as channel_entry_router
@@ -159,6 +160,7 @@ app.add_middleware(
 )
 app.add_middleware(BlogDraftBodyLimitMiddleware)
 app.add_middleware(TravelBodyLimit)
+app.add_middleware(PushBodyLimit)
 
 
 @app.middleware("http")

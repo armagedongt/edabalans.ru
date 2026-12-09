@@ -1100,7 +1100,7 @@ owns_files = ["docs/ADMIN_ARCHITECTURE.md"]
 
 [[modules]]
 id = "admin.control"
-reads_from = ["platform.web_design", "admin.project-knowledge", "products", "products.strength", "products.dqs", "products.metabolism", "messaging.telegram.engine", "products.catalog"]
+reads_from = ["platform.web_design", "admin.project-knowledge", "products", "products.strength", "products.dqs", "products.metabolism", "messaging.telegram.engine", "products.catalog", "products.masterclass.course"]
 admin_catalog = [
   { category = "clients", order = 12, url = "/admin/client-diary?view=apps", label = "Дашборд клиента", icon = "📈", description = "Дневник, таблицы и графики по выбранному человеку." },
   { category = "applications", order = 5, url = "https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/lk", label = "Личный кабинет", icon = "👤", description = "Курсы, приложения и доступы пользователя." },
@@ -1128,6 +1128,7 @@ owns_files = [
   "backend/app/static/private-game/**", "backend/tests/test_game_page.py",
   "backend/app/static/timeboard/**", "backend/tests/test_timeboard_page.py",
   "backend/app/timeboard.py", "backend/app/timeboard_snapshot.py", "docs/TIMEBOARD_IMPORT.md",
+  "backend/app/timeboard_push.py", "backend/tests/test_timeboard_push.py", "backend/tests/timeboard-push.test.mjs",
   "backend/app/sonya_timeboard.py", "backend/app/static/sonya-timeboard/**", "backend/tests/test_sonya_timeboard.py",
     "backend/app/timeboard_notifications.py", "backend/tests/test_timeboard_notifications.py",
 ]

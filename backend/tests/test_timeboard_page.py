@@ -93,7 +93,7 @@ def test_timeboard_redirect_and_page_resources_work_with_admin_session() -> None
     assert page.headers["referrer-policy"] == "no-referrer"
     resources = PageResources()
     resources.feed(page.text)
-    assert sorted(resources.urls) == ["/assets/site-typography.css", "app.js", "style.css"]
+    assert sorted(resources.urls) == ["/assets/site-typography.css", "app.js", "notifications.js", "style.css"]
     for url in resources.urls:
         response = client.get(url if url.startswith("/") else f"/timeboard/{url}")
         assert response.status_code == 200

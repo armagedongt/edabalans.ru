@@ -532,7 +532,7 @@ dialog.addEventListener('click',event=>{
 });
 
 document.addEventListener('keydown',event=>{
-  if (!canEdit || dialog.open || event.defaultPrevented || event.altKey ||
+  if (!canEdit || root.querySelector('dialog[open]') || event.defaultPrevented || event.altKey ||
       !(event.ctrlKey || event.metaKey) ||
       event.target.closest?.('input,textarea,select,[contenteditable]')) return;
   const key = event.code==='KeyZ' ? 'z' : event.code==='KeyY' ? 'y' : event.key.toLowerCase();
@@ -809,8 +809,11 @@ run(async()=>{
   $('[data-add]').hidden = !canEdit;
   $('#history-actions').hidden = !canEdit;
   offerLegacyExport();
+  const requestedDate = new URLSearchParams(location.search).get('date');
+  const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate || '') ? requestedDate : null;
+  if(targetDate) expanded={key:targetDate,view:'all'};
   render();
-  scrollToDate(todayKey());
+  scrollToDate(targetDate || todayKey());
 });
 
 setInterval(()=>{

@@ -26,6 +26,7 @@
       <div class="tools-panel">
       <button type="button" data-add hidden>Вставить вручную</button>
       <a href="/timeboard/sonya/">Доска Сони</a>
+      <button type="button" data-notifications>Уведомления</button>
       <button type="button" id="today">Сегодня</button>
       <button type="button" data-past aria-expanded="false">Прошедшее</button>
       <div class="view-options" role="group" aria-label="Вид доски" hidden>
@@ -56,7 +57,17 @@
     <div class="editor-content"></div>
     <p class="status" id="editor-status" role="status"></p>
   </dialog>
+  <dialog id="push-settings" aria-labelledby="push-title">
+    <div class="detail-head"><strong id="push-title">Уведомления на этом устройстве</strong><button type="button" data-push-close>Закрыть</button></div>
+    <p>В 20:00 — план на завтра, в 06:00 — на сегодня. Перед событиями со временем — за час. Время московское.</p>
+    <p>Выполненные записи не отправляются. После подключения ежедневные сводки приходят сюда вместо Telegram.</p>
+    <p id="push-status" role="status"></p>
+    <div class="group"><button type="button" class="primary" id="push-connect">Включить уведомления</button><button type="button" id="push-test" hidden>Отправить тест</button></div>
+    <button type="button" id="push-disconnect" hidden>Отключить на этом устройстве</button>
+    <p class="note">Звук задаётся в настройках уведомлений Android. Длинный план может прийти несколькими частями; нажатие откроет нужный день в доске.</p>
+  </dialog>
 </main>
 <script type="module" src="app.js"></script>
+<script type="module" src="notifications.js"></script>
 </body>
 </html>

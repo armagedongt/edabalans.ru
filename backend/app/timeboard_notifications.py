@@ -163,16 +163,22 @@ def enqueue_sonya_comments(db, now):
 
 
 def enqueue_current_summary():
+    from app.timeboard_push import preferred
     if not storage_path().is_file():
         raise RuntimeError("timeboard storage is unavailable")
     with SessionLocal() as db:
         now = datetime.now(UTC)
         comments = enqueue_sonya_comments(db, now)
-        return comments + enqueue_summary(db, now)
+        return comments + (0 if preferred() else enqueue_summary(db, now))
 
 
 async def planning_worker(stop):
+    from app.timeboard_push import dispatch_due
     while not stop.is_set():
+        try:
+            await asyncio.to_thread(dispatch_due)
+        except Exception:
+            log.error("Timeboard push dispatch failed; checking on the next tick")
         try:
             await asyncio.to_thread(enqueue_current_summary)
         except Exception:

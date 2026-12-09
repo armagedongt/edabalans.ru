@@ -94,11 +94,13 @@ from app.finance_plans import router as finance_plans_router
 from app.finance_facts import router as finance_facts_router
 from app.timeboard import require_timeboard_admin, router as timeboard_router
 from app.sonya_timeboard import router as sonya_timeboard_router
+from app.timeboard_push import router as timeboard_push_router
 
 router = APIRouter()
 router.include_router(finance_plans_router)
 router.include_router(finance_facts_router)
 router.include_router(timeboard_router)
+router.include_router(timeboard_push_router)
 router.include_router(sonya_timeboard_router)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 PUBLIC_SITE_ASSETS_DIR = STATIC_DIR / "public-site-assets"
@@ -269,7 +271,7 @@ def timeboard_page(request: Request, credentials=Depends(security)) -> Response:
 
 @router.get("/timeboard/{asset_name}", include_in_schema=False, dependencies=[Depends(require_timeboard_admin)])
 def timeboard_asset(asset_name: str) -> FileResponse:
-    if asset_name not in {"app.js", "style.css"}:
+    if asset_name not in {"app.js", "style.css", "notifications.js", "sw.js"}:
         raise HTTPException(status_code=404, detail="asset not found")
     return FileResponse(TIMEBOARD_DIR / asset_name, headers=TIMEBOARD_HEADERS)
 
