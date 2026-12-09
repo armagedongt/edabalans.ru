@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Калькулятор метаболизма</title><link rel="stylesheet" href="/assets/site-typography.css"></head><body><div id="metabolism-app"><style>#metabolism-app *{box-sizing: border-box;}
-#metabolism-app{margin: 0px; background: rgb(243, 244, 246); color: rgb(23, 32, 47);}
+#metabolism-app{margin: 0px; background: var(--ed-app-bg, rgb(243, 244, 246)); color: rgb(23, 32, 47);}
 #metabolism-app .workspace{width: min(1120px, 100%); margin: auto; padding: 12px clamp(12px, 2.4vw, 24px) 0px;}
 #metabolism-app .top,#metabolism-app dialog header{display: flex; align-items: center; gap: 8px; padding: 8px; background: rgb(255, 255, 255);}
 #metabolism-app .top{position: sticky; top: 0px; z-index: 1; border: 1px solid rgb(220, 229, 237); border-radius: 12px; box-shadow: rgba(28, 52, 75, 0.075) 0px 3px 9px;}
@@ -44,7 +44,7 @@
 #metabolism-app summary{color: var(--ed-work-hover); cursor: pointer;}
 #metabolism-app details label{margin-top: 8px;}
 #metabolism-app .personal-actions{flex-wrap:wrap}
-#metabolism-app footer{border-top: 1px solid rgb(220, 229, 237); margin-top: 14px; padding: 14px 0px; font-size: 13px; color: rgb(86, 101, 120);}
+#metabolism-app .calc-save-status{border-top: 1px solid rgb(220, 229, 237); margin-top: 14px; padding: 14px 0px; font-size: 13px; color: rgb(86, 101, 120);}
 #metabolism-app dialog{padding: 0px; width: min(460px, 100% - 24px); border: 1px solid rgb(220, 229, 237); border-radius: 12px; color: inherit; max-height: 92dvh;}
 #metabolism-app dialog::backdrop{background: rgba(23, 32, 47, 0.4);}
 #metabolism-app dialog header{position: sticky; top: 0px; justify-content: space-between; border-bottom: 1px solid rgb(220, 229, 237); padding-left: 16px;}
@@ -360,7 +360,7 @@
 #metabolism-app{font:400 16px/1.55 Manrope,Arial,sans-serif;}
 #metabolism-app:has(>.ed-app-switch-bar) .top-menu.apps{display:none}
 #metabolism-app .personal-actions{flex-wrap:wrap}
-#metabolism-app footer{display:flex;align-items:center;gap:8px}
+#metabolism-app .calc-save-status{display:flex;align-items:center;gap:8px}
 </style>
   <main class="workspace">
     <header class="top">
@@ -377,7 +377,7 @@
       </details>
       <button class="action device" id="device" aria-pressed="false" hidden><span>Вид телефона</span></button>
       <button class="icon toolbar-help" data-help="inputs" aria-label="Справка"><svg><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></button>
-      <a class="icon toolbar-cabinet" href="/lk" aria-label="Личный кабинет"><svg><use href="/assets/ui-icons/lucide.svg#user-round"/></svg></a>
+      <a class="ed-app-account-link icon toolbar-cabinet" href="/lk" aria-label="Личный кабинет"><svg><use href="/assets/ui-icons/lucide.svg#user-round"/></svg></a>
     </header>
     <div class="variant-tools"><div class="variants" id="variants" aria-label="Варианты расчёта"></div><button class="icon" id="edit-variants" aria-label="Редактировать варианты" title="Редактировать варианты"><svg><use href="/assets/ui-icons/lucide.svg#pencil"/></svg></button></div>
 
@@ -474,7 +474,7 @@
       <p class="compare-hint">Проведите в сторону, чтобы увидеть все варианты.</p>
       <table id="comparison"><thead><tr></tr></thead><tbody></tbody></table>
     </section>
-    <footer><span data-status role="status">Загружаю данные…</span> <button class="action" data-retry-save hidden type="button">Повторить сохранение</button></footer>
+    <div class="calc-save-status"><span data-status role="status">Загружаю данные…</span> <button class="action" data-retry-save hidden type="button">Повторить сохранение</button></div>
   </main>
   <dialog id="variants-dialog" aria-labelledby="variants-title">
     <header><h2 id="variants-title">Варианты расчёта</h2><button class="icon" data-close aria-label="Закрыть"><svg><use href="/assets/ui-icons/lucide.svg#x"/></svg></button></header>
