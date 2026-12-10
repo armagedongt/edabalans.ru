@@ -35,7 +35,7 @@ const filters=['active','attention','archived','leads'];
 let clients=[], details={}, today='', selected=boardParams.get('user')||'',tab=Object.hasOwn(tabs,boardParams.get('tab'))?boardParams.get('tab'):'overview';
 let filter=filters.includes(boardParams.get('filter'))?boardParams.get('filter'):boardParams.get('view')==='leads'?'leads':'active';
 let mode='',editId='',toastTimer,refreshing=null,paymentNotifications=[],rosterLoaded=false;
-let editProfileId='', noteBefore='';
+let editProfileId='', noteBefore='', dialogVersion=0;
 const leadPageSize=25;
 let leadRows=[],leadOffset=0,leadMore=false,leadController,leadTimer,leadState='idle';
 let leadScope=['all','buyers'].includes(boardParams.get('buyer_kind'))?boardParams.get('buyer_kind'):'non_buyers';
@@ -700,7 +700,7 @@ function supplementaryPanel(user, used=[]){
  const values=user?window.BoardReconciliation.additionalFields(user,used):'<p class="muted" role="status">Загружаю сведения…</p>';
  return '<details class="card section-card board-additional" data-additional><summary>Дополнительно</summary><div data-additional-fields>'+values+'</div></details>';
 }
-function renderGeneralDetail(pane,user){
+function renderGeneralDetail(pane,user,previous){
  const profileUI=window.BoardReconciliation;
  const p=generalPerson(user);
  const sections=profileUI.profileSections({
@@ -727,7 +727,7 @@ function renderGeneralDetail(pane,user){
    chat:chatSection,
  };
  pane.innerHTML=personHeader(p,false)+groups[tab];
- if(tab==='course')window.BoardCourseProgress?.mount(pane,p.id);
+ if(tab==='course')window.BoardCourseProgress?.mount(pane,p.id,previous);
  mountChat(pane,p.id);
  bindFunnelPanel(pane,p.id);
 }
@@ -749,7 +749,7 @@ function renderDetail(){
  if(!selected){pane.innerHTML='<p class="card empty">'+(filter==='leads'?'Выберите человека слева':'Пока нет клиентов')+'</p>';return;}
  const rosterPerson=clients.some(person=>person.id===selected);
  const user=generalProfiles.get(selected);
- if(!rosterPerson&&user){renderGeneralDetail(pane,user);return;}
+ if(!rosterPerson&&user){renderGeneralDetail(pane,user,previous);return;}
  if(!details[selected]){pane.innerHTML='<p class="card empty" role="status">Загружаю карточку…</p>';return;}
  const p=profile(selected);
  const head=personHeader(p);
@@ -800,6 +800,7 @@ async function openCard(id,focusTasks){
  if(focusTasks&&selected===id)q('#tasks')?.scrollIntoView({block:'nearest'});
 }
 function showModal(next,title,body,withSave=true){
+  dialogVersion++;
   mode=next;
   q('#modal-title').textContent=title;
   q('#dialog-body').innerHTML=body;
@@ -808,6 +809,7 @@ function showModal(next,title,body,withSave=true){
     window.BoardLeadInbox.mount(q('#dialog-body'));
   }
   q('#dialog-save').hidden=!withSave;
+  q('#dialog-save').disabled=false;
   q('#dialog').showModal();
 }
 async function openProfileEditor(id){
@@ -870,12 +872,13 @@ async function linkProfileEmail(button){
  const status=q('[data-editor-status]');
  if(!form.reportValidity())return;
  const save=q('#dialog-save');
+ const version=dialogVersion;
  button.disabled=true;
  save.disabled=true;
  try{
    const id=editProfileId;
    await saveProfileEditor(new FormData(form),'email');
-   if(mode==='profile'&&q('#dialog').open&&editProfileId===id){
+   if(dialogVersion===version&&q('#dialog').open&&editProfileId===id){
      const name=form.elements.display_name.value;
      q('#dialog').close();
      await openProfileEditor(id);
@@ -883,7 +886,7 @@ async function linkProfileEmail(button){
    }
    say('Почта привязана');
  }catch(error){status.textContent=error.message;}
- finally{button.disabled=false;save.disabled=false;}
+ finally{button.disabled=false;if(dialogVersion===version)save.disabled=false;}
 }
 async function reloadEditedCard(id){
  if(selected!==id)return;
@@ -1121,6 +1124,7 @@ q('#dialog-form').addEventListener('submit',event=>{
  if(mode==='reschedule'){payload.id=editId;payload.date=data.get('date');}
  if(mode==='schedule'){payload.date=data.get('date');payload.time=data.get('time')||null;payload.duration=data.get('duration')?Number(data.get('duration')):null;}
  const saveMode=mode;
+ const version=dialogVersion;
  attempt(async()=>{
   const buttons=q('#dialog-form').querySelectorAll('button[type=submit]');
   buttons.forEach(button=>button.disabled=true);
@@ -1146,7 +1150,7 @@ q('#dialog-form').addEventListener('submit',event=>{
    }else if(mode==='credential-reset'){
     const target=selected;
     const result=await credentialRequest('reset',target);
-    if(selected!==target||mode!=='credential-reset'||!q('#dialog').open){say('Пароль обновлён');return;}
+    if(selected!==target||dialogVersion!==version||!q('#dialog').open){say('Пароль обновлён');return;}
     q('#dialog').close();
     showModal('credential-result','Новый пароль','<label>Пароль<input name="new-password" readonly></label><button type="button" class="control" data-action="credential-copy-result">Копировать пароль</button>',false);
     q('input[name=new-password]').value=result.password;
@@ -1168,12 +1172,12 @@ q('#dialog-form').addEventListener('submit',event=>{
     await request('/'+selected+'/materials/'+editId+'/summary',{summary:data.get('summary')});
     await loadMaterials(selected);
    }else await mutate(payload);
-   if(mode===saveMode&&q('#dialog').open)q('#dialog').close();
+   if(dialogVersion===version&&q('#dialog').open)q('#dialog').close();
    say('Сохранено');
   }catch(error){
    if(status?.isConnected)status.textContent=error.message;
    else throw error;
-  }finally{buttons.forEach(button=>button.disabled=false);}
+  }finally{if(dialogVersion===version)buttons.forEach(button=>button.disabled=false);}
  });
 });
 if(!window.BoardReconciliation?.active && !window.BoardRegister?.active){
