@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 import httpx
 import pytest
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from urllib.parse import parse_qs, urlparse
 
@@ -1372,6 +1373,138 @@ def test_max_webhook_rejects_missing_or_bad_secret(tmp_path, monkeypatch):
     assert client.post("/bot/max/webhook", json=max_start(), headers={"X-Max-Bot-Api-Secret": "wrong"}).status_code == 403
     assert client.post("/bot/max/webhook", json={"update_type": "message_created"}, headers={"X-Max-Bot-Api-Secret": "test-secret"}).json() == {"ok": True, "ignored": True}
     app.dependency_overrides.clear()
+
+
+def max_incoming(mid, *, body=None, chat_type="dialog", is_bot=False):
+    return {
+        "update_type": "message_created",
+        "timestamp": 1_796_896_800_000,
+        "message": {
+            "sender": {"user_id": 901, "name": "MAX visitor", "username": "max_visitor", "is_bot": is_bot},
+            "recipient": {"chat_type": chat_type},
+            "body": {"mid": mid, **(body or {})},
+        },
+    }
+
+
+def test_max_direct_messages_are_saved_once_without_running_scenarios(tmp_path, monkeypatch):
+    client, engine, fake = make_client(tmp_path, monkeypatch)
+    monkeypatch.setattr(main_module.settings, "temporary_intensive_entry_enabled", False)
+    headers = {"X-Max-Bot-Api-Secret": "test-secret"}
+    original = max_incoming("mid-a", body={"text": "Входящее MAX"})
+    replay = {**original, "timestamp": original["timestamp"] + 30}
+    long_id = "mid." + "a" * 75
+    attachment = max_incoming(long_id, body={"attachments": [{"type": "image"}]})
+    attachment["message"]["sender"] = {"user_id": 901}
+    try:
+        assert client.post("/bot/max/webhook", json=original, headers=headers).json() == {"ok": True, "received": True}
+        assert client.post("/bot/max/webhook", json=replay, headers=headers).json() == {"ok": True, "duplicate": True}
+        with Session(engine) as session:
+            contact = session.scalar(select(Contact))
+            contact.status = "stopped"
+            session.commit()
+        assert client.post("/bot/max/webhook", json=attachment, headers=headers).json() == {"ok": True, "received": True}
+        assert client.post("/bot/max/webhook", json=attachment, headers=headers).json() == {"ok": True, "duplicate": True}
+        for invalid in (max_incoming("mid-group", chat_type="chat"), max_incoming("mid-bot", is_bot=True), max_incoming("")):
+            assert client.post("/bot/max/webhook", json=invalid, headers=headers).json() == {"ok": True, "ignored": True}
+        assert fake.sent == [] and fake.callback_answers == []
+        with Session(engine) as session:
+            account = session.scalar(select(CrmMessengerAccount).where(CrmMessengerAccount.platform == "max"))
+            contact = session.scalar(select(Contact).where(Contact.user_id == account.user_id))
+            assert (account.first_name, account.username) == ("MAX visitor", "max_visitor")
+            assert (contact.first_name, contact.username, contact.status) == ("MAX visitor", "max_visitor", "stopped")
+            messages = list(session.scalars(select(ManualMessage)))
+            assert len(messages) == 2
+            rows = {message.platform_message_id: message for message in messages}
+            assert set(rows) == {"mid-a", long_id}
+            assert rows["mid-a"].body_source == "Входящее MAX"
+            assert rows[long_id].body_source == "[Вложение]"
+            assert {(row.contact_id, row.direction, row.status) for row in rows.values()} == {(contact.id, "in", "received")}
+            receipts = list(session.scalars(select(UpdateReceipt)))
+            assert len(receipts) == 2 and max(len(receipt.update_id) for receipt in receipts) <= 64
+            assert session.scalar(select(func.count()).select_from(SequenceRun)) == 0
+            assert session.scalar(select(func.count()).select_from(TrackingEvent)) == 0
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_max_direct_message_recovers_when_receipt_arrives_after_lookup(tmp_path, monkeypatch):
+    client, engine, fake = make_client(tmp_path, monkeypatch)
+    monkeypatch.setattr(main_module.settings, "temporary_intensive_entry_enabled", False)
+    incoming = max_incoming("mid-before-race", body={"text": "Входящее"})
+    headers = {"X-Max-Bot-Api-Secret": "test-secret"}
+    try:
+        assert client.post("/bot/max/webhook", json=incoming, headers=headers).json()["received"]
+        session_get = Session.get
+        missed_receipt = False
+
+        def stale_lookup(session, entity, ident, *args, **kwargs):
+            nonlocal missed_receipt
+            if entity is UpdateReceipt and ident == "max:message:mid-before-race" and not missed_receipt:
+                missed_receipt = True
+                return None
+            return session_get(session, entity, ident, *args, **kwargs)
+
+        monkeypatch.setattr(Session, "get", stale_lookup)
+        assert client.post("/bot/max/webhook", json=incoming, headers=headers).json() == {"ok": True, "duplicate": True}
+        with Session(engine) as session:
+            assert session.scalar(select(func.count()).select_from(ManualMessage)) == 1
+            assert session.scalar(select(func.count()).select_from(UpdateReceipt)) == 1
+        assert fake.sent == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_max_direct_message_retries_identity_conflict_with_receipt_rolled_back(tmp_path, monkeypatch):
+    from app.max import _ensure_identity
+
+    client, engine, fake = make_client(tmp_path, monkeypatch)
+    monkeypatch.setattr(main_module.settings, "temporary_intensive_entry_enabled", False)
+    calls = 0
+
+    def competing_identity(session, sender):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise IntegrityError("identity insertion", {}, RuntimeError("concurrent unique key"))
+        return _ensure_identity(session, sender)
+
+    monkeypatch.setattr("app.max._ensure_identity", competing_identity)
+    update = max_incoming("mid-identity-race", body={"text": "Входящее"})
+    headers = {"X-Max-Bot-Api-Secret": "test-secret"}
+    try:
+        assert client.post("/bot/max/webhook", json=update, headers=headers).json()["received"]
+        with Session(engine) as session:
+            assert session.scalar(select(func.count()).select_from(ManualMessage)) == 1
+            assert session.scalar(select(func.count()).select_from(UpdateReceipt)) == 1
+        assert calls == 2 and fake.sent == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_max_direct_message_preserves_temporary_handler_on_first_receipt(tmp_path, monkeypatch):
+    client, engine, fake = make_client(tmp_path, monkeypatch)
+    monkeypatch.setattr(main_module.settings, "temporary_intensive_entry_enabled", True)
+    calls = []
+
+    def temporary_response(session, contact, sender, receipt_id, platform, public_url):
+        session.commit()
+        calls.append((contact.id, receipt_id, platform))
+        return {"ok": True, "temporary_entry": True, "excluded": True}
+
+    monkeypatch.setattr("app.max.temporary_response", temporary_response)
+    update = max_incoming("mid-existing-temporary", body={"text": "Ещё сообщение"})
+    headers = {"X-Max-Bot-Api-Secret": "test-secret"}
+    try:
+        assert client.post("/bot/max/webhook", json=update, headers=headers).json()["temporary_entry"]
+        assert client.post("/bot/max/webhook", json=update, headers=headers).json() == {"ok": True, "duplicate": True}
+        with Session(engine) as session:
+            row, = session.scalars(select(ManualMessage))
+            assert calls == [(row.contact_id, "max:message:mid-existing-temporary", "max")]
+            assert row.body_source == "Ещё сообщение"
+        assert fake.sent == []
+    finally:
+        app.dependency_overrides.clear()
 
 
 def test_distinct_later_max_start_is_recorded_as_repeat(tmp_path, monkeypatch):

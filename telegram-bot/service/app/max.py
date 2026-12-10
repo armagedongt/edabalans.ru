@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 
 import httpx
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.account_credentials import encrypt_password, generate_password, password_hash
@@ -643,6 +644,8 @@ def _ensure_contact(
     bot: BotInstance,
     account: CrmMessengerAccount,
     user: dict[str, Any],
+    *,
+    activate: bool = True,
 ) -> Contact:
     platform_user_id = str(user["user_id"])
     contact = session.scalar(select(Contact).where(
@@ -658,10 +661,12 @@ def _ensure_contact(
         session.add(contact)
     contact.user_id = account.user_id
     contact.chat_id = platform_user_id
-    contact.username = user.get("username")
-    contact.first_name = user.get("name")
+    if "username" in user:
+        contact.username = user["username"]
+    if "name" in user:
+        contact.first_name = user["name"]
     contact.last_seen_at = datetime.now(UTC)
-    if not get_settings().temporary_intensive_entry_enabled or contact.status not in BLOCKED_STATUSES:
+    if activate and (not get_settings().temporary_intensive_entry_enabled or contact.status not in BLOCKED_STATUSES):
         contact.status = "active"
     session.flush()
     return contact
@@ -777,8 +782,10 @@ def _ensure_identity(session: Session, user: dict[str, Any]) -> tuple[CrmMesseng
         session.add(account)
         session.flush()
     else:
-        account.username = user.get("username")
-        account.first_name = user.get("name")
+        if "username" in user:
+            account.username = user["username"]
+        if "name" in user:
+            account.first_name = user["name"]
         account.last_seen_at = now
     return account, created
 
@@ -1063,9 +1070,61 @@ def _deliver_welcome(
     return str(message_id), decision.code
 
 
+def _process_max_incoming(session: Session, update: dict, bot_username: str,
+                          sender: MaxClient, public_url: str, temporary: bool) -> dict:
+    message = update.get("message")
+    if not isinstance(message, dict):
+        return {"ok": True, "ignored": True}
+    user, recipient, body = (message.get(key) for key in ("sender", "recipient", "body"))
+    if (
+        not isinstance(user, dict) or user.get("is_bot") or not str(user.get("user_id", "")).isdecimal()
+        or not isinstance(recipient, dict) or recipient.get("chat_type") not in (None, "dialog")
+        or not isinstance(body, dict)
+    ):
+        return {"ok": True, "ignored": True}
+    mid = body.get("mid")
+    if not isinstance(mid, str) or not mid.strip() or len(mid) > 128:
+        return {"ok": True, "ignored": True}
+    receipt_id = f"max:message:{mid}"
+    if len(receipt_id) > 64:
+        receipt_id = "max:message-sha:" + hashlib.sha256(mid.encode()).hexdigest()[:48]
+    message_text = body.get("text")
+    message_text = message_text.strip() if isinstance(message_text, str) else ""
+    attachments = body.get("attachments")
+    if isinstance(attachments, list) and attachments:
+        message_text = f"[Вложение] {message_text}".rstrip()
+    for attempt in range(2):
+        if session.get(UpdateReceipt, receipt_id):
+            return {"ok": True, "duplicate": True}
+        try:
+            bot = _max_bot(session, bot_username)
+            session.add(UpdateReceipt(update_id=receipt_id, bot_instance_id=bot.id, update_type="max_message_created"))
+            session.flush()
+            account, _ = _ensure_identity(session, user)
+            contact = _ensure_contact(session, bot, account, user, activate=temporary)
+            session.add(ManualMessage(
+                contact_id=contact.id, direction="in", status="received",
+                body_source=message_text or "[Неподдерживаемый тип сообщения]", platform_message_id=mid,
+            ))
+            session.flush()
+            break
+        except IntegrityError:
+            session.rollback()
+            if attempt:
+                if session.get(UpdateReceipt, receipt_id):
+                    return {"ok": True, "duplicate": True}
+                raise
+    if temporary:
+        result = temporary_response(session, contact, sender, receipt_id, "max", public_url)
+        if result is not None:
+            return result
+    session.commit()
+    return {"ok": True, "received": True}
+
+
 def _temporary_max_update(session: Session, update: dict, bot_username: str, sender: MaxClient, public_url: str) -> dict | None:
     kind = str(update.get("update_type") or "")
-    if kind not in {"bot_started", "message_created", "message_callback"}:
+    if kind not in {"bot_started", "message_callback"}:
         return None
     payload = str(update.get("payload") or "")
     if kind == "bot_started" and payload.startswith("M"):
@@ -1083,11 +1142,6 @@ def _temporary_max_update(session: Session, update: dict, bot_username: str, sen
     if entry_decision(session, contact) == "normal":
         return None
     receipt_id = _receipt_id(update)
-    if kind == "message_created":
-        mid = str((message.get("body") or {}).get("mid") or "")
-        if not mid:
-            return {"ok": True, "ignored": True}
-        receipt_id = f"max:message:{mid}"
     if session.get(UpdateReceipt, receipt_id):
         return {"ok": True, "duplicate": True}
     session.add(UpdateReceipt(update_id=receipt_id, bot_instance_id=bot.id, update_type=f"max_{kind}"))
@@ -1124,9 +1178,12 @@ def process_max_update(
     app_auth_secret: str = "",
     account_url: str = "https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/lk",
 ) -> dict[str, Any]:
-    """Persist a MAX bot start and send a platform-bound intensive link."""
+    """Handle MAX webhook events and store direct incoming messages."""
     update_type = str(update.get("update_type") or "")
-    if get_settings().temporary_intensive_entry_enabled:
+    temporary = get_settings().temporary_intensive_entry_enabled
+    if update_type == "message_created":
+        return _process_max_incoming(session, update, bot_username, sender, intensive_public_url, temporary)
+    if temporary:
         result = _temporary_max_update(session, update, bot_username, sender, intensive_public_url)
         if result is not None:
             return result
