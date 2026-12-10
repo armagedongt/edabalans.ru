@@ -19,13 +19,15 @@
   };
 
   var PUBLIC_MOBILE = ['public-mobile-text', 'public-mobile-small', 'public-mobile-panel', 'public-mobile-legal-first', 'public-mobile-contacts-first', 'public-mobile-text-offer-last', 'public-mobile-panel-icons'];
+  var dqsInAccount = '#account-app>#dqs-app.account-course[data-edabalans-app="dqs"]';
+  var dqsFullPage = ':is(body>main[data-edabalans-app="dqs"],' + dqsInAccount + ')';
 
   var CSS = [
     '.eb-footer{--eb-footer-gap:29px;box-sizing:border-box;width:100%;padding-block-start:var(--eb-footer-gap);background:transparent;color:inherit;font:var(--ed-text-weight,400) var(--type-body,var(--ed-text-size,16px))/var(--ed-text-leading,1.55) var(--ed-font-body,Manrope,Arial,sans-serif)}',
     'body:has(#article:not([hidden], [hidden] *)) .eb-footer{font-size:var(--ed-article-size,17px)}',
     '.eb-footer *{box-sizing:border-box}',
     '.eb-app-legal{container-type:inline-size;padding:2px 6px 3px;color:var(--ed-app-text,#17172b)}',
-    '.eb-app-legal__row{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:.45em;white-space:nowrap;font-size:min(11px,2.52cqi);line-height:1.55;-webkit-text-size-adjust:none;text-size-adjust:none}',
+    '.eb-app-legal__row{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:.45em;white-space:nowrap;font:400 min(11px,2.52cqi)/1.55 var(--ed-font-body,Manrope,Arial,sans-serif);-webkit-text-size-adjust:none;text-size-adjust:none}',
     '.eb-app-legal__row button{appearance:none;display:inline;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:.12em}',
     '.eb-app-legal__row .eb-footer__contacts-trigger{color:var(--ed-work-action,#0879b3);font-weight:inherit}',
     '.eb-app-legal__row .eb-app-legal__documents-trigger{color:#596574}',
@@ -39,15 +41,21 @@
     'body>main[data-edabalans-app="metabolism"] .eb-app-legal .eb-app-legal__documents-trigger{color:#596574}',
     '.eb-app-legal .eb-footer__contacts{position:fixed;inset:0;box-sizing:border-box;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}',
     'body>main:is([data-edabalans-app="dqs"],[data-edabalans-app="strength"],[data-edabalans-app="recipes"]):has([data-edabalans-footer-mounted="private-app-inline"]){box-sizing:border-box;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}',
-    'body>main[data-edabalans-app="dqs"]>.dqs-shell,body>main[data-edabalans-app="dqs"] .dqs-body-card,body>main[data-edabalans-app="recipes"]>.recipe-shell{flex:1 0 auto;display:flex;flex-direction:column}',
-    'body>main[data-edabalans-app="dqs"] .dqs-body-card>[data-edabalans-footer-mounted="private-app-inline"],body>main[data-edabalans-app="recipes"]>.recipe-shell>[data-edabalans-footer-mounted="private-app-inline"],body>main[data-edabalans-app="strength"]>[data-edabalans-footer-mounted="private-app-inline"]{margin-block-start:auto}',
+    '#account-app:has(>#dqs-app.account-course[data-edabalans-app="dqs"]>.dqs-shell){min-height:100dvh}',
+    dqsInAccount + ':has(>.dqs-shell){display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}',
+    dqsFullPage + ' :is(.dqs-shell,.dqs-body-card),body>main[data-edabalans-app="recipes"]>.recipe-shell{flex:1 0 auto;display:flex;flex-direction:column}',
+    dqsFullPage + ' .dqs-body-card>[data-edabalans-footer-mounted="private-app-inline"],body>main[data-edabalans-app="recipes"]>.recipe-shell>[data-edabalans-footer-mounted="private-app-inline"],body>main[data-edabalans-app="strength"]>[data-edabalans-footer-mounted="private-app-inline"]{margin-block-start:auto}',
+    dqsInAccount + ' .eb-app-legal{padding-block-end:max(3px,env(safe-area-inset-bottom))}',
     'body>main:is([data-edabalans-app="dqs"],[data-edabalans-app="strength"],[data-edabalans-app="recipes"]) .eb-app-legal{padding-block-end:max(3px,env(safe-area-inset-bottom))}',
     '@media(min-width:701px){body>main#strength-app:has(>.st-history-bottom-bar)>[data-edabalans-footer-mounted="private-app-inline"]{padding-block-end:17px}}',
     '.eb-app-documents{box-sizing:border-box;width:min(820px,calc(100% - 32px));height:min(740px,calc(100dvh - 32px));margin:auto;padding:0;border:1px solid var(--ed-work-border,#b9dff3);border-radius:12px;background:#fff;color:var(--ed-app-text,#17172b);font:500 14px/1.35 var(--ed-font-body,Manrope,Arial,sans-serif);overflow:hidden}',
     '.eb-app-documents[open]{display:flex;flex-direction:column}',
     '.eb-app-documents::backdrop{background:rgba(25,34,48,.4)}',
-    '.eb-app-documents__header{display:flex;align-items:center;justify-content:space-between;padding:8px 11px}',
-    '.eb-app-documents__header h2{margin:0;font:800 17px/1.2 var(--ed-font-body,Manrope,Arial,sans-serif)}',
+    '.eb-app-documents__header{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 11px}',
+    '.eb-app-documents__heading{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;min-width:0}',
+    '.eb-app-documents__brand{display:inline-flex;align-items:center;gap:5px;color:var(--ed-color-action-hover,#118ed8);font:800 clamp(9px,2vw,13px)/1.2 var(--ed-font-brand,Unbounded,sans-serif);letter-spacing:-.055em;text-transform:uppercase}',
+    '.eb-app-documents__brand img{width:20px;height:20px;object-fit:contain;flex:none}',
+    '.eb-app-documents__header h2{margin:0;font:800 16px/1.2 var(--ed-font-body,Manrope,Arial,sans-serif)}',
     '.eb-app-documents__close{width:34px;height:34px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:#fff;color:var(--ed-work-action,#0879b3);font:inherit;font-size:22px;cursor:pointer}',
     '.eb-app-documents__actions{display:flex;align-items:center;gap:8px}',
     '.eb-app-documents__back{border:0;background:transparent;color:var(--ed-work-action,#0879b3);font:inherit;min-height:34px;padding:3px 6px;cursor:pointer}',
@@ -61,7 +69,7 @@
     '.eb-footer--private-two-line{--eb-footer-gap:8px;color:var(--account-theme-muted,#596574)}',
     '.eb-footer--private-two-line .eb-footer__inner{padding-bottom:12px}',
     '.eb-footer--private-two-line .eb-footer__inner:after{display:none}',
-    '.eb-private-footer__links,.eb-private-footer__owner{display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;white-space:nowrap;gap:.45em;margin:0;font:500 min(13px,3.6cqi)/1.4 var(--ed-font-body,Manrope,Arial,sans-serif);-webkit-text-size-adjust:none;text-size-adjust:none}',
+    '.eb-private-footer__links,.eb-private-footer__owner{display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;white-space:nowrap;gap:.45em;margin:0;font:400 min(13px,3.6cqi)/1.4 var(--ed-font-body,Manrope,Arial,sans-serif);-webkit-text-size-adjust:none;text-size-adjust:none}',
     '.eb-private-footer__owner{margin-top:5px}',
     '.eb-private-footer__links button{appearance:none;display:inline;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}',
     '.eb-private-footer__links .eb-footer__contacts-trigger{color:var(--account-theme-blue,var(--ed-work-action,#0879b3))}',
@@ -72,7 +80,7 @@
     '.eb-footer__compact-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:min(14px,3.2cqi);line-height:1.55;white-space:nowrap;-webkit-text-size-adjust:none;text-size-adjust:none}',
     '.eb-footer__compact-row p{margin:0}',
     '.eb-footer__compact-owner{text-align:right}',
-    '.eb-footer__contacts-trigger{appearance:none;display:inline;margin:0;font:inherit;font-weight:700;letter-spacing:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-decoration:underline}',
+    '.eb-footer__contacts-trigger{appearance:none;display:inline;margin:0;font:inherit;letter-spacing:inherit;color:var(--ed-work-action,#0879b3);cursor:pointer;background:none;border:0;padding:0;text-decoration:underline}',
     '.eb-footer__contacts{color:#202735;background:#fff;margin:auto;width:min(380px,calc(100% - 32px));border:1px solid #d5dce5;border-radius:12px;padding:20px;font:inherit}',
     '.eb-footer__contacts::backdrop{background:rgba(25,34,48,.4)}',
     '.eb-footer__contacts h2{margin:0 36px 14px 0;padding:0;font-size:18px;line-height:1.3}.eb-footer__contacts p{margin:0 0 10px}.eb-footer__contacts p:last-child{margin-bottom:0}',
@@ -137,7 +145,7 @@
     '.eb-footer__refined-contacts--cards .eb-footer__preview-card{display:grid;align-content:start;gap:2px;padding:6px 5px;font-size:min(14px,4.2cqi);line-height:1.45}',
     '.eb-footer__refined-contacts--cards a,.eb-footer__refined-contacts--cards .eb-footer__contact-divider{font-weight:400}',
     '.eb-footer__preview-contacts p,.eb-footer__preview-legal p{margin:0}',
-    '.eb-footer__preview-contacts a{color:#175cad}',
+    '.eb-footer .eb-footer__contact-pair a,.eb-app-legal .eb-footer__contact-pair a{color:var(--ed-work-action,#0879b3);font-weight:inherit;text-decoration:underline}',
     '.eb-footer__preview-contacts{display:grid;gap:3px}',
     '.eb-footer__preview-legal{overflow-wrap:break-word}',
     '.eb-footer__preview-legal p + p{margin-top:3px}',
@@ -149,7 +157,7 @@
     '}',
     '.eb-footer--private-compact a{text-underline-offset:auto;text-decoration-thickness:auto}',
     '@media(max-width:700px){.eb-footer--mobile-preview{--eb-footer-gutter:16px}}',
-    '@container eb-footer (min-width:660px){.eb-footer--public a{text-underline-offset:auto;text-decoration-thickness:auto}.eb-footer--public .eb-footer__contact-pair a{color:#175cad}}'
+    '@container eb-footer (min-width:660px){.eb-footer--public a{text-underline-offset:auto;text-decoration-thickness:auto}}'
   ].join('');
 
   function link(url, text) {
@@ -204,11 +212,13 @@
   }
 
   function appDocumentsMarkup() {
-    return '<dialog class="eb-app-documents" aria-label="Документы приложения">' +
-      '<header class="eb-app-documents__header"><h2>Документы</h2><div class="eb-app-documents__actions">' +
+    return '<dialog class="eb-app-documents" aria-label="Документы">' +
+      '<header class="eb-app-documents__header"><div class="eb-app-documents__heading">' +
+      '<span class="eb-app-documents__brand"><img src="' + componentOrigin + '/assets/brain-logo.png" alt="">Похудение — это есть.рф</span><h2>Документы</h2></div>' +
+      '<div class="eb-app-documents__actions">' +
       '<button class="eb-app-documents__back" type="button" hidden>К списку</button>' +
       '<form method="dialog"><button class="eb-app-documents__close" type="submit" aria-label="Закрыть">×</button></form></div></header>' +
-      '<div class="eb-app-documents__panel"><iframe title="Документы проекта" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe></div></dialog>';
+      '<div class="eb-app-documents__panel"><iframe title="Документы" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe></div></dialog>';
   }
 
   function bindAppDocuments(root) {
@@ -219,7 +229,7 @@
     var indexHref = componentOrigin + '/legal';
     function showIndex() {
       back.hidden = true;
-      frame.title = 'Документы проекта';
+      frame.title = 'Документы';
       frame.src = indexHref;
       dialog.querySelector('.eb-app-documents__close').focus();
     }
@@ -241,8 +251,11 @@
       var path = content ? new URL(content.URL).pathname : '';
       back.hidden = /^\/legal\/?$/.test(path) || path === 'blank';
       var title = content?.querySelector('main h1')?.textContent;
-      frame.title = title || 'Документы проекта';
-      if (content) content.addEventListener('keydown', function (event) {
+      frame.title = title || 'Документы';
+      if (!content) return;
+      var brand = content.querySelector('.legal-directory-header, main > .legal-brand');
+      if (brand) brand.hidden = true;
+      content.addEventListener('keydown', function (event) {
         if (event.key === 'Escape' && dialog.open) {
           event.preventDefault();
           dialog.close();

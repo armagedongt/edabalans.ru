@@ -1551,6 +1551,7 @@ body{
   display:grid;grid-template-columns:minmax(0,1fr) max-content max-content max-content max-content;
   align-items:center;gap:5px;margin-bottom:4px;
 }
+.dqs-header-day,.dqs-header-actions{display:contents}
 .dqs-compact-head button,.dqs-compact-head .dqs-profile-link{
   min-width:0;min-height:var(--dqs-header-control);margin:0;border-radius:var(--radius-control);
 }
@@ -1602,7 +1603,6 @@ body{
   border:1px solid var(--ed-work-border,#b9dff3);background:#fff;color:var(--dqs-accent);box-shadow:none;
 }
 .dqs-compact-head svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-.dqs-shell{touch-action:pan-y pinch-zoom}
 .dqs-date-actions{display:flex;gap:16px;margin-bottom:8px}
 .dqs-date-actions button{min-height:32px}
 .dqs-date-actions button:disabled{opacity:.5}
@@ -1621,7 +1621,7 @@ body{
 [data-edabalans-app="dqs"] .ed-app-switch-bar :is(.ed-client-button,.ed-app-switch-button){min-width:0;white-space:nowrap}
 [data-edabalans-app="dqs"] .ed-app-switch-bar .ed-client-button{overflow:hidden;text-overflow:ellipsis}
 @media(max-width:900px){
-  html:has(body>[data-edabalans-app="dqs"]){scrollbar-gutter:auto}
+  html:has(body>[data-edabalans-app="dqs"],#account-app>#dqs-app.account-course[data-edabalans-app="dqs"]){scrollbar-gutter:auto}
   #dqs-app{padding:2px 3px 0;--dqs-header-control:32px;--dqs-group-row-height:27px}
   .dqs-shell{gap:2px}
   .dqs-sticky{padding-block:1px 2px}
@@ -1643,6 +1643,47 @@ body{
 @media(max-width:350px){
   #dqs-app{--dqs-header-control:30px}
   .dqs-compact-head .dqs-segment-btn{padding-inline:3px;font-size:10px}
+}
+
+@media(max-width:700px){
+  #dqs-app{
+    --dqs-header-control:clamp(34px,5.25dvh,46px);
+    padding-inline:4px;
+  }
+  .dqs-shell{
+    /* Reserve space for the toolbar, score labels and footer. The table fills the remaining height. */
+    --dqs-cell-control:clamp(18px,calc((100dvh - 161px)/var(--dqs-category-count)),39px);
+    --dqs-group-row-height:calc(var(--dqs-cell-control) + 2px);
+  }
+  .dqs-sticky{padding-block:2px;gap:0}
+  .dqs-compact-head{grid-template-columns:minmax(0,1fr);gap:4px}
+  .dqs-header-day,.dqs-header-actions{display:grid;align-items:stretch;gap:5px}
+  .dqs-header-day{grid-template-columns:minmax(0,1fr) max-content}
+  .dqs-header-actions{grid-template-columns:minmax(0,1fr) repeat(2,var(--dqs-header-control))}
+  .dqs-compact-head .dqs-chip-date{font-size:clamp(14px,4.1vw,18px);gap:5px}
+  .dqs-date-field{background:var(--dqs-accent-soft);border-color:var(--ed-work-border);color:var(--ed-work-hover)}
+  .dqs-date-long{display:inline}
+  .dqs-date-short{display:none}
+  .dqs-compact-head .dqs-date-chevron{flex-basis:clamp(27px,9vw,40px)}
+  .dqs-compact-head .dqs-date-chevron svg{width:20px;height:20px}
+  .dqs-compact-head .dqs-chip-score{font-size:clamp(14px,4vw,17px);padding-inline:9px}
+  .dqs-compact-head .dqs-segment-btn{flex:1;min-height:calc(var(--dqs-header-control) - 6px);font-size:clamp(13px,3.8vw,16px)}
+  .dqs-compact-head :is(.dqs-header-help,.dqs-profile-link) svg{width:22px;height:22px}
+  .dqs-body-card>.dqs-table,.dqs-body-card>.dqs-score-wrap,.dqs-score-wrap>.dqs-matrix{flex:1 0 auto}
+  .dqs-score-wrap{display:flex;flex-direction:column}
+  .dqs-cat-pill{min-height:var(--dqs-cell-control);font-size:clamp(12px,min(3.9vw,calc(var(--dqs-cell-control)*.53)),16px)}
+  .dqs-cat-icon,.dqs-mini-icon{font-size:clamp(16px,calc(var(--dqs-cell-control)*.63),24px)}
+  .dqs-counter{width:100%;grid-template-columns:minmax(24px,1fr) minmax(27px,1.3fr) minmax(24px,1fr);max-width:145px}
+  .dqs-counter-btn,.dqs-counter-value,.dqs-score-cell{height:var(--dqs-cell-control)}
+  .dqs-counter-btn{font-size:clamp(16px,calc(var(--dqs-cell-control)*.62),23px)}
+  .dqs-counter-value,.dqs-total{font-size:clamp(13px,3.7vw,17px);line-height:1.15}
+  .dqs-check{width:min(22px,var(--dqs-cell-control));height:min(22px,var(--dqs-cell-control));margin:0}
+  .dqs-mini-icon{min-height:var(--dqs-cell-control)}
+  .dqs-matrix th,.dqs-score-cell{font-size:clamp(11px,3.3vw,15px)}
+}
+@media(max-width:700px) and (max-height:620px){
+  .dqs-cat-pill{padding-block:0;gap:3px}
+  .dqs-matrix th{padding-block:1px}
 }
 
 </style>
@@ -4136,9 +4177,10 @@ function renderShell(bodyHtml){
   const accountLabel = MANAGED_TARGET && !APP_CONTEXT.nativeManager ? 'Вернуться в админку' : 'Личный кабинет';
   const views = [{key:'diary',label:'Дневник'}, {key:'scores',label:'Баллы'}];
   return `
-    <div class="dqs-shell">
+    <div class="dqs-shell" style="--dqs-category-count:${CATEGORIES.length}">
       <div class="dqs-sticky">
         <div class="dqs-compact-head">
+          <div class="dqs-header-day">
           <div class="dqs-date-field">
             <button type="button" class="dqs-date-chevron" data-dqs-day-shift="-1" aria-label="Предыдущий день" ${currentDay<=1?'disabled':''}>
               ${headerIcon('chevron-down')}
@@ -4155,6 +4197,8 @@ function renderShell(bodyHtml){
           </div>
           <button type="button" class="dqs-chip dqs-chip-score" aria-label="Баллы за выбранный день: ${formatScore(total)}"
             onclick="showDqsSummary()">DQS ${formatScore(total)}</button>
+          </div>
+          <div class="dqs-header-actions">
           <div class="dqs-segment" role="group" aria-label="Вид дневника">
             ${views.map(({key,label})=>`
               <button type="button" class="dqs-segment-btn ${currentView===key?'active':''}" aria-pressed="${currentView===key}"
@@ -4167,6 +4211,7 @@ function renderShell(bodyHtml){
           <a class="dqs-profile-link ed-app-account-link" href="${escapeHtml(accountUrl)}" aria-label="${accountLabel}" title="${accountLabel}">
             ${headerIcon(MANAGED_TARGET && !APP_CONTEXT.nativeManager ? 'arrow-left' : 'user-round')}
           </a>
+          </div>
         </div>
       </div>
       ${bodyHtml}
@@ -4176,7 +4221,6 @@ function renderShell(bodyHtml){
 
 function bindCompactDayNavigation(){
   const root = document.getElementById('dqs-app');
-  let start = null;
   root.addEventListener('click', event=>{
     const arrow=event.target.closest('[data-dqs-day-shift]');
     if(!arrow)return;
@@ -4188,24 +4232,6 @@ function bindCompactDayNavigation(){
       (next||root.querySelector('.dqs-chip-date'))?.focus({preventScroll:true});
     }
   });
-  root.addEventListener('touchstart', event=>{
-    start = null;
-    if(event.touches.length!==1 || !event.target.closest('.dqs-compact-head,.dqs-body-card') ||
-       (event.target.closest('button,input,textarea,select,a,dialog') && !event.target.closest('.dqs-chip-date')))return;
-    const touch=event.touches[0];
-    start={x:touch.clientX,y:touch.clientY};
-  }, {passive:true});
-  root.addEventListener('touchcancel',()=>{start=null;}, {passive:true});
-  root.addEventListener('touchend', event=>{
-    if(!start)return;
-    const touch=event.changedTouches[0];
-    const x=touch.clientX-start.x, y=touch.clientY-start.y;
-    start=null;
-    if(Math.abs(x)<40 || Math.abs(x)<Math.abs(y)*1.45)return;
-    if(event.cancelable)event.preventDefault();
-    if(x<0)nextDay();
-    else previousDay();
-  }, {passive:false});
   root.addEventListener('keydown', event=>{
     if(!event.target.closest('.dqs-compact-head .dqs-chip-date'))return;
     if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
