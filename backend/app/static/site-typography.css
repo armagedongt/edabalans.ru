@@ -36,6 +36,7 @@
   --ed-work-soft:#edf8ff;
   --ed-work-border:#b9dff3;
   --ed-work-selected:#d9effb;
+  --ed-color-deep-blue:#1262ee;
   /* Категориальные заливки. Берём подряд от 01 столько оттенков, сколько нужно экрану. */
   --ed-category-tone-01:#e6eef9;
   --ed-category-tone-02:#e8f5de;
