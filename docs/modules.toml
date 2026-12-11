@@ -518,7 +518,7 @@ owns_routes = ["*/apps/dqs*", "*/api/apps/dqs*", "*/dqs"]
 
 [[modules]]
 id = "products.strength"
-reads_from = ["platform.web_design", "platform.content", "platform.crm", "products.masterclass.runtime"]
+reads_from = ["platform.web_design", "platform.content", "platform.crm", "products.masterclass.runtime", "products.metabolism"]
 events_out = ["messaging.telegram.engine"]
 admin_catalog = [{ category = "applications", order = 20, url = "/admin/strength", label = "Силовые", hub_url = "https://похудение-это-есть.рф/training", hub_label = "Силовые тренировки", icon = "💪", description = "Дневник, планы и статистика тренировок." }]
 parent = "products"
@@ -527,6 +527,9 @@ depends_on = ["platform.auth", "platform.commerce", "messaging.telegram.engine",
 owns_files = [
   "backend/app/static/apps/strength.html", "legacy/google/strength/**",
   "backend/app/static/strength-journal.css", "backend/app/static/strength-journal-model.js",
+  "backend/app/strength_energy.py", "backend/app/static/strength-energy.js",
+  "backend/app/static/strength-energy-guide.html", "backend/app/static/strength-energy-guide.js",
+  "backend/tests/test_strength_energy.py", "backend/tests/strength-energy.test.cjs",
   "backend/app/static/strength-template-board.js", "backend/tests/strength-template-board.test.cjs",
   "backend/tests/test_strength_template_board.py", "backend/tests/browser/strength-template-board.e2e.mjs",
   "backend/app/static/strength-progression-model.mjs",
@@ -564,7 +567,7 @@ owns_files = [
   "docs/plans/STRENGTH_PROGRESSION_REFINEMENT.md",
 ]
 owns_tables = ["strength_states", "strength_exercises"]
-owns_routes = ["*/apps/strength*", "*/api/apps/strength*", "*/internal/strength-plan", "*/assets/strength-exercises/*", "*/assets/strength-tutorial/*", "*/training", "*/strength"]
+owns_routes = ["*/apps/strength*", "*/api/apps/strength*", "*/admin/api/apps/strength/energy-rules*", "*/internal/strength-plan", "*/assets/strength-exercises/*", "*/assets/strength-tutorial/*", "*/training", "*/strength"]
 
 [[modules]]
 id = "products.training"
@@ -592,6 +595,7 @@ depends_on = ["platform.auth", "platform.commerce"]
 owns_files = [
   "backend/app/static/apps/metabolism.html", "legacy/google/metabolism/**",
   "backend/app/static/apps/metabolism-old.html", "backend/app/metabolism_service.py",
+  "backend/app/static/metabolism-basal.js",
   "backend/migrations/versions/20260918_0043_metabolism_three_variants.py",
   "backend/tests/test_metabolism_account.py", "backend/tests/browser/metabolism.e2e.mjs", "backend/tests/browser/metabolism-owner.e2e.mjs", "docs/knowledge-base/modules/metabolism/**",
   "work/metabolism-account-integration-20260917/**",

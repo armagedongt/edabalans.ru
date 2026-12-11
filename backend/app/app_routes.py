@@ -71,7 +71,10 @@ from app.intensive_web_access import (
     state_payload,
 )
 from app.account_auth_routes import require_native_user
-from app.metabolism_service import require_metabolism_user
+from app.metabolism_service import require_metabolism_user, saved_basal_profile
+from app.strength_energy import (
+    PublishEnergyRules, RestoreEnergyRules, active_rules, exercise_energy, publish_rules, restore_rules, rules_payload,
+)
 from app.questionnaire_person_service import person_parameters
 from app.config import Settings, get_settings
 from app.product_catalog_service import PRODUCT_CONNECTIONS
@@ -692,6 +695,8 @@ def homepage_mobile_preview_asset(asset_name: str) -> FileResponse:
 
 @router.get("/apps/{app_code}.html", include_in_schema=False)
 def app_fragment(app_code: str) -> Response:
+    if app_code == "strength-energy-guide":
+        return FileResponse(STATIC_DIR / "strength-energy-guide.html", headers={"Cache-Control": "no-cache"})
     if app_code not in {"account", "dqs", "strength", "metabolism", "metabolism-old", "metabolism-visual-v2", "recipes", "masterclass-course", "calories-course", "recipes-course", "masterclass-sales", "onboarding-questionnaire", "masterclass-offers", "recipes-part-1", "recipes-part-2", "closing-review", "personal-access", "video-player"}:
         raise HTTPException(status_code=404, detail="app not found")
     product_code = "recipes" if app_code in {"recipes-part-1", "recipes-part-2"} else next(
@@ -948,7 +953,7 @@ def app_asset(asset_name: str) -> FileResponse:
         return public_asset(STATIC_DIR.parents[2] / "content" / "article-components" / filename)
     if asset_name not in {
         "dqs-favicon.svg", "strength-favicon.svg", "metabolism-favicon.svg",
-        "strength-journal.css", "strength-journal-model.js", "strength-template-board.js", "strength-progression-model.mjs", "app-client-picker.mjs", "messenger-connection.mjs",
+        "strength-journal.css", "strength-journal-model.js", "strength-template-board.js", "strength-progression-model.mjs", "strength-energy.js", "strength-energy-guide.js", "metabolism-basal.js", "app-client-picker.mjs", "messenger-connection.mjs",
         "strength.webmanifest", "strength-pwa-180.png", "strength-pwa-192.png", "strength-pwa-512.png",
         "account-pwa-512.png",
         "masterclass.js", "masterclass.css", "app-shell.css", "max-logo.png", "site-typography.css",
@@ -1384,6 +1389,8 @@ def strength_account_catalog(db: Session, state: StrengthState) -> list[dict[str
             "media_url": item["media_url"],
             "guide": item["guide"],
             "training": item.get("training"),
+            "energy_category": item["energy_category"],
+            "energy_unit": item["energy_unit"],
         }
         for item in BASE_STRENGTH_EXERCISES
     }
@@ -1401,6 +1408,8 @@ def strength_account_catalog(db: Session, state: StrengthState) -> list[dict[str
                 "muscles": "",
                 "tips": [],
                 "media_url": "",
+                "energy_category": setting.get("energy_category"),
+                "energy_unit": setting.get("energy_unit"),
             }
     referenced_ids = {
         str(setting.get("exercise_id"))
@@ -1446,6 +1455,11 @@ def strength_account_catalog(db: Session, state: StrengthState) -> list[dict[str
                     "tips": [],
                     "media_url": "",
                 }
+    for setting in (state.hidden_exercises or []):
+        if isinstance(setting, dict) and setting.get("scope") == "energy":
+            item = items.get(setting.get("exercise_id"))
+            if item and item["source"] != "base":
+                item.update(energy_category=setting.get("energy_category"), energy_unit=setting.get("energy_unit"))
     return list(items.values())
 
 
@@ -1749,6 +1763,9 @@ def strength_payload(db: Session, state: StrengthState, user_id: uuid.UUID, work
             "legacy_session_number": workout.get("legacy_session_number", ""),
             "date_inferred": workout.get("date_inferred") is True,
             "date_unknown": workout.get("date_unknown") is True,
+            "actual_duration_minutes": workout.get("actual_duration_minutes"),
+            "timer_started_at": workout.get("timer_started_at"),
+            "timer_finished_at": workout.get("timer_finished_at"),
             "removed_exercise_ids": workout.get("removed_exercise_ids", []),
         })
         if workout.get("source") == "model_example_at_owner_request":
@@ -1852,6 +1869,37 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
             workout = strength_payload(db, state, user.id, workout_type, catalog_only=str(body.get("catalog_only") or "") == "1")
             workout["selected_type"] = workout_type
             payload = {"ok": True, "user": user_payload, "workout": workout}
+        elif action == "getWorkoutEnergy":
+            profile = None
+            if admin_username:
+                profile = saved_basal_profile(db, user.id)
+            else:
+                try:
+                    require_metabolism_user(db, user)
+                except AppAccessError:
+                    pass
+                else:
+                    profile = saved_basal_profile(db, user.id)
+            payload = {"ok": True, **rules_payload(active_rules(db)), "basal_profile": profile}
+        elif action == "saveExerciseEnergy":
+            if request.method != "POST":
+                raise HTTPException(405, "Требуется POST")
+            state = db.scalar(select(StrengthState).where(StrengthState.id == state.id)
+                              .execution_options(populate_existing=True).with_for_update())
+            if state is None or body.get("version") is None or int(body["version"]) != int(state.version or 0):
+                raise ValueError("STRENGTH_STATE_CONFLICT")
+            exercise_id = str(body.get("exercise_id") or "")
+            item = next((item for item in strength_account_catalog(db, state) if item["exercise_id"] == exercise_id), None)
+            if not item or item["source"] == "base":
+                raise ValueError("Категория общего упражнения задаётся в каталоге")
+            energy = exercise_energy(body.get("energy_category"), body.get("energy_unit"))
+            state.hidden_exercises = [
+                setting for setting in state.hidden_exercises or []
+                if not (isinstance(setting, dict) and setting.get("scope") == "energy"
+                        and setting.get("exercise_id") == exercise_id)
+            ] + [{"scope": "energy", "exercise_id": exercise_id, **energy}]
+            state.version += 1
+            payload = {"ok": True, "version": state.version, **energy}
         elif action == "moveStrengthExercise":
             if request.method != "POST":
                 raise HTTPException(405, "Требуется POST")
@@ -1876,6 +1924,9 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
         elif action == "saveSession":
             workout_type = int(body.get("workout_type") or 0)
             session = body.get("session") or {}
+            actual_minutes = session.get("actual_duration_minutes")
+            if actual_minutes is not None and (type(actual_minutes) is not int or not 1 <= actual_minutes <= 1440):
+                raise ValueError("Укажите фактическое время от 1 до 1440 минут")
             state = db.scalar(
                 select(StrengthState)
                 .where(StrengthState.id == state.id)
@@ -1943,6 +1994,14 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                     if expected and re.fullmatch(r"[0-9a-f]{64}", restore_token) and hmac.compare_digest(expected, restore_token):
                         source = "model_example_at_owner_request"
                 item = {**(existing or {}), **session, "session_id": session_id, "workout_type": workout_type, "session_number": number, "updated_at": now, "created_at": (existing or {}).get("created_at") or now, "source": source}
+                timer_start = item.get("timer_started_at")
+                timer_end = item.get("timer_finished_at")
+                latest_timer_time = int(datetime.now(timezone.utc).timestamp() * 1000) + 300_000
+                if any(value is not None and (type(value) is not int or not 946_684_800_000 <= value <= latest_timer_time)
+                       for value in (timer_start, timer_end)):
+                    raise ValueError("INVALID_WORKOUT_TIMER")
+                if timer_end is not None and (timer_start is None or timer_end < timer_start):
+                    raise ValueError("INVALID_WORKOUT_TIMER")
                 previous_exercises = {
                     str(exercise.get("exercise_id")): exercise
                     for exercise in (existing or {}).get("exercises", [])
@@ -2017,8 +2076,10 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 raise ValueError("STRENGTH_STATE_VERSION_REQUIRED")
             if int(expected_version) != int(state.version or 0):
                 raise ValueError("STRENGTH_STATE_CONFLICT")
-            settings = [item for item in (state.hidden_exercises or []) if int(item.get("workout_type", 0)) != workout_type]
-            settings.extend({**item, "workout_type": workout_type} for item in (body.get("exercises") or []))
+            settings = [item for item in (state.hidden_exercises or [])
+                        if item.get("scope") in {"catalog", "energy"} or int(item.get("workout_type", 0)) != workout_type]
+            settings.extend({**item, "workout_type": workout_type} for item in (body.get("exercises") or [])
+                            if item.get("scope") not in {"catalog", "energy"})
             state.hidden_exercises = settings
             state.version += 1
             payload = {"ok": True, "version": state.version}
@@ -2096,12 +2157,17 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 elif source == "custom":
                     if not exercise_id.startswith("custom-") or not exercise_name:
                         raise ValueError("INVALID_CUSTOM_EXERCISE")
+                    previous = existing_by_id.get(exercise_id, {})
+                    category = item.get("energy_category") or previous.get("energy_category")
+                    unit = item.get("energy_unit") or previous.get("energy_unit")
+                    energy = exercise_energy(category, unit) if category or unit or not previous else {}
                     custom_catalog.append({
                         "scope": "catalog",
                         "exercise_id": exercise_id,
                         "exercise_name": exercise_name,
                         "catalog_active": item.get("catalog_active") is not False,
                         "source": "custom",
+                        **energy,
                     })
                     renamed_custom[exercise_id] = exercise_name
                 normalized.append({
@@ -2170,7 +2236,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
             state.workouts = add_workout_exercises(
                 state.workouts or [], body["workout_exercise_additions"], strength_account_catalog(db, state)
             )
-        if admin_username and action in {"saveSession", "moveStrengthExercise", "saveExerciseSettings", "saveExerciseCatalog", "saveWorkoutTypes"} and payload.get("ok"):
+        if admin_username and action in {"saveSession", "moveStrengthExercise", "saveExerciseSettings", "saveExerciseCatalog", "saveExerciseEnergy", "saveWorkoutTypes"} and payload.get("ok"):
             db.add(AdminAppEdit(
                 admin_username=admin_username,
                 target_user_id=user.id,
@@ -2186,6 +2252,25 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
     except (AppAccessError, ValueError, TypeError, json.JSONDecodeError) as exc:
         db.rollback()
         return JSONResponse(error(str(exc)))
+
+
+@router.get("/api/apps/strength/energy-rules")
+def strength_energy_rules(db: Session = Depends(get_db)) -> JSONResponse:
+    return JSONResponse(rules_payload(active_rules(db)), headers={"Cache-Control": "no-store"})
+
+
+@router.put("/admin/api/apps/strength/energy-rules")
+def update_strength_energy_rules(
+    body: PublishEnergyRules, owner: str = Depends(require_application_manager), db: Session = Depends(get_db),
+) -> JSONResponse:
+    return JSONResponse(rules_payload(publish_rules(db, body, owner)), headers={"Cache-Control": "no-store"})
+
+
+@router.post("/admin/api/apps/strength/energy-rules/restore/{version}")
+def restore_strength_energy_rules(
+    version: int, body: RestoreEnergyRules, owner: str = Depends(require_application_manager), db: Session = Depends(get_db),
+) -> JSONResponse:
+    return JSONResponse(rules_payload(restore_rules(db, version, body.expected_version, owner)), headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/apps/metabolism")

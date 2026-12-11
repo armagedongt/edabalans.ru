@@ -39,11 +39,13 @@ async function open(width,managed=false,options={}){
     const type=Number(data.type)||1,selected=lists[type]||[];
     response.workout={selected_type:type,version,workout_types:structuredClone(types),sessions:structuredClone(history),
      exercise_catalog:guides.map((g,i)=>({exercise_id:g.code,exercise_name:g.name,full_name:g.full_name,short_name:g.short_name,source:'base',catalog_active:true,active:selected.includes(g.code),sort_order:selected.includes(g.code)?selected.indexOf(g.code)+1:100+i,guide:g.guide})).concat(extra.map((g,i)=>({...g,active:selected.includes(g.exercise_id),sort_order:selected.includes(g.exercise_id)?selected.indexOf(g.exercise_id)+1:200+i}))),
-     session_exercises:[{session_id:'old',exercise_id:ids[0],exercise_name:guides[0].name,sort_order:1}],
-     sets:[{session_id:'old',exercise_id:ids[0],set_number:1,plan_weight:35,plan_reps:12,fact_weight:35,fact_reps:13,rpe:8}]};
+     session_exercises:[{session_id:'old',exercise_id:ids[0],exercise_name:guides[0].name,sort_order:1},
+      {session_id:'archived',exercise_id:ids[0],exercise_name:guides[0].name,sort_order:1}],
+     sets:[{session_id:'old',exercise_id:ids[0],set_number:1,plan_weight:35,plan_reps:12,fact_weight:35,fact_reps:13,rpe:8},
+      {session_id:'archived',exercise_id:ids[0],set_number:1,plan_weight:35,plan_reps:12}]};
     if(options.sources){
      response.workout.session_exercises.push({session_id:'old',exercise_id:'legacy-unused',exercise_name:'Старая тяга из истории',sort_order:2});
-     response.workout.sets.push({session_id:'old',exercise_id:'legacy-unused',set_number:1,fact_weight:20,fact_reps:12,rpe:7});
+     response.workout.sets.push({session_id:'old',exercise_id:'legacy-unused',set_number:1,fact_weight:20,fact_reps:12,rpe:8});
     }
    }
    if(options.sources&&data.action==='saveExerciseCatalog'){
@@ -69,7 +71,7 @@ async function open(width,managed=false,options={}){
   if(!asset.href.startsWith(root.href))return route.abort();
   try{return route.fulfill({contentType:({'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp'})[path.extname(asset.pathname)]||'application/octet-stream',body:await readFile(asset)});}catch{return route.abort();}
  });
- await page.goto('http://127.0.0.1:8823'+(options.adminShell?'/admin/strength?user=fixture':'/template-board-fixture'));await page.locator('.st-view-toggle').waitFor();await page.evaluate(()=>document.fonts.ready);
+ await page.goto('http://127.0.0.1:8823'+(options.adminShell?'/admin/strength?user=fixture':'/template-board-fixture'));await page.locator('.st-session-toolbar [data-journal-mode-choice]').first().waitFor({state:'attached'});await page.evaluate(()=>document.fonts.ready);
  const journalToolbar=page.locator('.st-session-toolbar');
  const journalHeight=(await journalToolbar.boundingBox()).height;
  const journalNavigation=page.getByRole('navigation',{name:'Разделы тренировок'});
@@ -89,6 +91,7 @@ async function open(width,managed=false,options={}){
      assert(await trigger.evaluate(button=>button.scrollWidth<=button.clientWidth+1),'app icon, text and chevron fit the button');
    }
  }
+ assert.equal(await journalToolbar.locator('.st-types button').filter({hasText:/^История упражнений$/}).count(),0);
  await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
  if(options.moduleFail)await page.getByRole('button',{name:'Обновить страницу',exact:true}).waitFor();
  else if(options.failRead)await page.getByText('SYNTHETIC_CATALOG_ERROR').waitFor();else await page.locator('[data-board-list="3"]').waitFor();
@@ -225,7 +228,7 @@ try{
    await page.locator('#st-template-board-status').getByRole('button',{name:'Повторить',exact:true}).click();await saved(page);assert.deepEqual(test.lists[3],draft);
    test.externalEdit();await (await exerciseRow(page,3,(await entries(page,3))[0])).locator('[data-board-handle]').focus();await page.keyboard.press('ArrowDown');
    await page.locator('#st-template-board-status.error').waitFor();const count=test.writes.length,actual=test.lists[3];
-   await page.locator('#st-template-board-status').getByRole('button',{name:'Загрузить актуальное',exact:true}).click();await page.locator('.st-view-toggle').waitFor();
+   await page.locator('#st-template-board-status').getByRole('button',{name:'Загрузить актуальное',exact:true}).click();await page.locator('.st-session-toolbar [data-journal-mode-choice]').first().waitFor({state:'attached'});
    await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();await list(page,3).waitFor();
    assert.equal(test.writes.length,count,'loading actual state does not replay a stale template board');assert.deepEqual(await entries(page,3),actual);
    const deleteTemplate=page.getByRole('button',{name:'Удалить шаблон 3',exact:true});
@@ -250,7 +253,7 @@ try{
   assert(test.writes.length>before);assert.deepEqual(test.errors,[]);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   const snapshot=test.lists,active=await page.locator('[data-board-list]').evaluateAll(lists=>lists.map(list=>Number(list.dataset.boardList)));
-  await page.reload();await page.locator('.st-view-toggle').waitFor();await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();await list(page,active.at(-1)).waitFor();
+  await page.reload();await page.locator('.st-session-toolbar [data-journal-mode-choice]').first().waitFor({state:'attached'});await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();await list(page,active.at(-1)).waitFor();
   for(const type of active)assert.deepEqual(await entries(page,type),snapshot[type]);
   results.push({width,managed,touch,version:test.version});await test.context.close();
  }
@@ -280,6 +283,8 @@ try{
   await page.screenshot({path:path.join(out,`${engine}-${width}-${managed?'managed':'self'}-custom-form.png`)});
   if(width===430&&!managed)test.failNext();
   assert.equal(await other.locator('[data-board-custom]').inputValue(),'Новое личное');
+  await other.locator('[name=energy_category]').selectOption('medium');
+  await other.locator('[name=energy_unit]').selectOption('reps');
   await other.locator('[data-board-custom]').fill(customName);await other.getByRole('button',{name:'Добавить',exact:true}).click();
   if(width===430&&!managed){await page.locator('#st-template-board-status.error').waitFor();await page.getByRole('button',{name:'Повторить',exact:true}).click();}
   await saved(page);const created=(await entries(page,2)).find(id=>id.startsWith('custom-'));
@@ -287,11 +292,13 @@ try{
   assert.deepEqual((await entries(page,2)).slice(0,-1),beforeCreation,'creation preserves the saved drag order');
   assert.deepEqual(test.lists[2].slice(0,-1),beforeCreation,'the server receives the saved drag order');
   assert.equal(test.writes.at(-1).exercises.find(e=>e.exercise_id===created).exercise_name,customName);
+  assert.equal(test.writes.at(-1).exercises.find(e=>e.exercise_id===created).energy_category,'medium');
   assert.equal(await (await exerciseRow(page,2,created)).locator(':scope > span').evaluate(e=>e.firstChild.textContent.trim()),customName);assert.equal(await other.locator('img').count(),0);
   if(width===1440&&managed){
    const release=test.holdNext(),start=test.writes.length;
    await (await exerciseRow(page,1,ids[0])).locator('[data-board-handle]').focus();await page.keyboard.press('ArrowDown');
    await other.getByRole('button',{name:'Добавить упражнение',exact:false}).click();await other.getByRole('button',{name:'Добавить своё упражнение',exact:false}).click();
+   await other.locator('[name=energy_category]').selectOption('light');await other.locator('[name=energy_unit]').selectOption('reps');
    await other.locator('[data-board-custom]').fill('Второе личное');await other.getByRole('button',{name:'Добавить',exact:true}).click();
    const second=(await entries(page,2)).find(id=>id.startsWith('custom-')&&id!==created);
    await (await exerciseRow(page,2,second)).locator('[data-board-handle]').focus();await page.keyboard.press('ArrowRight');
@@ -300,6 +307,7 @@ try{
    const releaseAgain=test.holdNext();
    const first=await exerciseRow(page,1,ids[0]);await first.locator('[data-board-handle]').focus();await page.keyboard.press('ArrowUp');await page.keyboard.press('ArrowDown');
    await other.getByRole('button',{name:'Добавить упражнение',exact:false}).click();await other.getByRole('button',{name:'Добавить своё упражнение',exact:false}).click();
+   await other.locator('[name=energy_category]').selectOption('heavy');await other.locator('[name=energy_unit]').selectOption('seconds');
    await other.locator('[data-board-custom]').fill('Третье личное');await other.getByRole('button',{name:'Добавить',exact:true}).click();
    const third=(await entries(page,2)).find(id=>id.startsWith('custom-')&&id!==created);
    releaseAgain();await saved(page);assert(test.lists[2].includes(third),'a pre-existing pending snapshot cannot undo custom creation');
@@ -310,17 +318,18 @@ try{
   await column.getByRole('button',{name:'Добавить упражнение',exact:false}).click();
   const heading=page.getByRole('heading',{name:'Редактирование шаблонов',exact:true});if(width===430)await heading.tap();else await heading.click();
   assert.equal(await page.locator('[data-board-search]').count(),0,'click outside the board dismisses search');
+  if(await page.locator('dialog.ed-client-popup[open]').isVisible())await page.keyboard.press('Escape');
   await (await exerciseRow(page,1,'legacy-active')).getByRole('button',{name:'Убрать из шаблона',exact:true}).click();await saved(page);
   assert(!(await entries(page,1)).includes('legacy-active'));
-  await page.reload();await page.locator('.st-view-toggle').waitFor();
+  await page.reload();await page.locator('.st-session-toolbar [data-journal-mode-choice]').first().waitFor({state:'attached'});
   await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();await list(page,2).waitFor();
   assert.deepEqual((await entries(page,2)).slice(0,beforeCreation.length),beforeCreation,'existing order survives reloading after creation');
   assert.equal(await (await exerciseRow(page,2,created)).locator(':scope > span').evaluate(e=>e.firstChild.textContent.trim()),customName,'the entered name survives reloading');
   await page.evaluate(()=>ST.openExerciseStats('legacy-unused'));
-  assert.equal(await page.locator('.st-analysis option[value="legacy-unused"]').count(),1,'historical exercise remains available in statistics');
+  assert.equal(await page.locator('.st-analysis button[data-exercise-id="legacy-unused"]').count(),1,'historical exercise remains available in statistics');
   const statistics=page.locator('.st-internal-toolbar');
   for(const [label,body,view] of [
-    ['Календарь','.st-calendar-legend','stats'],
+    ['Календарь','.st-calendar-legend','calendar'],
     ['Статистика','.st-volume-stats','statistics'],
     ['Анализ','.st-analysis','analysis'],
   ]){
@@ -363,7 +372,7 @@ try{
  const adminPicker=adminEditor.page.getByRole('dialog',{name:'Выбрать клиента'});
  await adminPicker.getByRole('searchbox').waitFor();
  await adminPicker.getByRole('button',{name:'Закрыть',exact:true}).click();
- await adminEditor.page.getByRole('button',{name:'Готово',exact:true}).click();
+ await adminEditor.page.getByRole('button',{name:'Вернуться к тренировкам',exact:true}).click();
  await adminEditor.page.locator('.admin-strength-toolbar').waitFor({state:'visible'});
  assert.deepEqual(adminEditor.errors,[]);
  await adminEditor.context.close();
@@ -383,7 +392,7 @@ try{
   assert.equal(await long.page.locator('.st-template-board').evaluate(e=>e.scrollTop),0,'no inner vertical scrolling');
   assert.deepEqual(await entries(long.page,1),[...ids.slice(1,13),ids[0],ids[13]]);await long.context.close();
   const options={moduleFail:true},missing=await open(430,false,options);assert.deepEqual(missing.errors,[]);assert.equal(missing.writes.length,0);
-  options.moduleFail=false;await missing.page.getByRole('button',{name:'Обновить страницу',exact:true}).click();await missing.page.locator('.st-view-toggle').waitFor();
+  options.moduleFail=false;await missing.page.getByRole('button',{name:'Обновить страницу',exact:true}).click();await missing.page.locator('.st-session-toolbar [data-journal-mode-choice]').first().waitFor({state:'attached'});
   await missing.page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();await list(missing.page,3).waitFor();await missing.context.close();
  }
  await writeFile(path.join(out,'results.json'),JSON.stringify(results,null,2));

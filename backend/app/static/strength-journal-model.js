@@ -2,7 +2,7 @@
   'use strict';
   function empty(value){ return value === '' || value === null || value === undefined; }
   function completion(set){
-    if(['planWeight','planReps','factWeight','factReps'].some(function(key){return empty(set[key]);})) return 'neutral';
+    if(empty(set.planReps)||empty(set.factReps)||empty(set.planWeight)!==empty(set.factWeight))return 'neutral';
     if(Number(set.factWeight)<Number(set.planWeight)) return 'under';
     if(Number(set.factWeight)>Number(set.planWeight)) return 'over';
     if(Number(set.factReps)<Number(set.planReps)) return 'under';
@@ -46,6 +46,20 @@
   function performed(set){
     return Number.isFinite(Number(set.factReps))&&Number(set.factReps)>0;
   }
+  function exercisePerformed(exercise){return (exercise.sets||[]).some(performed);}
+  function exerciseSkipped(exercise){
+    var sets=exercise.sets||[];
+    return sets.some(function(set){return Number(set.planReps)>0;})&&
+      !hasFact(exercise)&&!sets.some(function(set){return set.completed;});
+  }
+  function workoutLayout(sessions){
+    var indices=sessions.map(function(_,index){return index;}).filter(function(index){
+      return sessions[index].exercises.some(exercisePerformed);
+    }).sort(function(a,b){
+      return String(sessions[b].date||'').localeCompare(String(sessions[a].date||''))||compareSessions(sessions[b],sessions[a]);
+    });
+    return {indices:indices,aligned:true};
+  }
   function compareSessions(left,right){
     var a=Number(left.number)||0,b=Number(right.number)||0;
     if(a&&b)return a-b;
@@ -85,6 +99,7 @@
     }
     var indices=sessions.map(function(_,index){return index;}).sort(function(a,b){return compareSessions(sessions[a],sessions[b]);});
     var allHistory=options.all&&focus<0;
+    if(options.templateOnly&&!options.all&&focus<0)indices=indices.filter(function(index){return Number(sessions[index].workoutType)===Number(options.type);});
     if(allHistory)indices=indices.filter(function(index){return sessionHasRecord(sessions[index]);});
     var aligned=options.compact!==true,maxRecords=0;
     rows.forEach(function(row){
@@ -100,6 +115,17 @@
       });
     });
     indices=indices.filter(function(index){return (options.compact && index===focus)||rows.some(function(row){return row.indices.indexOf(index)>=0;});});
+    // A deliberately removed exercise should not leave a full row of placeholders.
+    rows=rows.filter(function(row){
+      var id=String(row.item.exercise_id);
+      var removed=sessions.some(function(session,index){
+        return (focus>=0?index===focus:Number(session.workoutType)===Number(options.type))&&
+          (session.removedExerciseIds||[]).includes(id);
+      });
+      return !removed||row.indices.some(function(index){
+        return sessions[index].exercises.some(function(exercise){return String(exercise.id)===id;});
+      });
+    });
     rows.forEach(function(row){
       if(aligned)row.indices=indices.slice();
       if(!row.indices.length)row.indices=[-1];
@@ -108,7 +134,7 @@
     var upcoming=indices.filter(function(index){return options.pendingIds.has(sessions[index].session_id) || index===focus;});
     return {rows:rows,indices:indices,upcoming:upcoming,columns:Math.max(1,maxRecords),aligned:aligned};
   }
-  var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate,hasFact:hasFact,hasRecord:hasRecord,sessionHasRecord:sessionHasRecord,performed:performed,compareSessions:compareSessions,displayNumbers:displayNumbers,journalLayout:journalLayout};
+  var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate,hasFact:hasFact,hasRecord:hasRecord,sessionHasRecord:sessionHasRecord,performed:performed,compareSessions:compareSessions,exercisePerformed:exercisePerformed,exerciseSkipped:exerciseSkipped,workoutLayout:workoutLayout,displayNumbers:displayNumbers,journalLayout:journalLayout};
   if(typeof module!=='undefined' && module.exports) module.exports=api;
   else root.StrengthJournalModel=api;
 })(typeof window!=='undefined' ? window : globalThis);
