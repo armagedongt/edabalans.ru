@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.account_auth_routes import ACCOUNT_MANAGER_EMAIL, native_session_actor, primary_email
 from app.auth import admin_identity, security, session_admin
 from app.database import get_db
-from app.models import DqsState, ManagedDocumentVersion, MetabolismState, StrengthState, TelegramTrackingEvent, User, UserEmail
+from app.models import DqsState, ManagedDocumentVersion, MessengerAccount, MetabolismState, StrengthState, TelegramTrackingEvent, User, UserEmail
 from app.managed_documents import active_document, document_hash, publish_document
 
 OWNER_EMAIL = ACCOUNT_MANAGER_EMAIL
@@ -147,8 +147,28 @@ def managed_user(db: Session, user_id: str | uuid.UUID) -> User:
     return user
 
 
-def client_identity(db: Session, user: User) -> dict:
-    return {"user_id": str(user.id), "display_name": user.display_name or "", "email": primary_email(db, user.id)}
+def client_identity(db: Session, user: User, *, include_telegram: bool = False) -> dict:
+    if not include_telegram:
+        return {"user_id": str(user.id), "display_name": user.display_name or "", "email": primary_email(db, user.id)}
+    name = (user.display_name or "").strip()
+    email = primary_email(db, user.id)
+    if email and name.casefold() == email.casefold():
+        name = ""
+    username = None
+    if not name:
+        username = db.scalar(
+            select(MessengerAccount.username)
+            .where(
+                MessengerAccount.user_id == user.id, MessengerAccount.platform == "telegram",
+                MessengerAccount.username.is_not(None),
+            )
+            .order_by(MessengerAccount.is_preferred.desc(), MessengerAccount.id)
+            .limit(1)
+        )
+    return {
+        "user_id": str(user.id), "display_name": name, "email": email,
+        "telegram_username": f"@{username.lstrip('@')}" if username else None,
+    }
 
 
 def record_application_open(db: Session, user_id: uuid.UUID, app_code: str) -> None:

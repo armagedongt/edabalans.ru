@@ -508,12 +508,18 @@
     var adminUser = String(mount.getAttribute('data-edabalans-admin-user') || '');
     var supportsClientPicker = ['strength', 'dqs', 'metabolism', 'recipes'].indexOf(app) >= 0 && !adminUser;
     var nativeManager = supportsClientPicker && Boolean(new URLSearchParams(location.search).get('app_user'));
+    var navigationContext;
     function attachClientPicker(surface) {
       if (!supportsClientPicker) return;
       var contextRequest = mount.edabalansManagerContext ? Promise.resolve(mount.edabalansManagerContext) : managerContext();
-      return contextRequest.then(function (context) {
-        if (context.can_manage && surface.isConnected) return import(APP_HOST + '/assets/app-client-picker.mjs?v=20261209-inline-apps').then(function (picker) {
-          if (surface.isConnected) picker.mount(surface, app, context, APP_HOST);
+      return contextRequest.catch(function (error) {
+        console.warn('Выбор клиента:', error.message);
+        return {};
+      }).then(function (context) {
+        if (surface.isConnected) return import(APP_HOST + '/assets/app-client-picker.mjs?v=20261211-product-header').then(function (picker) {
+          if (!surface.isConnected) return;
+          if (context.can_manage) picker.mount(surface, app, context, APP_HOST);
+          else if (navigationContext) picker.mountPublicAppNavigation(surface, app, navigationContext, APP_HOST);
         });
       }).catch(function (error) { console.warn('Выбор клиента:', error.message); });
     }
@@ -549,6 +555,8 @@
           ? {mode: 'admin', targetUserId: adminUser, app: app, placement: placement, placementToken: placementToken, accountUrl: accountUrl, purchaseReturnUrl: purchaseReturnUrl, linkToken: linkToken, accountOffer: accountOffer, publicMasterclass: publicMasterclass, focusProductCode: focusProductCode}
           : {mode: 'user', app: app, placement: placement, placementToken: placementToken, accountUrl: accountUrl, purchaseReturnUrl: purchaseReturnUrl, linkToken: linkToken, accountOffer: accountOffer, publicMasterclass: publicMasterclass, focusProductCode: focusProductCode};
         window.EdabalansAppContext.nativeManager = Boolean(nativeManager);
+        navigationContext = window.EdabalansAppContext;
+        navigationContext.externalAdminToolbar = mount.hasAttribute('data-edabalans-external-admin-toolbar');
         if (app === 'metabolism' && adminUser && mount.hasAttribute('data-diary-metabolism')) {
           window.EdabalansAppContext.previewEmptyMetabolism = true;
         }

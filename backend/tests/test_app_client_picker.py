@@ -17,7 +17,7 @@ from app.account_security import token_hash
 from app.auth import ADMIN_COOKIE, admin_session_token
 from app.config import Settings, get_settings
 from app.database import Base, get_db
-from app.models import AccountCredential, AccountSession, AdminAppEdit, DqsState, MetabolismState, StrengthState, TelegramTrackingEvent, User, UserEmail, Resource, UserAccess
+from app.models import AccountCredential, AccountSession, AdminAppEdit, DqsState, MessengerAccount, MetabolismState, StrengthState, TelegramTrackingEvent, User, UserEmail, Resource, UserAccess
 from app.recipe_models import NutritionProduct
 
 
@@ -62,6 +62,26 @@ def test_owner_session_can_select_client_without_general_admin_access(setup):
     assert client.get('/admin/api/apps/users?app_code=strength').status_code == 401
     assert client.get(f'/admin/api/apps/metabolism/users/{ids[1]}/runtime?preview_empty=true').status_code == 401
     assert client.get('/api/account-auth/session').json()['email'] == 'armagedongt@gmail.com'
+
+
+def test_client_header_falls_back_to_telegram_in_authorized_contexts(setup):
+    client, factory, ids, sign_in = setup
+    with factory() as db:
+        db.get(User, ids[1]).display_name = None
+        db.add(MessengerAccount(user_id=ids[1], platform="telegram", platform_user_id="123", username="header_test", source="test"))
+        db.commit()
+
+    endpoint = '/api/apps/manager/context'
+    profile_endpoint = f'/admin/api/apps/metabolism/users/{ids[1]}'
+    sign_in(0)
+    response = client.get(endpoint, params={'app_user': str(ids[1])})
+    assert response.json()['selected']['telegram_username'] == '@header_test'
+    assert client.get(profile_endpoint).json()['user']['telegram_username'] == '@header_test'
+
+    sign_in(2)
+    forbidden_context = client.get(endpoint, params={'app_user': str(ids[1])}).json()
+    assert forbidden_context == {'ok': True, 'can_manage': False}
+    assert client.get(profile_endpoint).status_code == 401
 
 
 def test_favorites_persist_on_server_and_item_changes_do_not_replace_another_devices_list(setup):

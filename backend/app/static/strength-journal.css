@@ -444,6 +444,12 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 #strength-app .st-top-email{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #strength-app .st-top-email .ed-client-button{width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .st-header-tools{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:center;gap:4px;min-width:0}
+#strength-app .st-header-tools:has(>.ed-product-switch){grid-template-columns:repeat(2, 36px) max-content}
+#strength-app .st-top:has(>.ed-product-client-row) .ed-product-client-row .ed-client-button{width:auto}
+@media(max-width:700px){
+  #strength-app .st-top > .ed-product-client-row{grid-column:1/-1}
+  #strength-app .st-top:has(>.ed-product-client-row) > .st-header-tools{grid-column:1/-1;justify-self:end}
+}
 #strength-app .st-top .st-header-tools :is(.st-icon-link,.ed-app-switch-button){width:100%!important;min-width:0!important;height:36px;margin:0;padding:4px}
 #strength-app .st-top .st-app-symbol{display:grid;place-items:center;cursor:pointer}
 #strength-app .st-top .st-header-tools .st-app-icon{margin:0}
@@ -748,3 +754,9 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 #strength-app .st-public-app-switch .ed-switch-chevron,#strength-app .st-public-app-switch .ed-switch-chevron svg{width:12px}
 #strength-app .st-top .st-public-app-switch .st-app-symbol{display:flex;justify-content:center;align-items:center;gap:1px}
 #strength-app .st-public-app-switch .st-app-chevron{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+@media(max-width:700px){
+  #strength-app .st-top-email.ed-product-client-row > .ed-client-button{height:auto;min-height:26px;padding:2px 3px;border:0;background:transparent}
+  #strength-app .st-analysis-header:has(>.ed-product-client-row){flex-wrap:wrap}
+  #strength-app .st-analysis-header > .ed-product-client-row{order:-1;flex:0 0 100%;margin-inline-start:0}
+}

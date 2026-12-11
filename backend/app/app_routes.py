@@ -2273,7 +2273,11 @@ def admin_metabolism_get(
     user = managed_user(db, user_id)
     if preview_empty:
         require_admin(request, credentials)
-    parameters = {"personParameters": person_parameters(db, user_id), "name": user.display_name}
+    identity = client_identity(db, user, include_telegram=True)
+    parameters = {
+        "personParameters": person_parameters(db, user_id), "name": user.display_name,
+        "email": identity["email"], "telegram_username": identity["telegram_username"],
+    }
     state = db.scalar(select(MetabolismState).where(MetabolismState.user_id == user_id))
     if state is None and not preview_empty:
         raise HTTPException(status_code=404, detail="application state not found")
@@ -2335,8 +2339,8 @@ def app_manager_context(request: Request, app_user: str = "", db: Session = Depe
     actor = native_session_user(request, db)
     return JSONResponse({"ok": True, "can_manage": True,
             "dashboard_url": "/admin/client-diary",
-            "actor": client_identity(db, actor) if actor else None,
-            "selected": client_identity(db, managed_user(db, app_user)) if app_user else None}, headers={"Cache-Control": "no-store"})
+            "actor": client_identity(db, actor, include_telegram=True) if actor else None,
+            "selected": client_identity(db, managed_user(db, app_user), include_telegram=True) if app_user else None}, headers={"Cache-Control": "no-store"})
 
 
 ClientPickerApp = Literal["account", "strength", "dqs", "metabolism", "recipes", "dashboard"]
@@ -2630,13 +2634,15 @@ def admin_app_user(
     has_access = bool(
         active_resource_codes(db, user_id).intersection(app_resource_codes(app_code))
     )
+    identity = client_identity(db, user, include_telegram=True)
     return {
         "ok": True,
         "app_code": app_code,
         "user": {
             "id": str(user.id),
             "display_name": user.display_name,
-            "email": primary_email(db, user.id),
+            "email": identity["email"],
+            "telegram_username": identity["telegram_username"],
         },
         "has_access": has_access,
         "has_state": state is not None,

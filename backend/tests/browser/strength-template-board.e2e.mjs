@@ -73,8 +73,10 @@ async function open(width,managed=false,options={}){
  const journalToolbar=page.locator('.st-session-toolbar');
  const journalHeight=(await journalToolbar.boundingBox()).height;
  const journalNavigation=page.getByRole('navigation',{name:'Разделы тренировок'});
- assert.deepEqual(await journalNavigation.locator('.st-icon-link[aria-label]').evaluateAll(links=>links.map(link=>link.getAttribute('aria-label'))),
-   ['Как пользоваться','Статистика','Личный кабинет']);
+ assert.deepEqual(await journalNavigation.locator('button.st-icon-link').evaluateAll(links=>links.map(link=>link.getAttribute('aria-label'))),
+   ['Как пользоваться','Статистика']);
+ if(managed&&!options.adminShell) await journalNavigation.getByRole('button',{name:'Выбрать приложение'}).waitFor();
+ else assert.equal(await journalNavigation.locator('[data-ed-app-navigation]').count(),1);
  assert(await journalToolbar.getByRole('button',{name:'Новая тренировка'}).evaluate(button=>{
    const box=button.getBoundingClientRect(),icon=button.querySelector('svg').getBoundingClientRect();
    return Math.abs(box.x+box.width/2-icon.x-icon.width/2)<1&&Math.abs(box.y+box.height/2-icon.y-icon.height/2)<1;
@@ -84,11 +86,9 @@ async function open(width,managed=false,options={}){
    if(managed){
      const trigger=journalToolbar.getByRole('button',{name:'Выбрать приложение',exact:true});
      await trigger.waitFor();
-     assert.equal((await trigger.boundingBox()).width,124);
      assert(await trigger.evaluate(button=>button.scrollWidth<=button.clientWidth+1),'app icon, text and chevron fit the button');
    }
  }
- assert.equal(await journalToolbar.locator('.st-types button').filter({hasText:/^Все$/}).count(),managed?1:0);
  await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
  if(options.moduleFail)await page.getByRole('button',{name:'Обновить страницу',exact:true}).waitFor();
  else if(options.failRead)await page.getByText('SYNTHETIC_CATALOG_ERROR').waitFor();else await page.locator('[data-board-list="3"]').waitFor();
@@ -328,7 +328,8 @@ try{
     await page.locator(body).waitFor();
     assert.equal(new URL(page.url()).searchParams.get('view'),view);
     assert.equal(await statistics.getByRole('button',{name:label,exact:true}).getAttribute('aria-current'),'page');
-    assert.equal(await statistics.locator('[data-strength-app-icon],.ed-app-switch-button').count(),0);
+    if(managed) await statistics.getByRole('button',{name:'Выбрать приложение'}).waitFor();
+    else assert.equal(await statistics.locator('[data-ed-app-navigation]').count(),1);
     assert(await statistics.evaluate(toolbar=>toolbar.scrollWidth<=toolbar.clientWidth+1),'internal header fits viewport');
     if(label==='Календарь'){
       const done=page.locator('[data-calendar-date="2026-11-20"]');

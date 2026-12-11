@@ -41,8 +41,11 @@ try {
   await page.route(origin+'/**',async route=>{
     const url=new URL(route.request().url()),request=route.request();
     if(url.pathname==='/training'){
-      const context=url.searchParams.has('app_user')?{mode:'admin',targetUserId:clientId,nativeManager:true}:{};
-      return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><script>window.EdabalansIdentity={source:"native",email:"future@example.test"};window.EdabalansAppContext='+JSON.stringify(context)+';</script>'+html});
+      const selected=url.searchParams.has('app_user')||url.searchParams.has('account_user');
+      const context={...(url.searchParams.has('app_user')?{mode:'admin',targetUserId:clientId,nativeManager:true}:{}),
+        accountUrl:origin+'/lk'+(selected?'?account_user='+clientId:'')};
+      return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><script>window.EdabalansIdentity={source:"native",email:"future@example.test"};window.EdabalansAppContext='+JSON.stringify(context)+';</script>'+html+
+        '<script type="module">import {mountPublicAppNavigation} from "/assets/app-client-picker.mjs";mountPublicAppNavigation(document.querySelector("#strength-app"),"strength",window.EdabalansAppContext,location.origin);</script>'});
     }
     if(url.pathname==='/api/account-auth/account'){
       accountScopes.push(request.headers()['x-edabalans-account-user']);
@@ -112,14 +115,14 @@ try {
     context.canSwitchClient=()=>false;
   });
   await apps.getByRole('link',{name:'Калькулятор и каталог рецептов'}).click();
-  await apps.getByText('Дождитесь сохранения изменений.').waitFor();
+  await apps.getByText('Сначала сохраните текущие изменения или дождитесь сохранения.').waitFor();
   assert.equal(new URL(page.url()).pathname,'/training');
   await page.evaluate(()=>{window.EdabalansAppContext.canSwitchClient=window.restoreAppSwitchGuard;});
   const currentApp=apps.getByRole('link',{name:'Силовые тренировки',exact:true});
   assert.equal(await currentApp.getAttribute('aria-current'),'page');
   await page.keyboard.press('Escape');
   await apps.waitFor({state:'hidden'});
-  await page.waitForFunction(()=>document.activeElement?.matches('[data-strength-app-icon]'));
+  await page.waitForFunction(()=>document.activeElement?.matches('.ed-product-switch-trigger'));
 
   for(const scope of ['account_user','app_user']){
     await page.goto(origin+'/training?'+scope+'='+clientId);

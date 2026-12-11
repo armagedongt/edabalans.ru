@@ -3,6 +3,8 @@ const switchIcon = (name, className) => `<span class="${className}" aria-hidden=
 const supported = new Set(['account', 'strength', 'dqs', 'metabolism', 'recipes']);
 const appPaths = {account:'/lk', strength: '/training', dqs: '/dqs', metabolism: '/metabolism', recipes: '/recipes'};
 const appLabels = {account:'Личный кабинет', strength:'Силовые', dqs:'DQS', metabolism:'Калькулятор метаболизма', recipes:'Рецепты'};
+const productHeaders = new Set(['strength','dqs','metabolism']);
+const catalogProducts = {strength:'training', dqs:'masterclass', recipes:'recipes', metabolism:'calories'};
 
 export function applicationIcon(code) {
   const emoji = appEmoji[code];
@@ -13,7 +15,9 @@ export function applicationIcon(code) {
 export function bindApplicationMenu(button, app, label, createPanel) {
   installStyles();
   button.classList.add('ed-app-switch-button','ed-app-switch-trigger');
-  button.innerHTML = applicationIcon(app)+'<span class="ed-switch-label"></span>'+switchIcon('chevron-down','ed-switch-chevron');
+  const product = button.classList.contains('ed-product-switch-trigger');
+  button.innerHTML = applicationIcon(app)+'<span class="ed-switch-label"></span>'+
+    (product ? switchIcon('user-round','ed-switch-cabinet') : switchIcon('chevron-down','ed-switch-chevron'));
   button.querySelector('.ed-switch-label').textContent = label;
   button.removeAttribute('aria-haspopup');
   button.setAttribute('aria-expanded','false');
@@ -56,6 +60,99 @@ export function bindApplicationMenu(button, app, label, createPanel) {
     document.addEventListener('keydown',escape);
   };
   return close;
+}
+
+function addApplicationLink(nav, app, code, label, href) {
+  const link = document.createElement('a');
+  link.href = href;
+  link.textContent = label;
+  link.dataset.appMenuIcon = code;
+  if (code === app) link.setAttribute('aria-current','page');
+  nav.append(link);
+  return link;
+}
+
+function appMenuSlot(app, createPanel, product = false) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.setAttribute('aria-label','Выбрать приложение');
+  if (product) button.classList.add('ed-product-switch-trigger');
+  const slot = document.createElement('div');
+  slot.className = 'ed-anchored-app-switch' + (product ? ' ed-product-switch' : '');
+  slot.append(button);
+  const close = bindApplicationMenu(button,app,appLabels[app] || 'Дашборд клиента',createPanel);
+  return {slot,close};
+}
+
+function productAccountLink(root) {
+  return root.querySelector('[data-ed-app-navigation]');
+}
+
+export function mountPublicAppNavigation(root, app, context, host) {
+  if (!productHeaders.has(app) || root.dataset.publicAppNavigation) return;
+  root.dataset.publicAppNavigation = 'true';
+  let slot, close, accountRequest;
+  function decorate() {
+    if (!root.isConnected) { close?.(); observer.disconnect(); return; }
+    if (slot && !slot.isConnected) close?.();
+    const anchor = productAccountLink(root);
+    if (!anchor) return;
+    const accountUrl = new URL(anchor.href,host);
+    const userId = accountUrl.searchParams.get('account_user');
+    ({slot,close} = appMenuSlot(app, closeMenu => {
+      const panel = document.createElement('div');
+      panel.innerHTML = '<nav aria-label="Приложения"></nav><p role="status">Загружаю приложения…</p>';
+      const nav = panel.querySelector('nav'), status = panel.querySelector('[role=status]');
+      addApplicationLink(nav,app,'account',appLabels.account,accountUrl.href);
+      nav.addEventListener('click', event => {
+        const link = event.target.closest('a');
+        if (!link) return;
+        if (link.hasAttribute('aria-current')) { event.preventDefault(); closeMenu(); }
+        else if (context.canSwitchClient?.() === false) {
+          event.preventDefault();
+          status.textContent = 'Сначала сохраните текущие изменения или дождитесь сохранения.';
+        }
+      });
+      async function load() {
+        try {
+          accountRequest ||= fetch(host + '/api/account-auth/account', {
+            credentials:'include',cache:'no-store', headers:userId ? {'X-Edabalans-Account-User':userId} : {},
+          }).then(async response => {
+            if (!response.ok) throw new Error('account unavailable');
+            const account = await response.json();
+            if (!Array.isArray(account.applications)) throw new Error('applications unavailable');
+            return account.applications;
+          }).catch(error => { accountRequest = undefined; throw error; });
+          const items = await accountRequest;
+          if (!panel.isConnected) return;
+          for (const item of items) {
+            if (!productHeaders.has(item.code) && item.code !== 'recipes') continue;
+            const product = catalogProducts[item.code];
+            const href = new URL(item.app === item.code || !product ? appPaths[item.code] : '/lk?product=' + product,host);
+            if (userId) href.searchParams.set('account_user',userId);
+            const label = item.code === 'strength' ? 'Силовые тренировки' : item.title || appLabels[item.code];
+            const destination = href.origin === location.origin ? href.pathname + href.search : href.href;
+            const link = addApplicationLink(nav,app,item.code,label,destination);
+            link.insertAdjacentHTML('afterbegin',applicationIcon(item.code));
+          }
+          status.textContent = '';
+        } catch {
+          if (!panel.isConnected) return;
+          status.textContent = 'Не удалось загрузить приложения. ';
+          const retry = document.createElement('button');
+          retry.type = 'button'; retry.textContent = 'Повторить';
+          retry.onclick = () => { retry.disabled = true; load(); };
+          status.append(retry);
+        }
+      }
+      load();
+      return panel;
+    },true));
+    anchor.replaceWith(slot);
+  }
+  const observer = new MutationObserver(decorate);
+  observer.observe(root, {childList:true,subtree:true});
+  decorate();
 }
 
 const pickerDate = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Moscow'});
@@ -116,7 +213,7 @@ function installStyles() {
       .ed-client-message{margin:0;font-size:13px;overflow-wrap:anywhere}
       .ed-client-message:empty{display:none}
       .ed-client-logout{align-self:flex-end}
-      @media(max-width:600px){
+      @media(max-width:700px){
         .ed-client-popup{inset:0;width:100dvw;max-width:none;max-height:100dvh;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));border-radius:0}
         .ed-client-popup[open]{height:100dvh}
         .ed-client-popup::backdrop{background:#17314930}
@@ -128,10 +225,23 @@ function installStyles() {
       .ed-anchored-app-switch{position:relative;min-width:0}
       .ed-app-switch-trigger{display:flex;max-width:100%;align-items:center;gap:5px;margin:0;padding:4px 7px;min-height:36px;font-weight:700}
       .ed-switch-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-      .ed-switch-icon,.ed-switch-chevron{display:grid;place-items:center;flex:none;width:20px;height:20px}
+      .ed-switch-icon,.ed-switch-chevron,.ed-switch-cabinet{display:grid;place-items:center;flex:none;width:20px;height:20px}
       .ed-switch-emoji{font:15px/1 "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
       .ed-switch-chevron{margin-inline-start:auto;border-radius:6px;background:var(--ed-work-soft,#edf8ff)}
-      .ed-switch-icon svg,.ed-switch-chevron svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+      .ed-switch-icon svg,.ed-switch-chevron svg,.ed-switch-cabinet svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+      .ed-product-switch{min-width:max-content}
+      .ed-product-client-row{display:flex;align-items:center;gap:6px;min-width:0;margin:0 0 4px}
+      .ed-product-client-row .ed-client-button{max-width:100%;width:auto;color:var(--ed-work-action,#0879b3)}
+      .ed-product-switch-trigger{justify-content:center;min-height:32px}
+      @media(max-width:700px){
+        .ed-product-switch-trigger .ed-switch-label{display:none}
+        .ed-product-switch-trigger{min-width:48px;gap:3px;padding-inline:4px}
+        .ed-product-switch-trigger :is(.ed-switch-icon,.ed-switch-cabinet){width:17px}
+        .ed-product-client-row .ed-client-button{min-height:26px;padding:2px 3px;border:0;background:transparent;text-decoration:underline;text-underline-offset:2px}
+        .ed-product-client-row .ed-client-button:after{display:none}
+        .admin-product-toolbar #admin-managed-person{min-height:26px;padding:2px 3px;border:0;background:transparent;text-decoration:underline;text-underline-offset:2px}
+        .admin-product-toolbar #admin-managed-person:after{display:none}
+      }
       .ed-app-switch-trigger[aria-expanded="true"] .ed-switch-chevron svg{transform:rotate(180deg)}
       #strength-app .ed-strength-app-switch .ed-app-switch-trigger{min-width:0;font:700 13px/1.25 var(--ed-font-body,Manrope,Arial,sans-serif)}
       #strength-app[data-journal-header="desktop"] .st-session-toolbar .st-header-tools:has(>.ed-strength-app-switch>.ed-app-switch-trigger){grid-template-columns:134px}
@@ -177,26 +287,19 @@ export function mount(root, app, context, host, admin) {
   let closeInlineApps;
   function bindAppNavigation(panel, close, isOpen) {
     const nav = panel.querySelector('nav'), status = panel.querySelector('[role=status]');
-    function add(code, label, url) {
-      const link = document.createElement('a');
-      link.href = url.href;
-      link.textContent = label;
-      link.dataset.appMenuIcon = code;
-      if (code === app) link.setAttribute('aria-current','page');
-      nav.append(link);
-      return link;
-    }
     const userId = context.selected?.user_id;
+    function addProduct(code,label) {
+      const link = addApplicationLink(nav,app,code,label,admin?.appHref ? new URL(admin.appHref(code,userId),host) : destination(code,userId));
+      if (userId && code !== app && ['strength','dqs','metabolism'].includes(code)) link.dataset.appCode = code;
+    }
+    addProduct('account',appLabels.account);
+    for (const [code,label] of Object.entries(appLabels)) if (code !== 'account') addProduct(code,label);
     if (context.dashboard_url) {
       const dashboard = new URL(context.dashboard_url, host);
       dashboard.searchParams.set('view', 'apps');
       if (identity.user_id) dashboard.searchParams.set('user', identity.user_id);
       if (!context.selected && identity.user_id) dashboard.searchParams.set('own', '1');
-      add('dashboard','Дашборд клиента',dashboard);
-    }
-    for (const [code,label] of Object.entries(appLabels)) {
-      const link = add(code,label,admin?.appHref ? new URL(admin.appHref(code,userId),host) : destination(code,userId));
-      if (userId && code !== app && ['strength','dqs','metabolism'].includes(code)) link.dataset.appCode = code;
+      addApplicationLink(nav,app,'dashboard','Дашборд клиента',dashboard);
     }
     let opening = false;
     nav.addEventListener('click',async event=>{
@@ -224,29 +327,25 @@ export function mount(root, app, context, host, admin) {
       }
     });
   }
-  function appSwitchButton() {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.setAttribute('aria-label','Выбрать приложение');
-    bindApplicationMenu(button,app,appLabels[app] || 'Дашборд клиента',closeMenu => {
+  function appSwitchButton(product = false) {
+    return appMenuSlot(app,closeMenu => {
       closeInlineApps?.();
       const panel = document.createElement('div');
       panel.innerHTML = '<nav aria-label="Приложения"></nav><p role="status"></p>';
       bindAppNavigation(panel,closeMenu,()=>panel.isConnected);
       closeInlineApps = closeMenu;
       return panel;
-    });
-    const slot = document.createElement('div');
-    slot.className = 'ed-anchored-app-switch';
-    slot.append(button);
-    return slot;
+    },product).slot;
   }
   function clientButton() {
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'ed-client-button';
     button.setAttribute('aria-label', 'Выбрать клиента'); button.setAttribute('aria-haspopup', 'dialog');
-    const label = document.createElement('span'); label.textContent = identity.email || identity.display_name || 'Выбрать клиента'; button.append(label);
-    button.title = [identity.display_name, identity.email].filter(Boolean).join(' · ');
+    const label = document.createElement('span');
+    const name = identity.display_name === identity.email ? '' : identity.display_name;
+    label.textContent = [identity.email, name || identity.telegram_username].filter(Boolean).join(' · ') || 'Выбрать клиента';
+    button.append(label);
+    button.title = label.textContent;
     button.onclick = () => open(button);
     return button;
   }
@@ -275,23 +374,26 @@ export function mount(root, app, context, host, admin) {
       }
       return;
     }
-    const strengthHeaders = app === 'strength' ? root.querySelectorAll('.st-top-email') : [];
-    if (strengthHeaders.length) {
-      root.querySelector(':scope > .ed-app-switch-bar')?.remove();
-      for (const place of strengthHeaders) {
-        if (!place.querySelector('.ed-client-button')) place.replaceChildren(clientButton());
-        const header = place.closest('.st-session-toolbar, .st-top');
-        if (place.closest('.st-template-board-heading, .st-internal-toolbar')) continue;
-        if (header && !header.querySelector('.ed-app-switch-button')) {
-          const slot = header.querySelector('[data-strength-app-icon]');
-          const wrapper = appSwitchButton();
-          wrapper.classList.add('ed-strength-app-switch');
-          if(slot)slot.replaceWith(wrapper);else header.append(wrapper);
+    if (productHeaders.has(app)) {
+      for (const anchor of root.querySelectorAll('[data-ed-app-navigation]')) anchor.replaceWith(appSwitchButton(true));
+      const header = root.querySelector({dqs:'.dqs-sticky',strength:'.st-top, .st-analysis-header, .st-internal-toolbar',metabolism:'.workspace > .top'}[app]);
+      if (header) {
+        root.querySelector(':scope > .ed-app-switch-bar')?.remove();
+        if (app === 'strength') {
+          for (const place of root.querySelectorAll('.st-top-email')) {
+            place.classList.add('ed-product-client-row');
+            if (!place.querySelector('.ed-client-button')) place.replaceChildren(clientButton());
+          }
+        } else if (!header.querySelector(':scope > .ed-product-client-row')) {
+          const row = document.createElement('div');
+          row.className = 'ed-product-client-row';
+          row.append(clientButton());
+          header.prepend(row);
         }
+        return;
       }
-      return;
     }
-    const selector = {dqs: '.dqs-sticky', metabolism: '.mw-window', recipes: '.recipe-shell'}[app];
+    const selector = app === 'recipes' ? '.recipe-shell' : null;
     const surface = selector && root.querySelector(selector) || root;
     if (surface !== root) root.querySelector(':scope > .ed-app-switch-bar')?.remove();
     if (surface.querySelector(':scope > .ed-app-switch-bar')) return;
@@ -531,7 +633,7 @@ export function mount(root, app, context, host, admin) {
     position();
     window.addEventListener('resize',position);
     window.addEventListener('scroll',position);
-    if (matchMedia('(max-width:600px)').matches) currentDialog.querySelector('[data-client-close]').focus({preventScroll:true});
+    if (matchMedia('(max-width:700px)').matches) currentDialog.querySelector('[data-client-close]').focus({preventScroll:true});
     else input.focus({preventScroll:true});
     renderActiveRows = renderRows;
     renderRows();

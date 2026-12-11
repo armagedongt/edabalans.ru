@@ -3395,9 +3395,9 @@ function applyJournalScale(){
   root.style.setProperty('--st-row-scale',1);
 }
 
-var closeStrengthAppMenu;
+
 function render(){
-  closeStrengthAppMenu?.();
+
   applyJournalScale();
   if(app.boardDispose&&(app.mode!=='client'||!app.modal||app.modal.type!=='templates')){app.boardDispose();app.boardDispose=null;}
 
@@ -3577,24 +3577,26 @@ function renderHeaderEmail(expandable){
     (expandable?'<details class="st-email-menu"><summary title="'+email+'"><span>'+email+'</span>'+journalChevron()+'</summary>'+
     '<div class="st-email-panel"><span>'+email+'</span><a href="'+esc(ACCOUNT_URL)+'">Личный кабинет</a></div></details>':'')+'</div>';
 }
-function renderHeaderNavigation(showApp,active){
+function renderApplicationAnchor(){
+  return '<a class="st-icon-link ed-app-account-link" data-ed-app-navigation href="'+esc(ACCOUNT_URL)+'" aria-label="Личный кабинет" title="Личный кабинет">'+journalIcon('account')+'</a>';
+}
+function renderHeaderNavigation(active){
   return '<nav class="st-header-tools" aria-label="Разделы тренировок">'+
-    (showApp?'<div class="ed-anchored-app-switch st-public-app-switch"><button type="button" class="st-icon-link st-app-symbol" data-strength-app-icon aria-label="Выбрать приложение" aria-expanded="false" onclick="ST.openApplicationSwitcher(this)"><img class="st-app-icon" src="/assets/strength-favicon.svg" alt=""><svg class="st-app-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button></div>':'')+
     '<button class="st-help st-icon-link" onclick="ST.openTutorial()" aria-label="Как пользоваться" title="Как пользоваться"'+(active==='tutorial'?' aria-current="page"':'')+'>'+journalIcon('help')+'</button>'+
     '<button class="st-icon-link" onclick="ST.setMainTab(\'stats\',\'statistics\')" aria-label="Статистика" title="Статистика">'+journalIcon('statistics')+'</button>'+
-    '<a class="st-icon-link ed-app-account-link" href="'+esc(ACCOUNT_URL)+'" aria-label="Личный кабинет" title="Личный кабинет">'+journalIcon('account')+'</a></nav>';
+    renderApplicationAnchor()+'</nav>';
 }
 function commonHeader(journal){
   return '<div class="st-card st-header'+(journal?' st-journal-account':'')+'"><div class="st-top">'+renderHeaderEmail(journal)+
     '<select class="st-scale-button" '+(SHOW_INTERNAL_SCALE?'':'hidden')+' onchange="ST.setScale(this.value)" title="Масштаб интерфейса" aria-label="Масштаб интерфейса">'+Array.from({length:21},function(_,index){var value=50+index*5;return '<option value="'+value+'"'+(app.scale===value?' selected':'')+'>'+value+'%</option>';}).join('')+'</select>'+
-    renderHeaderNavigation(true)+'</div>';
+    renderHeaderNavigation()+'</div>';
 }
 function renderInternalHeader(title,options){
   var backLabel=options.backLabel||'Вернуться к тренировкам';
   return '<header class="st-internal-toolbar st-shared-toolbar'+(options.template?' st-template-board-heading':'')+(options.headingId?' st-guide-header':'')+'">'+
     '<button type="button" class="st-modal-btn st-manager-back'+(options.closeClass?' '+options.closeClass:'')+'" onclick="'+(options.close?'ST.closeModal()':'ST.setMainTab(\'training\')')+'" aria-label="'+backLabel+'">'+journalIcon('back')+'</button>'+
     '<h2'+(options.headingId?' id="'+options.headingId+'"':'')+'>'+title+'</h2>'+
-    renderHeaderEmail(true)+(options.headingId?'':(options.actions||renderHeaderNavigation(false,options.active)))+'</header>';
+    renderHeaderEmail(true)+(options.headingId?'':(options.actions||renderHeaderNavigation(options.active)))+'</header>';
 }
 
 function renderStatsHeader(){
@@ -3604,7 +3606,7 @@ function renderStatsHeader(){
     '<nav class="st-types" aria-label="Разделы статистики">'+views.map(function(view){
       var active=app.statsTab===view[0];
       return '<button type="button" class="st-type '+(active?'active':'')+'"'+(active?' aria-current="page"':'')+' onclick="ST.setMainTab(\'stats\',\''+view[0]+'\')">'+view[1]+'</button>';
-    }).join('')+'</nav>'+renderHeaderEmail(true)+'</header>';
+    }).join('')+'</nav>'+renderHeaderEmail(true)+renderApplicationAnchor()+'</header>';
 }
 
 function renderAdminList(){
@@ -5322,19 +5324,6 @@ function renderWorkoutOverview(index,overview,covered){
 function analyticsDialog(title,content,wide){
   return '<div class="st-modal-bg"><section class="st-modal'+(wide?' st-analytics-dialog':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><header class="st-modal-heading"><h2 class="st-modal-title">'+esc(title)+'</h2><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header>'+content+'</section></div>';
 }
-function applicationAccountUser(){
-  return new URLSearchParams(location.search).get('account_user') || (APP_CONTEXT.nativeManager ? MANAGED_TARGET : '');
-}
-function renderApplicationLinks(items,accountUser,applicationIcon){
-  var routes={dqs:'/dqs',strength:'/training',recipes:'/recipes',metabolism:'/metabolism'};
-  var offers={dqs:'masterclass',recipes:'recipes',metabolism:'calories'};
-  return items.filter(function(item){return Object.hasOwn(routes,item.code);}).map(function(item){
-    var title=esc(item.code==='strength'?'Силовые тренировки':item.title);
-    var url=new URL(item.app===item.code?routes[item.code]:'/lk?product='+offers[item.code],location.origin);
-    if(accountUser)url.searchParams.set('account_user',accountUser);
-    return '<a '+(item.code==='strength'?'aria-current="page"':'')+' href="'+esc(url.pathname+url.search)+'">'+applicationIcon(item.code)+title+'</a>';
-  }).join('');
-}
 function renderModal(){
   if(app.modal?.type==='analyticsHelp'){
     var help=analyticsHelp[app.modal.key];
@@ -5841,52 +5830,6 @@ function showDeliveryNotice(message,error){
 }
 
 window.ST = {
-  openApplicationSwitcher:async function(button){
-    if(button.disabled)return;
-    button.disabled=true;
-    try{
-      var host=window.EdabalansAppHost||location.origin;
-      var {bindApplicationMenu,applicationIcon}=await import(host+'/assets/app-client-picker.mjs?v=20261209-inline-apps');
-      if(!button.isConnected)return;
-      closeStrengthAppMenu=bindApplicationMenu(button,'strength','Силовые',function(close){
-        var panel=document.createElement('div');
-        panel.innerHTML='<nav aria-label="Приложения"></nav><p role="status">Загружаю приложения…</p>';
-        var nav=panel.querySelector('nav'),status=panel.querySelector('[role=status]');
-        nav.addEventListener('click',function(event){
-          var link=event.target.closest('a');
-          if(!link)return;
-          if(link.hasAttribute('aria-current')){event.preventDefault();close();return;}
-          if(APP_CONTEXT.canSwitchClient())return;
-          event.preventDefault();
-          status.textContent=app.saveError?'Сначала повторите сохранение изменений.':'Дождитесь сохранения изменений.';
-        });
-        async function load(){
-          var accountUser=applicationAccountUser(),options={credentials:'include',cache:'no-store'};
-          if(accountUser)options.headers={'X-Edabalans-Account-User':accountUser};
-          try{
-            var response=await fetch(host+'/api/account-auth/account',options);
-            if(!response.ok)throw new Error('account unavailable');
-            var account=await response.json();
-            if(!Array.isArray(account.applications)||!account.applications.length)throw new Error('applications unavailable');
-            if(!panel.isConnected)return;
-            nav.innerHTML=renderApplicationLinks(account.applications,accountUser,applicationIcon);
-            status.textContent='';
-          }catch(error){
-            if(!panel.isConnected)return;
-            status.textContent='Не удалось загрузить приложения. ';
-            var retry=document.createElement('button');
-            retry.type='button';retry.textContent='Повторить';retry.onclick=load;status.append(retry);
-          }
-        }
-        load();
-        return panel;
-      });
-      button.disabled=false;
-      button.click();
-    }catch(error){
-      if(button.isConnected) showDeliveryNotice('Не удалось загрузить приложения.',true);
-    }finally{button.disabled=false;}
-  },
   setScale:function(value){
     value=Number(value);
     if(!Number.isFinite(value) || value<50 || value>150 || value%5!==0)return;

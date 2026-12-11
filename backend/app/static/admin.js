@@ -115,76 +115,12 @@
     return `/admin/strength?${params}`;
   }
 
-  function strengthMobileRows(users, query = "") {
-    const needle = query.trim().toLocaleLowerCase("ru-RU");
-    const filtered = users.filter((user) => {
-      if (!needle) return true;
-      return `${user.display_name || ""} ${user.email || ""}`.toLocaleLowerCase("ru-RU").includes(needle);
-    });
-    return filtered.map((user) => `
-      <button class="strength-mobile-person" type="button" data-user-id="${esc(user.user_id)}">
-        <strong>${esc(user.display_name || user.email || "Без имени")}</strong>
-        <span>${esc(user.email || "email не указан")}</span>
-        <small>${summaryText("strength", user.summary || {})}</small>
-      </button>`).join("") || '<div class="strength-mobile-empty">Клиенты не найдены</div>';
-  }
-
-  async function openStrengthMobilePicker({ required = false } = {}) {
-    let overlay = document.getElementById("strength-mobile-picker");
-    if (!overlay) {
-      overlay = document.createElement("div");
-      overlay.id = "strength-mobile-picker";
-      overlay.className = "strength-mobile-picker";
-      overlay.innerHTML = `
-        <section class="strength-mobile-picker-card" role="dialog" aria-modal="true" aria-labelledby="strength-mobile-picker-title">
-          <header><div><small>АДМИНКА ТРЕНИРОВОК</small><h2 id="strength-mobile-picker-title">Выберите клиента</h2></div>${required ? "" : '<button type="button" class="strength-mobile-picker-close" aria-label="Закрыть">×</button>'}</header>
-          <label class="strength-mobile-search"><span>Поиск по имени или email</span><input type="search" autocomplete="off" placeholder="Например, anna@mail.ru"></label>
-          <div class="strength-mobile-picker-list"><div class="strength-mobile-empty">Загружаю клиентов…</div></div>
-        </section>`;
-      document.body.appendChild(overlay);
-    }
-    document.body.classList.add("strength-mobile-picker-open");
-    const close = () => {
-      if (required) return;
-      overlay.remove();
-      document.body.classList.remove("strength-mobile-picker-open");
-    };
-    overlay.addEventListener("click", (event) => { if (event.target === overlay) close(); });
-    const closeButton = overlay.querySelector(".strength-mobile-picker-close");
-    if (closeButton) closeButton.addEventListener("click", close);
-    const list = overlay.querySelector(".strength-mobile-picker-list");
-    const input = overlay.querySelector("input");
-    try {
-      const result = await api("/admin/api/apps/users?app_code=strength&with_records=true");
-      const users = result.users || [];
-      const draw = () => {
-        list.innerHTML = strengthMobileRows(users, input.value);
-        list.querySelectorAll("[data-user-id]").forEach((button) => button.addEventListener("click", () => {
-          location.href = strengthMobileUrl(button.dataset.userId);
-        }));
-      };
-      input.addEventListener("input", draw);
-      draw();
-      input.focus({ preventScroll: true });
-    } catch (error) {
-      list.innerHTML = `<div class="strength-mobile-empty error">${esc(error.message)}</div>`;
-    }
-  }
-
   function renderStrengthMobilePerson(user, appDetail) {
-    const email = user.email || "email не указан";
-    root.innerHTML = `
-      <div class="strength-mobile-current">
-        <button type="button" id="strength-mobile-current-user" aria-haspopup="dialog">
-          <small>АДМИНКА ТРЕНИРОВОК · СМЕНИТЬ ПОЛЬЗОВАТЕЛЯ</small>
-          <strong>${esc(user.display_name || email || "Без имени")}</strong>
-          <span>${esc(email)}</span>
-        </button>
-      </div>
+    root.innerHTML = `${managedApplicationToolbar("strength", user)}
       ${appDetail.has_state
         ? `<div class="strength-mobile-app" data-edabalans-app="strength" data-edabalans-admin-user="${esc(user.id)}" data-edabalans-account-url="${esc(strengthMobileUrl(user.id))}"><div class="admin-empty">Загружаю тренировки…</div></div>`
         : '<div class="strength-mobile-empty standalone">У этого клиента пока нет записей в тренировках.</div>'}`;
-    document.getElementById("strength-mobile-current-user").addEventListener("click", () => openStrengthMobilePicker());
+    bindManagedToolbar("strength", user);
     const mount = document.querySelector("[data-edabalans-admin-user]");
     if (mount && window.EdabalansEmbed) window.EdabalansEmbed.load(mount);
   }
@@ -240,20 +176,22 @@
   }
 
   function managedApplicationToolbar(code, user = {}) {
-    const label = user.email || user.display_name || "Выбрать клиента";
+    const app = code !== "client-diary";
+    const name = user.display_name === user.email ? "" : user.display_name;
+    const label = (app ? [user.email, name || user.telegram_username].filter(Boolean).join(" · ") : user.email || name) || "Выбрать клиента";
     const applicationsMode = pageParams.get("view") === "apps";
     const standaloneUser = applicationsMode && pageParams.get("own") === "1" ? undefined : user.id;
     return `
-      <section class="admin-managed-toolbar admin-client-toolbar ${code === "strength" ? "admin-strength-toolbar" : ""}" aria-label="Клиент и приложение">
+      <section class="admin-managed-toolbar admin-client-toolbar ${code === "strength" ? "admin-strength-toolbar" : ""} ${app ? "admin-product-toolbar" : ""}" aria-label="Клиент и приложение">
         <button class="ed-client-button" id="admin-managed-person" type="button" aria-haspopup="dialog" aria-label="Выбрать клиента" title="${esc(user.display_name || label)}"><span>${esc(label)}</span></button>
-        <div class="ed-anchored-app-switch"><button class="admin-client-app-button" id="admin-managed-app" type="button" aria-expanded="false" aria-label="Выбрать приложение" title="${esc(clientApps[code])}"><span>${esc(code === "metabolism" ? "Метаболизм" : clientApps[code])}</span></button></div>
-        <template data-admin-app-menu><div><nav aria-label="Приложения">${Object.entries(clientApps).map(([key, name]) => {
+        <div class="ed-anchored-app-switch"><button class="admin-client-app-button${app ? " ed-product-switch-trigger" : ""}" id="admin-managed-app" type="button" aria-expanded="false" aria-label="Выбрать приложение" title="${esc(clientApps[code])}"><span>${esc(code === "metabolism" ? "Метаболизм" : clientApps[code])}</span></button></div>
+        <template data-admin-app-menu><div><nav aria-label="Приложения">${app ? `<a data-app-menu-icon="account" href="${standaloneApplicationHref("account", standaloneUser)}">Личный кабинет</a>` : ""}${Object.entries(clientApps).map(([key, name]) => {
             const useStandalone = applicationsMode && key !== "client-diary" && key !== code;
             const href = useStandalone ? standaloneApplicationHref(key, standaloneUser) : applicationUserHref(key, user.id);
             return `<a data-app-menu-icon="${key}" href="${href}"${key === code ? ' aria-current="page"' : ""}${useStandalone && standaloneUser ? ` data-open-app="${key}"` : ""}>${esc(name)}</a>`;
           }).join("")}
           <a data-app-menu-icon="recipes" href="${standaloneApplicationHref("recipes", standaloneUser)}">Рецепты</a>
-          <a data-app-menu-icon="account" href="${standaloneApplicationHref("account", standaloneUser)}">Личный кабинет</a>
+          ${app ? "" : `<a data-app-menu-icon="account" href="${standaloneApplicationHref("account", standaloneUser)}">Личный кабинет</a>`}
           ${user.id ? `<a data-app-menu-icon="dashboard" href="/admin/client-board/?user=${encodeURIComponent(user.id)}">CRM</a>` : ""}
           ${code === "strength" && user.id ? '<a class="admin-managed-back" data-app-menu-icon="strength" href="/admin/strength">Все клиенты в «Силовых»</a>' : ""}
           </nav><p role="status"></p>
@@ -269,7 +207,7 @@
     const appKey = code === "client-diary" ? "dashboard" : code;
     let pickerRequest;
     function loadPicker() {
-      return pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261209-inline-apps").then(({ mount, bindApplicationMenu }) => {
+      return pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261211-product-header").then(({ mount, bindApplicationMenu }) => {
         const picker = mount(toolbar, appKey, {
           can_manage: true, selected: { user_id: user.id }
         }, location.origin, {
@@ -346,7 +284,7 @@
     loading();
     const detail = await api(`/admin/api/apps/${code}/users/${id}`);
     const stage = detail.has_state
-      ? `<div class="admin-managed-app" data-edabalans-app="${code}" data-edabalans-admin-user="${esc(detail.user.id)}" data-edabalans-account-url="${esc(applicationUserHref(code, detail.user.id))}"><div class="admin-empty">Загружаю приложение…</div></div>`
+      ? `<div class="admin-managed-app" data-edabalans-external-admin-toolbar data-edabalans-app="${code}" data-edabalans-admin-user="${esc(detail.user.id)}" data-edabalans-account-url="${esc(applicationUserHref(code, detail.user.id))}"><div class="admin-empty">Загружаю приложение…</div></div>`
       : `<section class="admin-managed-empty"><strong>${esc(labels[code])} ещё не открывался</strong><p>${detail.has_access ? "Доступ у человека есть. Начальное состояние появится только после явного открытия." : "У человека нет действующего доступа к этому приложению."}</p>${detail.has_access ? '<button class="admin-action" id="admin-open-app" type="button">Открыть приложение</button>' : ""}</section>`;
     root.innerHTML = `${managedApplicationToolbar(code, detail.user)}${stage}`;
     bindManagedToolbar(code, detail.user);

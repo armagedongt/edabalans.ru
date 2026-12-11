@@ -51,16 +51,10 @@
 #metabolism-app .dialog-body{padding: 16px;}
 #metabolism-app [hidden]{display: none !important;}
 #metabolism-app .workspace.phone{max-width: 430px;}
-#metabolism-app .top-menu{position: relative; margin: 0px; min-width: 0px;}
-#metabolism-app .top-menu.apps{flex: 1 1 0%;}
-#metabolism-app .top-menu summary,#metabolism-app .fold summary{list-style: none; display: flex; align-items: center; gap: 7px;}
-#metabolism-app .top-menu summary::-webkit-details-marker,#metabolism-app .fold summary::-webkit-details-marker{display: none;}
-#metabolism-app .top-menu h1{color: rgb(23, 32, 47);}
-#metabolism-app .top-menu svg,#metabolism-app .fold svg{flex: 0 0 17px; width: 17px; height: 17px; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;}
-#metabolism-app .top-menu[open] > summary svg,#metabolism-app .fold[open] > summary svg{transform: rotate(180deg);}
-#metabolism-app .menu{position: absolute; z-index: 3; top: calc(100% + 13px); left: 0px; min-width: 245px; max-width: calc(-42px + 100vw); background: white; border: 1px solid var(--ed-work-border); border-radius: 12px; box-shadow: rgba(28, 52, 75, 0.15) 0px 4px 14px; padding: 5px;}
-#metabolism-app .menu > *{display: block; width: 100%; padding: 8px; border: 0px; border-radius: 7px; background: white; color: var(--ed-work-hover); text-align: left; text-decoration: none; font-size: 14px;}
-#metabolism-app .menu [aria-current],#metabolism-app .menu > :hover{background: var(--ed-work-soft);}
+#metabolism-app .fold summary{list-style: none; display: flex; align-items: center; gap: 7px;}
+#metabolism-app .fold summary::-webkit-details-marker{display: none;}
+#metabolism-app .fold svg{flex: 0 0 17px; width: 17px; height: 17px; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;}
+#metabolism-app .fold[open] > summary svg{transform: rotate(180deg);}
 #metabolism-app .action{min-height: 42px; padding: 6px 10px; border: 1px solid var(--ed-work-border); border-radius: 8px; background: white; color: var(--ed-work-hover); font-size: 14px; font-weight: 750;}
 #metabolism-app .action:hover{border-color: var(--ed-work-action); box-shadow: rgba(8, 121, 179, 0.15) 0px 1px 5px;}
 #metabolism-app .variant-tools{display: grid; grid-template-columns: minmax(0px, 1fr) 42px; gap: 8px; align-items: center; margin-bottom: 12px;}
@@ -129,17 +123,6 @@
 #metabolism-app .top{gap: 6px;}
 #metabolism-app .sections{flex: 1 1 250px; margin: 0px; min-width: 0px; max-width: 300px; padding: 3px; gap: 3px;}
 #metabolism-app .sections button{min-height: 34px; padding-inline: 5px;}
-#metabolism-app .top-menu.apps{flex: 0 0 42px;}
-#metabolism-app .top-menu.apps summary.icon{display: flex; justify-content: center; gap: 1px;}
-#metabolism-app .app-emoji{font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; font-size: 19px; line-height: 1;}
-#metabolism-app .top-menu.apps summary.icon svg{flex-basis: 12px; width: 12px; height: 12px;}
-#metabolism-app .top-menu.apps .menu > *{display: grid; grid-template-columns: 22px minmax(0px, 1fr); align-items: center; gap: 7px;}
-#metabolism-app .top-menu.apps .menu .app-emoji{font-size: 16px;}
-#metabolism-app .top-menu.apps .menu{left: auto; right: 0px;}
-#metabolism-app .workspace.phone .top-menu.apps{position: static;}
-#metabolism-app .workspace.phone .top-menu.apps .menu{top: calc(100% + 5px); right: 8px;}
-@media (max-width: 510px) {#metabolism-app .top-menu.apps{position: static;}
-#metabolism-app .top .top-menu.apps .menu{top: calc(100% + 5px); right: 8px;}}
 #metabolism-app .variants{display: grid; grid-template-columns: repeat(3, minmax(0px, 1fr)); gap: 7px; margin: 10px 0px;}
 #metabolism-app .variant{display: grid; grid-template-columns: minmax(0px, 1fr) 36px; align-items: stretch; min-width: 0px; border: 1px solid rgb(220, 229, 237); border-radius: 9px; background: rgb(255, 255, 255);}
 #metabolism-app .variant[data-active="true"]{border-color: var(--ed-work-action); background: var(--ed-work-soft);}
@@ -332,9 +315,6 @@
 #metabolism-app .workspace:not(.phone) .dashboard > .tile-energy{grid-column: 1 / -1;}}
 @media (max-width: 759px) {#metabolism-app .dashboard{grid-template-columns: 1fr;}}
 #metabolism-app{font:400 16px/1.55 Manrope,Arial,sans-serif;}
-#metabolism-app:has(>.ed-app-switch-bar) .top-menu.apps{display:none}
-#metabolism-app > .ed-app-switch-bar{width:min(1120px,100%);margin:0 auto}
-#metabolism-app > .ed-app-switch-bar > :is(.ed-client-button,#admin-account){min-width:0;margin-inline-end:auto}
 #metabolism-app #admin-account{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #metabolism-app .device{flex:none;min-height:36px;font-size:13px;white-space:nowrap}
 #metabolism-app .device[hidden]{display:none}
@@ -343,23 +323,28 @@
 }
 #metabolism-app .personal-actions{flex-wrap:wrap}
 #metabolism-app .calc-save-status{display:flex;align-items:center;gap:8px}
+#metabolism-app .top > .ed-product-client-row{flex:0 1 38%;margin:0}
+#metabolism-app .top > .ed-product-client-row > .ed-client-button{min-width:0}
+#metabolism-app .workspace.phone .top{flex-wrap:wrap}
+#metabolism-app .workspace.phone .top > .ed-product-client-row{flex-basis:100%}
+#metabolism-app .workspace.phone .sections{flex:1 1 0;max-width:none}
+@media(max-width:900px){
+  #metabolism-app .top{flex-wrap:wrap}
+  #metabolism-app .top > .ed-product-client-row{flex-basis:100%}
+  #metabolism-app .top .sections{flex:1 1 0;max-width:none}
+}
+@media(max-width:700px){
+  #metabolism-app .top .device{font-size:12px;padding-inline:5px}
+}
+#metabolism-app .workspace.phone .ed-product-switch-trigger .ed-switch-label{display:none}
 </style>
-  <button class="action" id="admin-account" type="button" hidden aria-label="Выбрать клиента">Выбрать клиента</button>
+  <button id="admin-account" type="button" hidden aria-label="Выбрать клиента"><span>Выбрать клиента</span></button>
   <button class="action device" id="device" type="button" hidden>Вид телефона</button>
   <main class="workspace">
     <header class="top">
       <nav class="segmented sections" aria-label="Экраны калькулятора"><button data-tab="calculate" aria-pressed="true">Расчёт</button><button data-tab="compare" aria-pressed="false">Сравнение</button></nav>
-      <details class="top-menu apps">
-        <summary class="icon" aria-label="Выбрать приложение" title="Выбрать приложение"><span class="app-emoji" aria-hidden="true">🔥</span><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chevron-down"/></svg></summary>
-        <div class="menu">
-          <span aria-current="page"><span class="app-emoji" aria-hidden="true">🔥</span>Калькулятор метаболизма</span>
-          <a href="/training"><span class="app-emoji" aria-hidden="true">💪</span>Силовые тренировки</a>
-          <a href="/dqs"><span class="app-emoji" aria-hidden="true">🥑</span>Оценка качества питания</a>
-          <a href="/recipes"><span class="app-emoji" aria-hidden="true">🍲</span>Калькулятор и каталог рецептов</a>
-        </div>
-      </details>
       <button class="icon toolbar-help" data-help="inputs" aria-label="Справка"><svg><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></button>
-      <a class="ed-app-account-link icon toolbar-cabinet" href="/lk" aria-label="Личный кабинет"><svg><use href="/assets/ui-icons/lucide.svg#user-round"/></svg></a>
+      <a class="ed-app-account-link icon toolbar-cabinet" data-ed-app-navigation href="/lk" aria-label="Личный кабинет"><svg><use href="/assets/ui-icons/lucide.svg#user-round"/></svg></a>
     </header>
     <div class="variant-tools"><div class="variants" id="variants" aria-label="Варианты расчёта"></div><button class="icon" id="edit-variants" aria-label="Редактировать варианты" title="Редактировать варианты"><svg><use href="/assets/ui-icons/lucide.svg#pencil"/></svg></button></div>
 
@@ -943,7 +928,6 @@ root.addEventListener('click', event => {
     $('#help-text').textContent = note ? `${body} ${note}` : body;
     $('#help').showModal();
   }
-  for (const menu of $$('.top-menu[open]')) if (!menu.contains(event.target)) menu.open = false;
 });
 $('#edit-variants').addEventListener('click', () => {
   renderVariantEditor();
@@ -969,15 +953,19 @@ if (context.previewEmptyMetabolism && root.metabolismViewSlot) {
   root.metabolismViewSlot.replaceChildren(device);
   root.metabolismViewSlot.hidden = false;
   device.hidden = false;
+} else if (context.externalAdminToolbar) {
+  const top = $('.top');
+  top.insertBefore(device, $('.toolbar-help'));
+  device.hidden = false;
 } else if (!adminMode || context.nativeManager) {
   const ownerToolbarObserver = new MutationObserver(placeInOwnerToolbar);
   function placeInOwnerToolbar() {
-    const toolbar = $(':scope > .ed-app-switch-bar');
+    const toolbar = $('.top > .ed-product-client-row');
     if (!toolbar) return;
     ownerToolbarObserver.disconnect();
     placeDevice(toolbar);
   }
-  ownerToolbarObserver.observe(root, {childList:true});
+  ownerToolbarObserver.observe(root, {childList:true,subtree:true});
   placeInOwnerToolbar();
 }
 let personalDraft=false;
@@ -1046,16 +1034,18 @@ function hydrate(data){
   });
   if([1,2,3].includes(data.activeVariant))active=data.activeVariant-1;
   serverVersion=data.version??null;
-  $('#admin-account').textContent=data.name||data.email||'Выбрать клиента';
+  const clientLabel = $('#admin-account span');
+  const name = data.name === data.email ? '' : data.name;
+  clientLabel.textContent = [data.email, name || data.telegram_username].filter(Boolean).join(' · ') || 'Выбрать клиента';
+  clientLabel.parentElement.title = clientLabel.textContent;
   renderVariant();status.textContent=serverVersion===null?'Расчёт без сохранения':'Данные загружены';
 }
-root.addEventListener('click',e=>{if(e.target.closest('.top-menu.apps a,.toolbar-cabinet')&&!context.canSwitchClient()){e.preventDefault();status.textContent='Дождитесь сохранения изменений.';}});
+root.addEventListener('click',e=>{if(e.target.closest('.toolbar-cabinet')&&!context.canSwitchClient()){e.preventDefault();status.textContent='Дождитесь сохранения изменений.';}});
 const account=$('.toolbar-cabinet');
 account.href=context.accountUrl||'/lk';
-if(context.nativeManager)$('.top-menu.apps').hidden=true;
-if(adminMode&&!context.previewEmptyMetabolism&&!context.nativeManager){
+if(adminMode&&!context.previewEmptyMetabolism&&!context.nativeManager&&!context.externalAdminToolbar){
   const button=$('#admin-account');
-  import('/assets/app-client-picker.mjs?v=20261209-inline-apps').then(({mount})=>{
+  import('/assets/app-client-picker.mjs?v=20261211-product-header').then(({mount})=>{
     const picker=mount(root,'metabolism',{
       can_manage:true,selected:{user_id:context.targetUserId},dashboard_url:'/admin/client-diary'
     },location.origin,{button,maySwitch:context.canSwitchClient,
@@ -1063,11 +1053,13 @@ if(adminMode&&!context.previewEmptyMetabolism&&!context.nativeManager){
       appHref:(code,id)=>['strength','dqs','metabolism'].includes(code)?'/admin/'+code+'?user='+encodeURIComponent(id):new URL((code==='account'?'/lk?account_user=':'/recipes?app_user=')+encodeURIComponent(id),document.body.dataset.publicSite||location.origin).href
     });
     const toolbar = document.createElement('div');
-    toolbar.className = 'ed-app-switch-bar';
-    toolbar.append(button, picker.appSwitchButton());
+    toolbar.className = 'ed-product-client-row';
+    button.classList.add('ed-client-button');
+    toolbar.append(button);
+    account.replaceWith(picker.appSwitchButton(true));
     placeDevice(toolbar);
     button.hidden = false;
-    workspace.before(toolbar);
+    $('.top').prepend(toolbar);
   }).catch(()=>{status.textContent='Не удалось открыть список клиентов. Обновите страницу.';});
 }
 $('#personal-form').addEventListener('input',()=>{personalDraft=true;$('#cancel-person').hidden=false;});
