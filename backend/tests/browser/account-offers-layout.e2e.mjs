@@ -155,7 +155,9 @@ async function captureAccount() {
     }
     const footer=page.locator('.eb-footer');
     const [above,below]=await footer.evaluate(el=>[getComputedStyle(el).paddingTop,getComputedStyle(el.querySelector('.eb-footer__inner')).paddingTop]);
-    assert.equal(above,'29px');
+    assert.equal(await footer.locator('.eb-private-footer__links').count(),1);
+    assert.equal(await footer.locator('.eb-private-footer__owner').count(),1);
+    assert.equal(above,'8px');
     assert.equal(above,below);
     const lastCard = page.locator('.application-card').last();
     const cardBounds=await lastCard.boundingBox();
