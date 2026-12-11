@@ -44,7 +44,7 @@
  let savedWidths={};let resizing=null;
  try{const parsed=JSON.parse(localStorage.getItem('client-dashboard-column-widths-v3')||'{}');if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))savedWidths=parsed;}catch{}
  function tableSpec(table){
-  if(table.classList.contains('summary')){const available=Math.max(522,Math.min(800,$('#quality').clientWidth-24));return {id:'summary',keys:['category','portions','grams','score','bar'],defaults:[130,42,50,40,available-262],mins:[120,40,46,36,180],heads:[...table.tHead.rows[0].cells]};}
+  if(table.classList.contains('summary')){const available=Math.max(522,Math.min(800,$('#quality').clientWidth-24));return {id:'summary',keys:['category','portions','grams','score','bar'],defaults:[130,42,50,40,available-262],mins:[120,40,46,36,260],heads:[...table.tHead.rows[0].cells]};}
   if(table.classList.contains('heat'))return {id:'heat',fixed:true,keys:['date','DQS','div',...rules.map(r=>r[0])],defaults:[84,38,22,...rules.map(()=>27)],mins:[84,38,22,...rules.map(()=>27)],heads:[]};
   const width=c=>c.date?84:c.note?125:c.text?135:c.weekly?56:c.key==='total'?38:c.key==='weight'?55:c.label.includes('SMA')?54:c.key==='steps'?55:['protein','fat','carbs'].includes(c.key)?36:c.key==='training'?62:c.label==='Дефицит'?58:52;
   return {id:'daily',keys:columns.map(c=>c.label),defaults:columns.map(width),mins:columns.map(width),heads:[...table.tHead.rows[0].cells]};
