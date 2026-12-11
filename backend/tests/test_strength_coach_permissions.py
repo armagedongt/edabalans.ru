@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app import app_routes
 from app.account_auth_routes import ACCOUNT_MANAGER_EMAIL, COOKIE_NAME
-from app.models import MessengerAccount, MessengerLinkToken, StrengthState, UserEmail
+from app.models import MessengerAccount, MessengerLinkToken, MetabolismState, StrengthState, UserEmail
 from test_strength_delivery import api  # noqa: F401
 
 
@@ -53,6 +53,23 @@ def test_server_capability_and_client_picker_for_user_and_owner(native):
         assert client.get('/api/apps/strength', params={"action":"openUser", **target}).json()["user"]["can_calculate_progression"] is True
     assert client.get('/api/apps/manager/context').json()["can_manage"] is True
     assert client.get('/api/apps/strength', params={"action":"messengerState"}).json()["ok"] is True
+
+
+def test_native_energy_profile_requires_metabolism_access_unless_managing_client(native):
+    client, factory, uid, other_id = native
+    with factory() as db:
+        db.add(MetabolismState(user_id=UUID(uid), variants={"1": {"weight": 70}}))
+        db.add(MetabolismState(user_id=UUID(other_id), variants={"1": {"weight": 85}}))
+        db.commit()
+    endpoint = "/api/apps/strength"
+    params = {"action": "getWorkoutEnergy"}
+    assert client.get(endpoint, params=params).json()["basal_profile"] is None
+    assert client.get(endpoint, params={**params, "target_user_id": other_id}).status_code == 401
+    with factory() as db:
+        email = db.scalar(select(UserEmail).where(UserEmail.user_id == UUID(uid)))
+        email.email_normalized = ACCOUNT_MANAGER_EMAIL
+        db.commit()
+    assert client.get(endpoint, params={**params, "target_user_id": other_id}).json()["basal_profile"]["weight"] == 85
 
 
 def test_link_state_token_and_preference_use_the_authenticated_profile(native, monkeypatch):

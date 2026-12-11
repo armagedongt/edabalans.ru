@@ -1,12 +1,13 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {completion,pastePlan,blankSets,parseRussianDate}=require('../app/static/strength-journal-model.js');
-const {journalLayout,hasFact,displayNumbers}=require('../app/static/strength-journal-model.js');
+const {journalLayout,hasFact,displayNumbers,workoutLayout,exerciseSkipped}=require('../app/static/strength-journal-model.js');
 const plan={planWeight:60,planReps:8,factWeight:60,factReps:8};
 test('completion compares weight before repetitions and leaves partial records neutral',()=>{
   for(const [weight,reps,expected] of [[60,8,'done'],[60,9,'over'],[61,6,'over'],[59,20,'under'],[60,7,'under'],['',8,'neutral'],[60,'','neutral']]){
     assert.equal(completion({...plan,factWeight:weight,factReps:reps}),expected);
   }
   assert.equal(completion({planWeight:0,planReps:10,factWeight:0,factReps:10}),'done');
+  assert.equal(completion({planWeight:'',planReps:10,factWeight:'',factReps:10}),'done');
 });
 test('paste replaces plan without mutating source or losing fact, effort or notes',()=>{
   const existing=[{planWeight:10,planReps:1,factWeight:20,factReps:5,rpe:9},{planWeight:11,planReps:2,factWeight:'',factReps:'',rpe:''}];
@@ -278,4 +279,30 @@ test('compacting a workout drops a deleted slot and keeps its restore marker in 
   assert(!journalLayout(input).indices.includes(3),'an emptied workout reserves no history column');
   input.focusId=day.session_id;
   assert(journalLayout(input).indices.includes(3),'focused empty workout can still add or restore exercises');
+});
+
+test('a removed exercise leaves no placeholder row when no workout displays it',()=>{
+  const input=journalFixture();
+  input.sessions=input.sessions.filter(day=>day.workoutType===1);
+  for(const day of input.sessions)day.exercises=day.exercises.filter(exercise=>exercise.id!=='curl');
+  input.sessions[0].removedExerciseIds=['curl'];
+  for(const compact of [false,true]){
+    input.compact=compact;
+    const layout=journalLayout(input);
+    assert.deepEqual(layout.rows.map(row=>row.item.exercise_id),['press']);
+    assert(layout.indices.includes(0),'the workout can still be opened');
+  }
+});
+
+test('workout columns include only fact, newest dates first and distinct sessions on the same day',()=>{
+  const input=journalFixture();
+  input.sessions.forEach((day,index)=>{day.number=index+1;day.date=index===1?'2026-12-10':'2026-12-09';});
+  input.sessions.push({...input.sessions[0],session_id:'same-day-later',number:6});
+  assert.deepEqual(workoutLayout(input.sessions).indices,[1,5,0]);
+  input.compact=false;
+  input.templateOnly=true;
+  assert(journalLayout(input).indices.every(index=>input.sessions[index].workoutType===input.type));
+  assert.equal(exerciseSkipped({sets:[{planReps:10},{planReps:8,factReps:4}]}),false);
+  assert.equal(exerciseSkipped({sets:[{planReps:10},{planReps:8}]}),true);
+  assert.equal(exerciseSkipped({sets:[{planReps:10,completed:true}]}),false);
 });

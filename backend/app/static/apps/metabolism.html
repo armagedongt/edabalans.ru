@@ -452,6 +452,7 @@
     <header><h2 id="help-title">О расчёте</h2><button class="icon" data-close aria-label="Закрыть"><svg><use href="/assets/ui-icons/lucide.svg#x"/></svg></button></header>
     <div class="dialog-body"><p id="help-text"></p></div>
   </dialog>
+  <script src="/assets/metabolism-basal.js"></script>
   <script>
 (()=>{'use strict';const root=document.getElementById('metabolism-app');
 const context=window.EdabalansAppContext||{},adminMode=context.mode==='admin'&&context.targetUserId;
@@ -510,7 +511,8 @@ const apiUrl=adminMode?'/admin/api/apps/metabolism/users/'+encodeURIComponent(co
       };
       function calc(v){
         if(!complete(v))return null;
-        const bmrRaw=10*v.weight+6.25*v.height-5*v.age+(v.gender==='Мужчина'?5:-161),fat=1.05-v.fat_percent*.002,bmr=bmrRaw*fat+Number(v.basal_adjustment||0);if(!Number.isFinite(bmr)||bmr<=0)return null;
+        const basal=MetabolismBasal.basalValues(v);if(!basal||basal.bmr<=0)return null;
+        const {bmrRaw,fat,bmr}=basal;
         const stepLength=v.height*.415/100,distance=v.steps*v.height*.415/100000,stepsGross=v.weight*distance,activeK=.8+v.active_steps_percent*.004,neatBefore=stepsGross*activeK,neat=neatBefore*.7;
         const train=v.train_week/7,proteinExtra=v.protein-45,tefBase=.03*bmr,tefProtein=proteinExtra*.72,tef=tefBase+tefProtein,balance=bmr+neat+train+tef;
         const i=variants.indexOf(v);if(units[i]==='percent'&&(percents[i]===''||!Number.isFinite(percents[i])))return null;const deficit=units[i]==='percent'?balance*percents[i]/100:Number(v.deficit);

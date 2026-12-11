@@ -1,0 +1,100 @@
+from copy import deepcopy
+from uuid import UUID
+
+from sqlalchemy import select
+
+from test_admin_apps import add_user, login, make_client
+from test_strength_set_roles import save, setup_history
+
+from app.app_routes import BASE_STRENGTH_EXERCISES
+from app.models import MetabolismState, StrengthState
+
+RULES = "/api/apps/strength/energy-rules"
+ADMIN_RULES = "/admin" + RULES
+
+
+def test_workout_rules_use_the_existing_versioned_store():
+    client, _ = make_client()
+    initial = client.get(RULES)
+    assert initial.headers["Cache-Control"] == "no-store"
+    original = initial.json()
+    assert original["rules"]["recovery_percent"] == 10
+    change = {"expected_version": original["version"], "rules": {**original["rules"], "recovery_percent": 15}}
+    assert client.put(ADMIN_RULES, json=change).status_code == 401
+    login(client)
+    invalid = deepcopy(change)
+    invalid["rules"]["recovery_percent"] = -1
+    assert client.put(ADMIN_RULES, json=invalid).status_code == 422
+    second = client.put(ADMIN_RULES, json=change).json()
+    assert second["version"] == original["version"] + 1
+    assert client.get(RULES).json() == second
+    assert client.put(ADMIN_RULES, json=change).status_code == 409
+    restored = client.post(f"{ADMIN_RULES}/restore/{original['version']}",
+                           json={"expected_version": second["version"]}).json()
+    assert restored["version"] == second["version"] + 1
+    assert restored["rules"] == original["rules"]
+
+
+def test_actual_duration_preserves_stable_session_and_older_editor():
+    client, _, user_id, session = setup_history()
+    after_edit = save(client, user_id, {**session, "actual_duration_minutes": 20}, 1)
+    assert after_edit["session"]["actual_duration_minutes"] == 20
+    assert save(client, user_id, {**session, "actual_duration_minutes": True}, 2)["ok"] is False
+    after_legacy_save = save(client, user_id, session, 2)
+    assert after_legacy_save["session"]["session_id"] == session["session_id"]
+    assert after_legacy_save["session"]["actual_duration_minutes"] == 20
+    assert save(client, user_id, {**session, "actual_duration_minutes": None}, 3)["session"]["actual_duration_minutes"] is None
+
+
+def test_energy_uses_active_variant_only_for_selected_account():
+    client, factory, user_id, _ = setup_history()
+    with factory() as db:
+        db.add(MetabolismState(user_id=UUID(user_id), active_variant=2,
+                               variants={"1": {"weight": 70}, "2": {"weight": 80, "basal_adjustment": 120, "steps": 5000}}))
+        other = add_user(db, "without-metabolism@example.test", "Клиент без метаболизма")
+        db.add(StrengthState(user_id=other.id, workouts=[]))
+        other_id = str(other.id)
+        db.commit()
+    def profile(target):
+        response = client.get("/api/apps/strength", params={"action": "getWorkoutEnergy", "target_user_id": target})
+        return response.json()["basal_profile"]
+    picked = profile(user_id)
+    assert picked["weight"] == 80 and picked["basal_adjustment"] == 120
+    assert "steps" not in picked
+    assert profile(other_id) is None
+
+
+def test_catalog_requires_new_categories_and_can_classify_an_old_exercise():
+    client, factory, user_id, _ = setup_history()
+    assert len(BASE_STRENGTH_EXERCISES) == 52
+    assert all(item["energy_category"] and item["energy_unit"] for item in BASE_STRENGTH_EXERCISES)
+    with factory() as db:
+        state = db.scalar(select(StrengthState))
+        state.hidden_exercises = [{"scope": "catalog", "exercise_id": "custom-old", "exercise_name": "Старое упражнение"}]
+        db.commit()
+    def post(action, *, version=1, **data):
+        return client.post("/api/apps/strength", json={"action": action, "version": version,
+                           "target_user_id": user_id, "workout_type": 1, **data}).json()
+    new = {"exercise_id": "custom-new", "exercise_name": "Новое упражнение", "source": "custom", "active": True}
+    assert post("saveExerciseCatalog", exercises=[new])["ok"] is False
+    assert post("saveExerciseEnergy", exercise_id="bench-press", energy_category="light", energy_unit="reps")["ok"] is False
+    assert post("saveExerciseEnergy", exercise_id="custom-old", energy_category="light", energy_unit="seconds")["ok"]
+    existing = {"exercise_id": "custom-old", "exercise_name": "Старое упражнение", "source": "custom", "active": True}
+    assert post("saveExerciseCatalog", version=2, exercises=[existing, {**new, "energy_category": "heavy", "energy_unit": "per_side"}])["ok"]
+    workout = client.get("/api/apps/strength", params={"action": "getWorkout", "target_user_id": user_id}).json()["workout"]
+    catalog = {item["exercise_id"]: item for item in workout["exercise_catalog"]}
+    assert catalog["custom-old"]["energy_unit"] == "seconds"
+    assert catalog["custom-new"]["energy_category"] == "heavy"
+
+
+def test_timer_round_trip_and_old_client_preservation():
+    client, _, user_id, session = setup_history()
+    started = 1790000000000
+    ended = started + 52 * 60 * 1000
+    assert save(client, user_id, {**session, "timer_started_at": started}, 1)["ok"]
+    assert save(client, user_id, {**session, "timer_finished_at": started - 1}, 2)["error"] == "INVALID_WORKOUT_TIMER"
+    assert save(client, user_id, {**session, "timer_finished_at": ended, "actual_duration_minutes": 52}, 2)["ok"]
+    assert save(client, user_id, session, 3)["ok"]
+    result = client.get("/api/apps/strength", params={"action": "getWorkout", "target_user_id": user_id}).json()
+    stored = result["workout"]["sessions"][0]
+    assert (stored["timer_started_at"], stored["timer_finished_at"], stored["actual_duration_minutes"]) == (started, ended, 52)

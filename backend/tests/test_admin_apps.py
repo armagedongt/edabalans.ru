@@ -739,6 +739,8 @@ def test_strength_catalog_is_account_wide_and_template_membership_is_separate():
                     {
                         "exercise_id": "custom-my-row",
                         "exercise_name": "Моя тяга",
+                        "energy_category": "medium",
+                        "energy_unit": "reps",
                         "active": True,
                         "catalog_active": True,
                         "sort_order": 2,
