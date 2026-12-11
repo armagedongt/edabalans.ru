@@ -3,7 +3,7 @@
   const route = "/admin/client-board/";
   const params = new URLSearchParams(location.search);
   const view = params.get("view");
-  const active = ["sales", "create"].includes(view);
+  const active = ["sales", "create", "tags", "access-review", "offers"].includes(view);
   window.BoardRegister = {active};
   if (!active) return;
 
@@ -13,7 +13,7 @@
   root.hidden = false;
   const pageSize = 50;
   const offset = Math.max(0, Number.parseInt(params.get("offset"), 10) || 0);
-  const heading = view === "sales" ? "Продажи" : "Добавить человека";
+  const heading = {sales:"Продажи",create:"Добавить человека",tags:"Теги","access-review":"Проверка доступов",offers:"Персональные предложения"}[view];
   const fields = ["q","product_code","date_from","date_to","amount_kind"];
   const statusNames = {paid:"Оплачено", confirmed:"Подтверждена", pending:"Ожидает оплаты", cancelled:"Отменена", failed:"Ошибка", refunded:"Возврат"};
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char =>
@@ -26,9 +26,9 @@
   for (const key of fields) if (params.get(key)) filter.set(key, params.get(key));
   let snapshot = params.get("snapshot_at");
 
-  async function request(path, data) {
+  async function request(path, data, method = data ? "POST" : "GET") {
     const response = await fetch("/admin/api/" + path, {
-      method:data ? "POST" : "GET",
+      method,
       credentials:"same-origin", cache:"no-store",
       headers:data ? {"Content-Type":"application/json","X-Client-Board-Request":"1"} : {},
       body:data ? JSON.stringify(data) : undefined,
@@ -158,12 +158,130 @@
     });
   }
 
+  const crmHeader = () => `<div class="board-register-header"><h2>${heading}</h2><a class="control" href="${route}">К клиентам</a></div>`;
+
+  async function showAccessReview() {
+    const rows = await request("access-reviews");
+    const people = rows.map(user => `<tr>
+      <td><a href="${esc(linkTo({filter:"leads",buyer_kind:"all",user:user.id,tab:"access"}))}">${text(user.display_name || user.email || user.telegram)}</a><small>${esc(user.email || "")}</small></td>
+      <td>${text(user.access_review_status)}</td><td>${text(user.tilda_access_status)}</td><td>${esc(user.purchase_count)}</td>
+    </tr>`).join("");
+    root.innerHTML = crmHeader() + (people ? `<div class="card board-register-scroll" role="region" aria-label="${heading}" tabindex="0">
+      <table class="board-register-table"><thead><tr><th>Человек</th><th>Проверка</th><th>Статус Tilda</th><th>Покупок</th></tr></thead><tbody>${people}</tbody></table>
+      </div>` : '<p class="empty">Очередь пуста.</p>');
+  }
+
+  async function showOffers() {
+    const user = params.get("user");
+    const personPath = user ? "users/" + encodeURIComponent(user) + "/" : "";
+    const data = await request(personPath + "personal-access-links");
+    const rows = data.links.map(link => {
+      const active = link.status ? link.mode === "paid" && link.status === "active" : true;
+      return `<article class="card board-register-filters">
+        <div><strong>${text(link.email || (link.resources || []).join(", "))}</strong>
+        <p>${esc(money(link.final_amount))} · до ${text(date(link.expires_at))} · ${text(link.status || "Активно")}${link.checkout_started ? " · оплата начата" : ""}</p></div>
+        ${active ? `<button type="button" class="control" data-cancel-offer="${esc(link.id)}">Отменить предложение</button>` : ""}</article>`;
+    }).join("");
+    const upgrade = data.confirmed_upgrade_enabled ? '<p>Доплаты за обновление показаны в личном кабинете.</p>' :
+      data.confirmed_upgrade_eligible ? '<button type="button" class="control" data-confirm-upgrade>Подтвердить прежнюю покупку и показать доплаты в ЛК</button>' : "";
+    const back = user ? linkTo({filter:"leads",buyer_kind:"all",user,tab:"access"}) : route;
+    root.innerHTML = `<div class="board-register-header"><h2>${heading}</h2><a class="control" href="${esc(back)}">${user ? "К карточке" : "К клиентам"}</a></div>
+      ${upgrade}<p role="status"></p>${rows || '<p class="empty">Предложений нет.</p>'}`;
+    for (const button of root.querySelectorAll("[data-cancel-offer],[data-confirm-upgrade]")) {
+      button.addEventListener("click", async () => {
+        if (!window.confirm(button.textContent + "?")) return;
+        const path = button.dataset.cancelOffer
+          ? "personal-access-links/" + encodeURIComponent(button.dataset.cancelOffer) + "/cancel"
+          : personPath + "confirmed-upgrade";
+        button.disabled = true;
+        try {
+          await request(path, null, "POST");
+          await showOffers();
+        } catch (error) {
+          root.querySelector("[role=status]").textContent = error.message;
+          button.disabled = false;
+        }
+      });
+    }
+  }
+
+  const tagCategories = {
+    manual:"Ручные", subscription:"Подписка", content_action:"Контент и действия", mailing_funnel:"Рассылки и воронки",
+    source:"Источники", purchase_signal:"Сигналы о покупке", other:"Прочее", technical:"Служебные",
+    content:"Материалы", funnel:"Старые воронки", intensive:"Старый интенсив", refund:"Возвраты", lottery:"Лотерея",
+    obsolete:"Устаревшее", purchase:"Покупки", routing:"Маршрутизация", tariff:"Тарифы", access_hint:"Проверка доступов",
+    review:"На разбор", content_review:"Контент на разбор",
+  };
+  const tagStates = {active:"Активные",review:"На разбор",archived:"Архив",merged:"Объединённые"};
+
+  function choices(values, current) {
+    return Object.entries(values).map(([value,label]) =>
+      `<option value="${esc(value)}"${value === current ? " selected" : ""}>${esc(label)}</option>`).join("");
+  }
+
+  function tagCard(tag) {
+    const summary = `<h3>${text(tag.name)}</h3><p>${esc(tag.user_count)} человек · ${text(tag.sources)}${tag.audit_reason ? " · " + esc(tag.audit_reason) : ""}</p>`;
+    if (tag.status === "merged") return `<article class="card board-register-filters">${summary}<p>Объединён с «${text(tag.merged_into_name)}»</p></article>`;
+    return `<form class="card board-register-filters" data-tag="${esc(tag.id)}">
+      <div>${summary}</div>
+      <label>Название<input name="name" value="${esc(tag.name)}" required maxlength="255"></label>
+      <label>Группа<select name="category">${choices(tagCategories,tag.category)}</select></label>
+      <label>Статус<select name="status">${choices({active:tagStates.active,review:tagStates.review,archived:tagStates.archived},tag.status)}</select></label>
+      <button class="control" type="submit">Сохранить</button>
+      <button class="control" type="button" data-merge>Объединить</button><p role="status"></p></form>`;
+  }
+
+  async function showTags() {
+    const q = params.get("q") || "";
+    const category = params.get("category") || "";
+    const status = params.get("status") ?? "active";
+    const [tags, variables] = await Promise.all([
+      request("tags?" + new URLSearchParams({q,category,status})),
+      request("audit/variables"),
+    ]);
+    const actions = new Map();
+    for (const {action} of variables) actions.set(action,(actions.get(action) || 0) + 1);
+    root.innerHTML = crmHeader() + `<form class="card board-register-filters" method="get" action="${route}">
+      <input type="hidden" name="view" value="tags">
+      <label>Поиск тега<input name="q" type="search" value="${esc(q)}" maxlength="255"></label>
+      <label>Группа<select name="category">${choices({"":"Все группы",...tagCategories},category)}</select></label>
+      <label>Статус<select name="status">${choices({"":"Все",...tagStates},status)}</select></label>
+      <button class="control" type="submit">Показать</button></form>
+      <details class="card board-register-filters"><summary>Переменные LeadTeh (${variables.length})</summary>
+      <p>${Array.from(actions,([action,count])=>`${esc(action)} — ${count}`).join(" · ")}</p></details>
+      ${tags.length ? tags.map(tagCard).join("") : '<p class="empty">Теги не найдены.</p>'}`;
+    for (const form of root.querySelectorAll("form[data-tag]")) {
+      const path = "tags/" + encodeURIComponent(form.dataset.tag);
+      async function save(button, action) {
+        const buttons = [...form.querySelectorAll("button")];
+        buttons.forEach(item => item.disabled = true);
+        try {
+          await action();
+          await showTags();
+        } catch (error) {
+          form.querySelector("[role=status]").textContent = error.message;
+          buttons.forEach(item => item.disabled = false);
+          button.focus();
+        }
+      }
+      form.addEventListener("submit",event => {
+        event.preventDefault();
+        save(event.submitter || form.querySelector("button"), () => request(path,Object.fromEntries(new FormData(form)),"PATCH"));
+      });
+      form.querySelector("[data-merge]").addEventListener("click",event => {
+        const target = window.prompt("Точное название тега, в который объединяем")?.trim();
+        if (target) save(event.currentTarget, () => request(path + "/merge",{target_name:target}));
+      });
+    }
+  }
+
   if (view === "create") showCreate();
   else {
     root.innerHTML = '<p class="empty" role="status">Загружаю данные…</p>';
-    showList().catch(error => {
+    const load = {sales:showList,tags:showTags,"access-review":showAccessReview,offers:showOffers}[view];
+    load().catch(error => {
       root.innerHTML = `<h2>${heading}</h2><p role="alert">${esc(error.message)}</p>
-        <a class="control" href="${esc(linkTo(pageParams(offset)))}">Повторить</a>`;
+        <a class="control" href="${esc(location.pathname + location.search)}">Повторить</a>`;
     });
   }
 })();

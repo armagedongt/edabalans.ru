@@ -17,8 +17,23 @@
   const viewButtons = [...document.querySelectorAll(".hub-views [data-layout]")];
   const status = document.querySelector("#hub-status");
   const recovery = document.querySelector("#hub-recovery");
+  const favoritesKey = "edabalans-admin-hub-favorites";
+  const defaultFavorites = ["/admin/strength", "/admin/dqs", "https://похудение-это-есть.рф/lk", "/admin/client-board/"];
+  let favorites;
   let selected = tabs.find(tab => tab.dataset.section === new URLSearchParams(location.search).get("section")) || tabs[0];
   let entries = null;
+
+  function readFavorites() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(favoritesKey));
+      if (Array.isArray(saved)) return new Set(saved);
+    } catch { /* The catalog still works when storage is unavailable. */ }
+    const defaults = defaultFavorites.map(path => {
+      const target = safeLink(path);
+      return entries.find(entry => safeLink(entry.url)?.href === target?.href)?.url;
+    });
+    return new Set(defaults.filter(Boolean));
+  }
 
   function sectionFor(entry) {
     if (entry.hub_section) return entry.hub_section;
@@ -49,7 +64,7 @@
   function makeCard(entry) {
     const url = safeLink(entry.hub_url || entry.url);
     if (!url) return null;
-    const item = element("li");
+    const item = element("li", "hub-card-item");
     const anchor = element("a", "hub-card");
     anchor.href = url.href;
     if (url.origin !== location.origin) {
@@ -70,15 +85,57 @@
     arrow.setAttribute("href", "/assets/ui-icons/lucide.svg#" + (url.origin === location.origin ? "arrow-right" : "external-link"));
     chevron.append(arrow);
     anchor.append(icon, copy, chevron);
-    item.append(anchor);
+    const favorite = element("button", "hub-favorite");
+    favorite.type = "button";
+    favorite.dataset.favorite = entry.url;
+    const label = entry.hub_label || entry.label;
+    function updateStar() {
+      const active = favorites.has(entry.url);
+      favorite.setAttribute("aria-label", `Избранное: ${label}`);
+      favorite.setAttribute("aria-pressed", String(active));
+      favorite.title = active ? "Убрать из избранного" : "Добавить в избранное";
+      favorite.textContent = active ? "★" : "☆";
+    }
+    updateStar();
+    favorite.addEventListener("click", () => {
+      if (favorites.has(entry.url)) favorites.delete(entry.url);
+      else favorites.add(entry.url);
+      try {
+        localStorage.setItem(favoritesKey, JSON.stringify([...favorites]));
+      } catch {
+        status.textContent = "Избранное доступно до обновления страницы.";
+      }
+      if (selected.dataset.section === "favorites") {
+        const index = [...panel.querySelectorAll(".hub-favorite")].indexOf(favorite);
+        render();
+        const buttons = panel.querySelectorAll(".hub-favorite");
+        (buttons[Math.min(index, buttons.length - 1)] || selected).focus();
+      } else updateStar();
+    });
+    item.append(anchor, favorite);
     return item;
   }
 
   function render() {
     panel.setAttribute("aria-labelledby", selected.id);
     if (!entries) return;
-    const items = entries.filter(entry => sectionFor(entry) === selected.dataset.section);
     panel.replaceChildren();
+    if (selected.dataset.section === "favorites") {
+      const list = element("ul", "hub-grid");
+      for (const key of favorites) {
+        const entry = entries.find(item => item.url === key);
+        const card = entry && makeCard(entry);
+        if (card) list.append(card);
+      }
+      if (list.children.length) {
+        const group = element("div", "hub-group");
+        group.append(list);
+        panel.append(group);
+      } else panel.append(element("p", "hub-status", "Нажмите звёздочку рядом с нужным экраном, чтобы добавить его сюда."));
+      panel.hidden = false;
+      return;
+    }
+    const items = entries.filter(entry => sectionFor(entry) === selected.dataset.section);
     for (const [category, title] of Object.entries(categories)) {
       const cards = items.filter(item => (item.hub_category || item.category) === category)
         .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, "ru"))
@@ -105,7 +162,7 @@
 
   function activateTab(tab) {
     const url = new URL(location.href);
-    if (tab.dataset.section === "project") url.searchParams.delete("section");
+    if (tab.dataset.section === "favorites") url.searchParams.delete("section");
     else url.searchParams.set("section", tab.dataset.section);
     history.replaceState(null, "", url);
     selectTab(tab);
@@ -136,6 +193,7 @@
       if (!reply.ok) throw new Error("navigation unavailable");
       const {modules} = await reply.json();
       entries = modules.flatMap(module => module.admin_catalog || []);
+      favorites = readFavorites();
       status.textContent = "";
       render();
     } catch {

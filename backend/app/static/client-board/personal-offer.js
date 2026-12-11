@@ -93,10 +93,20 @@
     return result;
   }
 
+  function usesAccountLink(form) {
+    return Boolean(targetUserId) && (form.elements.delivery.value === 'account' || form.elements.final_amount.valueAsNumber === 0);
+  }
+
+  function currentRank(code) {
+    return usesAccountLink(dialog.querySelector('form')) ? 0 : existingRanks.get(code) || 0;
+  }
+
   function refreshLevels() {
+    dialog.querySelector('[data-existing-rights]').hidden =
+      !existingRanks.size || usesAccountLink(dialog.querySelector('form'));
     for (const button of dialog.querySelectorAll('[data-rank]')) {
       const rank = Number(button.dataset.rank);
-      const existing = existingRanks.get(button.dataset.code) || 0;
+      const existing = currentRank(button.dataset.code);
       const locked = existing >= rank;
       const selected = locked || (ranks.get(button.dataset.code) || 0) >= rank;
       button.disabled = locked;
@@ -105,7 +115,7 @@
       button.textContent = selected ? '✓' : '–';
     }
     for (const select of dialog.querySelectorAll('[data-app-code]')) {
-      const existing = existingRanks.get(select.dataset.appCode) || 0;
+      const existing = currentRank(select.dataset.appCode);
       select.disabled = existing >= 2;
       select.options[0].text = existing >= 2 ? 'Уже открыто' : existing === 1 ? 'Право уже есть' : 'Как обычно';
       select.options[1].disabled = existing >= 1;
@@ -171,12 +181,14 @@
     const standardValue = String(data.get('standard_amount')).trim();
     const standardAmount = standardValue ? Number(standardValue) : null;
     const expiresDays = Number(data.get('expires_days'));
+    if (finalAmount === 0 && !targetUserId) return displayError('Бесплатную ссылку можно создать из карточки человека.');
+    const accountLink = usesAccountLink(form);
     const entries = [
-      ...Array.from(ranks).filter(([code, rank]) => rank > (existingRanks.get(code) || 0)),
+      ...Array.from(ranks).filter(([code, rank]) => rank > currentRank(code)),
       ...Array.from(form.querySelectorAll('[data-app-code]')).filter(select => !select.disabled && select.value)
         .map(select => [select.dataset.appCode, Number(select.value)]),
     ];
-    if (!entries.length) return displayError('Выберите доступ, которого у клиента ещё нет.');
+    if (!entries.length) return displayError(accountLink ? 'Выберите хотя бы один доступ.' : 'Выберите доступ, которого у клиента ещё нет.');
     if (standardAmount !== null && standardAmount < finalAmount) {
       return displayError('Обычная стоимость должна быть не ниже суммы к оплате.');
     }
@@ -195,20 +207,24 @@
     };
 
     let href;
+    let message = '';
     submitButton.disabled = true;
     dialog.dataset.busy = 'true';
     try {
       if (preview) {
         href = previewUrl(payload, form.elements.email.readOnly);
       } else {
-        if (targetUserId) {
+        if (targetUserId && !accountLink) {
           const fresh = await loadExistingRanks(targetUserId);
           const changed = entries.some(([code]) => fresh.get(code) !== existingRanks.get(code));
           existingRanks = fresh;
           refreshLevels();
           if (changed) throw new Error('Доступы клиента изменились. Проверьте обновлённый набор.');
         }
-        const response = await fetch('/admin/api/personal-access-links', {
+        const endpoint = accountLink
+          ? '/admin/api/users/' + encodeURIComponent(targetUserId) + '/personal-access-links'
+          : '/admin/api/personal-access-links';
+        const response = await fetch(endpoint, {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
@@ -221,10 +237,13 @@
           throw new Error(typeof data.detail === 'string' ? data.detail : 'Не удалось создать ссылку. Проверьте сумму, почту и доступы.');
         }
         const url = new URL(data.url, location.origin);
-        if (!url.pathname.startsWith('/access-links/') || (url.protocol !== 'https:' && url.origin !== location.origin)) {
+        const expected = accountLink ? url.pathname === '/personal-access' && url.searchParams.has('access_token')
+          : url.pathname.startsWith('/access-links/');
+        if (!expected || (url.protocol !== 'https:' && url.origin !== location.origin)) {
           throw new Error('Получена недопустимая ссылка.');
         }
         href = url.href;
+        if (accountLink) message = data.telegram_text || '';
       }
     } catch (error) {
       displayError(error.message);
@@ -237,6 +256,9 @@
     output.hidden = false;
     output.querySelector('input').value = href;
     output.querySelector('a').href = href;
+    const text = output.querySelector('textarea');
+    text.value = message;
+    text.closest('label').hidden = !message;
     dialog.querySelector('[data-offer-form]').hidden = true;
     output.querySelector('input').focus();
   }
@@ -260,14 +282,18 @@
       '<div class="board-offer-amounts"><label>К оплате, ₽<input name="final_amount" type="number" min="0.01" max="10000000" step="0.01" inputmode="decimal" required></label>' +
       '<label>Обычная цена, ₽<input name="standard_amount" type="number" min="0" max="10000000" step="0.01" inputmode="decimal" placeholder="По желанию"></label>' +
       '<label>Срок ссылки, дней<input name="expires_days" type="number" min="1" max="365" value="14" step="1" inputmode="numeric" required></label></div>' +
+      '<label data-offer-delivery hidden>Способ открытия<select name="delivery"><option value="checkout">Страница оплаты</option><option value="account">Ссылка для текущего ЛК</option></select></label>' +
       '<p data-offer-error role="alert" hidden></p>' +
       '<div class="board-offer-actions"><button class="primary" type="submit" data-offer-submit>Сформировать ссылку</button></div></form>' +
       '<section data-offer-output hidden><label>Ссылка <input type="text" readonly></label>' +
+      '<label hidden>Сообщение для клиента<textarea readonly></textarea></label>' +
       '<div class="board-offer-actions"><a class="control" target="_blank" rel="noopener">Открыть</a><button type="button" class="primary" data-offer-copy>Скопировать</button></div>' +
       '<p class="board-offer-copy-status" role="status"></p></section>';
     document.body.append(dialog);
 
     dialog.querySelector('form').addEventListener('submit', submit);
+    dialog.querySelector('[name=delivery]').addEventListener('change', refreshLevels);
+    dialog.querySelector('[name=final_amount]').addEventListener('input', refreshLevels);
     dialog.addEventListener('cancel', (event) => {
       if (dialog.dataset.busy) event.preventDefault();
     });
@@ -278,7 +304,7 @@
       if (button.hasAttribute('data-offer-close') && !dialog.dataset.busy) dialog.close();
       if (button.dataset.rank && !button.disabled && !dialog.dataset.busy) {
         const rank = Number(button.dataset.rank);
-        const existing = existingRanks.get(button.dataset.code) || 0;
+        const existing = currentRank(button.dataset.code);
         const current = ranks.get(button.dataset.code) || existing;
         ranks.set(button.dataset.code, current >= rank ? Math.max(existing, rank - 1) : rank);
         displayError();
@@ -306,6 +332,9 @@
     preview = Boolean(local) && demoPage;
     const form = dialog.querySelector('form');
     form.reset();
+    form.elements.final_amount.min = userId ? '0' : '0.01';
+    form.elements.delivery.disabled = !userId;
+    form.elements.delivery.closest('label').hidden = !userId;
     form.hidden = false;
     dialog.querySelector('[data-offer-output]').hidden = true;
     dialog.querySelector('[role=status]').textContent = '';

@@ -68,7 +68,7 @@ button:not(:disabled) { cursor: pointer; }
   grid-area: tabs;
   justify-self: center;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, .7fr) minmax(0, 1.15fr);
   gap: 3px;
   width: min(100%, 560px);
   padding: 3px;
@@ -133,7 +133,7 @@ button:not(:disabled) { cursor: pointer; }
   gap: 10px;
   height: 100%;
   min-height: 56px;
-  padding: 9px 10px;
+  padding: 9px 45px 9px 10px;
   border: 1px solid var(--hub-line);
   border-radius: 10px;
   background: #fff;
@@ -141,6 +141,26 @@ button:not(:disabled) { cursor: pointer; }
   text-decoration: none;
 }
 .hub-card:hover { border-color: #9dc8e1; box-shadow: 0 2px 6px #203f5312; }
+.hub-card-item { position: relative; }
+.hub-favorite {
+  position: absolute;
+  inset: 5px 5px auto auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #53687a;
+  font-size: 21px;
+  line-height: 1;
+}
+.hub-favorite[aria-pressed="true"] { color: #936500; }
+.hub-favorite:hover { background: #fff3cc; }
+#hub-panel[data-layout="list"][aria-labelledby="hub-tab-favorites"] { column-count: 1; }
+#hub-panel[data-layout="list"] .hub-favorite { inset-block-start: 50%; transform: translateY(-50%); }
 .hub-card-icon {
   display: grid;
   place-items: center;

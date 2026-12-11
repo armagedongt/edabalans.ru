@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <title>Админка · Похудение — это есть.рф</title>
+  <link rel="manifest" href="/admin-manifest.webmanifest">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Админка">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg">
   <link rel="stylesheet" href="/assets/site-typography.css">
   <link rel="stylesheet" href="/admin/static/admin-hub.css">
@@ -21,7 +26,8 @@
         <h1 data-admin-workspace="admin">Админка</h1>
       </div>
       <nav class="hub-tabs" aria-label="Разделы админки" role="tablist">
-        <button type="button" id="hub-tab-project" role="tab" data-section="project" aria-controls="hub-panel" aria-selected="true">Проект похудения</button>
+        <button type="button" id="hub-tab-favorites" role="tab" data-section="favorites" aria-controls="hub-panel" aria-selected="true">Избранное</button>
+        <button type="button" id="hub-tab-project" role="tab" data-section="project" aria-controls="hub-panel" aria-selected="false" tabindex="-1">Проект похудения</button>
         <button type="button" id="hub-tab-personal" role="tab" data-section="personal" aria-controls="hub-panel" aria-selected="false" tabindex="-1">Личное</button>
         <button type="button" id="hub-tab-technical" role="tab" data-section="technical" aria-controls="hub-panel" aria-selected="false" tabindex="-1">Техническое</button>
       </nav>
@@ -38,7 +44,7 @@
       <button class="hub-button" id="hub-retry" type="button">Повторить</button>
       <a href="/admin/client-board/">Открыть CRM</a>
     </div>
-    <section id="hub-panel" role="tabpanel" aria-labelledby="hub-tab-project" tabindex="0" hidden></section>
+    <section id="hub-panel" role="tabpanel" aria-labelledby="hub-tab-favorites" tabindex="0" hidden></section>
   </main>
   <script src="/admin/static/admin-workspaces.js" defer></script>
   <script src="/admin/static/admin-hub.js" defer></script>

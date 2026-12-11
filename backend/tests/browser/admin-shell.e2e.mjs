@@ -255,6 +255,26 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   const header = page.locator("header.hub-header");
   const listMode = header.getByRole("button", { name: "Список", exact: true });
   const cardsMode = header.getByRole("button", { name: "Карточки", exact: true });
+  const favorites = header.getByRole("tab", { name: "Избранное", exact: true });
+  assert.equal(await favorites.getAttribute("aria-selected"), "true");
+  await catalog.getByRole("link", { name: /^CRM / }).waitFor();
+  assert.deepEqual(await catalog.locator(".hub-card strong").allTextContents(),
+    ["Силовые тренировки", "Баланс продуктовых категорий", "Личный кабинет", "CRM"]);
+  if (width === 390) {
+    await catalog.getByRole("button", { name: "Избранное: CRM" }).click();
+    assert.equal(await catalog.getByRole("link", { name: /^CRM / }).count(), 0);
+    await page.reload();
+    await catalog.getByRole("link", { name: /^Силовые тренировки / }).waitFor();
+    assert.equal(await catalog.getByRole("link", { name: /^CRM / }).count(), 0);
+  }
+  await header.getByRole("tab", { name: "Проект похудения", exact: true }).click();
+  if (width === 390) {
+    await catalog.getByRole("button", { name: "Избранное: CRM" }).click();
+    await favorites.click();
+    await page.reload();
+    await catalog.getByRole("link", { name: /^CRM / }).waitFor();
+    await header.getByRole("tab", { name: "Проект похудения", exact: true }).click();
+  }
   const crm = catalog.getByRole("link", { name: /^CRM / });
   assert.equal(new URL(await crm.getAttribute("href")).pathname, "/admin/client-board/");
   const appGroup = catalog.getByRole("heading", { name: "Приложения", exact: true }).locator("..");

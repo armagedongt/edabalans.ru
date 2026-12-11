@@ -403,6 +403,11 @@ def admin_asset(
     return protected_file(asset_name, request)
 
 
+@router.get("/admin-manifest.webmanifest", include_in_schema=False)
+def admin_web_manifest() -> Response:
+    return FileResponse(STATIC_DIR / "admin.webmanifest", media_type="application/manifest+json")
+
+
 @router.get("/admin/masterclass-offers-preview", include_in_schema=False)
 def masterclass_offers_preview(
     request: Request,
@@ -592,6 +597,11 @@ def crm_index(
     credentials: HTTPBasicCredentials | None = Depends(security),
 ) -> Response:
     view = request.query_params.get("view")
+    if view in {"tags", "access"}:
+        return RedirectResponse(
+            "/admin/client-board/?" + urlencode({"view": "tags" if view == "tags" else "access-review"}),
+            status_code=303,
+        )
     if view == "reconciliation":
         target = {"view": view}
         if candidate := request.query_params.get("user"):

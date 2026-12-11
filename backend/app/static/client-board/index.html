@@ -18,12 +18,33 @@
   <div class="workspace">
     <section class="list-pane" aria-label="Список клиентов">
       <div class="list-tools">
+        <div class="board-register-header">
+          <a class="control" href="/admin/client-board/?filter=leads&amp;buyer_kind=all">Все люди</a>
+          <a class="control" href="/admin/client-board/?view=tags" data-board-view="tags">Теги</a>
+          <a class="control" href="/admin/client-board/?view=access-review" data-board-view="access-review">Проверка доступов</a>
+          <a class="control" href="/admin/client-board/?view=offers" data-board-view="offers">Предложения</a>
+        </div>
         <nav class="tabs filters" aria-label="Фильтр клиентов">
           <button data-filter="active" aria-pressed="true">Активные <span id="active-count"></span></button>
           <button data-filter="attention" aria-pressed="false">Требуют внимания <span id="attention-count"></span></button>
           <button data-filter="archived" aria-pressed="false">Архив <span id="archive-count"></span></button>
           <button data-filter="leads" aria-pressed="false">Лиды <span id="lead-count"></span></button>
         </nav>
+        <details id="board-people-filters">
+          <summary>Фильтры всей базы</summary>
+          <form action="/admin/client-board/" method="get" class="board-register-filters">
+            <input type="hidden" name="filter" value="leads">
+            <input type="hidden" name="q">
+            <label>Группа<select name="buyer_kind"><option value="all">Все люди</option><option value="buyers">Покупатели</option><option value="non_buyers">Лиды</option></select></label>
+            <label>Продукт<select name="product_code"><option value="">Любой</option></select></label>
+            <label>Тег<select name="tag_id"><option value="">Любой</option></select></label>
+            <label>Появился с<input type="date" name="first_seen_from"></label>
+            <label>Появился по<input type="date" name="first_seen_to"></label>
+            <label>Доступ к Мастер-классу<select name="masterclass_access"><option value="">Любой</option><option value="true">Есть</option><option value="false">Нет</option></select></label>
+            <label>Сопровождение<select name="accompaniment_status"><option value="">Любое</option><option value="active">Текущее</option><option value="former">Бывшее</option></select></label>
+            <button type="submit" class="control">Показать</button><p role="status"></p>
+          </form>
+        </details>
         <label class="search"><span data-icon="search"></span><input id="search" type="search" aria-label="Поиск по имени или почте" placeholder="Имя или почта" maxlength="255"></label>
         <button type="button" class="control" data-action="clear-lead-filters" hidden>Сбросить дополнительные фильтры</button>
       </div>

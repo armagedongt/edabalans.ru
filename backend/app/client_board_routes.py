@@ -98,12 +98,13 @@ def board_page(request: Request, credentials=Depends(security)):
             except ValueError:
                 pass
         view = request.query_params.get("view")
-        if view in {"reconciliation", "history", "historical-sales", "leads", "sales", "create"}:
+        if view in {"reconciliation", "history", "historical-sales", "leads", "sales", "create", "tags", "access-review", "offers"}:
             query["view"] = view
         for key in ("tab", "filter", "status", "category", "from", "back", "q", "buyer_kind", "product_code", "offset",
                     "tag_id", "first_seen_from", "first_seen_to", "masterclass_access", "accompaniment_status",
                     "date_from", "date_to", "amount_kind", "snapshot_at"):
-            if (value := request.query_params.get(key)) and len(value) <= (1500 if key == "back" else 255):
+            value = request.query_params.get(key)
+            if value is not None and (value or (view == "tags" and key == "status")) and len(value) <= (1500 if key == "back" else 255):
                 query[key] = value
         if query:
             target += "?" + urlencode(query)

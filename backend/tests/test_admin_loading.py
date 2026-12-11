@@ -2,6 +2,7 @@ import json
 import os
 import re
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 os.environ.setdefault('DATABASE_URL', 'postgresql+psycopg://test:test@127.0.0.1:5432/test')
 os.environ.setdefault('ADMIN_USERNAME', 'admin@example.com')
@@ -58,7 +59,17 @@ def test_admin_landing_uses_existing_session_and_versioned_hub_assets():
     admin = client()
     home = admin.get('/admin', follow_redirects=False)
     assert home.status_code == 200 and home.headers['cache-control'] == 'no-store'
-    assert all(tab in home.text for tab in ('Проект похудения', 'Личное', 'Техническое'))
+    assert all(tab in home.text for tab in ('Избранное', 'Проект похудения', 'Личное', 'Техническое'))
+    manifest = guest.get('/admin-manifest.webmanifest')
+    assert manifest.headers['content-type'] == 'application/manifest+json'
+    assert manifest.json()['start_url'] == '/admin'
+    assert manifest.json()['display'] == 'standalone'
+    assert '<link rel="manifest" href="/admin-manifest.webmanifest">' in login.text
+    assert '<link rel="manifest" href="/admin-manifest.webmanifest">' in home.text
+    for view in ('tags', 'access-review', 'offers'):
+        gate = guest.get(f'/admin/client-board/?view={view}', follow_redirects=False)
+        assert gate.status_code == 303
+        assert parse_qs(urlsplit(gate.headers['location']).query)['next'] == [f'/admin/client-board/?view={view}']
     for filename in ('admin-hub.js', 'admin-workspaces.js', 'admin-workspaces.css'):
         asset = re.search(rf'(/admin/static/{re.escape(filename)}\?v=[0-9a-f]{{64}})', home.text)
         assert asset is not None

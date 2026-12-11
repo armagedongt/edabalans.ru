@@ -52,6 +52,34 @@ const leadOptionKeys=['product_code','tag_id','first_seen_from','first_seen_to',
 for(const key of leadOptionKeys){
  if(boardParams.get(key))leadOptions.set(key,boardParams.get(key));
 }
+const peopleFilters=q('#board-people-filters');
+function syncPeopleFilters(){
+ const form=peopleFilters?.querySelector('form');
+ if(!form)return;
+ form.elements.buyer_kind.value=filter==='leads'?leadScope:'all';
+ for(const key of leadOptionKeys)form.elements[key].value=leadOptions.get(key)||'';
+}
+peopleFilters?.addEventListener('toggle',()=>{
+ if(!peopleFilters.open)return;
+ syncPeopleFilters();
+ if(peopleFilters.dataset.loaded)return;
+ peopleFilters.dataset.loaded='1';
+ const form=peopleFilters.querySelector('form');
+ const api=window.BoardReconciliation.fetchAdmin;
+ Promise.all([api('/admin/api/payment-products'),api('/admin/api/tags?status=active')]).then(([products,tags])=>{
+   for(const [key,items,id] of [['product_code',products,'code'],['tag_id',tags,'id']]){
+     for(const row of items)form.elements[key].add(new Option(row.name,row[id]));
+   }
+   syncPeopleFilters();
+   form.querySelector('[role=status]').textContent='';
+ }).catch(error=>{
+   delete peopleFilters.dataset.loaded;
+   form.querySelector('[role=status]').textContent=error.message;
+ });
+});
+peopleFilters?.querySelector('form').addEventListener('submit',event=>{
+ event.currentTarget.elements.q.value=q('#search').value.trim();
+});
 function profile(id){return {...clients.find(x=>x.id===id),...details[id]};}
 async function request(path,body){
  const headers={'X-Client-Board-Request':'1'};
@@ -88,7 +116,7 @@ async function loadCard(id){
    renderDetail();
    if(tab==='materials')await loadMaterials(id);
    if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(id,!document.body.dataset.preview));
-   if(tab==='access'&&!generalProfiles.has(id))attempt(()=>loadGeneralProfile(id));
+   if((tab==='access'||tab==='overview')&&!generalProfiles.has(id))attempt(()=>loadGeneralProfile(id));
  }
 }
 async function loadSelectedCard(){
@@ -113,6 +141,11 @@ async function loadGeneralProfile(id){
    }else if(tab==='access'){
      const panel=q('#contacts-and-login');
      if(panel)panel.outerHTML=contactsPanel(profile(id),user);
+     const review=q('[data-client-access-review]');
+     if(review)review.innerHTML=accessReviewPanel(user);
+   }else if(tab==='overview'){
+     const tags=q('#board-client-tags');
+     if(tags)tags.outerHTML=clientTagPanel(user);
    }
    return user;
  }catch(error){
@@ -255,6 +288,7 @@ function chooseFilter(next){
  filter=next;
  leadScope='non_buyers';
  for(const key of leadOptionKeys)leadOptions.delete(key);
+ syncPeopleFilters();
  selected=filter==='leads'?'':clients.find(matchesFilter)?.id||'';
  profileController?.abort();generalProfiles.clear();resetFunnelRequest();
  q('#workspace').classList.remove('detail-open');
@@ -648,15 +682,26 @@ function contactsPanel(p,user){
  const maxAccounts=profileContacts(user,'max');
  const phones=(user?.phones||[]).map(row=>row.phone).filter(Boolean);
  return section('Контакты и вход','<div class="contact-grid">'+
-   line('Почта',emails.join(', ')||p.email||'—',p.email?action('copy-email','Копировать'):'')+
+   line('Почта',emails.join(', ')||p.email||'—',p.email?action('copy-email','Копировать')+action('client-email','Написать'):'')+
    line('Telegram',telegram.join(', ')||tg?.url?.replace(/^https:\/\/t.me\//,'@')||tg?.id||'—')+
    line('MAX',maxAccounts.join(', ')||max?.id||'—')+
    (phones.length?line('Телефон',phones.join(', ')):'')+
    line('Пароль','',p.email?action('credential-copy','Копировать')+action('credential-set','Задать новый'):'')+'</div>','','contacts-and-login');
 }
+function accessReviewPanel(user){
+ if(!user?.credential?.exists||!['pending','conflict','waiting_registration'].includes(user.access_review_status))return '';
+ return section('Проверка доступов',item('Текущий статус',user.access_review_status),
+  '<button class="control" type="button" data-action="client-access-review">Завершить проверку</button>');
+}
+function clientTagPanel(user){
+ const tags=(user?.tags||[]).map(tag=>item(tag.name,tag.category)).join('');
+ return section('Теги',tags||'<p class="muted">Тегов пока нет</p>',
+  '<button class="control" type="button" data-action="client-tag">Добавить тег</button>','board-client-tags');
+}
 function offerPanel(p){
  const active=p.offers.map(o=>item(o.title,o.expires?'До '+stamp(o.expires):'Личный кабинет','<strong class="row-total">'+money(o.amount)+'</strong>')).join('');
- return section('Доступные предложения',active||'<p class="muted">'+escapeHTML(p.offerState)+'</p>',
+ const history='<p><a class="control" href="/admin/client-board/?view=offers&amp;user='+encodeURIComponent(p.id)+'">История предложений</a></p>';
+ return section('Доступные предложения',(active||'<p class="muted">'+escapeHTML(p.offerState)+'</p>')+history,
    '<button type="button" class="control" data-action="offer-client" '+(p.email?'':'disabled')+'>Персональное предложение</button>');
 }
 function notesFor(id){
@@ -719,9 +764,9 @@ function renderGeneralDetail(pane,user,previous){
  const leadInfo=section('В боте',leadFacts(facts).map(fact=>item(fact)).join(''));
  const used=['first_seen_at','product_progress'];
  const groups={
-   overview:sections.source+leadInfo+funnelPanel(pane,p.id,!buyer)+sections.tags+notesPanel(p.id)+supplementaryPanel(user,used),
+   overview:sections.source+leadInfo+funnelPanel(pane,p.id,!buyer)+clientTagPanel(user)+notesPanel(p.id)+supplementaryPanel(user,used),
    course:sections.courses,
-   access:accessPanel(p)+offerPanel({...p,offers:[],offerState:'Нет подходящих предложений'})+contactsPanel(p,user),
+   access:accessPanel(p)+accessReviewPanel(user)+offerPanel({...p,offers:[],offerState:'Нет подходящих предложений'})+contactsPanel(p,user),
    payments:sections.payments,
    materials:section('Разборы и файлы','<p class="muted">Материалы в этой карточке пока не доступны.</p>'),
    chat:chatSection,
@@ -759,9 +804,9 @@ function renderDetail(){
  const closeout=p.archived?section('В архиве','',archive):p.canClose&&!pending(p).length?section('Можно завершить','<p class="muted">Все дни пройдены. Можно убрать карточку из активных.</p>',archive):'';
  const modules={
    overview:()=>finance+closeout+tasksPanel(p)+funnelPanel(pane,p.id,false)+notesPanel(p.id)+consultationPanel(p)+
-     supplementaryPanel(user)+(p.archived||closeout?'':'<div class="archive-action">'+archive+'</div>'),
+     clientTagPanel(user)+supplementaryPanel(user)+(p.archived||closeout?'':'<div class="archive-action">'+archive+'</div>'),
    course:()=>coursesPanel(p),
-   access:()=>accessPanel(p)+offerPanel(p)+contactsPanel(p,user),
+   access:()=>accessPanel(p)+'<div data-client-access-review>'+accessReviewPanel(user)+'</div>'+offerPanel(p)+contactsPanel(p,user),
    payments:()=>paid+(p.historicalSources?.length && window.BoardReconciliation
        ? section('История из источников',window.BoardReconciliation.records(p.historicalSources)) : ''),
    materials:()=>materialPanel(p),
@@ -809,6 +854,7 @@ function showModal(next,title,body,withSave=true){
     window.BoardLeadInbox.mount(q('#dialog-body'));
   }
   q('#dialog-save').hidden=!withSave;
+  q('#dialog-save').textContent=next==='client-email'?'Отправить':'Сохранить';
   q('#dialog-save').disabled=false;
   q('#dialog').showModal();
 }
@@ -907,6 +953,36 @@ async function credentialRequest(action,id=selected){
  if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Не удалось получить пароль');
  return data;
 }
+async function prepareClientLoginMessage(button){
+ const userId=editProfileId;
+ const version=dialogVersion;
+ const api=window.BoardReconciliation.fetchAdmin;
+ const path='/admin/api/users/'+encodeURIComponent(userId);
+ const status=q('[data-editor-status]');
+ button.disabled=true;
+ try{
+   const [user,credential,access,apps]=await Promise.all([
+     window.BoardReconciliation.loadPerson(userId),credentialRequest('reveal',userId),
+     api(path+'/course-accesses'),api(path+'/modules'),
+   ]);
+   if(dialogVersion!==version||!q('#dialog').open)return;
+   const email=(user.emails||[]).find(row=>row.primary)?.email||user.emails?.[0]?.email;
+   if(!email)throw Error('Для этой карточки нет почты для входа');
+   const courses=access.courses.filter(course=>course.entitled).map(course=>
+     '• '+course.name+' — '+(!course.start_open?'начало по условиям программы':
+       course.all_lessons_open?'материалы открыты сразу':'можно начать, материалы открываются последовательно'));
+   const applications=[['dqs','Баланс продуктовых категорий'],['strength','Силовые тренировки'],['metabolism','Метаболизм и калории']]
+     .filter(([code])=>apps.modules[code]?.has_access).map(([code,label])=>
+       '• '+label+' — '+(apps.modules[code].start_open?'доступно':'откроется по условиям программы'));
+   q('#dialog-form').elements.text.value=[
+     'Ваш личный кабинет готов.', '', 'Вход: https://похудение-это-есть.рф/lk',
+     'Логин: '+email, 'Пароль: '+credential.password, '',
+     'Ваши доступы:', ...(courses.length||applications.length?[...courses,...applications]:['Доступы к программам пока не выданы.']),
+   ].join('\n');
+   status.textContent='Сообщение подготовлено. Проверьте текст перед отправкой.';
+ }catch(error){if(status.isConnected)status.textContent=error.message;}
+ finally{if(button.isConnected)button.disabled=false;}
+}
 function attempt(action){Promise.resolve().then(action).catch(error=>say(error.message));}
 q('#detail').addEventListener('toggle',event=>{
  const block=event.target;
@@ -928,6 +1004,33 @@ document.addEventListener('click',event=>{
   const b=event.target.closest('button');
   if(!b)return;
   const d=b.dataset;
+  if(d.action==='client-prepare-login'&&mode==='client-email'){attempt(()=>prepareClientLoginMessage(b));return;}
+  if(d.action==='client-copy-chat'&&mode==='client-email'){
+    const target=editProfileId;
+    const version=dialogVersion;
+    attempt(async()=>{
+      const text=q('#dialog-form').elements.text.value.trim();
+      if(!text)throw Error('Сначала подготовьте сообщение');
+      await navigator.clipboard.writeText(text);
+      if(selected!==target||dialogVersion!==version||!q('#dialog').open)return;
+      q('#dialog').close();
+      tab='chat';
+      boardUrl(q('#workspace').classList.contains('detail-open'));
+      renderDetail();
+      say('Сообщение скопировано. Выберите мессенджер и вставьте текст.');
+    });
+    return;
+  }
+  if(d.action==='client-tag'||d.action==='client-email'||d.action==='client-access-review'){
+    editProfileId=selected;
+    const form={
+      'client-tag':['Добавить тег','<label>Название<input name="name" maxlength="255" required></label>'],
+      'client-email':['Сообщение клиенту','<button class="control" type="button" data-action="client-prepare-login">Подготовить данные для входа</button><label>Сообщение<textarea name="text" maxlength="10000" required></textarea></label><button class="control" type="button" data-action="client-copy-chat">Копировать и открыть чат</button>'],
+      'client-access-review':['Завершить проверку доступов','<p>После подтверждения клиент сможет открыть действующие доступы.</p>'],
+    }[d.action];
+    showModal(d.action,form[0],form[1]+'<p data-editor-status role="status"></p>');
+    return;
+  }
   if(d.messengerLink&&mode==='profile'){attempt(()=>prepareMessengerLink(b));return;}
   if(d.action==='profile-email'&&mode==='profile'){attempt(()=>linkProfileEmail(b));return;}
   if(d.accessKey){attempt(()=>toggleAccess(d.accessKey,Number(d.accessRank)));return;}
@@ -936,6 +1039,7 @@ document.addEventListener('click',event=>{
   if(d.action==='clear-lead-filters'){
     for(const key of leadOptionKeys)leadOptions.delete(key);
     leadScope='non_buyers';
+    syncPeopleFilters();
     boardUrl();
     drawList();attempt(loadLeads);
     return;
@@ -953,7 +1057,7 @@ document.addEventListener('click',event=>{
    if(clients.some(person=>person.id===selected)){
      if(tab==='materials')attempt(()=>loadMaterials(selected));
      if(tab==='access'||tab==='course')attempt(()=>loadAccessDraft(selected));
-     if(tab==='access'&&!generalProfiles.has(selected))attempt(()=>loadGeneralProfile(selected));
+     if((tab==='access'||tab==='overview')&&!generalProfiles.has(selected))attempt(()=>loadGeneralProfile(selected));
    }else if(tab==='access'&&selected)attempt(()=>loadAccessDraft(selected));
    return;
  }
@@ -1115,7 +1219,12 @@ q('#search').addEventListener('input',()=>{
  leadTimer=setTimeout(()=>attempt(loadLeads),280);
 });
 
-q('#dialog').addEventListener('close',()=>{const value=q('input[name=new-password]');if(value&&!q('#dialog').open)value.value='';});
+q('#dialog').addEventListener('close',()=>{
+ if(q('#dialog').open)return;
+ const password=q('input[name=new-password]');
+ if(password)password.value='';
+ if(mode==='client-email')q('#dialog-form').elements.text.value='';
+});
 q('#dialog-form').addEventListener('submit',event=>{
  event.preventDefault();
  const data=new FormData(event.currentTarget);
@@ -1133,6 +1242,28 @@ q('#dialog-form').addEventListener('submit',event=>{
   try{
    if(saveMode==='profile'){
     await saveProfileEditor(data,'name');
+   }else if(saveMode==='client-tag'||saveMode==='client-email'||saveMode==='client-access-review'){
+    const target=editProfileId;
+    const path='/admin/api/users/'+encodeURIComponent(target);
+    const api=window.BoardReconciliation.fetchAdmin;
+    if(saveMode==='client-tag'){
+     const name=data.get('name').trim();
+     if(!name)throw Error('Введите название тега');
+     await api(path+'/tags','POST',{name});
+     await reloadEditedCard(target);
+    }else if(saveMode==='client-email'){
+     const text=data.get('text').trim();
+     if(!text)throw Error('Введите сообщение');
+     await api(path+'/messages/email','POST',{text});
+     if(dialogVersion===version)q('#dialog').close();
+     say('Письмо поставлено в очередь отправки');
+     return;
+    }else{
+     const user=generalProfiles.get(target);
+     if(!user?.credential?.exists)throw Error('Сначала создайте пароль для входа');
+     await api(path+'/access-review','PATCH',{status:'completed',tilda_status:user.tilda_access_status,note:user.access_review_note});
+     await reloadEditedCard(target);
+    }
    }else if(saveMode==='note'){
     const body=data.get('body').trim();
     if(!body)throw Error('Введите текст заметки');
