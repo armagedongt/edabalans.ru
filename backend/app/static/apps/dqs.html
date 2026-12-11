@@ -1548,7 +1548,7 @@ body{
 
 #dqs-app{--dqs-header-control:36px}
 .dqs-compact-head{
-  display:grid;grid-template-columns:minmax(0,1fr) max-content max-content max-content max-content;
+  display:grid;grid-template-columns:minmax(0,1fr) repeat(6,max-content);
   align-items:center;gap:5px;margin-bottom:4px;
 }
 .dqs-header-day,.dqs-header-actions{display:contents}
@@ -1559,8 +1559,9 @@ body{
 .dqs-date-field{
   container-type:inline-size;display:flex;align-items:stretch;min-width:0;
   min-height:var(--dqs-header-control);border:1px solid #dce5eb;
-  border-radius:var(--radius-control);background:#f2f6f8;color:#354b5b;
+  border-radius:var(--radius-control);background:var(--other-date-bg);color:var(--ed-color-text,#3f4b55);
 }
+.dqs-date-field.is-today{background:var(--today-bg);border-color:var(--today-border);color:var(--today-text)}
 .dqs-compact-head .dqs-chip-date{
   display:flex;justify-content:center;align-items:center;gap:3px;flex:1;
   min-height:0;padding:0;border:0;background:transparent;color:inherit;box-shadow:none;
@@ -1568,36 +1569,31 @@ body{
 }
 .dqs-day-index{font-weight:600;white-space:nowrap}
 .dqs-date-short{display:none}
-.dqs-compact-head .dqs-date-chevron{
-  display:grid;place-items:center;flex:0 0 25px;min-height:0;
-  border:0;background:transparent;color:inherit;padding:0;cursor:pointer;
+.dqs-compact-head .dqs-day-hand{
+  display:grid;place-items:center;width:var(--dqs-header-control);
+  border:1px solid var(--line);background:#fff;padding:0;font-size:21px;line-height:1;cursor:pointer;
 }
-.dqs-date-chevron:disabled{opacity:.42;cursor:default}
-.dqs-date-chevron[data-dqs-day-shift="-1"] svg{transform:rotate(90deg)}
-.dqs-date-chevron[data-dqs-day-shift="1"] svg{transform:rotate(-90deg)}
-.dqs-date-chevron:not(:disabled):hover{background:var(--ed-work-selected,#d9effb)}
+.dqs-day-hand:disabled{opacity:.42;cursor:default}
+.dqs-day-hand:not(:disabled):hover{background:var(--other-date-bg)}
 @container (max-width:173px){
   .dqs-compact-head .dqs-chip-date{font-size:10px;gap:2px}
-  .dqs-compact-head .dqs-date-chevron{flex-basis:17px}
-  .dqs-compact-head .dqs-date-chevron svg{width:13px;height:13px}
   .dqs-date-long{display:none}
   .dqs-date-short{display:inline}
 }
 @container (max-width:84px){
-  .dqs-compact-head .dqs-date-chevron{flex-basis:14px}
   .dqs-compact-head .dqs-chip-date{font-size:9px;gap:1px}
 }
 .dqs-compact-head .dqs-chip-score{border-color:#eddcb2;background:#fff5da;color:#6b4d10;white-space:nowrap;font-size:12px}
 .dqs-compact-head .dqs-segment{
   display:flex;width:auto;height:auto;padding:2px;box-shadow:none;
-  background:var(--ed-work-soft,#edf8ff);border:1px solid var(--ed-work-border,#b9dff3);
+  background:#e3e5ec;border:1px solid transparent;
 }
 .dqs-compact-head .dqs-segment-btn{
   display:flex;align-items:center;justify-content:center;gap:3px;
   min-height:32px;height:auto;min-width:46px;padding:2px 6px;line-height:1;
-  white-space:nowrap;font-size:11px;color:var(--dqs-accent);
+  white-space:nowrap;font-size:11px;color:var(--ed-color-text,#3f4b55);
 }
-.dqs-compact-head .dqs-segment-btn.active{background:var(--dqs-accent);color:#fff;box-shadow:none}
+.dqs-compact-head .dqs-segment-btn.active{background:#fff;color:#29263d;box-shadow:0 2px 7px rgba(0,0,0,.08)}
 .dqs-compact-head .dqs-profile-link,.dqs-compact-head .dqs-header-help{
   display:grid;place-items:center;width:var(--dqs-header-control);height:var(--dqs-header-control);padding:0;
   border:1px solid var(--ed-work-border,#b9dff3);background:#fff;color:var(--dqs-accent);box-shadow:none;
@@ -1606,7 +1602,6 @@ body{
 .dqs-date-actions{display:flex;gap:16px;margin-bottom:8px}
 .dqs-date-actions button{min-height:32px}
 .dqs-date-actions button:disabled{opacity:.5}
-.dqs-tut-nav.dqs-tut-nav-compact{display:block}
 .dqs-tut-save svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75}
 .dqs-sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .dqs-floating-save{
@@ -1658,14 +1653,11 @@ body{
   .dqs-sticky{padding-block:2px;gap:0}
   .dqs-compact-head{grid-template-columns:minmax(0,1fr);gap:4px}
   .dqs-header-day,.dqs-header-actions{display:grid;align-items:stretch;gap:5px}
-  .dqs-header-day{grid-template-columns:minmax(0,1fr) max-content}
-  .dqs-header-actions{grid-template-columns:minmax(0,1fr) repeat(2,var(--dqs-header-control))}
+  .dqs-header-day{grid-template-columns:minmax(0,1fr) max-content repeat(2,var(--dqs-header-control))}
+  .dqs-header-actions{grid-template-columns:var(--dqs-header-control) minmax(0,1fr) var(--dqs-header-control)}
   .dqs-compact-head .dqs-chip-date{font-size:clamp(14px,4.1vw,18px);gap:5px}
-  .dqs-date-field{background:var(--dqs-accent-soft);border-color:var(--ed-work-border);color:var(--ed-work-hover)}
   .dqs-date-long{display:inline}
   .dqs-date-short{display:none}
-  .dqs-compact-head .dqs-date-chevron{flex-basis:clamp(27px,9vw,40px)}
-  .dqs-compact-head .dqs-date-chevron svg{width:20px;height:20px}
   .dqs-compact-head .dqs-chip-score{font-size:clamp(14px,4vw,17px);padding-inline:9px}
   .dqs-compact-head .dqs-segment-btn{flex:1;min-height:calc(var(--dqs-header-control) - 6px);font-size:clamp(13px,3.8vw,16px)}
   .dqs-compact-head :is(.dqs-header-help,.dqs-profile-link) svg{width:22px;height:22px}
@@ -3755,7 +3747,8 @@ function getTutorialSlide(step){
 
       preview:`
 
-        <div class="dqs-tut-nav dqs-tut-nav-compact">
+        <div class="dqs-tut-nav">
+          <div class="dqs-tut-hand">👈</div>
 
           <div class="dqs-tut-segment">
 
@@ -3768,14 +3761,14 @@ function getTutorialSlide(step){
             </span>
 
           </div>
-
+          <div class="dqs-tut-hand">👉</div>
         </div>
       `,
 
       text:`
 
         <p>
-          На телефоне листайте дни вправо и влево. На любом экране можно нажать дату и выбрать «Предыдущий» или «Следующий».
+          Нажимайте 👈 и 👉 по краям переключателя, чтобы выбрать предыдущий или следующий день.
         </p>
 
         <p>
@@ -4181,24 +4174,24 @@ function renderShell(bodyHtml){
       <div class="dqs-sticky">
         <div class="dqs-compact-head">
           <div class="dqs-header-day">
-          <div class="dqs-date-field">
-            <button type="button" class="dqs-date-chevron" data-dqs-day-shift="-1" aria-label="Предыдущий день" ${currentDay<=1?'disabled':''}>
-              ${headerIcon('chevron-down')}
-            </button>
+          <div class="dqs-date-field ${currentDay===getTodayDayNumber()?'is-today':'is-other'}">
             <button type="button" class="dqs-chip dqs-chip-date"
               aria-label="${escapeHtml(dateText)}, день ${currentDay}. Выбрать день" aria-keyshortcuts="ArrowLeft ArrowRight"
               onclick="showDateHelp(this)">
               <span class="dqs-date-long">${escapeHtml(dateText)}</span><span class="dqs-date-short">${escapeHtml(shortDate)}</span>
               <span class="dqs-day-index">· №${currentDay}</span>
             </button>
-            <button type="button" class="dqs-date-chevron" data-dqs-day-shift="1" aria-label="Следующий день">
-              ${headerIcon('chevron-down')}
-            </button>
           </div>
           <button type="button" class="dqs-chip dqs-chip-score" aria-label="Баллы за выбранный день: ${formatScore(total)}"
             onclick="showDqsSummary()">DQS ${formatScore(total)}</button>
+          <button type="button" class="dqs-header-help" aria-label="Как пользоваться" title="Как пользоваться"
+            onclick="window.EdabalansDqsOpenTutorial()">${headerIcon('circle-help')}</button>
+          <a class="dqs-profile-link ed-app-account-link" href="${escapeHtml(accountUrl)}" aria-label="${accountLabel}" title="${accountLabel}">
+            ${headerIcon(MANAGED_TARGET && !APP_CONTEXT.nativeManager ? 'arrow-left' : 'user-round')}
+          </a>
           </div>
           <div class="dqs-header-actions">
+          <button type="button" class="dqs-day-hand" data-dqs-day-shift="-1" aria-label="Предыдущий день" ${currentDay<=1?'disabled':''}>👈</button>
           <div class="dqs-segment" role="group" aria-label="Вид дневника">
             ${views.map(({key,label})=>`
               <button type="button" class="dqs-segment-btn ${currentView===key?'active':''}" aria-pressed="${currentView===key}"
@@ -4206,11 +4199,7 @@ function renderShell(bodyHtml){
                 ${label}
               </button>`).join('')}
           </div>
-          <button type="button" class="dqs-header-help" aria-label="Как пользоваться" title="Как пользоваться"
-            onclick="window.EdabalansDqsOpenTutorial()">${headerIcon('circle-help')}</button>
-          <a class="dqs-profile-link ed-app-account-link" href="${escapeHtml(accountUrl)}" aria-label="${accountLabel}" title="${accountLabel}">
-            ${headerIcon(MANAGED_TARGET && !APP_CONTEXT.nativeManager ? 'arrow-left' : 'user-round')}
-          </a>
+          <button type="button" class="dqs-day-hand" data-dqs-day-shift="1" aria-label="Следующий день">👉</button>
           </div>
         </div>
       </div>
