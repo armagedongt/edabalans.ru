@@ -51,7 +51,7 @@ try{
   assert.equal(crmLink.pathname,'/admin/client-board/');
   assert.equal(crmLink.searchParams.get('user'),id);
   assert.equal(crmLink.searchParams.get('filter'),'leads');
-  assert.match(await page.locator('[data-apps]').innerText(),/Дашборд клиента/);
+  assert.match(await page.locator('[data-apps]').innerText(),/Приложения/);
   await page.locator('[data-apps]').click();
   const appMenu=page.getByRole('navigation',{name:'Приложения',exact:true});
   await appMenu.waitFor();
@@ -72,7 +72,7 @@ try{
   assert.equal(await page.locator('.data-table tbody tr').count(),30);
 
   assert.equal(await page.locator('.data-table [data-row="1"][data-col="7"]').textContent(),'');
-  assert.match(await page.locator('[data-client-links]').innerText(),/Неактуально/);
+  assert.equal(await page.getByRole('link',{name:/Исторический дневник/}).count(),0);
   assert.equal(await page.getByRole('link',{name:'Ссылка для клиента'}).getAttribute('href'),'https://похудение-это-есть.рф/client-diary-share#'+'a'.repeat(43));
   assert.match(await page.locator('#energy-summary-section tbody').innerText(),/500,0.*1[\s\u00a0]500,0.*2[\s\u00a0]000,0/s);
   assert.equal(await page.locator('[data-all]').count(),1);
@@ -87,6 +87,10 @@ try{
   const heatBox=await page.locator('[data-diary-section=heat]').boundingBox(),qualityBox=await page.locator('[data-diary-section=quality]').boundingBox();
   assert.ok(qualityBox.x>heatBox.x+heatBox.width-1);assert.ok(Math.abs(qualityBox.y-heatBox.y)<2);
   for(const name of ['bju','energy','workout'])await page.locator('[data-toggle='+name+']').click();
+  assert.equal(await page.locator('[data-edit=trainingName][data-row="0"]').evaluate(e=>e.childNodes[0]?.nodeType===Node.TEXT_NODE?e.childNodes[0].textContent:''),'');
+  assert.equal(await page.locator('[data-edit=training][data-row="0"]').evaluate(e=>e.childNodes[0]?.nodeType===Node.TEXT_NODE?e.childNodes[0].textContent:''),'');
+  assert.match(await page.locator('[data-edit=trainingName][data-row="1"]').innerText(),/Swim/);
+  assert.match(await page.locator('[data-edit=training][data-row="1"]').innerText(),/≈\s*530/);
   const tableBox=await page.locator('.data-table').boundingBox();assert.ok(tableBox.x+tableBox.width<1440,'All numeric columns fit on desktop');
   if(out)await page.locator('[data-diary-section=daily]').screenshot({path:path.join(out,'expanded-daily.png')});
   assert.equal(await page.locator('.data-table [data-row="0"][data-col="8"]').innerText(),'124');
@@ -114,6 +118,8 @@ try{
   await page.locator('[data-diary-section=daily] h3').click();
   await page.waitForFunction(()=>!document.querySelector('[data-edit] input'));
   assert.equal(posted[1].body.key,'trainingName');assert.equal(posted[1].body.value,'Ходьба');
+  assert.match(await page.locator('[data-edit=trainingName][data-row="0"]').innerText(),/Ходьба/);
+  assert.match(await page.locator('[data-edit=training][data-row="0"]').innerText(),/240/);
   await page.locator('[data-notes-open]').click();
   assert.equal(await page.locator('#notes-drawer').evaluate(e=>e.open),true);
   assert.match(await page.locator('#notes-drawer [data-notes]').innerText(),/Coach/);

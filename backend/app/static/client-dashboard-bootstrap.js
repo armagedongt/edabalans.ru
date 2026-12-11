@@ -30,6 +30,7 @@
     });
     const switcher=picker.appSwitchButton();
     switcher.querySelector('button').setAttribute('data-apps','');
+    switcher.querySelector('.ed-switch-label').textContent='Приложения';
     appButton.replaceWith(switcher);
   } catch {
     const showError=()=>{status.hidden=false;status.textContent='Не удалось открыть список. Обновите страницу.';};
@@ -45,10 +46,6 @@
     const source=ClientDashboardData.build(window.EdabalansDqsCategoryRows,dqs.state?.data,diary,strength.state?.data);
     const f=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d}):'';
     const links=root.querySelector('[data-client-links]');
-    if(diary.history_available){
-      const link=document.createElement('a');link.href='/admin/client-diary/history?user='+encodeURIComponent(id);
-      link.textContent=diary.history_outdated?'Исторический дневник (Неактуально)':'Исторический дневник';links.append(link);
-    }
     if(/^[A-Za-z0-9_-]{43}$/.test(diary.share_token||'')){
       const link=document.createElement('a');link.href=(document.body.dataset.publicSite||'https://похудение-это-есть.рф')+'/client-diary-share#'+diary.share_token;
       link.textContent='Ссылка для клиента';link.target='_blank';link.rel='noopener noreferrer';links.append(link);
@@ -66,8 +63,8 @@
     }
     root.dashboardSource={...source,saveTraining:(date,key,value)=>api(base+'/diary/training',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date,key,value})})};
     const name=(card.display_name&&!card.display_name.includes('@')?card.display_name:card.messengers?.find(m=>m.first_name)?.first_name)||card.display_name||'Клиент';
-    clientButton.textContent=name;
-    document.title=name+' · Дашборд клиента';
+    clientButton.replaceChildren(Object.assign(document.createElement('span'),{textContent:name}));clientButton.title=name;
+    document.title=name+' · Дашборд';
     const crm=new URLSearchParams({user:id});
     if(new URLSearchParams(location.search).get('from')==='leads')crm.set('filter','leads');
     root.querySelector('[data-crm-link]').href='/admin/client-board/?'+crm;

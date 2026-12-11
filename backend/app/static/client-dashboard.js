@@ -15,6 +15,7 @@
  delete root.dashboardSource;root.dashboardCanLeave=view.canLeave;root.dashboardView=view;
  const abort=new AbortController(),on=(node,type,fn)=>node.addEventListener(type,fn,{signal:abort.signal});
  const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#'+name+'"></use></svg>';
+ for(const button of root.querySelectorAll('[data-toolbar-icon]'))button.innerHTML=icon(button.dataset.toolbarIcon);
  $('[data-range-toggle]').innerHTML=icon('calendar-days');
  $('[data-header-toggle]').innerHTML=$('[data-header-restore]').innerHTML=icon('chevron-down');
  let headerHidden=false;
