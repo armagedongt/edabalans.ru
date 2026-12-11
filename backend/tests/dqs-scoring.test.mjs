@@ -69,3 +69,16 @@ test('the native application delegates all four existing calculation entry point
   assert.deepEqual(calls.map(c=>c[0]),methods);
   assert.equal(calls[2][1][0],day);
 });
+
+test('native loader does not reuse the previous cached rules without diversity metadata',()=>{
+  const html=readFileSync(new URL('../app/static/apps/dqs.html',import.meta.url),'utf8');
+  const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]);
+  const urls=['dqs-category-rules.js','dqs-scoring.js'].map(name=>scripts.find(url=>url.includes('/apps/'+name)));
+  assert(urls.every(Boolean));
+  const versions=urls.map(url=>new URL(url,'https://example.test').searchParams.get('v'));
+  assert(versions[0]&&versions[0]===versions[1]);
+  assert.notEqual(urls[0],'/apps/dqs-category-rules.js');
+  const day=blank();day.p[0]=1.5;day.d[0]=true;
+  assert.equal(scoring.evaluateDay(day).total,4);
+  assert.equal(scoring.evaluateDay(day).div,1);
+});
