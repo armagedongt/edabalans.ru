@@ -345,6 +345,11 @@ body{
   background:#fff;
 }
 
+.dqs-table .dqs-filled > td,
+.dqs-table .dqs-mark-cell[rowspan]{
+  background:transparent;
+}
+
 
 /* =========================
    КАТЕГОРИИ
@@ -549,7 +554,8 @@ body{
 }
 
 .dqs-total.zero{
-  color:#a9adb3;
+  color:rgb(105 112 123 / .47);
+  font-weight:600;
 }
 
 
@@ -4327,6 +4333,7 @@ function renderDiary(){
         : total < 0
           ? 'neg'
           : 'zero';
+    const filled = day.p[i] > 0 || day.d[i] === true;
 
     let markCell = '';
 
@@ -4428,7 +4435,7 @@ function renderDiary(){
 
     rows += `
 
-      <tr>
+      <tr${filled ? ` class="dqs-filled ${cat.bg}"` : ''}>
 
 
         <td class="dqs-cat-cell">
