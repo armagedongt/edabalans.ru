@@ -511,6 +511,7 @@ reads_from = ["platform.web_design", "products.masterclass.runtime"]
 owns_files = [
   "backend/app/static/apps/dqs.html", "backend/app/static/apps/dqs-category-rules.js", "backend/app/dqs_access_service.py", "legacy/google/dqs/**",
   "backend/app/static/apps/dqs-scoring.js", "backend/tests/dqs-scoring.test.mjs", "tools/tests/test_dqs_scoring_runtime.py",
+  "backend/tests/browser/dqs-scoring-cache.e2e.mjs",
   "legacy/google/sheets/DQS_SCHEMA.md", "backend/tests/test_masterclass_dqs_gate.py", "backend/tests/browser/dqs-access.e2e.mjs",
   "backend/migrations/versions/20260822_0004_application_states.py",
   "docs/knowledge-base/modules/dqs/**",
