@@ -3,10 +3,14 @@ body {margin:0;background:#f4f5f8}
 .client-diary-view .dashboard-toolbar {display:flex;align-items:center;gap:8px;min-height:51px;padding:6px 12px;white-space:nowrap}
 .client-diary-view .dashboard-brand {display:inline-flex;align-items:center;gap:7px;flex:none;color:var(--ed-color-action-hover,#118ed8);text-decoration:none;font:800 14px/1.22 var(--ed-font-brand,Unbounded,Manrope,sans-serif);letter-spacing:var(--ed-brand-tracking,-.055em);text-transform:uppercase}
 .client-diary-view .dashboard-brand img {display:block;width:23px;height:23px;object-fit:contain}
-.client-diary-view .dashboard-toolbar h1 {flex:none;margin:0;padding:0 0 0 8px;border-left:1px solid var(--line);font:800 16px/1.25 var(--ed-font-body,Manrope,sans-serif);letter-spacing:-.03em}
-.client-diary-view .dashboard-toolbar [data-client] {display:flex;align-items:center;gap:8px;flex:0 1 220px;min-width:120px;max-width:220px;min-height:34px;padding:5px 8px;color:var(--ed-work-action,#0879b3);border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;font-size:13px;font-weight:650}
+.client-diary-view .dashboard-toolbar .visually-hidden {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.client-diary-view .dashboard-app-title {flex:none;padding-left:8px;border-left:1px solid var(--line)}
+.client-diary-view .dashboard-app-title .ed-app-switch-trigger {height:34px;min-height:34px;font-size:14px;font-weight:750;border-radius:8px}
+.client-diary-view .dashboard-toolbar [data-client] {display:flex;align-items:center;gap:8px;flex:1 1 180px;min-width:90px;max-width:240px;min-height:34px;padding:5px 8px;color:var(--ed-work-action,#0879b3);border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;font-size:13px;font-weight:650}
 .client-diary-view .dashboard-toolbar [data-client] span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .client-diary-view .dashboard-actions {display:flex;align-items:center;gap:5px;margin-left:auto;flex:none}
+.client-diary-view .toolbar-select-all {display:flex;align-items:center;gap:5px}
+.client-diary-view .toolbar-select-all svg {display:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .client-diary-view .dashboard-actions > button,.client-diary-view .dashboard-actions .ed-app-switch-trigger {height:34px;min-height:34px;font-size:13px;border-radius:8px;white-space:nowrap}
 .client-diary-view .dashboard-actions .toolbar-icon {display:inline-grid;place-items:center;flex:none;width:34px;height:34px;min-height:34px;padding:0;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:white;color:var(--ed-work-action,#0879b3)}
 .client-diary-view .dashboard-actions .toolbar-icon svg,.client-diary-view .metabolism-view-control > svg {width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
@@ -20,15 +24,25 @@ body {margin:0;background:#f4f5f8}
 .client-diary-view #metabolism-section {margin-bottom:14px}
 .client-diary-view #metabolism-section #metabolism-app {background:transparent}
 .client-diary-view #metabolism-section .workspace {width:100%;padding:0}
-@media(max-width:1100px){
- .client-diary-view .dashboard-toolbar {flex-wrap:wrap;gap:6px}
- .client-diary-view .dashboard-actions {flex-wrap:wrap;margin-left:0;width:100%}
+@media(min-width:851px) and (max-width:1200px){
+ .client-diary-view .dashboard-brand {font-size:12px;gap:4px}
+ .client-diary-view .dashboard-brand img {width:20px;height:20px}
+ .client-diary-view .dashboard-toolbar {gap:5px;padding-inline:7px}
+ .client-diary-view .dashboard-app-title {padding-left:5px}
+ .client-diary-view .toolbar-select-all {width:34px;padding:0;justify-content:center}
+ .client-diary-view .toolbar-select-all span {display:none}
+ .client-diary-view .toolbar-select-all svg {display:block}
 }
 @media(max-width:700px){#diary-three-tables{padding:0 7px 7px;--dashboard-gutter:7px}}
-@media(max-width:700px){
- .client-diary-view .dashboard-toolbar {padding:6px 7px}
+@media(max-width:850px){
+ .client-diary-view .dashboard-toolbar {padding:6px 7px;display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:6px}
+ .client-diary-view .dashboard-actions {grid-column:1/-1;flex-wrap:nowrap;margin-left:0;width:100%}
  .client-diary-view .dashboard-brand {font-size:11px;gap:4px}
  .client-diary-view .dashboard-brand img {width:18px;height:18px}
- .client-diary-view .dashboard-toolbar h1 {font-size:14px;padding-left:6px}
- .client-diary-view .dashboard-toolbar [data-client] {flex-basis:auto;max-width:100%;min-width:0}
+ .client-diary-view .dashboard-app-title {padding-left:5px}
+ .client-diary-view .dashboard-app-title .ed-switch-icon {display:none}
+ .client-diary-view .toolbar-select-all {width:34px;padding:0;justify-content:center}
+ .client-diary-view .toolbar-select-all span {display:none}
+ .client-diary-view .toolbar-select-all svg {display:block}
+ .client-diary-view .dashboard-toolbar [data-client] {grid-column:1/-1;width:100%;max-width:100%;min-width:0}
 }

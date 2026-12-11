@@ -30,7 +30,7 @@
     });
     const switcher=picker.appSwitchButton();
     switcher.querySelector('button').setAttribute('data-apps','');
-    switcher.querySelector('.ed-switch-label').textContent='Приложения';
+    switcher.querySelector('.ed-switch-label').textContent='Дашборд';
     appButton.replaceWith(switcher);
   } catch {
     const showError=()=>{status.hidden=false;status.textContent='Не удалось открыть список. Обновите страницу.';};
@@ -63,7 +63,8 @@
     }
     root.dashboardSource={...source,saveTraining:(date,key,value)=>api(base+'/diary/training',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date,key,value})})};
     const name=(card.display_name&&!card.display_name.includes('@')?card.display_name:card.messengers?.find(m=>m.first_name)?.first_name)||card.display_name||'Клиент';
-    clientButton.replaceChildren(Object.assign(document.createElement('span'),{textContent:name}));clientButton.title=name;
+    const email=card.emails?.find(item=>item.primary)?.email||card.emails?.[0]?.email||card.email;
+    clientButton.replaceChildren(Object.assign(document.createElement('span'),{textContent:email||name}));clientButton.title=[email,name].filter(Boolean).join(' · ');
     document.title=name+' · Дашборд';
     const crm=new URLSearchParams({user:id});
     if(new URLSearchParams(location.search).get('from')==='leads')crm.set('filter','leads');

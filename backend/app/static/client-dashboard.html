@@ -4,15 +4,15 @@
 <header class="app-header">
   <div class="dashboard-toolbar">
     <a class="dashboard-brand" href="/admin" aria-label="Админка"><img src="/assets/brain-logo.png" alt=""><span>Похудение — это есть.рф</span></a>
-    <h1>Дашборд</h1>
+    <h1 class="visually-hidden">Дашборд</h1>
+    <div class="dashboard-app-title"><button data-apps>Дашборд</button></div>
     <button class="ed-client-button" data-client aria-label="Выбрать клиента" aria-haspopup="dialog"><span>Выбрать клиента</span></button>
     <nav class="dashboard-actions" aria-label="Инструменты дашборда">
-      <button data-apps>Приложения</button>
       <a class="toolbar-icon" data-crm-link aria-label="Карточка CRM" title="Карточка CRM" data-toolbar-icon="user-round"></a>
       <button class="toolbar-icon" data-notes-open aria-label="Заметки" title="Заметки" aria-haspopup="dialog" data-toolbar-icon="clipboard-list"></button>
       <span class="metabolism-view-control" title="Вид калькулятора: телефон / ПК"><span data-metabolism-view-slot hidden></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#eye"></use></svg></span>
       <label class="scale-control">Дней <input type="number" aria-label="Дней в шкале" data-scale value="50" min="7" max="100" step="1"></label>
-      <button data-all>Выделить всё</button>
+      <button class="toolbar-select-all" data-all title="Выделить всё"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#list-checks"></use></svg><span>Выделить всё</span></button>
       <button class="toolbar-icon" data-range-toggle aria-label="Скрыть шкалу дней" aria-controls="dashboard-range" aria-expanded="true" title="Шкала дней"></button>
       <button class="toolbar-icon" data-header-toggle aria-label="Скрыть шапку" aria-pressed="false" aria-keyshortcuts="Alt+Q" title="Скрыть шапку · Alt Q / Alt Й"></button>
     </nav>

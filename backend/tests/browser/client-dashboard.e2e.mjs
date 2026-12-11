@@ -9,12 +9,12 @@ const require=createRequire(import.meta.url);
 const {chromium}=process.env.CODEX_NODE_MODULES?require(path.join(process.env.CODEX_NODE_MODULES,'playwright')):await import('playwright');
 const staticRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../app/static');
 const id='00000000-0000-0000-0000-000000000001';
-const card={id,display_name:'Проверка дашборда',notes:[]};
+const card={id,display_name:'Проверка дашборда',emails:[{email:'extra@example.test',primary:false},{email:'coach.client@example.test',primary:true}],notes:[]};
 const dqs={state:{data:{start_date:'2026-11-09',days:{1:{p:[1.5],d:[true],updated:123}}}}};
 const diary={history_available:true,history_outdated:true,share_token:'a'.repeat(43),imported:{days:[
   {date:'2026-11-09',weight:60.125,steps:12345,kcal:1987.7,protein:123.6,fat:69.3,carbs:199.5,activity:'Тренировка: нет'},
   {date:'2026-11-10',training_sessions:[{start:'08:10',type:'Swim',moving_seconds:3600,elapsed_seconds:4500,kcal_total:600,kcal_active:530,active_estimated:true,basal_kcal_day:1344,duration_basis:'elapsed',source_url:'https://example.test/workout'}]}
-],energy_summaries:[{start:'2026-11-01',end:'2026-11-07',active:500,resting:1500,total:2000}]},notes:[{body:'Заметка консультации',created_at:'2026-11-09T12:00:00Z',author:'Coach'}],training_corrections:[]};
+],energy_summaries:[{start:'2026-11-01',end:'2026-11-07',active:500,resting:1500,total:2000}]},notes:[{body:'2026-11-09: '+('Заметка консультации\n'.repeat(90)),created_at:'2026-11-09T12:00:00Z',author:'Coach'}],training_corrections:[]};
 const posted=[];let holdTraining=false,releaseTraining;
 const server=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
@@ -51,7 +51,8 @@ try{
   assert.equal(crmLink.pathname,'/admin/client-board/');
   assert.equal(crmLink.searchParams.get('user'),id);
   assert.equal(crmLink.searchParams.get('filter'),'leads');
-  assert.match(await page.locator('[data-apps]').innerText(),/Приложения/);
+  assert.match(await page.locator('[data-apps]').innerText(),/Дашборд/);
+  assert.equal(await page.locator('[data-client]').innerText(),'coach.client@example.test');
   await page.locator('[data-apps]').click();
   const appMenu=page.getByRole('navigation',{name:'Приложения',exact:true});
   await appMenu.waitFor();
@@ -146,14 +147,26 @@ try{
   delete diary.imported.table_from;
   await page.reload();await page.locator('.heat tbody tr').first().waitFor();
 
-  for(const width of [360,430,768,1239,1240,1440]){
+  for(const width of [360,390,430,768,850,851,1024,1056,1200,1201,1440]){
     await page.setViewportSize({width,height:1000});await page.evaluate(()=>scrollTo(0,0));await page.evaluate(()=>document.fonts.ready);
     assert.equal(await page.evaluate(()=>document.fonts.check('14px Manrope')),true);
+    if(width>=851){const boxes=await page.locator('.dashboard-brand,.dashboard-app-title,[data-client],.dashboard-actions').evaluateAll(nodes=>nodes.map(e=>{const b=e.getBoundingClientRect();return {center:b.top+b.height/2,right:b.right};}));assert.ok(Math.max(...boxes.map(b=>b.center))-Math.min(...boxes.map(b=>b.center))<2,'Desktop header keeps one row');assert.ok(Math.max(...boxes.map(b=>b.right))<=width,'Header actions fit viewport');}
     if(out)await page.screenshot({path:path.join(out,width+'.png'),fullPage:true});
     if(width===360||width===430){
+      const noteCell=page.locator('[data-note-cell][data-row="0"]');await noteCell.click();
+      const detail=page.locator('[data-diary-detail]');assert.equal(await detail.getAttribute('aria-label'),'Комментарий · 9 ноя');
+      const detailBox=await detail.boundingBox();assert.ok(detailBox.width>=width-2);assert.ok(detailBox.height>=998);
+      if(out)await page.screenshot({path:path.join(out,width+'-long-comment.png')});
+      await detail.locator('.dialog-body').click();assert.equal(await detail.evaluate(e=>e.open),true);
+      await detail.locator('[data-close]').click();await page.waitForFunction(()=>!document.querySelector('[data-diary-detail]').open);assert.equal(await noteCell.evaluate(e=>e===document.activeElement),true);
+      await page.locator('[data-cat]').first().click();
+      const shortBox=await detail.boundingBox();assert.ok(shortBox.height<500,'Short mobile dialog stays compact after a long dialog');assert.ok(shortBox.width<width);
+      if(out)await page.screenshot({path:path.join(out,width+'-short-category.png')});
+      await page.mouse.click(0,0);await page.waitForFunction(()=>!document.querySelector('[data-diary-detail]').open);
+      await page.evaluate(()=>scrollTo(0,0));
       await page.locator('[data-notes-open]').click();
       const box=await page.locator('#notes-drawer').boundingBox();assert.ok(box.width>=width-20);
-      if(out)await page.screenshot({path:path.join(out,width+'-notes.png')});
+    if(out)await page.screenshot({path:path.join(out,width+'-notes.png')});
       await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('#notes-drawer').open);
       await page.mouse.wheel(250,0);await page.waitForTimeout(100);
       assert.ok(await page.evaluate(()=>scrollX)>0,'Page can scroll horizontally to table columns');

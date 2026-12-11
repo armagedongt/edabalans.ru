@@ -129,7 +129,10 @@ export function mountClientDiaryView(root,options={}){
   localControls();renderSummary();renderRail();renderHeat();renderDaily();draw();$('.float-stat').hidden=true;
   const range={from:iso(start),to:iso(end)},changed=lastRange!==null&&(lastRange.from!==range.from||lastRange.to!==range.to);lastRange=range;if(changed)options.onRangeChange?.(range);
  }
- function dialog(title,html){const d=$('[data-diary-detail]');$('.dialog-head h3').textContent=title;$('[data-diary-detail] .dialog-body').innerHTML=html;d.showModal();}
+ function syncDialog(){const d=$('[data-diary-detail]');if(!d.open)return;d.classList.remove('is-long');if(innerWidth<=700&&d.scrollHeight>innerHeight-32)d.classList.add('is-long');}
+ let detailOpener=null;
+ function dialog(title,html,opener=document.activeElement){const d=$('[data-diary-detail]');detailOpener=opener;$('.dialog-head h3').textContent=title;d.setAttribute('aria-label',title);$('[data-diary-detail] .dialog-body').innerHTML=html;d.showModal();syncDialog();}
+ on($('[data-diary-detail]'),'close',()=>{if(detailOpener?.isConnected)detailOpener.focus({preventScroll:true});detailOpener=null;});
  on($('[data-diary-detail] [data-close]'),'click',()=>$('[data-diary-detail]').close());on($('[data-diary-detail]'),'click',e=>{if(e.target===$('[data-diary-detail]')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.target.close();}});
  function syncSticky(){
   const days=control('days','.header-days'),rail=control('days','.header-days').parentElement,space=rail.clientWidth-16,gap=scale>70?0:1,width=Math.min(space,scale*22),cell=(width-gap*(scale-1))/scale;days.classList.remove('wrap-days');days.style.width=width+'px';days.style.setProperty('--day-gap',gap+'px');days.style.setProperty('--day-number-font',Math.min(11,cell/(String(scale).length*.7))+'px');
@@ -137,7 +140,7 @@ export function mountClientDiaryView(root,options={}){
   root.style.setProperty('--app-header-height',headerHeight+'px');
   $$('.surface').forEach(section=>{const h=section.querySelector('.heading');if(!h)return;const full=section.classList.contains('fullscreen');section.style.setProperty('--section-table-top',(full?Math.ceil(h.getBoundingClientRect().height)-12:headerHeight+Math.ceil(h.getBoundingClientRect().height))+'px');});
  }
- on(window,'resize',()=>{if($('.summary'))sizeTable($('.summary'));syncSticky();});
+ on(window,'resize',()=>{if($('.summary'))sizeTable($('.summary'));syncSticky();syncDialog();});
  function history(day,key){return edits.filter(e=>e.day===day&&e.key===key).reverse().map(e=>'<div class="history-row"><b>'+escape(e.who)+'</b> · '+escape(e.before??'исходное')+' → '+escape(e.after??'пусто')+'<br><small>'+escape(new Date(e.at).toLocaleString('ru-RU'))+' · ручная правка</small></div>').join('')||'<p>Ручных правок пока нет.</p>';}
  function trainingDetails(r){return (r.trainingSessions||[]).map(s=>'<div class="history-row"><b>'+escape(s.start)+' · '+escape(s.type)+'</b><br>Чистое: '+f(s.moving_seconds/60,0)+' мин; общее: '+f(s.elapsed_seconds/60,0)+' мин<br>Калории: '+f(s.kcal_total)+' общие; '+(s.active_estimated?'≈ ':'')+f(s.kcal_active)+' активные'+(s.active_estimated?'<br>Оценка: общие − БМР '+f(s.basal_kcal_day)+' × '+(s.duration_basis==='moving'?'чистое':'общее')+' время / 24 ч':'')+(/^https?:\/\//.test(s.source_url||'')?'<br><a href="'+escape(s.source_url)+'" target="_blank" rel="noopener noreferrer">Источник тренировки</a>':'')+'</div>').join('');}
  function showTrainingHistory(day,key){dialog('История тренировки · '+dayLabel(day),'<div class="history-row"><b>Исходная запись</b> · '+escape(source.original[day]?.[key]??'пусто')+'</div>'+trainingDetails(records[day])+history(day,key));}
@@ -166,7 +169,7 @@ export function mountClientDiaryView(root,options={}){
   const all=e.target.closest('[data-all]');if(all){pending=null;setRange(0,records.length-1);return;}
   const h=e.target.closest('[data-cell-history]');if(h){showTrainingHistory(Number(h.closest('[data-row]').dataset.row),h.dataset.cellHistory);return;}
   const cell=e.target.closest('[data-edit]');if(cell&&!cellSelection?.moved&&!e.target.closest('input'))editor(cell);
-  const note=e.target.closest('[data-note-cell]');if(note)dialog('Комментарий · '+dayLabel(Number(note.dataset.row)),'<p class="note-content">'+escape(records[Number(note.dataset.row)].note||'Комментария пока нет.')+'</p>');
+  const note=e.target.closest('[data-note-cell]');if(note)dialog('Комментарий · '+dayLabel(Number(note.dataset.row)),'<p class="note-content">'+escape(records[Number(note.dataset.row)].note||'Комментария пока нет.')+'</p>',note);
   const cat=e.target.closest('[data-cat]');if(cat){const r=rules.find(r=>r[0]===cat.dataset.cat);dialog(escape(r[1])+' '+escape(r[2]),'<p>Порции и баллы за выбранный период. Приблизительно '+f(r[3],0)+' г / мл в порции.</p>');}
  });
  on(document,'keydown',e=>{if(e.key!=='Escape'&&!root.contains(e.target))return;

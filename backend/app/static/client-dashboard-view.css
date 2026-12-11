@@ -132,9 +132,11 @@
 .client-diary-view .editing-cell { cursor: pointer; }
 .client-diary-view .editing-cell:hover { outline: rgb(125, 178, 207) solid 1px; outline-offset: -2px; background: rgb(237, 247, 253); }
 .client-diary-view .week-average { background: rgb(244, 248, 251); vertical-align: middle; border-left: 1px solid rgb(197, 215, 227); }
-.client-diary-view dialog { border: 1px solid rgb(189, 207, 222); border-radius: 9px; padding: 16px; width: min(540px, 94vw); color: var(--ink); font: inherit; }
-.client-diary-view dialog::backdrop { background: rgba(36, 60, 86, 0.314); }
-.client-diary-view .dialog-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.client-diary-view [data-diary-detail] {border:1px solid var(--ed-work-border,#b9dff3);border-radius:12px;padding:16px;width:min(540px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;background:white;color:var(--ink);font:14px/1.4 var(--ed-font-body,Manrope,Arial,sans-serif)}
+.client-diary-view [data-diary-detail]::backdrop {background:#17314930}
+.client-diary-view .dialog-head {display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;background:white;z-index:1;margin-bottom:12px}
+.client-diary-view [data-diary-detail] [data-close] {flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:8px;font-size:20px}
+@media(max-width:700px){.client-diary-view [data-diary-detail].is-long {position:fixed;inset:0;width:100dvw;max-width:100dvw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0}}
 .client-diary-view .dialog-body form { display: grid; gap: 12px; }
 .client-diary-view .dialog-body form input { width: 100%; }
 .client-diary-view .dialog-body form label { display: grid; gap: 5px; }
