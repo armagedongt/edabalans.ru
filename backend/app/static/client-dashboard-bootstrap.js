@@ -8,7 +8,7 @@
     if(!response.ok)throw new Error(response.status===401?'Войдите в административный аккаунт.':response.status===404?'Клиент или данные не найдены.':'Не удалось загрузить или сохранить данные. Повторите попытку.');
     return response.json();
   };
-  const mayLeave=()=>!root.querySelector('dialog[open]')&&window.EdabalansAppContext?.canSwitchClient?.()!==false&&!root.querySelector('[data-note-form] textarea')?.value.trim();
+  const mayLeave=()=>!root.querySelector('dialog[open]')&&root.dashboardCanLeave?.()!==false&&window.EdabalansAppContext?.canSwitchClient?.()!==false&&!root.querySelector('[data-note-form] textarea')?.value.trim();
   const clientButton=root.querySelector('[data-client]');
   const appButton=root.querySelector('[data-apps]');
   const publicSite=document.body.dataset.publicSite||'https://похудение-это-есть.рф';
@@ -70,13 +70,13 @@
     }
     window.dashboardSource={...source,saveTraining:(date,key,value)=>api(base+'/diary/training',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date,key,value})})};
     const name=(card.display_name&&!card.display_name.includes('@')?card.display_name:card.messengers?.find(m=>m.first_name)?.first_name)||card.display_name||'Клиент';
-    clientButton.textContent=name;root.querySelector('[data-client-name]').textContent=name;
+    clientButton.textContent=name;
     document.title=name+' · Дашборд клиента';
     const crm=new URLSearchParams({user:id});
     if(new URLSearchParams(location.search).get('from')==='leads')crm.set('filter','leads');
     root.querySelector('[data-crm-link]').href='/admin/client-board/?'+crm;
     const notes=root.querySelector('[data-notes]');
-    function renderNotes(items){notes.replaceChildren();for(const item of items){const details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('p');summary.textContent=new Date(item.created_at).toLocaleDateString('ru-RU');body.textContent=item.body;details.append(summary,body);notes.append(details);}}
+    function renderNotes(items){notes.replaceChildren();if(!items.length){const empty=document.createElement('p');empty.textContent='Заметок пока нет.';notes.append(empty);}for(const item of items){const details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('p');summary.textContent=new Date(item.created_at).toLocaleString('ru-RU')+(item.author?' · '+item.author:'');body.textContent=item.body;details.append(summary,body);notes.append(details);}}
     renderNotes(diary.notes||[]);
     root.querySelector('[data-note-form]').onsubmit=async e=>{
       e.preventDefault();const button=e.target.querySelector('button'),message=root.querySelector('[data-note-status]');button.disabled=true;
