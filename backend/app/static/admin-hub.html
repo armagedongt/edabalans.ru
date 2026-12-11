@@ -16,26 +16,29 @@
   <link rel="stylesheet" href="/admin/static/admin-workspaces.css">
 </head>
 <body>
-  <header class="hub-header">
-    <div class="hub-inner">
-      <div class="hub-identity">
-        <a class="hub-brand" href="/admin">
+  <header class="hub-header" data-admin-header>
+    <div class="hub-inner" data-admin-header-row>
+      <div class="hub-identity" data-admin-identity>
+        <a class="hub-brand" href="/admin" data-admin-brand aria-label="Админка">
           <img src="/assets/brain-logo.png" alt="">
-          <span>Похудение — это есть.рф</span>
+          <span>Похудение —<br>это есть.рф</span>
         </a>
         <h1 data-admin-workspace="admin">Админка</h1>
       </div>
+      <details class="admin-header-sections" data-admin-sections open>
+        <summary>Избранное</summary>
       <nav class="hub-tabs" aria-label="Разделы админки" role="tablist">
         <button type="button" id="hub-tab-favorites" role="tab" data-section="favorites" aria-controls="hub-panel" aria-selected="true">Избранное</button>
         <button type="button" id="hub-tab-project" role="tab" data-section="project" aria-controls="hub-panel" aria-selected="false" tabindex="-1">Проект похудения</button>
         <button type="button" id="hub-tab-personal" role="tab" data-section="personal" aria-controls="hub-panel" aria-selected="false" tabindex="-1">Личное</button>
         <button type="button" id="hub-tab-technical" role="tab" data-section="technical" aria-controls="hub-panel" aria-selected="false" tabindex="-1">Техническое</button>
       </nav>
+      </details>
       <div class="hub-views" role="group" aria-label="Вид каталога">
-        <button class="hub-button" type="button" data-layout="cards" aria-pressed="true" aria-controls="hub-panel">Карточки</button>
-        <button class="hub-button" type="button" data-layout="list" aria-pressed="false" aria-controls="hub-panel">Список</button>
+        <button class="hub-button" type="button" data-layout="cards" data-admin-icon title="Карточки" aria-label="Карточки" aria-pressed="true" aria-controls="hub-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#layout-grid"/></svg></button>
+        <button class="hub-button" type="button" data-layout="list" data-admin-icon title="Список" aria-label="Список" aria-pressed="false" aria-controls="hub-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#list-checks"/></svg></button>
       </div>
-      <button class="hub-button hub-logout" id="hub-logout" type="button">Выйти</button>
+      <button class="hub-button hub-logout" data-admin-overflow id="hub-logout" type="button">Выйти</button>
     </div>
   </header>
   <main class="hub-main">

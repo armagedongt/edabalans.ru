@@ -255,7 +255,21 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   const header = page.locator("header.hub-header");
   const listMode = header.getByRole("button", { name: "Список", exact: true });
   const cardsMode = header.getByRole("button", { name: "Карточки", exact: true });
-  const favorites = header.getByRole("tab", { name: "Избранное", exact: true });
+  const row = header.locator("[data-admin-header-row]");
+  const geometry = await row.evaluate(element => ({
+    height: element.getBoundingClientRect().height,
+    fits: element.scrollWidth <= element.clientWidth,
+  }));
+  assert.ok(geometry.height <= 48 && geometry.fits,
+    "The catalog header fits on one row");
+
+  const favorites = header.locator("#hub-tab-favorites");
+  async function selectCatalogSection(name) {
+    const toggle = header.locator("[data-admin-sections] > summary");
+    if (await toggle.isVisible()) await toggle.click();
+    await header.getByRole("tab", { name, exact: true }).click();
+  }
+
   assert.equal(await favorites.getAttribute("aria-selected"), "true");
   await catalog.getByRole("link", { name: /^CRM / }).waitFor();
   assert.deepEqual(await catalog.locator(".hub-card strong").allTextContents(),
@@ -267,13 +281,13 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
     await catalog.getByRole("link", { name: /^Силовые тренировки / }).waitFor();
     assert.equal(await catalog.getByRole("link", { name: /^CRM / }).count(), 0);
   }
-  await header.getByRole("tab", { name: "Проект похудения", exact: true }).click();
+  await selectCatalogSection("Проект похудения");
   if (width === 390) {
     await catalog.getByRole("button", { name: "Избранное: CRM" }).click();
-    await favorites.click();
+    await selectCatalogSection("Избранное");
     await page.reload();
     await catalog.getByRole("link", { name: /^CRM / }).waitFor();
-    await header.getByRole("tab", { name: "Проект похудения", exact: true }).click();
+    await selectCatalogSection("Проект похудения");
   }
   const crm = catalog.getByRole("link", { name: /^CRM / });
   assert.equal(new URL(await crm.getAttribute("href")).pathname, "/admin/client-board/");
@@ -307,12 +321,12 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
     new Set(groups.map(group => Math.round(group.getBoundingClientRect().left))).size);
   assert.equal(groupColumns, listColumns);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await header.getByRole("tab", { name: "Личное", exact: true }).click();
+  await selectCatalogSection("Личное");
   await catalog.getByRole("link", { name: /^Путешествие / }).waitFor();
   const externalProjects = catalog.getByRole("heading", { name: "Сторонние проекты" }).locator("..");
   await externalProjects.getByRole("link", { name: /^Сайт Щербаковой / }).waitFor();
   assert.equal(await crm.count(), 0);
-  await header.getByRole("tab", { name: "Техническое", exact: true }).click();
+  await selectCatalogSection("Техническое");
   await catalog.getByRole("link", { name: /^Перенос кабинетов — письма / }).waitFor();
   await catalog.getByRole("link", { name: /^Брендбук / }).waitFor();
   assert.equal(await catalog.getByRole("link", { name: /^Сайт Щербаковой / }).count(), 0);

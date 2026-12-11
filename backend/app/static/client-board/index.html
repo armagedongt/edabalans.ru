@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Клиенты</title><link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg"><link rel="stylesheet" href="/admin/client-board/static/styles.css"><link rel="stylesheet" href="/admin/client-board/static/personal-offer.css"><link rel="stylesheet" href="/admin/client-board/static/register.css"><link rel="stylesheet" href="/admin/static/admin-workspaces.css"></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Клиенты</title><link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg"><link rel="stylesheet" href="/assets/site-typography.css"><link rel="stylesheet" href="/admin/client-board/static/styles.css"><link rel="stylesheet" href="/admin/client-board/static/personal-offer.css"><link rel="stylesheet" href="/admin/client-board/static/register.css"><link rel="stylesheet" href="/admin/static/admin-workspaces.css"></head>
 <body>
-<header class="bar">
-  <div class="bar-inner">
-    <div class="board-brand"><a href="/admin" aria-label="Админка"><img class="brand-logo" src="/assets/brain-logo.png" alt="">ПОХУДЕНИЕ — ЭТО ЕСТЬ.РФ</a><h1 data-admin-workspace="clients">Клиенты</h1></div>
-    <nav class="bar-actions" aria-label="Рабочие разделы">
-      <button type="button" class="control notification-trigger" data-action="notifications" aria-label="Уведомления" title="Уведомления"><span data-icon="bell"></span><span id="notification-count" class="badge" hidden></span></button>
-      <button type="button" class="control" data-action="offer-new"><span data-icon="link"></span>Персональная ссылка</button>
-      <a class="control" href="/admin/client-board/?view=sales" data-board-view="sales">Продажи</a>
-      <a class="control" href="/admin/client-board/?view=reconciliation" data-board-view="reconciliation">Непонятки</a>
-      <a class="control add-person" href="/admin/client-board/?view=create" data-board-view="create" aria-label="Добавить человека" title="Добавить человека"><span data-icon="plus"></span></a>
-      <button type="button" class="control update" id="refresh" aria-label="Обновить" title="Обновить"><span data-icon="refresh"></span></button>
+<header class="bar" data-admin-header>
+  <div class="bar-inner" data-admin-header-row>
+    <div class="board-brand" data-admin-identity><a href="/admin" aria-label="Админка" data-admin-brand><img class="brand-logo" src="/assets/brain-logo.png" alt=""><span>Похудение —<br>это есть.рф</span></a><h1 data-admin-workspace="clients">Клиенты</h1></div>
+    <nav class="bar-actions" data-admin-tools aria-label="Рабочие разделы">
+      <button type="button" class="control notification-trigger" data-admin-icon data-action="notifications" aria-label="Уведомления" title="Уведомления"><span data-icon="bell"></span><span id="notification-count" class="badge" hidden></span></button>
+      <button type="button" class="control" data-admin-overflow data-action="offer-new"><span data-icon="link"></span>Персональная ссылка</button>
+      <a class="control" href="/admin/client-board/?view=sales" data-admin-overflow data-board-view="sales">Продажи</a>
+      <a class="control" href="/admin/client-board/?view=reconciliation" data-admin-overflow data-board-view="reconciliation">Непонятки</a>
+      <a class="control add-person" data-admin-icon href="/admin/client-board/?view=create" data-board-view="create" aria-label="Добавить человека" title="Добавить человека"><span data-icon="plus"></span></a>
+      <button type="button" class="control update" data-admin-icon data-admin-overflow id="refresh" aria-label="Обновить" title="Обновить"><span data-icon="refresh"></span></button>
     </nav>
   </div>
 </header>
