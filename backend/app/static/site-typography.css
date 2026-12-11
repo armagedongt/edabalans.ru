@@ -58,7 +58,13 @@
   --ed-category-tone-18:#fff4e5;
   --ed-category-tone-19:#fceef3;
   --ed-category-tone-20:#edf8f7;
-  --ed-favorite-ink:#a75d10;
+  --ed-favorite-fill:#ffc233;
+  --ed-favorite-ink:#854d0e;
+  --ed-favorite-surface:#fff3d1;
+  --ed-favorite-global-fill:#2b9ef0;
+  --ed-favorite-global-ink:#075985;
+  --ed-favorite-global-surface:#e4f3ff;
+  --ed-favorite-empty-ink:#526175;
   --ed-status-soon:#ffd47d;
   --ed-status-soon-text:#513306;
   --ed-status-closed:#f1f3f5;
@@ -142,3 +148,32 @@ code,kbd,samp,pre{font-family:var(--ed-font-code)}
 @media(max-width:620px){
   :root{--ed-article-size:17px;--ed-article-h1:32px;--ed-article-h2:25px;--ed-article-h3:21px}
 }
+
+/* Favorite buttons in the client selector, admin catalog and brandbook. */
+.ed-favorite-star[aria-pressed] {
+  --ed-star-fill:var(--ed-favorite-fill);
+  --ed-star-ink:var(--ed-favorite-ink);
+  --ed-star-surface:var(--ed-favorite-surface);
+  background:transparent;
+  color:var(--ed-favorite-empty-ink);
+}
+.ed-favorite-star[data-favorite-scope="global"] {
+  --ed-star-fill:var(--ed-favorite-global-fill);
+  --ed-star-ink:var(--ed-favorite-global-ink);
+  --ed-star-surface:var(--ed-favorite-global-surface);
+}
+.ed-favorite-star[aria-pressed] svg {
+  display:block;
+  width:20px;
+  height:20px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linejoin:round;
+}
+.ed-favorite-star[aria-pressed="true"] {
+  background:var(--ed-star-surface);
+  color:var(--ed-star-ink);
+}
+.ed-favorite-star[aria-pressed="true"] svg {fill:var(--ed-star-fill)}
+.ed-favorite-star[aria-pressed]:is(:hover,:focus-visible) {box-shadow:inset 0 0 0 1px currentColor}

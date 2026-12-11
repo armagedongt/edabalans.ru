@@ -8,13 +8,13 @@
   <link rel="preload" href="/assets/fonts/manrope-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/unbounded-800-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/unbounded-800-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/site-typography.css?v=20261211-source-palette">
+  <link rel="stylesheet" href="/assets/site-typography.css?v=20261211-favorite-stars">
   <script defer src="/site-footer.js"></script>
   <title>Брендбук интерфейсов</title>
   <style>
     *{box-sizing:border-box}
     body{margin:0;color:var(--ed-color-ink);background:#f4f9fc}
-    main{--example-radius:8px;--example-gold:#ffcf55;--example-gold-edge:#805904;max-width:980px;margin:auto;padding:clamp(16px,3vw,28px)}
+    main{--example-radius:8px;max-width:980px;margin:auto;padding:clamp(16px,3vw,28px)}
     h1{margin:4px 0 16px;font-size:clamp(25px,4vw,36px);line-height:1.2;font-weight:var(--ed-heading-weight)}
     h2{margin:0 0 8px;font-size:20px;line-height:1.3;font-weight:var(--ed-heading-weight)}
     h3{margin:0 0 6px;font-size:16px;line-height:1.3}
@@ -47,8 +47,7 @@
     .status-work:hover,.status-selected{background:var(--ed-work-selected);border-color:var(--ed-work-action)}
     .status-create{background:var(--ed-create-surface);border-color:var(--ed-create-border);color:var(--ed-create-text)}
     .status-gray{background:var(--ed-status-closed);border-color:var(--ed-status-closed-line);color:var(--ed-color-text)}
-    .star{display:inline-grid;place-items:center;width:34px;height:36px}
-    .star svg{width:24px;height:24px;fill:var(--example-gold);stroke:var(--example-gold-edge);stroke-width:1.75;stroke-linejoin:round}
+    .star{display:inline-grid;place-items:center;width:40px;height:36px;border:0;border-radius:8px}
     #buttons :is(.ed-orange-action,.ed-soon-action){border-radius:var(--example-radius)}
     .public-samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:8px}
     .public-samples figure{margin:0;padding:8px;border:1px solid var(--ed-work-border);border-radius:var(--example-radius)}
@@ -118,7 +117,7 @@
     <h1>Брендбук интерфейсов</h1>
     <p class="brandbook-notice">Шаблоны шапки и формы работают без сохранения данных.</p>
     <nav class="brandbook-index" aria-label="Разделы брендбука">
-      <a href="#rules">Как использовать</a><a href="#palette">Цвета</a><a href="#category-colors">Категории</a><a href="#type">Шрифты</a><a href="#buttons">Кнопки и статусы</a><a href="#headers">Шапки</a><a href="#forms">Формы</a><a href="#dialogs">Окна</a><a href="#courses">Навигация курса</a><a href="#footers">Подвалы</a><a href="#interactive">Рабочие компоненты</a><a href="#icons">Иконки</a>
+      <a href="#rules">Как использовать</a><a href="#palette">Цвета</a><a href="#category-colors">Категории</a><a href="#type">Шрифты</a><a href="#buttons">Кнопки и статусы</a><a href="#favorites">Избранное</a><a href="#headers">Шапки</a><a href="#forms">Формы</a><a href="#dialogs">Окна</a><a href="#courses">Навигация курса</a><a href="#footers">Подвалы</a><a href="#interactive">Рабочие компоненты</a><a href="#icons">Иконки</a>
     </nav>
     <section id="rules">
       <h2>Как использовать образцы</h2>
@@ -147,7 +146,7 @@
         <strong>Дневник тренировок</strong>
         <a class="tool" href="#dialogs" aria-label="К примерам окон"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></a>
       </div>
-      <p>Одна строка инструментов, короткое название и одинаковые области нажатия. Шапка оставляет место основному содержимому.</p>
+      <p>Одна строка инструментов, короткое название и одинаковые области нажатия. Выбор приложений открывается иконкой кабинета. Шеврон показывается, когда хватает места. Иконки продуктов видны внутри списка.</p>
       <details class="brandbook-dev">
         <summary>Разработчику: профиль шапки</summary>
         <p>Это шаблон компоновки, не новый общий контроллер и не универсальная высота. Оболочки и положение аккаунта описаны в <a href="https://github.com/armagedongt/edabalans.ru/blob/main/docs/APPLICATION_PLATFORM.md">APPLICATION_PLATFORM.md</a>. Выбор приложения и клиента подключает <code>app-client-picker.mjs</code>. Ссылки в этом образце перемещают только по брендбуку.</p>
@@ -184,7 +183,8 @@
         <div class="swatch" style="--color:var(--ed-orange-action)"><span></span><strong>Вход и покупка</strong><p>Основное действие «Войти», «Хочу» или «Оплатить». Текст белый. У формы входа допустима небольшая тень.</p><small data-value="--ed-orange-action"></small></div>
         <div class="swatch" style="--color:var(--ed-orange-action-hover)"><span></span><strong>Наведение на покупку</strong><p>Та же оранжевая кнопка при наведении. Размеры, радиус и текст остаются на месте.</p><small data-value="--ed-orange-action-hover"></small></div>
         <div class="swatch" style="--color:var(--ed-status-soon)"><span></span><strong>Скоро</strong><p>В полном ЛК отмечает курс или приложение, которое откроется позже. Условия открытия видны по нажатию.</p><small data-value="--ed-status-soon"></small></div>
-        <div class="swatch" style="--color:var(--example-gold)"><span></span><strong>Звезда избранного</strong><p>Золотая заливка и тёмный контур. Локальный вариант для селектора клиента.</p><small>#FFCF55 · контур #805904</small></div>
+        <div class="swatch" style="--color:var(--ed-favorite-fill)"><span></span><strong>Избранное здесь</strong><p>Золото в приложении и в каталоге админки.</p><small data-value="--ed-favorite-fill"></small></div>
+        <div class="swatch" style="--color:var(--ed-favorite-global-fill)"><span></span><strong>Избранное везде</strong><p>Синяя звезда для общего списка клиентов.</p><small data-value="--ed-favorite-global-fill"></small></div>
         <div class="swatch" style="--color:var(--ed-tool-mark-surface)"><span></span><strong>Глаз в «Силовых»</strong><p>В режиме «Схлопнуть пустые клетки» фон персиковый. Цвет контура и самой иконки виден на кнопке ниже.</p><small data-value="--ed-tool-mark-surface"></small></div>
         <div class="swatch" style="--color:var(--ed-create-surface)"><span></span><strong>Добавить запись</strong><p>Зелёный плюс в админке и приложениях. Светлый зелёный также отмечает подтверждённый или завершённый статус.</p><small data-value="--ed-create-surface"></small></div>
         <div class="swatch" style="--color:var(--ed-status-closed)"><span></span><strong>Закрытая карточка</strong><p>Общий фон закрытого продукта в полном ЛК. Жёлтая или оранжевая кнопка внутри сообщает, что можно сделать.</p><small data-value="--ed-status-closed"></small></div>
@@ -207,7 +207,7 @@
         <p>В плотной строке высота <span data-value="--ed-compact-action-height"></span>. В обоих видах ЛК «Хочу» отмечает покупку, «Скоро» открывает пояснение о сроке доступа.</p>
       </div>
       <div class="sample">
-        <div class="line"><span class="status-button status-work">Выбрать клиента</span><span class="status-button status-selected">Фильтр выбран</span><span class="status-button status-create">＋ Добавить</span><span class="status-button status-gray">Доступ закрыт</span><span class="star" aria-label="В избранном" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#star"/></svg></span></div>
+        <div class="line"><span class="status-button status-work">Выбрать клиента</span><span class="status-button status-selected">Фильтр выбран</span><span class="status-button status-create">＋ Добавить</span><span class="status-button status-gray">Доступ закрыт</span></div>
         <p>«Выбрать клиента» и фильтр используют одну форму. Выбранный фильтр получает голубую заливку и более заметный контур. Зелёный показывает добавление или подтверждение, серый — отсутствие доступа.</p>
       </div>
       <div class="sample">
@@ -226,6 +226,16 @@
         <p>Обычный тариф и переход ко второму дню показаны с общей заливкой и мягким наведением. <a href="https://похудение-это-есть.рф/#pricing">Тарифы на главной</a> · <a href="https://похудение-это-есть.рф/intensive/day-1">Первый день</a> · <a href="https://похудение-это-есть.рф/intensive/day-2">Второй день</a></p>
       </div>
     </section>
+    <section id="favorites">
+      <h2>Звёзды избранного</h2>
+      <div class="line" data-favorite-demo>
+        <button type="button" class="star ed-favorite-star" aria-label="Избранное здесь" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#star"/></svg></button>
+        <button type="button" class="star ed-favorite-star" aria-label="Избранное везде" aria-pressed="true" data-favorite-scope="global"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#star"/></svg></button>
+        <button type="button" class="star ed-favorite-star" aria-label="Без отметки" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#star"/></svg></button>
+      </div>
+      <p>Слева золото для текущего приложения, справа синий для всех приложений. Пустая звезда — без отметки.</p>
+    </section>
+
     <section id="courses">
       <h2>Курсы в личном кабинете</h2>
       <div class="line"><button class="course-nav" type="button">← Назад</button><button class="course-nav" type="button">Оглавление</button><button class="course-nav course-nav-forward" type="button">Дальше →</button><button class="course-nav" type="button" disabled>Закрыто</button></div>
@@ -314,6 +324,9 @@
     </section>
   </main>
   <script>
+    document.querySelectorAll('[data-favorite-demo] button').forEach(button => {
+      button.addEventListener('click', () => button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') === 'false')));
+    });
     const formExample = document.getElementById('brandbook-form');
     const formResult = document.getElementById('brandbook-form-result');
     formExample.addEventListener('submit', event => {
@@ -395,7 +408,7 @@
       }
       const picker=document.getElementById('brandbook-client-picker');
       const switcher=document.getElementById('brandbook-app-switch');
-      const {mount}=await import('/assets/app-client-picker.mjs?v=20261209-inline-apps');
+      const {mount}=await import('/assets/app-client-picker.mjs?v=20261211-favorite-stars');
       mount(picker,'strength',context,location.origin);
       mount(switcher,'account',context,location.origin);
       picker.hidden=switcher.hidden=false;

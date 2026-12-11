@@ -207,7 +207,7 @@
     const appKey = code === "client-diary" ? "dashboard" : code;
     let pickerRequest;
     function loadPicker() {
-      return pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261211-product-header").then(({ mount, bindApplicationMenu }) => {
+      return pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261211-favorite-stars").then(({ mount, bindApplicationMenu }) => {
         const picker = mount(toolbar, appKey, {
           can_manage: true, selected: { user_id: user.id }
         }, location.origin, {

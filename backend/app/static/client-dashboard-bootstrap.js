@@ -21,7 +21,7 @@
     return url.href;
   }
   try {
-    const {mount}=await import('/assets/app-client-picker.mjs?v=20261209-inline-apps');
+    const {mount}=await import('/assets/app-client-picker.mjs?v=20261211-favorite-stars');
     const picker=mount(root,'dashboard',{
       can_manage:true,selected:validId?{user_id:id}:null,dashboard_url:'/admin/client-diary'
     },location.origin,{

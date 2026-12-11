@@ -85,7 +85,11 @@
     arrow.setAttribute("href", "/assets/ui-icons/lucide.svg#" + (url.origin === location.origin ? "arrow-right" : "external-link"));
     chevron.append(arrow);
     anchor.append(icon, copy, chevron);
-    const favorite = element("button", "hub-favorite");
+    const favorite = element("button", "hub-favorite ed-favorite-star");
+    const star = chevron.cloneNode(true);
+    star.removeAttribute("class");
+    star.firstElementChild.setAttribute("href", "/assets/ui-icons/lucide.svg#star");
+    favorite.append(star);
     favorite.type = "button";
     favorite.dataset.favorite = entry.url;
     const label = entry.hub_label || entry.label;
@@ -94,7 +98,6 @@
       favorite.setAttribute("aria-label", `Избранное: ${label}`);
       favorite.setAttribute("aria-pressed", String(active));
       favorite.title = active ? "Убрать из избранного" : "Добавить в избранное";
-      favorite.textContent = active ? "★" : "☆";
     }
     updateStar();
     favorite.addEventListener("click", () => {

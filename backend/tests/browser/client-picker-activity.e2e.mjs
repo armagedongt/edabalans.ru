@@ -69,10 +69,16 @@ try{for(const width of [360,430,600,601,768,1440]){
  await savedFavorite.waitFor();
  assert.equal(await rows.count(),1,'two marks share one row');
  assert((await savedFavorite.boundingBox()).x<(await globalStar('Виктор').boundingBox()).x);
- assert.equal(await savedFavorite.evaluate(el=>getComputedStyle(el).color),'rgb(167, 93, 16)');
+ const starStyle = star => star.locator('svg').evaluate(svg => {
+  const {fill,stroke}=getComputedStyle(svg);
+  return {fill,stroke};
+ });
+ assert.deepEqual(await starStyle(savedFavorite),{fill:'rgb(255, 194, 51)',stroke:'rgb(133, 77, 14)'});
+ assert.deepEqual(await starStyle(globalStar('Виктор')),{fill:'rgb(43, 158, 240)',stroke:'rgb(7, 89, 133)'});
  await globalStar('Виктор').click();
  await page.waitForFunction(()=>document.querySelector('[aria-label="Избранное во всех приложениях: Виктор"]')?.ariaPressed==='false');
  assert.deepEqual(serverFavorites,{strength:[ids[2]],global:[]});
+ assert.deepEqual(await starStyle(globalStar('Виктор')),{fill:'none',stroke:'rgb(82, 97, 117)'});
  assert.equal(reads,0,'favorite does not open or switch the account');
  lateGate=new Promise(resolve=>{lateRelease=resolve;});
  await input.fill('Поздний');

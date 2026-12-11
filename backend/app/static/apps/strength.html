@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="/assets/site-typography.css?v=20261018-brand-hero">
+<link rel="stylesheet" href="/assets/site-typography.css?v=20261211-favorite-stars">
 <div id="strength-app">
   <div style="padding:30px;text-align:center;font-family:var(--ed-font-body, Manrope, Arial, sans-serif);color:#777;">
     Загрузка…
@@ -1591,7 +1591,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261211-journal-toolbar">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261211-compact-toolbar">
 <script src="/assets/strength-journal-model.js?v=20261211-journal-modes"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js"></script>
@@ -3580,13 +3580,29 @@ function rememberTrainingAnchor(axis){
   var session=currentWorkout().sessions[indices[Math.max(0,position)]];
   app.trainingAnchor=session?session.session_id:null;
 }
-function placeJournalAccount(){
+function layoutJournalToolbar(){
   var separate=root.querySelector('.st-journal-account'),toolbar=root.querySelector('.st-session-toolbar');
   var header=root.querySelector('.st-top'),email=root.querySelector('.st-top-email');
   var mobile=root.clientWidth<700;
   root.dataset.journalHeader=mobile?'mobile':'desktop';
   if(!separate||!toolbar||!header)return;
   var templates=toolbar.querySelector('.st-template-row');
+  var more=toolbar.querySelector('.st-journal-more');
+  var actions=more.querySelector('.st-journal-more-actions');
+  var history=toolbar.querySelector('.st-history-controls');
+  var edit=toolbar.querySelector('.st-template-edit');
+  var editContainer=mobile&&root.clientWidth<340?actions:templates;
+  var progression=toolbar.querySelector('.st-progression-toggle');
+  var viewActions=toolbar.querySelector('.st-journal-view-actions');
+  if(mobile){
+    if(history.parentNode!==actions)actions.prepend(history);
+    if(progression&&progression.parentNode!==actions)actions.append(progression);
+  }else{
+    if(history.parentNode!==toolbar)toolbar.prepend(history);
+    if(progression&&progression.parentNode!==viewActions)viewActions.prepend(progression);
+    more.open=false;
+  }
+  if(edit.parentNode!==editContainer)editContainer.append(edit);
   if(header.parentNode!==toolbar)toolbar.append(header);
   if(!email)return;
   if(mobile){
@@ -3605,7 +3621,7 @@ function observeJournalWidth(){
     previous=root.clientWidth;
     requestAnimationFrame(function(){
       if(!root.isConnected||app.mainTab!=='training')return;
-      placeJournalAccount();
+      layoutJournalToolbar();
       if(resizeJournal)resizeJournal();
     });
   });
@@ -3806,7 +3822,7 @@ function renderClient(){
     var sessionChoice=root.querySelector('.st-modal-bg');
     for(var sibling=sessionChoice?.previousElementSibling;sibling;sibling=sibling.previousElementSibling)sibling.inert=true;
   }
-  placeJournalAccount();
+  layoutJournalToolbar();
   root.querySelectorAll('button[aria-label],input[aria-label],a[aria-label]').forEach(function(control){
     if(!control.hasAttribute('title'))control.title=control.getAttribute('aria-label');
   });
@@ -3897,7 +3913,8 @@ function renderJournalModeControls(){
 function renderJournalHeader(){
   var sessions=currentWorkout().sessions;
   var html='<div class="st-session-sticky"><div class="st-session-toolbar st-shared-toolbar">'+historyButtons(false,true)+
-    renderTypes()+'<div class="st-toolbar-side">';
+    '<details class="st-journal-more"><summary aria-label="Действия журнала" title="Действия журнала">'+journalIcon('settings')+'</summary>'+
+    '<div class="st-journal-more-actions"></div></details>'+renderTypes()+'<div class="st-toolbar-side st-journal-view-actions">';
   if(app.canCoach&&app.canCalculateProgression)html+='<button type="button" class="st-progression-toggle" aria-pressed="'+!app.progressionHidden+'" aria-label="Показывать расчёт прогрессии" title="'+(app.progressionHidden?'Показать':'Скрыть')+' расчёт прогрессии" onclick="ST.toggleProgression(this)">'+journalIcon('progression')+'</button>';
   html+=renderJournalModeControls();
   html+='<button type="button" class="st-plan-visibility-toggle" hidden aria-pressed="'+app.planHidden+'" onclick="ST.togglePlanVisibility(this)" aria-label="Скрыть план" title="'+(app.planHidden?'Показать план':'Скрыть план')+'">План</button>';
@@ -4146,7 +4163,7 @@ function renderPreviousExecutions(exercise){
 function journalIcon(kind){
   var names={progression:'calculator',undo:'undo-2',redo:'redo-2',back:'arrow-left',forward:'arrow-right',close:'x',
     stats:'chart-no-axes-combined',account:'user-round',eye:'eye',calendar:'calendar-days',
-    add:'plus',statistics:'chart-column',help:'circle-help',edit:'pencil',workouts:'clipboard-list',template:'layout-grid',compact:'list-checks',check:'check'};
+    add:'plus',statistics:'chart-column',help:'circle-help',edit:'pencil',workouts:'clipboard-list',template:'layout-grid',compact:'list-checks',check:'check',settings:'settings'};
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#'+names[kind]+'"/></svg>';
 }
 
@@ -8055,7 +8072,7 @@ document.addEventListener(
 
 root.addEventListener('click',function(event){
   if(!event.target.closest('[data-chart-rpe]'))root.querySelectorAll('.st-chart-tooltip:not([hidden])').forEach(function(tip){tip.hidden=true;});
-  var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open],.st-analysis-picker[open],.st-journal-mode-mobile[open]');
+  var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open],.st-analysis-picker[open],.st-journal-mode-mobile[open],.st-journal-more[open]');
   if(dropdown&&!dropdown.contains(event.target))dropdown.open=false;
 });
 
@@ -8093,7 +8110,7 @@ root.addEventListener('touchcancel',finishJournalPinch);
 
 document.addEventListener('keydown',function(event){
   if(app.startingDraft)return;
-  var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open],.st-journal-mode-mobile[open]');
+  var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open],.st-journal-mode-mobile[open],.st-journal-more[open]');
   if(dropdown&&event.key==='Escape'){dropdown.open=false;dropdown.querySelector('summary').focus();return;}
   if(app.modal&&(app.modal.returnOverview||['journalExerciseRemoval','sessionDate','deleteWorkout','workoutOverview','calendarDay','statsDate','exerciseMove','analyticsHelp','analyticsCalendar','analysisDialog','confirmDelivery','note','continueToday'].includes(app.modal.type))){
     if(event.key==='Escape'){

@@ -153,12 +153,8 @@ button:not(:disabled) { cursor: pointer; }
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #53687a;
-  font-size: 21px;
-  line-height: 1;
 }
-.hub-favorite[aria-pressed="true"] { color: #936500; }
-.hub-favorite:hover { background: #fff3cc; }
+.hub-favorite.ed-favorite-star svg { width: 22px; height: 22px; }
 #hub-panel[data-layout="list"][aria-labelledby="hub-tab-favorites"] { column-count: 1; }
 #hub-panel[data-layout="list"] .hub-favorite { inset-block-start: 50%; transform: translateY(-50%); }
 .hub-card-icon {

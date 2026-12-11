@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Калькулятор метаболизма</title><link rel="stylesheet" href="/assets/site-typography.css"></head><body><div id="metabolism-app"><style>#metabolism-app *{box-sizing: border-box;}
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Калькулятор метаболизма</title><link rel="stylesheet" href="/assets/site-typography.css?v=20261211-favorite-stars"></head><body><div id="metabolism-app"><style>#metabolism-app *{box-sizing: border-box;}
 #metabolism-app{margin: 0px; background: var(--ed-app-bg, rgb(243, 244, 246)); color: rgb(23, 32, 47);}
 #metabolism-app .workspace{width: min(1120px, 100%); margin: auto; padding: 12px clamp(12px, 2.4vw, 24px) 0px;}
 #metabolism-app .top,#metabolism-app > dialog header{display: flex; align-items: center; gap: 8px; padding: 8px; background: rgb(255, 255, 255);}
@@ -1047,7 +1047,7 @@ const account=$('.toolbar-cabinet');
 account.href=context.accountUrl||'/lk';
 if(adminMode&&!context.previewEmptyMetabolism&&!context.nativeManager&&!context.externalAdminToolbar){
   const button=$('#admin-account');
-  import('/assets/app-client-picker.mjs?v=20261211-product-header').then(({mount})=>{
+  import('/assets/app-client-picker.mjs?v=20261211-favorite-stars').then(({mount})=>{
     const picker=mount(root,'metabolism',{
       can_manage:true,selected:{user_id:context.targetUserId},dashboard_url:'/admin/client-diary'
     },location.origin,{button,maySwitch:context.canSwitchClient,

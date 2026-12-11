@@ -15,10 +15,9 @@ export function applicationIcon(code) {
 export function bindApplicationMenu(button, app, label, createPanel) {
   installStyles();
   button.classList.add('ed-app-switch-button','ed-app-switch-trigger');
-  const product = button.classList.contains('ed-product-switch-trigger');
-  button.innerHTML = applicationIcon(app)+'<span class="ed-switch-label"></span>'+
-    (product ? switchIcon('user-round','ed-switch-cabinet') : switchIcon('chevron-down','ed-switch-chevron'));
-  button.querySelector('.ed-switch-label').textContent = label;
+  const icon = switchIcon('user-round','ed-switch-icon');
+  button.innerHTML = icon+'<span class="ed-switch-label"></span>'+switchIcon('chevron-down','ed-switch-chevron');
+  button.querySelector('.ed-switch-label').textContent = label || appLabels[app] || 'Дашборд клиента';
   button.removeAttribute('aria-haspopup');
   button.setAttribute('aria-expanded','false');
   let panel, observer;
@@ -163,6 +162,15 @@ function clientDate(value) {
 
 function installStyles() {
   if (!document.getElementById('app-client-picker-style')) {
+    // An open admin tab can load the new picker while retaining the previous shared CSS.
+    if (!getComputedStyle(document.documentElement).getPropertyValue('--ed-favorite-fill')) {
+      const sharedStyle = document.createElement('link');
+      sharedStyle.rel = 'stylesheet';
+      sharedStyle.href = new URL('site-typography.css?v=20261211-favorite-stars', import.meta.url).href;
+      if (![...document.querySelectorAll('link[rel="stylesheet"]')].some(link => link.href === sharedStyle.href)) {
+        document.head.append(sharedStyle);
+      }
+    }
     const style = document.createElement('style');
     style.id = 'app-client-picker-style';
     style.textContent = `
@@ -191,7 +199,7 @@ function installStyles() {
       .ed-client-popup button{cursor:pointer}
       .ed-client-popup :is(.ed-client-own,.ed-client-more,[data-client-close],.ed-client-search button){min-height:40px;padding:4px 8px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:#fff;color:var(--ed-work-action,#0879b3)}
       .ed-client-popup [data-client-close]{flex:none;width:40px}
-      .ed-client-popup :is(button:hover,button[aria-pressed=true],button[aria-current=true]){background:var(--ed-work-soft,#edf8ff)}
+      .ed-client-popup button:not(.ed-favorite-star):is(:hover,[aria-pressed=true],[aria-current=true]){background:var(--ed-work-soft,#edf8ff)}
       .ed-client-popup input{box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:8px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px}
       .ed-client-search{display:grid;grid-template-columns:minmax(0,1fr) 40px 40px;gap:6px}
       .ed-client-popup svg{display:block;width:20px;height:20px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
@@ -203,11 +211,8 @@ function installStyles() {
       .ed-client-identity :is(strong,small){min-width:0;overflow:hidden;text-overflow:ellipsis}
       .ed-client-row small,.ed-client-message,.ed-client-group{color:#62677a}
       .ed-client-row .ed-client-activity{display:block;margin-top:3px;font-size:12px;line-height:1.2}
-      .ed-client-popup .ed-client-favorite{min-width:48px;min-height:48px;padding:0;border:0;border-radius:8px;background:#fff;color:#687789;touch-action:manipulation}
-      .ed-client-popup .ed-client-favorite[aria-pressed=true]{color:var(--ed-favorite-ink,#a75d10)}
-      .ed-client-popup .ed-client-favorite[data-favorite-scope="global"][aria-pressed=true]{color:var(--ed-work-action,#0879b3)}
-      .ed-client-favorite[aria-pressed=true] svg{fill:currentColor}
-      .ed-client-popup .ed-client-favorite:hover{background:var(--ed-work-soft,#edf8ff)}
+      .ed-client-popup .ed-client-favorite{display:grid;place-items:center;min-width:48px;min-height:48px;padding:0;border:0;border-radius:8px;touch-action:manipulation}
+      .ed-client-popup .ed-client-favorite[aria-pressed=false]{background:#fff}
       .ed-client-group{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,48px);align-items:end;margin:4px 0;font-size:12px;font-weight:700}
       .ed-client-group span:not(:first-child){text-align:center}
       .ed-client-message{margin:0;font-size:13px;overflow-wrap:anywhere}
@@ -225,10 +230,10 @@ function installStyles() {
       .ed-anchored-app-switch{position:relative;min-width:0}
       .ed-app-switch-trigger{display:flex;max-width:100%;align-items:center;gap:5px;margin:0;padding:4px 7px;min-height:36px;font-weight:700}
       .ed-switch-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-      .ed-switch-icon,.ed-switch-chevron,.ed-switch-cabinet{display:grid;place-items:center;flex:none;width:20px;height:20px}
+      .ed-switch-icon,.ed-switch-chevron{display:grid;place-items:center;flex:none;width:20px;height:20px}
       .ed-switch-emoji{font:15px/1 "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
       .ed-switch-chevron{margin-inline-start:auto;border-radius:6px;background:var(--ed-work-soft,#edf8ff)}
-      .ed-switch-icon svg,.ed-switch-chevron svg,.ed-switch-cabinet svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+      .ed-switch-icon svg,.ed-switch-chevron svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
       .ed-product-switch{min-width:max-content}
       .ed-product-client-row{display:flex;align-items:center;gap:6px;min-width:0;margin:0 0 4px}
       .ed-product-client-row .ed-client-button{max-width:100%;width:auto;color:var(--ed-work-action,#0879b3)}
@@ -236,11 +241,15 @@ function installStyles() {
       @media(max-width:700px){
         .ed-product-switch-trigger .ed-switch-label{display:none}
         .ed-product-switch-trigger{min-width:48px;gap:3px;padding-inline:4px}
-        .ed-product-switch-trigger :is(.ed-switch-icon,.ed-switch-cabinet){width:17px}
+        .ed-product-switch-trigger :is(.ed-switch-icon,.ed-switch-chevron){width:17px}
         .ed-product-client-row .ed-client-button{min-height:26px;padding:2px 3px;border:0;background:transparent;text-decoration:underline;text-underline-offset:2px}
         .ed-product-client-row .ed-client-button:after{display:none}
         .admin-product-toolbar #admin-managed-person{min-height:26px;padding:2px 3px;border:0;background:transparent;text-decoration:underline;text-underline-offset:2px}
         .admin-product-toolbar #admin-managed-person:after{display:none}
+      }
+      @media(max-width:390px){
+        .ed-product-switch-trigger{min-width:36px}
+        .ed-product-switch-trigger .ed-switch-chevron{display:none}
       }
       .ed-app-switch-trigger[aria-expanded="true"] .ed-switch-chevron svg{transform:rotate(180deg)}
       #strength-app .ed-strength-app-switch .ed-app-switch-trigger{min-width:0;font:700 13px/1.25 var(--ed-font-body,Manrope,Arial,sans-serif)}
@@ -554,7 +563,7 @@ export function mount(root, app, context, host, admin) {
         for (const code of favoriteScopes) {
           const favorite = favorites.get(code).has(user.user_id);
           const star = document.createElement('button');
-          star.type = 'button'; star.className = 'ed-client-favorite'; star.dataset.favoriteScope = code;
+          star.type = 'button'; star.className = 'ed-client-favorite ed-favorite-star'; star.dataset.favoriteScope = code;
           star.innerHTML = switchIcon('star','ed-client-icon');
           star.setAttribute('aria-pressed',String(favorite));
           const label = code === 'global' ? 'Избранное во всех приложениях' : 'Избранное в этом приложении';

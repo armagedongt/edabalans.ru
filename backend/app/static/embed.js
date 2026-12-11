@@ -516,7 +516,7 @@
         console.warn('Выбор клиента:', error.message);
         return {};
       }).then(function (context) {
-        if (surface.isConnected) return import(APP_HOST + '/assets/app-client-picker.mjs?v=20261211-product-header').then(function (picker) {
+        if (surface.isConnected) return import(APP_HOST + '/assets/app-client-picker.mjs?v=20261211-favorite-stars').then(function (picker) {
           if (!surface.isConnected) return;
           if (context.can_manage) picker.mount(surface, app, context, APP_HOST);
           else if (navigationContext) picker.mountPublicAppNavigation(surface, app, navigationContext, APP_HOST);
