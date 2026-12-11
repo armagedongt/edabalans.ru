@@ -46,3 +46,30 @@ body {margin:0;background:#f4f5f8}
  .client-diary-view .toolbar-select-all svg {display:block}
  .client-diary-view .dashboard-toolbar [data-client] {grid-column:1/-1;width:100%;max-width:100%;min-width:0}
 }
+
+/* Application actions stay in the shared administrative header shell. */
+.client-diary-view [data-admin-header] [data-admin-header-row]{display:flex;flex-wrap:nowrap;box-sizing:border-box;min-height:44px;padding:3px 12px;gap:5px}
+.client-diary-view [data-admin-header] [data-admin-brand]{font-size:11px;line-height:1.26;letter-spacing:normal;text-transform:none;gap:6px}
+.client-diary-view [data-admin-header] [data-admin-brand] img{width:24px;height:24px}
+.client-diary-view [data-admin-header] [data-admin-identity]{margin-inline-end:0;gap:8px;min-width:0}
+.client-diary-view [data-admin-header] .dashboard-app-title{padding:0;border:0}
+.client-diary-view [data-admin-header] [data-client]{flex:1 1 130px;min-width:60px;max-width:240px;width:auto;grid-column:auto}
+.client-diary-view [data-admin-header] .dashboard-actions{width:auto;grid-column:auto;margin-left:auto;gap:4px}
+.client-diary-view [data-admin-header] .admin-header-more [data-admin-overflow]{box-sizing:border-box;min-height:36px;width:100%;display:flex;justify-content:flex-start}
+.client-diary-view [data-admin-header] .admin-header-more .toolbar-icon::after{content:attr(aria-label)}
+.client-diary-view [data-admin-header] .admin-header-more .metabolism-view-control{width:100%;justify-content:start}
+.client-diary-view [data-admin-header] .admin-header-more .metabolism-view-control:has([data-metabolism-view-slot][hidden]){display:none}
+@media(max-width:680px){
+ .client-diary-view [data-admin-header] [data-admin-header-row]{min-height:48px;padding-inline:5px}
+ .client-diary-view [data-admin-header] [data-admin-brand] img{width:20px;height:20px}
+ .client-diary-view [data-admin-header] [data-admin-identity]{gap:4px}
+ .client-diary-view [data-admin-header] [data-client]{font-size:13px;padding:4px;max-width:none}
+ .client-diary-view [data-admin-header] .dashboard-app-title .ed-switch-icon{display:none}
+}
+
+.client-diary-view [data-admin-header] .metabolism-view-control button{font-size:0;width:34px;min-width:34px;padding:0;overflow:hidden}
+.client-diary-view [data-admin-header] .header-days button{min-height:24px}
+
+.client-diary-view [data-admin-header] .toolbar-icon svg{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.client-diary-view [data-admin-header] .admin-header-more .toolbar-select-all{width:100%;padding:2px 8px}
+.client-diary-view [data-admin-header] .admin-header-more .toolbar-select-all span{display:inline}

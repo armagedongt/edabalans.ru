@@ -45,6 +45,7 @@ try{
   const out=process.env.DASHBOARD_EVIDENCE;if(out)mkdirSync(out,{recursive:true});
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
+  const clickHeader=async selector=>{const target=page.locator(selector);if(!await target.isVisible())await page.locator('.admin-header-menu>summary').click();await target.click();};
   await page.goto(origin+'/admin/client-diary?view=apps&from=leads&user='+id);
   await page.locator('.heat tbody tr').first().waitFor();
   const crmLink=new URL(await page.locator('[data-crm-link]').getAttribute('href'),origin);
@@ -121,7 +122,7 @@ try{
   assert.equal(posted[1].body.key,'trainingName');assert.equal(posted[1].body.value,'Ходьба');
   assert.match(await page.locator('[data-edit=trainingName][data-row="0"]').innerText(),/Ходьба/);
   assert.match(await page.locator('[data-edit=training][data-row="0"]').innerText(),/240/);
-  await page.locator('[data-notes-open]').click();
+  await clickHeader('[data-notes-open]');
   assert.equal(await page.locator('#notes-drawer').evaluate(e=>e.open),true);
   assert.match(await page.locator('#notes-drawer [data-notes]').innerText(),/Coach/);
   if(out)await page.screenshot({path:path.join(out,'notes-drawer.png')});
@@ -132,7 +133,7 @@ try{
   await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('#notes-drawer').open);
   assert.equal(await page.locator('[data-note-form]').count(),1);
   await page.locator('[data-dashboard-content] > #client-notes').waitFor({state:'attached'});
-  await page.locator('[data-notes-open]').click();await page.mouse.click(10,300);
+  await clickHeader('[data-notes-open]');await page.mouse.click(10,300);
   await page.waitForFunction(()=>!document.querySelector('#notes-drawer').open);
   await page.locator('[data-chart-settings]').click();
   assert.equal((await page.request.get(origin+'/assets/ui-icons/lucide.svg')).status(),200);
@@ -150,7 +151,9 @@ try{
   for(const width of [360,390,430,768,850,851,1024,1056,1200,1201,1440]){
     await page.setViewportSize({width,height:1000});await page.evaluate(()=>scrollTo(0,0));await page.evaluate(()=>document.fonts.ready);
     assert.equal(await page.evaluate(()=>document.fonts.check('14px Manrope')),true);
-    if(width>=851){const boxes=await page.locator('.dashboard-brand,.dashboard-app-title,[data-client],.dashboard-actions').evaluateAll(nodes=>nodes.map(e=>{const b=e.getBoundingClientRect();return {center:b.top+b.height/2,right:b.right};}));assert.ok(Math.max(...boxes.map(b=>b.center))-Math.min(...boxes.map(b=>b.center))<2,'Desktop header keeps one row');assert.ok(Math.max(...boxes.map(b=>b.right))<=width,'Header actions fit viewport');}
+    assert.equal(await page.locator('.header-days button').first().evaluate(e=>{const c=getComputedStyle(e);return parseFloat(c.paddingLeft)===0&&parseFloat(c.minHeight)<=24;}),true,'Shared chrome preserves compact day-scale cells');
+    {const boxes=await page.locator('.dashboard-brand,.dashboard-app-title,[data-client],.dashboard-actions').evaluateAll(nodes=>nodes.map(e=>{const b=e.getBoundingClientRect();return {center:b.top+b.height/2,right:b.right};}));assert.ok(Math.max(...boxes.map(b=>b.center))-Math.min(...boxes.map(b=>b.center))<2,'Desktop header keeps one row');assert.ok(Math.max(...boxes.map(b=>b.right))<=width,'Header actions fit viewport');}
+    if(width<=1050){await page.locator('.admin-header-menu>summary').click();const svg=page.locator('.admin-header-more [data-notes-open] svg');assert.ok((await svg.boundingBox()).width<=20,'Moved toolbar icons preserve compact size');if(out)await page.screenshot({path:path.join(out,width+'-menu.png')});await page.keyboard.press('Escape');}
     if(out)await page.screenshot({path:path.join(out,width+'.png'),fullPage:true});
     if(width===360||width===430){
       const noteCell=page.locator('[data-note-cell][data-row="0"]');await noteCell.click();
@@ -164,7 +167,7 @@ try{
       if(out)await page.screenshot({path:path.join(out,width+'-short-category.png')});
       await page.mouse.click(0,0);await page.waitForFunction(()=>!document.querySelector('[data-diary-detail]').open);
       await page.evaluate(()=>scrollTo(0,0));
-      await page.locator('[data-notes-open]').click();
+      await clickHeader('[data-notes-open]');
       const box=await page.locator('#notes-drawer').boundingBox();assert.ok(box.width>=width-20);
     if(out)await page.screenshot({path:path.join(out,width+'-notes.png')});
       await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('#notes-drawer').open);

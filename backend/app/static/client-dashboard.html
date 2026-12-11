@@ -1,19 +1,21 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Дашборд</title><link rel="stylesheet" href="/assets/site-typography.css"><link rel="stylesheet" href="/admin/static/client-dashboard-view.css"><link rel="stylesheet" href="/admin/static/client-dashboard.css"></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Дашборд</title><link rel="stylesheet" href="/assets/site-typography.css?v=20261211-favorite-stars"><link rel="stylesheet" href="/assets/admin-workspaces.css?v=20261211-shared-header"><link rel="stylesheet" href="/admin/static/client-dashboard-view.css"><link rel="stylesheet" href="/admin/static/client-dashboard.css"></head>
 <body><main id="diary-three-tables" class="client-diary-view">
-<header class="app-header">
-  <div class="dashboard-toolbar">
-    <a class="dashboard-brand" href="/admin" aria-label="Админка"><img src="/assets/brain-logo.png" alt=""><span>Похудение — это есть.рф</span></a>
+<header class="app-header" data-admin-header>
+  <div class="dashboard-toolbar" data-admin-header-row>
+    <div data-admin-identity>
+    <a class="dashboard-brand" data-admin-brand href="/admin" aria-label="Админка"><img src="/assets/brain-logo.png" alt=""><span>Похудение —<br>это есть.рф</span></a>
     <h1 class="visually-hidden">Дашборд</h1>
     <div class="dashboard-app-title"><button data-apps>Дашборд</button></div>
+    </div>
     <button class="ed-client-button" data-client aria-label="Выбрать клиента" aria-haspopup="dialog"><span>Выбрать клиента</span></button>
-    <nav class="dashboard-actions" aria-label="Инструменты дашборда">
-      <a class="toolbar-icon" data-crm-link aria-label="Карточка CRM" title="Карточка CRM" data-toolbar-icon="user-round"></a>
-      <button class="toolbar-icon" data-notes-open aria-label="Заметки" title="Заметки" aria-haspopup="dialog" data-toolbar-icon="clipboard-list"></button>
-      <span class="metabolism-view-control" title="Вид калькулятора: телефон / ПК"><span data-metabolism-view-slot hidden></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#eye"></use></svg></span>
-      <label class="scale-control">Дней <input type="number" aria-label="Дней в шкале" data-scale value="50" min="7" max="100" step="1"></label>
-      <button class="toolbar-select-all" data-all title="Выделить всё"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#list-checks"></use></svg><span>Выделить всё</span></button>
-      <button class="toolbar-icon" data-range-toggle aria-label="Скрыть шкалу дней" aria-controls="dashboard-range" aria-expanded="true" title="Шкала дней"></button>
+    <nav data-admin-tools class="dashboard-actions" aria-label="Инструменты дашборда">
+      <a class="toolbar-icon" data-crm-link data-admin-overflow aria-label="Карточка CRM" title="Карточка CRM" data-toolbar-icon="user-round"></a>
+      <button class="toolbar-icon" data-notes-open data-admin-overflow aria-label="Заметки" title="Заметки" aria-haspopup="dialog" data-toolbar-icon="clipboard-list"></button>
+      <span class="metabolism-view-control" data-admin-overflow title="Вид калькулятора: телефон / ПК"><span data-metabolism-view-slot hidden></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#eye"></use></svg></span>
+      <label class="scale-control" data-admin-overflow>Дней <input type="number" aria-label="Дней в шкале" data-scale value="50" min="7" max="100" step="1"></label>
+      <button class="toolbar-select-all" data-all data-admin-overflow title="Выделить всё"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#list-checks"></use></svg><span>Выделить всё</span></button>
+      <button class="toolbar-icon" data-range-toggle data-admin-overflow aria-label="Скрыть шкалу дней" aria-controls="dashboard-range" aria-expanded="true" title="Шкала дней"></button>
       <button class="toolbar-icon" data-header-toggle aria-label="Скрыть шапку" aria-pressed="false" aria-keyshortcuts="Alt+Q" title="Скрыть шапку · Alt Q / Alt Й"></button>
     </nav>
   </div>
@@ -24,4 +26,4 @@
 <p data-load-status role="status">Загружаю данные клиента…</p><div data-client-links></div><div data-dashboard-content hidden><div data-diary-view></div>
 <section class="surface" id="energy-summary-section" hidden><div class="heading"><h3>Расход по Garmin · среднее за день</h3></div><table><thead><tr><th>Период</th><th>Активные, ккал</th><th>В покое, ккал</th><th>Всего, ккал</th></tr></thead><tbody></tbody></table><p>Активные калории включают тренировки и остальное движение за день.</p></section><section id="metabolism-section" aria-label="Расчёт метаболизма"><div data-diary-metabolism data-edabalans-inline="true"></div></section><section class="surface" id="meal-section"><div class="heading"><h3>Калории по приёмам пищи</h3></div><table><thead><tr><th>Дата</th><th>Приёмов пищи</th><th>Завтрак</th><th>Обед</th><th>Ужин</th><th>Перекусы</th><th>Итого, ккал</th></tr></thead><tbody><tr><td colspan="7">Выгрузка калорий пока не загружена</td></tr></tbody></table></section><section class="surface" id="client-notes" aria-labelledby="notes-title"><div class="heading"><h3 id="notes-title">Заметки по консультациям</h3><button class="icon" data-notes-close aria-label="Закрыть заметки" hidden>✕</button></div><form data-note-form><label>Новая заметка<textarea name="note" required maxlength="10000"></textarea></label><button type="submit">Сохранить</button><span data-note-status role="status"></span></form><h4>История заметок</h4><div data-notes></div></section></div><button type="button" class="header-restore icon" data-header-restore aria-label="Показать шапку" title="Показать шапку · Alt Q / Esc" hidden></button>
 <dialog id="notes-drawer" aria-labelledby="notes-title"></dialog>
-</main><script src="/embed.js"></script><script src="/apps/dqs-category-rules.js"></script><script src="/admin/static/client-dashboard-data.js"></script><script type="text/plain" data-dashboard-ui src="/admin/static/client-dashboard.js"></script><script src="/admin/static/client-dashboard-bootstrap.js"></script></body></html>
+</main><script src="/assets/admin-workspaces.js?v=20261211-shared-header"></script><script src="/embed.js"></script><script src="/apps/dqs-category-rules.js"></script><script src="/admin/static/client-dashboard-data.js"></script><script type="text/plain" data-dashboard-ui src="/admin/static/client-dashboard.js"></script><script src="/admin/static/client-dashboard-bootstrap.js"></script></body></html>
