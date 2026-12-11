@@ -258,3 +258,15 @@ def test_invalid_training_cannot_be_loaded(change):
                "duration_basis": "elapsed", "source_url": "https://www.strava.com/activities/123", **change}
     with pytest.raises(ValidationError):
         crm_routes.DiaryTrainingSession.model_validate(session)
+
+
+def test_shared_view_assets_preserve_admin_access(diary):
+    client, _, _, _ = diary
+    paths = ["/admin/static/client-dashboard-view.mjs", "/admin/static/client-dashboard-view.css"]
+    for path in paths:
+        assert client.get(path).status_code == 401
+    login(client)
+    for path in paths:
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.text

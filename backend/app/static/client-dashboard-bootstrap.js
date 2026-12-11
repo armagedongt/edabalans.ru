@@ -43,11 +43,7 @@
       api(base),api(base+'/diary'),api('/admin/api/apps/dqs/users/'+id),api('/admin/api/apps/strength/users/'+id)
     ]);
     const source=ClientDashboardData.build(window.EdabalansDqsCategoryRows,dqs.state?.data,diary,strength.state?.data);
-    Object.assign(window,source);
-    window.avg=a=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null;
-    window.f=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d}):'';
-    const months=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
-    window.dayLabel=i=>source.date(i).getUTCDate()+' '+months[source.date(i).getUTCMonth()];
+    const f=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d}):'';
     const links=root.querySelector('[data-client-links]');
     if(diary.history_available){
       const link=document.createElement('a');link.href='/admin/client-diary/history?user='+encodeURIComponent(id);
@@ -62,13 +58,13 @@
       const section=root.querySelector('#energy-summary-section');section.hidden=false;
       for(const row of summaries){
         const tr=document.createElement('tr');
-        for(const value of [row.start+' — '+row.end,window.f(row.active),window.f(row.resting),window.f(row.total)]){
+        for(const value of [row.start+' — '+row.end,f(row.active),f(row.resting),f(row.total)]){
           const td=document.createElement('td');td.textContent=value;tr.append(td);
         }
         section.querySelector('tbody').append(tr);
       }
     }
-    window.dashboardSource={...source,saveTraining:(date,key,value)=>api(base+'/diary/training',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date,key,value})})};
+    root.dashboardSource={...source,saveTraining:(date,key,value)=>api(base+'/diary/training',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date,key,value})})};
     const name=(card.display_name&&!card.display_name.includes('@')?card.display_name:card.messengers?.find(m=>m.first_name)?.first_name)||card.display_name||'Клиент';
     clientButton.textContent=name;
     document.title=name+' · Дашборд клиента';

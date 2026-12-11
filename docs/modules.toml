@@ -1129,6 +1129,7 @@ owns_files = [
   "backend/app/static/client-dashboard*",
   "backend/tests/client-dashboard-data.test.mjs",
   "backend/tests/browser/client-dashboard.e2e.mjs",
+  "backend/tests/browser/client-dashboard-view.e2e.mjs",
   "backend/tests/test_client_diary.py",
   "backend/app/admin_assets.py", "backend/tests/test_admin_loading.py",
   "backend/app/static/admin.css", "backend/app/static/admin.html", "backend/app/static/admin.js", "backend/app/static/admin-favicon.svg",

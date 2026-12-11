@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFileSync,mkdirSync,writeFileSync,mkdtempSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import path from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import os from 'node:os';
+const require=createRequire(import.meta.url);
+const {chromium}=process.env.CODEX_NODE_MODULES?require(path.join(process.env.CODEX_NODE_MODULES,'playwright')):await import('playwright');
+const staticRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../app/static');
+const requests=[];
+const server=createServer((req,res)=>{
+ const url=new URL(req.url,'http://localhost');requests.push({path:url.pathname,method:req.method});
+ const name=url.pathname.replace(/^\/(?:admin\/static|assets)\//,'');
+ if(name.includes('..'))return res.writeHead(404).end();
+ try{
+  const file=readFileSync(path.join(staticRoot,name));
+  res.setHeader('Access-Control-Allow-Origin','*');
+  res.setHeader('Content-Type',/\.m?js$/.test(name)?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.woff2')?'font/woff2':'image/svg+xml');res.end(file);
+ }catch{res.writeHead(404).end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const origin='http://127.0.0.1:'+server.address().port;
+const temp=mkdtempSync(path.join(process.env.TEMP||os.tmpdir(),'diary-view-'));
+const file=path.join(temp,'private-view.html');
+writeFileSync(file,'<!doctype html><meta charset="utf-8"><title>Shared view fixture</title><style>body{margin:19px;background:#fff}.host-journal{font:17px Georgia;color:rgb(90,20,30)}</style><p class="host-journal">Existing journal</p><div id="a"></div><div id="b"></div><div id="c"></div>');
+const browser=await chromium.launch();
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(pathToFileURL(file).href);
+ const outside=await page.locator('.host-journal').evaluate(e=>({font:getComputedStyle(e).fontFamily,color:getComputedStyle(e).color,bodyMargin:getComputedStyle(document.body).margin}));
+ await page.addStyleTag({url:origin+'/assets/site-typography.css'});
+ await page.addStyleTag({url:origin+'/admin/static/client-dashboard-view.css'});
+ await page.evaluate(async({origin})=>{
+  // The host preloads the canonical sprite, allowing local <use> in a file:// document.
+  const text=await (await fetch(origin+'/assets/ui-icons/lucide.svg')).text();
+  const sprite=new DOMParser().parseFromString(text,'image/svg+xml').documentElement;
+  for(const node of sprite.querySelectorAll('[id]'))node.id='fixture-'+node.id;
+  sprite.setAttribute('width','0');sprite.setAttribute('height','0');sprite.style.position='absolute';document.body.prepend(document.importNode(sprite,true));
+  const module=await import(origin+'/admin/static/client-dashboard-view.mjs');
+  const categories=Array.from({length:17},(_,i)=>({id:'c'+i,icon:'🍎',label:i===0?'<img src=x onerror=alert(1)>':'Категория '+i}));
+  const days=[{date:'2026-12-09',p:Array(17).fill(1),scores:Array(17).fill(null),total:null,div:null},{date:'2026-12-10',p:Array(17).fill(2),scores:Array(17).fill(null),total:null,div:null},{date:'2026-12-11',p:Array(17).fill(0),scores:Array(17).fill(null),total:null,div:null}];
+  days[0].div='<img src=x onerror="window.__injected=true">';days[0].p[1]=null;
+  const activity=[{date:'2026-12-09',weight:80,kcal:1800,protein:110.4,fat:70,carbs:190,steps:5000,training:300,trainingName:'Плавание',base:1500,fixed:0,stepRate:.04},{date:'2026-12-10',weight:81,kcal:2000,protein:120,steps:0,training:0,trainingName:'Отдых',base:1500,fixed:0,stepRate:.04},{date:'2026-12-11',weight:82,kcal:2100,protein:130,steps:null,training:null,base:null,fixed:null,stepRate:null}];
+  window.inputData={days,categories};window.inputBefore=JSON.stringify(window.inputData);
+  window.rangeEvents=[];window.observers=[];
+  const NativeObserver=window.ResizeObserver;
+  window.ResizeObserver=class extends NativeObserver{constructor(fn){super(fn);window.observers.push(this);}disconnect(){this.wasDisconnected=true;super.disconnect();}};
+  const common={initialDays:3,iconHref:name=>'#fixture-'+name};
+  window.mountView=module.mountClientDiaryView;
+  window.a=module.mountClientDiaryView(document.querySelector('#a'),{...common,storageKey:'private-dqs',features:['heat'],data:window.inputData,onRangeChange:r=>{window.rangeEvents.push(r);if(window.refreshOnRange){window.refreshCount++;window.a.update(window.inputData);}}});
+  window.b=module.mountClientDiaryView(document.querySelector('#b'),{...common,storageKey:'private-activity',minNumericWidth:52,features:['daily','chart'],initialToggles:{bju:true,energy:true,workout:true},energyBalanceMode:'intake-minus-expense',data:{days:activity}});
+  window.c=module.mountClientDiaryView(document.querySelector('#c'),{...common,storageKey:'admin-check',features:['daily'],initialToggles:{energy:true},data:{days:activity}});
+ },{origin});
+ assert.equal(await page.evaluate(()=>location.protocol),'file:');
+ assert.equal(await page.locator('#a .heat tbody tr').count(),3);
+ assert.equal(await page.locator('#a .heat tbody tr').first().locator('td').first().textContent(),'','Unknown daily DQS stays blank');
+ await page.locator('#a [data-heat-mode=scores]').click();
+ assert.equal(await page.locator('#a .heat tbody tr').first().locator('td').nth(2).textContent(),'','Unknown category score stays blank');
+ assert.equal(await page.locator('#a img').count(),0,'Imported values cannot inject markup');assert.equal(await page.evaluate(()=>window.__injected),undefined);
+ assert.equal(await page.locator('#a .heat tbody tr').first().locator('td').nth(3).getAttribute('class'),'','Unknown portion has no heat signal');
+ await page.locator('#a [data-heat-mode=portions]').click();
+ assert.equal(await page.locator('#a .heat tbody tr').first().locator('td').nth(2).textContent(),'1,0');
+ assert.equal(await page.locator('#b .data-table tbody tr').count(),3);
+ assert.equal(await page.locator('#b [data-edit]').count(),0,'No editor or writes without host capability');
+ assert.equal(await page.locator('#b [data-toggle=bju]').getAttribute('aria-pressed'),'true');
+ await page.addStyleTag({content:'#b .data-table td{font-size:15px}'});
+ assert.equal(await page.locator('#b [data-row="1"][data-col="7"]').textContent(),'120');
+ assert.ok(await page.locator('#b [data-row="1"][data-col="7"]').evaluate(cell=>{const range=document.createRange();range.selectNodeContents(cell);const style=getComputedStyle(cell);return range.getBoundingClientRect().width+parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)<=cell.clientWidth;}),'Three-digit protein fits at15px with the configured numeric minimum');
+
+ const energyCell=async(root,label,row=0)=>page.locator(root+' .data-table').evaluate((table,{label,row})=>{const ix=[...table.tHead.rows[0].cells].findIndex(c=>c.textContent.trim()===label);return table.tBodies[0].rows[row].cells[ix]?.textContent;},{label,row});
+ assert.equal(await energyCell('#b','Сальдо'),'-200');
+ assert.equal(await energyCell('#c','Дефицит'),'200');
+ assert.equal(await energyCell('#b','Сальдо',2),'','Open/unknown day energy stays blank');
+ await page.locator('#b [data-chart-settings]').click();
+ assert.equal(await page.locator('#b [data-metric-row=deficit] th').textContent(),'Сальдо ккал');
+ await page.locator('#b [data-metric-row=deficit] [data-mode=bars]').click();
+ assert.match(await page.locator('#b [data-diary-chart]').getAttribute('aria-label'),/Сальдо/);
+ await page.locator('#b [data-chart-settings]').click();
+ await page.locator('#b [data-chart-quick] input[data-chart-key=weight]').uncheck();
+ await page.locator('#b [data-chart-quick] input[data-chart-key=steps]').uncheck();
+ const canvas=page.locator('#b [data-diary-chart]');await canvas.scrollIntoViewIfNeeded();
+ const canvasBox=await canvas.boundingBox();let hovered='';
+ for(let y=5;y<canvasBox.height;y+=8){await page.mouse.move(canvasBox.x+canvasBox.width/6+1,canvasBox.y+y);hovered=await canvas.getAttribute('data-hover');if(hovered.includes('Сальдо'))break;}
+ assert.match(hovered,/Сальдо.*-200/,'The plotted balance uses intake minus expense, matching the table');
+ await page.evaluate(()=>window.b.setRange('2026-12-10','2026-12-11'));
+ assert.equal(await page.locator('#b .averages th').nth(1).textContent(),'81,50');
+ await page.evaluate(()=>{window.refreshOnRange=true;window.refreshCount=0;window.a.setRange('2026-12-09','2026-12-09');});
+ assert.equal(await page.evaluate(()=>window.refreshCount),1,'A host can refresh data on range change without render/update recursion');
+ assert.match(await page.locator('#a [data-local-period]').textContent(),/9 дек — 9 дек/);
+ assert.equal(await page.evaluate(()=>JSON.stringify(window.inputData)===window.inputBefore),true,'Mount and padding never mutate source data');
+ await page.evaluate(()=>window.b.update({days:[{date:'2026-12-09',weight:90,kcal:1500}]}));
+ assert.equal(await page.locator('#b .data-table [data-row="0"]').first().textContent(),'90,00');
+ assert.equal(await page.locator('#a .heat tbody tr').count(),3,'Other mounted instance keeps its data');
+ assert.equal(await page.locator('#b [data-notes],[data-client],[data-apps],form').count(),0);
+ assert.deepEqual(await page.locator('.host-journal').evaluate(e=>({font:getComputedStyle(e).fontFamily,color:getComputedStyle(e).color,bodyMargin:getComputedStyle(document.body).margin})),outside,'Scoped CSS preserves the existing journal');
+ const out=process.env.DASHBOARD_EVIDENCE;if(out)mkdirSync(out,{recursive:true});
+ for(const width of [360,430,768,1440]){
+  await page.setViewportSize({width,height:1000});await page.evaluate(()=>{scrollTo(0,0);return document.fonts.ready;});
+  assert.equal(await page.evaluate(()=>document.fonts.check('14px Manrope')),true);
+  if(out)await page.screenshot({path:path.join(out,'shared-'+width+'.png'),fullPage:true});
+ }
+ await page.evaluate(()=>{window.a.destroy();window.b.destroy();window.c.destroy();});
+ assert.equal(await page.locator('#a > *,#b > *,#c > *').count(),0);
+ assert.equal(await page.evaluate(()=>window.observers.every(o=>o.wasDisconnected)),true);
+ await page.setViewportSize({width:430,height:900});
+ await page.evaluate(()=>{window.a=window.mountView(document.querySelector('#a'),{features:['daily'],storageKey:'private-remount',initialDays:3,data:{days:[{date:'2026-12-10',weight:65}]}});window.a.setRange('2026-12-10','2026-12-10');});
+ assert.equal(await page.locator('#a .averages th').nth(1).textContent(),'65,00');
+ await page.evaluate(()=>{window.a.destroy();window.a=window.mountView(document.querySelector('#a'),{storageKey:'unknown-scores',initialDays:3,features:['quality'],data:window.inputData});});
+ assert.equal(await page.locator('#a [data-total]').textContent(),'');assert.equal(await page.locator('#a [data-plus]').textContent(),'');assert.equal(await page.locator('#a .summary tbody tr').first().locator('td').nth(2).textContent(),'');
+ await page.evaluate(()=>window.a.destroy());
+ await page.evaluate(()=>{window.a=window.mountView(document.querySelector('#a'),{storageKey:'expanded-heat',initialDays:50,features:['heat'],data:window.inputData});});
+ await page.locator('#a [data-more-heat]').click();assert.equal(await page.locator('#a .heat tbody tr').count(),70);
+ await page.evaluate(()=>window.a.update(window.inputData));assert.equal(await page.locator('#a .heat tbody tr').count(),70,'Data refresh preserves the expanded heat rows');
+ await page.evaluate(()=>window.a.destroy());
+ assert.equal(requests.some(r=>r.path.includes('/api/')||r.method!=='GET'),false,'Renderer never calls data APIs or sends writes');
+ assert.deepEqual(errors,[]);
+ console.log('PASS shared view: file origin, isolated mounts, null scores, balance/deficit, update/range/destroy, CSS and readonly');
+}finally{await browser.close();await new Promise(r=>server.close(r));}
+
