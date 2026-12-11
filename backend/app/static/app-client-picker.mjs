@@ -16,7 +16,10 @@ export function bindApplicationMenu(button, app, label, createPanel) {
   installStyles();
   button.classList.add('ed-app-switch-button','ed-app-switch-trigger');
   const icon = switchIcon('user-round','ed-switch-icon');
-  button.innerHTML = icon+'<span class="ed-switch-label"></span>'+switchIcon('chevron-down','ed-switch-chevron');
+  const compactIcon = button.classList.contains('ed-product-switch-trigger') && appEmoji[app]
+    ? applicationIcon(app).replace('ed-switch-icon', 'ed-switch-icon ed-switch-product-icon') : '';
+  button.innerHTML = icon+compactIcon+'<span class="ed-switch-label"></span>'+switchIcon('chevron-down','ed-switch-chevron');
+  button.title = button.getAttribute('aria-label') || 'Выбрать приложение';
   button.querySelector('.ed-switch-label').textContent = label || appLabels[app] || 'Дашборд клиента';
   button.removeAttribute('aria-haspopup');
   button.setAttribute('aria-expanded','false');
@@ -239,19 +242,21 @@ function installStyles() {
       .ed-product-switch{min-width:max-content}
       .ed-product-client-row{display:flex;align-items:center;gap:6px;min-width:0;margin:0 0 4px}
       .ed-product-client-row .ed-client-button{max-width:100%;width:auto;color:var(--ed-work-action,#0879b3)}
-      .ed-product-switch-trigger{justify-content:center;min-height:32px}
+      .ed-product-switch-trigger{justify-content:center;height:36px;min-height:36px}
       @media(max-width:700px){
         .ed-product-switch-trigger .ed-switch-label{display:none}
-        .ed-product-switch-trigger{min-width:48px;gap:3px;padding-inline:4px}
+        .ed-product-switch-trigger{height:var(--ed-app-tool-size,34px);min-height:var(--ed-app-tool-size,34px);min-width:48px;gap:3px;padding-inline:4px}
         .ed-product-switch-trigger :is(.ed-switch-icon,.ed-switch-chevron){width:17px}
         .ed-product-client-row .ed-client-button{min-height:26px;padding:2px 3px;border:0;background:transparent;text-decoration:underline;text-underline-offset:2px}
         .ed-product-client-row .ed-client-button:after{display:none}
         .admin-product-toolbar #admin-managed-person{min-height:26px;padding:2px 3px;border:0;background:transparent;text-decoration:underline;text-underline-offset:2px}
         .admin-product-toolbar #admin-managed-person:after{display:none}
       }
-      @media(max-width:390px){
-        .ed-product-switch-trigger{min-width:36px}
-        .ed-product-switch-trigger .ed-switch-chevron{display:none}
+      .ed-app-switch-trigger .ed-switch-product-icon{display:none}
+      @media(max-width:700px){
+        .ed-product-switch-trigger:has(.ed-switch-product-icon){min-width:calc(2 * var(--ed-app-tool-size,34px));justify-content:space-between}
+        .ed-product-switch-trigger:has(.ed-switch-product-icon)>.ed-switch-icon{display:none}
+        .ed-product-switch-trigger:has(.ed-switch-product-icon)>.ed-switch-product-icon{display:grid}
       }
       .ed-app-switch-trigger[aria-expanded="true"] .ed-switch-chevron svg{transform:rotate(180deg)}
       #strength-app .ed-strength-app-switch .ed-app-switch-trigger{min-width:0;font:700 13px/1.25 var(--ed-font-body,Manrope,Arial,sans-serif)}

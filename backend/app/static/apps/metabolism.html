@@ -325,9 +325,14 @@
 #metabolism-app .personal-actions{flex-wrap:wrap}
 #metabolism-app .calc-save-status{display:flex;align-items:center;gap:8px}
 #metabolism-app .top > .ed-product-client-row{flex:0 1 38%;margin:0}
+#metabolism-app .top .ed-anchored-app-switch{margin-inline-start:auto}
+#metabolism-app .top .toolbar-help{color:var(--ed-work-action,#0879b3)}
 #metabolism-app .top > .ed-product-client-row > .ed-client-button{min-width:0}
 #metabolism-app .workspace.phone .top{flex-wrap:wrap}
 #metabolism-app .workspace.phone .top > .ed-product-client-row{flex-basis:100%}
+#metabolism-app .workspace.phone .ed-product-switch-trigger:has(.ed-switch-product-icon){min-width:64px;justify-content:space-between}
+#metabolism-app .workspace.phone .ed-product-switch-trigger:has(.ed-switch-product-icon)>.ed-switch-icon{display:none}
+#metabolism-app .workspace.phone .ed-product-switch-trigger:has(.ed-switch-product-icon)>.ed-switch-product-icon{display:grid}
 #metabolism-app .workspace.phone .sections{flex:1 1 0;max-width:none}
 @media(max-width:900px){
   #metabolism-app .top{flex-wrap:wrap}
@@ -336,6 +341,7 @@
 }
 @media(max-width:700px){
   #metabolism-app .top .device{font-size:12px;padding-inline:5px}
+  #metabolism-app .top .toolbar-help{height:34px;min-height:34px}
 }
 #metabolism-app .workspace.phone .ed-product-switch-trigger .ed-switch-label{display:none}
 </style>
@@ -344,7 +350,7 @@
   <main class="workspace">
     <header class="top">
       <nav class="segmented sections" aria-label="Экраны калькулятора"><button data-tab="calculate" aria-pressed="true">Расчёт</button><button data-tab="compare" aria-pressed="false">Сравнение</button></nav>
-      <button class="icon toolbar-help" data-help="inputs" aria-label="Справка"><svg><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></button>
+      <button class="icon toolbar-help" data-help="inputs" aria-label="Справка" title="Справка"><svg><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></button>
       <a class="ed-app-account-link icon toolbar-cabinet" data-ed-app-navigation href="/lk" aria-label="Личный кабинет"><svg><use href="/assets/ui-icons/lucide.svg#user-round"/></svg></a>
     </header>
     <div class="variant-tools"><div class="variants" id="variants" aria-label="Варианты расчёта"></div><button class="icon" id="edit-variants" aria-label="Редактировать варианты" title="Редактировать варианты"><svg><use href="/assets/ui-icons/lucide.svg#pencil"/></svg></button></div>

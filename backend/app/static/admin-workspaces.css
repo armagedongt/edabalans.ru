@@ -156,6 +156,15 @@
   box-shadow:none;
 }
 [data-admin-header] [data-admin-sections]>summary {display:none}
+[data-admin-header]:not([data-compact]) [data-admin-sections] .hub-tabs{
+  gap:2px;padding:3px;background:#e7ebf0;border-radius:9px;
+}
+[data-admin-header]:not([data-compact]) .hub-tabs button{
+  min-height:30px;border:0;background:transparent;color:var(--ed-color-ink,#17191e);
+}
+[data-admin-header]:not([data-compact]) .hub-tabs button[aria-selected="true"]{
+  background:#fff;color:var(--ed-work-action,#0879b3);
+}
 [data-admin-header] .admin-header-menu[hidden] {display:none}
 [data-admin-header] .admin-header-menu {position:relative}
 [data-admin-header] .admin-header-menu>summary {
@@ -195,7 +204,7 @@
 [data-admin-header] .admin-header-more [data-admin-overflow] {width:100%;justify-content:start}
 [data-admin-header] .admin-header-more [data-admin-icon]::after {content:attr(aria-label)}
 [data-admin-header] .admin-workspaces>nav {inset-inline:0 auto}
-[data-admin-header] [data-admin-tools] .add-person {
+[data-admin-header] .add-person {
   color:var(--ed-create-text,#215e42);
   background:var(--ed-create-surface,#e8f4ec);
   border-color:var(--ed-create-border,#c7dfce);

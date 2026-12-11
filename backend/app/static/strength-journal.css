@@ -141,7 +141,12 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 #strength-app .st-session-toolbar>.st-toolbar-side > button:not(:is(.st-view-toggle,.st-send-workout)),
 #strength-app .st-session-toolbar>.st-toolbar-side .st-mode-tool{box-sizing:border-box;width:var(--st-tool-size)!important;min-width:var(--st-tool-size)!important;height:var(--st-tool-size);min-height:var(--st-tool-size);padding:0;border:1px solid var(--st-accent-line);border-radius:7px;background:#fff;color:var(--st-accent);font-size:22px;display:inline-grid;place-items:center}
 #strength-app .st-session-toolbar .st-view-toggle svg{width:22px;height:22px}
-#strength-app .st-session-toolbar>.st-toolbar-side button.st-toolbar-add{background:#31a65e;color:#fff;border-color:#288f50}
+#strength-app .st-session-toolbar>.st-toolbar-add{
+  display:grid;place-items:center;flex:none;width:var(--st-tool-size);height:var(--st-tool-size);min-height:var(--st-tool-size);
+  padding:0;background:#31a65e;color:#fff;border-color:#288f50;
+}
+#strength-app .st-session-toolbar>.st-toolbar-add svg{width:20px;height:20px}
+#strength-app .st-journal-more-actions .st-icon-link{width:var(--st-tool-size)!important;height:var(--st-tool-size);min-width:var(--st-tool-size)!important}
 #strength-app .st-toolbar-add svg{display:block;width:20px;height:20px;stroke-width:2.5;stroke-linecap:round}
 #strength-app .st-modern-tools{gap:5px}
 #strength-app .st-modern-tools button{width:26px;min-width:26px;height:28px;min-height:28px;font-size:16px}
@@ -520,6 +525,8 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 #strength-app .st-session-toolbar .st-header-tools .ed-app-switch-button{width:auto!important;padding-inline:8px}
 @container (max-width:850px){
   #strength-app[data-journal-header="desktop"] .st-session-toolbar .ed-switch-label{display:none}
+  #strength-app[data-journal-header="desktop"] .st-session-toolbar .ed-product-switch-trigger:has(.ed-switch-product-icon)>.ed-switch-icon{display:none}
+  #strength-app[data-journal-header="desktop"] .st-session-toolbar .ed-product-switch-trigger:has(.ed-switch-product-icon)>.ed-switch-product-icon{display:grid}
 }
 #strength-app .st-journal-more{display:none;position:relative}
 #strength-app[data-journal-header="mobile"] .st-journal-more{display:block;flex:none}
@@ -572,8 +579,7 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 #strength-app[data-journal-header="mobile"] .st-session-toolbar .ed-app-switch-button{height:var(--st-tool-size);min-height:var(--st-tool-size);gap:3px;padding-inline:4px}
 #strength-app[data-journal-header="mobile"] .st-session-toolbar .ed-switch-label{display:none}
 @container (max-width:400px){
-  #strength-app[data-journal-header="mobile"] .st-session-toolbar .ed-product-switch-trigger{min-width:36px}
-  #strength-app[data-journal-header="mobile"] .st-session-toolbar .ed-switch-chevron{display:none}
+  #strength-app[data-journal-header="mobile"] .st-session-toolbar .ed-product-switch-trigger{min-width:calc(2 * var(--st-tool-size))!important}
 }
 #strength-app .st-shared-toolbar .st-history-controls button{
   display:grid;place-items:center;box-sizing:border-box;width:var(--st-tool-size);min-width:var(--st-tool-size);
@@ -688,10 +694,11 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 #strength-app .st-analysis-header .st-type{flex:1;min-width:0;padding-inline:3px}
 #strength-app .st-template-options .st-type{font-size:13px;font-weight:700}
 @media(max-width:450px){
-  #strength-app .st-session-toolbar{--st-tool-size:29px}
+  #strength-app .st-session-toolbar{--st-tool-size:34px}
   #strength-app .st-session-toolbar .st-template-select summary{padding-inline:5px;gap:3px}
   #strength-app .st-template-select .st-template-chevron{width:18px;height:20px}
 }
+@media(max-width:370px){#strength-app .st-session-toolbar{--st-tool-size:29px}}
 
 #strength-app .st-volume-stats{padding:clamp(12px,2.3vw,24px);color:var(--st-text);font-family:var(--ed-font-body,Manrope,Arial,sans-serif)}
 .st-volume-period{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:min(100%,460px);padding:4px;margin:0 0 16px;border:1px solid #dfeaf1;border-radius:10px;background:#f2f6f9}

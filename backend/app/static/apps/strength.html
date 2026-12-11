@@ -1591,7 +1591,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261211-metrics-toolbar">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261211-ordered-toolbar">
 <script src="/assets/strength-journal-model.js?v=20261211-journal-modes"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js"></script>
@@ -3649,6 +3649,14 @@ function layoutJournalToolbar(){
   }
   if(edit.parentNode!==editContainer)editContainer.append(edit);
   if(header.parentNode!==toolbar)toolbar.append(header);
+  var add=toolbar.querySelector('.st-toolbar-add');
+  if(add!==toolbar.lastElementChild)toolbar.append(add);
+  var stats=toolbar.querySelector('.st-header-tools [aria-label="Статистика"],.st-journal-more-actions [aria-label="Статистика"]');
+  var statsContainer=mobile&&root.clientWidth<405?actions:header.querySelector('.st-header-tools');
+  if(stats&&stats.parentNode!==statsContainer){
+    if(statsContainer===actions)actions.append(stats);
+    else statsContainer.querySelector('.st-help').after(stats);
+  }
   if(!email)return;
   if(mobile){
     if(separate.parentNode!==toolbar.parentNode)toolbar.before(separate);

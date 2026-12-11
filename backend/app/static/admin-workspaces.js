@@ -47,7 +47,7 @@
     const panel = document.createElement("div");
     panel.className = "admin-header-more";
     menu.append(trigger, panel);
-    row.append(menu);
+    row.append(menu, ...header.querySelectorAll("[data-admin-terminal]"));
     const locations = links.map(link => {
       const anchor = document.createComment("admin-header-action");
       link.before(anchor);

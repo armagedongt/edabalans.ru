@@ -1748,8 +1748,8 @@ body{
 
 /* Application navigation uses the same title switcher as the other apps. */
 @media(min-width:701px){
- #dqs-app .dqs-sticky:has(.ed-anchored-app-switch){display:grid;grid-template-columns:max-content minmax(110px,1fr) repeat(5,max-content);grid-template-areas:"application date score previous views next help";gap:4px;align-items:center}
- #dqs-app .dqs-sticky:has(.ed-product-client-row){grid-template-columns:max-content minmax(70px,1fr) minmax(110px,1fr) repeat(5,max-content);grid-template-areas:"application client date score previous views next help"}
+ #dqs-app .dqs-sticky:has(.ed-anchored-app-switch){display:grid;grid-template-columns:minmax(110px,1fr) repeat(6,max-content);grid-template-areas:"date score previous views next help application";gap:4px;align-items:center}
+ #dqs-app .dqs-sticky:has(.ed-product-client-row){grid-template-columns:minmax(70px,1fr) minmax(110px,1fr) repeat(6,max-content);grid-template-areas:"client date score previous views next help application"}
  #dqs-app .dqs-sticky:has(.ed-anchored-app-switch) .dqs-compact-head,#dqs-app .dqs-sticky>.ed-product-client-row{display:contents}
  #dqs-app .dqs-sticky .ed-anchored-app-switch{grid-area:application}
  #dqs-app .dqs-sticky>.ed-product-client-row>.ed-client-button{grid-area:client;min-width:0;max-width:100%;margin:0;overflow:hidden}
@@ -1760,10 +1760,9 @@ body{
 }
 @media(max-width:700px){
  #dqs-app .dqs-header-day{grid-template-columns:minmax(0,1fr) max-content var(--dqs-header-control) max-content}
- #dqs-app .dqs-header-day .ed-switch-label{display:block;font-size:13px}
- #dqs-app .dqs-header-day .ed-product-switch-trigger{min-width:0;gap:4px;padding-inline:5px}
- #dqs-app .dqs-header-day .ed-product-switch-trigger>.ed-switch-icon{display:none}
- #dqs-app .dqs-sticky>.ed-product-client-row{order:1;margin:0}
+ #dqs-app .dqs-header-day .ed-product-switch-trigger{height:34px;min-height:34px;gap:4px;padding-inline:5px}
+ #dqs-app .dqs-header-day .dqs-header-help{height:34px;min-height:34px;align-self:center}
+ #dqs-app .dqs-sticky>.ed-product-client-row{order:-1;margin:0;padding:0 4px}
 }
 
 dialog.dqs-modal-overlay,dialog.dqs-help-overlay,dialog.dqs-tutorial-overlay{inset:0;width:100dvw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;padding:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#17314930;color:var(--ed-app-text,#17172b);font:14px/1.4 var(--ed-font-body,Manrope,Arial,sans-serif)}
@@ -4304,7 +4303,7 @@ function renderShell(bodyHtml){
           </a>
           </div>
           <div class="dqs-header-actions">
-          <button type="button" class="dqs-navbtn" data-dqs-day-shift="-1" aria-label="Предыдущий день" ${currentDay<=1?'disabled':''}><span class="dqs-nav-hand" aria-hidden="true">👈</span></button>
+          <button type="button" class="dqs-navbtn" data-dqs-day-shift="-1" aria-label="Предыдущий день" title="Предыдущий день" ${currentDay<=1?'disabled':''}><span class="dqs-nav-hand" aria-hidden="true">👈</span></button>
           <div class="dqs-segment" role="group" aria-label="Вид дневника">
             ${views.map(({key,label})=>`
               <button type="button" class="dqs-segment-btn ${currentView===key?'active':''}" aria-pressed="${currentView===key}"
@@ -4312,7 +4311,7 @@ function renderShell(bodyHtml){
                 ${label}
               </button>`).join('')}
           </div>
-          <button type="button" class="dqs-navbtn" data-dqs-day-shift="1" aria-label="Следующий день"><span class="dqs-nav-hand" aria-hidden="true">👉</span></button>
+          <button type="button" class="dqs-navbtn" data-dqs-day-shift="1" aria-label="Следующий день" title="Следующий день"><span class="dqs-nav-hand" aria-hidden="true">👉</span></button>
           </div>
         </div>
       </div>
