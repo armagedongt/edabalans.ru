@@ -17,11 +17,13 @@
   --radius-small:var(--ed-app-radius-small,10px);
   --radius-control:var(--ed-app-radius-control,8px);
 
-  --score-p2:#cfeec5;
-  --score-p1:#e8f3c7;
+  --score-p2:#bbe4c4;
+  --score-p1:#d8efd1;
   --score-0:#f6eabc;
   --score-m1:#f7d8ab;
-  --score-m2:#f5c3b4;
+  --score-m2:#f3d9d4;
+  --dqs-diversity:#705596;
+  --dqs-diversity-soft:#ece6f5;
 
   --cat-green:#e8f5de;
   --cat-rose:#f9e4e4;
@@ -353,13 +355,14 @@ body{
 }
 
 .dqs-cat-pill{
+  container-type:inline-size;
   min-height:38px;
 
   border-radius:var(--radius-control);
 
   display:flex;
   align-items:center;
-  justify-content:center;
+  justify-content:flex-start;
 
   gap:8px;
 
@@ -368,7 +371,7 @@ body{
   font-weight:700;
   font-size:12px;
 
-  text-align:center;
+  text-align:start;
 
   cursor:pointer;
   user-select:none;
@@ -388,7 +391,9 @@ body{
 }
 
 .dqs-cat-name{
-  text-align:center;
+  font-size:min(1em,11cqi);
+  text-align:start;
+  white-space:nowrap;
 }
 
 .dqs-bg-green{
@@ -488,14 +493,39 @@ body{
 }
 
 .dqs-check{
+  appearance:none;
+  display:grid;
+  place-items:center;
   width:20px;
   height:20px;
-
-  accent-color:#9ba3b6;
-
+  border:1px solid var(--dqs-diversity);
+  border-radius:5px;
+  background:var(--dqs-diversity-soft);
   cursor:pointer;
 }
 
+.dqs-check:checked{
+  background:var(--dqs-diversity);
+}
+
+.dqs-check:checked::after{
+  content:'';
+  width:5px;
+  height:9px;
+  border:solid white;
+  border-width:0 2px 2px 0;
+  transform:translateY(-1px) rotate(45deg);
+}
+
+.dqs-check:focus-visible{
+  outline:2px solid var(--dqs-diversity);
+  outline-offset:2px;
+}
+
+@media(forced-colors:active){
+  .dqs-check{appearance:auto}
+  .dqs-check::after{display:none}
+}
 
 /* =========================
    ИТОГ
@@ -511,11 +541,11 @@ body{
 }
 
 .dqs-total.pos{
-  color:#2e8c26;
+  color:#17643b;
 }
 
 .dqs-total.neg{
-  color:#d42017;
+  color:#ad433a;
 }
 
 .dqs-total.zero{
@@ -559,11 +589,21 @@ body{
 }
 
 .dqs-save-status{
-  min-height:13px;
+  flex:none;
+  min-height:12px;
+  padding-inline:5px;
+  font-size:9px;
+  line-height:12px;
+  text-align:center;
+  color:#555e70;
 }
 
-.dqs-save-status:empty{
-  display:none;
+.dqs-save-status[data-state="saved"]{
+  color:#17643b;
+}
+
+.dqs-save-status[data-state="offline"]{
+  color:#8a501b;
 }
 
 .dqs-link-btn{
@@ -1556,6 +1596,7 @@ body{
   min-width:0;min-height:var(--dqs-header-control);margin:0;border-radius:var(--radius-control);
 }
 .dqs-compact-head .dqs-chip{height:auto;box-shadow:none;padding:2px 6px}
+.dqs-compact-head .dqs-navbtn{width:48px}
 .dqs-date-field{
   container-type:inline-size;display:flex;align-items:stretch;min-width:0;
   min-height:var(--dqs-header-control);border:1px solid #dce5eb;
@@ -1569,12 +1610,6 @@ body{
 }
 .dqs-day-index{font-weight:600;white-space:nowrap}
 .dqs-date-short{display:none}
-.dqs-compact-head .dqs-day-hand{
-  display:grid;place-items:center;width:var(--dqs-header-control);
-  border:1px solid var(--line);background:#fff;padding:0;font-size:21px;line-height:1;cursor:pointer;
-}
-.dqs-day-hand:disabled{opacity:.42;cursor:default}
-.dqs-day-hand:not(:disabled):hover{background:var(--other-date-bg)}
 @container (max-width:173px){
   .dqs-compact-head .dqs-chip-date{font-size:10px;gap:2px}
   .dqs-date-long{display:none}
@@ -1604,14 +1639,6 @@ body{
 .dqs-date-actions button:disabled{opacity:.5}
 .dqs-tut-save svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75}
 .dqs-sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.dqs-floating-save{
-  position:fixed;z-index:25;inset:auto 0 calc(env(safe-area-inset-bottom,0px) + 26px);
-  display:flex;justify-content:center;pointer-events:none;
-}
-.dqs-floating-save .dqs-save-status:not(:empty){
-  background:#fff;color:var(--text);border:1px solid var(--line);border-radius:8px;
-  padding:4px 8px;box-shadow:0 2px 7px #17212b26;
-}
 [data-edabalans-app="dqs"] .ed-app-switch-bar{padding:3px 4px;gap:4px;margin-bottom:4px;flex-wrap:nowrap}
 [data-edabalans-app="dqs"] .ed-app-switch-bar :is(.ed-client-button,.ed-app-switch-button){min-width:0;white-space:nowrap}
 [data-edabalans-app="dqs"] .ed-app-switch-bar .ed-client-button{overflow:hidden;text-overflow:ellipsis}
@@ -1644,9 +1671,9 @@ body{
   .dqs-compact-head{grid-template-areas:"date score previous views next help account";reading-flow:grid-rows}
   .dqs-date-field{grid-area:date}
   .dqs-compact-head .dqs-chip-score{grid-area:score}
-  .dqs-day-hand[data-dqs-day-shift="-1"]{grid-area:previous}
+  .dqs-navbtn[data-dqs-day-shift="-1"]{grid-area:previous}
   .dqs-compact-head .dqs-segment{grid-area:views}
-  .dqs-day-hand[data-dqs-day-shift="1"]{grid-area:next}
+  .dqs-navbtn[data-dqs-day-shift="1"]{grid-area:next}
   .dqs-header-help{grid-area:help}
   .dqs-compact-head .dqs-profile-link{grid-area:account}
 }
@@ -1658,19 +1685,24 @@ body{
   }
   .dqs-shell{
     /* Reserve space for the toolbar, score labels and footer. The table fills the remaining height. */
-    --dqs-cell-control:clamp(18px,calc((100dvh - 161px)/var(--dqs-category-count)),39px);
+    --dqs-cell-control:clamp(17px,calc((100dvh - 186px)/var(--dqs-category-count)),39px);
     --dqs-group-row-height:calc(var(--dqs-cell-control) + 2px);
   }
   .dqs-sticky{padding-block:2px;gap:0}
   .dqs-compact-head{grid-template-columns:minmax(0,1fr);gap:4px}
   .dqs-header-day,.dqs-header-actions{display:grid;align-items:stretch;gap:5px}
   .dqs-header-day{grid-template-columns:minmax(0,1fr) max-content repeat(2,var(--dqs-header-control))}
-  .dqs-header-actions{grid-template-columns:var(--dqs-header-control) minmax(0,1fr) var(--dqs-header-control)}
+  .dqs-header-actions{
+    --dqs-nav-height:min(42px,var(--dqs-header-control));
+    grid-template-columns:48px minmax(0,1fr) 48px;
+    gap:7px;
+  }
+  .dqs-header-actions .dqs-navbtn{height:var(--dqs-nav-height);min-height:var(--dqs-nav-height)}
   .dqs-compact-head .dqs-chip-date{font-size:clamp(14px,4.1vw,18px);gap:5px}
   .dqs-date-long{display:inline}
   .dqs-date-short{display:none}
   .dqs-compact-head .dqs-chip-score{font-size:clamp(14px,4vw,17px);padding-inline:9px}
-  .dqs-compact-head .dqs-segment-btn{flex:1;min-height:calc(var(--dqs-header-control) - 6px);font-size:clamp(13px,3.8vw,16px)}
+  .dqs-compact-head .dqs-segment-btn{flex:1;min-height:calc(var(--dqs-nav-height) - 6px);font-size:clamp(13px,3.8vw,16px)}
   .dqs-compact-head :is(.dqs-header-help,.dqs-profile-link) svg{width:22px;height:22px}
   .dqs-body-card>.dqs-table,.dqs-body-card>.dqs-score-wrap,.dqs-score-wrap>.dqs-matrix{flex:1 0 auto}
   .dqs-score-wrap{display:flex;flex-direction:column}
@@ -4202,7 +4234,7 @@ function renderShell(bodyHtml){
           </a>
           </div>
           <div class="dqs-header-actions">
-          <button type="button" class="dqs-day-hand" data-dqs-day-shift="-1" aria-label="Предыдущий день" ${currentDay<=1?'disabled':''}>👈</button>
+          <button type="button" class="dqs-navbtn" data-dqs-day-shift="-1" aria-label="Предыдущий день" ${currentDay<=1?'disabled':''}>👈</button>
           <div class="dqs-segment" role="group" aria-label="Вид дневника">
             ${views.map(({key,label})=>`
               <button type="button" class="dqs-segment-btn ${currentView===key?'active':''}" aria-pressed="${currentView===key}"
@@ -4210,12 +4242,11 @@ function renderShell(bodyHtml){
                 ${label}
               </button>`).join('')}
           </div>
-          <button type="button" class="dqs-day-hand" data-dqs-day-shift="1" aria-label="Следующий день">👉</button>
+          <button type="button" class="dqs-navbtn" data-dqs-day-shift="1" aria-label="Следующий день">👉</button>
           </div>
         </div>
       </div>
       ${bodyHtml}
-      <div class="dqs-floating-save"><div class="dqs-save-status" role="status">${escapeHtml(saveStatusText || '')}</div></div>
     </div>`;
 }
 
@@ -4247,6 +4278,12 @@ bindCompactDayNavigation();
 /* =========================
    ДНЕВНИК
 ========================= */
+
+function renderSaveStatus(){
+  const state = saveStatusText === 'Сохранено' ? 'saved' :
+    saveStatusText.startsWith('Нет связи') ? 'offline' : 'pending';
+  return `<div class="dqs-save-status" role="status" data-state="${state}">${escapeHtml(saveStatusText)}</div>`;
+}
 
 function renderDiary(){
 
@@ -4297,6 +4334,7 @@ function renderDiary(){
             <input
               class="dqs-check"
               type="checkbox"
+              aria-label="Разнообразие: ${escapeHtml(cat.name)}"
 
               ${
                 day.d[i]
@@ -4341,6 +4379,7 @@ function renderDiary(){
             <input
               class="dqs-check"
               type="checkbox"
+              aria-label="Разнообразие: ${escapeHtml(cat.name)}"
 
               ${
                 day.d[i]
@@ -4537,7 +4576,7 @@ function renderDiary(){
 
       </table>
 
-
+      ${renderSaveStatus()}
 
     </div>
 
@@ -4765,7 +4804,7 @@ function renderScores(){
 
       </div>
 
-
+      ${renderSaveStatus()}
 
     </div>
 
@@ -5090,7 +5129,7 @@ async function saveDayToServer(
         savedStatusTimer = setTimeout(() => {
           if(currentDay !== dayNumber || saveStatusText !== 'Сохранено')return;
           saveStatusText = '';
-          const status = document.querySelector('#dqs-app .dqs-floating-save [role="status"]');
+          const status = document.querySelector('#dqs-app .dqs-save-status');
           if(status)status.textContent = '';
         }, 2400);
       }
