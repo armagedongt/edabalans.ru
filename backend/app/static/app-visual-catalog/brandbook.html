@@ -9,6 +9,7 @@
   <link rel="preload" href="/assets/fonts/unbounded-800-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/unbounded-800-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/site-typography.css?v=20261211-source-palette">
+  <script defer src="/site-footer.js"></script>
   <title>Брендбук интерфейсов</title>
   <style>
     *{box-sizing:border-box}
@@ -83,6 +84,31 @@
     summary{cursor:pointer;color:var(--ed-work-action);font-weight:700}
     #sprite-inventory{margin-top:10px}
     #sprite-inventory small{overflow-wrap:anywhere;font-size:11px}
+    .brandbook-notice{margin:0 0 12px;font-size:13px}
+    .brandbook-index{display:flex;flex-wrap:wrap;gap:8px 12px;margin:12px 0 16px}
+    .brandbook-index a{color:var(--ed-work-action);font-size:14px;font-weight:700;text-underline-offset:3px}
+    section{scroll-margin-top:12px}
+    .brandbook-rules{margin:8px 0 0;padding-left:20px}
+    .brandbook-rules li{margin:6px 0;color:var(--ed-color-text)}
+    .brandbook-dev{margin-top:12px;padding-top:10px;border-top:1px solid var(--ed-status-closed-line)}
+    .brandbook-dev p,.brandbook-dev li{font-size:13px;overflow-wrap:anywhere}
+    .brandbook-dev code{overflow-wrap:anywhere}
+    .compact-header-demo{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--ed-work-border);border-radius:var(--ed-control-radius)}
+    .compact-header-demo strong{font-size:16px;line-height:1.3}
+    .compact-header-demo .tool{text-decoration:none}
+    .compact-header-demo .tool:hover{border-color:var(--ed-work-action);box-shadow:0 1px 3px #12588629}
+    .compact-header-demo .tool:focus-visible,.brandbook-index a:focus-visible,.brandbook-demo-action:focus-visible{outline:2px solid var(--ed-work-action);outline-offset:3px}
+    .brandbook-form{display:grid;gap:12px;width:min(100%,440px);margin-top:12px}
+    .brandbook-form label{font:400 16px/1.55 var(--ed-font-body);color:var(--ed-color-text)}
+    .brandbook-form input[type=email]{box-sizing:border-box;width:100%;min-height:48px;border:1px solid var(--ed-work-border);border-radius:13px;padding:14px 15px;background:#fff;color:var(--ed-color-ink);font:400 16px/1.55 var(--ed-font-body)}
+    .brandbook-form input:focus-visible{outline:3px solid var(--ed-work-border);outline-offset:1px;border-color:var(--ed-work-action)}
+    .brandbook-consent{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;gap:8px}
+    .brandbook-consent input{width:16px;height:16px;margin:4px 0 0;accent-color:var(--ed-work-action)}
+    .brandbook-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+    .brandbook-form .ed-orange-action{width:100%}
+    .brandbook-result{margin:0;font-size:14px}
+    .brandbook-demo-action{cursor:pointer;font:650 14px/1.3 var(--ed-font-body)}
+    #brandbook-dialog-footer{margin-top:12px}
     @media(max-width:480px){.course-demo{grid-template-columns:1fr}}
   </style>
 </head>
@@ -90,6 +116,61 @@
   <main>
     <div class="wordmark"><img src="/assets/brain-logo.png" alt="">ПОХУДЕНИЕ — ЭТО ЕСТЬ.РФ</div>
     <h1>Брендбук интерфейсов</h1>
+    <p class="brandbook-notice">Шаблоны шапки и формы работают без сохранения данных.</p>
+    <nav class="brandbook-index" aria-label="Разделы брендбука">
+      <a href="#rules">Как использовать</a><a href="#palette">Цвета</a><a href="#category-colors">Категории</a><a href="#type">Шрифты</a><a href="#buttons">Кнопки и статусы</a><a href="#headers">Шапки</a><a href="#forms">Формы</a><a href="#dialogs">Окна</a><a href="#courses">Навигация курса</a><a href="#footers">Подвалы</a><a href="#interactive">Рабочие компоненты</a><a href="#icons">Иконки</a>
+    </nav>
+    <section id="rules">
+      <h2>Как использовать образцы</h2>
+      <ul class="brandbook-rules">
+        <li>Берите элемент той же роли: действие, состояние и категория передают разный смысл.</li>
+        <li>Сначала основной сценарий и короткие подписи. Подробности раскрываются по запросу.</li>
+        <li>Проверяйте телефон с длинными названиями и настоящими состояниями, затем широкий экран.</li>
+      </ul>
+      <details class="brandbook-dev" id="development-guide">
+        <summary>Разработчику: источники и продолжение работы</summary>
+        <p>Перед правкой найдите элемент той же роли. Измените компонент у владельца, его правило и пример одним набором изменений. Локальный образец не меняет общий стандарт.</p>
+        <ul>
+          <li><a href="https://github.com/armagedongt/edabalans.ru/blob/main/docs/knowledge-base/SITE_TYPOGRAPHY.md">Канон, пожелания Сергея и продолжение новым чатом</a></li>
+          <li><a href="https://github.com/armagedongt/edabalans.ru/blob/main/AGENTS.md">Обязательный вход для разработчика</a></li>
+          <li><a href="https://github.com/armagedongt/edabalans.ru/blob/main/docs/APPLICATION_PLATFORM.md">Шапки, выбор клиента и общая оболочка приложений</a></li>
+          <li><a href="https://github.com/armagedongt/edabalans.ru/blob/main/content/design-workflow/skill/sergey-web-design/references/design-corrections.md">История принятых дизайн-коррекций</a></li>
+          <li><a href="/assets/site-typography.css">Действующие токены и общие стили</a></li>
+        </ul>
+        <p>Кнопка входа и покупки берёт геометрию из общих токенов. Отдельно подписанные локальные r8 и синий «Дальше» остаются примерами компоновки, а не изменением принятой общей роли.</p>
+      </details>
+    </section>
+    <section id="headers">
+      <h2>Компактная шапка</h2>
+      <div class="compact-header-demo" aria-label="Пример компоновки внутренней шапки">
+        <a class="tool" href="#rules" aria-label="К правилам брендбука"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#arrow-left"/></svg></a>
+        <strong>Дневник тренировок</strong>
+        <a class="tool" href="#dialogs" aria-label="К примерам окон"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></a>
+      </div>
+      <p>Одна строка инструментов, короткое название и одинаковые области нажатия. Шапка оставляет место основному содержимому.</p>
+      <details class="brandbook-dev">
+        <summary>Разработчику: профиль шапки</summary>
+        <p>Это шаблон компоновки, не новый общий контроллер и не универсальная высота. Оболочки и положение аккаунта описаны в <a href="https://github.com/armagedongt/edabalans.ru/blob/main/docs/APPLICATION_PLATFORM.md">APPLICATION_PLATFORM.md</a>. Выбор приложения и клиента подключает <code>app-client-picker.mjs</code>. Ссылки в этом образце перемещают только по брендбуку.</p>
+      </details>
+    </section>
+    <section id="forms">
+      <h2>Короткая форма</h2>
+      <p id="brandbook-form-hint">Для продолжения укажите электронную почту.</p>
+      <form class="brandbook-form" id="brandbook-form">
+        <label class="brandbook-visually-hidden" for="brandbook-email">Электронная почта</label>
+        <input id="brandbook-email" name="email" type="email" required autocomplete="off" placeholder="mail@example.ru" aria-describedby="brandbook-form-hint">
+        <label class="brandbook-consent"><input type="checkbox"><span>Пример первого согласия</span></label>
+        <label class="brandbook-consent"><input type="checkbox"><span>Пример дополнительного согласия</span></label>
+        <button class="ed-orange-action" type="submit">Проверить адрес</button>
+        <p class="brandbook-result" id="brandbook-form-result" role="status" hidden></p>
+      </form>
+      <p>Только нужные поля. Согласия отдельными строками, обычный вес текста и удобный ввод на телефоне.</p>
+      <details class="brandbook-dev">
+        <summary>Разработчику: профиль формы</summary>
+        <p>Шаблон компоновки по <code>payment-page.css</code>: Manrope 16 px, поле не ниже 48 px, скругление 13 px, внутренние отступы 14 × 15 px. Видимая инструкция уже объясняет поле; доступная подпись сохранена для вспомогательных технологий. Условия и необходимость согласий задаёт продукт.</p>
+        <p>Отправка проверяет только формат email средствами браузера и показывает локальный результат. API, сохранения, реальных согласий, заказа и цены здесь нет. Рабочую форму меняют у её владельца.</p>
+      </details>
+    </section>
     <section id="palette">
       <h2>Цвета кнопок и состояний</h2>
       <div class="grid">
@@ -164,17 +245,22 @@
     </section>
     <section id="interactive">
       <h2>Рабочие компоненты</h2>
+      <p>Общий выбор человека и приложения сохраняет одинаковое поведение на рабочих экранах.</p>
+      <details class="brandbook-dev">
+        <summary>Разработчику: подключение рабочих компонентов</summary>
+        <p>Рабочие ссылки открывают настоящий интерфейс с текущими правами.</p>
       <div class="runtime-links">
         <div id="brandbook-client-picker" hidden><div class="st-internal-toolbar"><div class="st-top-email"></div></div></div>
         <div id="brandbook-app-switch" hidden><div class="account-session"><button data-account-profile type="button" hidden>Демо</button></div></div>
       </div>
-      <details class="runtime-details" name="runtime-example" data-local-frame="http://127.0.0.1:8873/training?view=statistics">
+      <details class="runtime-details" name="runtime-example" data-local-frame="/training?view=statistics">
         <summary>Календарь «С / По»</summary>
         <p><a href="/training?view=statistics">Открыть статистику «Силовых»</a></p>
       </details>
       <details class="runtime-details" name="runtime-example" data-local-frame="/lk?release=1&amp;account_settings=settings">
         <summary>Настройки ЛК</summary>
         <p><a href="/lk?account_settings=settings">Открыть настройки</a></p>
+      </details>
       </details>
     </section>
     <section id="category-colors">
@@ -213,11 +299,40 @@
     </section>
     <section id="dialogs">
       <h2>Отступы и окна</h2>
-      <p>Боковой отступ задаёт контейнер, связанные строки имеют одинаковые поля. В этом примере внутренний отступ карточки 16 px, между близкими элементами 8–12 px.</p>
-      <p>Подсказка открывается рядом с действием. Для короткой задачи подходит окно, для длинной или с отдельным адресом — страница. Окно закрывается крестиком, клавишей Escape и кликом снаружи.</p>
+      <div class="line">
+        <button class="status-button brandbook-demo-action" type="button" data-footer-example="contacts">Короткое окно</button>
+        <button class="status-button brandbook-demo-action" type="button" data-footer-example="documents">Длинное окно</button>
+      </div>
+      <p>Короткое окно остаётся компактным. Длинное на телефоне занимает экран, крестик остаётся внутри. Клик по содержимому не закрывает окно.</p>
+      <div id="brandbook-dialog-footer" data-edabalans-footer="private-app-inline"></div>
+      <p>Боковые поля задаёт контейнер. Между связанными элементами — 8–12 px; соседние блоки не складывают внешние отступы.</p>
+      <details class="brandbook-dev">
+        <summary>Разработчику: окна и поведение</summary>
+        <p>Оба окна создаёт существующий <code>site-footer.js</code>, вариант <code>private-app-inline</code>: «Контакты» и «Документы». Кнопки выше нажимают его штатные триггеры. Закрытие по крестику, Escape, клику снаружи, возврат фокуса и полноэкранный мобильный вид не скопированы в брендбук.</p>
+        <p>Подсказка к конкретному действию открывается рядом с ним с проверкой границ экрана. Отдельная длинная задача или самостоятельный адрес остаются страницей. При редактировании на телефоне проверяйте видимость поля с открытой клавиатурой.</p>
+      </details>
     </section>
   </main>
   <script>
+    const formExample = document.getElementById('brandbook-form');
+    const formResult = document.getElementById('brandbook-form-result');
+    formExample.addEventListener('submit', event => {
+      event.preventDefault();
+      formResult.textContent = 'Формат адреса корректный. В образце ничего не отправлено.';
+      formResult.hidden = false;
+    });
+    document.getElementById('brandbook-email').addEventListener('input', () => { formResult.hidden = true; });
+    document.querySelectorAll('[data-footer-example]').forEach(button => {
+      button.addEventListener('click', () => {
+        const contacts = button.dataset.footerExample === 'contacts';
+        const root = document.getElementById('brandbook-dialog-footer');
+        const trigger = root.querySelector(contacts ? '.eb-footer__contacts-trigger' : '.eb-app-legal__documents-trigger');
+        const dialog = root.querySelector(contacts ? '.eb-footer__contacts' : '.eb-app-documents');
+        if (!trigger || !dialog) return;
+        dialog.addEventListener('close', () => button.focus(), {once: true});
+        trigger.click();
+      });
+    });
     const styles = getComputedStyle(document.documentElement);
     document.querySelectorAll('[data-value]').forEach(node => { node.textContent = styles.getPropertyValue(node.dataset.value).trim(); });
     const categories = [

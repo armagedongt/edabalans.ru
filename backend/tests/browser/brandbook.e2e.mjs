@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import {readFile, mkdir, writeFile} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
+
+const playwright = await import(process.env.PLAYWRIGHT_MODULE_URL || 'playwright');
+const {chromium} = playwright.chromium ? playwright : playwright.default;
+const staticRoot = fileURLToPath(new URL('../../app/static/', import.meta.url));
+const origin = 'http://brandbook.test';
+const entry = '/preview/app-visual-catalog/brandbook';
+const evidenceRoot = process.env.QA_OUT || 'D:/Codex/evidence/brandbook-20261211';
+const run = path.join(evidenceRoot, new Date().toISOString().replaceAll(':','-').replaceAll('.','-'));
+await mkdir(run, {recursive:true});
+// Baseline widths and both sides of the course layout (480) and owner's
+// full-screen documents dialog (600) breakpoints. No production services run.
+const widths = [360,430,479,480,481,599,600,601,768,1440];
+const baseline = new Set([360,430,768,1440]);
+const results = [];
+const brandbook = await readFile(path.join(staticRoot,'app-visual-catalog','brandbook.html'));
+const sourceHashes = {};
+for(const name of ['app-visual-catalog/brandbook.html','site-footer.js','site-typography.css'])sourceHashes[name]=createHash('sha256').update(await readFile(path.join(staticRoot,name))).digest('hex');
+const browser = await chromium.launch({headless:true});
+const mime = {'.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.mjs':'application/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
+const legalPage = (offer=false) => '<!doctype html><html lang="ru"><head><meta charset="utf-8"><link rel="stylesheet" href="/assets/site-typography.css"></head><body><main><h1>'+(offer?'Оферта':'Документы')+'</h1>'+(offer?'':'<a href="/legal/offer">Оферта</a>')+'<p>Проверочный текст документа вне области изменений брендбука.</p>'.repeat(45)+'</main></body></html>';
+const box = locator => locator.evaluate(el => {
+  const r=el.getBoundingClientRect(),s=getComputedStyle(el);
+  return {x:r.x,y:r.y,width:r.width,height:r.height,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,font:s.fontFamily,size:s.fontSize,overflow:s.overflow,background:s.backgroundColor};
+});
+async function screenshot(page,name,locator=null,fullPage=true){
+  if(locator)await locator.screenshot({path:path.join(run,name+'.png')});
+  else await page.screenshot({path:path.join(run,name+'.png'),fullPage});
+}
+function inside(child,parent,label){assert.ok(child.x>=parent.x-1&&child.x+child.width<=parent.x+parent.width+1,label+' stays within the horizontal container');}
+async function waitClosed(dialog){await dialog.waitFor({state:'hidden'});}
+async function waitFocused(locator){await locator.page().waitForFunction(example=>document.activeElement?.dataset.footerExample===example,await locator.getAttribute('data-footer-example'));}
+try {
+  for(const width of widths){
+    const context=await browser.newContext({viewport:{width,height:900},isMobile:width<=600,hasTouch:width<=600,locale:'ru-RU',timezoneId:'Europe/Moscow',reducedMotion:'reduce'});
+    const page=await context.newPage(), requests=[],mutations=[],unexpected=[],errors=[];
+    page.on('pageerror',error=>errors.push(String(error)));
+    await page.route('**/*',async route=>{
+      const request=route.request(),url=new URL(request.url());
+      requests.push({method:request.method(),path:url.pathname});
+      if(!['GET','HEAD'].includes(request.method())){mutations.push({method:request.method(),url:request.url()});return route.abort('blockedbyclient');}
+      if(url.origin!==origin){unexpected.push(request.url());return route.abort('blockedbyclient');}
+      if(url.pathname===entry)return route.fulfill({contentType:'text/html; charset=utf-8',body:brandbook});
+      if(url.pathname==='/api/apps/manager/context')return route.fulfill({json:{can_manage:false}});
+      if(url.pathname==='/legal'||url.pathname==='/legal/offer')return route.fulfill({contentType:'text/html; charset=utf-8',body:legalPage(url.pathname.endsWith('/offer'))});
+      if(url.pathname==='/favicon.ico')return route.fulfill({status:204,body:''});
+      const relative=url.pathname.startsWith('/assets/')?url.pathname.slice('/assets/'.length):url.pathname==='/site-footer.js'?'site-footer.js':null;
+      if(relative){
+        const filename=path.resolve(staticRoot,relative==='brain-logo.png'?'homepage-preview/favicon-no-outline.png':relative);
+        assert.ok(filename.startsWith(path.resolve(staticRoot)+path.sep),'Only real public static files are served');
+        try{return await route.fulfill({contentType:mime[path.extname(filename)]||'application/octet-stream',body:await readFile(filename)});}catch(error){unexpected.push(url.pathname+': '+error.message);return route.fulfill({status:404,body:''});}
+      }
+      unexpected.push(url.pathname);return route.fulfill({status:404,body:''});
+    });
+    const row={width};
+    try{
+      await page.goto(origin+entry);
+      await page.locator('#brandbook-dialog-footer[data-edabalans-footer-mounted]').waitFor();
+      await page.waitForFunction(()=>document.querySelector('#sprite-count')?.textContent.trim());
+      await page.evaluate(()=>document.fonts.ready);
+      const font=await page.evaluate(()=>({loaded:[...document.fonts].filter(font=>font.family==='Manrope'&&font.status==='loaded').length,available:document.fonts.check('16px Manrope','Сергей Воронцов'),body:getComputedStyle(document.body).fontFamily}));
+      assert.ok(font.loaded>0&&font.available&&font.body.includes('Manrope'),'Real local Manrope is loaded before geometry checks');row.font=font;
+      const initial=await page.evaluate(()=>({body:document.body.scrollWidth,viewport:document.documentElement.clientWidth}));
+      assert.ok(initial.body<=initial.viewport+1,'Ordinary examples do not create page-wide horizontal scrolling: '+JSON.stringify(initial));row.page=initial;
+      const navigation=page.getByRole('navigation',{name:'Разделы брендбука'});
+      const anchors=await navigation.locator('a').evaluateAll(nodes=>nodes.map(el=>el.getAttribute('href')));
+      assert.ok(anchors.includes('#headers')&&anchors.includes('#forms')&&anchors.includes('#dialogs'),'New samples are directly reachable');
+      for(const hash of anchors){
+        assert.ok(/^#[a-z][a-z-]*$/.test(hash),'Navigation stays on this brandbook');
+        const target=page.locator(hash);assert.equal(await target.count(),1,'One target exists for '+hash);assert.equal(await target.evaluate(el=>el.tagName),'SECTION');
+        await navigation.locator('a[href="'+hash+'"]').click();
+        await page.waitForURL(url=>url.hash===hash);
+        assert.ok(await target.isVisible(),'Navigation opens a ready group');
+      }
+      row.anchors=anchors;
+      assert.equal(await page.locator('.runtime-details[open]').count(),0,'Private working screens stay closed');
+      assert.equal(await page.locator('.runtime-details iframe').count(),0,'No complete working page mounts by default');
+      assert.equal(await page.locator('#brandbook-client-picker').isVisible(),false,'Static samples do not depend on private manager access');
+      assert.ok(await page.locator('#palette .swatch').count()>0);assert.ok(await page.locator('#category-swatches .swatch').count()>0);
+      const header=page.locator('#headers .compact-header-demo'),heading=header.locator('strong');
+      await header.scrollIntoViewIfNeeded();
+      const title=await heading.textContent();await heading.evaluate(el=>{el.textContent='Статистика тренировок за выбранный период';});
+      const h=await box(header),titleBox=await box(heading),tools=await header.locator('a.tool').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};}));
+      assert.ok(tools.length===2,'Internal header keeps its two actions');
+      inside(titleBox,h,'Long title');assert.ok(titleBox.scrollWidth<=titleBox.clientWidth+1&&titleBox.scrollHeight<=titleBox.clientHeight+1,'Long title remains readable rather than clipped');
+      tools.forEach(tool=>inside(tool,h,'Header action'));
+      assert.ok(Math.abs(tools[0].width-tools[1].width)<1&&Math.abs(tools[0].height-tools[1].height)<1,'Neighbor header actions retain equal target areas');
+      assert.ok(titleBox.x>=tools[0].x+tools[0].width-1&&titleBox.x+titleBox.width<=tools[1].x+1,'Title and actions do not overlap');
+      row.header={...h,title:titleBox,tools};
+      if(baseline.has(width))await screenshot(page,width+'-header-long',page.locator('#headers'));
+      await heading.evaluate((el,text)=>{el.textContent=text;},title);
+      const form=page.locator('#brandbook-form'),email=page.getByRole('textbox',{name:'Электронная почта'}),result=page.locator('#brandbook-form-result'),submit=form.getByRole('button',{name:'Проверить адрес'});
+      await email.fill('');await submit.click();assert.equal(await result.isVisible(),false,'Required email cannot be skipped');assert.equal(await email.evaluate(el=>el.validity.valueMissing),true);
+      await email.fill('не-почта');await submit.click();
+      assert.equal(await email.evaluate(el=>el.validity.valid),false);assert.equal(await result.isVisible(),false,'Invalid email cannot produce local success');
+      assert.equal(await page.evaluate(()=>document.activeElement?.id),'brandbook-email','Native validation focuses the invalid field');
+      if(baseline.has(width))await screenshot(page,width+'-form-invalid',page.locator('#forms'));
+      const checks=form.getByRole('checkbox');for(let i=0;i<await checks.count();i++){await checks.nth(i).check();assert.equal(await checks.nth(i).isChecked(),true);}
+      await email.fill('sample@example.test');await submit.click();await result.waitFor({state:'visible'});
+      assert.equal(await form.evaluate(el=>el.checkValidity()),true);assert.ok((await result.textContent()).includes('ничего не отправлено'),'Valid example is a local check rather than a delivery claim');
+      assert.equal(mutations.length,0,'Form example performs no HTTP mutation');
+      if(baseline.has(width))await screenshot(page,width+'-form-valid',page.locator('#forms'));
+      await email.fill('new@example.test');assert.equal(await result.isVisible(),false,'Editing clears stale local success');
+      row.form={email:await box(email),checks:await checks.count(),mutations:mutations.length};
+      const contactOpener=page.locator('[data-footer-example="contacts"]'),contacts=page.locator('#brandbook-dialog-footer .eb-footer__contacts');
+      const docsOpener=page.locator('[data-footer-example="documents"]'),docs=page.locator('#brandbook-dialog-footer .eb-app-documents');
+      await contactOpener.click();await contacts.waitFor({state:'visible'});
+      assert.equal(await contacts.evaluate(el=>el.open),true);await contacts.getByRole('heading').click();assert.equal(await contacts.isVisible(),true,'Clicking content keeps contacts open');
+      const contactsBox=await box(contacts);inside(contactsBox,{x:0,width},'Contacts dialog');row.contacts=contactsBox;
+      if(baseline.has(width))await screenshot(page,width+'-contacts-open',contacts);
+      await contacts.getByRole('button',{name:'Закрыть',exact:true}).click();await waitClosed(contacts);await waitFocused(contactOpener);
+      await contactOpener.click();await contacts.waitFor({state:'visible'});await page.keyboard.press('Escape');await waitClosed(contacts);await waitFocused(contactOpener);
+      await contactOpener.click();await contacts.waitFor({state:'visible'});await page.mouse.click(1,1);await waitClosed(contacts);await waitFocused(contactOpener);
+      await docsOpener.click();await docs.waitFor({state:'visible'});const frame=docs.frameLocator('iframe');await frame.getByRole('heading',{name:'Документы',exact:true}).waitFor();
+      await docs.getByRole('heading',{name:'Документы',exact:true}).click();assert.equal(await docs.isVisible(),true,'Clicking documents header keeps it open');
+      const documentsBox=await box(docs);row.documents=documentsBox;inside(documentsBox,{x:0,width},'Documents dialog');
+      if(width<=600){assert.ok(Math.abs(documentsBox.x)<1&&Math.abs(documentsBox.y)<1&&Math.abs(documentsBox.width-width)<1&&Math.abs(documentsBox.height-900)<1,'Long owner dialog fills mobile viewport');}
+      const close=await box(docs.getByRole('button',{name:'Закрыть',exact:true}));inside(close,documentsBox,'Document close action');assert.ok(close.y>=documentsBox.y&&close.y+close.height<=documentsBox.y+documentsBox.height,'Cross stays inside the long dialog');
+      if(baseline.has(width))await screenshot(page,width+'-documents-open',null,false);
+      await frame.getByRole('link',{name:'Оферта',exact:true}).click();await frame.getByRole('heading',{name:'Оферта',exact:true}).waitFor();
+      await frame.locator('p').first().click();assert.equal(await docs.isVisible(),true,'Clicking document body keeps the owner dialog open');
+      await docs.getByRole('button',{name:'К списку',exact:true}).click();await frame.getByRole('heading',{name:'Документы',exact:true}).waitFor();
+      await docs.getByRole('button',{name:'Закрыть',exact:true}).click();await waitClosed(docs);await waitFocused(docsOpener);
+      await docsOpener.click();await docs.waitFor({state:'visible'});await frame.getByRole('heading',{name:'Документы',exact:true}).waitFor();await frame.locator('p').first().click();await page.keyboard.press('Escape');await waitClosed(docs);await waitFocused(docsOpener);
+      // On phones the long owner dialog intentionally has no outside area.
+      if(width>600){await docsOpener.click();await docs.waitFor({state:'visible'});await page.mouse.click(1,1);await waitClosed(docs);await waitFocused(docsOpener);}
+      await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement!==document.body&&!document.activeElement?.closest('dialog:not([open])')),true,'Keyboard navigation resumes outside closed dialogs');
+      assert.equal(await docs.locator('iframe').getAttribute('src'),null,'Closing documents releases its selected legal document');
+      assert.equal(await page.locator('.runtime-details iframe').count(),0);assert.equal(mutations.length,0);assert.deepEqual(unexpected,[],'All resources and data stay on controlled local boundaries');assert.deepEqual(errors,[],'Real owner scripts initialize without page errors');
+      if(baseline.has(width)){await page.goto(origin+entry);await page.locator('#brandbook-dialog-footer[data-edabalans-footer-mounted]').waitFor();await page.evaluate(()=>document.fonts.ready);await screenshot(page,width+'-structure');await screenshot(page,width+'-header',page.locator('#headers'));await screenshot(page,width+'-form',page.locator('#forms'));}
+      row.status='passed';row.requests=requests;row.postCount=mutations.length;results.push(row);
+      console.log(width+': brandbook navigation, real fonts, header, local form and shared owner dialogs passed');
+    }catch(error){row.status='failed';row.error=String(error.stack||error);row.unexpected=unexpected;row.errors=errors;results.push(row);await screenshot(page,width+'-failure',null,false);throw error;}
+    finally{await context.close();await writeFile(path.join(run,'results.json'),JSON.stringify({scope:'Selected brandbook samples and navigation; real local assets/owner footer, private manager and legal data boundaries only are fixtures',engine:'Headless Chromium; mobile/touch emulation through 600px, desktop above',sourceHashes,run,results},null,2));}
+  }
+  console.log('Brandbook selected-area checks passed. Evidence: '+run);
+}finally{await browser.close();}

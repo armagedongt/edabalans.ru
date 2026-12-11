@@ -375,6 +375,7 @@ depends_on = ["platform.content"]
 owns_files = [
   "content/design-workflow/**",
   "backend/app/static/app-visual-catalog/**",
+  "backend/tests/browser/brandbook.e2e.mjs", "work/brandbook-20261211/**",
   "backend/app/static/ui-icons/**",
   "backend/app/static/site-typography.css", "backend/app/static/fonts/**",
   "docs/knowledge-base/SITE_TYPOGRAPHY.md",

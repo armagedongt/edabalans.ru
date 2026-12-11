@@ -65,7 +65,7 @@ SVG должен быть настоящим вектором, а не PNG вн�
   Это канон предпочтений, не отдельная копия памяти этого чата.
 - Повторно используемые шаблоны: `content/design-workflow/templates/`.
   Telegram/MAX сохраняются как готовый шаблон, не перегенерируются нейросетью.
-- Общий визуальный каталог: `backend/app/static/app-visual-catalog/index.html`.
+- Общий визуальный каталог: `backend/app/static/app-visual-catalog/brandbook.html`.
   Он показывает варианты; принятый продуктовый код остаётся у владельца продукта.
 - Действующая главная и её решения: `docs/knowledge-base/PUBLIC_SITE.md`,
   runtime `/preview/homepage-release-candidate`; старый `/preview/homepage-mobile`

@@ -405,13 +405,12 @@ def homepage_recognition_preview() -> HTMLResponse:
 
 
 @router.get("/preview/app-visual-catalog", include_in_schema=False)
-def app_visual_catalog_preview() -> FileResponse:
-    response = public_asset(
-        STATIC_DIR / "app-visual-catalog" / "index.html",
-        stable_loader=True,
+def app_visual_catalog_preview() -> RedirectResponse:
+    return RedirectResponse(
+        "/preview/app-visual-catalog/brandbook",
+        status_code=307,
+        headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-cache"},
     )
-    response.headers["X-Robots-Tag"] = "noindex, nofollow"
-    return response
 
 
 @router.get("/preview/app-visual-catalog/brandbook", include_in_schema=False)

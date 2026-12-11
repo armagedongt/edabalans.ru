@@ -467,62 +467,22 @@ def test_maintenance_blocks_direct_product_interfaces_without_running_the_app(mo
     assert "<script" in client.get("/apps/recipes.html").text
 
 
-def test_app_visual_catalog_is_public_noindex_preview() -> None:
-    response = client.get("/preview/app-visual-catalog")
-    assert response.status_code == 200
-    assert 'href="/preview/app-visual-catalog/brandbook"' in response.text
+def test_old_visual_catalog_redirects_to_the_current_brandbook() -> None:
+    response = client.get("/preview/app-visual-catalog", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/preview/app-visual-catalog/brandbook"
     assert response.headers["x-robots-tag"] == "noindex, nofollow"
     assert response.headers["cache-control"] == "no-cache"
-    assert '<meta name="robots" content="noindex,nofollow">' in response.text
-    assert 'id="theme-toggle"' in response.text
-    assert 'data-theme="light"' in response.text
-    assert 'data-theme="dark"' in response.text
-    assert 'html[data-theme="dark"]' in response.text
-    assert "root.dataset.theme = theme" in response.text
-    assert "button.addEventListener('click'" in response.text
-    assert "localStorage.setItem('edabalans-visual-catalog-theme'" in response.text
-    assert "URLSearchParams(window.location.search).get('theme')" in response.text
-    for number in range(1, 13):
-        assert f'id="block-{number:02d}"' in response.text
-    numbered_items = {
-        1: 10,
-        2: 8,
-        3: 7,
-        4: 9,
-        5: 1,
-        6: 4,
-        7: 3,
-        8: 7,
-        9: 3,
-        10: 1,
-        11: 6,
-        12: 1,
-    }
-    for block, last_item in numbered_items.items():
-        for item in range(1, last_item + 1):
-            assert f"{block:02d}.{item}" in response.text
-    for application in (
-        "account",
-        "dqs",
-        "metabolism",
-        "recipes",
-        "questionnaire",
-        "masterclass",
-    ):
-        assert f'data-application="{application}"' in response.text
-        article = re.search(
-            rf'<article[^>]+data-application="{application}".*?</article>',
-            response.text,
-            re.DOTALL,
-        )
-        assert article is not None
-        assert re.search(
-            r'<p class="application-note">[^<]{40,}</p>',
-            article.group(0),
-        )
-    assert 'data-library-pattern="homepage-recognition"' in response.text
-    assert 'href="/preview/homepage-recognition"' in response.text
-    assert client.get("/preview/app-visual-catalog/").status_code == 200
+
+    current = client.get(response.headers["location"])
+    assert current.status_code == 200
+    assert current.headers["x-robots-tag"] == "noindex, nofollow"
+
+
+def test_old_visual_catalog_trailing_slash_still_reaches_the_brandbook() -> None:
+    response = client.get("/preview/app-visual-catalog/")
+    assert response.status_code == 200
+    assert response.url.path == "/preview/app-visual-catalog/brandbook"
 
 
 def test_interface_brandbook_uses_the_shared_assets() -> None:
