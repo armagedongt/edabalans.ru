@@ -1252,3 +1252,5 @@ try {
 } finally {
   await browser.close()
 }
+
+await import('./footer-layout.e2e.mjs')

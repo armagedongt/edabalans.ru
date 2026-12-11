@@ -30,7 +30,6 @@
     '.eb-app-legal__row{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:.45em;white-space:nowrap;font:400 min(11px,2.52cqi)/1.55 var(--ed-font-body,Manrope,Arial,sans-serif);-webkit-text-size-adjust:none;text-size-adjust:none}',
     '.eb-app-legal__row button{appearance:none;display:inline;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:.12em}',
     '.eb-app-legal__row .eb-footer__contacts-trigger{color:var(--ed-work-action,#0879b3);font-weight:inherit}',
-    '.eb-app-legal__row .eb-app-legal__documents-trigger{color:#596574}',
     'body>main[data-edabalans-app="metabolism"]:has(>[data-edabalans-footer-mounted="private-app-inline"]){display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}',
     'body>main#metabolism-app[data-edabalans-app="metabolism"]:has(>[data-edabalans-footer-mounted="private-app-inline"])>.workspace{margin-block:0}',
     'body>main[data-edabalans-app="metabolism"]>[data-edabalans-footer-mounted="private-app-inline"]{box-sizing:border-box;width:min(1120px,100%);margin: auto auto 0;padding-inline:clamp(12px,2.4vw,24px)}',
@@ -38,13 +37,12 @@
     'body>main[data-edabalans-app="metabolism"] .eb-app-legal__row{font-family:var(--ed-font-body,Manrope,Arial,sans-serif);font-weight:400}',
     'body>main[data-edabalans-app="metabolism"] .eb-app-legal__row button{font:inherit;text-decoration:underline}',
     'body>main[data-edabalans-app="metabolism"] .eb-app-legal .eb-footer__contacts-trigger{color:var(--ed-work-action,#0879b3)}',
-    'body>main[data-edabalans-app="metabolism"] .eb-app-legal .eb-app-legal__documents-trigger{color:#596574}',
     '.eb-app-legal .eb-footer__contacts{position:fixed;inset:0;box-sizing:border-box;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}',
     'body>main:is([data-edabalans-app="dqs"],[data-edabalans-app="strength"],[data-edabalans-app="recipes"]):has([data-edabalans-footer-mounted="private-app-inline"]){box-sizing:border-box;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}',
     '#account-app:has(>#dqs-app.account-course[data-edabalans-app="dqs"]>.dqs-shell){min-height:100dvh}',
     dqsInAccount + ':has(>.dqs-shell){display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}',
     dqsFullPage + ' :is(.dqs-shell,.dqs-body-card),body>main[data-edabalans-app="recipes"]>.recipe-shell{flex:1 0 auto;display:flex;flex-direction:column}',
-    dqsFullPage + ' .dqs-body-card>[data-edabalans-footer-mounted="private-app-inline"],body>main[data-edabalans-app="recipes"]>.recipe-shell>[data-edabalans-footer-mounted="private-app-inline"],body>main[data-edabalans-app="strength"]>[data-edabalans-footer-mounted="private-app-inline"]{margin-block-start:auto}',
+    dqsFullPage + ' >[data-edabalans-footer-mounted="private-app-inline"],body>main[data-edabalans-app="recipes"]>[data-edabalans-footer-mounted="private-app-inline"],body>main[data-edabalans-app="strength"]>[data-edabalans-footer-mounted="private-app-inline"]{margin-block-start:auto}',
     dqsInAccount + ' .eb-app-legal{padding-block-end:max(3px,env(safe-area-inset-bottom))}',
     'body>main:is([data-edabalans-app="dqs"],[data-edabalans-app="strength"],[data-edabalans-app="recipes"]) .eb-app-legal{padding-block-end:max(3px,env(safe-area-inset-bottom))}',
     '@media(min-width:701px){body>main#strength-app:has(>.st-history-bottom-bar)>[data-edabalans-footer-mounted="private-app-inline"]{padding-block-end:17px}}',
@@ -137,8 +135,7 @@
     '.eb-footer__legal-lines{font-size:min(15px,2.72cqi);line-height:1.55;white-space:nowrap;-webkit-text-size-adjust:none;text-size-adjust:none}',
     '.eb-footer__legal-lines--offer-last{font-size:min(17px,3.10cqi)}',
     '.eb-footer__legal-lines p{margin:0}',
-    '.eb-footer__mobile-preview :is(.eb-footer__legal-lines,.eb-footer__refined-contacts) a{text-decoration-skip-ink:none;text-underline-offset:.14em;text-decoration-color:rgba(23,92,173,.42);text-decoration-thickness:1px}',
-    '.eb-footer__mobile-preview .eb-footer__legal-lines a{text-decoration-color:rgba(35,43,59,.36)}',
+    '.eb-footer__mobile-preview :is(.eb-footer__legal-lines,.eb-footer__refined-contacts) a{text-decoration-skip-ink:none;text-underline-offset:.14em;text-decoration-color:currentColor;text-decoration-thickness:1px}',
     '.eb-footer__preview-contacts.eb-footer__refined-contacts{row-gap:1px}',
     '.eb-footer__refined-contacts a{font-weight:400}',
     '.eb-footer__refined-contacts--cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}',
@@ -156,6 +153,14 @@
       '.eb-footer__mobile-preview{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;text-align:center;font-size:var(--ed-label-size,14px);line-height:1.55}' +
     '}',
     '.eb-footer--private-compact a{text-underline-offset:auto;text-decoration-thickness:auto}',
+    // One type scale and text color for every footer; only contact actions use the accent.
+    '.eb-footer,.eb-app-legal{--eb-footer-text:#596574;--eb-footer-contact:#0879b3;color:var(--eb-footer-text);font:400 13px/1.55 var(--ed-font-body,Manrope,Arial,sans-serif)}',
+    '.eb-app-legal{background:transparent;padding:6px 6px max(6px,env(safe-area-inset-bottom))}',
+    '.eb-footer__row,.eb-footer__mobile-preview,.eb-private-footer__links,.eb-private-footer__owner,.eb-app-legal__row{font:400 min(13px,2.52cqi)/1.55 var(--ed-font-body,Manrope,Arial,sans-serif)}',
+    '.eb-footer .eb-footer__row :is(p,span,a,div),.eb-footer .eb-footer__mobile-preview :is(p,span,a,div),.eb-private-footer__links :is(button,span),.eb-private-footer__owner span{font-size:inherit;font-weight:inherit;color:inherit}',
+    '.eb-app-legal__row :is(button,span){font:inherit;color:inherit}',
+    '.eb-footer__contacts-trigger,.eb-private-footer__links .eb-footer__contacts-trigger,.eb-app-legal__row .eb-footer__contacts-trigger,.eb-footer .eb-footer__contact-pair a,.eb-app-legal .eb-footer__contact-pair a{color:var(--eb-footer-contact,#0879b3);font-weight:400}',
+    '.eb-footer a,.eb-footer button,.eb-app-legal__row button{text-decoration-color:currentColor;text-decoration-thickness:1px;text-underline-offset:.14em}',
     '@media(max-width:700px){.eb-footer--mobile-preview{--eb-footer-gutter:16px}}',
     '@container eb-footer (min-width:660px){.eb-footer--public a{text-underline-offset:auto;text-decoration-thickness:auto}}'
   ].join('');
@@ -311,7 +316,8 @@
   function footerMarkup(mode) {
     if (mode === 'private-app-inline') return appInlineMarkup();
     if (mode === 'private-two-line') return privateTwoLineMarkup();
-    if (mode === 'private' || mode === 'private-compact') return compactPrivateMarkup();
+    if (mode === 'private') return privateTwoLineMarkup();
+    if (mode === 'private-compact') return compactPrivateMarkup();
     var mobileVariant = mode === 'public' || mode === 'public-adaptive' ? 'public-mobile-text-offer-last' : mode;
     var isPreview = PUBLIC_MOBILE.includes(mobileVariant);
     var variantClass = isPreview ? ' eb-footer--mobile-preview eb-footer--' + mobileVariant : '';
@@ -357,7 +363,7 @@
     if (root.getAttribute('data-edabalans-footer-mounted') === mode) return;
     root.setAttribute('data-edabalans-footer-mounted', mode);
     root.innerHTML = footerMarkup(mode);
-    if (mode === 'private-app-inline' || mode === 'private-two-line') bindAppDocuments(root);
+    if (mode === 'private' || mode === 'private-app-inline' || mode === 'private-two-line') bindAppDocuments(root);
     if (mode === 'private' || mode === 'private-compact' || mode === 'private-app-inline' || mode === 'private-two-line') {
       var dialog = root.querySelector('.eb-footer__contacts');
       var trigger = root.querySelector('.eb-footer__contacts-trigger');

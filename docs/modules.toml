@@ -19,7 +19,7 @@ owns_files = [
   "backend/app/brand_routes.py", "backend/app/static/brand/**",
   "backend/app/static/site-cookie-notice.js", "backend/app/static/footer-preview.html",
   "backend/tests/browser/cookie-scope.e2e.mjs",
-  "backend/tests/test_brand_assets.py", "backend/tests/embed-origin.test.cjs",
+  "backend/tests/test_brand_assets.py", "backend/tests/embed-origin.test.cjs", "backend/tests/browser/footer-layout.e2e.mjs",
   "backend/app/site_links.py", "backend/tests/test_site_links.py",
 ]
 owns_routes = ["*/embed.js", "*/site-footer.js", "*/footer-preview", "*/cookie-notice.js", "*/favicon.ico", "*/favicon.png", "*/apple-touch-icon.png"]
