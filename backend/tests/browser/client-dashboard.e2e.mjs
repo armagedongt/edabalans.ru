@@ -159,7 +159,16 @@ try{
     {const boxes=await page.locator('.dashboard-brand,.dashboard-app-title,[data-client],.dashboard-actions').evaluateAll(nodes=>nodes.filter(e=>e.getClientRects().length).map(e=>{const b=e.getBoundingClientRect();return {control:e.className,center:b.top+b.height/2,right:b.right};}));assert.ok(Math.max(...boxes.map(b=>b.center))-Math.min(...boxes.map(b=>b.center))<2,'Desktop header keeps one row');assert.ok(Math.max(...boxes.map(b=>b.right))<=width,'Header actions fit viewport at '+width+'px '+JSON.stringify(boxes));}
     if(width<=1050){await page.locator('.admin-header-menu>summary').click();const svg=page.locator('.admin-header-more [data-crm-link] svg');assert.ok((await svg.boundingBox()).width<=20,'Moved toolbar icons preserve compact size');if(out)await page.screenshot({path:path.join(out,width+'-menu.png')});await page.keyboard.press('Escape');}
     if(out)await page.screenshot({path:path.join(out,width+'.png'),fullPage:true});
-    if([360,430,768,851,1051,1440].includes(width)){await page.locator('[data-header-toggle]').click();const content=await page.locator('[data-dashboard-content]').boundingBox(),restore=await page.locator('[data-header-restore]').boundingBox();if(width>=851){assert.ok(content.x+content.width<=restore.x-8,'Desktop content stays left of restore button');assert.equal(await page.locator('#diary-three-tables').evaluate(e=>{const s=getComputedStyle(e),b=e.getBoundingClientRect();return ['auto','scroll'].includes(s.overflowX)&&Math.abs(b.height-innerHeight)<2;}),true,'Wide descendants stay in a viewport-bounded scroll frame');assert.equal(await page.evaluate(x=>!!document.elementFromPoint(x,60)?.closest('[data-dashboard-content]'),restore.x+1),false,'No table paints into the restore strip');}assert.equal(restore.width,44);if(out)await page.screenshot({path:path.join(out,width+'-collapsed.png')});await page.locator('[data-header-restore]').click();}
+    if([360,430,768,851,1051,1440].includes(width)){
+      await page.locator('[data-header-toggle]').click();
+      const content=await page.locator('[data-dashboard-content]').boundingBox(),restore=await page.locator('[data-header-restore]').boundingBox();
+      assert.equal(await page.locator('#diary-three-tables').evaluate(e=>getComputedStyle(e).overflowY),'visible','Collapsed view keeps ordinary page scrolling');
+      if(width>=851){assert.ok(content.x+content.width<=restore.x-8,'Desktop tables leave a small restore gutter');const summary=await page.locator('.summary').boundingBox();assert.ok(summary.x+summary.width<=restore.x-8,'Quality table uses the narrower desktop card');}
+      if(width===1440){for(const selector of ['.summary','.data-table','.heat']){const box=await page.locator(selector).boundingBox();assert.ok(box.x+box.width<=restore.x-8,'Fitting desktop tables end before restore button');}}
+      assert.equal(restore.width,29);assert.equal(restore.height,29);
+      if(out)await page.screenshot({path:path.join(out,width+'-collapsed.png')});
+      await page.locator('[data-header-restore]').click();
+    }
     if(width===360||width===430){
       const noteCell=page.locator('[data-note-cell][data-row="0"]');await noteCell.click();
       const detail=page.locator('[data-diary-detail]');assert.equal(await detail.getAttribute('aria-label'),'Комментарий · 9 ноя');
@@ -183,12 +192,12 @@ try{
   }
   await page.locator('[data-header-toggle]').click();
   if(out)await page.screenshot({path:path.join(out,'header-hidden.png')});
-  await page.locator('#diary-three-tables').evaluate(e=>e.scrollTo(0,180));
-  const collapsedY=await page.locator('#diary-three-tables').evaluate(e=>e.scrollTop);
+  await page.evaluate(()=>scrollTo(0,180));
+  const collapsedY=await page.evaluate(()=>scrollY);
   await page.locator('[data-header-restore]').click();
-  assert.equal(await page.evaluate(()=>scrollY),collapsedY,'Restoring header preserves vertical position');
+  assert.equal(await page.evaluate(()=>scrollY),collapsedY,'Restoring header keeps ordinary page position');
   await page.keyboard.press('Alt+q');
-  assert.equal(await page.locator('#diary-three-tables').evaluate(e=>e.scrollTop),collapsedY,'Collapsing header preserves vertical position');
+  assert.equal(await page.evaluate(()=>scrollY),collapsedY,'Collapsing header keeps ordinary page position');
   await page.keyboard.press('Escape');
   await page.locator('[data-toggle=workout]').click();
   holdTraining=true;

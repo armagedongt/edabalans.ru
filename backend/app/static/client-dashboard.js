@@ -28,14 +28,8 @@
   }
  }
  function setHeaderHidden(on){
-  const desktop=matchMedia('(min-width:851px)').matches;
-  const scroll=on?{x:window.scrollX,y:window.scrollY}:{x:root.scrollLeft,y:root.scrollTop};
   headerHidden=on;root.classList.toggle('header-hidden',on);
   $('[data-header-toggle]').setAttribute('aria-pressed',String(on));$('[data-header-restore]').hidden=!on;syncOwner();
-  if(desktop){
-   if(on){window.scrollTo(0,0);root.scrollTo(scroll.x,scroll.y);}
-   else window.scrollTo(scroll.x,scroll.y);
-  }
   window.dispatchEvent(new Event('resize'));
   (on?$('[data-header-restore]'):$('[data-header-toggle]')).focus({preventScroll:true});
  }
