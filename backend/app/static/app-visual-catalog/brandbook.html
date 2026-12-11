@@ -8,7 +8,7 @@
   <link rel="preload" href="/assets/fonts/manrope-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/unbounded-800-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/unbounded-800-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/site-typography.css?v=20261210-category-tones">
+  <link rel="stylesheet" href="/assets/site-typography.css?v=20261211-source-palette">
   <title>Брендбук интерфейсов</title>
   <style>
     *{box-sizing:border-box}
@@ -90,11 +90,12 @@
     <div class="wordmark"><img src="/assets/brain-logo.png" alt="">ПОХУДЕНИЕ — ЭТО ЕСТЬ.РФ</div>
     <h1>Брендбук интерфейсов</h1>
     <section id="palette">
-      <h2>Палитра</h2>
+      <h2>Цвета кнопок и состояний</h2>
       <div class="grid">
+        <div class="swatch" style="--color:var(--ed-work-action)"><span></span><strong>Рабочий синий</strong><p>Действия, поиск и фильтры в Силовых, приложениях и CRM.</p><small data-value="--ed-work-action"></small></div>
+        <div class="swatch" style="--color:var(--ed-work-hover)"><span></span><strong>Тёмный рабочий синий</strong><p>Наведение и синие элементы с повышенным контрастом.</p><small data-value="--ed-work-hover"></small></div>
         <div class="swatch" style="--color:var(--ed-color-action)"><span></span><strong>Фирменный голубой</strong><p>Главная и интенсив. Основные кнопки, которые ведут к следующему шагу публичной страницы.</p><small data-value="--ed-color-action"></small></div>
         <div class="swatch" style="--color:var(--ed-account-primary-action)"><span></span><strong>Ярко-голубой ЛК</strong><p>«Открыть» в полном ЛК и «Дополнительная помощь вашему похудению» в обоих видах. Белый текст.</p><small data-value="--ed-account-primary-action"></small></div>
-        <div class="swatch" style="--color:var(--ed-work-action)"><span></span><strong>Рабочий синий</strong><p>Поиск и выбор клиента, фильтры, ссылки и действия в приложениях и CRM. В компактном ЛК этим цветом выделена стрелка открытия.</p><small data-value="--ed-work-action"></small></div>
         <div class="swatch" style="--color:var(--ed-work-soft)"><span></span><strong>Мягкий рабочий фон</strong><p>Фон второстепенных кнопок, открытых карточек полного ЛК и спокойных синих плашек.</p><small data-value="--ed-work-soft"></small></div>
         <div class="swatch" style="--color:var(--ed-work-border)"><span></span><strong>Рабочая рамка</strong><p>Контур полей поиска и второстепенных кнопок. Для выбранного пункта дополнительно используйте фон выделения.</p><small data-value="--ed-work-border"></small></div>
         <div class="swatch" style="--color:var(--ed-orange-action)"><span></span><strong>Вход и покупка</strong><p>Основное действие «Войти», «Хочу» или «Оплатить». Текст белый. У формы входа допустима небольшая тень.</p><small data-value="--ed-orange-action"></small></div>
@@ -104,7 +105,14 @@
         <div class="swatch" style="--color:var(--ed-tool-mark-surface)"><span></span><strong>Глаз в «Силовых»</strong><p>В режиме «Схлопнуть пустые клетки» фон персиковый. Цвет контура и самой иконки виден на кнопке ниже.</p><small data-value="--ed-tool-mark-surface"></small></div>
         <div class="swatch" style="--color:var(--ed-create-surface)"><span></span><strong>Добавить запись</strong><p>Зелёный плюс в админке и приложениях. Светлый зелёный также отмечает подтверждённый или завершённый статус.</p><small data-value="--ed-create-surface"></small></div>
         <div class="swatch" style="--color:var(--ed-status-closed)"><span></span><strong>Закрытая карточка</strong><p>Общий фон закрытого продукта в полном ЛК. Жёлтая или оранжевая кнопка внутри сообщает, что можно сделать.</p><small data-value="--ed-status-closed"></small></div>
-        <div class="swatch" style="--color:var(--ed-color-ink)"><span></span><strong>Основной текст</strong><p>Заголовки, названия карточек и значения в рабочих экранах. Для пояснений используется вторичный цвет.</p><small data-value="--ed-color-ink"></small></div>
+      </div>
+    </section>
+    <section id="text-colors">
+      <h2>Цвета текста</h2>
+      <div class="grid">
+        <div class="swatch"><strong style="color:var(--ed-color-ink)">Основной текст</strong><p>Заголовки, названия и значения.</p><small data-value="--ed-color-ink"></small></div>
+        <div class="swatch"><strong style="color:var(--ed-color-text)">Вторичный текст</strong><p>Описания и подписи.</p><small data-value="--ed-color-text"></small></div>
+        <div class="swatch"><strong style="color:var(--ed-work-hover);text-decoration:underline">Рабочая ссылка</strong><p>Переходы на светлом фоне, в том числе на пастельной карточке.</p><small data-value="--ed-work-hover"></small></div>
       </div>
     </section>
     <section id="buttons">
@@ -166,6 +174,12 @@
       <p>Выберите, сколько групп нужно различить. Если их пять, берите цвета с 1 по 5, если восемь — с 1 по 8. Сохраняйте цвет категории при сортировке и фильтрации. Название или иконка остаются видимыми.</p>
       <p>Подходят для групп упражнений, рядов графика и соседних функциональных карточек. Статусы доступа, предупреждения и кнопки сохраняют свои цвета.</p>
       <div class="grid" id="category-swatches"></div>
+      <h3>Сочетания в интерфейсе</h3>
+      <div class="grid">
+        <div class="sample" style="background:var(--ed-work-soft);color:var(--ed-color-ink)"><strong>Выбор тренировки</strong><p>Рабочий бледно-синий фон и тёмный текст.</p><button class="course-nav course-nav-forward" style="background:var(--ed-work-hover)" type="button">Открыть</button></div>
+        <div class="sample" style="background:var(--ed-category-tone-02);color:var(--ed-color-ink)"><strong>Фрукты</strong><p>Зелёный фон категории и нейтральная подпись.</p><a href="/dqs" style="color:var(--ed-work-hover)">Открыть дневник</a></div>
+        <div class="sample" style="background:var(--ed-category-tone-04);color:var(--ed-color-ink)"><strong>Сыры</strong><p>Жёлтый фон категории и тёмные значения.</p><strong>1 порция</strong></div>
+      </div>
     </section>
     <section id="type">
       <h2>Шрифты</h2>
@@ -198,24 +212,42 @@
   <script>
     const styles = getComputedStyle(document.documentElement);
     document.querySelectorAll('[data-value]').forEach(node => { node.textContent = styles.getPropertyValue(node.dataset.value).trim(); });
-    const categoryNames = [
-      'Голубой', 'Жёлтый', 'Бирюзовый', 'Персиковый', 'Лиловый',
-      'Зелёный', 'Розовый', 'Серый', 'Васильковый', 'Жёлто-зелёный',
-      'Небесный', 'Коралловый', 'Мятный', 'Сиренево-розовый', 'Песочный',
-      'Серо-голубой', 'Абрикосовый', 'Шалфейный', 'Лавандовый', 'Аквамариновый',
+    const categories = [
+      ['Голубой', 'DQS · ЦЗ, бобовые, картофель, другие гарниры'],
+      ['Зелёный', 'DQS · фрукты, овощи, зелень'],
+      ['Розовый', 'DQS · мясо и молочка'],
+      ['Жёлтый', 'DQS · сыры, орехи, масло'],
+      ['Персиковый', 'DQS · сладости, напитки, алкоголь, жареное и «Типа мясо»'],
+      ['Небесный', 'Силовые · календарь'],
+      ['Бирюзовый', 'Силовые · календарь'],
+      ['Лиловый', 'Силовые · упражнения'],
+      ['Мягкий зелёный', 'Силовые · зелёная плашка'],
+      ['Абрикосовый', 'Силовые · календарь'],
+      ['Серый', 'DQS · другая дата'],
+      ['Лавандовый', 'Силовые · календарь'],
+      ['Салатовый', 'Силовые · календарь'],
+      ['Пудровый', 'Силовые · календарь'],
+      ['Соломенный', 'Силовые · календарь'],
+      ['Светло-голубой', 'Силовые · упражнения'],
+      ['Мятный', 'Силовые · упражнения'],
+      ['Кремовый', 'Силовые · упражнения'],
+      ['Светло-розовый', 'Силовые · упражнения'],
+      ['Светло-бирюзовый', 'Силовые · упражнения'],
     ];
     const categorySwatches = document.getElementById('category-swatches');
-    categoryNames.forEach((name, index) => {
+    categories.forEach(([name, source], index) => {
       const tone = String(index + 1).padStart(2, '0');
       const color = styles.getPropertyValue('--ed-category-tone-' + tone).trim();
       const sample = document.createElement('div');
       const title = document.createElement('strong');
+      const description = document.createElement('p');
       const value = document.createElement('small');
       sample.className = 'swatch';
       sample.style.setProperty('--color', color);
       title.textContent = tone + ' · ' + name;
+      description.textContent = source;
       value.textContent = color.toUpperCase();
-      sample.append(document.createElement('span'), title, value);
+      sample.append(document.createElement('span'), title, description, value);
       categorySwatches.append(sample);
     });
     const isLocalPreview = ['127.0.0.1','localhost'].includes(location.hostname);
