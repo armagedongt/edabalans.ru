@@ -46,7 +46,8 @@
 #metabolism-app .personal-actions{flex-wrap:wrap}
 #metabolism-app .calc-save-status{border-top: 1px solid rgb(220, 229, 237); margin-top: 14px; padding: 14px 0px; font-size: 13px; color: rgb(86, 101, 120);}
 #metabolism-app > dialog{padding: 0px; width: min(460px, 100% - 24px); border: 1px solid rgb(220, 229, 237); border-radius: 12px; color: inherit; max-height: 92dvh;}
-#metabolism-app > dialog::backdrop{background: rgba(23, 32, 47, 0.4);}
+#metabolism-app > dialog::backdrop{background:#17314930;}
+#metabolism-app > dialog header .icon{width:34px;height:34px;flex-basis:34px}
 #metabolism-app > dialog header{position: sticky; top: 0px; justify-content: space-between; border-bottom: 1px solid rgb(220, 229, 237); padding-left: 16px;}
 #metabolism-app .dialog-body{padding: 16px;}
 #metabolism-app [hidden]{display: none !important;}
@@ -1038,8 +1039,8 @@ function hydrate(data){
   serverVersion=data.version??null;
   const clientLabel = $('#admin-account span');
   const name = data.name === data.email ? '' : data.name;
-  clientLabel.textContent = [data.email, name || data.telegram_username].filter(Boolean).join(' · ') || 'Выбрать клиента';
-  clientLabel.parentElement.title = clientLabel.textContent;
+  clientLabel.textContent = data.email || name || data.telegram_username || 'Выбрать клиента';
+  clientLabel.parentElement.title = [data.email, name || data.telegram_username].filter(Boolean).join(' · ') || clientLabel.textContent;
   renderVariant();status.textContent=serverVersion===null?'Расчёт без сохранения':'Данные загружены';
 }
 root.addEventListener('click',e=>{if(e.target.closest('.toolbar-cabinet')&&!context.canSwitchClient()){e.preventDefault();status.textContent='Дождитесь сохранения изменений.';}});

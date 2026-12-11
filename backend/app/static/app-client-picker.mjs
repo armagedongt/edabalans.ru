@@ -3,7 +3,7 @@ const switchIcon = (name, className) => `<span class="${className}" aria-hidden=
 const supported = new Set(['account', 'strength', 'dqs', 'metabolism', 'recipes']);
 const appPaths = {account:'/lk', strength: '/training', dqs: '/dqs', metabolism: '/metabolism', recipes: '/recipes'};
 const appLabels = {account:'Личный кабинет', strength:'Силовые', dqs:'DQS', metabolism:'Калькулятор метаболизма', recipes:'Рецепты'};
-const productHeaders = new Set(['strength','dqs','metabolism']);
+const productHeaders = new Set(['strength','dqs','metabolism','recipes']);
 const catalogProducts = {strength:'training', dqs:'masterclass', recipes:'recipes', metabolism:'calories'};
 
 export function applicationIcon(code) {
@@ -79,7 +79,7 @@ function appMenuSlot(app, createPanel, product = false) {
   const slot = document.createElement('div');
   slot.className = 'ed-anchored-app-switch' + (product ? ' ed-product-switch' : '');
   slot.append(button);
-  const close = bindApplicationMenu(button,app,appLabels[app] || 'Дашборд клиента',createPanel);
+  const close = bindApplicationMenu(button,app,(app === 'metabolism' ? 'Метаболизм' : appLabels[app]) || 'Дашборд',createPanel);
   return {slot,close};
 }
 
@@ -177,6 +177,8 @@ function installStyles() {
       .ed-client-button{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-height:32px;padding:2px 6px;border:1px solid var(--ed-app-line,#e7e7ef);border-radius:8px;background:#fff;color:inherit;font:inherit;cursor:pointer;text-align:left}
       .ed-client-button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.ed-client-button:after{content:'▾';flex:none;color:var(--ed-work-action,#0879b3)}
       .ed-client-button:focus-visible,.ed-client-popup :focus-visible{outline:2px solid var(--ed-work-action,#0879b3);outline-offset:2px}
+      .admin-product-toolbar>.ed-anchored-app-switch{order:-1}
+      .admin-product-toolbar:has(.ed-app-switch-inline){z-index:1200}
       .ed-app-switch-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:8px;border:1px solid #dce9f1;border-radius:12px;background:#fff}
       .ed-app-switch-bar .ed-client-button{min-width:0;max-width:60%}
       .ed-app-switch-bar > .ed-anchored-app-switch{max-width:48%}
@@ -257,7 +259,7 @@ function installStyles() {
       #strength-app[data-journal-header="mobile"] .st-top:has(>.st-header-tools>.ed-strength-app-switch){grid-template-columns:minmax(0,1fr) max-content}
       #strength-app[data-journal-header="mobile"] .st-header-tools:has(>.ed-strength-app-switch){grid-template-columns:118px;grid-auto-columns:32px}
       #strength-app[data-journal-header="mobile"] .ed-strength-app-switch :is(.ed-switch-icon,.ed-switch-chevron){width:17px}
-      .ed-app-switch-inline{position:absolute;inset:calc(100% + 4px) 0 auto auto;z-index:75;width:max-content;max-width:min(280px,calc(100vw - 24px));padding:4px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:#fff;box-shadow:0 6px 16px #173a5320;font:700 13px/1.3 var(--ed-font-body,Manrope,Arial,sans-serif)}
+      .ed-app-switch-inline{position:absolute;inset:calc(100% + 4px) 0 auto auto;z-index:1200;width:max-content;max-width:min(280px,calc(100vw - 24px));padding:4px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:#fff;box-shadow:0 6px 16px #173a5320;font:700 13px/1.3 var(--ed-font-body,Manrope,Arial,sans-serif)}
       .ed-app-switch-inline nav{display:grid}
       .ed-app-switch-inline a{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:6px;min-height:36px;padding:4px 8px;border-radius:6px;color:var(--ed-work-action,#0879b3);text-decoration:none}
       .ed-app-switch-inline a:is(:hover,:focus-visible,[aria-current]){background:var(--ed-work-soft,#edf8ff)}
@@ -273,6 +275,7 @@ export function mount(root, app, context, host, admin) {
   root.dataset.clientPicker = 'true';
   installStyles();
   const identity = context.selected || context.actor || {};
+  if(admin?.button){const label=admin.button.querySelector('span');const full=label?.textContent||'';const email=identity.email||full.split(' · ')[0];if(label&&email.includes('@')){label.textContent=email;admin.button.title=full;}}
   const favoriteScopes = [app, 'global'];
   const favoriteKey = 'edabalans-client-favorites:' + (context.actor?.user_id || 'admin') + ':' + app;
   const favorites = new Map(favoriteScopes.map(code => [code, new Set()]));
@@ -352,9 +355,9 @@ export function mount(root, app, context, host, admin) {
     button.setAttribute('aria-label', 'Выбрать клиента'); button.setAttribute('aria-haspopup', 'dialog');
     const label = document.createElement('span');
     const name = identity.display_name === identity.email ? '' : identity.display_name;
-    label.textContent = [identity.email, name || identity.telegram_username].filter(Boolean).join(' · ') || 'Выбрать клиента';
+    label.textContent = identity.email || name || identity.telegram_username || 'Выбрать клиента';
     button.append(label);
-    button.title = label.textContent;
+    button.title = [identity.email, name || identity.telegram_username].filter(Boolean).join(' · ') || label.textContent;
     button.onclick = () => open(button);
     return button;
   }
@@ -378,14 +381,14 @@ export function mount(root, app, context, host, admin) {
           const bar = document.createElement('div');
           bar.className = 'ed-app-switch-bar';
           session.before(bar);
-          bar.append(session,appSwitchButton());
+          bar.append(appSwitchButton(),session);
         }
       }
       return;
     }
     if (productHeaders.has(app)) {
       for (const anchor of root.querySelectorAll('[data-ed-app-navigation]')) anchor.replaceWith(appSwitchButton(true));
-      const header = root.querySelector({dqs:'.dqs-sticky',strength:'.st-top, .st-analysis-header, .st-internal-toolbar',metabolism:'.workspace > .top'}[app]);
+      const header = root.querySelector({dqs:'.dqs-sticky',strength:'.st-top, .st-analysis-header, .st-internal-toolbar',metabolism:'.workspace > .top',recipes:'.recipe-shell > .recipe-heading'}[app]);
       if (header) {
         root.querySelector(':scope > .ed-app-switch-bar')?.remove();
         if (app === 'strength') {
@@ -407,7 +410,7 @@ export function mount(root, app, context, host, admin) {
     if (surface !== root) root.querySelector(':scope > .ed-app-switch-bar')?.remove();
     if (surface.querySelector(':scope > .ed-app-switch-bar')) return;
     const bar = document.createElement('div');
-    bar.className = 'ed-app-switch-bar'; bar.append(clientButton(), appSwitchButton()); surface.prepend(bar);
+    bar.className = 'ed-app-switch-bar'; bar.append(appSwitchButton(), clientButton()); surface.prepend(bar);
   }
   async function api(path, options = {}) {
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 15000);

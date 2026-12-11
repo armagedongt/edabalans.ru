@@ -94,6 +94,15 @@ try {
       row.header={...h,title:titleBox,tools};
       if(baseline.has(width))await screenshot(page,width+'-header-long',page.locator('#headers'));
       await heading.evaluate((el,text)=>{el.textContent=text;},title);
+      const applicationHeader=page.locator('#headers .application-header-demo'),appTrigger=applicationHeader.locator('[data-brandbook-app-title]');
+      await appTrigger.locator('.ed-switch-label').waitFor();
+      const appBounds=await box(applicationHeader);
+      inside(await box(appTrigger),appBounds,'Application title switcher');
+      inside(await box(applicationHeader.locator('.header-account-example')),appBounds,'Separate email');
+      await appTrigger.click();const appMenu=page.getByRole('navigation',{name:'Пример приложений'});await appMenu.waitFor();
+      assert.equal(await appMenu.getByRole('link',{name:'DQS',exact:true}).getAttribute('aria-current'),'page');
+      await page.keyboard.press('Escape');await appMenu.waitFor({state:'detached'});assert.equal(await appTrigger.evaluate(el=>el===document.activeElement),true);
+      if(baseline.has(width))await screenshot(page,width+'-application-header',page.locator('#headers'));
       const form=page.locator('#brandbook-form'),email=page.getByRole('textbox',{name:'Электронная почта'}),result=page.locator('#brandbook-form-result'),submit=form.getByRole('button',{name:'Проверить адрес'});
       await email.fill('');await submit.click();assert.equal(await result.isVisible(),false,'Required email cannot be skipped');assert.equal(await email.evaluate(el=>el.validity.valueMissing),true);
       await email.fill('не-почта');await submit.click();

@@ -94,6 +94,8 @@
     .brandbook-dev code{overflow-wrap:anywhere}
     .compact-header-demo{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--ed-work-border);border-radius:var(--ed-control-radius)}
     .compact-header-demo strong{font-size:16px;line-height:1.3}
+    .application-header-demo{display:grid;grid-template-columns:max-content minmax(0,1fr) 36px;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--ed-work-border);border-radius:var(--ed-control-radius)}
+    .application-header-demo .header-account-example{min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;justify-self:start;padding:6px 8px;border:1px solid var(--ed-work-border);border-radius:8px;color:var(--ed-work-action);font-size:13px;text-decoration:none}
     .compact-header-demo .tool{text-decoration:none}
     .compact-header-demo .tool:hover{border-color:var(--ed-work-action);box-shadow:0 1px 3px #12588629}
     .compact-header-demo .tool:focus-visible,.brandbook-index a:focus-visible,.brandbook-demo-action:focus-visible{outline:2px solid var(--ed-work-action);outline-offset:3px}
@@ -146,7 +148,14 @@
         <strong>Дневник тренировок</strong>
         <a class="tool" href="#dialogs" aria-label="К примерам окон"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></a>
       </div>
-      <p>Одна строка инструментов, короткое название и одинаковые области нажатия. Выбор приложений открывается иконкой кабинета. Шеврон показывается, когда хватает места. Иконки продуктов видны внутри списка.</p>
+      <p>Вложенный экран: возврат, короткое название и нужные действия.</p>
+      <h3>Приложение и почта</h3>
+      <div class="application-header-demo" aria-label="Пример шапки приложения">
+        <span class="ed-anchored-app-switch"><button type="button" data-brandbook-app-title aria-label="Выбрать приложение">DQS</button></span>
+        <a class="header-account-example" href="#interactive" title="Перейти к рабочему выбору почты">почта@example.ru ▾</a>
+        <a class="tool" href="#dialogs" aria-label="К примерам окон"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></a>
+      </div>
+      <p>Название приложения открывает меню, почта выбирается отдельно. Второй кнопки «Приложения» нет. На ПК основная строка не переносится; мобильный профиль сохраняет доступность действий.</p>
       <details class="brandbook-dev">
         <summary>Разработчику: профиль шапки</summary>
         <p>Это шаблон компоновки, не новый общий контроллер и не универсальная высота. Оболочки и положение аккаунта описаны в <a href="https://github.com/armagedongt/edabalans.ru/blob/main/docs/APPLICATION_PLATFORM.md">APPLICATION_PLATFORM.md</a>. Выбор приложения и клиента подключает <code>app-client-picker.mjs</code>. Ссылки в этом образце перемещают только по брендбуку.</p>
@@ -313,7 +322,7 @@
         <button class="status-button brandbook-demo-action" type="button" data-footer-example="contacts">Короткое окно</button>
         <button class="status-button brandbook-demo-action" type="button" data-footer-example="documents">Длинное окно</button>
       </div>
-      <p>Короткое окно остаётся компактным. Длинное на телефоне занимает экран, крестик остаётся внутри. Клик по содержимому не закрывает окно.</p>
+      <p>Короткое окно остаётся компактным. Длинное на телефоне занимает экран, крестик остаётся внутри. Клик по содержимому не закрывает окно. Escape, крестик и клик снаружи возвращают к исходному действию. Обязательное первое обучение приложения сохраняет свои условия завершения.</p>
       <div id="brandbook-dialog-footer" data-edabalans-footer="private-app-inline"></div>
       <p>Боковые поля задаёт контейнер. Между связанными элементами — 8–12 px; соседние блоки не складывают внешние отступы.</p>
       <details class="brandbook-dev">
@@ -413,6 +422,14 @@
       mount(switcher,'account',context,location.origin);
       picker.hidden=switcher.hidden=false;
     }
+    import('/assets/app-client-picker.mjs?v=20261211-favorite-stars').then(({bindApplicationMenu})=>{
+      const button=document.querySelector('[data-brandbook-app-title]');
+      bindApplicationMenu(button,'dqs','DQS',close=>{
+        const panel=document.createElement('div'),nav=document.createElement('nav');nav.setAttribute('aria-label','Пример приложений');
+        for(const [code,label] of [['account','Личный кабинет'],['strength','Силовые'],['dqs','DQS'],['metabolism','Калькулятор метаболизма'],['recipes','Рецепты']]){const link=document.createElement('a');link.href='#headers';link.textContent=label;link.dataset.appMenuIcon=code;if(code==='dqs')link.setAttribute('aria-current','page');nav.append(link);}
+        nav.addEventListener('click',()=>close());panel.append(nav);return panel;
+      });
+    });
     showWorkingComponents().catch(()=>{});
     document.querySelector('#show-eye').addEventListener('click', event => {
       const control = event.currentTarget;

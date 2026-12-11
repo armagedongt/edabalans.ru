@@ -1745,6 +1745,35 @@ body{
   .dqs-matrix th{padding-block:1px}
 }
 
+
+/* Application navigation uses the same title switcher as the other apps. */
+@media(min-width:701px){
+ #dqs-app .dqs-sticky:has(.ed-anchored-app-switch){display:grid;grid-template-columns:max-content minmax(110px,1fr) repeat(5,max-content);grid-template-areas:"application date score previous views next help";gap:4px;align-items:center}
+ #dqs-app .dqs-sticky:has(.ed-product-client-row){grid-template-columns:max-content minmax(70px,1fr) minmax(110px,1fr) repeat(5,max-content);grid-template-areas:"application client date score previous views next help"}
+ #dqs-app .dqs-sticky:has(.ed-anchored-app-switch) .dqs-compact-head,#dqs-app .dqs-sticky>.ed-product-client-row{display:contents}
+ #dqs-app .dqs-sticky .ed-anchored-app-switch{grid-area:application}
+ #dqs-app .dqs-sticky>.ed-product-client-row>.ed-client-button{grid-area:client;min-width:0;max-width:100%;margin:0;overflow:hidden}
+ #dqs-app .dqs-sticky .dqs-compact-head .dqs-navbtn{width:28px}
+ #dqs-app .dqs-sticky .dqs-chip-date{font-size:13px}
+ #dqs-app .dqs-sticky .dqs-date-long{display:inline}
+ #dqs-app .dqs-sticky .dqs-date-short{display:none}
+}
+@media(max-width:700px){
+ #dqs-app .dqs-header-day{grid-template-columns:minmax(0,1fr) max-content var(--dqs-header-control) max-content}
+ #dqs-app .dqs-header-day .ed-switch-label{display:block;font-size:13px}
+ #dqs-app .dqs-header-day .ed-product-switch-trigger{min-width:0;gap:4px;padding-inline:5px}
+ #dqs-app .dqs-header-day .ed-product-switch-trigger>.ed-switch-icon{display:none}
+ #dqs-app .dqs-sticky>.ed-product-client-row{order:1;margin:0}
+}
+
+dialog.dqs-modal-overlay,dialog.dqs-help-overlay,dialog.dqs-tutorial-overlay{inset:0;width:100dvw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;padding:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#17314930;color:var(--ed-app-text,#17172b);font:14px/1.4 var(--ed-font-body,Manrope,Arial,sans-serif)}
+dialog.dqs-modal-overlay::backdrop,dialog.dqs-help-overlay::backdrop,dialog.dqs-tutorial-overlay::backdrop{background:transparent}
+dialog :is(.dqs-modal-card,.dqs-help-inner,.dqs-tutorial-card){box-sizing:border-box;min-height:0;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--ed-work-border,#b9dff3);border-radius:12px;padding:16px;background:white}
+dialog .dqs-help-inner{width:min(560px,100%);margin:0}
+.dqs-dialog-heading{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:2;background:white;margin:0 0 12px}
+.dqs-dialog-heading :is(.dqs-modal-title,.dqs-tutorial-title,.dqs-help-top){flex:1;min-width:0;margin:0;padding:0;border:0;font:700 16px/1.3 var(--ed-font-body,Manrope,Arial,sans-serif)}
+.dqs-dialog-close{display:grid;place-items:center;flex:none;width:34px;height:34px;padding:0;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;color:var(--ed-work-action,#0879b3);background:white;font:22px/1 var(--ed-font-body,Manrope,Arial,sans-serif);cursor:pointer}
+@media(max-width:700px){dialog.dqs-dialog-long{padding:0}dialog.dqs-dialog-long>:is(.dqs-modal-card,.dqs-help-inner,.dqs-tutorial-card){width:100%;max-width:none;min-height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0}}
 </style>
 
 
@@ -2947,14 +2976,42 @@ function helpSection(
 }
 
 
-function openCategoryHelp(index){
+const dqsDialogState = new WeakMap();
+function mountDqsDialog(overlay, dismiss, opener=document.activeElement){
+  const card=overlay.firstElementChild;
+  if(!card)return;
+  if(!dqsDialogState.has(overlay)){
+    const resize=()=>fitDqsDialog(overlay);
+    dqsDialogState.set(overlay,{opener,overflow:document.body.style.overflow,resize});window.addEventListener('resize',resize);
+    overlay.addEventListener('cancel',event=>{event.preventDefault();dismiss();});
+    overlay.addEventListener('click',event=>{if(event.target===overlay)dismiss();});
+  }
+  card.removeAttribute('role');card.removeAttribute('aria-modal');
+  const title=card.querySelector('.dqs-modal-title,.dqs-help-top,.dqs-tutorial-title');
+  const heading=document.createElement('header');heading.className='dqs-dialog-heading';
+  if(title)heading.append(title);
+  const close=document.createElement('button');close.type='button';close.className='dqs-dialog-close';close.setAttribute('aria-label','Закрыть');close.textContent='×';close.onclick=dismiss;heading.append(close);card.prepend(heading);
+  overlay.setAttribute('aria-label',title?.textContent.trim()||'Информация');
+  document.body.style.overflow='hidden';
+  const wasOpen=overlay.open;if(!wasOpen)overlay.showModal();
+  fitDqsDialog(overlay);
+  if(wasOpen)card.querySelector('.dqs-tutorial-next')?.focus({preventScroll:true});
+}
+function fitDqsDialog(overlay){overlay.classList.remove('dqs-dialog-long');if(innerWidth<=700&&overlay.firstElementChild.scrollHeight>innerHeight-24)overlay.classList.add('dqs-dialog-long');}
+function unmountDqsDialog(overlay){
+  if(!overlay)return;
+  const state=dqsDialogState.get(overlay);overlay.close();overlay.remove();
+  if(state){window.removeEventListener('resize',state.resize);document.body.style.overflow=state.overflow;if(state.opener?.isConnected)state.opener.focus({preventScroll:true});dqsDialogState.delete(overlay);}
+}
+
+function openCategoryHelp(index,opener=document.activeElement){
 
   const cat =
     CATEGORIES[index];
 
   const overlay =
     document.createElement(
-      'div'
+      'dialog'
     );
 
   overlay.id =
@@ -3042,9 +3099,7 @@ function openCategoryHelp(index){
   document.body
     .appendChild(overlay);
 
-  document.body
-    .style
-    .overflow = 'hidden';
+  mountDqsDialog(overlay,closeCategoryHelp,opener);
 }
 
 
@@ -3057,12 +3112,10 @@ function closeCategoryHelp(){
       );
 
   if(overlay){
-    overlay.remove();
+    unmountDqsDialog(overlay);
   }
 
-  document.body
-    .style
-    .overflow = '';
+
 }
 
 
@@ -3083,7 +3136,7 @@ function openModal({
 
   const overlay =
     document.createElement(
-      'div'
+      'dialog'
     );
 
   overlay.id =
@@ -3136,9 +3189,7 @@ function openModal({
   document.body
     .appendChild(overlay);
 
-  document.body
-    .style
-    .overflow = 'hidden';
+  mountDqsDialog(overlay,closeModal,opener);
 
 
   const confirm = overlay.querySelector('#dqs-modal-ok');
@@ -3168,12 +3219,10 @@ function closeModal(){
       );
 
   if(overlay){
-    overlay.remove();
+    unmountDqsDialog(overlay);
   }
 
-  document.body
-    .style
-    .overflow = '';
+
 }
 
 
@@ -3576,12 +3625,10 @@ function closeTutorial(
       );
 
   if(overlay){
-    overlay.remove();
+    unmountDqsDialog(overlay);
   }
 
-  document.body
-    .style
-    .overflow = '';
+
 
 
   if(remember){
@@ -3637,7 +3684,7 @@ function renderTutorial(){
 
     overlay =
       document.createElement(
-        'div'
+        'dialog'
       );
 
     overlay.id =
@@ -3651,9 +3698,7 @@ function renderTutorial(){
   }
 
 
-  document.body
-    .style
-    .overflow = 'hidden';
+
 
 
   const slide =
@@ -3722,6 +3767,7 @@ function renderTutorial(){
 
     </div>
   `;
+  mountDqsDialog(overlay,()=>closeTutorial(false));
 }
 
 
@@ -4253,7 +4299,7 @@ function renderShell(bodyHtml){
             onclick="showDqsSummary()">DQS ${formatScore(total)}</button>
           <button type="button" class="dqs-header-help" aria-label="Как пользоваться" title="Как пользоваться"
             onclick="window.EdabalansDqsOpenTutorial()">${headerIcon('circle-help')}</button>
-          <a class="dqs-profile-link ed-app-account-link" href="${escapeHtml(accountUrl)}" aria-label="${accountLabel}" title="${accountLabel}">
+          <a class="dqs-profile-link ed-app-account-link" data-ed-app-navigation href="${escapeHtml(accountUrl)}" aria-label="${accountLabel}" title="${accountLabel}">
             ${headerIcon(MANAGED_TARGET && !APP_CONTEXT.nativeManager ? 'arrow-left' : 'user-round')}
           </a>
           </div>
@@ -4452,9 +4498,11 @@ function renderDiary(){
               ${cat.bg}
             "
 
+            role="button" tabindex="0" aria-haspopup="dialog" aria-label="${escapeHtml(cat.name)}"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCategoryHelp(${i},this)}"
             onclick="
               openCategoryHelp(
-                ${i}
+                ${i},this
               )
             "
           >
