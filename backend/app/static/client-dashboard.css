@@ -73,3 +73,20 @@ body {margin:0;background:#f4f5f8}
 .client-diary-view [data-admin-header] .toolbar-icon svg{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .client-diary-view [data-admin-header] .admin-header-more .toolbar-select-all{width:100%;padding:2px 8px}
 .client-diary-view [data-admin-header] .admin-header-more .toolbar-select-all span{display:inline}
+
+.client-diary-view [data-admin-header] [data-client-share][hidden]{display:none}
+.client-diary-view [data-admin-header] .scale-control{display:grid;grid-template-columns:30px 44px;gap:0;min-height:34px;width:76px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;overflow:hidden;background:#fff}
+.client-diary-view [data-admin-header] .scale-calendar{display:grid;place-items:center;align-self:stretch;border-right:1px solid var(--ed-work-border,#b9dff3);color:var(--blue)}
+.client-diary-view [data-admin-header] .scale-calendar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.client-diary-view [data-admin-header] .scale-control input{width:44px;min-width:0;height:32px;padding:2px 3px;border:0;border-radius:0;text-align:center;font:inherit}
+.client-diary-view [data-admin-header] .scale-control:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+.client-diary-view [data-admin-header] .admin-header-more .scale-control{display:grid;width:76px;justify-content:initial}
+.client-diary-view .header-restore{width:44px;height:44px;min-height:44px;padding:8px;border:2px solid var(--blue);border-radius:8px;background:var(--blue);color:#fff;box-shadow:0 3px 12px #0879b344;z-index:1100}
+.client-diary-view .header-restore svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.client-diary-view .header-restore:hover{background:#086a9a}
+@media(min-width:851px){#diary-three-tables.header-hidden{box-sizing:border-box;width:calc(100% - 72px);height:100vh;min-height:0;overflow:auto;padding-right:12px}}
+
+@media(min-width:681px){
+ .client-diary-view [data-admin-header] [data-admin-brand] img{width:28px;height:28px}
+ .client-diary-view [data-admin-header] [data-admin-brand]::after{content:"";display:block;width:1px;height:25px;margin-left:2px;background:var(--line)}
+}

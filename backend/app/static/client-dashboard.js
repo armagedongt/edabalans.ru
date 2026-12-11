@@ -16,8 +16,9 @@
  const abort=new AbortController(),on=(node,type,fn)=>node.addEventListener(type,fn,{signal:abort.signal});
  const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#'+name+'"></use></svg>';
  for(const button of root.querySelectorAll('[data-toolbar-icon]'))button.innerHTML=icon(button.dataset.toolbarIcon);
- $('[data-range-toggle]').innerHTML=icon('calendar-days');
+ $('[data-range-toggle]').innerHTML=icon('layout-grid');
  $('[data-header-toggle]').innerHTML=$('[data-header-restore]').innerHTML=icon('chevron-down');
+ $('[data-header-toggle] svg').style.transform='rotate(180deg)';
  let headerHidden=false;
  function syncOwner(){
   const height=Math.ceil($('.app-header').getBoundingClientRect().height);
@@ -27,13 +28,20 @@
   }
  }
  function setHeaderHidden(on){
+  const desktop=matchMedia('(min-width:851px)').matches;
+  const scroll=on?{x:window.scrollX,y:window.scrollY}:{x:root.scrollLeft,y:root.scrollTop};
   headerHidden=on;root.classList.toggle('header-hidden',on);
   $('[data-header-toggle]').setAttribute('aria-pressed',String(on));$('[data-header-restore]').hidden=!on;syncOwner();
+  if(desktop){
+   if(on){window.scrollTo(0,0);root.scrollTo(scroll.x,scroll.y);}
+   else window.scrollTo(scroll.x,scroll.y);
+  }
+  window.dispatchEvent(new Event('resize'));
   (on?$('[data-header-restore]'):$('[data-header-toggle]')).focus({preventScroll:true});
  }
  on($('[data-header-toggle]'),'click',()=>setHeaderHidden(true));
  on($('[data-header-restore]'),'click',()=>setHeaderHidden(false));
- on($('[data-range-toggle]'),'click',e=>{const hidden=!$('.header-range').hidden;$('.header-range').hidden=hidden;e.currentTarget.setAttribute('aria-expanded',String(!hidden));e.currentTarget.setAttribute('aria-label',hidden?'Показать шкалу дней':'Скрыть шкалу дней');});
+ on($('[data-range-toggle]'),'click',e=>{const hidden=!$('.header-range').hidden;$('.header-range').hidden=hidden;e.currentTarget.setAttribute('aria-expanded',String(!hidden));e.currentTarget.setAttribute('aria-label',hidden?'Показать шкалу дней':'Скрыть шкалу дней');e.currentTarget.title=hidden?'Показать шкалу дней':'Скрыть шкалу дней';});
  const notes=$('#client-notes'),notesParent=notes.parentElement,drawer=$('#notes-drawer');
  on($('[data-notes-open]'),'click',()=>{drawer.append(notes);$('[data-notes-close]').hidden=false;drawer.showModal();});
  on($('[data-notes-close]'),'click',()=>drawer.close());

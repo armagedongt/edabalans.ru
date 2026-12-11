@@ -54,6 +54,10 @@ try{
   assert.equal(crmLink.searchParams.get('filter'),'leads');
   assert.match(await page.locator('[data-apps]').innerText(),/Дашборд/);
   assert.equal(await page.locator('[data-client]').innerText(),'coach.client@example.test');
+  assert.equal(await page.locator('[data-apps]>.ed-switch-icon').count(),0,'Dashboard title has no account icon');
+  assert.equal(await page.locator('.dashboard-actions> :first-child').getAttribute('data-notes-open'),'');
+  assert.equal(await page.locator('.scale-control').innerText(),'');
+  assert.equal(await page.locator('.app-header [data-client-share]').count(),1);
   await page.locator('[data-apps]').click();
   const appMenu=page.getByRole('navigation',{name:'Приложения',exact:true});
   await appMenu.waitFor();
@@ -148,13 +152,14 @@ try{
   delete diary.imported.table_from;
   await page.reload();await page.locator('.heat tbody tr').first().waitFor();
 
-  for(const width of [360,390,430,768,850,851,1024,1056,1200,1201,1440]){
+  for(const width of [360,390,430,680,681,768,850,851,1024,1050,1051,1056,1200,1201,1440]){
     await page.setViewportSize({width,height:1000});await page.evaluate(()=>scrollTo(0,0));await page.evaluate(()=>document.fonts.ready);
     assert.equal(await page.evaluate(()=>document.fonts.check('14px Manrope')),true);
     assert.equal(await page.locator('.header-days button').first().evaluate(e=>{const c=getComputedStyle(e);return parseFloat(c.paddingLeft)===0&&parseFloat(c.minHeight)<=24;}),true,'Shared chrome preserves compact day-scale cells');
     {const boxes=await page.locator('.dashboard-brand,.dashboard-app-title,[data-client],.dashboard-actions').evaluateAll(nodes=>nodes.map(e=>{const b=e.getBoundingClientRect();return {center:b.top+b.height/2,right:b.right};}));assert.ok(Math.max(...boxes.map(b=>b.center))-Math.min(...boxes.map(b=>b.center))<2,'Desktop header keeps one row');assert.ok(Math.max(...boxes.map(b=>b.right))<=width,'Header actions fit viewport');}
-    if(width<=1050){await page.locator('.admin-header-menu>summary').click();const svg=page.locator('.admin-header-more [data-notes-open] svg');assert.ok((await svg.boundingBox()).width<=20,'Moved toolbar icons preserve compact size');if(out)await page.screenshot({path:path.join(out,width+'-menu.png')});await page.keyboard.press('Escape');}
+    if(width<=1050){await page.locator('.admin-header-menu>summary').click();const svg=page.locator('.admin-header-more [data-crm-link] svg');assert.ok((await svg.boundingBox()).width<=20,'Moved toolbar icons preserve compact size');if(out)await page.screenshot({path:path.join(out,width+'-menu.png')});await page.keyboard.press('Escape');}
     if(out)await page.screenshot({path:path.join(out,width+'.png'),fullPage:true});
+    if([360,430,768,851,1051,1440].includes(width)){await page.locator('[data-header-toggle]').click();const content=await page.locator('[data-dashboard-content]').boundingBox(),restore=await page.locator('[data-header-restore]').boundingBox();if(width>=851){assert.ok(content.x+content.width<=restore.x-8,'Desktop content stays left of restore button');assert.equal(await page.locator('#diary-three-tables').evaluate(e=>{const s=getComputedStyle(e),b=e.getBoundingClientRect();return ['auto','scroll'].includes(s.overflowX)&&Math.abs(b.height-innerHeight)<2;}),true,'Wide descendants stay in a viewport-bounded scroll frame');assert.equal(await page.evaluate(x=>!!document.elementFromPoint(x,60)?.closest('[data-dashboard-content]'),restore.x+1),false,'No table paints into the restore strip');}assert.equal(restore.width,44);if(out)await page.screenshot({path:path.join(out,width+'-collapsed.png')});await page.locator('[data-header-restore]').click();}
     if(width===360||width===430){
       const noteCell=page.locator('[data-note-cell][data-row="0"]');await noteCell.click();
       const detail=page.locator('[data-diary-detail]');assert.equal(await detail.getAttribute('aria-label'),'Комментарий · 9 ноя');
@@ -178,6 +183,12 @@ try{
   }
   await page.locator('[data-header-toggle]').click();
   if(out)await page.screenshot({path:path.join(out,'header-hidden.png')});
+  await page.locator('#diary-three-tables').evaluate(e=>e.scrollTo(0,180));
+  const collapsedY=await page.locator('#diary-three-tables').evaluate(e=>e.scrollTop);
+  await page.locator('[data-header-restore]').click();
+  assert.equal(await page.evaluate(()=>scrollY),collapsedY,'Restoring header preserves vertical position');
+  await page.keyboard.press('Alt+q');
+  assert.equal(await page.locator('#diary-three-tables').evaluate(e=>e.scrollTop),collapsedY,'Collapsing header preserves vertical position');
   await page.keyboard.press('Escape');
   await page.locator('[data-toggle=workout]').click();
   holdTraining=true;
@@ -193,5 +204,6 @@ try{
   await page.locator('[data-apps]').click();await appMenu.getByRole('link',{name:'Силовые',exact:true}).click();assert.equal(new URL(page.url()).pathname,'/admin/client-diary');assert.match(await page.locator('.ed-app-switch-inline [role=status]').innerText(),/сохраните|сохранения/);await page.keyboard.press('Escape');
   await page.evaluate(()=>{window.EdabalansAppContext={canSwitchClient:()=>true};});
   assert.deepEqual(errors,[]);
+  delete diary.share_token;await page.reload();await page.locator('.heat tbody tr').first().waitFor();assert.equal(await page.locator('[data-client-share]').isVisible(),false,'No client link without a valid prepared share token');
   console.log('PASS dashboard: inline corrections/history, shared CRM notes drawer, header toggles, compact tables and four widths');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

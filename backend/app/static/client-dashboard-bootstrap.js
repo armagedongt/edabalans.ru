@@ -31,6 +31,7 @@
     const switcher=picker.appSwitchButton();
     switcher.querySelector('button').setAttribute('data-apps','');
     switcher.querySelector('.ed-switch-label').textContent='Дашборд';
+    switcher.querySelector('.ed-switch-icon')?.remove();
     appButton.replaceWith(switcher);
   } catch {
     const showError=()=>{status.hidden=false;status.textContent='Не удалось открыть список. Обновите страницу.';};
@@ -45,10 +46,10 @@
     ]);
     const source=ClientDashboardData.build(window.EdabalansDqsCategoryRows,dqs.state?.data,diary,strength.state?.data);
     const f=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d}):'';
-    const links=root.querySelector('[data-client-links]');
     if(/^[A-Za-z0-9_-]{43}$/.test(diary.share_token||'')){
-      const link=document.createElement('a');link.href=(document.body.dataset.publicSite||'https://похудение-это-есть.рф')+'/client-diary-share#'+diary.share_token;
-      link.textContent='Ссылка для клиента';link.target='_blank';link.rel='noopener noreferrer';links.append(link);
+      const link=root.querySelector('[data-client-share]');
+      link.href=publicSite+'/client-diary-share#'+diary.share_token;
+      link.hidden=false;
     }
     const summaries=diary.imported?.energy_summaries||[];
     if(summaries.length){
