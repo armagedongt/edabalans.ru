@@ -1591,7 +1591,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261211-compact-toolbar">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261211-metrics-toolbar">
 <script src="/assets/strength-journal-model.js?v=20261211-journal-modes"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js"></script>
@@ -3643,7 +3643,7 @@ function layoutJournalToolbar(){
     if(history.parentNode!==actions)actions.prepend(history);
     if(progression&&progression.parentNode!==actions)actions.append(progression);
   }else{
-    if(history.parentNode!==toolbar)toolbar.prepend(history);
+    if(history.parentNode!==toolbar)toolbar.insertBefore(history,more);
     if(progression&&progression.parentNode!==viewActions)viewActions.prepend(progression);
     more.open=false;
   }
@@ -3651,6 +3651,7 @@ function layoutJournalToolbar(){
   if(header.parentNode!==toolbar)toolbar.append(header);
   if(!email)return;
   if(mobile){
+    if(separate.parentNode!==toolbar.parentNode)toolbar.before(separate);
     if(email.parentNode!==separate)separate.append(email);
   }else if(email.parentNode!==toolbar){
     toolbar.insertBefore(email,templates);
@@ -3957,8 +3958,11 @@ function renderJournalModeControls(){
 }
 function renderJournalHeader(){
   var sessions=currentWorkout().sessions;
-  var html='<div class="st-session-sticky"><div class="st-session-toolbar st-shared-toolbar">'+historyButtons(false,true)+
-    '<details class="st-journal-more"><summary aria-label="Действия журнала" title="Действия журнала">'+journalIcon('settings')+'</summary>'+
+  var adminBrand=APP_CONTEXT.nativeManager||MANAGED_TARGET
+    ? '<span class="st-admin-brand"><img src="/assets/brain-logo.png" alt=""><span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span></span>'
+    : '';
+  var html='<div class="st-session-sticky"><div class="st-session-toolbar st-shared-toolbar">'+adminBrand+historyButtons(false,true)+
+    '<details class="st-journal-more"><summary aria-label="Действия журнала" title="Действия журнала"><span aria-hidden="true">⋯</span></summary>'+
     '<div class="st-journal-more-actions"></div></details>'+renderTypes()+'<div class="st-toolbar-side st-journal-view-actions">';
   if(app.canCoach&&app.canCalculateProgression)html+='<button type="button" class="st-progression-toggle" aria-pressed="'+!app.progressionHidden+'" aria-label="Показывать расчёт прогрессии" title="'+(app.progressionHidden?'Показать':'Скрыть')+' расчёт прогрессии" onclick="ST.toggleProgression(this)">'+journalIcon('progression')+'</button>';
   html+=renderJournalModeControls();
@@ -4208,7 +4212,7 @@ function renderPreviousExecutions(exercise){
 function journalIcon(kind){
   var names={progression:'calculator',undo:'undo-2',redo:'redo-2',back:'arrow-left',forward:'arrow-right',close:'x',
     stats:'chart-no-axes-combined',account:'user-round',eye:'eye',calendar:'calendar-days',
-    add:'plus',statistics:'chart-column',help:'circle-help',edit:'pencil',workouts:'clipboard-list',template:'layout-grid',compact:'list-checks',check:'check',settings:'settings'};
+    add:'plus',statistics:'chart-column',help:'circle-help',edit:'pencil',workouts:'clipboard-list',template:'layout-grid',compact:'list-checks',check:'check'};
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#'+names[kind]+'"/></svg>';
 }
 
@@ -4418,8 +4422,8 @@ function workoutNumberSummary(day){
   var result=workoutEnergyEstimate(day);
   var minutes=result?.seconds==null?'—':Math.round(result.seconds/60);
   var kcal=result?.kcal?.total??'—';
-  return '<span><strong>'+minutes+'</strong><small>мин</small></span>'+
-    '<span><strong>'+kcal+'</strong><small>ккал</small></span>';
+  return '<span><strong'+(minutes==='—'?'':' class="st-workout-minutes"')+'>'+minutes+'</strong><small>мин</small></span>'+
+    '<span><strong'+(kcal==='—'?'':' class="st-workout-calories"')+'>'+kcal+'</strong><small>ккал</small></span>';
 }
 function updateWorkoutNumberMetrics(){
   var sessions=new Map(currentWorkout().sessions.map(function(day){return [day.session_id,day];}));
