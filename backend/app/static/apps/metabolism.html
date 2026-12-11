@@ -510,36 +510,35 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
   #metabolism-app #calculate #personal-form .gender label{font-size:12px}
 }
 
-#metabolism-app > .top {display:flex;align-items:center;gap:5px;flex-wrap:nowrap;background:#fff}
-#metabolism-app > .top .variants,#metabolism-app > .top .sections {flex:none;display:flex;gap:2px;max-width:none;margin:0;padding:2px;background:#e7ebf0;border-radius:8px;align-items:center}
-#metabolism-app > .top :is(.variants,.sections) button {white-space:nowrap;min-width:0;min-height:32px;padding:2px 7px;border:0;border-radius:6px;background:transparent;color:var(--ed-color-ink,#17191e);font-weight:700}
-#metabolism-app > .top :is(.variants,.sections) button:is([aria-pressed=true],[aria-selected=true],.active) {background:#fff;color:var(--ed-work-action)}
-#metabolism-app > .top :is(.toolbar-help,.toolbar-cabinet,.ed-app-switch-trigger) {height:36px;min-height:36px;color:var(--ed-work-action)}
-#metabolism-app > .top .ed-product-client-row {margin:0}
-#metabolism-app > .top .variants {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:clamp(190px,24vw,300px)}
-#metabolism-app > .top .toolbar-help {margin-inline-start:auto}
-#metabolism-app :is(#calculate,#compare) {scroll-margin-top:52px}
-#metabolism-app #metabolism-owner-controls:empty {display:none}
-#metabolism-app > .top .ed-product-client-row .ed-client-button {border:1px solid var(--ed-work-border);background:#fff;font:650 13px/1.25 var(--ed-font-body);padding:4px 8px}
+
+#metabolism-app > .top {display:flex;align-items:center;gap:5px;flex-wrap:wrap;background:#fff}
+#metabolism-app > .top .variants {flex:1 1 190px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;max-width:510px;margin:0;margin-inline-end:auto;padding:0}
+#metabolism-app > .top .variants button {white-space:nowrap;min-width:0;min-height:36px}
+#metabolism-app > .top :is(.toolbar-help,.toolbar-cabinet,.ed-app-switch-trigger,#compare-toggle) {height:36px;min-height:36px;color:var(--ed-work-action)}
+#metabolism-app > .top :is(.ed-product-client-row,#metabolism-owner-controls:not(:empty)) {order:-1;flex:0 0 100%;width:100%;margin:0}
+#metabolism-app #metabolism-owner-controls:empty,#metabolism-app > .top #metabolism-reset-slot:empty {display:none}
+#metabolism-app > .top #metabolism-owner-controls .ed-app-switch-bar {padding:0;margin:0;border:0}
+#metabolism-app > .top .ed-client-button {width:100%;max-width:none;min-height:34px;padding:4px 8px;justify-content:space-between}
 #metabolism-app[data-diary-metabolism] > .top > :not(.variants) {display:none!important}
 #metabolism-app[data-diary-metabolism] > .top {position:static;border:0;box-shadow:none;padding-inline:0}
 @media(max-width:850px) {
- #metabolism-app > .top {display:grid;grid-template-columns:minmax(0,1fr) repeat(2,max-content);gap:4px}
- #metabolism-app > .top .variants {grid-column:1/-1;width:100%}
- #metabolism-app > .top .sections {justify-self:start}
- #metabolism-app > .top .ed-product-client-row,#metabolism-app > .top #metabolism-owner-controls:not(:empty) {grid-column:1/-1;grid-row:1;margin:0}
- #metabolism-app > .top #metabolism-owner-controls:empty,#metabolism-app > .top #metabolism-reset-slot:empty {display:none}
+ #metabolism-app > .top .variants {flex:1 1 130px}
+ #metabolism-app > .top .ed-client-button {min-height:28px}
+ #metabolism-app > .top .variants button {font-size:clamp(10px,2.9vw,13px);padding-inline:3px}
+ #metabolism-app > .top :is(.toolbar-help,.toolbar-cabinet,#compare-toggle) {flex:0 0 34px;width:34px;min-height:34px;height:34px}
+}
+@media(max-width:380px) {
+ #metabolism-app > .top {gap:3px}
+ #metabolism-app > .top .ed-product-switch-trigger {min-width:56px;padding-inline:4px}
+ #metabolism-app > .top .variants {flex-basis:118px}
 }
 </style>
   <button class="action" id="admin-account" type="button" hidden aria-label="Выбрать клиента">Выбрать клиента</button>
   <header class="top">
       <div class="variants" id="variants" aria-label="Варианты расчёта"></div>
-      <div class="sections" role="group" aria-label="Режим калькулятора">
-        <button type="button" id="calculate-toggle" aria-pressed="true">Расчёт</button>
-        <button type="button" id="compare-toggle" aria-pressed="false">Сравнение</button>
-      </div>
       <div id="metabolism-owner-controls"></div>
       <div id="metabolism-reset-slot"></div>
+      <button class="icon" id="compare-toggle" type="button" aria-pressed="false" aria-label="Сравнение вариантов" title="Сравнение вариантов"><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chart-column"/></svg></button>
       <button class="icon toolbar-help" data-help="tutorial" aria-label="Инструкция" title="Инструкция"><svg><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></button>
       <a class="ed-app-account-link icon toolbar-cabinet" data-ed-app-navigation href="/lk" aria-label="Личный кабинет" title="Личный кабинет"><svg><use href="/assets/ui-icons/lucide.svg#user-round"/></svg></a>
   </header>
@@ -1270,7 +1269,7 @@ function updatePanels(){
   comparePanel.hidden=!desktop&&!showBoth&&!comparisonOpen;
   calculatePanel.hidden=!desktop&&!showBoth&&comparisonOpen;
   compareToggle.setAttribute('aria-pressed',String(comparisonOpen));
-  $('#calculate-toggle').setAttribute('aria-pressed',String(!comparisonOpen));
+  compareToggle.hidden=desktop;
 }
 function updateLayout(width){
   const desktop=width>=850;
@@ -1304,15 +1303,9 @@ const layoutObserver=new ResizeObserver(([entry])=>{
 });
 layoutObserver.observe(workspace);
 updateLayout(workspaceWidth());
-$('#calculate-toggle').addEventListener('click', () => {
-  comparisonOpen=false;
-  updatePanels();
-  if(root.hasAttribute('data-desktop-layout'))calculatePanel.scrollIntoView({block:'start'});
-});
 compareToggle.addEventListener('click', () => {
-  comparisonOpen=true;
+  comparisonOpen=!comparisonOpen;
   updatePanels();
-  if(root.hasAttribute('data-desktop-layout'))comparePanel.scrollIntoView({block:'start'});
 });
 for (const input of $$('[data-field]')) input.addEventListener('input', () => {
   const field = input.dataset.field;

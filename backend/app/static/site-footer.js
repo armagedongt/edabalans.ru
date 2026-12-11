@@ -20,7 +20,6 @@
 
   var PUBLIC_MOBILE = ['public-mobile-text', 'public-mobile-small', 'public-mobile-panel', 'public-mobile-legal-first', 'public-mobile-contacts-first', 'public-mobile-text-offer-last', 'public-mobile-panel-icons'];
   var dqsInAccount = '#account-app>#dqs-app.account-course[data-edabalans-app="dqs"]';
-  var dqsFullPage = ':is(body>main[data-edabalans-app="dqs"],' + dqsInAccount + ')';
 
   var CSS = [
     '.eb-footer{--eb-footer-gap:29px;box-sizing:border-box;width:100%;padding-block-start:var(--eb-footer-gap);background:transparent;color:inherit;font:var(--ed-text-weight,400) var(--type-body,var(--ed-text-size,16px))/var(--ed-text-leading,1.55) var(--ed-font-body,Manrope,Arial,sans-serif)}',
@@ -41,8 +40,8 @@
     'body>main:is([data-edabalans-app="dqs"],[data-edabalans-app="strength"],[data-edabalans-app="recipes"]):has([data-edabalans-footer-mounted="private-app-inline"]){box-sizing:border-box;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}',
     '#account-app:has(>#dqs-app.account-course[data-edabalans-app="dqs"]>.dqs-shell){min-height:100dvh}',
     dqsInAccount + ':has(>.dqs-shell){display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}',
-    dqsFullPage + ' :is(.dqs-shell,.dqs-body-card),body>main[data-edabalans-app="recipes"]>.recipe-shell{flex:1 0 auto;display:flex;flex-direction:column}',
-    dqsFullPage + ' >[data-edabalans-footer-mounted="private-app-inline"],body>main[data-edabalans-app="recipes"]>[data-edabalans-footer-mounted="private-app-inline"],body>main[data-edabalans-app="strength"]>[data-edabalans-footer-mounted="private-app-inline"]{margin-block-start:auto}',
+    'body>main[data-edabalans-app="recipes"]>.recipe-shell{flex:1 0 auto;display:flex;flex-direction:column}',
+    'body>main[data-edabalans-app="recipes"]>[data-edabalans-footer-mounted="private-app-inline"],body>main[data-edabalans-app="strength"]>[data-edabalans-footer-mounted="private-app-inline"]{margin-block-start:auto}',
     dqsInAccount + ' .eb-app-legal{padding-block-end:max(3px,env(safe-area-inset-bottom))}',
     'body>main:is([data-edabalans-app="dqs"],[data-edabalans-app="strength"],[data-edabalans-app="recipes"]) .eb-app-legal{padding-block-end:max(3px,env(safe-area-inset-bottom))}',
     '@media(min-width:701px){body>main#strength-app:has(>.st-history-bottom-bar)>[data-edabalans-footer-mounted="private-app-inline"]{padding-block-end:17px}}',

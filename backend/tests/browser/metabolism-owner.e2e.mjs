@@ -45,12 +45,11 @@ try{
     if(width===1440){
       assert.equal(await toolbar.locator('.ed-switch-label').innerText(),'Калькулятор метаболизма');
       assert.ok(await toolbar.locator('.ed-switch-label').evaluate(e=>e.scrollWidth<=e.clientWidth));
-      const positions=await page.locator('.top :is(.ed-client-button,.ed-app-switch-trigger,#reset-calculation,#variants)').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return r.top+r.height/2;}));
-      assert.equal(positions.length,4);
-      assert.ok(Math.max(...positions)-Math.min(...positions)<1,'owner desktop controls share one header row');
-      const order=await Promise.all(['#variants','.ed-client-button','#reset-calculation','.ed-app-switch-trigger'].map(selector=>
-        page.locator('.top '+selector).evaluate(node=>node.getBoundingClientRect().left)));
-      assert.ok(order.every((left,index)=>index===0||left>order[index-1]),'presets, account, reset and app are ordered left to right');
+      const [variants,profile,help,apps]=await Promise.all(['#variants','.ed-client-button','.toolbar-help','.ed-app-switch-trigger'].map(selector=>toolbar.locator(selector).boundingBox()));
+      assert.ok(profile.y+profile.height<=variants.y,'The owner selection sits above the app toolbar');
+      assert.ok(Math.abs(profile.x-variants.x)<2 && Math.abs(profile.x+profile.width-apps.x-apps.width)<2,'The owner selection spans the toolbar');
+      assert.ok(variants.x<help.x && help.x<apps.x,'Variants, help and applications share the main row');
+
     }
     await page.locator('.ed-client-button').click();assert.equal(await page.locator('.ed-client-own').isVisible(),true);await capture('native-clients-'+width);await page.keyboard.press('Escape');
     await page.locator('.ed-app-switch-button').click();

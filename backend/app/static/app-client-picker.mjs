@@ -245,7 +245,8 @@ function installStyles() {
       .ed-switch-icon svg,.ed-switch-chevron svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
       .ed-product-switch{min-width:max-content}
       .ed-product-client-row{display:flex;align-items:center;gap:6px;min-width:0;margin:0 0 4px}
-      .ed-product-client-row .ed-client-button{max-width:100%;width:auto;color:var(--ed-work-action,#0879b3)}
+      .ed-product-client-row .ed-client-button{width:100%;max-width:100%;justify-content:space-between;color:var(--ed-work-action,#0879b3)}
+      .ed-product-client-row .ed-client-button::after{margin-inline:8px 3px}
       .ed-product-switch-trigger{justify-content:center;height:36px;min-height:36px}
       @media(max-width:700px){
         .ed-product-switch-trigger .ed-switch-label{display:none}
@@ -305,6 +306,7 @@ export function mount(root, app, context, host, admin) {
       const link = addApplicationLink(nav,app,code,label,admin?.appHref ? new URL(admin.appHref(code,userId),host) : destination(code,userId));
       if (userId && code !== app && ['strength','dqs','metabolism'].includes(code)) link.dataset.appCode = code;
     }
+    if (admin && app === 'dashboard') addApplicationLink(nav,app,'admin','Админка',new URL('/admin',host));
     addProduct('account',appLabels.account);
     for (const [code,label] of Object.entries(appLabels)) if (code !== 'account') addProduct(code,label);
     if (context.dashboard_url) {
@@ -402,8 +404,7 @@ export function mount(root, app, context, host, admin) {
           const row = document.createElement('div');
           row.className = 'ed-product-client-row';
           row.append(clientButton());
-          if (app === 'metabolism') header.querySelector('.sections').after(row);
-          else header.prepend(row);
+          header.prepend(row);
         }
         return;
       }

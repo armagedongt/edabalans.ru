@@ -3635,6 +3635,16 @@ function layoutJournalToolbar(){
   if(header.parentNode!==toolbar)toolbar.append(header);
   var viewActions=toolbar.querySelector('.st-journal-view-actions');
   if(header.nextElementSibling!==viewActions)header.after(viewActions);
+  var history=root.querySelector('.st-session-sticky .st-history-controls');
+  var progression=toolbar.querySelector('.st-progression-toggle');
+  var compactActions=viewActions.querySelector('.st-journal-compact-actions');
+  if(mobile){
+    if(history.parentNode!==compactActions)compactActions.append(history);
+    if(progression&&progression.parentNode!==compactActions)compactActions.append(progression);
+  }else{
+    if(history.parentNode!==toolbar)toolbar.insertBefore(history,templates);
+    if(progression&&progression.parentNode!==viewActions)viewActions.prepend(progression);
+  }
   var add=toolbar.querySelector('.st-toolbar-add');
   if(add!==toolbar.lastElementChild)toolbar.append(add);
   if(!email)return;
@@ -3940,7 +3950,8 @@ function renderJournalModeControls(){
   var current=journalModes[app.journalView];
   return '<div class="st-journal-mode-buttons" role="group" aria-label="Режим журнала">'+desktop+'</div>'+
     '<details class="st-journal-mode-mobile"><summary aria-label="Текущий режим: '+current.title+'">'+current.short+journalChevron()+'</summary>'+
-    '<div class="st-journal-mode-options" role="group" aria-label="Режим журнала">'+mobile+'</div></details>';
+    '<div class="st-journal-mode-options" role="group" aria-label="Режим журнала">'+mobile+
+    '<div class="st-journal-compact-actions" role="group" aria-label="Действия журнала"></div></div></details>';
 }
 function renderJournalHeader(){
   var sessions=currentWorkout().sessions;

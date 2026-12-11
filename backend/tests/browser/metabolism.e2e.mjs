@@ -174,7 +174,7 @@ try {
 
 
   await page.locator('#compare').waitFor({state:'visible'})
-  assert.equal(await page.locator('#compare-toggle').isVisible(),true)
+  assert.equal(await page.locator('#compare-toggle').isVisible(),false)
   assert.deepEqual((await page.locator('#comparison tbody th').allTextContents()).slice(0,3),['Энергобаланс','Дефицит','Рацион'])
   assert.equal(await page.locator('#comparison thead button[data-select-variant]').allTextContents().then(names=>names.join(', ')), 'Базовый, Шаги +, Трен +')
   await page.locator('#comparison [data-select-variant="1"]').first().click()
@@ -311,7 +311,7 @@ try {
     }
     await capture('variant-editor-'+width)
     await page.locator('#variants-dialog [data-close]').click()
-    if(mobileComparison)await page.locator('#calculate-toggle').click()
+    if(mobileComparison)await page.locator('#compare-toggle').click()
     await page.locator('#personal').evaluate(node=>node.open=true)
     const columns=await page.locator('.person-fields label').evaluateAll(fields=>fields.map(field=>field.getBoundingClientRect().left))
     const genders=await page.locator('.gender label').evaluateAll(labels=>labels.map(label=>label.getBoundingClientRect().left))

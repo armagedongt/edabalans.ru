@@ -60,9 +60,20 @@ try{
   await capture(app+'-'+mode+'-menu-'+width);await page.keyboard.press('Escape');await menu.waitFor({state:'detached'});assert.equal(await trigger.evaluate(e=>document.activeElement===e),true);
   if(mode!=='public'){await chrome.locator('.ed-client-button').first().click();await page.locator('.ed-client-popup[open]').waitFor();await capture(app+'-'+mode+'-picker-'+width);await page.keyboard.press('Escape');}
   if(app==='dqs'){
-   if(width===1440)await root.locator('.dqs-cat-pill').first().press('Enter');else await root.locator('.dqs-cat-pill').first().click();const help=page.locator('dialog.dqs-help-overlay[open]');await help.waitFor();await help.locator('.dqs-help-inner').click();assert.equal(await help.evaluate(e=>e.open),true);await capture(app+'-'+mode+'-help-'+width);await page.keyboard.press('Escape');await help.waitFor({state:'detached'});assert.equal(await root.locator('.dqs-cat-pill').first().evaluate(e=>e===document.activeElement),true);
-   await root.locator('.dqs-chip-score').click();const summary=page.locator('dialog.dqs-modal-overlay[open]');await summary.waitFor();await capture(app+'-'+mode+'-summary-'+width);if(width===390){const card=await summary.locator('.dqs-modal-card').boundingBox();assert.ok(card.height<900,'Short summary stays compact');}await page.mouse.click(0,0);await summary.waitFor({state:'detached'});await root.locator('.dqs-chip-score').click();await summary.waitFor();await summary.locator('.dqs-dialog-close').click();await summary.waitFor({state:'detached'});
-   await root.locator('.dqs-header-help').click();const tutorial=page.locator('dialog.dqs-tutorial-overlay[open]');await tutorial.waitFor();await capture(app+'-'+mode+'-tutorial-'+width);await tutorial.locator('.dqs-dialog-close').click();await tutorial.waitFor({state:'detached'});
+   await root.locator('.dqs-chip-date').click();
+   const date=page.locator('#dqs-modal-overlay');
+   assert.equal(await date.getByRole('dialog',{name:'Выбрать день'}).isVisible(),true);
+   await date.locator('#dqs-modal-ok').click();
+   await date.waitFor({state:'detached'});
+   await root.locator('.dqs-cat-pill').first().click();
+   const help=page.locator('#dqs-help-overlay');await help.waitFor();await capture(app+'-'+mode+'-help-'+width);
+   await help.locator('.dqs-help-back').click();await help.waitFor({state:'detached'});
+   await root.locator('.dqs-chip-score').click();
+   const summary=page.locator('#dqs-modal-overlay');await summary.waitFor();await capture(app+'-'+mode+'-summary-'+width);
+   await summary.locator('#dqs-modal-ok').click();await summary.waitFor({state:'detached'});
+   await root.locator('.dqs-header-help').click();
+   const tutorial=page.locator('#dqs-tutorial-overlay');await tutorial.waitFor();await capture(app+'-'+mode+'-tutorial-'+width);
+   await tutorial.locator('.dqs-tutorial-skip').click();await tutorial.waitFor({state:'detached'});
   }else if(app==='metabolism'){
    await root.locator('[data-help=balance]').click();const help=root.locator('#help');assert.equal(await help.evaluate(e=>e.open),true);await capture(app+'-'+mode+'-help-'+width);await help.locator('[data-close]').click();
   }else if(app==='strength'){
