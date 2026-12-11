@@ -1591,7 +1591,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261211-journal-modes">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261211-journal-toolbar">
 <script src="/assets/strength-journal-model.js?v=20261211-journal-modes"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js"></script>
@@ -3583,18 +3583,16 @@ function rememberTrainingAnchor(axis){
 function placeJournalAccount(){
   var separate=root.querySelector('.st-journal-account'),toolbar=root.querySelector('.st-session-toolbar');
   var header=root.querySelector('.st-top'),email=root.querySelector('.st-top-email');
-  // A scrollbar can narrow the journal without changing the browser window.
-  var gutter=window.innerWidth-document.documentElement.clientWidth;
-  var mobile=Math.min(window.innerWidth,root.clientWidth+gutter)<820;
+  var mobile=root.clientWidth<700;
   root.dataset.journalHeader=mobile?'mobile':'desktop';
-  if(!separate||!toolbar||!header||!email)return;
+  if(!separate||!toolbar||!header)return;
+  var templates=toolbar.querySelector('.st-template-row');
+  if(header.parentNode!==toolbar)toolbar.append(header);
+  if(!email)return;
   if(mobile){
-    if(header.parentNode!==separate)separate.append(header);
-    if(email.parentNode!==header)header.prepend(email);
-  }else{
-    var templates=toolbar.querySelector('.st-template-row');
-    if(email.parentNode!==toolbar)toolbar.insertBefore(email,templates);
-    if(header.parentNode!==toolbar)toolbar.insertBefore(header,templates);
+    if(email.parentNode!==separate)separate.append(email);
+  }else if(email.parentNode!==toolbar){
+    toolbar.insertBefore(email,templates);
   }
 }
 
@@ -4237,7 +4235,7 @@ function compactWorkoutDate(date){
 }
 function journalDateField(index,session,compact=false){
   return '<span class="st-date-field"><input class="st-journal-date-text" type="text" lang="ru" placeholder="Дата" maxlength="10" aria-label="Дата тренировки'+workoutNumberSuffix(session)+'" value="'+esc(compact?compactWorkoutDate(session.date):formatDate(session.date))+'" readonly onclick="ST.openDatePicker('+index+',event)">'+
-    (compact?'':'<button class="st-date-picker" type="button" aria-label="Календарь тренировки'+workoutNumberSuffix(session)+'" onclick="ST.openDatePicker('+index+',event)">'+journalIcon('calendar')+'</button>')+'</span>';
+    '<button class="st-date-picker" type="button" aria-label="Календарь тренировки'+workoutNumberSuffix(session)+'" onclick="ST.openDatePicker('+index+',event)">'+journalIcon('calendar')+'</button></span>';
 }
 function journalSendPlan(index,session){
   return '<button class="st-send-plan" hidden data-strength-send-plan data-session-index="'+index+'" onclick="ST.sendTelegram('+index+')" aria-label="Отправить план'+workoutNumberSuffix(session)+'" title="Отправить план'+workoutNumberSuffix(session)+'"><span class="st-send-plane" aria-hidden="true"></span></button>';
