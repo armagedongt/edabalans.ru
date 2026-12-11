@@ -2,6 +2,7 @@
  'use strict';
  const root=document.getElementById('diary-three-tables'),$=s=>root.querySelector(s),source=root.dashboardSource;
  const {mountClientDiaryView}=await import('/admin/static/client-dashboard-view.mjs');
+ const {positionClientPopup}=await import('/assets/app-client-picker.mjs?v=20261211-favorite-stars');
  root.classList.add('client-diary-view');
  for(const [oldKey,newKey] of [['client-dashboard-column-widths-v3','client-dashboard:columns'],['client-dashboard-chart-v2','client-dashboard:chart']]){
   try{if(localStorage.getItem(newKey)===null&&localStorage.getItem(oldKey)!==null)localStorage.setItem(newKey,localStorage.getItem(oldKey));}catch{}
@@ -20,7 +21,7 @@
  delete root.dashboardSource;root.dashboardCanLeave=view.canLeave;root.dashboardView=view;
  const abort=new AbortController(),on=(node,type,fn)=>node.addEventListener(type,fn,{signal:abort.signal});
  const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#'+name+'"></use></svg>';
- for(const button of root.querySelectorAll('[data-toolbar-icon]'))button.innerHTML=icon(button.dataset.toolbarIcon);
+ for(const button of root.querySelectorAll('[data-toolbar-icon]'))button.insertAdjacentHTML('afterbegin',icon(button.dataset.toolbarIcon));
  $('[data-range-toggle]').innerHTML=icon('layout-grid');
  $('[data-header-toggle]').innerHTML=$('[data-header-restore]').innerHTML=icon('chevron-down');
  $('[data-header-toggle] svg').style.transform='rotate(180deg)';
@@ -33,6 +34,11 @@
   }
  }
  function setHeaderHidden(on){
+  if(on&&!headerHidden){
+   const {left,top,width,height}=$('[data-header-toggle]').getBoundingClientRect();
+   const restore=$('[data-header-restore]');
+   Object.assign(restore.style,{left:'calc(100vw - '+(innerWidth-left)+'px)',right:'auto',top:top+'px',width:width+'px',height:height+'px'});
+  }
   headerHidden=on;root.classList.toggle('header-hidden',on);
   $('[data-header-toggle]').setAttribute('aria-pressed',String(on));$('[data-header-restore]').hidden=!on;syncOwner();
   window.dispatchEvent(new Event('resize'));
@@ -43,7 +49,10 @@
  on($('[data-range-toggle]'),'click',e=>{const hidden=!$('.header-range').hidden;$('.header-range').hidden=hidden;e.currentTarget.setAttribute('aria-expanded',String(!hidden));e.currentTarget.setAttribute('aria-label',hidden?'Показать шкалу дней':'Скрыть шкалу дней');e.currentTarget.title=hidden?'Показать шкалу дней':'Скрыть шкалу дней';});
  const notes=$('#client-notes'),notesAnchor=document.createComment('consultation-notes'),drawer=$('#notes-drawer');
  notes.before(notesAnchor);
- on($('[data-notes-open]'),'click',()=>{drawer.append(notes);$('[data-notes-close]').hidden=false;drawer.showModal();});
+ const notesButton=$('[data-notes-open]');
+ const positionNotes=()=>{if(drawer.open)positionClientPopup(drawer,notesButton);};
+ on(notesButton,'click',()=>{drawer.append(notes);$('[data-notes-close]').hidden=false;drawer.showModal();positionNotes();});
+ on(window,'resize',positionNotes);
  on($('[data-notes-close]'),'click',()=>drawer.close());
  on(drawer,'close',()=>{notesAnchor.after(notes);$('[data-notes-close]').hidden=true;$('[data-notes-open]').focus({preventScroll:true});});
  on(drawer,'click',e=>{if(e.target===drawer){const r=drawer.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)drawer.close();}});

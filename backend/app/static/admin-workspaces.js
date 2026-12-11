@@ -3,8 +3,10 @@
 
   const workspaces = [
     ["admin", "Админка", "/admin"],
-    ["clients", "Клиенты", "/admin/client-board/"],
+    ["clients", "CRM", "/admin/client-board/"],
     ["bots", "Боты", "/admin/messaging"],
+    ["training", "Тренировки", "/admin/endurance/"],
+    ["health", "Здоровье", "/admin/personal/health"],
   ];
 
   for (const heading of document.querySelectorAll("[data-admin-workspace]")) {
@@ -37,32 +39,12 @@
   for (const header of document.querySelectorAll("[data-admin-header]")) {
     const row = header.querySelector("[data-admin-header-row]");
     const sections = header.querySelector("[data-admin-sections]");
-    const links = Array.from(header.querySelectorAll("[data-admin-overflow]"));
-    const compact = matchMedia("(max-width: 1050px)");
-    const menu = document.createElement("details");
-    menu.className = "admin-header-menu";
-    const trigger = document.createElement("summary");
-    trigger.textContent = "⋯";
-    trigger.setAttribute("aria-label", "Другие действия");
-    const panel = document.createElement("div");
-    panel.className = "admin-header-more";
-    menu.append(trigger, panel);
-    row.append(menu, ...header.querySelectorAll("[data-admin-terminal]"));
-    const locations = links.map(link => {
-      const anchor = document.createComment("admin-header-action");
-      link.before(anchor);
-      return anchor;
-    });
+    const compact = matchMedia("(max-width: 950px)");
+    row.append(...header.querySelectorAll("[data-admin-terminal]"));
 
     function adapt() {
       header.toggleAttribute("data-compact", compact.matches);
-      menu.hidden = !compact.matches || links.length === 0;
-      menu.open = false;
       if (sections) sections.open = !compact.matches;
-      links.forEach((link, index) => {
-        if (compact.matches) panel.append(link);
-        else locations[index].after(link);
-      });
     }
 
     if (sections) {
@@ -87,13 +69,13 @@
 
     document.addEventListener("pointerdown", event => {
       if (document.querySelector("dialog[open]")) return;
-      for (const details of [menu, sections]) {
+      for (const details of [sections]) {
         if (details?.open && (details !== sections || compact.matches) && !details.contains(event.target)) details.open = false;
       }
     });
     document.addEventListener("keydown", event => {
       if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
-      const details = [menu, compact.matches ? sections : null].find(item => item?.open);
+      const details = compact.matches && sections?.open ? sections : null;
       if (details) {
         details.open = false;
         details.querySelector("summary").focus();

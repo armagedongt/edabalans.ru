@@ -3632,31 +3632,11 @@ function layoutJournalToolbar(){
   root.dataset.journalHeader=mobile?'mobile':'desktop';
   if(!separate||!toolbar||!header)return;
   var templates=toolbar.querySelector('.st-template-row');
-  var more=toolbar.querySelector('.st-journal-more');
-  var actions=more.querySelector('.st-journal-more-actions');
-  var history=toolbar.querySelector('.st-history-controls');
-  var edit=toolbar.querySelector('.st-template-edit');
-  var editContainer=mobile&&root.clientWidth<340?actions:templates;
-  var progression=toolbar.querySelector('.st-progression-toggle');
-  var viewActions=toolbar.querySelector('.st-journal-view-actions');
-  if(mobile){
-    if(history.parentNode!==actions)actions.prepend(history);
-    if(progression&&progression.parentNode!==actions)actions.append(progression);
-  }else{
-    if(history.parentNode!==toolbar)toolbar.insertBefore(history,more);
-    if(progression&&progression.parentNode!==viewActions)viewActions.prepend(progression);
-    more.open=false;
-  }
-  if(edit.parentNode!==editContainer)editContainer.append(edit);
   if(header.parentNode!==toolbar)toolbar.append(header);
+  var viewActions=toolbar.querySelector('.st-journal-view-actions');
+  if(header.nextElementSibling!==viewActions)header.after(viewActions);
   var add=toolbar.querySelector('.st-toolbar-add');
   if(add!==toolbar.lastElementChild)toolbar.append(add);
-  var stats=toolbar.querySelector('.st-header-tools [aria-label="Статистика"],.st-journal-more-actions [aria-label="Статистика"]');
-  var statsContainer=mobile&&root.clientWidth<405?actions:header.querySelector('.st-header-tools');
-  if(stats&&stats.parentNode!==statsContainer){
-    if(statsContainer===actions)actions.append(stats);
-    else statsContainer.querySelector('.st-help').after(stats);
-  }
   if(!email)return;
   if(mobile){
     if(separate.parentNode!==toolbar.parentNode)toolbar.before(separate);
@@ -3686,14 +3666,12 @@ APP_CONTEXT.canSwitchClient = function(){
   return !app.startingDraft && !app.saving && !app.saveError && !Object.values(app.saveTimers).some(Boolean);
 };
 
-function renderHeaderEmail(expandable){
+function renderHeaderEmail(){
   var email=esc((app.selectedUser || {}).email || app.email);
   if(templatePageOpen()&&document.body.classList.contains('admin-strength-managed')){
     return '<div class="st-top-email"><button type="button" class="ed-client-button" data-template-client aria-label="Выбрать клиента" aria-haspopup="dialog" title="'+email+'"><span>'+email+'</span></button></div>';
   }
-  return '<div class="st-top-email"><span class="st-email-plain">'+email+'</span>'+
-    (expandable?'<details class="st-email-menu"><summary title="'+email+'"><span>'+email+'</span>'+journalChevron()+'</summary>'+
-    '<div class="st-email-panel"><span>'+email+'</span><a href="'+esc(ACCOUNT_URL)+'">Личный кабинет</a></div></details>':'')+'</div>';
+  return '<div class="st-top-email" hidden></div>';
 }
 function renderApplicationAnchor(){
   return '<a class="st-icon-link ed-app-account-link" data-ed-app-navigation href="'+esc(ACCOUNT_URL)+'" aria-label="Личный кабинет" title="Личный кабинет">'+journalIcon('account')+'</a>';
@@ -3705,7 +3683,7 @@ function renderHeaderNavigation(active){
     renderApplicationAnchor()+'</nav>';
 }
 function commonHeader(journal){
-  return '<div class="st-card st-header'+(journal?' st-journal-account':'')+'"><div class="st-top">'+renderHeaderEmail(journal)+
+  return '<div class="st-card st-header'+(journal?' st-journal-account':'')+'"><div class="st-top">'+renderHeaderEmail()+
     '<select class="st-scale-button" '+(SHOW_INTERNAL_SCALE?'':'hidden')+' onchange="ST.setScale(this.value)" title="Масштаб интерфейса" aria-label="Масштаб интерфейса">'+Array.from({length:21},function(_,index){var value=50+index*5;return '<option value="'+value+'"'+(app.scale===value?' selected':'')+'>'+value+'%</option>';}).join('')+'</select>'+
     renderHeaderNavigation()+'</div>';
 }
@@ -3714,7 +3692,7 @@ function renderInternalHeader(title,options){
   return '<header class="st-internal-toolbar st-shared-toolbar'+(options.template?' st-template-board-heading':'')+(options.headingId?' st-guide-header':'')+'">'+
     '<button type="button" class="st-modal-btn st-manager-back'+(options.closeClass?' '+options.closeClass:'')+'" onclick="'+(options.close?'ST.closeModal()':'ST.setMainTab(\'training\')')+'" aria-label="'+backLabel+'">'+journalIcon('back')+'</button>'+
     '<h2'+(options.headingId?' id="'+options.headingId+'"':'')+'>'+title+'</h2>'+
-    renderHeaderEmail(true)+(options.headingId?'':(options.actions||renderHeaderNavigation(options.active)))+'</header>';
+    renderHeaderEmail()+(options.headingId?'':(options.actions||renderHeaderNavigation(options.active)))+'</header>';
 }
 
 function renderStatsHeader(){
@@ -3724,7 +3702,7 @@ function renderStatsHeader(){
     '<nav class="st-types" aria-label="Разделы статистики">'+views.map(function(view){
       var active=app.statsTab===view[0];
       return '<button type="button" class="st-type '+(active?'active':'')+'"'+(active?' aria-current="page"':'')+' onclick="ST.setMainTab(\'stats\',\''+view[0]+'\')">'+view[1]+'</button>';
-    }).join('')+'</nav>'+renderHeaderEmail(true)+renderApplicationAnchor()+'</header>';
+    }).join('')+'</nav>'+renderHeaderEmail()+renderApplicationAnchor()+'</header>';
 }
 
 function renderAdminList(){
@@ -3970,8 +3948,7 @@ function renderJournalHeader(){
     ? '<span class="st-admin-brand"><img src="/assets/brain-logo.png" alt=""><span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span></span>'
     : '';
   var html='<div class="st-session-sticky"><div class="st-session-toolbar st-shared-toolbar">'+adminBrand+historyButtons(false,true)+
-    '<details class="st-journal-more"><summary aria-label="Действия журнала" title="Действия журнала"><span aria-hidden="true">⋯</span></summary>'+
-    '<div class="st-journal-more-actions"></div></details>'+renderTypes()+'<div class="st-toolbar-side st-journal-view-actions">';
+    renderTypes()+'<div class="st-toolbar-side st-journal-view-actions">';
   if(app.canCoach&&app.canCalculateProgression)html+='<button type="button" class="st-progression-toggle" aria-pressed="'+!app.progressionHidden+'" aria-label="Показывать расчёт прогрессии" title="'+(app.progressionHidden?'Показать':'Скрыть')+' расчёт прогрессии" onclick="ST.toggleProgression(this)">'+journalIcon('progression')+'</button>';
   html+=renderJournalModeControls();
   html+='<button type="button" class="st-plan-visibility-toggle" hidden aria-pressed="'+app.planHidden+'" onclick="ST.togglePlanVisibility(this)" aria-label="Скрыть план" title="'+(app.planHidden?'Показать план':'Скрыть план')+'">План</button>';
@@ -8131,7 +8108,7 @@ document.addEventListener(
 
 root.addEventListener('click',function(event){
   if(!event.target.closest('[data-chart-rpe]'))root.querySelectorAll('.st-chart-tooltip:not([hidden])').forEach(function(tip){tip.hidden=true;});
-  var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open],.st-analysis-picker[open],.st-journal-mode-mobile[open],.st-journal-more[open]');
+  var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open],.st-analysis-picker[open],.st-journal-mode-mobile[open]');
   if(dropdown&&!dropdown.contains(event.target))dropdown.open=false;
 });
 
@@ -8169,7 +8146,7 @@ root.addEventListener('touchcancel',finishJournalPinch);
 
 document.addEventListener('keydown',function(event){
   if(app.startingDraft)return;
-  var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open],.st-journal-mode-mobile[open],.st-journal-more[open]');
+  var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open],.st-journal-mode-mobile[open]');
   if(dropdown&&event.key==='Escape'){dropdown.open=false;dropdown.querySelector('summary').focus();return;}
   if(app.modal&&(app.modal.returnOverview||['journalExerciseRemoval','sessionDate','deleteWorkout','workoutOverview','calendarDay','statsDate','exerciseMove','analyticsHelp','analyticsCalendar','analysisDialog','confirmDelivery','note','continueToday'].includes(app.modal.type))){
     if(event.key==='Escape'){

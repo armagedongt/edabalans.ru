@@ -12,13 +12,17 @@ export function applicationIcon(code) {
   return switchIcon(code === 'account' ? 'user-round' : 'layout-grid','ed-switch-icon');
 }
 
+export function positionClientPopup(dialog, button) {
+  const rect = button.getBoundingClientRect();
+  dialog.style.setProperty('--picker-left', Math.max(12, Math.min(rect.left, document.documentElement.clientWidth - dialog.offsetWidth - 12)) + 'px');
+  dialog.style.setProperty('--picker-top', Math.max(12, Math.min(rect.bottom + 6, innerHeight - 180)) + 'px');
+}
+
 export function bindApplicationMenu(button, app, label, createPanel) {
   installStyles();
   button.classList.add('ed-app-switch-button','ed-app-switch-trigger');
   const icon = switchIcon('user-round','ed-switch-icon');
-  const compactIcon = button.classList.contains('ed-product-switch-trigger') && appEmoji[app]
-    ? applicationIcon(app).replace('ed-switch-icon', 'ed-switch-icon ed-switch-product-icon') : '';
-  button.innerHTML = icon+compactIcon+'<span class="ed-switch-label"></span>'+switchIcon('chevron-down','ed-switch-chevron');
+  button.innerHTML = icon+'<span class="ed-switch-label"></span>'+switchIcon('chevron-down','ed-switch-chevron');
   button.title = button.getAttribute('aria-label') || 'Выбрать приложение';
   button.querySelector('.ed-switch-label').textContent = label || appLabels[app] || 'Дашборд клиента';
   button.removeAttribute('aria-haspopup');
@@ -82,7 +86,7 @@ function appMenuSlot(app, createPanel, product = false) {
   const slot = document.createElement('div');
   slot.className = 'ed-anchored-app-switch' + (product ? ' ed-product-switch' : '');
   slot.append(button);
-  const close = bindApplicationMenu(button,app,(app === 'metabolism' ? 'Метаболизм' : appLabels[app]) || 'Дашборд',createPanel);
+  const close = bindApplicationMenu(button,app,(app==='dqs'?'Diet Quality Score':appLabels[app]) || 'Дашборд',createPanel);
   return {slot,close};
 }
 
@@ -177,8 +181,8 @@ function installStyles() {
     const style = document.createElement('style');
     style.id = 'app-client-picker-style';
     style.textContent = `
-      .ed-client-button{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-height:32px;padding:2px 6px;border:1px solid var(--ed-app-line,#e7e7ef);border-radius:8px;background:#fff;color:inherit;font:inherit;cursor:pointer;text-align:left}
-      .ed-client-button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.ed-client-button:after{content:'▾';flex:none;color:var(--ed-work-action,#0879b3)}
+      .ed-client-button{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-height:34px;padding:4px 8px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:#fff;color:var(--ed-work-action,#0879b3);font:650 13px/1.25 var(--ed-font-body,Manrope,sans-serif);cursor:pointer;text-align:left}
+      .ed-client-button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.ed-client-button:after{content:'';flex:none;width:7px;height:7px;margin-inline:2px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
       .ed-client-button:focus-visible,.ed-client-popup :focus-visible{outline:2px solid var(--ed-work-action,#0879b3);outline-offset:2px}
       .admin-product-toolbar>.ed-anchored-app-switch{order:-1}
       .admin-product-toolbar:has(.ed-app-switch-inline){z-index:1200}
@@ -194,8 +198,8 @@ function installStyles() {
         #strength-app .st-top:has(>.ed-app-switch-button)>.st-top-email{flex:1 1 50%}
         #strength-app .ed-app-switch-button{order:1;font-size:11px;margin-left:auto}
       }
-      .ed-client-popup{box-sizing:border-box;position:fixed;inset:var(--picker-top,12px) auto auto var(--picker-left,12px);margin:0;padding:12px;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - var(--picker-top,12px) - 12px);overflow:hidden;border:1px solid var(--ed-work-border,#b9dff3);border-radius:16px;background:#fff;color:#17172b;box-shadow:0 10px 35px #17172b22;font:14px/1.4 var(--ed-font-body,Manrope,Arial,sans-serif)}
-      html:root:has(.ed-client-popup[open]){overflow:hidden;scrollbar-gutter:auto}
+      .ed-client-popup{box-sizing:border-box;position:fixed;inset:var(--picker-top,12px) auto auto var(--picker-left,12px);margin:0;padding:12px;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - var(--picker-top,12px) - 12px);overflow:hidden;overscroll-behavior:contain;border:1px solid var(--ed-work-border,#b9dff3);border-radius:16px;background:#fff;color:#17172b;box-shadow:0 10px 35px #17172b22;font:14px/1.4 var(--ed-font-body,Manrope,Arial,sans-serif)}
+      html:root:has(.ed-client-button){scrollbar-gutter:stable}
       .ed-client-popup[open]{display:flex;flex-direction:column;gap:8px}
       .ed-client-popup::backdrop{background:transparent}
       .ed-client-popup header{display:flex;align-items:center;gap:6px}
@@ -247,16 +251,8 @@ function installStyles() {
         .ed-product-switch-trigger .ed-switch-label{display:none}
         .ed-product-switch-trigger{height:var(--ed-app-tool-size,34px);min-height:var(--ed-app-tool-size,34px);min-width:48px;gap:3px;padding-inline:4px}
         .ed-product-switch-trigger :is(.ed-switch-icon,.ed-switch-chevron){width:17px}
-        .ed-product-client-row .ed-client-button{min-height:26px;padding:2px 3px;border:0;background:transparent;text-decoration:underline;text-underline-offset:2px}
-        .ed-product-client-row .ed-client-button:after{display:none}
-        .admin-product-toolbar #admin-managed-person{min-height:26px;padding:2px 3px;border:0;background:transparent;text-decoration:underline;text-underline-offset:2px}
-        .admin-product-toolbar #admin-managed-person:after{display:none}
-      }
-      .ed-app-switch-trigger .ed-switch-product-icon{display:none}
-      @media(max-width:700px){
-        .ed-product-switch-trigger:has(.ed-switch-product-icon){min-width:calc(2 * var(--ed-app-tool-size,34px));justify-content:space-between}
-        .ed-product-switch-trigger:has(.ed-switch-product-icon)>.ed-switch-icon{display:none}
-        .ed-product-switch-trigger:has(.ed-switch-product-icon)>.ed-switch-product-icon{display:grid}
+        .ed-product-switch-trigger{min-width:calc(2 * var(--ed-app-tool-size,34px));justify-content:space-between}
+        .ed-product-client-row .ed-client-button{min-height:28px}
       }
       .ed-app-switch-trigger[aria-expanded="true"] .ed-switch-chevron svg{transform:rotate(180deg)}
       #strength-app .ed-strength-app-switch .ed-app-switch-trigger{min-width:0;font:700 13px/1.25 var(--ed-font-body,Manrope,Arial,sans-serif)}
@@ -393,19 +389,21 @@ export function mount(root, app, context, host, admin) {
     }
     if (productHeaders.has(app)) {
       for (const anchor of root.querySelectorAll('[data-ed-app-navigation]')) anchor.replaceWith(appSwitchButton(true));
-      const header = root.querySelector({dqs:'.dqs-sticky',strength:'.st-top, .st-analysis-header, .st-internal-toolbar',metabolism:'.workspace > .top',recipes:'.recipe-shell > .recipe-heading'}[app]);
+      const header = root.querySelector({dqs:'.dqs-sticky',strength:'.st-top, .st-analysis-header, .st-internal-toolbar',metabolism:':scope > .top',recipes:'.recipe-shell > .recipe-heading'}[app]);
       if (header) {
         root.querySelector(':scope > .ed-app-switch-bar')?.remove();
         if (app === 'strength') {
           for (const place of root.querySelectorAll('.st-top-email')) {
             place.classList.add('ed-product-client-row');
+            place.hidden = false;
             if (!place.querySelector('.ed-client-button')) place.replaceChildren(clientButton());
           }
         } else if (!header.querySelector(':scope > .ed-product-client-row')) {
           const row = document.createElement('div');
           row.className = 'ed-product-client-row';
           row.append(clientButton());
-          header.prepend(row);
+          if (app === 'metabolism') header.querySelector('.sections').after(row);
+          else header.prepend(row);
         }
         return;
       }
@@ -641,11 +639,7 @@ export function mount(root, app, context, host, admin) {
       timer = setTimeout(draw,220);
     };
     more.onclick = () => draw(true);
-    function position() {
-      const rect = button.getBoundingClientRect();
-      currentDialog.style.setProperty('--picker-left',Math.max(12,Math.min(rect.left,innerWidth-currentDialog.offsetWidth-12))+'px');
-      currentDialog.style.setProperty('--picker-top',Math.max(12,Math.min(rect.bottom+6,innerHeight-180))+'px');
-    }
+    const position = () => positionClientPopup(currentDialog, button);
     currentDialog.showModal();
     position();
     window.addEventListener('resize',position);

@@ -73,12 +73,8 @@ try{
   assert.equal(strengthLink.searchParams.get('user'),id);
   await page.keyboard.press('Escape');
   await appMenu.waitFor({state:'detached'});
-  const viewSlot=page.locator('.app-header [data-metabolism-view-slot]');
-  await viewSlot.getByRole('button',{name:'Вид телефона',exact:true}).click();
-  assert.equal(await page.locator('#metabolism-app .workspace').evaluate(e=>e.classList.contains('phone')),true);
-  await viewSlot.getByRole('button',{name:'Вид ПК',exact:true}).click();
-  assert.equal(await page.locator('#metabolism-app .workspace').evaluate(e=>e.classList.contains('phone')),false);
-  assert.equal(posted.length,0,'Opening the dashboard and switching view is read-only');
+  assert.equal(await page.getByRole('button',{name:'Вид телефона',exact:true}).count(),0);
+  assert.equal(posted.length,0,'Opening the dashboard is read-only');
   assert.equal(await page.locator('[data-total]').textContent(),'4,0');
   assert.equal(await page.locator('.heat tbody tr').count(),30);
   assert.equal(await page.locator('.data-table tbody tr').count(),30);
@@ -160,18 +156,22 @@ try{
 
   for(const width of [360,390,430,680,681,768,850,851,1024,1050,1051,1056,1200,1201,1440]){
     await page.setViewportSize({width,height:1000});await page.evaluate(()=>scrollTo(0,0));await page.evaluate(()=>document.fonts.ready);
-    assert.equal(await page.evaluate(()=>document.fonts.check('14px Manrope')),true);
+    await page.evaluate(()=>document.fonts.load('14px Manrope','Заметки'));
+    assert.equal(await page.evaluate(()=>document.fonts.check('14px Manrope','Заметки')),true);
     assert.equal(await page.locator('.header-days button').first().evaluate(e=>{const c=getComputedStyle(e);return parseFloat(c.paddingLeft)===0&&parseFloat(c.minHeight)<=24;}),true,'Shared chrome preserves compact day-scale cells');
-    {const boxes=await page.locator('.dashboard-brand,.dashboard-app-title,[data-client],.dashboard-actions').evaluateAll(nodes=>nodes.filter(e=>e.getClientRects().length).map(e=>{const b=e.getBoundingClientRect();return {control:e.className,center:b.top+b.height/2,right:b.right};}));assert.ok(Math.max(...boxes.map(b=>b.center))-Math.min(...boxes.map(b=>b.center))<2,'Desktop header keeps one row');assert.ok(Math.max(...boxes.map(b=>b.right))<=width,'Header actions fit viewport at '+width+'px '+JSON.stringify(boxes));}
-    if(width<=1050){await page.locator('.admin-header-menu>summary').click();const svg=page.locator('.admin-header-more [data-crm-link] svg');assert.ok((await svg.boundingBox()).width<=20,'Moved toolbar icons preserve compact size');if(out)await page.screenshot({path:path.join(out,width+'-menu.png')});await page.keyboard.press('Escape');}
+    const boxes=await page.locator('.dashboard-brand,.dashboard-app-title,[data-client],.dashboard-actions').evaluateAll(nodes=>nodes.filter(e=>e.getClientRects().length).map(e=>{const b=e.getBoundingClientRect();return {center:b.top+b.height/2,right:b.right};}));
+    if (width>680) assert.ok(Math.max(...boxes.map(b=>b.center))-Math.min(...boxes.map(b=>b.center))<2,'Desktop header keeps one row');
+    assert.ok(Math.max(...boxes.map(b=>b.right))<=width,'Header actions fit viewport at '+width+'px');
+    assert.equal(await page.locator('.admin-header-menu').count(),0);
     if(out)await page.screenshot({path:path.join(out,width+'.png'),fullPage:true});
     if([360,430,768,851,1051,1440].includes(width)){
+      const collapse=await page.locator('[data-header-toggle]').boundingBox();
       await page.locator('[data-header-toggle]').click();
       const content=await page.locator('[data-dashboard-content]').boundingBox(),restore=await page.locator('[data-header-restore]').boundingBox();
       assert.equal(await page.locator('#diary-three-tables').evaluate(e=>getComputedStyle(e).overflowY),'visible','Collapsed view keeps ordinary page scrolling');
       if(width>=851){assert.ok(content.x+content.width<=restore.x-8,'Desktop tables leave a small restore gutter');const summary=await page.locator('.summary').boundingBox();assert.ok(summary.x+summary.width<=restore.x-8,'Quality table uses the narrower desktop card');}
       if(width===1440){for(const selector of ['.summary','.data-table','.heat']){const box=await page.locator(selector).boundingBox();assert.ok(box.x+box.width<=restore.x-8,'Fitting desktop tables end before restore button');}}
-      assert.equal(restore.width,29);assert.equal(restore.height,29);
+      for(const key of ['width','height','x','y']) assert.ok(Math.abs(restore[key]-collapse[key])<1,key+' matches the collapse control');
       if(out)await page.screenshot({path:path.join(out,width+'-collapsed.png')});
       await page.locator('[data-header-restore]').click();
     }

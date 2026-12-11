@@ -146,7 +146,6 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
   padding:0;background:#31a65e;color:#fff;border-color:#288f50;
 }
 #strength-app .st-session-toolbar>.st-toolbar-add svg{width:20px;height:20px}
-#strength-app .st-journal-more-actions .st-icon-link{width:var(--st-tool-size)!important;height:var(--st-tool-size);min-width:var(--st-tool-size)!important}
 #strength-app .st-toolbar-add svg{display:block;width:20px;height:20px;stroke-width:2.5;stroke-linecap:round}
 #strength-app .st-modern-tools{gap:5px}
 #strength-app .st-modern-tools button{width:26px;min-width:26px;height:28px;min-height:28px;font-size:16px}
@@ -525,23 +524,7 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 #strength-app .st-session-toolbar .st-header-tools .ed-app-switch-button{width:auto!important;padding-inline:8px}
 @container (max-width:850px){
   #strength-app[data-journal-header="desktop"] .st-session-toolbar .ed-switch-label{display:none}
-  #strength-app[data-journal-header="desktop"] .st-session-toolbar .ed-product-switch-trigger:has(.ed-switch-product-icon)>.ed-switch-icon{display:none}
-  #strength-app[data-journal-header="desktop"] .st-session-toolbar .ed-product-switch-trigger:has(.ed-switch-product-icon)>.ed-switch-product-icon{display:grid}
 }
-#strength-app .st-journal-more{display:none;position:relative}
-#strength-app[data-journal-header="mobile"] .st-journal-more{display:block;flex:none}
-#strength-app .st-journal-more summary{
-  display:grid;place-items:center;box-sizing:border-box;width:var(--st-tool-size);height:var(--st-tool-size);
-  list-style:none;cursor:pointer;border:1px solid var(--st-accent-line);border-radius:7px;background:#fff;color:var(--st-accent);
-}
-#strength-app .st-journal-more summary::-webkit-details-marker{display:none}
-#strength-app .st-journal-more summary span{font-size:20px;font-weight:800;line-height:1}
-#strength-app .st-journal-more-actions{
-  position:absolute;z-index:6;inset:calc(100% + 4px) auto auto 0;display:flex;align-items:center;gap:4px;
-  padding:4px;border:1px solid var(--st-accent-line);border-radius:8px;background:#fff;box-shadow:0 6px 16px #173a5320;
-}
-#strength-app .st-journal-more-actions .st-progression-toggle{font-size:14px}
-#strength-app .st-journal-more-actions .st-progression-toggle svg{width:18px;height:18px}
 #strength-app[data-journal-header="mobile"] .st-session-sticky{
   padding:3px;border:1px solid #dce5ed;border-radius:8px;background:#fff;box-shadow:none;
 }
@@ -549,7 +532,7 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
   margin:0;padding:0 2px 3px;border:0;background:transparent;box-shadow:none;
 }
 #strength-app .st-session-sticky>.st-journal-account .ed-client-button {
-  min-height:25px;height:auto;padding:2px 3px;border:0;background:transparent;
+  min-height:28px;height:auto;padding:4px 8px;border:1px solid var(--ed-work-border);background:#fff;
 }
 #strength-app .st-admin-brand{display:none}
 #strength-app[data-journal-header="desktop"] .st-admin-brand {
@@ -956,3 +939,17 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 
 .st-action-dialog{border-radius:12px;max-height:calc(100dvh - 24px);overscroll-behavior:contain}
 .st-action-dialog::backdrop{background:#17314930}
+
+#strength-app .st-top-email[hidden]{display:none!important}
+#strength-app .st-toolbar-add{color:var(--ed-create-text,#215e42);background:var(--ed-create-surface,#e8f4ec);border-color:var(--ed-create-border,#c7dfce)}
+#strength-app .st-analysis-header{width:100%;max-width:none}
+
+#strength-app[data-journal-header="mobile"] .st-session-toolbar{
+ display:grid;grid-template-columns:max-content minmax(0,1fr) max-content max-content;
+ grid-template-areas:"history app app add" "template template view view";align-items:center
+}
+#strength-app[data-journal-header="mobile"] .st-session-toolbar>.st-history-controls{grid-area:history;display:flex}
+#strength-app[data-journal-header="mobile"] .st-session-toolbar>.st-template-row{grid-area:template;min-width:0}
+#strength-app[data-journal-header="mobile"] .st-session-toolbar>.st-top{grid-area:app;justify-self:end}
+#strength-app[data-journal-header="mobile"] .st-session-toolbar>.st-journal-view-actions{grid-area:view;justify-self:end}
+#strength-app[data-journal-header="mobile"] .st-session-toolbar>.st-toolbar-add{grid-area:add;justify-self:end}

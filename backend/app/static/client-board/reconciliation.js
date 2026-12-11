@@ -58,6 +58,18 @@
   };
 
   window.BoardReconciliation = {active, records, showProfile, loadPerson, fetchAdmin, profileSections, profileEditors, bindProfileEditors, additionalFields};
+  function updateOpenCount(count) {
+    const badge = document.querySelector("[data-reconciliation-count]");
+    if (!badge || typeof count !== "number") return;
+    badge.textContent = count;
+    badge.hidden = count === 0;
+    badge.parentElement.setAttribute("aria-label", count ? "Непонятки: " + count : "Непонятки");
+  }
+
+  if (!active || view !== "reconciliation") {
+    fetchAdmin(apiRoot + "?state=open&limit=1").then(data => updateOpenCount(data.state_counts?.open)).catch(() => {});
+  }
+
   if (!active || !panel) return;
   document.querySelector("#workspace").hidden = true;
   panel.hidden = false;
@@ -111,6 +123,7 @@
     catch (error) { if (current === generation) throw error; return; }
     if (current !== generation) return;
     const stateCounts = data.state_counts || {};
+    updateOpenCount(stateCounts.open);
     const categories = Object.entries(data.category_counts || {}).sort(([a], [b]) => a.localeCompare(b, "ru"));
     if (category && !categories.some(([name]) => name === category)) categories.push([category, 0]);
     panel.innerHTML = `<h2 class="board-history-title">Непонятки</h2>
