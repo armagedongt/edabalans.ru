@@ -354,9 +354,12 @@ body{
   background:#fff;
 }
 
-.dqs-table .dqs-filled > td,
-.dqs-table .dqs-mark-cell[rowspan]{
+.dqs-table .dqs-filled > td{
   background:transparent;
+}
+
+.dqs-table .dqs-mark-cell[rowspan]{
+  background:var(--dqs-group-fill);
 }
 
 
@@ -4311,6 +4314,10 @@ function renderSaveStatus(){
   return `<div class="dqs-save-status" role="status" data-state="${state}">${escapeHtml(saveStatusText)}</div>`;
 }
 
+function diaryCategoryFilled(day, index){
+  return day.p[index] > 0 || day.d[index] === true;
+}
+
 function renderDiary(){
 
   const day =
@@ -4342,7 +4349,7 @@ function renderDiary(){
         : total < 0
           ? 'neg'
           : 'zero';
-    const filled = day.p[i] > 0 || day.d[i] === true;
+    const filled = diaryCategoryFilled(day, i);
 
     let markCell = '';
 
@@ -4387,12 +4394,20 @@ function renderDiary(){
       cat.diversity ===
       'leader'
     ){
+      // The shared checkbox cell spans rows with independent category colors.
+      const colorStops = CATEGORIES.slice(i, i + cat.span).map((category, offset) => {
+        const color = diaryCategoryFilled(day, i + offset)
+          ? `var(--${category.bg.replace('dqs-bg-', 'cat-')})`
+          : '#fff';
+        return `${color} ${100 * offset / cat.span}% ${100 * (offset + 1) / cat.span}%`;
+      }).join(', ');
 
       markCell = `
 
         <td
           class="dqs-mark-cell"
           rowspan="${cat.span}"
+          style="--dqs-group-fill:linear-gradient(to bottom, ${colorStops})"
         >
 
           <div
