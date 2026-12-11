@@ -1,8 +1,6 @@
 body {margin:0;background:#f4f5f8}
 #diary-three-tables {padding:0 12px 12px;min-height:100vh;background:#f4f5f8}
 .client-diary-view .dashboard-toolbar {display:flex;align-items:center;gap:8px;min-height:51px;padding:6px 12px;white-space:nowrap}
-.client-diary-view .dashboard-brand {display:inline-flex;align-items:center;gap:7px;flex:none;color:var(--ed-color-action-hover,#118ed8);text-decoration:none;font:800 14px/1.22 var(--ed-font-brand,Unbounded,Manrope,sans-serif);letter-spacing:var(--ed-brand-tracking,-.055em);text-transform:uppercase}
-.client-diary-view .dashboard-brand img {display:block;width:23px;height:23px;object-fit:contain}
 .client-diary-view .dashboard-toolbar .visually-hidden {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .client-diary-view .dashboard-app-title {flex:none;padding-left:8px;border-left:1px solid var(--line)}
 .client-diary-view .dashboard-app-title .ed-app-switch-trigger {height:34px;min-height:34px;font-size:14px;font-weight:750;border-radius:8px}
@@ -25,8 +23,6 @@ body {margin:0;background:#f4f5f8}
 .client-diary-view #metabolism-section #metabolism-app {background:transparent}
 .client-diary-view #metabolism-section .workspace {width:100%;padding:0}
 @media(min-width:851px) and (max-width:1200px){
- .client-diary-view .dashboard-brand {font-size:12px;gap:4px}
- .client-diary-view .dashboard-brand img {width:20px;height:20px}
  .client-diary-view .dashboard-toolbar {gap:5px;padding-inline:7px}
  .client-diary-view .dashboard-app-title {padding-left:5px}
  .client-diary-view .toolbar-select-all {width:34px;padding:0;justify-content:center}
@@ -37,8 +33,6 @@ body {margin:0;background:#f4f5f8}
 @media(max-width:850px){
  .client-diary-view .dashboard-toolbar {padding:6px 7px;display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:6px}
  .client-diary-view .dashboard-actions {grid-column:1/-1;flex-wrap:nowrap;margin-left:0;width:100%}
- .client-diary-view .dashboard-brand {font-size:11px;gap:4px}
- .client-diary-view .dashboard-brand img {width:18px;height:18px}
  .client-diary-view .dashboard-app-title {padding-left:5px}
  .client-diary-view .dashboard-app-title .ed-switch-icon {display:none}
  .client-diary-view .toolbar-select-all {width:34px;padding:0;justify-content:center}
@@ -49,8 +43,6 @@ body {margin:0;background:#f4f5f8}
 
 /* Application actions stay in the shared administrative header shell. */
 .client-diary-view [data-admin-header] [data-admin-header-row]{display:flex;flex-wrap:nowrap;box-sizing:border-box;min-height:44px;padding:3px 12px;gap:5px}
-.client-diary-view [data-admin-header] [data-admin-brand]{font-size:11px;line-height:1.26;letter-spacing:normal;text-transform:none;gap:6px}
-.client-diary-view [data-admin-header] [data-admin-brand] img{width:24px;height:24px}
 .client-diary-view [data-admin-header] [data-admin-identity]{margin-inline-end:0;gap:8px;min-width:0}
 .client-diary-view [data-admin-header] .dashboard-app-title{padding:0;border:0}
 .client-diary-view [data-admin-header] [data-client]{flex:1 1 130px;min-width:60px;max-width:240px;width:auto;grid-column:auto}
@@ -61,7 +53,6 @@ body {margin:0;background:#f4f5f8}
 .client-diary-view [data-admin-header] .admin-header-more .metabolism-view-control:has([data-metabolism-view-slot][hidden]){display:none}
 @media(max-width:680px){
  .client-diary-view [data-admin-header] [data-admin-header-row]{min-height:48px;padding-inline:5px}
- .client-diary-view [data-admin-header] [data-admin-brand] img{width:20px;height:20px}
  .client-diary-view [data-admin-header] [data-admin-identity]{gap:4px}
  .client-diary-view [data-admin-header] [data-client]{font-size:13px;padding:4px;max-width:none}
  .client-diary-view [data-admin-header] .dashboard-app-title .ed-switch-icon{display:none}
@@ -85,8 +76,3 @@ body {margin:0;background:#f4f5f8}
 .client-diary-view .header-restore svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .client-diary-view .header-restore:hover{background:#086a9a}
 @media(min-width:851px){#diary-three-tables.header-hidden{box-sizing:border-box;width:calc(100% - 72px);height:100vh;min-height:0;overflow:auto;padding-right:12px}}
-
-@media(min-width:681px){
- .client-diary-view [data-admin-header] [data-admin-brand] img{width:28px;height:28px}
- .client-diary-view [data-admin-header] [data-admin-brand]::after{content:"";display:block;width:1px;height:25px;margin-left:2px;background:var(--line)}
-}
