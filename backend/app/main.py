@@ -74,6 +74,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.travel_routes import router as travel_router, TravelBodyLimit
 from app.marketing_routes import router as marketing_router
 from app.personal_tracking_routes import router as personal_tracking_router
+from app.endurance_routes import router as endurance_router
 from app.timeboard_push import PushBodyLimit
 from app.browser_journey_routes import router as browser_journey_router
 from app.channel_bridge_routes import router as channel_bridge_router
@@ -297,6 +298,7 @@ async def protect_native_account_host(request: Request, call_next):
 app.include_router(travel_router)
 app.include_router(marketing_router)
 app.include_router(personal_tracking_router)
+app.include_router(endurance_router)
 app.include_router(channel_bridge_router)
 app.include_router(channel_entry_router)
 app.include_router(tilda_mailing_router)

@@ -121,6 +121,9 @@ services:
       - timeboard_data:/var/lib/timeboard
       - masterclass_discussion_data:/var/lib/masterclass-discussion
       - /var/lib/edabalans/client-diaries:/var/lib/edabalans/client-diaries:ro
+      - /srv/sergey-health/endurance/app:/srv/private-endurance/app:ro
+      - /srv/sergey-health/endurance/store:/srv/private-endurance/store
+      - /srv/sergey-health/nutrition:/srv/sergey-health/nutrition:ro
     depends_on:
       postgres:
         condition: service_healthy
