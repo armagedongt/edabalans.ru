@@ -12,6 +12,11 @@
   controls:{header:$('.app-header'),days:$('.header-days'),scale:$('[data-scale]'),all:$('[data-all]'),from:$('[data-from]'),to:$('[data-to]'),period:$('[data-period-label]')},
   saveTraining:source.saveTraining
  });
+ const chart=$('[data-diary-section=chart]');
+ for(const id of ['meal-section','energy-summary-section','metabolism-section','client-notes']){
+  const section=$('#'+id);if(section)chart.before(section);
+ }
+ window.dispatchEvent(new Event('resize'));
  delete root.dashboardSource;root.dashboardCanLeave=view.canLeave;root.dashboardView=view;
  const abort=new AbortController(),on=(node,type,fn)=>node.addEventListener(type,fn,{signal:abort.signal});
  const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#'+name+'"></use></svg>';
@@ -36,10 +41,11 @@
  on($('[data-header-toggle]'),'click',()=>setHeaderHidden(true));
  on($('[data-header-restore]'),'click',()=>setHeaderHidden(false));
  on($('[data-range-toggle]'),'click',e=>{const hidden=!$('.header-range').hidden;$('.header-range').hidden=hidden;e.currentTarget.setAttribute('aria-expanded',String(!hidden));e.currentTarget.setAttribute('aria-label',hidden?'Показать шкалу дней':'Скрыть шкалу дней');e.currentTarget.title=hidden?'Показать шкалу дней':'Скрыть шкалу дней';});
- const notes=$('#client-notes'),notesParent=notes.parentElement,drawer=$('#notes-drawer');
+ const notes=$('#client-notes'),notesAnchor=document.createComment('consultation-notes'),drawer=$('#notes-drawer');
+ notes.before(notesAnchor);
  on($('[data-notes-open]'),'click',()=>{drawer.append(notes);$('[data-notes-close]').hidden=false;drawer.showModal();});
  on($('[data-notes-close]'),'click',()=>drawer.close());
- on(drawer,'close',()=>{notesParent.append(notes);$('[data-notes-close]').hidden=true;$('[data-notes-open]').focus({preventScroll:true});});
+ on(drawer,'close',()=>{notesAnchor.after(notes);$('[data-notes-close]').hidden=true;$('[data-notes-open]').focus({preventScroll:true});});
  on(drawer,'click',e=>{if(e.target===drawer){const r=drawer.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)drawer.close();}});
  on(document,'keydown',e=>{
   if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.code==='KeyQ'&&!e.repeat&&!e.target.closest('input,textarea,select,[contenteditable=true]')&&!root.querySelector('dialog[open]')){e.preventDefault();setHeaderHidden(!headerHidden);}

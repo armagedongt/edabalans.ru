@@ -58,6 +58,12 @@ try{
   assert.equal(await page.locator('.dashboard-actions> :first-child').getAttribute('data-notes-open'),'');
   assert.equal(await page.locator('.scale-control').innerText(),'');
   assert.equal(await page.locator('.app-header [data-client-share]').count(),1);
+  assert.equal(await page.locator('[data-scale]').evaluate(e=>getComputedStyle(e).appearance),'textfield');
+  const sectionOrder=()=>page.locator('[data-diary-view]>.surface,[data-diary-view]>#metabolism-section').evaluateAll(nodes=>nodes.map(e=>e.id||e.dataset.diarySection));
+  assert.deepEqual(await sectionOrder(),['daily','meal-section','energy-summary-section','metabolism-section','client-notes','chart']);
+  assert.equal(await page.locator('[data-diary-section=chart]>.heading').isVisible(),false,'Chart has no heading bar');
+  for(const selector of ['.heat thead','.data-table thead','.summary thead','#meal-section thead'])assert.equal(await page.locator(selector).evaluate(e=>getComputedStyle(e).position),'sticky','Table headers stay fixed');
+
   await page.locator('[data-apps]').click();
   const appMenu=page.getByRole('navigation',{name:'Приложения',exact:true});
   await appMenu.waitFor();
@@ -136,7 +142,7 @@ try{
   await page.locator('[data-notes] summary').first().click();assert.match(await page.locator('[data-notes]').innerText(),/Следующая консультация/);
   await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('#notes-drawer').open);
   assert.equal(await page.locator('[data-note-form]').count(),1);
-  await page.locator('[data-dashboard-content] > #client-notes').waitFor({state:'attached'});
+  await page.locator('[data-diary-view] > #client-notes').waitFor({state:'attached'});
   await clickHeader('[data-notes-open]');await page.mouse.click(10,300);
   await page.waitForFunction(()=>!document.querySelector('#notes-drawer').open);
   await page.locator('[data-chart-settings]').click();
@@ -213,6 +219,7 @@ try{
   await page.locator('[data-apps]').click();await appMenu.getByRole('link',{name:'Силовые',exact:true}).click();assert.equal(new URL(page.url()).pathname,'/admin/client-diary');assert.match(await page.locator('.ed-app-switch-inline [role=status]').innerText(),/сохраните|сохранения/);await page.keyboard.press('Escape');
   await page.evaluate(()=>{window.EdabalansAppContext={canSwitchClient:()=>true};});
   assert.deepEqual(errors,[]);
+  assert.equal((await sectionOrder()).at(-1),'chart','Closing notes keeps chart last');
   delete diary.share_token;await page.reload();await page.locator('.heat tbody tr').first().waitFor();assert.equal(await page.locator('[data-client-share]').isVisible(),false,'No client link without a valid prepared share token');
   console.log('PASS dashboard: inline corrections/history, shared CRM notes drawer, header toggles, compact tables and four widths');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
