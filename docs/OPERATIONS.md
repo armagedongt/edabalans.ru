@@ -17,6 +17,15 @@
 
 Каталог production: `/opt/edabalans`.
 
+## Личная выносливость
+
+`admin.endurance` размещает существующий приватный UI под `/admin/endurance/`
+и прежней admin-сессией. Узкие bind-mount backend: private app read-only,
+training store read-write, nutrition directory read-only с committed JSON.
+Живая SQLite питания и медицинская база не монтируются. Артефакт и данные
+остаются в `/srv/sergey-health`, вне Git; runtime uid100/gid101 и backup/restore
+описаны в [ENDURANCE_ADMIN](ENDURANCE_ADMIN.md). Выпуск кода не заменяет личные DB.
+
 Классификатор выпуска читает Git-пути с `core.quotepath=false`: изменения
 учебных Markdown с русскими именами запускают те же проверки и сборку backend,
 что и файлы с латинскими именами. Это покрыто проверкой реального Git diff.
