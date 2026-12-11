@@ -1597,6 +1597,12 @@ body{
 }
 .dqs-compact-head .dqs-chip{height:auto;box-shadow:none;padding:2px 6px}
 .dqs-compact-head .dqs-navbtn{width:48px}
+.dqs-nav-hand{
+  display:block;
+  line-height:1;
+  /* The emoji sits below the middle of its line box. */
+  transform:translateY(-4px);
+}
 .dqs-date-field{
   container-type:inline-size;display:flex;align-items:stretch;min-width:0;
   min-height:var(--dqs-header-control);border:1px solid #dce5eb;
@@ -4234,7 +4240,7 @@ function renderShell(bodyHtml){
           </a>
           </div>
           <div class="dqs-header-actions">
-          <button type="button" class="dqs-navbtn" data-dqs-day-shift="-1" aria-label="Предыдущий день" ${currentDay<=1?'disabled':''}>👈</button>
+          <button type="button" class="dqs-navbtn" data-dqs-day-shift="-1" aria-label="Предыдущий день" ${currentDay<=1?'disabled':''}><span class="dqs-nav-hand" aria-hidden="true">👈</span></button>
           <div class="dqs-segment" role="group" aria-label="Вид дневника">
             ${views.map(({key,label})=>`
               <button type="button" class="dqs-segment-btn ${currentView===key?'active':''}" aria-pressed="${currentView===key}"
@@ -4242,7 +4248,7 @@ function renderShell(bodyHtml){
                 ${label}
               </button>`).join('')}
           </div>
-          <button type="button" class="dqs-navbtn" data-dqs-day-shift="1" aria-label="Следующий день">👉</button>
+          <button type="button" class="dqs-navbtn" data-dqs-day-shift="1" aria-label="Следующий день"><span class="dqs-nav-hand" aria-hidden="true">👉</span></button>
           </div>
         </div>
       </div>
