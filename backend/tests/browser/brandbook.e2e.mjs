@@ -9,7 +9,8 @@ const {chromium} = playwright.chromium ? playwright : playwright.default;
 const staticRoot = fileURLToPath(new URL('../../app/static/', import.meta.url));
 const origin = 'http://brandbook.test';
 const entry = '/preview/app-visual-catalog/brandbook';
-const evidenceRoot = process.env.QA_OUT || 'D:/Codex/evidence/brandbook-20261211';
+const evidenceRoot = process.env.QA_OUT;
+assert(evidenceRoot, 'QA_OUT must name an external evidence directory');
 const run = path.join(evidenceRoot, new Date().toISOString().replaceAll(':','-').replaceAll('.','-'));
 await mkdir(run, {recursive:true});
 // Baseline widths and both sides of the course layout (480) and owner's
@@ -129,6 +130,7 @@ try {
       // On phones the long owner dialog intentionally has no outside area.
       if(width>600){await docsOpener.click();await docs.waitFor({state:'visible'});await page.mouse.click(1,1);await waitClosed(docs);await waitFocused(docsOpener);}
       await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement!==document.body&&!document.activeElement?.closest('dialog:not([open])')),true,'Keyboard navigation resumes outside closed dialogs');
+      await page.waitForFunction(()=>!document.querySelector('#brandbook-dialog-footer .eb-app-documents iframe').hasAttribute('src'));
       assert.equal(await docs.locator('iframe').getAttribute('src'),null,'Closing documents releases its selected legal document');
       assert.equal(await page.locator('.runtime-details iframe').count(),0);assert.equal(mutations.length,0);assert.deepEqual(unexpected,[],'All resources and data stay on controlled local boundaries');assert.deepEqual(errors,[],'Real owner scripts initialize without page errors');
       if(baseline.has(width)){await page.goto(origin+entry);await page.locator('#brandbook-dialog-footer[data-edabalans-footer-mounted]').waitFor();await page.evaluate(()=>document.fonts.ready);await screenshot(page,width+'-structure');await screenshot(page,width+'-header',page.locator('#headers'));await screenshot(page,width+'-form',page.locator('#forms'));}
