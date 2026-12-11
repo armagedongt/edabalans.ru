@@ -1785,6 +1785,7 @@ body{
 
 
 <script src="/apps/dqs-category-rules.js"></script>
+<script src="/apps/dqs-scoring.js"></script>
 <script>
 let API_URL =
   (window.EdabalansAppHost || location.origin) + '/api/apps/dqs';
@@ -2230,9 +2231,9 @@ const DQS_RULES_BY_LABEL = new Map(
 );
 CATEGORIES.forEach((category) => {
   const rule = DQS_RULES_BY_LABEL.get(category.name);
-  if (rule) category.scores = rule.scores.slice();
+  if (rule) { category.scores = rule.scores.slice(); category.diversity = rule.diversity; }
 });
-
+const DQS_SCORING = window.EdabalansDqsScoring.create(CATEGORIES);
 
 let currentUser = null;
 let currentDay = 1;
@@ -2532,153 +2533,18 @@ function api(params){
    РАСЧЁТ
 ========================= */
 
-function getPortionStepScore(
-  catIndex,
-  position
-){
-
-  const seq =
-    CATEGORIES[
-      catIndex
-    ].scores;
-
-  if(
-    position <=
-    seq.length
-  ){
-
-    return seq[
-      position - 1
-    ];
-  }
-
-  return seq[
-    seq.length - 1
-  ];
+function getPortionStepScore(catIndex,position){
+  return DQS_SCORING.getPortionStepScore(catIndex,position);
 }
-
-
-function calcPortionScore(
-  catIndex,
-  portions
-){
-
-  const value =
-    Math.max(
-      0,
-      Number(
-        portions || 0
-      )
-    );
-
-  const whole =
-    Math.floor(
-      value + 1e-9
-    );
-
-  const fraction =
-    Math.round(
-      (
-        value -
-        whole
-      ) * 2
-    ) / 2;
-
-  let sum = 0;
-
-
-  for(
-    let i=1;
-    i<=whole;
-    i++
-  ){
-
-    sum +=
-      getPortionStepScore(
-        catIndex,
-        i
-      );
-  }
-
-
-  if(
-    fraction > 0
-  ){
-
-    sum +=
-      fraction *
-      getPortionStepScore(
-        catIndex,
-        whole + 1
-      );
-  }
-
-
-  return sum;
+function calcPortionScore(catIndex,portions){
+  return DQS_SCORING.calcPortionScore(catIndex,portions);
 }
-
-
-function calcCategoryTotal(
-  day,
-  catIndex
-){
-
-  let total =
-    calcPortionScore(
-      catIndex,
-      day.p[
-        catIndex
-      ]
-    );
-
-
-  const cat =
-    CATEGORIES[
-      catIndex
-    ];
-
-
-  if(
-    (
-      cat.diversity ===
-        'self' ||
-      cat.diversity ===
-        'leader'
-    ) &&
-    day.d[
-      catIndex
-    ] === true
-  ){
-
-    total += 1;
-  }
-
-
-  return total;
+function calcCategoryTotal(day,catIndex){
+  return DQS_SCORING.calcCategoryTotal(day,catIndex);
 }
-
-
 function calcDayTotal(day){
-
-  let total = 0;
-
-  for(
-    let i=0;
-    i<CATEGORIES.length;
-    i++
-  ){
-
-    total +=
-      calcCategoryTotal(
-        day,
-        i
-      );
-  }
-
-  return total;
+  return DQS_SCORING.calcDayTotal(day);
 }
-
-
 function calcGroupTotal(
   day,
   group

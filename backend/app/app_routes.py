@@ -878,6 +878,11 @@ def dqs_category_rules() -> FileResponse:
     return public_asset(STATIC_DIR / "apps" / "dqs-category-rules.js")
 
 
+@router.get("/apps/dqs-scoring.js", include_in_schema=False)
+def dqs_scoring() -> FileResponse:
+    return public_asset(STATIC_DIR / "apps" / "dqs-scoring.js")
+
+
 @router.get("/assets/strength-exercises/{asset_name}", include_in_schema=False)
 def strength_exercise_asset(asset_name: str) -> FileResponse:
     allowed = {
