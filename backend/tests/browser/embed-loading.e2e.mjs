@@ -579,17 +579,12 @@ try {
   await navigation.native.evaluate(()=>localStorage.setItem('dqs_tutorial_seen_reader@example.test','1'))
   for(const app of ['dqs','strength']){
     await navigation.native.locator('[data-application-code="'+app+'"] h3').click()
-    const back=navigation.native.getByRole('link',{name:'Личный кабинет',exact:true})
-    try{await back.waitFor({state:'visible'})}catch(error){console.error(app,await navigation.native.locator('body').innerText(),navigation.faults);throw error}
-    assert.equal(await back.getAttribute('href'),origin+'/lk')
+    const switcher=navigation.native.locator('#'+app+'-app').getByRole('button',{name:'Выбрать приложение',exact:true})
+    await switcher.waitFor()
     for(const width of [360,430,768,1440]){
       await navigation.native.setViewportSize({width,height:1000})
-      assert.equal(await back.isVisible(),true)
-      await navigation.native.waitForFunction(({app,width})=>{
-        const link=document.querySelector('#'+app+'-app .ed-app-account-link');
-        const box=link?.getBoundingClientRect();
-        return box&&box.width>0&&box.x>=0&&box.right<=width;
-      },{app,width});
+      const box=await switcher.boundingBox()
+      assert(box&&box.width>0&&box.x>=0&&box.x+box.width<=width)
     }
     if(app==='dqs'){
       const dqsPage=navigation.native
@@ -634,6 +629,10 @@ try {
     }
     await capture(navigation.native,'navigation-'+app)
     await captureSnapshot(navigation.native,'navigation-'+app)
+    await switcher.click()
+    const menu=navigation.native.getByRole('navigation',{name:'Приложения',exact:true})
+    const back=menu.getByRole('link',{name:'Личный кабинет',exact:true})
+    assert.equal(await menu.getByRole('link').first().getAttribute('href'),origin+'/lk')
     await back.click()
     await navigation.native.locator('.account-card').first().waitFor({state:'visible'})
   }
