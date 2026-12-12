@@ -5,7 +5,7 @@
     ["admin", "Админка", "/admin"],
     ["clients", "CRM", "/admin/client-board/"],
     ["bots", "Боты", "/admin/messaging"],
-    ["training", "Тренировки", "/admin/endurance/"],
+    ["training", "Мои тренировки", "/admin/endurance/"],
     ["health", "Здоровье", "/admin/personal/health"],
   ];
 
