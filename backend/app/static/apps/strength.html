@@ -1592,7 +1592,7 @@
 </style>
 
 <link rel="stylesheet" href="/assets/strength-journal.css?v=20261212-history-scroll">
-<script src="/assets/strength-journal-model.js?v=20261212-history-scroll"></script>
+<script src="/assets/strength-journal-model.js?v=20261212-history-order"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js"></script>
 <script src="/assets/metabolism-basal.js"></script>
@@ -2664,7 +2664,12 @@ function loadClient(user){
       if(visible.length){app.workoutType=Number(visible[0].workout_type);ensureTemplate(app.workoutType).catch(function(){});}
       else app.allExercises=true;
     }
-    selectLatestTemplateSession();app.mode='client';render();initialLoadResolve();refreshWorkoutEnergy();
+    selectLatestTemplateSession();
+    if(app.journalView==='workouts'){
+      app.axisTargetSession=null;
+      app.axisPositions.workouts=1;
+    }
+    app.mode='client';render();initialLoadResolve();refreshWorkoutEnergy();
     // The first journal is usable before other template catalogues are requested.
     setTimeout(function(){
       if(generation!==clientLoadGeneration)return;
@@ -4607,8 +4612,7 @@ function bindJournalAxes(){
   if(!axis||!viewport)return;
 
   var key=app.journalView==='workouts'?'workouts':app.journalView+':'+(app.allExercises?'all':app.workoutType);
-  var end=app.journalView==='workouts'?0:1;
-  var position=app.axisResetRight?end:app.axisPositions[key]??end;
+  var position=app.axisResetRight?1:app.axisPositions[key]??1;
   var targets=new Map();
   var scrollers=[axis,viewport];
   if(bar)scrollers.push(bar);

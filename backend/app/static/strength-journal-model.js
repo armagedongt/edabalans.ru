@@ -56,7 +56,7 @@
     var indices=sessions.map(function(_,index){return index;}).filter(function(index){
       return sessions[index].exercises.some(exercisePerformed);
     }).sort(function(a,b){
-      return String(sessions[b].date||'').localeCompare(String(sessions[a].date||''))||compareSessions(sessions[b],sessions[a]);
+      return compareTemplateSessions(sessions[a],sessions[b]);
     });
     return {indices:indices,aligned:true};
   }

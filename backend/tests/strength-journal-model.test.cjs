@@ -310,11 +310,12 @@ test('a removed exercise leaves no placeholder row when no workout displays it',
   }
 });
 
-test('workout columns include only fact, newest dates first and distinct sessions on the same day',()=>{
+test('workout columns include only fact, newest dates on the right and distinct sessions on the same day',()=>{
   const input=journalFixture();
   input.sessions.forEach((day,index)=>{day.number=index+1;day.date=index===1?'2026-12-10':'2026-12-09';});
   input.sessions.push({...input.sessions[0],session_id:'same-day-later',number:6});
-  assert.deepEqual(workoutLayout(input.sessions).indices,[1,5,0]);
+  input.sessions.push({...input.sessions[0],session_id:'undated-fact',number:7,date:''});
+  assert.deepEqual(workoutLayout(input.sessions).indices,[6,0,5,1]);
   input.compact=false;
   input.templateOnly=true;
   assert(journalLayout(input).indices.every(index=>input.sessions[index].workoutType===input.type));
