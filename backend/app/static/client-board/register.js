@@ -5,14 +5,14 @@
   const view = params.get("view");
   const active = ["sales", "create", "tags", "access-review", "offers"].includes(view);
   window.BoardRegister = {active};
-  if (!active) return;
-
   const root = document.querySelector("#board-register");
-  document.querySelector("#workspace").hidden = true;
-  document.querySelector(`[data-board-view="${view}"]`)?.setAttribute("aria-current", "page");
-  root.hidden = false;
+  if (active) {
+    document.querySelector("#workspace").hidden = true;
+    document.querySelector(`[data-board-view="${view}"]`)?.setAttribute("aria-current", "page");
+    root.hidden = false;
+  }
   const pageSize = 50;
-  const offset = Math.max(0, Number.parseInt(params.get("offset"), 10) || 0);
+  let offset = Math.max(0, Number.parseInt(params.get("offset"), 10) || 0);
   const heading = {sales:"Продажи",create:"Добавить человека",tags:"Теги","access-review":"Проверка доступов",offers:"Персональные предложения"}[view];
   const fields = ["q","product_code","date_from","date_to","amount_kind"];
   const statusNames = {paid:"Оплачено", confirmed:"Подтверждена", pending:"Ожидает оплаты", cancelled:"Отменена", failed:"Ошибка", refunded:"Возврат"};
@@ -23,7 +23,7 @@
   const formatMoney = new Intl.NumberFormat("ru-RU", {maximumFractionDigits:2});
   const money = (amount, currency) => amount == null ? "—" : formatMoney.format(amount) + " " + (currency === "RUB" || !currency ? "₽" : currency);
   const filter = new URLSearchParams();
-  for (const key of fields) if (params.get(key)) filter.set(key, params.get(key));
+  if (view === "sales") for (const key of fields) if (params.get(key)) filter.set(key, params.get(key));
   let snapshot = params.get("snapshot_at");
 
   async function request(path, data, method = data ? "POST" : "GET") {
@@ -44,13 +44,13 @@
 
   const pageParams = (start, useSnapshot = true) => {
     const next = new URLSearchParams(filter);
-    next.set("view", view);
+    next.set("view", "sales");
     if (start) next.set("offset", start);
     if (useSnapshot && snapshot) next.set("snapshot_at", snapshot);
     return next;
   };
   const cardLink = (id, name) => id
-    ? `<a href="${esc(linkTo({view:"history",user:id,from:view,back:pageParams(offset).toString()}))}">${esc(name)}</a>`
+    ? `<a href="${esc(linkTo({view:"history",user:id,from:"sales",back:pageParams(offset).toString()}))}">${esc(name)}</a>`
     : esc(name);
   const text = value => esc(value || "—");
 
@@ -93,7 +93,7 @@
     </tr>`;
   }
 
-  async function showList() {
+  async function showList(host = root, go = openRegisterPage, isCurrent = () => true) {
     const query = new URLSearchParams(filter);
     query.set("offset",offset);
     query.set("limit",pageSize + 1);
@@ -102,23 +102,24 @@
       request("payments?" + query),
       request("payment-products").catch(() => []),
     ]);
+    if (!isCurrent()) return;
     if (rows.length) snapshot = rows[0].snapshot_at || snapshot;
     const columns = ["Дата","Человек","Что куплено","Статус","Сумма"];
     const links = `<a class="control" href="${esc(linkTo({view:"historical-sales"}))}">Исторические оплаты</a>
         <a class="control" href="${esc(linkTo({view:"reconciliation",status:"archive"}))}">Архив без карточки</a>`;
-    root.innerHTML = `<div class="board-register-header"><h2>${heading}</h2>${links}</div>
+    host.innerHTML = `<div class="board-register-header">${host===root?'<h2>Продажи</h2><a class="control" href="/admin/client-board/">К клиентам</a>':''}${links}</div>
       ${filters(products)}
-      <div class="card board-register-scroll" role="region" aria-label="${heading}" tabindex="0">
+      <div class="card board-register-scroll" role="region" aria-label="Продажи" tabindex="0">
         <table class="board-register-table"><thead><tr>${columns.map(title => `<th scope="col">${title}</th>`).join("")}</tr></thead>
         <tbody>${rows.length ? rows.slice(0,pageSize).map(saleRow).join("") :
           `<tr><td colspan="${columns.length}">По этим условиям ничего не найдено</td></tr>`}</tbody></table>
       </div>
       <nav class="board-register-header" aria-label="Страницы">
-        ${offset ? `<a class="control" href="${esc(linkTo(pageParams(Math.max(0,offset-pageSize))))}">Назад</a>` : ""}
+        ${offset ? `<a class="control" data-sales-page="${Math.max(0,offset-pageSize)}" href="${esc(linkTo(pageParams(Math.max(0,offset-pageSize))))}">Назад</a>` : ""}
         ${rows.length ? `<span>${offset+1}–${offset+Math.min(rows.length,pageSize)}</span>` : ""}
-        ${rows.length > pageSize ? `<a class="control" href="${esc(linkTo(pageParams(offset+pageSize)))}">Дальше</a>` : ""}
+        ${rows.length > pageSize ? `<a class="control" data-sales-page="${offset+pageSize}" href="${esc(linkTo(pageParams(offset+pageSize)))}">Дальше</a>` : ""}
       </nav>`;
-    root.querySelector("form").addEventListener("submit",event => {
+    host.querySelector("form").addEventListener("submit",event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       for (const key of fields) {
@@ -126,7 +127,50 @@
         if (value) filter.set(key,value);
         else filter.delete(key);
       }
-      location.assign(linkTo(pageParams(0,false)));
+      go(0,false);
+    });
+    if(host!==root)for(const link of host.querySelectorAll("[data-sales-page]")){
+      link.addEventListener("click",event=>{
+        if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+        event.preventDefault();
+        go(Number(link.dataset.salesPage),true);
+      });
+    }
+  }
+
+  function openRegisterPage(start, useSnapshot) {
+    location.assign(linkTo(pageParams(start,useSnapshot)));
+  }
+
+  const salesDialog = document.querySelector("#board-sales-dialog");
+  const salesTrigger = document.querySelector('[data-board-view="sales"]');
+  if (salesDialog && salesTrigger && view !== "sales") {
+    const host = salesDialog.querySelector("[data-sales-content]");
+    let generation = 0;
+    const loadSales = (start = 0, useSnapshot = false) => {
+      const current = ++generation;
+      const isCurrent = () => salesDialog.open && current === generation;
+      offset = start;
+      if (!useSnapshot) snapshot = null;
+      host.textContent = "Загружаю продажи…";
+      showList(host, loadSales, isCurrent).catch(error => {
+        if (!isCurrent()) return;
+        host.innerHTML = `<p role="alert">${esc(error.message)}</p><button class="control" type="button">Повторить</button>`;
+        host.querySelector("button").onclick = () => loadSales(start, useSnapshot);
+      });
+    };
+    salesTrigger.addEventListener("click", event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || salesDialog.open) return;
+      event.preventDefault();
+      salesDialog.showModal();
+      loadSales();
+    });
+    salesDialog.addEventListener("close", () => salesTrigger.focus({preventScroll:true}));
+    salesDialog.addEventListener("click", event => {
+      if (event.target !== salesDialog) return;
+      const bounds = salesDialog.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top || event.clientY > bounds.bottom) salesDialog.close();
     });
   }
 
@@ -275,6 +319,7 @@
     }
   }
 
+  if (!active) return;
   if (view === "create") showCreate();
   else {
     root.innerHTML = '<p class="empty" role="status">Загружаю данные…</p>';

@@ -1,0 +1,177 @@
+import {createServer} from 'node:http';
+import {readFile,mkdir} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+
+const staticRoot=fileURLToPath(new URL('../../app/static/',import.meta.url));
+const buyer='00000000-0000-4000-8000-000000000101';
+const lead='00000000-0000-4000-8000-000000000102';
+const today='2026-12-12';
+const people={
+ [buyer]:{id:buyer,display_name:'Анна, пример клиента',email:'anna@example.test',purchase_count:1},
+ [lead]:{id:lead,display_name:'Иван, пример лида',email:'lead@example.test',purchase_count:0}
+};
+const courseDays=Array.from({length:20},(_,i)=>({number:i+1,title:'Проверка прогресса',unlocked:i<7,opened:i<6,done:i<5,items:[]}));
+const roster={...people[buyer],name:people[buyer].display_name,day:7,done:5,state:'Сопровождение',coaching:true,total:1500,archived:false,contacts:{},tasks:[{id:'sample-task',label:'Проверка уведомления',date:today}],milestones:[],consultations:[],signals:[]};
+const access={courses:[{resource_code:'ACCESS_MASTERCLASS',name:'Мастер-класс',entitled:true,start_open:true}],apps:{}};
+const salesRequests=[];
+const preview=process.env.CRM_BOARD_PREVIEW_PORT;
+const server=createServer(async(req,res)=>{
+ const url=new URL(req.url,'http://localhost'), board='/admin/client-board/';
+ const reply=(body,type='application/json',code=200)=>{
+  res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});
+  res.end(type==='application/json'?JSON.stringify(body):body);
+ };
+ if(req.method!=='GET')return reply({detail:'Просмотр без записи'},'application/json',405);
+ if(url.pathname===board+'api')return reply({clients:[roster],leadCount:1,today,paymentNotifications:[]});
+ if(url.pathname===board+'api/leads')return reply([people[lead]]);
+ if(url.pathname===board+'api/'+buyer)return reply({payments:[],bought:[],days:courseDays,openCourseCodes:['ACCESS_MASTERCLASS'],support:true,offers:[],notes:[]});
+ if(url.pathname.endsWith('/course-progress'))return reply({user_id:url.pathname.split('/').at(-2),courses:[]});
+ if(url.pathname.endsWith('/accesses'))return reply(access);
+ if(url.pathname.startsWith('/bot-api/users/'))return reply({user_id:url.pathname.split('/').at(-2),runs:[]});
+ if(url.pathname.startsWith('/admin/api/crm/reconciliation'))return reply({items:[],state_counts:{open:9,deferred:0,closed:0},category_counts:{}});
+ if(url.pathname.startsWith('/admin/api/users/')){
+  const id=url.pathname.split('/')[4];
+  return reply({...people[id],emails:[{email:people[id]?.email,primary:true}],messengers:[],phones:[],notes:[],accesses:[],payments:[]});
+ }
+ if(url.pathname==='/admin/api/payments'){
+  salesRequests.push(Object.fromEntries(url.searchParams));
+  const offset=Number(url.searchParams.get('offset'))||0;
+  return reply(Array.from({length:offset||url.searchParams.get('q')?1:51},(_,index)=>({
+   user_id:buyer,display_name:'Покупка '+(offset+index+1),status:'paid',snapshot_at:'2026-12-12T10:00:00Z',amount:1500,currency:'RUB'
+  })));
+ }
+ if(url.pathname.endsWith('/payment-products')||url.pathname.endsWith('/resources'))return reply([]);
+ if(url.pathname==='/admin/api/navigation')return reply({modules:[{admin_catalog:[{category:'clients',order:10,url:board,label:'Доска клиентов',hub_label:'CRM',icon:'☷'}]}]});
+ if(url.pathname.startsWith('/admin/api/')||url.pathname.startsWith(board+'api/'))return reply([]);
+ const fonts={'manrope-cyrillic.woff2':'fonts/manrope-cyrillic-v1.woff2','manrope-latin.woff2':'fonts/manrope-latin-v1.woff2'};
+ const relative=url.pathname===board?'client-board/index.html':url.pathname==='/assets/brain-logo.png'?'homepage-preview/favicon-no-outline.png':
+  fonts[path.basename(url.pathname)]||url.pathname.replace(/^\/(?:admin\/client-board\/static\/|admin\/static\/|assets\/)/,url.pathname.startsWith(board+'static/')?'client-board/':'');
+ const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.mjs':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
+ try{reply(await readFile(path.join(staticRoot,relative)),mime[path.extname(relative)]||'application/octet-stream');}
+ catch{reply({},'application/json',404);}
+});
+await new Promise(resolve=>server.listen(Number(preview)||0,'127.0.0.1',resolve));
+const url='http://127.0.0.1:'+server.address().port+'/admin/client-board/';
+if(preview){console.log(url+'?user='+buyer);await new Promise(()=>{});}
+const {chromium,webkit}=await import(process.env.PLAYWRIGHT_MODULE_URL||'playwright');
+const output=process.env.QA_OUT;
+if(output)await mkdir(output,{recursive:true});
+try {
+ for(const engine of [chromium,webkit]){
+  const browser=await engine.launch();
+  try{
+   for(const width of [320,390,768,981,1024,1440,1920]){
+    const page=await browser.newPage({viewport:{width,height:900}});
+    page.setDefaultTimeout(7500);
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.goto(url+'?user='+buyer);
+    const head=page.locator('header.bar');
+    await head.getByRole('link',{name:'Непонятки: 9'}).waitFor();
+    await head.getByRole('button',{name:'Уведомления: 1'}).waitFor();
+    const add=head.getByRole('link',{name:'Добавить человека'});
+    await add.waitFor();
+    assert.equal(await add.getAttribute('href'),'/admin/client-board/?view=create');
+    await head.getByRole('button',{name:'Обновить'}).waitFor();
+    const nav=page.getByRole('navigation',{name:'Разделы карточки'});
+    await nav.waitFor();
+    const headerFits=await head.evaluate(el=>{
+     const box=el.getBoundingClientRect();
+     return [...el.querySelectorAll('button,a,summary')].filter(e=>e.getClientRects().length)
+      .every(e=>e.getBoundingClientRect().right<=box.right+1);
+    });
+    assert(headerFits,'Header tools fit at '+width);
+    await page.evaluate(()=>document.fonts.ready);
+    const segments=await page.locator('#workspace').evaluate(el=>['.filters','.person-tabs'].flatMap(selector=>{
+     const group=el.querySelector(selector);
+     const parent=group.getBoundingClientRect();
+     if(!parent.width)return [];
+     return [[...group.querySelectorAll('button')].map(button=>{
+      const rect=button.getBoundingClientRect();
+      const text=document.createRange();
+      text.selectNodeContents(button);
+      const labelFits=[...text.getClientRects()].every(part=>part.left>=rect.left-1&&part.right<=rect.right+1&&part.top>=rect.top-1&&part.bottom<=rect.bottom+1);
+      return {label:button.textContent.trim(),width:rect.width,labelFits,contained:rect.top>=parent.top-1&&rect.bottom<=parent.bottom+1};
+     })];
+    }));
+    for(const group of segments){
+     assert(group.every(button=>Math.abs(button.width-group[0].width)<1&&button.contained&&button.labelFits),JSON.stringify({width,group}));
+    }
+    if(width>=981){
+     const rows=await page.locator('#workspace').evaluate(el=>['.filters','.person-row','.search','.person-tabs'].map(selector=>{
+      const r=el.querySelector(selector).getBoundingClientRect();
+      return {y:r.y,h:r.height};
+     }));
+     assert(rows.every(row=>Math.abs(row.h-36)<1),JSON.stringify(rows));
+     assert(Math.abs(rows[0].y-rows[1].y)<1&&Math.abs(rows[2].y-rows[3].y)<1,JSON.stringify(rows));
+     assert(await page.locator('.person-title h2').evaluate(el=>el.offsetWidth>=Math.min(el.scrollWidth,90)),`Client name fits at ${width}`);
+    }
+    await nav.getByRole('button',{name:'Курсы',exact:true}).click();
+    const days=page.getByRole('group',{name:'Дни Мастер-класса'});
+    await days.waitFor();
+    assert.equal(await days.getByRole('button').count(),20);
+    assert(await days.evaluate(el=>el.scrollWidth===el.clientWidth));
+    assert.equal(await days.locator('.progress-number:visible').count(),width<600?0:20);
+    await days.getByRole('button',{name:/^День 20/}).click();
+    assert.equal(await days.getByRole('button',{name:/^День 20/}).getAttribute('aria-expanded'),'true');
+    if(output&&[390,1440].includes(width))await page.screenshot({path:output+'/'+engine.name()+'-course-'+width+'.png'});
+    const boardUrl=page.url();
+    const sales=head.getByRole('link',{name:'Продажи'});
+    await sales.click();
+    const salesDialog=page.getByRole('dialog',{name:'Продажи'});
+    await salesDialog.getByText('Покупка 1',{exact:true}).waitFor();
+    assert.equal(page.url(),boardUrl);
+    await salesDialog.getByRole('link',{name:'Дальше'}).click();
+    await salesDialog.getByText('Покупка 51',{exact:true}).waitFor();
+    assert.equal(salesRequests.at(-1).snapshot_at,'2026-12-12T10:00:00Z');
+    await salesDialog.getByRole('searchbox').fill('контроль');
+    await salesDialog.getByRole('button',{name:'Показать'}).click();
+    await salesDialog.getByText('Покупка 1',{exact:true}).waitFor();
+    assert.equal(salesRequests.at(-1).q,'контроль');
+    assert.equal(salesRequests.at(-1).offset,'0');
+    if(output&&[390,1440].includes(width))await page.screenshot({path:output+'/'+engine.name()+'-sales-'+width+'.png'});
+    await page.keyboard.press('Escape');
+    await salesDialog.waitFor({state:'hidden'});
+    assert(await sales.evaluate(e=>document.activeElement===e));
+    assert(await days.isVisible());
+    assert.equal(page.url(),boardUrl);
+    await head.getByRole('button',{name:'Персональная ссылка'}).click();
+    const offer=page.locator('.board-offer-dialog[open]');
+    await offer.waitFor();
+    await page.keyboard.press('Escape');
+    await offer.waitFor({state:'hidden'});
+    if(width===1440){
+     const switcher=head.locator('.admin-workspaces summary');
+     await switcher.click();
+     await head.getByRole('link',{name:'Мои тренировки'}).waitFor();
+     await page.keyboard.press('Escape');
+     await page.setViewportSize({width,height:230});
+     await page.evaluate(()=>window.scrollTo(0,16));
+     await page.waitForFunction(()=>window.scrollY>0);
+     const listTop=await page.locator('.list-pane').evaluate(el=>el.getBoundingClientRect().top);
+     const headerBottom=await head.evaluate(el=>el.getBoundingClientRect().bottom);
+     assert(Math.abs(listTop-headerBottom)<1);
+     await page.setViewportSize({width,height:900});
+     await page.goto(url+'?filter=leads&user='+lead);
+     await page.locator('.board-funnels[open]').waitFor();
+     assert.equal(await page.locator('#detail .section-card').first().getAttribute('data-funnels'),'');
+     await page.goto(url+'?view=sales');
+     await page.locator('header.bar').getByRole('button',{name:'Уведомления: 1'}).click();
+     const notifications=page.getByRole('dialog',{name:'Уведомления'});
+     await notifications.getByText('Проверка уведомления',{exact:true}).waitFor();
+     await notifications.getByRole('button',{name:'Карточка',exact:true}).click();
+     await page.waitForURL(url+'?user='+buyer);
+     await page.getByRole('navigation',{name:'Разделы карточки'}).waitFor();
+     await page.goto(url+'?view=sales');
+     await page.getByRole('link',{name:'К клиентам'}).click();
+     await page.waitForURL(url);
+    }
+    assert.deepEqual(errors,[]);
+    await page.close();
+    console.log(engine.name(),width,'CRM header, progress and sales PASS');
+   }
+  }finally{await browser.close();}
+ }
+}finally{await new Promise(resolve=>server.close(resolve));}

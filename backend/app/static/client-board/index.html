@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CRM</title><link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg"><link rel="stylesheet" href="/assets/site-typography.css"><link rel="stylesheet" href="/admin/client-board/static/styles.css"><link rel="stylesheet" href="/admin/client-board/static/personal-offer.css"><link rel="stylesheet" href="/admin/client-board/static/register.css"><link rel="stylesheet" href="/admin/static/admin-workspaces.css"></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CRM</title><link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg"><link rel="stylesheet" href="/assets/site-typography.css"><link rel="stylesheet" href="/admin/client-board/static/styles.css?v=20261212-crm-header"><link rel="stylesheet" href="/admin/client-board/static/personal-offer.css"><link rel="stylesheet" href="/admin/client-board/static/register.css?v=20261212-crm-header"><link rel="stylesheet" href="/admin/static/admin-workspaces.css?v=20261212-crm-header"></head>
 <body>
 <header class="bar" data-admin-header>
   <div class="bar-inner" data-admin-header-row>
@@ -7,7 +7,7 @@
     <nav class="bar-actions" data-admin-tools aria-label="Рабочие разделы">
       <button type="button" class="control notification-trigger" data-admin-icon data-action="notifications" aria-label="Уведомления" title="Уведомления"><span data-icon="bell"></span><span id="notification-count" class="badge" hidden></span></button>
       <button type="button" class="control board-quick" data-action="offer-new" title="Персональная ссылка" aria-label="Персональная ссылка"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#external-link"/></svg><span class="tool-label">Ссылка</span></button>
-      <a class="control board-quick" href="/admin/client-board/?view=sales" data-board-view="sales" aria-label="Продажи" title="Продажи"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chart-column"/></svg><span class="tool-label">Продажи</span></a>
+      <a class="control board-quick" href="/admin/client-board/?view=sales" data-board-view="sales" aria-haspopup="dialog" aria-label="Продажи" title="Продажи"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chart-column"/></svg><span class="tool-label">Продажи</span></a>
       <a class="control board-quick" href="/admin/client-board/?view=reconciliation" data-board-view="reconciliation" aria-label="Непонятки" title="Непонятки"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg><span class="tool-label">Непонятки</span><span class="board-count" data-reconciliation-count hidden></span></a>
       <a class="control add-person" data-admin-terminal data-admin-icon href="/admin/client-board/?view=create" data-board-view="create" aria-label="Добавить человека" title="Добавить человека"><span data-icon="plus"></span></a>
       <button type="button" class="control update" data-admin-terminal data-admin-icon id="refresh" aria-label="Обновить" title="Обновить"><span data-icon="refresh"></span></button>
@@ -18,18 +18,19 @@
   <div class="workspace">
     <section class="list-pane" aria-label="Список клиентов">
       <div class="list-tools">
-        <div class="board-register-header">
-          <a class="control" href="/admin/client-board/?filter=leads&amp;buyer_kind=all">Все люди</a>
-          <a class="control" href="/admin/client-board/?view=tags" data-board-view="tags">Теги</a>
-          <a class="control" href="/admin/client-board/?view=access-review" data-board-view="access-review">Проверка доступов</a>
-          <a class="control" href="/admin/client-board/?view=offers" data-board-view="offers">Предложения</a>
-        </div>
         <nav class="tabs filters" aria-label="Фильтр клиентов">
           <button data-filter="active" aria-pressed="true">Активные <span id="active-count"></span></button>
           <button data-filter="attention" aria-pressed="false">Требуют внимания <span id="attention-count"></span></button>
           <button data-filter="archived" aria-pressed="false">Архив <span id="archive-count"></span></button>
           <button data-filter="leads" aria-pressed="false">Лиды <span id="lead-count"></span></button>
         </nav>
+        <label class="search"><span data-icon="search"></span><input id="search" type="search" aria-label="Поиск по имени или почте" placeholder="Имя или почта" maxlength="255"></label>
+        <div class="board-register-header">
+          <a class="control" href="/admin/client-board/?filter=leads&amp;buyer_kind=all">Все люди</a>
+          <a class="control" href="/admin/client-board/?view=tags" data-board-view="tags">Теги</a>
+          <a class="control" href="/admin/client-board/?view=access-review" data-board-view="access-review">Проверка доступов</a>
+          <a class="control" href="/admin/client-board/?view=offers" data-board-view="offers">Предложения</a>
+        </div>
         <details id="board-people-filters">
           <summary>Фильтры всей базы</summary>
           <form action="/admin/client-board/" method="get" class="board-register-filters">
@@ -45,7 +46,6 @@
             <button type="submit" class="control">Показать</button><p role="status"></p>
           </form>
         </details>
-        <label class="search"><span data-icon="search"></span><input id="search" type="search" aria-label="Поиск по имени или почте" placeholder="Имя или почта" maxlength="255"></label>
         <button type="button" class="control" data-action="clear-lead-filters" hidden>Сбросить дополнительные фильтры</button>
       </div>
       <div class="list-card"><div id="clients"></div></div>
@@ -55,14 +55,21 @@
 </main>
 <main id="board-reconciliation" hidden></main>
 <main id="board-register" hidden></main>
+<dialog class="board-sales-dialog" id="board-sales-dialog" aria-labelledby="board-sales-title">
+  <header class="board-sales-header">
+    <h2 id="board-sales-title">Продажи</h2>
+    <form method="dialog"><button class="icon-btn" type="submit" aria-label="Закрыть продажи" autofocus>×</button></form>
+  </header>
+  <div data-sales-content></div>
+</dialog>
 <dialog id="dialog" aria-labelledby="modal-title"><form id="dialog-form"><div class="dialog-title"><h2 id="modal-title"></h2><button class="icon-btn" type="button" data-action="close" aria-label="Закрыть"><span data-icon="close"></span></button></div><div id="dialog-body"></div><div class="dialog-actions"><button type="button" class="control" data-action="close">Закрыть</button><button class="primary" type="submit" id="dialog-save">Сохранить</button></div></form></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="/admin/static/admin-workspaces.js" defer></script>
 <script src="/admin/client-board/static/reconciliation.js"></script>
-<script src="/admin/client-board/static/register.js"></script>
+<script src="/admin/client-board/static/register.js?v=20261212-crm-header"></script>
 <script src="/admin/client-board/static/chat.js"></script>
 <script src="/admin/client-board/static/course-progress.js"></script>
 <script src="/admin/client-board/static/lead-inbox.js"></script>
-<script src="/admin/client-board/static/app.js"></script>
+<script src="/admin/client-board/static/app.js?v=20261212-crm-header"></script>
 <script src="/admin/client-board/static/personal-offer.js"></script>
 </body></html>

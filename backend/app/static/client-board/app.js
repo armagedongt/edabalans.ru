@@ -90,11 +90,16 @@ async function request(path,body){
  if(!response.ok){const data=await response.json().catch(()=>({})); throw Error(typeof data.detail==='string'?data.detail:'Доска недоступна');}
  return response.json();
 }
+async function loadRoster(){
+  const data=await request('');
+  clients=data.clients; leadCount=data.leadCount; today=data.today;
+  paymentNotifications=data.paymentNotifications||[];rosterLoaded=true;
+  updateNotificationBadge();
+}
 function refresh(){
  if(refreshing)return refreshing;
  refreshing=(async()=>{
-  const data=await request(''); clients=data.clients; leadCount=data.leadCount; today=data.today; paymentNotifications=data.paymentNotifications||[];rosterLoaded=true;
-  updateNotificationBadge();
+  await loadRoster();
   if(filter==='leads'){
     drawList();
     if(q('#detail .person-head')&&clients.some(person=>person.id===selected))await loadSelectedCard();
@@ -471,7 +476,7 @@ function progressStrip(id,label,steps){
    const description=id+'-step-'+step.number;
    return '<button type="button" class="progress-step progress-'+state+'" data-progress-step="'+escapeHTML(step.number)+
      '" aria-label="'+escapeHTML(step.title)+'" aria-describedby="'+escapeHTML(description)+'" aria-expanded="false">'+
-     escapeHTML(step.number)+'</button><span class="progress-description" id="'+escapeHTML(description)+'">'+
+     '<span class="progress-number" aria-hidden="true">'+escapeHTML(step.number)+'</span></button><span class="progress-description" id="'+escapeHTML(description)+'">'+
      escapeHTML([step.title,step.status||progressStates[state],...step.facts].join(' · '))+'</span>'+
      (step.materials?'<template>'+step.materials+'</template>':'');
  }).join('');
@@ -515,7 +520,6 @@ function closeProgressStrip(strip){
 }
 function bindProgressStrips(pane, previous){
  for(const strip of pane.querySelectorAll('.progress-scroll')){
-   let lastScroll=strip.scrollLeft;
    const pinned=()=>strip.querySelector('[aria-expanded=true]');
    for(const step of strip.querySelectorAll('[data-progress-step]')){
      const preview=()=>showProgressStep(pinned()||step);
@@ -535,13 +539,7 @@ function bindProgressStrips(pane, previous){
        showProgressStep(step);
      });
    }
-   strip.addEventListener('scroll',()=>{
-     if(lastScroll!==strip.scrollLeft)closeProgressStrip(strip);
-     lastScroll=strip.scrollLeft;
-   });
    if(previous?.label!==strip.getAttribute('aria-label'))continue;
-   strip.scrollLeft=previous.scroll;
-   lastScroll=strip.scrollLeft;
    const step=strip.querySelector('[data-progress-step="'+previous.number+'"]');
    if(!step)continue;
    if(previous.focused)step.focus({preventScroll:true});
@@ -719,9 +717,9 @@ function notesPanel(id){
 function personHeader(p, showProgramApps=true){
  const userQuery=encodeURIComponent(p.id);
  const dashboardLink=document.body.dataset.preview?'dashboard-existing.html':'/admin/client-diary?view=apps&amp;user='+userQuery+(showProgramApps?'':'&amp;from=leads');
- const apps='<nav class="app-links person-apps" aria-label="Приложения клиента"><a class="control" href="'+dashboardLink+'" target="_blank" rel="noopener">📈 Дашборд</a>'+
-   (showProgramApps?'<a class="control" href="/training?app_user='+userQuery+'" target="_blank" rel="noopener">💪 Силовые</a>'+
-   '<a class="control" href="/metabolism?app_user='+userQuery+'" target="_blank" rel="noopener">🔥 Метаболизм</a>':'')+'</nav>';
+ const apps='<nav class="app-links person-apps" aria-label="Приложения клиента"><a class="control" href="'+dashboardLink+'" target="_blank" rel="noopener" aria-label="Дашборд" title="Дашборд">📈<span class="app-link-label"> Дашборд</span></a>'+
+   (showProgramApps?'<a class="control" href="/training?app_user='+userQuery+'" target="_blank" rel="noopener" aria-label="Силовые" title="Силовые">💪<span class="app-link-label"> Силовые</span></a>'+
+   '<a class="control" href="/metabolism?app_user='+userQuery+'" target="_blank" rel="noopener" aria-label="Метаболизм" title="Метаболизм">🔥<span class="app-link-label"> Метаболизм</span></a>':'')+'</nav>';
  return '<button type="button" class="control back" data-action="back">'+icon('back')+'К списку</button><div class="card person-head"><div class="person-row">'+
    '<div class="person-title"><h2 title="'+escapeHTML(p.name||p.email||'Без имени')+'">'+escapeHTML(p.name||p.email||'Без имени')+'</h2>'+
    '<button type="button" class="icon-btn person-edit" data-action="profile-edit" aria-label="Редактировать карточку">'+icon('pencil')+'</button></div>'+
@@ -764,7 +762,8 @@ function renderGeneralDetail(pane,user,previous){
  const leadInfo=section('В боте',leadFacts(facts).map(fact=>item(fact)).join(''));
  const used=['first_seen_at','product_progress'];
  const groups={
-   overview:sections.source+leadInfo+funnelPanel(pane,p.id,!buyer)+clientTagPanel(user)+notesPanel(p.id)+supplementaryPanel(user,used),
+   overview:(buyer?sections.source+leadInfo+funnelPanel(pane,p.id,false):
+     funnelPanel(pane,p.id,true)+leadInfo+sections.source)+clientTagPanel(user)+notesPanel(p.id)+supplementaryPanel(user,used),
    course:sections.courses,
    access:accessPanel(p)+accessReviewPanel(user)+offerPanel({...p,offers:[],offerState:'Нет подходящих предложений'})+contactsPanel(p,user),
    payments:sections.payments,
@@ -787,7 +786,6 @@ function renderDetail(){
  const previous=previousStep?{
    number:previousStep.dataset.progressStep,
    label:previousStep.closest('.progress-scroll').getAttribute('aria-label'),
-   scroll:previousStep.closest('.progress-scroll').scrollLeft,
    focused:previousStep===document.activeElement,
  }:null;
  pane.dataset.progressPerson=selected;
@@ -1101,10 +1099,17 @@ document.addEventListener('click',event=>{
     });
     return;
   }
-  if(d.notificationClient){q('#dialog').close();attempt(()=>openCard(d.notificationClient,true));return;}
+  if(d.notificationClient){
+    q('#dialog').close();
+    if(window.BoardRegister?.active||window.BoardReconciliation?.active){
+      location.assign(base+'/?'+new URLSearchParams({user:d.notificationClient}));
+    }else attempt(()=>openCard(d.notificationClient,true));
+    return;
+  }
   if(d.action==='notifications'){
-    if(filter==='leads')attempt(async()=>{await refresh();showModal('notifications','Уведомления',notificationsBody(),false);});
-    else showModal('notifications','Уведомления',notificationsBody(),false);
+    if(filter==='leads'||window.BoardRegister?.active||window.BoardReconciliation?.active){
+      attempt(async()=>{await loadRoster();showModal('notifications','Уведомления',notificationsBody(),false);});
+    }else showModal('notifications','Уведомления',notificationsBody(),false);
   }
   if(d.action==='offer-new'||d.action==='offer-client'){
     const preview=Boolean(document.body.dataset.preview);
@@ -1312,6 +1317,10 @@ q('#dialog-form').addEventListener('submit',event=>{
  });
 });
 if(!window.BoardReconciliation?.active && !window.BoardRegister?.active){
+ const boardHeader=q('header.bar');
+ if(boardHeader&&window.ResizeObserver)new ResizeObserver(()=>{
+   document.body.style.setProperty('--board-header-height',boardHeader.getBoundingClientRect().height+'px');
+ }).observe(boardHeader);
  if(filter==='leads'){
    drawList();attempt(loadLeads);
    if(selected){
@@ -1327,4 +1336,4 @@ if(!window.BoardReconciliation?.active && !window.BoardRegister?.active){
    }
  }else attempt(refresh);
  setInterval(()=>{if(filter!=='leads'&&!document.hidden&&!q('#dialog').open)attempt(refresh);},60000);
-} else q('.notification-trigger').hidden=true;
+} else attempt(loadRoster);
