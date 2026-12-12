@@ -35,7 +35,9 @@ ENTITY = re.compile(r"&(?:#[0-9]+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]+);")
 def definitions() -> tuple[list[dict], str]:
     mapping = json.loads((CONTENT_ROOT / "block-map.json").read_text(encoding="utf-8"))
     slots = mapping["textSlots"]
-    digest = hashlib.sha256(json.dumps(slots, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    # New fields with release defaults can render before the active editorial revision is updated.
+    required = [slot for slot in slots if not slot.get("seedDefault")]
+    digest = hashlib.sha256(json.dumps(required, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return [slot for slot in slots if slot["key"] not in mapping.get("sharedSlots", {})], digest
 
 
@@ -162,7 +164,7 @@ def compile_homepage(markdown: str) -> dict:
     remainder = IMAGE_SLOT.sub("", remainder)
     if any(line.strip() and not re.fullmatch(r"#{1,2} [^<>]+", line) for line in remainder.splitlines()):
         raise HTTPException(422, "Текст главной должен находиться внутри служебных полей")
-    if set(fragments) != set(known):
+    if any(key not in fragments and not slot.get("seedDefault") for key, slot in known.items()):
         raise HTTPException(422, "В Markdown главной отсутствуют обязательные поля")
     return {"schemaVersion": SCHEMA_VERSION, "schema_hash": schema_hash,
             "markdown": markdown.replace("\r", ""), "fragments": fragments, "images": images}
@@ -177,8 +179,22 @@ def active_homepage(db: Session) -> ManagedDocumentVersion:
                                 payload=compile_homepage((CONTENT_ROOT / "homepage.md").read_text(encoding="utf-8")))
 
 
+def missing_release_slots(slots: list[dict], fragments: dict) -> list[tuple[dict, str]]:
+    missing = [slot for slot in slots if slot.get("seedDefault") and slot["key"] not in fragments]
+    if not missing:
+        return []
+    seed = (CONTENT_ROOT / "homepage.md").read_text(encoding="utf-8")
+    fields = {match[1]: match[2] for match in SOURCE_SLOT.finditer(seed)}
+    return [(slot, fields[slot["key"]]) for slot in missing]
+
+
 def serialize_homepage(version: ManagedDocumentVersion) -> dict:
-    return {"markdown": source_with_images(without_shared_slots(version.payload["markdown"])), "version": version.version_no,
+    markdown = without_shared_slots(version.payload["markdown"])
+    slots, _ = definitions()
+    for slot, value in missing_release_slots(slots, version.payload["fragments"]):
+        key = slot["key"]
+        markdown = markdown.rstrip() + f"\n\n<!-- homepage:{key} -->\n{value}\n<!-- /homepage:{key} -->\n"
+    return {"markdown": source_with_images(markdown), "version": version.version_no,
             "updated_at": version.created_at.isoformat(), "updated_by": version.created_by,
             "schema_hash": version.payload["schema_hash"]}
 
@@ -199,7 +215,10 @@ def render_homepage(db: Session, template: str) -> str:
     if (document.payload["schema_hash"] != schema_hash or len(keys) != len(set(keys))
             or set(keys) != {slot["key"] for slot in slots}):
         raise HTTPException(503, "Редакционная карта главной не соответствует шаблону")
-    template = TEMPLATE_SLOT.sub(lambda match: document.payload["fragments"][match.group(1)], template)
+    fragments = dict(document.payload["fragments"])
+    for slot, value in missing_release_slots(slots, fragments):
+        fragments[slot["key"]] = compile_inline(value, slot)
+    template = TEMPLATE_SLOT.sub(lambda match: fragments[match.group(1)], template)
     if "{{READER_HOMEPAGE}}" in template:
         card = (Path(__file__).resolve().parent / "static/blog/reader-subscription.html").read_text(encoding="utf-8")
         template = template.replace("{{READER_HOMEPAGE}}", render_reader_subscription(db, card, popup=False))

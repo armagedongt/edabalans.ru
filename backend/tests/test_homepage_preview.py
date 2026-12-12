@@ -1066,10 +1066,9 @@ def test_release_candidate_mounts_the_existing_account_offers_module_for_buyers(
     assert 'class="edb-pricing-details" data-homepage-block="pricing-program" data-homepage-field="links" data-block-width="content" hidden' in response.text
     assert ".edb-pricing-list[hidden]" in response.text
     assert "pricingAssurances.hidden = true;" in response.text
-    assert "pricingDetails.hidden = true;" in response.text
     assert "pricingList.hidden = !hasTariffs;" in response.text
     assert "pricingAssurances.hidden = !hasTariffs;" in response.text
-    assert "pricingDetails.hidden = !hasTariffs;" in response.text
+    assert "pricingDetails.hidden = !hasTariffs;" not in response.text
 
 
 def test_homepage_reviews_preview_uses_playable_voice_featured_order_and_21_wall_reviews() -> None:

@@ -141,6 +141,16 @@
     },
     {
       "order": 100,
+      "id": "approach-article-link",
+      "label": "Ссылка на подробный материал о подходе",
+      "selector": "[data-homepage-block=\"approach-article-link\"]",
+      "fields": [],
+      "width": "content",
+      "source": "backend/app/static/homepage-preview/release-candidate.html",
+      "textSource": "public-site-homepage/homepage"
+    },
+    {
+      "order": 110,
       "id": "before-after",
       "label": "До и после Мастер-класса",
       "selector": "[data-homepage-block=\"before-after\"]",
@@ -155,7 +165,7 @@
       "analyticsSection": "before_after"
     },
     {
-      "order": 110,
+      "order": 120,
       "id": "experience-proof",
       "label": "Опыт автора",
       "selector": "[data-homepage-block=\"experience-proof\"]",
@@ -168,7 +178,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 120,
+      "order": 130,
       "id": "reviews-featured-heading",
       "label": "Заголовок избранных отзывов",
       "selector": "[data-homepage-block=\"reviews-featured-heading\"]",
@@ -181,7 +191,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 130,
+      "order": 140,
       "id": "reviews-voice-1",
       "label": "Голосовой отзыв 1",
       "selector": "[data-homepage-block=\"reviews-voice-1\"]",
@@ -193,7 +203,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 140,
+      "order": 150,
       "id": "reviews-voice-2",
       "label": "Голосовой отзыв 2",
       "selector": "[data-homepage-block=\"reviews-voice-2\"]",
@@ -205,7 +215,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 150,
+      "order": 160,
       "id": "reviews-featured",
       "label": "Избранные фотоотзывы",
       "selector": "[data-homepage-block=\"reviews-featured\"]",
@@ -216,7 +226,7 @@
       "source": "backend/app/static/homepage-preview/release-candidate.html"
     },
     {
-      "order": 160,
+      "order": 170,
       "id": "method-proof",
       "label": "О подходе автора",
       "selector": "[data-homepage-block=\"method-proof\"]",
@@ -230,7 +240,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 170,
+      "order": 180,
       "id": "reviews-voice-3",
       "label": "Голосовой отзыв Татьяны",
       "selector": "[data-homepage-block=\"reviews-voice-3\"]",
@@ -240,7 +250,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 180,
+      "order": 190,
       "id": "pricing-heading",
       "label": "Заголовок тарифов",
       "selector": "[data-homepage-block=\"pricing-heading\"]",
@@ -253,7 +263,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 190,
+      "order": 200,
       "id": "pricing-cards",
       "label": "Тарифные карточки",
       "selector": "[data-homepage-block=\"pricing-cards\"]",
@@ -270,7 +280,7 @@
       ]
     },
     {
-      "order": 200,
+      "order": 210,
       "id": "pricing-trust",
       "label": "Гарантии и условия доступа",
       "selector": "[data-homepage-block=\"pricing-trust\"]",
@@ -282,7 +292,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 210,
+      "order": 220,
       "id": "pricing-program",
       "label": "Программа по дням",
       "selector": "[data-homepage-block=\"pricing-program\"]",
@@ -296,17 +306,21 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 220,
-      "id": "approach-article-link",
-      "label": "Ссылка на подробный материал о подходе",
-      "selector": "[data-homepage-block=\"approach-article-link\"]",
-      "fields": [],
+      "order": 230,
+      "id": "consultation-summary",
+      "label": "Как проходит консультация",
+      "selector": "[data-homepage-block=\"consultation-summary\"]",
+      "fields": [
+        "title",
+        "media",
+        "text"
+      ],
       "width": "content",
       "source": "backend/app/static/homepage-preview/release-candidate.html",
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 230,
+      "order": 240,
       "id": "anya-heading",
       "label": "Заголовок истории Ани",
       "selector": "[data-homepage-block=\"anya-heading\"]",
@@ -320,7 +334,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 240,
+      "order": 250,
       "id": "anya-intro",
       "label": "Вводный текст истории Ани",
       "selector": "[data-homepage-block=\"anya-intro\"]",
@@ -332,7 +346,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 250,
+      "order": 260,
       "id": "anya-slider",
       "label": "Видеоистория Ани",
       "selector": "[data-homepage-block=\"anya-slider\"]",
@@ -343,7 +357,7 @@
       "source": "backend/app/static/homepage-preview/release-candidate.html"
     },
     {
-      "order": 260,
+      "order": 270,
       "id": "anya-outro",
       "label": "Текст после истории Ани",
       "selector": "[data-homepage-block=\"anya-outro\"]",
@@ -356,7 +370,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 270,
+      "order": 280,
       "id": "anya-cta",
       "label": "CTA после истории Ани",
       "selector": "[data-homepage-block=\"anya-cta\"]",
@@ -369,7 +383,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 280,
+      "order": 290,
       "id": "result",
       "label": "Исторический блок результата",
       "selector": "[data-homepage-block=\"result\"]",
@@ -379,7 +393,7 @@
       "status": "hidden"
     },
     {
-      "order": 290,
+      "order": 300,
       "id": "author",
       "label": "Об авторе",
       "selector": "[data-homepage-block=\"author\"]",
@@ -401,7 +415,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 300,
+      "order": 310,
       "id": "faq",
       "label": "Важные вопросы",
       "selector": "[data-homepage-block=\"faq\"]",
@@ -414,7 +428,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 310,
+      "order": 320,
       "id": "final-cta",
       "label": "Финальный выбор",
       "selector": "[data-homepage-block=\"final-cta\"]",
@@ -430,7 +444,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 320,
+      "order": 330,
       "id": "reviews-after-cat",
       "label": "Заголовок дополнительных отзывов",
       "selector": "[data-homepage-block=\"reviews-after-cat\"]",
@@ -444,7 +458,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 330,
+      "order": 340,
       "id": "reviews-voice-more",
       "label": "Дополнительные голосовые отзывы",
       "selector": "[data-homepage-block=\"reviews-voice-more\"]",
@@ -454,7 +468,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 340,
+      "order": 350,
       "id": "reviews-wall",
       "label": "Полотно дополнительных отзывов",
       "selector": "[data-homepage-block=\"reviews-wall\"]",
@@ -466,7 +480,7 @@
       "analyticsSection": "reviews_wall"
     },
     {
-      "order": 350,
+      "order": 360,
       "id": "reviews-wall-cta",
       "label": "CTA после отзывов",
       "selector": "[data-homepage-block=\"reviews-wall-cta\"]",
@@ -477,7 +491,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 360,
+      "order": 370,
       "id": "free-intensive",
       "label": "Сомнения и бесплатный интенсив",
       "selector": "[data-homepage-block=\"free-intensive\"]",
@@ -490,7 +504,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 370,
+      "order": 380,
       "id": "footer",
       "label": "Общий публичный подвал",
       "selector": "[data-homepage-block=\"footer\"]",
@@ -499,7 +513,7 @@
       "source": "backend/app/static/site-footer.js"
     },
     {
-      "order": 380,
+      "order": 390,
       "id": "cookie-notice",
       "label": "Уведомление cookie",
       "selector": "[data-homepage-block=\"cookie-notice\"]",
@@ -1605,6 +1619,279 @@
         "<a href=\"https://похудение-это-есть.рф/intensive\">",
         "</a>"
       ]
+    },
+    {
+      "key": "inside.intro-v2-1",
+      "block": "inside",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.intro-v2-2",
+      "block": "inside",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-1.title",
+      "block": "inside",
+      "tag": "h3",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-1.paragraph-1",
+      "block": "inside",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-1.topic-1",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-1.topic-2",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-1.topic-3",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-1.topic-4",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-2.title",
+      "block": "inside",
+      "tag": "h3",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-2.paragraph-1",
+      "block": "inside",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-2.paragraph-2",
+      "block": "inside",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-2.topic-1",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-2.topic-2",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-2.topic-3",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-2.topic-4",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-2.topic-5",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-3.title",
+      "block": "inside",
+      "tag": "h3",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-3.paragraph-1",
+      "block": "inside",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-3.topic-1",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-3.topic-2",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-3.topic-3",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-3.topic-4",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-3.topic-5",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-3.topic-6",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-4.title",
+      "block": "inside",
+      "tag": "h3",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-4.paragraph-1",
+      "block": "inside",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-4.paragraph-2",
+      "block": "inside",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-4.topic-1",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-4.topic-2",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-4.topic-3",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-4.topic-4",
+      "block": "inside",
+      "tag": "li",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-5.title",
+      "block": "inside",
+      "tag": "h3",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-5.paragraph-1",
+      "block": "inside",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.card-v2-5.paragraph-2",
+      "block": "inside",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.consultation-v2-title",
+      "block": "consultation-summary",
+      "tag": "h2",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.consultation-v2-1",
+      "block": "consultation-summary",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.consultation-v2-2",
+      "block": "consultation-summary",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.consultation-v2-3",
+      "block": "consultation-summary",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "inside.consultation-v2-4",
+      "block": "consultation-summary",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
     }
   ],
   "imageSlots": [

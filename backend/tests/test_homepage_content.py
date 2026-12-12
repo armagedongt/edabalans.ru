@@ -111,12 +111,46 @@ def test_initial_homepage_keeps_the_accepted_html_without_client_content_fetch(c
     response = client.get("/preview/homepage-release-candidate")
     assert response.status_code == 200
     # Accepted shell includes analytics, shared frames and the reviewed lower-page rhythm.
-    assert hashlib.sha256(response.text.encode()).hexdigest() == "b1cf25b2af4c734d27b81f9d6b1fdd26fad19bd8dea49dc17322e5f3c525f54a"
+    assert hashlib.sha256(response.text.encode()).hexdigest() == "db403241e8363a2f220746a3f7420ea8078e8bbf7f99bc2831a3f0245bcb62de"
     assert response.text.count('id="reader-channel-homepage"') == 1
     assert "<!-- homepage-slot:" not in response.text
     faq = response.text.split("<template data-local-faq-template>", 1)[1].split("</template>", 1)[0]
     assert faq.count('class="faq-question-text"') == 17
     assert response.text.count('class="homepage-program__card"') == 5
+
+
+def test_previous_homepage_revision_uses_release_defaults_and_stays_editable(client):
+    from app.homepage_content_service import active_homepage, definitions
+
+    fields, schema_hash = definitions()
+    added = {slot["key"] for slot in fields if slot.get("seedDefault")}
+    assert added
+    with next(app.dependency_overrides[get_db]()) as db:
+        doc = active_homepage(db)
+        payload = dict(doc.payload)
+        payload["fragments"] = {key: value for key, value in payload["fragments"].items() if key not in added}
+        payload["markdown"] = re.sub(
+            r"<!-- homepage:([\w.-]+) -->\n.*?\n<!-- /homepage:\1 -->\n",
+            lambda match: "" if match[1] in added else match[0],
+            payload["markdown"],
+            flags=re.S,
+        )
+        payload["fragments"]["hero-outro.p-01"] = "Текст предыдущей активной редакции."
+        doc.payload = payload
+        db.commit()
+
+    rendered = client.get("/").text
+    assert "Текст предыдущей активной редакции." in rendered
+    assert "По цифрам калорий этого не всегда видно." not in rendered
+    assert "Раздел «Обсуждения»" in rendered
+    editor = source(client)
+    assert editor["schema_hash"] == schema_hash
+    assert all(f"<!-- homepage:{key} -->" in editor["markdown"] for key in added)
+    saved = client.put("/admin/api/public-site/homepage", json={
+        "expected_version": editor["version"], "markdown": editor["markdown"],
+    })
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["active"]["version"] == editor["version"] + 1
 
 
 def test_generated_link_quotes_cannot_escape_href_attribute(client):

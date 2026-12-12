@@ -27,6 +27,7 @@ DOCUMENTS = {
     "approach": {"title": "Как устроен подход", "kind": "article", "file": "approach.md"},
     "program": {"title": "Основная программа", "kind": "article", "file": "program.md"},
     "recipes": {"title": "Система рецептов", "kind": "article", "file": "recipes.md"},
+    "discussion": {"title": "Раздел «Обсуждения»", "kind": "article", "file": "discussion.md"},
     "consultation": {"title": "Индивидуальная консультация", "kind": "article", "file": "consultation.md"},
     "calories": {"title": "Мини-курс «Калорийный»", "kind": "article", "file": "calories.md"},
     "training": {"title": "Мини-курс «С мягкого дивана до регулярных тренировок»", "kind": "article", "file": "training.md"},
@@ -181,6 +182,14 @@ def ensure_public_site_document(db: Session, slug: str) -> ManagedDocumentVersio
 def active_public_site_document(db: Session, slug: str) -> ManagedDocumentVersion:
     document_definition(slug)
     return active_document(db, DOCUMENT_TYPE, slug) or ensure_public_site_document(db, slug)
+
+
+def read_public_site_article(db: Session, slug: str) -> tuple[str, int]:
+    """Read offer copy without committing the caller's checkout transaction."""
+    version = active_document(db, DOCUMENT_TYPE, slug)
+    if version is not None:
+        return relative_site_html(version.payload["html"]), version.version_no
+    return relative_site_html(render_document(slug, seed_markdown(slug))["html"]), 1
 
 
 def serialize_public_site_document(version: ManagedDocumentVersion) -> dict:

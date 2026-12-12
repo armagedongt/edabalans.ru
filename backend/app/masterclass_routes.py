@@ -64,10 +64,7 @@ from app.pricing_service import (
 )
 from app.product_identity import purchased_products
 from app.product_catalog_service import product_public, tariff_public
-from app.public_site_content_service import (
-    active_public_site_document,
-    serialize_public_site_rendered_document,
-)
+from app.public_site_content_service import read_public_site_article
 from app.course_structure_service import (
     CourseContext,
     course_context,
@@ -2709,14 +2706,12 @@ def build_offers(
         }
         for product_code in visible_product_codes
     }
-    for product_code in ("recipes", "calories", "training", "consultation"):
+    for product_code in ("recipes", "calories", "training", "consultation", "discussion"):
         if product_code not in product_presentations:
             continue
-        canonical_document = serialize_public_site_rendered_document(
-            active_public_site_document(db, product_code)
-        )
-        product_presentations[product_code]["canonical_html"] = canonical_document["html"]
-        product_presentations[product_code]["canonical_version"] = canonical_document["version"]
+        html, version = read_public_site_article(db, product_code)
+        product_presentations[product_code]["canonical_html"] = html
+        product_presentations[product_code]["canonical_version"] = version
     product_offer_actions: dict[str, list[dict]] = {code: [] for code in visible_product_codes}
     for card in visible_cards:
         for product_code in card["items"]:

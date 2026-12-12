@@ -55,7 +55,7 @@ presentation `site_short_v1` подготовлена migration `20260825_0025`.
 | Неизменяемые длительности окон 72/72/72/168 | этот документ; исполняемая константа `OFFER_STAGE_DURATIONS` в `masterclass_offer_rules.py` |
 | Версионный каталог входных тарифов и общего checkout | `../../PRICING_CATALOG.md`, таблицы `pricing_versions` и `price_entries` |
 | Отображение карточек внутри оболочки курса | `../../../../backend/app/static/masterclass.js` |
-| Полный текстовый просмотр рецептов, калорий и тренировок | `../../../../content/public-site/homepage/recipes.md`, `calories.md`, `training.md` |
+| Подробные описания рецептов, обсуждений, калорий, тренировок и консультации | Активные редакции public-site-content. Исходники — `../../../../content/public-site/homepage/` |
 | Полный текстовый просмотр остальных продуктов | `OFFER_PRODUCTS` в `../../../../backend/app/masterclass_offer_catalog.py` |
 | Реакции Telegram на due-сигналы | `../telegram/POST_PURCHASE_MASTERCLASS.md` и исполняемый `postpurchase_masterclass` |
 | Визуальные правила | `COURSE_VISUAL_SYSTEM.md` |
@@ -95,9 +95,10 @@ Production получает `PRICING_CATALOG_ENABLED=true`. Три входны�
 после закрытия пользователь остаётся на прежнем месте. Внешний вид принадлежит
 `COURSE_VISUAL_SYSTEM.md`.
 
-Для рецептов, калорий, тренировок и консультации поп-ап получает весь подробный
-текст из одноимённого Markdown-файла `content/public-site/homepage/`; этот же
-документ использует главная. `OFFER_PRODUCTS` для них хранит только короткую
+Для рецептов, обсуждений, калорий, тренировок и консультации поп-ап получает
+подробный текст из действующей редакции public-site-content. Исходники и
+исходные версии лежат в `content/public-site/homepage/`. Чтение описания в
+допродаже не создаёт редакцию и не коммитит транзакцию checkout. `OFFER_PRODUCTS` для них хранит только короткую
 карточку, признаки доступа и состав предложения. Для остальных продуктов вводный
 абзац, «Что вы получите» и короткая программа пока хранятся в полях
 `presentation_intro` и `presentation_program` каталога.

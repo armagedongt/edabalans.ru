@@ -25,6 +25,7 @@ router = APIRouter(tags=["public-site"])
 PRODUCT_SLUGS = {
     "program": "masterclass",
     "recipes": "recipes",
+    "discussion": "discussion",
     "consultation": "consultation",
     "calories": "calories",
     "training": "training",

@@ -514,7 +514,7 @@
     .site-outro { width:var(--content-frame);max-width:100%;margin:22px auto 0;color:var(--site-text);font-size:var(--type-body);font-weight:var(--ed-public-body-weight,500);line-height:1.6;text-align:left }
     .site-outro p{margin:0}
     .site-outro p+p{margin-top:14px}
-    .hero-guarantee{position:relative;overflow:hidden;margin:22px 0 0;padding:17px 19px 17px 22px;border:1px solid rgba(243,154,47,.24);border-radius:clamp(12px,2vw,16px);background:rgba(255,255,255,.82);box-shadow:0 9px 17px -11px rgba(166,99,20,.5);color:var(--site-text);font-size:clamp(14px,1.65vw,16px);font-style:italic;font-weight:400;line-height:1.55}
+    .hero-guarantee{position:relative;overflow:hidden;margin:22px 0 0;padding:17px 19px 17px 22px;border:1px solid rgba(243,154,47,.24);border-radius:clamp(12px,2vw,16px);background:rgba(255,255,255,.82);box-shadow:0 9px 17px -11px rgba(166,99,20,.5);color:var(--site-text);font:inherit;font-style:italic}
     .hero-guarantee p+p{margin-top:10px}
     .hero-guarantee::before{position:absolute;top:0;bottom:0;left:0;width:5px;background:#f39a2f;content:""}
     .hero-pricing-cta{display:flex;width:max-content;max-width:100%;min-height:54px;align-items:center;justify-content:center;margin:28px auto 0;padding:0 22px;border-radius:16px;background:linear-gradient(135deg,#ff4745 0%,#ff6940 52%,#f4bd36 100%);box-shadow:0 10px 18px -9px rgba(221,82,45,.68);color:#fff;font:800 16px/1.2 var(--ed-font-body, Manrope, Arial, sans-serif);text-align:center;text-decoration:none;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;animation:none}
@@ -1024,6 +1024,7 @@
     .anya-story__player-frame{width:min(var(--content-video-frame),calc(100% - 24px));margin:25px auto 0}
     .site-player--anya{width:75.2351097%;margin:0 auto}
     .site-player--anya .site-player__mask{aspect-ratio:1080/1914}
+    .site-player--anya iframe{width:100%;height:100%;margin:0}
     @media (max-width:600px){.anya-story__player-frame{width:var(--content-frame);max-width:100%}}
     @media (min-width:900px){.anya-story__player-frame{margin-top:31px}}
     .anya-story__header{width:min(var(--content-frame),calc(100% - var(--page-gutter) - var(--page-gutter)));max-width:100%;margin-right:auto;margin-left:auto}
@@ -1115,7 +1116,7 @@
     .voice-widget__meta-separator{opacity:.6}
     .voice-widget__speed{grid-column:3;grid-row:1 / 3;align-self:center;min-width:38px;height:28px;padding:0 7px;border:0;border-radius:9px;color:#247cab;background:#e7f4fc;font:700 11px/1 var(--ed-font-body, Manrope, Arial, sans-serif);cursor:pointer}
     .voice-widget__speed:hover,.voice-widget__speed:focus-visible{background:#d8eefb}
-    .voice-widget__quote{margin:10px 0 0;padding-top:9px;border-top:1px solid rgba(73,134,171,.18);color:#647785;font-size:12px;font-style:italic;font-weight:400;line-height:1.45}
+    .voice-widget__quote{margin:10px 0 0;padding-top:9px;border-top:1px solid rgba(73,134,171,.18);color:#526775;font-size:max(15px, .875em);font-style:italic;font-weight:400;line-height:1.5}
     .voice-widget__audio{display:none}
     .homepage-program{width:var(--content-frame);max-width:100%;margin:0 auto;padding:clamp(16px,2.4vw,26px) 0 0;counter-reset:homepage-program}
     .homepage-program__title{max-width:var(--content-reading);margin:0 0 26px;color:var(--site-ink);font-size:var(--type-section);font-weight:800;line-height:1.08;letter-spacing:-.045em;text-align:left;text-wrap:balance}
@@ -1137,6 +1138,26 @@
     .homepage-program__copy p{margin:0}.homepage-program__copy p+p{margin-top:11px}
     .homepage-program__details-note{max-width:var(--content-reading);margin:34px auto 0;color:#657785;font-size:15px;font-style:italic;font-weight:var(--ed-public-body-weight,500);line-height:1.45;text-align:center}
     @media(min-width:760px){.homepage-program{padding-top:clamp(18px,2.8vw,30px)}.homepage-program__title{margin-bottom:34px}.homepage-program__list{gap:24px}.homepage-program__card{padding:22px}.homepage-program__heading{grid-template-columns:90px minmax(0,1fr);gap:16px;margin:3px 0 22px}.homepage-program__heading::before{width:90px;min-height:60px;font-size:56px}.homepage-program__body{grid-template-columns:minmax(0,1fr) minmax(264px,.656fr);align-items:center;gap:32px}.homepage-program__media{grid-column:2;grid-row:1}.homepage-program__copy{grid-column:1;grid-row:1}}
+    .homepage-program__intro-copy p{margin:0}.homepage-program__intro-copy p+p{margin-top:12px}
+    .homepage-program__body--text-only{grid-template-columns:minmax(0,1fr)}
+    .homepage-program__copy .homepage-program__topics{margin-top:16px}
+    .homepage-program__topics strong{color:inherit;font-weight:800}
+    .homepage-program__topic-list{display:grid;gap:3px;margin:6px 0 0;padding:0;list-style:none;color:inherit;font:inherit}
+    .homepage-program__topic-list li{display:grid;grid-template-columns:7px minmax(0,1fr);gap:6px;align-items:start}
+    .homepage-program__topic-list li::before{content:"";width:7px;height:7px;margin-top:.61em;border-radius:50%;background:var(--site-blue)}
+    .homepage-consultation{margin:var(--space-related) auto 0;padding-top:0}
+    .homepage-consultation .homepage-program__copy{margin-top:var(--space-element)}
+    .homepage-consultation .homepage-program__copy p+p{margin-top:14px}
+    .homepage-consultation .homepage-program__copy strong{color:var(--site-ink);font-weight:850}
+    #homepage-consultation-title{scroll-margin-top:104px}
+    @media(min-width:900px){
+      .homepage-program__list .homepage-program__body{display:flow-root}
+      .homepage-program__list .homepage-program__media{float:right;width:50%;margin:0 0 14px 26px}
+      .homepage-program__topic-list{display:block}
+      .homepage-program__topic-list li{display:block;position:relative;padding-left:13px}
+      .homepage-program__topic-list li+li{margin-top:3px}
+      .homepage-program__topic-list li::before{position:absolute;left:0;top:0}
+    }
     .homepage-program + .chain-block--before-after{margin-top:clamp(44px,7vw,76px)}
     .reviews-featured{width:min(calc(100% + 5px),805px);margin:0 auto;padding:var(--space-related) 20px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:calc(clamp(10px,3vw,18px) + 5px)}
     .reviews-featured__column{display:flex;min-width:0;flex-direction:column;gap:calc(clamp(10px,3vw,18px) + 5px)}
@@ -1223,9 +1244,6 @@
       .chain-block--pricing{padding-top:var(--space-section);padding-bottom:0}
       .chain-block--faq{padding-bottom:0}
     }
-    @media(max-width:899px){
-      #edb-pricing-neurozeh-v1 .edb-pricing-intro{text-align:left}
-    }
   </style>
   <link rel="stylesheet" href="/assets/public-program-card.css?v=20261008-unified">
   <script src="/assets/public-program-card.js?v=20261008-unified"></script>
@@ -1263,7 +1281,7 @@
             <a href="#reviews-featured-title">05. Результаты участников</a>
             <a href="#method-proof-title">06. О моём подходе</a>
             <a href="#pricing">07. Тарифы и цены</a>
-            <a href="#pricing-program-title">08. Программа по дням</a>
+            <a href="#homepage-consultation-title">08. Как проходит консультация</a>
             <a href="#anya-story-title">09. Что случилось с Аней</a>
             <a href="#author-title">10. Обо мне</a>
             <a href="#faq-title">11. Важные вопросы</a>
@@ -1304,7 +1322,7 @@
           <a href="#reviews-featured-title">05. Результаты участников</a>
           <a href="#method-proof-title">06. О моём подходе</a>
           <a href="#pricing">07. Тарифы и цены</a>
-          <a href="#pricing-program-title">08. Программа по дням</a>
+          <a href="#homepage-consultation-title">08. Как проходит консультация</a>
           <a href="#anya-story-title">09. Что случилось с Аней</a>
           <a href="#author-title">10. Обо мне</a>
           <a href="#faq-title">11. Важные вопросы</a>
@@ -1358,17 +1376,20 @@
     <!-- library:recognition:end -->
     <section class="chain-block homepage-program" data-homepage-block="inside" data-homepage-field="steps" data-block-width="content" aria-labelledby="homepage-program-title">
       <h2 class="homepage-program__title" id="homepage-program-title" data-analytics-section="program_inside"><!-- homepage-slot:inside.h2-01 --></h2>
-      <p class="homepage-program__intro"><!-- homepage-slot:inside.p-02 --></p>
+<div class="homepage-program__intro"><div class="homepage-program__intro-copy"><p><!-- homepage-slot:inside.intro-v2-1 --></p>
+<p><!-- homepage-slot:inside.intro-v2-2 --></p></div></div>
       <ol class="homepage-program__list">
-        <li class="homepage-program__card"><div class="homepage-program__heading"><h3 id="program-first-result-title"><!-- homepage-slot:inside.h3-03 --></h3></div><div class="homepage-program__body"><div class="homepage-program__media"><img src="/preview/homepage-mobile/masterclass-inside-04.webp" alt="Примеры дневника питания и домашних заданий" loading="lazy"></div><div class="homepage-program__copy"><p><!-- homepage-slot:inside.p-04 --></p><p><!-- homepage-slot:inside.p-05 --></p></div></div></li>
-        <li class="homepage-program__card"><div class="homepage-program__heading"><h3 id="program-dqs-title"><!-- homepage-slot:inside.h3-06 --></h3></div><div class="homepage-program__body"><div class="homepage-program__media"><img src="https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/media/reviews/v1/masterclass-balanced-nutrition-score-table.webp" alt="Таблица оценки сбалансированности питания" loading="lazy"></div><div class="homepage-program__copy"><p><!-- homepage-slot:inside.p-07 --></p><p><!-- homepage-slot:inside.p-08 --></p></div></div></li>
-        <li class="homepage-program__card"><div class="homepage-program__heading"><h3 id="program-recipes-title"><!-- homepage-slot:inside.h3-09 --></h3></div><div class="homepage-program__body"><div class="homepage-program__media"><img src="/preview/homepage-mobile/masterclass-inside-01.webp" alt="Объяснение системы оценки состава питания" loading="lazy"></div><div class="homepage-program__copy"><p><!-- homepage-slot:inside.p-10 --></p><p><!-- homepage-slot:inside.p-11 --></p></div></div></li>
-        <li class="homepage-program__card"><div class="homepage-program__heading"><h3 id="program-extra-title"><!-- homepage-slot:inside.h3-12 --></h3></div><div class="homepage-program__body"><div class="homepage-program__media"><img src="/preview/homepage-mobile/masterclass-inside-02.webp" alt="Примеры дополнительных материалов Мастер-класса" loading="lazy"></div><div class="homepage-program__copy"><p><!-- homepage-slot:inside.p-13 --></p><p><!-- homepage-slot:inside.p-14 --></p></div></div></li>
-        <li class="homepage-program__card"><div class="homepage-program__heading"><h3 id="program-consultation-title"><!-- homepage-slot:inside.h3-15 --></h3></div><div class="homepage-program__body"><div class="homepage-program__media"><img src="/media/reviews/site-images-v1/373b85b8cc23c6b24d44c3ce5d836a26598fa64f6910d47fe388cdf9497fd000.webp" alt="Фрагмент разбора дневника питания на консультации" loading="lazy"></div><div class="homepage-program__copy"><p><!-- homepage-slot:inside.p-16 --></p><p><!-- homepage-slot:inside.p-17 --></p><p><!-- homepage-slot:inside.p-18 --></p></div></div></li>
+        <li class="homepage-program__card"><div class="homepage-program__heading"><h3 id="program-first-result-title"><!-- homepage-slot:inside.card-v2-1.title --></h3></div><div class="homepage-program__body"><div class="homepage-program__media"><img src="/preview/homepage-mobile/masterclass-inside-04.webp" alt="Примеры дневника питания и домашних заданий" loading="lazy"></div><div class="homepage-program__copy"><p><!-- homepage-slot:inside.card-v2-1.paragraph-1 --></p><p class="homepage-program__topics"><strong>Некоторые темы:</strong></p><ul class="homepage-program__topic-list"><li><span><!-- homepage-slot:inside.card-v2-1.topic-1 --></span></li><li><span><!-- homepage-slot:inside.card-v2-1.topic-2 --></span></li><li><span><!-- homepage-slot:inside.card-v2-1.topic-3 --></span></li><li><span><!-- homepage-slot:inside.card-v2-1.topic-4 --></span></li></ul></div></div></li>
+        <li class="homepage-program__card"><div class="homepage-program__heading"><h3 id="program-dqs-title"><!-- homepage-slot:inside.card-v2-2.title --></h3></div><div class="homepage-program__body"><div class="homepage-program__media"><img src="https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/media/reviews/v1/masterclass-balanced-nutrition-score-table.webp" alt="Таблица оценки сбалансированности питания" loading="lazy"></div><div class="homepage-program__copy"><p><!-- homepage-slot:inside.card-v2-2.paragraph-1 --></p><p><!-- homepage-slot:inside.card-v2-2.paragraph-2 --></p><p class="homepage-program__topics"><strong>Некоторые темы:</strong></p><ul class="homepage-program__topic-list"><li><span><!-- homepage-slot:inside.card-v2-2.topic-1 --></span></li><li><span><!-- homepage-slot:inside.card-v2-2.topic-2 --></span></li><li><span><!-- homepage-slot:inside.card-v2-2.topic-3 --></span></li><li><span><!-- homepage-slot:inside.card-v2-2.topic-4 --></span></li><li><span><!-- homepage-slot:inside.card-v2-2.topic-5 --></span></li></ul></div></div></li>
+        <li class="homepage-program__card"><div class="homepage-program__heading"><h3 id="program-extra-title"><!-- homepage-slot:inside.card-v2-3.title --></h3></div><div class="homepage-program__body"><div class="homepage-program__media"><img src="/preview/homepage-mobile/masterclass-inside-02.webp" alt="Примеры дополнительных материалов Мастер-класса" loading="lazy"></div><div class="homepage-program__copy"><p><!-- homepage-slot:inside.card-v2-3.paragraph-1 --></p><p class="homepage-program__topics"><strong>Некоторые темы:</strong></p><ul class="homepage-program__topic-list"><li><span><!-- homepage-slot:inside.card-v2-3.topic-1 --></span></li><li><span><!-- homepage-slot:inside.card-v2-3.topic-2 --></span></li><li><span><!-- homepage-slot:inside.card-v2-3.topic-3 --></span></li><li><span><!-- homepage-slot:inside.card-v2-3.topic-4 --></span></li><li><span><!-- homepage-slot:inside.card-v2-3.topic-5 --></span></li><li><span><!-- homepage-slot:inside.card-v2-3.topic-6 --></span></li></ul></div></div></li>
+        <li class="homepage-program__card"><div class="homepage-program__heading"><h3 id="program-recipes-title"><!-- homepage-slot:inside.card-v2-4.title --></h3></div><div class="homepage-program__body"><div class="homepage-program__media"><img src="/preview/homepage-mobile/masterclass-inside-01.webp" alt="Объяснение системы оценки состава питания" loading="lazy"></div><div class="homepage-program__copy"><p><!-- homepage-slot:inside.card-v2-4.paragraph-1 --></p><p><!-- homepage-slot:inside.card-v2-4.paragraph-2 --></p><p class="homepage-program__topics"><strong>Некоторые темы:</strong></p><ul class="homepage-program__topic-list"><li><span><!-- homepage-slot:inside.card-v2-4.topic-1 --></span></li><li><span><!-- homepage-slot:inside.card-v2-4.topic-2 --></span></li><li><span><!-- homepage-slot:inside.card-v2-4.topic-3 --></span></li><li><span><!-- homepage-slot:inside.card-v2-4.topic-4 --></span></li></ul></div></div></li>
+        <li class="homepage-program__card"><div class="homepage-program__heading"><h3 id="program-discussion-title"><!-- homepage-slot:inside.card-v2-5.title --></h3></div><div class="homepage-program__body homepage-program__body--text-only"><div class="homepage-program__copy"><p><!-- homepage-slot:inside.card-v2-5.paragraph-1 --></p><p><!-- homepage-slot:inside.card-v2-5.paragraph-2 --></p></div></div></li>
       </ol>
-      <p class="homepage-program__details-note"><!-- homepage-slot:inside.p-19 --></p>
+      <template><!-- homepage-slot:inside.h3-03 --><!-- homepage-slot:inside.p-04 --><!-- homepage-slot:inside.p-05 --><!-- homepage-slot:inside.h3-06 --><!-- homepage-slot:inside.p-07 --><!-- homepage-slot:inside.p-08 --><!-- homepage-slot:inside.h3-09 --><!-- homepage-slot:inside.p-10 --><!-- homepage-slot:inside.p-11 --><!-- homepage-slot:inside.h3-12 --><!-- homepage-slot:inside.p-13 --><!-- homepage-slot:inside.p-14 --><!-- homepage-slot:inside.h3-15 --><!-- homepage-slot:inside.p-16 --><!-- homepage-slot:inside.p-17 --><!-- homepage-slot:inside.p-18 --><!-- homepage-slot:inside.p-02 --></template>
+      <template><!-- homepage-slot:inside.p-19 --></template>
     </section>
 
+    <aside class="approach-article-note" data-homepage-block="approach-article-link" data-block-width="content"><!-- homepage-slot:approach-article-link.aside-01 --></aside>
     <section class="chain-block chain-block--before-after" id="before-after" aria-label="Похудение до и после Мастер-класса" data-homepage-block="before-after" data-homepage-field="visual" data-block-width="visual" data-analytics-section="before_after"><section class="wl-masterclass-story" aria-label="Похудение до и после мастер-класса">
   <div
     class="wl-masterclass-story__visual wl-masterclass-story__visual--before"
@@ -1614,7 +1635,7 @@
       width: min(100%, 430px);
       margin-inline: auto;
       padding: 0 0 24px;
-      text-align: left;
+      text-align: center;
     }
 
     #edb-pricing-neurozeh-v1 .edb-pricing-intensive-offer {
@@ -2659,9 +2680,9 @@
     #edb-pricing-neurozeh-v1 .edb-product-overlay-title {
       margin: 0;
       font-family: var(--ed-font-body, Manrope, Arial, sans-serif);
-      font-size: 18px;
+      font-size: clamp(24px, 3vw, 32px);
       font-weight: 800;
-      line-height: 1.08;
+      line-height: 1.16;
       letter-spacing: -.04em;
     }
 
@@ -2791,6 +2812,7 @@
       #edb-pricing-neurozeh-v1 .tariff-currency{font:600 .78em/1 var(--ed-font-body);letter-spacing:0}
       #pricing .tariff-help{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;padding:0;border-radius:50%;border:0;background:rgba(39,175,245,.15);color:inherit;font:800 14px/1 var(--ed-font-body,Arial);cursor:pointer}
       #pricing .tariff-capacity{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 0;color:#ffda84;font-size:13px;font-weight:750;text-align:center}
+      #pricing .tariff-capacity strong{font-weight:900}
       #pricing .tariff-capacity .tariff-help,#pricing .edb-pricing-plan-consult .tariff-help{background:#ffda84;color:#242019}
       #pricing .edb-pricing-plan-featured .tariff-help{background:#fff;color:#0876bd;opacity:.82}
       #pricing .tariff-help:disabled{opacity:.62;cursor:default}
@@ -2889,6 +2911,8 @@
       border-radius:7px;
       background:#dff8e7;
       color:#18733a;
+      font-size:17px;
+      font-weight:800;
       white-space:nowrap;
     }
     #edb-pricing-neurozeh-v1 .edb-checkout-label {
@@ -2941,18 +2965,17 @@
     #edb-pricing-neurozeh-v1 .edb-checkout-support .edb-checkout-support-cost { color:#173f70; font-weight:800; }
     #edb-pricing-neurozeh-v1 .edb-checkout-support-choices { display:flex; gap:10px; }
     #edb-pricing-neurozeh-v1 .edb-checkout-support-choice { flex:1; display:grid; place-items:center; position:relative; min-height:var(--ed-control-height,48px); border:1px solid #bdd8ea; border-radius:var(--ed-control-radius,12px); background:#f2f7fa; color:#536b7f; font-size:var(--ed-control-size,14px); font-weight:var(--ed-control-weight,800); cursor:pointer; }
-    #edb-pricing-neurozeh-v1 .edb-checkout-support-choice:has([value="true"]:checked) { background:#dff8e7; border-color:#8fceaa; color:#18733a; }
-    #edb-pricing-neurozeh-v1 .edb-checkout-support-choice:has([value="false"]:checked) { background:#e1e6ec; border-color:#9baab8; color:#334657; }
+    #edb-pricing-neurozeh-v1 .edb-checkout-support-cost strong { color:#18733a; }
+    #edb-pricing-neurozeh-v1 .edb-checkout-support-choice:has([value="true"]) { background:#edf9ef; border-color:#a6d3b1; color:#18733a; }
+    #edb-pricing-neurozeh-v1 .edb-checkout-support-choice:has([value="false"]) { background:#fff1ef; border-color:#e4b7b0; color:#a32e24; }
+    @media (hover: hover) {
+      #edb-pricing-neurozeh-v1 .edb-checkout-support-choice:has([value="true"]):hover { background:#d4f1dc; }
+      #edb-pricing-neurozeh-v1 .edb-checkout-support-choice:has([value="false"]):hover { background:#ffdad5; }
+    }
+    #edb-pricing-neurozeh-v1 .edb-checkout-support-choice:has([value="true"]:checked) { background:#18733a; border-color:#18733a; color:#fff; }
+    #edb-pricing-neurozeh-v1 .edb-checkout-support-choice:has([value="false"]:checked) { background:#a32e24; border-color:#a32e24; color:#fff; }
     #edb-pricing-neurozeh-v1 .edb-checkout-support-choice:has(:focus-visible) { outline:3px solid #168fe8; outline-offset:3px; }
     #edb-pricing-neurozeh-v1 .edb-checkout-support-choice input { position:absolute; opacity:0; width:100%; height:100%; margin:0; cursor:pointer; }
-    #edb-pricing-neurozeh-v1 .edb-checkout-support-hint { font-size:12px; }
-    #edb-pricing-neurozeh-v1 .edb-checkout-note {
-      margin:13px 0 0;
-      color:#687b8c;
-      font-size:12px;
-      line-height:1.45;
-    }
-    #edb-pricing-neurozeh-v1 .edb-checkout-note a { color:#176ba3; }
     #edb-pricing-neurozeh-v1 .edb-checkout-consent {
       display:flex;
       gap:10px;
@@ -3011,10 +3034,6 @@
       #edb-pricing-neurozeh-v1 .edb-pricing-intro { padding-top: 0; padding-bottom: 24px; }
     }
 
-    /* На обычных ПК плашка — по центру; на широком десктопе сохраняем левую привязку. */
-    @media (min-width: 900px) and (max-width: 1365px) {
-      #edb-pricing-neurozeh-v1 .edb-pricing-intro { text-align: center; }
-    }
 
     @media (min-width: 900px) {
       #edb-pricing-neurozeh-v1 .edb-pricing-phone {
@@ -3183,8 +3202,8 @@
           <li><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-pot"></use></svg></span><span>Система рецептов</span></li>
           <li><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-grid"></use></svg></span><span>Каталог приёмов пищи</span></li>
           <li data-course-support-included class="edb-pricing-premium-item"><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-chat"></use></svg></span><span><strong>Ответы на вопросы</strong> во время прохождения программы</span></li>
-          <li class="edb-pricing-premium-item"><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-clipboard"></use></svg></span><span><strong>Индивидуальная консультация и разбор дневника питания</strong></span></li>
-          <li class="edb-pricing-premium-item"><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-gift"></use></svg></span><span>Теплые слова поддержки в подарок</span></li>
+          <li class="edb-pricing-premium-item"><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-clipboard"></use></svg></span><span><strong>Индивидуальная консультация и разбор дневника в конце программы</strong></span></li>
+          <li class="edb-pricing-premium-item"><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-gift"></use></svg></span><span><strong>Тёплые слова поддержки в подарок</strong></span></li>
         </ul>
         <div class="edb-pricing-bottom">
           <div class="edb-pricing-price-row" aria-hidden="true"><div class="edb-pricing-old" data-price-field="compare"></div><div class="edb-pricing-discount-ticket" data-price-field="discount"><span class="edb-pricing-discount-icon"></span><span class="edb-pricing-discount-label">Скидка</span><strong></strong><span class="edb-pricing-discount-saving" data-price-field="saving"></span></div></div>
@@ -3217,8 +3236,8 @@
 
     <div class="edb-pricing-details" data-homepage-block="pricing-program" data-homepage-field="links" data-block-width="content" hidden>
       <h3 class="edb-pricing-details-title" id="pricing-program-title" data-analytics-section="program_days"><!-- homepage-slot:pricing-program.h3-01 --></h3>
-      <div class="edb-pricing-program" aria-label="Основная программа">
-        <p class="edb-pricing-program-label"><!-- homepage-slot:pricing-program.p-02 --></p>
+      <div class="edb-pricing-program">
+        <p class="edb-pricing-program-label" hidden><!-- homepage-slot:pricing-program.p-02 --></p>
         <div class="edb-pricing-details-links">
           <button class="edb-pricing-detail-link" type="button" data-product="program"><span>Мастер-класс</span><span class="edb-detail-open-icon"><svg aria-hidden="true"><use href="#edb-icon-open"></use></svg></span></button>
           <button class="edb-pricing-detail-link" type="button" data-product="recipes"><span>Система рецептов</span><span class="edb-detail-open-icon"><svg aria-hidden="true"><use href="#edb-icon-open"></use></svg></span></button>
@@ -3257,17 +3276,16 @@
       <h2 id="edb-checkout-title">Переход к оплате</h2>
       <p class="edb-checkout-summary"></p>
       <form class="edb-checkout-form" novalidate>
-        <label class="edb-checkout-label" for="edb-checkout-email">Электронная почта</label>
+        <label class="edb-checkout-label" for="edb-checkout-email">Укажите почту, которая будет вашим логином для входа в кабинет:</label>
         <input class="edb-checkout-email" id="edb-checkout-email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="320" required placeholder="primer@pochta.ru">
         <fieldset class="edb-checkout-support" hidden disabled>
           <legend>Хотите проходить программу с моей поддержкой с самого начала?</legend>
-          <p>Я буду на связи каждый день. Отвечу на вопросы по Мастер-классу и вашему дневнику питания, подскажу, что поправить по ходу программы. В конце — индивидуальная консультация.</p>
-          <p class="edb-checkout-support-cost">Стоимость: +<span></span></p>
+          <p>Я буду на связи с вами лично каждый день, ещё до первой консультации. Отвечу на вопросы по материалам Мастер-класса и вашему дневнику питания, подскажу, что поправить прямо по ходу программы.</p>
+          <p class="edb-checkout-support-cost">Стоимость <strong></strong></p>
           <div class="edb-checkout-support-choices">
-            <label class="edb-checkout-support-choice"><input type="radio" name="course_support" value="true" required><span>Да</span></label>
-            <label class="edb-checkout-support-choice"><input type="radio" name="course_support" value="false" required><span>Нет</span></label>
+            <label class="edb-checkout-support-choice"><input type="radio" name="course_support" value="true"><span>Да</span></label>
+            <label class="edb-checkout-support-choice"><input type="radio" name="course_support" value="false"><span>Нет</span></label>
           </div>
-          <p class="edb-checkout-support-hint">Выберите «Да» или «Нет», чтобы продолжить.</p>
         </fieldset>
         <p class="edb-checkout-error" role="alert" hidden></p>
         <label class="edb-checkout-consent">
@@ -3279,7 +3297,6 @@
           <span>Даю <a href="/legal/consent" target="_blank" rel="noopener">согласие на обработку персональных данных</a>. <a href="/legal/privacy" target="_blank" rel="noopener">Политика обработки данных</a>.</span>
         </label>
         <button class="edb-checkout-submit" type="submit">Перейти к оплате</button>
-        <p class="edb-checkout-note">Сумму сформирует сервер. Оплата откроется на защищённой странице Robokassa.</p>
       </form>
     </section>
   </div>
@@ -3316,7 +3333,6 @@
       const plans = root.querySelectorAll('.edb-pricing-plan');
       const pricingStatus = root.querySelector('.edb-pricing-status');
       const pricingAssurances = root.querySelector('.edb-pricing-assurances');
-      const pricingDetails = root.querySelector('.edb-pricing-details');
       const intensiveOffer = root.querySelector('.edb-pricing-intensive-offer');
       const intensiveOfferTimer = intensiveOffer.querySelector('span');
       const ownedOffers = root.querySelector('.edb-pricing-owned-offers');
@@ -3333,7 +3349,6 @@
       const checkoutError = root.querySelector('.edb-checkout-error');
       const checkoutSubmit = root.querySelector('.edb-checkout-submit');
       const checkoutSupport = root.querySelector('.edb-checkout-support');
-      const checkoutSupportHint = root.querySelector('.edb-checkout-support-hint');
       let pricingTariffs = {};
       let renderedPricingVersion = null;
       let placesRefresh = null;
@@ -3440,10 +3455,8 @@
             'Общий чат участников — лично отвечаю на вопросы каждый день';
         }
         const discussionItem = catalogItem?.cloneNode(true) || list.querySelector('li')?.cloneNode(true);
-        if (discussionItem) discussionItem.querySelector('use')?.setAttribute('href', '#edb-icon-chat');
-        if (plan.dataset.priceCode === 'site.masterclass.consult') {
-          const text = [...list.querySelectorAll('li strong')].find(item => item.textContent.startsWith('Индивидуальная консультация'));
-          if (text) text.textContent = 'Индивидуальная консультация и разбор дневника в конце программы';
+        if (discussionItem) {
+          discussionItem.querySelector('use')?.setAttribute('href', '#edb-icon-chat');
         }
         tariffDetails.set(plan, { header, button, note, ribbon, list, catalogItem, chat, discussionItem });
       }
@@ -3472,8 +3485,10 @@
           note.textContent = 'Самостоятельно, в своём темпе';
         } else if (Number.isInteger(tariff.available_places)) {
           const count = tariff.available_places;
-          const countText = ['Пока нет свободных мест', 'Сейчас доступно ещё одно место',
-            'Сейчас доступно ещё два места', 'Сейчас доступно ещё три места', 'Сейчас доступно ещё четыре места'];
+          const plural = new Intl.PluralRules('ru').select(count);
+          const ending = { one: 'место', few: 'места', many: 'мест', other: 'места' }[plural];
+          const numeral = document.createElement('strong');
+          numeral.textContent = count;
           note.className = 'tariff-capacity';
           const question = document.createElement('button');
           question.type = 'button';
@@ -3481,13 +3496,17 @@
           question.textContent = '?';
           question.setAttribute('aria-label', 'Почему количество мест ограничено');
           question.addEventListener('click', () => placesInfo.showModal());
-          note.append(countText[count], question);
+          const availability = document.createElement('span');
+          if (count > 0) availability.append('Сейчас доступно ещё ', numeral, ' ' + ending);
+          else availability.textContent = 'Пока нет свободных мест';
+          note.append(availability, question);
         }
         if (discussionItem) {
           if (tariff.discussion_description) {
-            const text = discussionItem.querySelector(':scope > span:last-child');
-            if (text) text.textContent = tariff.discussion_description;
-            list.append(discussionItem);
+            discussionItem.querySelector(':scope > span:last-child').textContent =
+              tariff.code === 'site.masterclass.consult' ? 'Раздел «Обсуждения»' : tariff.discussion_description;
+            const nextBenefit = list.querySelector('[data-course-support-included]');
+            list.insertBefore(discussionItem, nextBenefit);
           } else {
             discussionItem.remove();
           }
@@ -3573,7 +3592,6 @@
         pricingStatus.hidden = hasTariffs;
         pricingList.hidden = !hasTariffs;
         pricingAssurances.hidden = !hasTariffs;
-        pricingDetails.hidden = !hasTariffs;
         renderIntensiveOffer(catalog.intensive_offer || null);
         if (Number.isInteger(byCode['site.masterclass.consult']?.available_places) && !placesRefresh) {
           placesRefresh = window.setInterval(refreshConsultationPlaces, 60000);
@@ -3589,7 +3607,6 @@
         intensiveOffer.hidden = true;
         pricingList.hidden = true;
         pricingAssurances.hidden = true;
-        pricingDetails.hidden = true;
       }
 
       function showOwnedPricing() {
@@ -3598,7 +3615,6 @@
         intensiveOffer.hidden = true;
         pricingStatus.hidden = true;
         pricingAssurances.hidden = true;
-        pricingDetails.hidden = true;
         ownedOffers.hidden = false;
       }
 
@@ -3739,7 +3755,7 @@
           const response = await fetch(`/api/public-site/content/${encodeURIComponent(code)}`, { credentials: 'omit' });
           if (!response.ok) throw new Error(`public content ${response.status}`);
           const product = await response.json();
-          overlayTitle.textContent = product.title;
+          overlayTitle.textContent = code === 'program' ? 'Программа Мастер-класса' : product.title;
           // The visible popup copy belongs to its canonical Markdown document.
           // Product catalog descriptions serve other surfaces and must not duplicate it here.
           overlayCopy.textContent = '';
@@ -3808,17 +3824,17 @@
         checkoutSupport.hidden = !(plan.dataset.priceCode === 'site.masterclass.consult' && supportAmount > 0);
         checkoutSupport.disabled = checkoutSupport.hidden;
         checkoutSupport.querySelectorAll('input').forEach(input => { input.checked = false; });
-        checkoutSupport.querySelector('.edb-checkout-support-cost span').textContent = formatPrice(supportAmount);
+        checkoutSupport.querySelector('.edb-checkout-support-cost strong').textContent = '+' + formatPrice(supportAmount);
         const name = plan.querySelector('[data-price-field="name"]').textContent;
         const amount = document.createElement('span');
         amount.className = 'edb-checkout-amount';
         amount.setAttribute('aria-live', 'polite');
         checkoutSummary.replaceChildren(
-          document.createTextNode(`${name} · `),
+          document.createTextNode(`Тариф: «${name}» = `),
           amount,
           document.createTextNode((tariff.group_start_date
             ? '. Старт группы ' + groupDateLabel(tariff.group_start_date) + ' в 06:00 мск'
-            : '') + '. Укажите email, к которому будет привязана покупка после подтверждения оплаты.')
+            : ''))
         );
         checkoutError.hidden = true;
         checkoutSubmitting = false;
@@ -3840,8 +3856,7 @@
         checkoutSummary.querySelector('.edb-checkout-amount').textContent = formatPrice(
           baseAmount + (needsChoice && choice?.value === 'true' ? supportAmount : 0)
         );
-        checkoutSupportHint.hidden = Boolean(choice);
-        checkoutSubmit.disabled = needsChoice && (!choice || !checkoutEmail.validity.valid || !checkoutOffer.checked || !checkoutConsent.checked);
+        checkoutSubmit.disabled = false;
       }
       checkoutForm.addEventListener('input', updateCheckoutChoice);
       checkoutForm.addEventListener('change', updateCheckoutChoice);
@@ -3917,12 +3932,6 @@
         checkoutError.hidden = true;
         if (!selectedPlan || checkoutSubmitting) return;
         const supportChoice = checkoutForm.querySelector('input[name="course_support"]:checked');
-        if (!checkoutSupport.hidden && !supportChoice) {
-          checkoutError.textContent = 'Выберите «Да» или «Нет», чтобы продолжить.';
-          checkoutError.hidden = false;
-          checkoutSupport.querySelector('input').focus();
-          return;
-        }
         if (!checkoutEmail.validity.valid) {
           checkoutError.textContent = 'Укажите корректный email.';
           checkoutError.hidden = false;
@@ -3952,7 +3961,7 @@
           intensive_offer: activeOfferToken || '',
           source_context: activeSourceContext || ''
         };
-        if (!checkoutSupport.hidden) values.course_support = supportChoice.value;
+        if (!checkoutSupport.hidden) values.course_support = supportChoice?.value === 'true' ? 'true' : 'false';
         const query = new URLSearchParams(window.location.search);
         ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'yclid'].forEach(key => {
           if (query.get(key)) values[key] = query.get(key);
@@ -4016,7 +4025,14 @@
   </script>
 </div>
 </section>
-    <aside class="approach-article-note" data-homepage-block="approach-article-link" data-block-width="content"><!-- homepage-slot:approach-article-link.aside-01 --></aside>
+    <section class="chain-block homepage-program homepage-consultation" data-homepage-block="consultation-summary" data-block-width="content" aria-labelledby="homepage-consultation-title">
+      <h2 class="homepage-program__title" id="homepage-consultation-title" data-homepage-field="title"><!-- homepage-slot:inside.consultation-v2-title --></h2>
+      <div class="homepage-program__media" data-homepage-field="media"><img src="/media/reviews/site-images-v1/373b85b8cc23c6b24d44c3ce5d836a26598fa64f6910d47fe388cdf9497fd000.webp" alt="Фрагмент разбора дневника питания на консультации" loading="lazy"></div>
+      <div class="homepage-program__copy" data-homepage-field="text"><p><!-- homepage-slot:inside.consultation-v2-1 --></p>
+<p><!-- homepage-slot:inside.consultation-v2-2 --></p>
+<p><!-- homepage-slot:inside.consultation-v2-3 --></p>
+<p><!-- homepage-slot:inside.consultation-v2-4 --></p></div>
+    </section>
     <section class="chain-block chain-block--anya" id="anya-story" aria-labelledby="anya-story-title">
       <div class="anya-story">
         <header class="anya-story__header" data-homepage-block="anya-heading" data-block-width="story">
@@ -4033,7 +4049,7 @@
             <div class="anya-story__player-frame">
               <div class="site-player site-player--anya" data-homepage-block="anya-slider" data-homepage-field="media" data-block-width="video-portrait">
                 <div class="site-player__mask">
-                  <iframe data-media-src="/preview/homepage-mobile/vsl-player.html?v=9&context=anya-review" data-media-player data-media-context="anya-review" title="Видеоотзыв Ани" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+                  <iframe data-media-src="/preview/homepage-mobile/vsl-player.html?v=10&context=anya-review" data-media-player data-media-context="anya-review" title="Видеоотзыв Ани" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
                 </div>
               </div>
             </div>
@@ -4044,7 +4060,7 @@
           <div class="anya-story__viewport" data-anya-slider tabindex="0" role="region" aria-label="История Ани. Листайте вбок или используйте стрелки влево и вправо">
             <div class="anya-story__track">
             <article class="anya-slide anya-slide--video" aria-label="Видео Ани">
-              <iframe data-disabled-media-src="/preview/homepage-mobile/vsl-player.html?v=9&context=anya-review" data-media-player data-media-context="anya-review" title="Видеоотзыв Ани" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+              <iframe data-disabled-media-src="/preview/homepage-mobile/vsl-player.html?v=10&context=anya-review" data-media-player data-media-context="anya-review" title="Видеоотзыв Ани" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
             </article>
             <article class="anya-slide anya-slide--placeholder" aria-label="Плейсхолдер карточки истории Ани 1"></article>
             <article class="anya-slide anya-slide--placeholder" aria-label="Плейсхолдер карточки истории Ани 2"></article>
@@ -4119,7 +4135,7 @@
         <article class="faq-item" data-open="false"><button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-16"><span class="faq-question-text"><!-- homepage-slot:faq.span-65 --></span><span class="faq-sign" aria-hidden="true">+</span></button><div class="faq-answer" id="faq-answer-16" hidden><div class="faq-answer-inner"><div class="faq-answer-copy"><p><!-- homepage-slot:faq.p-66 --></p></div></div></div></article>
         <article class="faq-item" data-open="false"><button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-17"><span class="faq-question-text"><!-- homepage-slot:faq.span-67 --></span><span class="faq-sign" aria-hidden="true">+</span></button><div class="faq-answer" id="faq-answer-17" hidden><div class="faq-answer-inner"><div class="faq-answer-copy"><p><!-- homepage-slot:faq.p-68 --></p></div></div></div></article>
       </template>
-      <p class="hero-pricing-note"><!-- homepage-slot:faq.p-69 --></p>
+      <template><!-- homepage-slot:faq.p-69 --></template>
     </section>
   </div>
   </section>
@@ -4443,7 +4459,7 @@
       const module = document.querySelector('[data-floating-vsl]');
       const frame = module?.querySelector('iframe');
       const close = module?.querySelector('[data-floating-vsl-close]');
-      const startAt = document.querySelector('#pricing-program-title');
+      const startAt = document.querySelector('#homepage-consultation-title');
       if (!module || !frame || !close || !startAt) return;
       let dismissed = false;
       let floating = false;

@@ -823,6 +823,7 @@ def test_discussion_release_registers_product_without_rewriting_published_prices
             single = next(card for card in options["offers"] if card["code"] == "single:discussion")
             upgrade = next(card for card in options["offers"] if card["code"] == "upgrade:discussion")
             assert (single["price"], single["items"]) == (2900, ["discussion"])
+            assert "30 дней" in options["product_presentations"]["discussion"]["canonical_html"]
             assert (upgrade["price"], upgrade["items"]) == (5000, ["recipes", "discussion"])
             ladder = build_offers(
                 db, user, "offers-hub", use_pricing_catalog=True,

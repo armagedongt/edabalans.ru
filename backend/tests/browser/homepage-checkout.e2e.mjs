@@ -180,7 +180,7 @@ try {
     await openConsult()
     assert.equal(await yes.isChecked(), false)
     assert.equal(await no.isChecked(), false)
-    assert.equal(await submit.isDisabled(), true)
+    assert.equal(await submit.isEnabled(), true)
     assert.match(await amount.textContent(), /16\s800 ₽/)
     const box = await dialog.boundingBox()
     assert(box && box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= 760,
@@ -189,7 +189,7 @@ try {
     if (evidenceDir) await dialog.screenshot({ path: join(evidenceDir, `checkout-${width}-unselected.png`) })
     await yes.check()
     assert.match(await amount.textContent(), /19\s800 ₽/)
-    await dialog.getByRole('textbox', { name: 'Электронная почта' }).fill('test@example.test')
+    await dialog.getByRole('textbox', { name: 'Укажите почту, которая будет вашим логином для входа в кабинет:' }).fill('test@example.test')
     await dialog.locator('input[name="accept_offer"]').check()
     await dialog.locator('input[name="data_consent"]').check()
     assert.equal(await submit.isEnabled(), true)
@@ -199,13 +199,13 @@ try {
     if (evidenceDir) await dialog.screenshot({ path: join(evidenceDir, `checkout-${width}-no.png`) })
     await page.keyboard.press('Escape')
   }
-  for (const [radio, value] of [[no, 'false'], [yes, 'true']]) {
+  for (const [radio, value] of [[null, 'false'], [no, 'false'], [yes, 'true']]) {
     await page.evaluate(() => {
       const ready = new Promise(resolve => { window.finishCheckoutJourney = resolve })
       window.EdabalansBrowserJourney = { ready, context: () => '' }
     })
     await openConsult()
-    await radio.check()
+    if (radio) await radio.check()
     const request = page.waitForRequest(req => req.method() === 'POST' && req.url() === `${baseUrl}/api/payments/robokassa/start`)
     await submit.click()
     assert.equal(await yes.isDisabled(), true)

@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('approach', 'program', 'recipes', 'consultation', 'calories', 'training', 'faq')]
+    [ValidateSet('approach', 'program', 'recipes', 'discussion', 'consultation', 'calories', 'training', 'faq')]
     [string]$Slug,
     [string]$HostAlias = 'edabalans-prod'
 )
