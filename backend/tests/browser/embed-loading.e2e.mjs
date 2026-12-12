@@ -25,6 +25,7 @@ const strengthHtml = await readFile(new URL('../../app/static/apps/strength.html
 const strengthJournalCss = await readFile(new URL('../../app/static/strength-journal.css', import.meta.url), 'utf8')
 const strengthJournalModel = await readFile(new URL('../../app/static/strength-journal-model.js', import.meta.url), 'utf8')
 const dqsRules = await readFile(new URL('../../app/static/apps/dqs-category-rules.js', import.meta.url), 'utf8')
+const dqsScoring = await readFile(new URL('../../app/static/apps/dqs-scoring.js', import.meta.url), 'utf8')
 const accountVisual = await readFile(new URL('../../app/static/account-visual.css', import.meta.url), 'utf8')
 const accountTheme = await readFile(new URL('../../app/static/account-theme.css', import.meta.url), 'utf8')
 const accountThemeJs = await readFile(new URL('../../app/static/account-theme.js', import.meta.url), 'utf8')
@@ -287,6 +288,7 @@ try {
       if(path==='/assets/strength-journal.css')return route.fulfill({contentType:'text/css',body:strengthJournalCss})
       if(path==='/assets/strength-journal-model.js')return route.fulfill({contentType:'application/javascript',body:strengthJournalModel})
       if(path==='/apps/dqs-category-rules.js')return route.fulfill({contentType:'application/javascript; charset=utf-8',body:dqsRules})
+      if(path==='/apps/dqs-scoring.js')return route.fulfill({contentType:'application/javascript; charset=utf-8',body:dqsScoring})
       if(path==='/apps/masterclass-offers.html'){if(delays.special)await delays.special.promise;return route.fulfill({contentType:'text/html; charset=utf-8',body:'<div id="masterclass-offers-app">Готовые предложения</div>'})}
       if(path==='/assets/course-visual.css')return route.fulfill({contentType:'text/css',body:visualCss})
       if(path==='/assets/reading-position.css')return route.fulfill({contentType:'text/css',body:readingPositionCss})

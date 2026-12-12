@@ -10,7 +10,10 @@ const {chromium}=process.env.CODEX_NODE_MODULES?require(path.join(process.env.CO
 const staticRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../app/static');
 const id='00000000-0000-0000-0000-000000000001';
 const card={id,display_name:'Проверка дашборда',emails:[{email:'extra@example.test',primary:false},{email:'coach.client@example.test',primary:true}],notes:[]};
-const dqs={state:{data:{start_date:'2026-11-09',days:{1:{p:[1.5],d:[true],updated:123}}}}};
+const dqs={state:{data:{start_date:'2026-11-09',days:{1:{
+  p:[1.5,...Array(16).fill(0)],
+  d:[true,false,false,false,false,null,null,null,false,null,null,null,null,null,null,null,null],updated:123
+}}}}};
 const diary={history_available:true,history_outdated:true,share_token:'a'.repeat(43),imported:{days:[
   {date:'2026-11-09',weight:60.125,steps:12345,kcal:1987.7,protein:123.6,fat:69.3,carbs:199.5,activity:'Тренировка: нет'},
   {date:'2026-11-10',training_sessions:[{start:'08:10',type:'Swim',moving_seconds:3600,elapsed_seconds:4500,kcal_total:600,kcal_active:530,active_estimated:true,basal_kcal_day:1344,duration_basis:'elapsed',source_url:'https://example.test/workout'}]}
@@ -31,7 +34,7 @@ const server=createServer(async(req,res)=>{
     return json(url.pathname.endsWith('/diary')?diary:url.pathname.includes('/apps/dqs/')?dqs:url.pathname.includes('/apps/strength/')?{state:null}:url.pathname.endsWith('/notes')?diary.notes:url.pathname.includes('/apps/client-')?{users:[],more:false}:card);
   }
   let name=url.pathname==='/admin/client-diary'?'client-dashboard.html':url.pathname.replace(/^\/(?:admin\/static|assets)\//,'').replace(/^\//,'');
-  if(name==='dqs-category-rules.js')name='apps/'+name;
+  if(['dqs-category-rules.js','dqs-scoring.js'].includes(name))name='apps/'+name;
   if(name==='brain-logo.png')name='homepage-preview/favicon-no-outline.png';
   try{
     const file=readFileSync(path.join(staticRoot,name));

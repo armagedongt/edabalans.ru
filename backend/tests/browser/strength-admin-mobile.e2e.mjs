@@ -63,6 +63,7 @@ const server = createServer(async (request, response) => {
     "/apps/strength.html": "apps/strength.html",
     "/apps/dqs.html": "apps/dqs.html",
     "/apps/dqs-category-rules.js": "apps/dqs-category-rules.js",
+    "/apps/dqs-scoring.js": "apps/dqs-scoring.js",
     "/apps/metabolism.html": "apps/metabolism.html",
     "/assets/app-client-picker.mjs": "app-client-picker.mjs",
   };
