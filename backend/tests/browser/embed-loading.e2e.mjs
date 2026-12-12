@@ -581,12 +581,10 @@ try {
     await navigation.native.locator('[data-application-code="'+app+'"] h3').click()
     const header = navigation.native.locator('#'+app+'-app')
     const switcher = header.getByRole('button',{name:'Выбрать приложение',exact:true})
-    const cabinet = header.getByRole('link',{name:'Личный кабинет',exact:true})
-    const control = app === 'dqs' ? cabinet : switcher
-    await control.waitFor()
+    await switcher.waitFor()
     for(const width of [360,430,768,1440]){
       await navigation.native.setViewportSize({width,height:1000})
-      const box=await control.boundingBox()
+      const box=await switcher.boundingBox()
       assert(box&&box.width>0&&box.x>=0&&box.x+box.width<=width)
     }
     if(app==='dqs'){
@@ -632,16 +630,11 @@ try {
     }
     await capture(navigation.native,'navigation-'+app)
     await captureSnapshot(navigation.native,'navigation-'+app)
-    if(app==='dqs'){
-      assert.equal(await cabinet.getAttribute('href'),origin+'/lk')
-      await cabinet.click()
-    }else{
-      await switcher.click()
-      const menu=navigation.native.getByRole('navigation',{name:'Приложения',exact:true})
-      const back=menu.getByRole('link',{name:'Личный кабинет',exact:true})
-      assert.equal(await menu.getByRole('link').first().getAttribute('href'),origin+'/lk')
-      await back.click()
-    }
+    await switcher.click()
+    const menu=navigation.native.getByRole('navigation',{name:'Приложения',exact:true})
+    const back=menu.getByRole('link',{name:'Личный кабинет',exact:true})
+    assert.equal(await menu.getByRole('link').first().getAttribute('href'),origin+'/lk')
+    await back.click()
     await navigation.native.locator('.account-card').first().waitFor({state:'visible'})
   }
   assert.deepEqual(navigation.faults,[])
