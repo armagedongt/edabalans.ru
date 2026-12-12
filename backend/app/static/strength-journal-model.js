@@ -66,6 +66,14 @@
     if(a||b)return a?-1:1;
     return String(left.createdAt||'').localeCompare(String(right.createdAt||''));
   }
+  function compareTemplateSessions(left,right){
+    function timelineDate(session){
+      if(session.date)return session.date;
+      if(session.dateUnknown||session.exercises.some(exercisePerformed))return '';
+      return '9999-12-31';
+    }
+    return timelineDate(left).localeCompare(timelineDate(right))||compareSessions(left,right);
+  }
   function displayNumbers(sessions){
     var saved=Array.from(new Set(sessions.filter(sessionHasRecord).map(function(session){return Number(session.number);}).filter(function(number){
       return Number.isInteger(number)&&number>0;
@@ -99,7 +107,10 @@
     }
     var indices=sessions.map(function(_,index){return index;}).sort(function(a,b){return compareSessions(sessions[a],sessions[b]);});
     var allHistory=options.all&&focus<0;
-    if(options.templateOnly&&!options.all&&focus<0)indices=indices.filter(function(index){return Number(sessions[index].workoutType)===Number(options.type);});
+    if(options.templateOnly&&!options.all&&focus<0){
+      indices=indices.filter(function(index){return Number(sessions[index].workoutType)===Number(options.type);})
+        .sort(function(a,b){return compareTemplateSessions(sessions[a],sessions[b]);});
+    }
     if(allHistory)indices=indices.filter(function(index){return sessionHasRecord(sessions[index]);});
     var aligned=options.compact!==true,maxRecords=0;
     rows.forEach(function(row){
@@ -134,7 +145,7 @@
     var upcoming=indices.filter(function(index){return options.pendingIds.has(sessions[index].session_id) || index===focus;});
     return {rows:rows,indices:indices,upcoming:upcoming,columns:Math.max(1,maxRecords),aligned:aligned};
   }
-  var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate,hasFact:hasFact,hasRecord:hasRecord,sessionHasRecord:sessionHasRecord,performed:performed,compareSessions:compareSessions,exercisePerformed:exercisePerformed,exerciseSkipped:exerciseSkipped,workoutLayout:workoutLayout,displayNumbers:displayNumbers,journalLayout:journalLayout};
+  var api={completion:completion,pastePlan:pastePlan,blankSets:blankSets,parseRussianDate:parseRussianDate,hasFact:hasFact,hasRecord:hasRecord,sessionHasRecord:sessionHasRecord,performed:performed,compareSessions:compareSessions,compareTemplateSessions:compareTemplateSessions,exercisePerformed:exercisePerformed,exerciseSkipped:exerciseSkipped,workoutLayout:workoutLayout,displayNumbers:displayNumbers,journalLayout:journalLayout};
   if(typeof module!=='undefined' && module.exports) module.exports=api;
   else root.StrengthJournalModel=api;
 })(typeof window!=='undefined' ? window : globalThis);

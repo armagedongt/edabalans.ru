@@ -5,7 +5,7 @@ const {[process.env.QA_BROWSER||'chromium']:chromium}=await import(process.env.P
 const root=new URL('../../app/static/',import.meta.url),out=process.env.QA_OUT;assert(out);await mkdir(out,{recursive:true});
 const standalone=await readFile(new URL('standalone-app.html',root),'utf8');
 const fragment=await readFile(new URL('apps/strength.html',root),'utf8'),journalCss=fragment.match(/href="([^"]*strength-journal\.css[^"]*)"/)[1];
-const guide=JSON.parse(await readFile(new URL('../../app/strength_exercise_guides.json',import.meta.url),'utf8'))[0];
+const [guide,alternateGuide]=JSON.parse(await readFile(new URL('../../app/strength_exercise_guides.json',import.meta.url),'utf8'));
 const browser=await chromium.launch();const results=[];
 async function selectJournalMode(page,mode){
  const root=page.locator('#strength-app');
@@ -18,7 +18,7 @@ const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=
 for(const [width,mode,failure] of cases){
  console.log('Strength entry case:',JSON.stringify({width,mode,failure}));
  const context=await browser.newContext({viewport:{width,height:900},hasTouch:width<=700,isMobile:width<=700,colorScheme:mode==='prefetched'&&width===360?'dark':'light'}),page=await context.newPage();let releaseInitial,releaseCatalog,timeoutIntercepted;
- let failedOnce=false,catalogFailures=2;
+ let failedOnce=false,catalogFailures=2,mixedHistory=false;
  const initialGate=new Promise(r=>{releaseInitial=r;}),catalogGate=new Promise(r=>{releaseCatalog=r;}),timeoutPhase=new Promise(r=>{timeoutIntercepted=r;});const reads=[],errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{
@@ -38,6 +38,15 @@ for(const [width,mode,failure] of cases){
    if(mode==='prefetched'){
     const history=Array.from({length:12},(_,i)=>({session_id:'scale-'+i,session_number:i+1,workout_type:2,date:'2026-10-'+String(i+1).padStart(2,'0')}));
     const workout={selected_type:type,version:1,workout_types:[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.full_name,source:'base',active:true,sort_order:1}],sessions:u.searchParams.has('catalog_only')?[]:history,session_exercises:history.map(session=>({session_id:session.session_id,exercise_id:guide.code,exercise_name:guide.full_name,sort_order:1})),sets:history.flatMap((session,i)=>Array.from({length:4},(_,n)=>({session_id:session.session_id,exercise_id:guide.code,set_number:n+1,plan_weight:i===0?100.25:60,plan_reps:i===0?100:10,fact_weight:i<11?(i===0?100.25:60):'',fact_reps:i<11?(i===0?100:10):'',rpe:i<11?8:''})))};
+    if(mixedHistory){
+     history[0].date='2026-12-09';
+     workout.exercise_catalog.push({exercise_id:alternateGuide.code,exercise_name:alternateGuide.name,source:'base',active:true,sort_order:2});
+     workout.workout_types.push(...Array.from({length:8},(_,index)=>({workout_type:index+3,title:'Длинное название шаблона '+index,active:true})));
+     const sparseIds=new Set(history.filter((_,index)=>index%3===1).map(session=>session.session_id));
+     for(const row of [...workout.session_exercises,...workout.sets]){
+      if(sparseIds.has(row.session_id)){row.exercise_id=alternateGuide.code;row.exercise_name=alternateGuide.name;}
+     }
+    }
     return route.fulfill({json:{ok:true,user,workout}});
    }
    return route.fulfill({json:{ok:true,user,workout:{selected_type:type,version:1,workout_types:[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.name,short_name:guide.short_name,source:'base',active:true,sort_order:1,guide:guide.guide,media_url:guide.media_url}],sessions:u.searchParams.has('catalog_only')?[]:[{session_id:'last',session_number:7,workout_type:2,date:'2026-10-21'}],session_exercises:[{session_id:'last',exercise_id:guide.code,exercise_name:guide.name,sort_order:1}],sets:[{session_id:'last',exercise_id:guide.code,set_number:1,plan_weight:60,plan_reps:10}]}}});
@@ -88,6 +97,11 @@ for(const [width,mode,failure] of cases){
  if(mode==='prefetched'){
   let mobileLayout=null;
   if(width===360){
+   const menu=page.locator('.st-journal-mode-mobile');
+   await menu.locator('summary').click();
+   await menu.getByRole('button',{name:'По шаблону',exact:true}).press('Enter');
+   assert.equal(await menu.locator('summary').evaluate(summary=>document.activeElement===summary),true,
+    'Choosing the current view returns focus to the view switcher');
    await page.addStyleTag({content:'html{color-scheme:dark}'});
    assert.equal(await page.locator('html').evaluate(e=>getComputedStyle(e).colorScheme),'dark','host theme stays independent');
    assert(await page.locator('#strength-app').evaluate(e=>{const s=getComputedStyle(e);return s.colorScheme.includes('light')&&!s.colorScheme.includes('dark');}),'workouts explicitly stay light in a dark host');
@@ -158,6 +172,57 @@ for(const [width,mode,failure] of cases){
    await page.waitForFunction(()=>document.querySelector('.st-scale-button').value==='105');
    assert.deepEqual(await page.locator('.st-top').boundingBox(),header,'Ctrl+wheel changes the workout canvas without resizing the account header');
    assert.equal(await page.locator('.st-scale-button').isVisible(),false);
+
+   mixedHistory=true;
+   await page.reload();
+   await page.locator('.st-session-toolbar .st-template-select > summary').waitFor();
+   await selectJournalMode(page,'training');
+   const axis=page.locator('[data-axis]'),dates=page.locator('.st-date-viewport'),bar=page.locator('.st-history-bottom-bar');
+   assert.equal(await dates.locator('[data-workout-id]').last().getAttribute('data-workout-id'),'scale-0',
+    'The latest calendar date is rightmost despite its earlier saved number');
+   assert.equal(await page.locator('.st-types:visible').count(),0,'Overflowing templates use a dropdown');
+   const plan=page.getByRole('button',{name:'Показать или скрыть план'}),plus=page.getByRole('button',{name:'Новая тренировка',exact:true});
+   const expectedHeight=(await plus.boundingBox()).height;
+   assert.equal((await plan.boundingBox()).height,expectedHeight);
+   await plan.click();
+   assert.equal((await plan.boundingBox()).height,expectedHeight);
+   await plan.click();
+   const scrollToFraction=(scroller,position)=>scroller.evaluate((node,p)=>{node.scrollLeft=(node.scrollWidth-node.clientWidth)*p;},position);
+   async function expectFraction(position){
+    await page.waitForFunction(p=>['[data-axis]','.st-date-viewport','.st-history-bottom-bar'].every(selector=>{
+     const node=document.querySelector(selector);
+     return Math.abs(node.scrollLeft/(node.scrollWidth-node.clientWidth)-p)<0.02;
+    }),position);
+   }
+   await expectFraction(1);
+   await scrollToFraction(axis,0.2);
+   await expectFraction(0.2);
+   await selectJournalMode(page,'exercise');
+   const identities=await page.locator('#strength-app').evaluate(root=>{
+    const ownLabels=new Map([...root.querySelectorAll('[data-workout-header]')].map(date=>{
+     const number=date.querySelector('.st-workout-number-label').textContent;
+     const day=date.querySelector('.st-journal-date-text').value;
+     return [date.dataset.sessionIndex,number+' · '+day];
+    }));
+    return [...root.querySelectorAll('.st-history-row article')].map(card=>[
+     card.querySelector('.st-card-session').textContent,ownLabels.get(card.dataset.sessionIndex)
+    ]);
+   });
+   assert(new Set(identities.map(([label])=>label)).size>1&&identities.every(([label,expected])=>label===expected),
+    'Cards in compact rows show the exact date and number of their own workouts');
+   assert(await axis.evaluate(el=>el.scrollWidth)<await dates.evaluate(el=>el.scrollWidth),
+    'The compact fixture deliberately puts different workouts in the same visual column');
+   await scrollToFraction(bar,0.55);
+   await expectFraction(0.55);
+   await scrollToFraction(dates,0.7);
+   await expectFraction(0.7);
+   await selectJournalMode(page,'training');
+   await expectFraction(0.2);
+   await page.locator('[data-journal-mode-choice="training"]:visible').click();
+   await expectFraction(0.2);
+   await selectJournalMode(page,'exercise');
+   await expectFraction(0.7);
+   await page.screenshot({path:out+'/compact-synchronized-'+width+'.png'});
   }
  }
  assert(reads.some(r=>r.catalog_only==='1'));assert.deepEqual(errors,[]);

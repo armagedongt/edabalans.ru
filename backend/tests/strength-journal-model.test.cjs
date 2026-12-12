@@ -197,6 +197,22 @@ test('All sorts separate workouts by globally assigned number regardless of miss
  assert.deepEqual(journalLayout(input).indices,[1,4,3,0]);
  assert(journalLayout(input).rows.every(row=>JSON.stringify(row.indices)==='[1,4,3,0]'));
 });
+test('template views order dated sessions by date and keep matching record identities',()=>{
+ const input=journalFixture();
+ input.templateOnly=true;
+ input.sessions[0].number=15;
+ input.sessions[0].date='2026-10-29';
+ input.sessions[2].number=35;
+ input.sessions[2].date='2026-12-09';
+ input.sessions[3].number=51;
+ input.sessions[3].date='2026-11-02';
+ for(const compact of [false,true]){
+  const layout=journalLayout({...input,compact});
+  assert.deepEqual(layout.indices,[0,3,2]);
+  assert.deepEqual(layout.rows.find(row=>row.item.exercise_id==='press').indices,[0,3,2]);
+  assert.deepEqual(layout.rows.find(row=>row.item.exercise_id==='curl').indices,compact?[0,3]:[0,3,2]);
+ }
+});
 test('display numbering skips empty workouts and closes deleted positions without changing saved identities',()=>{
  const first={session_id:'upper',number:90,workoutType:1,date:'2026-12-03',exercises:[{sets:[{planReps:10}]}]};
  const removed={session_id:'removed',number:91,workoutType:1,date:'2026-12-04',exercises:[{note:'Сделал'}]};
