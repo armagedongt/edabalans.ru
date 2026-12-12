@@ -174,46 +174,174 @@
     });
   }
 
-  function showCreate(host = root) {
-    host.innerHTML = `${host === root ? `<div class="board-register-header"><h2>${heading}</h2></div>` : ""}
-      <form class="card board-register-filters">
-        <label>Имя<input name="display_name" maxlength="255" autocomplete="off"></label>
-        <label>Почта<input type="email" name="email" maxlength="320" required autocomplete="off"></label>
-        <button type="submit" class="primary">Создать кабинет и отправить письмо</button>
-        <p role="status"></p>
-      </form>`;
-    host.querySelector("form").addEventListener("submit",async event => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const button = form.querySelector("button");
-      const message = form.querySelector("[role=status]");
-      button.disabled = true;
+  const createTrigger = document.querySelector("[data-board-view=create]");
+  const createDialog = document.querySelector("#board-create-dialog");
+  const createContent = createDialog.querySelector("[data-create-content]");
+
+  async function copyCredentials(login, password, accountUrl) {
+    const plain = `Личный кабинет: ${accountUrl}\nЛогин: ${login}\nПароль: ${password}`;
+    const rich = `<p>Личный кабинет: <a href="${esc(accountUrl)}">${esc(accountUrl)}</a></p><p>Логин: <code>${esc(login)}</code><br>Пароль: <code>${esc(password)}</code></p>`;
+    if (typeof ClipboardItem === "function" && navigator.clipboard?.write) {
       try {
-        const user = await request("users",Object.fromEntries(new FormData(form)));
-        if (!form.isConnected) return;
-        host.innerHTML = `<section class="card board-register-filters">
-          <h2>Кабинет создан</h2><p>Письмо с данными для входа поставлено в очередь.</p>
-          ${user.password ? '<p>Пароль для ручной передачи <code data-password></code></p>' : ""}
-          <a class="control" href="${esc(linkTo({view:"history",user:user.user_id}))}">Открыть карточку</a></section>`;
-        if (user.password) host.querySelector("[data-password]").textContent = user.password;
+        await navigator.clipboard.write([new ClipboardItem({
+          "text/plain":new Blob([plain],{type:"text/plain"}),
+          "text/html":new Blob([rich],{type:"text/html"}),
+        })]);
+        return;
+      } catch {
+        // Some clients or clipboard permissions support plain text only.
+      }
+    }
+    await navigator.clipboard.writeText(plain);
+  }
+
+  function showCreated(host, account, mode) {
+    const path = "users/" + encodeURIComponent(account.user_id);
+    host.innerHTML = `<section class="board-created" aria-label="Кабинет создан">
+      <h3>Кабинет создан</h3>
+      <dl>
+        <div><dt>Личный кабинет</dt><dd><a data-account-url></a></dd></div>
+        <div><dt>Логин</dt><dd><code data-login></code></dd></div>
+        <div><dt>Пароль</dt><dd><code data-password></code></dd></div>
+      </dl>
+      <div class="board-create-actions">
+        <button type="button" class="primary" data-copy-credentials>Скопировать для Telegram</button>
+        <a class="control" href="${esc(linkTo({user:account.user_id}))}">Открыть карточку</a>
+      </div>
+      <section class="board-create-messengers" aria-label="Привязка мессенджеров">
+        <div><button type="button" class="control" data-connect="telegram">Ссылка для Telegram</button><input type="text" aria-label="Ссылка для Telegram" readonly hidden></div>
+        <div><button type="button" class="control" data-connect="max">Ссылка для MAX</button><input type="text" aria-label="Ссылка для MAX" readonly hidden></div>
+      </section>
+      <p class="muted" role="status" data-create-result>${account.email_status === "queued" ? "Письмо с доступами поставлено в очередь." : ""}</p>
+    </section>`;
+    const link = host.querySelector("[data-account-url]");
+    link.href = account.account_url;
+    link.textContent = account.account_url;
+    host.querySelector("[data-login]").textContent = account.login;
+    host.querySelector("[data-password]").textContent = account.password;
+    const status = host.querySelector("[data-create-result]");
+    const copy = async () => {
+      try {
+        await copyCredentials(account.login, account.password, account.account_url);
+        status.textContent = "Ссылка, логин и пароль скопированы.";
+      } catch {
+        status.textContent = "Буфер обмена недоступен. Данные можно выделить и скопировать вручную.";
+      }
+    };
+    const copyButton = host.querySelector("[data-copy-credentials]");
+    copyButton.onclick = copy;
+    copyButton.focus();
+    if (mode === "copy") void copy();
+    for (const button of host.querySelectorAll("[data-connect]")) {
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          const result = await request(path + "/messenger-link/" + button.dataset.connect, {});
+          if (!button.isConnected) return;
+          const input = button.nextElementSibling;
+          input.value = result.deep_link;
+          input.hidden = false;
+          input.focus();
+          input.select();
+          status.textContent = "Скопируйте ссылку и передайте человеку. Привязка появится после его подтверждения.";
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      });
+    }
+  }
+
+  function showCreate(host = root) {
+    const matrix = window.ClientBoardOffer;
+    host.innerHTML = `${host === root ? '<h2>Добавить человека</h2>' : ""}
+      <form class="board-create-form">
+        <div class="board-create-fields">
+          <label>Почта<input type="email" name="email" maxlength="320" required autocomplete="off"></label>
+          <label>Имя и фамилия<input name="display_name" maxlength="255" autocomplete="off"></label>
+          <label>Telegram<input name="telegram" maxlength="128" placeholder="@имя или ID" autocomplete="off"></label>
+          <label>MAX<input name="max" maxlength="128" placeholder="Имя или ID" autocomplete="off"></label>
+        </div>
+        <p class="muted">Пароль создаётся при сохранении. Мессенджер подтверждается по ссылке из этой формы.</p>
+        <h3>Доступы к курсам</h3>
+        ${matrix.courseTable("Доступы к курсам")}
+        <p class="muted" data-create-courses-status role="status">Загружаю список курсов…</p>
+        <div class="board-create-actions">
+          <button type="submit" class="control" value="copy">Сохранить и скопировать</button>
+          <button type="submit" class="primary" value="email">Сохранить и отправить на почту</button>
+        </div>
+        <p role="status" data-create-status></p>
+      </form>`;
+    const form = host.querySelector("form");
+    const table = form.querySelector(".board-offer-table");
+    const courseStatus = form.querySelector("[data-create-courses-status]");
+    const ranks = new Map();
+    table.addEventListener("click", event => {
+      const button = event.target.closest("[data-rank]");
+      if (!button) return;
+      const level = Number(button.dataset.rank);
+      const current = ranks.get(button.dataset.code) || 0;
+      const rank = level <= current ? level - 1 : level;
+      if (rank) ranks.set(button.dataset.code,rank);
+      else ranks.delete(button.dataset.code);
+      for (const choice of button.closest("tr").querySelectorAll("[data-rank]")) {
+        const checked = Number(choice.dataset.rank) <= rank;
+        choice.setAttribute("aria-pressed", String(checked));
+        choice.textContent = checked ? "✓" : "–";
+      }
+    });
+    request("resources").then(resources => {
+      if (!form.isConnected) return;
+      const courses = matrix.availableCourses(resources);
+      matrix.renderCourseRows(table,courses);
+      courseStatus.textContent = courses.length ? "" : "Нет доступных курсов.";
+    }).catch(error => {
+      courseStatus.textContent = error.message;
+    });
+    form.addEventListener("submit",async event => {
+      event.preventDefault();
+      if (form.dataset.busy) return;
+      const dialog = host === root ? null : createDialog;
+      const choice = event.submitter?.value || "copy";
+      const fields = Object.fromEntries(new FormData(form));
+      const buttons = [...form.querySelectorAll("button")];
+      const message = form.querySelector("[data-create-status]");
+      form.dataset.busy = "1";
+      if (dialog) dialog.dataset.busy = "1";
+      buttons.forEach(button => {button.disabled = true;});
+      message.textContent = "Сохраняю…";
+      try {
+        const account = await request("users", {...fields,delivery:choice,course_ranks:Object.fromEntries(ranks)});
+        if (form.isConnected) showCreated(host,account,choice);
       } catch (error) {
         message.textContent = error.message;
-        button.disabled = false;
+      } finally {
+        delete form.dataset.busy;
+        if (dialog) delete dialog.dataset.busy;
+        buttons.forEach(button => {button.disabled = false;});
       }
     });
   }
 
-  const createTrigger = document.querySelector("[data-board-view=create]");
-  const createDialog = document.querySelector("#board-create-dialog");
   createTrigger?.addEventListener("click", event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || createDialog.open) return;
     event.preventDefault();
-    showCreate(createDialog.querySelector("[data-create-content]"));
+    showCreate(createContent);
     createDialog.showModal();
+    createContent.querySelector('[name="email"]').focus();
   });
-  createDialog?.addEventListener("close", () => {
-    createDialog.querySelector("[data-create-content]").replaceChildren();
-    createTrigger.focus({preventScroll:true});
+  const createClose = createDialog.querySelector('form[method="dialog"]');
+  createClose.addEventListener("submit", event => {
+    if (createDialog.dataset.busy) event.preventDefault();
+  });
+  createDialog.addEventListener("cancel", event => {
+    if (createDialog.dataset.busy) event.preventDefault();
+  });
+  createDialog.addEventListener("close", () => {
+    if (createDialog.open) return;
+    createContent.replaceChildren();
+    createTrigger?.focus({preventScroll:true});
   });
 
   const crmHeader = () => `<div class="board-register-header"><h2>${heading}</h2><a class="control" href="${route}">К клиентам</a></div>`;

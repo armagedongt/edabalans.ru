@@ -32,17 +32,26 @@
     target.hidden = !message;
   }
 
-  function renderLevels() {
-    const table = dialog.querySelector('tbody');
-    table.replaceChildren();
-    for (const [code, name] of activeCourses) {
-      const row = table.insertRow();
+  function courseTable(label) {
+    return '<table class="board-offer-table" aria-label="'+label+'"><thead><tr><th scope="col">Курс</th>'+
+      levels.map(level=>'<th scope="col">'+level+'</th>').join('')+'</tr></thead><tbody></tbody></table>';
+  }
+
+  function availableCourses(resources) {
+    const names = new Map(resources.map(({code,name})=>[code,name]));
+    return Array.from(courses).filter(([code])=>names.has(code)).map(([code,name])=>[code,names.get(code)||name]);
+  }
+
+  function renderCourseRows(table, rows) {
+    const body = table.tBodies[0];
+    body.replaceChildren();
+    for (const [code, name] of rows) {
+      const row = body.insertRow();
       const heading = document.createElement('th');
       heading.scope = 'row';
       heading.textContent = name;
       row.append(heading);
       for (const [index, title] of levels.entries()) {
-        const cell = row.insertCell();
         const button = document.createElement('button');
         const rank = index + 1;
         button.type = 'button';
@@ -50,9 +59,15 @@
         button.dataset.code = code;
         button.dataset.rank = rank;
         button.setAttribute('aria-label', name + ' · ' + title);
-        cell.append(button);
+        button.setAttribute('aria-pressed', 'false');
+        button.textContent = '–';
+        row.insertCell().append(button);
       }
     }
+  }
+
+  function renderLevels() {
+    renderCourseRows(dialog.querySelector('.board-offer-table'), activeCourses);
     const list = dialog.querySelector('[data-offer-app-list]');
     list.replaceChildren();
     dialog.querySelector('[data-offer-apps]').hidden = !activeApplications.length;
@@ -275,7 +290,7 @@
       '<p class="board-offer-mode"></p>' +
       '<p class="board-offer-mode">Право — открыть по правилам курса. Старт — открыть сразу. Открыто — сразу показать все уроки.</p>' +
       '<p class="board-offer-mode" data-existing-rights hidden>Галочки в рамке уже есть у клиента. В предложение попадут только добавленные доступы.</p>' +
-      '<table class="board-offer-table" aria-label="Доступы после оплаты"><thead><tr><th scope="col">Курс</th><th scope="col">Право</th><th scope="col">Старт</th><th scope="col">Открыто</th></tr></thead><tbody></tbody></table>' +
+      courseTable('Доступы после оплаты') +
       '<fieldset data-offer-apps hidden><legend>Приложения</legend>'+
       '<div data-offer-app-list></div></fieldset>'+
       '<div class="board-offer-amounts"><label>К оплате, ₽<input name="final_amount" type="number" min="0.01" max="10000000" step="0.01" inputmode="decimal" required></label>' +
@@ -366,7 +381,7 @@
       if (!dialog.open || revision !== openRevision) return;
       existingRanks = customerRanks;
       const names = new Map(data.map(({ code, name }) => [code, name]));
-      activeCourses = Array.from(courses).filter(([code]) => names.has(code)).map(([code, name]) => [code, names.get(code) || name]);
+      activeCourses = availableCourses(data);
       activeApplications = Array.from(applications).filter(([code]) => names.has(code));
       renderLevels();
       if (!activeCourses.length && !activeApplications.length) throw new Error('Нет действующих курсов и приложений.');
@@ -379,6 +394,6 @@
     }
   }
 
-  window.ClientBoardOffer = { open };
+  window.ClientBoardOffer = { open, courseTable, availableCourses, renderCourseRows };
   if (demoPage) mountDemoPayment();
 })();

@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.security import HTTPBasicCredentials
 from pydantic import BaseModel, Field, HttpUrl, ValidationError, model_validator
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -66,7 +67,8 @@ from app.crm_service import (
 from app.application_access_service import set_manual_application_start
 from app.account_onboarding_service import direct_credential_email_configuration_error, queue_admin_message_email
 from app.database import get_db
-from app.models import AdminAppEdit, ClientNote, User
+from app.models import AdminAppEdit, ClientNote, User, UserEmail
+from app.app_service import normalize_email
 from scripts.generate_masterclass_offer_simulator import render_simulator_page
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -323,6 +325,13 @@ class AppAccessStateIn(BaseModel):
 class ManualAccountCreateIn(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     display_name: str | None = Field(default=None, max_length=255)
+    delivery: Literal["email", "copy"] = "email"
+    course_ranks: dict[
+        Literal["ACCESS_MASTERCLASS", "ACCESS_RECIPES", "ACCESS_CALORIES", "ACCESS_STRENGTH"],
+        Literal[1, 2, 3],
+    ] = Field(default_factory=dict)
+    telegram: str = Field(default="", max_length=128)
+    max: str = Field(default="", max_length=128)
 
 
 class AdminLogin(BaseModel):
@@ -1078,22 +1087,47 @@ def admin_reset_credential(
 
 @router.post("/admin/api/users")
 def admin_create_manual_account(
-    payload: ManualAccountCreateIn,
+    payload: ManualAccountCreateIn, request: Request,
     admin: str = Depends(require_admin),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> JSONResponse:
-    if direct_credential_email_configuration_error(settings):
+    if request.headers.get("X-Client-Board-Request") != "1" or request.headers.get("Sec-Fetch-Site") == "cross-site":
+        raise HTTPException(403, "Откройте форму добавления в CRM")
+    if not settings.app_auth_secret.strip():
+        raise HTTPException(409, "Создание пароля для кабинета пока не настроено")
+    send_email = payload.delivery == "email"
+    if send_email and direct_credential_email_configuration_error(settings):
         raise HTTPException(409, "Почта для нового аккаунта пока не настроена")
+    duplicate_email = "Этот email уже есть в CRM — откройте существующую карточку"
     try:
         user, password = create_manual_account(
             db, email_original=payload.email, display_name=payload.display_name,
-            settings=settings, admin=admin,
+            settings=settings, admin=admin, send_email=send_email, course_ranks=payload.course_ranks,
+            messenger_hints={"telegram": payload.telegram, "max": payload.max},
         )
+    except IntegrityError:
+        db.rollback()
+        if db.scalar(select(UserEmail.id).where(UserEmail.email_normalized == normalize_email(payload.email))):
+            raise HTTPException(409, duplicate_email)
+        raise
     except ValueError as exc:
-        messages = {"invalid_email": "Введите корректный email", "email_exists": "Этот email уже есть в CRM — откройте существующую карточку"}
+        db.rollback()
+        messages = {
+            "invalid_email": "Введите корректный email",
+            "email_exists": duplicate_email,
+            "messenger_exists": "Контакт мессенджера уже есть в CRM — проверьте существующую карточку",
+            "invalid_messenger_hint": "Введите имя пользователя или ID мессенджера одной строкой",
+            "user_or_resource_not_found": "Один из выбранных курсов недоступен. Обновите список курсов.",
+        }
         raise HTTPException(409, messages.get(str(exc), "Не удалось создать аккаунт")) from exc
-    return JSONResponse({"user_id": str(user.id), "password": password, "email_status": "queued"}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({
+        "user_id": str(user.id),
+        "login": normalize_email(payload.email),
+        "password": password,
+        "account_url": settings.account_public_url,
+        "email_status": "queued" if send_email else "not_requested",
+    }, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/admin/api/users/{user_id}/course-accesses")

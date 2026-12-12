@@ -1178,6 +1178,7 @@ def update_course_access_state(
     start_open: bool,
     all_lessons_open: bool,
     admin: str,
+    commit: bool = True,
 ) -> list[dict]:
     if resource_code not in COURSE_RESOURCE_CODES:
         raise ValueError("unknown_course")
@@ -1249,7 +1250,10 @@ def update_course_access_state(
             "all_lessons_open": all_lessons_open,
         },
     ))
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
     return course_access_states(db, user_id)
 
 
@@ -1471,19 +1475,26 @@ def reset_account_password(
 
 
 def create_manual_account(
-    db: Session, *, email_original: str, display_name: str | None, settings: Settings, admin: str
+    db: Session, *, email_original: str, display_name: str | None, settings: Settings, admin: str,
+    send_email: bool = True, course_ranks: dict[str, int] | None = None,
+    messenger_hints: dict[str, str] | None = None,
 ) -> tuple[User, str]:
-    """Create a no-access CRM person, issue a password and queue its email.
-
-    This intentionally does not invent a purchase. Course rights are set from
-    the newly created card, before the person ever signs in.
-    """
+    """Create the account, selected course grants and optional mail in one transaction."""
     email = normalize_email(email_original)
     if not EMAIL_RE.match(email):
         raise ValueError("invalid_email")
     existing = db.scalar(select(UserEmail).where(UserEmail.email_normalized == email))
     if existing is not None:
         raise ValueError("email_exists")
+    hints = {platform: value.strip() for platform, value in (messenger_hints or {}).items() if value.strip()}
+    for platform, value in hints.items():
+        identifier = value.lstrip("@")
+        if not identifier or any(character in value for character in "\r\n"):
+            raise ValueError("invalid_messenger_hint")
+        match = (MessengerAccount.platform_user_id == identifier if identifier.isascii() and identifier.isdecimal()
+                 else func.lower(MessengerAccount.username) == identifier.lower())
+        if db.scalar(select(MessengerAccount.id).where(MessengerAccount.platform == platform, match).limit(1)):
+            raise ValueError("messenger_exists")
     now = datetime.now(timezone.utc)
     user = User(
         display_name=(display_name or "").strip() or None,
@@ -1505,18 +1516,28 @@ def create_manual_account(
         first_seen_at=now,
     ))
     password, credential = _issue_account_password(db, user, settings, admin)
-    email_row = queue_direct_credential_email(
-        db,
-        user=user,
-        password_version=credential.password_version,
-        settings=settings,
+    for code, rank in (course_ranks or {}).items():
+        update_course_access_state(
+            db, user.id, code, entitled=True, start_open=rank >= 2,
+            all_lessons_open=rank == 3, admin=admin, commit=False,
+        )
+    if hints:
+        labels = {"telegram": "Telegram", "max": "MAX"}
+        contacts = "\n".join(f"{labels[platform]}: {value}" for platform, value in hints.items())
+        db.add(ClientNote(user_id=user.id, author=admin, body="Контакты до подтверждения привязки\n" + contacts))
+    email_row = (
+        queue_direct_credential_email(db, user=user, password_version=credential.password_version, settings=settings)
+        if send_email else None
     )
+    audit = {"email": email, "email_delivery": "queued" if email_row else "not_requested"}
+    if email_row:
+        audit["onboarding_id"] = str(email_row.id)
     db.add(AdminAppEdit(
         admin_username=admin,
         target_user_id=user.id,
         app_code="crm",
         action="create_manual_account",
-        details={"email": email, "email_delivery": "queued", "onboarding_id": str(email_row.id)},
+        details=audit,
     ))
     db.commit()
     return user, password

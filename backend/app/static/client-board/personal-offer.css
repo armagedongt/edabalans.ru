@@ -93,3 +93,22 @@
 .board-offer-amounts>label{margin-bottom:0}
 .board-offer-amounts>[data-offer-submit]{min-height:35px}
 @media(max-width:600px){.board-offer-amounts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.board-create-form{display:grid;gap:8px}
+.board-create-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px}
+.board-create-form .board-offer-table{margin-bottom:0}
+.board-create-form [role=status]:empty{display:none}
+.board-create-actions,.board-create-messengers{display:flex;flex-wrap:wrap;gap:6px}
+.board-create-actions{justify-content:flex-end}
+.board-created{display:grid;gap:8px}
+.board-created dl{margin:0;display:grid;gap:5px}
+.board-created dl div{display:grid;grid-template-columns:105px minmax(0,1fr);align-items:baseline;gap:6px}
+.board-created dd{margin:0;overflow-wrap:anywhere;user-select:text}
+.board-created code{font-family:ui-monospace,Consolas,monospace;font-size:1em;font-weight:600;user-select:all}
+.board-create-messengers>div{flex:1 1 200px;min-width:0}
+.board-created [data-account-url]{color:var(--blue);text-decoration:underline}
+@media(max-width:600px){
+  #board-create-dialog{width:100%;height:100%;max-width:none;max-height:100dvh;margin:0;border:0;border-radius:0}
+  .board-create-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+  .board-create-fields input{font-size:16px}
+}

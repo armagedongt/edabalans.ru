@@ -996,7 +996,7 @@
     const manualAccountForm = document.getElementById("manual-account-form");
     if (manualAccountForm) manualAccountForm.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const result = await api("/admin/api/users", { method:"POST", body:JSON.stringify({ email:document.getElementById("manual-account-email").value, display_name:document.getElementById("manual-account-name").value }) });
+      const result = await api("/admin/api/users", { method:"POST", headers:{"Content-Type":"application/json","X-Client-Board-Request":"1"}, body:JSON.stringify({ email:document.getElementById("manual-account-email").value, display_name:document.getElementById("manual-account-name").value }) });
       document.getElementById("manual-account-result").innerHTML = `<div class="crm-review-banner">Карточка создана, письмо поставлено в очередь. Пароль: <code>${esc(result.password)}</code> <button class="crm-btn small" id="manual-password-copy" type="button">Скопировать</button></div>`;
       document.getElementById("manual-password-copy").addEventListener("click", async () => { await copyText(result.password); document.getElementById("manual-password-copy").textContent = "Скопировано"; });
       state.userDetails.delete(result.user_id);

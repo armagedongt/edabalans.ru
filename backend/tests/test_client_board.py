@@ -353,3 +353,93 @@ def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
+
+def test_create_client_with_courses_and_optional_email(tmp_path, monkeypatch):
+    from app.account_security import verify_password
+    from app.config import get_settings
+    from app.models import AccountCredential, AccountOnboarding, Payment, UserCoursePolicy
+
+    engine = create_engine(f"sqlite:///{(tmp_path / 'create-client.sqlite3').as_posix()}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add(Resource(code="ACCESS_MASTERCLASS", name="Мастер-класс"))
+        owner = User()
+        db.add(owner)
+        db.flush()
+        db.add(MessengerAccount(user_id=owner.id, platform="telegram", platform_user_id="111222333",
+                                username="existing_contact", source="test"))
+        db.commit()
+
+    def db_override():
+        with Session(engine) as db:
+            yield db
+
+    settings = get_settings().model_copy(update={
+        "app_auth_secret": "local-test-password-secret",
+        "smtp_host": "smtp.example.test",
+        "smtp_from_email": "sender@example.test",
+        "account_email_worker_enabled": True,
+    })
+    monkeypatch.setitem(app.dependency_overrides, get_db, db_override)
+    monkeypatch.setitem(app.dependency_overrides, require_admin, lambda: "test-admin")
+    monkeypatch.setitem(app.dependency_overrides, get_settings, lambda: settings)
+    client = TestClient(app, base_url="https://testserver")
+    path = "/admin/api/users"
+    headers = {"X-Client-Board-Request": "1"}
+    submitted = {
+        "email": "Example@Example.test",
+        "telegram": "@contact_example",
+        "max": "123456789",
+        "delivery": "copy",
+        "course_ranks": {"ACCESS_MASTERCLASS": 3},
+    }
+
+    assert client.post(path, json=submitted).status_code == 403
+    assert client.post(path, json=submitted, headers={**headers, "Sec-Fetch-Site": "cross-site"}).status_code == 403
+    copy_settings = settings.model_copy(update={"account_email_worker_enabled": False})
+    monkeypatch.setitem(app.dependency_overrides, get_settings, lambda: copy_settings)
+    no_mail = client.post(path, json={**submitted, "delivery": "email"}, headers=headers)
+    assert no_mail.status_code == 409
+    duplicate_contact = client.post(path, json={**submitted, "telegram": "@Existing_Contact"}, headers=headers)
+    assert duplicate_contact.status_code == 409
+    assert "Контакт мессенджера уже есть" in duplicate_contact.json()["detail"]
+    created = client.post(path, json=submitted, headers=headers)
+    assert created.status_code == 200
+    assert created.headers["cache-control"] == "no-store"
+    body = created.json()
+    user_id = UUID(body["user_id"])
+    assert body["login"] == "example@example.test"
+    assert body["email_status"] == "not_requested"
+    assert body["account_url"] == settings.account_public_url
+    assert client.post(path, json=submitted, headers=headers).status_code == 409
+
+    monkeypatch.setitem(app.dependency_overrides, get_settings, lambda: settings)
+    failed = client.post(path, headers=headers, json={
+        "email": "rollback@example.test",
+        "course_ranks": {"ACCESS_MASTERCLASS": 1, "ACCESS_CALORIES": 2},
+        "delivery": "email",
+    })
+    assert failed.status_code == 409
+    mailed = client.post(path, json={"email": "mail@example.test", "delivery": "email"}, headers=headers)
+    assert mailed.status_code == 200
+    assert mailed.json()["email_status"] == "queued"
+
+    with Session(engine) as db:
+        assert db.get(User, user_id).display_name is None
+        credential = db.get(AccountCredential, user_id)
+        assert verify_password(body["password"], credential.password_hash, settings.app_auth_secret)
+        assert db.scalar(select(ClientNote.body).where(ClientNote.user_id == user_id)).splitlines()[1:] == [
+            "Telegram: @contact_example", "MAX: 123456789",
+        ]
+        assert db.scalar(select(MessengerAccount.id).where(MessengerAccount.user_id == user_id)) is None
+        access = db.scalar(select(UserAccess).where(UserAccess.user_id == user_id))
+        assert access.source == "manual_admin" and access.source_payment_id is None
+        policy = db.scalar(select(UserCoursePolicy).where(UserCoursePolicy.user_id == user_id))
+        assert (policy.start_mode, policy.unlock_mode) == ("open", "fully_unlocked")
+        assert db.scalar(select(Payment.id)) is None
+        assert db.scalar(select(UserEmail.id).where(UserEmail.email_normalized == "rollback@example.test")) is None
+        assert db.scalars(select(UserAccess.user_id)).all() == [user_id]
+        queue = db.scalars(select(AccountOnboarding)).all()
+        assert [(str(row.user_id), row.delivery_mode) for row in queue] == [
+            (mailed.json()["user_id"], "direct_password"),
+        ]
