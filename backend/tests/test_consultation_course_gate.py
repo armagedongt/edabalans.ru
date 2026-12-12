@@ -155,3 +155,47 @@ def test_consultation_hold_does_not_close_independent_strength_miniapp(platform)
     finally:
         client.close()
         factory.kw["bind"].dispose()
+
+@pytest.mark.parametrize(("paid", "meeting_date", "expected"), [
+    (True, None, "paid"),
+    (False, "2020-01-01", "completed"),
+    (True, "2020-01-01", "completed"),
+    (False, "2999-01-01", None),
+])
+def test_account_consultation_followup_uses_confirmed_purchase_or_held_result(tmp_path, monkeypatch, paid, meeting_date, expected):
+    from datetime import date
+    from types import SimpleNamespace
+    from uuid import uuid4
+    from app import client_board_records as records
+    from app.access_routes import account_payload
+    from app.models import Payment, Product
+
+    monkeypatch.setattr(records, "storage_path", lambda: tmp_path / "followups.sqlite3")
+    monkeypatch.setattr(records, "get_settings", lambda: SimpleNamespace(app_auth_secret="synthetic-secret"))
+    client, factory = setup()
+    email = "calories@example.test"
+    try:
+        with factory() as db:
+            user_id = db.scalar(select(UserEmail.user_id).where(UserEmail.email_normalized == email))
+            product = (Product(code="MASTERCLASS_CONSULT", name="С консультацией")
+                       if paid else Product(code="MASTERCLASS_BASIC", name="Минимальный"))
+            db.add(product)
+            db.flush()
+            db.add(Payment(user_id=user_id, product_id=product.id, source="test",
+                           product_name_raw=product.name, payment_status="confirmed", amount=16800 if paid else 7800))
+            db.commit()
+            if meeting_date:
+                material = records.MaterialInput(kind="consultation", title="Итоги консультации",
+                                                 body="Запись", meeting_date=date.fromisoformat(meeting_date))
+                records.save_material(user_id, material, "owner")
+            for viewer in (None, uuid4()):
+                unscoped = account_payload(email, db, progress_user_id=viewer)
+                unscoped_card = next(item for item in unscoped["courses"] if item["code"] == "consultation")
+                assert "consultation_followup" not in unscoped_card
+        response = client.get("/api/account-auth/account")
+        assert response.status_code == 200
+        card = next(item for item in response.json()["courses"] if item["code"] == "consultation")
+        assert card.get("consultation_followup") == expected
+    finally:
+        client.close()
+        factory.kw["bind"].dispose()

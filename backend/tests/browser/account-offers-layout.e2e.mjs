@@ -109,7 +109,8 @@ async function captureAccount() {
       return Promise.resolve(new Response(JSON.stringify(payload),{status:200,headers:{'Content-Type':'application/json'}}));
     };
   </script>`;
-  await page.setContent(`<!doctype html><meta charset="utf-8"><style>${siteTokens}${manropeFace}${accountCss}</style><style>${accountThemeCss}</style><style>${discussionCss}</style>${setup}<script>${accountThemeJs}</script>${accountFragment.replace(/<link\b[^>]*>/g, '').replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, tag => tag.includes('/assets/masterclass-discussion.js') ? '<script>'+discussionJs+'</script>' : '')}<div data-edabalans-footer="private"></div><script>${footerJs}</script>`, {waitUntil: 'domcontentloaded'});
+  const renderAccount=fixture=>page.setContent(`<!doctype html><meta charset="utf-8"><style>${siteTokens}${manropeFace}${accountCss}</style><style>${accountThemeCss}</style><style>${discussionCss}</style>${fixture}<script>${accountThemeJs}</script>${accountFragment.replace(/<link\b[^>]*>/g, '').replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, tag => tag.includes('/assets/masterclass-discussion.js') ? '<script>'+discussionJs+'</script>' : '')}<div data-edabalans-footer="private"></div><script>${footerJs}</script>`, {waitUntil: 'domcontentloaded'});
+  await renderAccount(setup);
   await page.getByRole('heading',{name:'Личный кабинет'}).waitFor();
   await page.locator('[data-application-code="recipes"] .purchase').waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -285,6 +286,46 @@ async function captureAccount() {
   await page.screenshot({path: `${out}/account-messengers-open-360.png`, fullPage: true});
   await page.evaluate(() => { document.documentElement.dataset.accountTheme = 'dark'; });
   await page.screenshot({path: `${out}/account-messengers-open-dark-360.png`, fullPage: true});
+  await page.keyboard.press('Escape');
+  await settings.waitFor({state:'hidden'});
+  for (const [followup,width,expected] of [
+    ['paid',1440,'Первая консультация у вас уже оплачена.'],
+    ['completed',360,'Мы уже провели первую консультацию.'],
+    [null,390,null],
+  ]){
+    const consultation={
+      code:'consultation',product_code:'consultation',title:'Индивидуальная консультация',
+      owned:followup==='paid',ready:!followup,state:followup==='paid'?'preparing':'not_owned',
+      consultation_followup:followup,
+    };
+    const fixture={...accountData,courses:[...accountData.courses,consultation]};
+    await page.setViewportSize({width,height:900});
+    await renderAccount(setup.replace(JSON.stringify(accountData),JSON.stringify(fixture))
+      .replace("['calories','recipes']","['calories','recipes','consultation']"));
+    await page.locator('[data-application-code="recipes"] .purchase').waitFor();
+    const card=page.locator('[data-course-code="consultation"]');
+    const button=card.getByRole('button',{name:'Хочу',exact:true});
+    await button.waitFor();
+    if(!followup){
+      assert.equal(await button.getAttribute('data-offer-product'),'consultation');
+      assert.equal(await button.getAttribute('data-consultation-followup'),null);
+      continue;
+    }
+    assert.equal(await button.getAttribute('data-consultation-followup'),followup);
+    assert.equal(await button.getAttribute('data-offer-product'),null);
+    await button.click();
+    const dialog=page.getByRole('dialog',{name:'Индивидуальная консультация'});
+    await dialog.getByText(expected,{exact:false}).waitFor();
+    assert.match(await dialog.locator('p').textContent(),/повторная консультация.*сопровождение.*напишите мне в личные сообщения/);
+    assert(await dialog.getByRole('link',{name:'Написать в Telegram'}).isVisible());
+    assert(await dialog.getByRole('link',{name:'Написать в MAX'}).isVisible());
+    const rect=await dialog.boundingBox();
+    assert(rect.x>=0&&rect.x+rect.width<=width,'Consultation dialog fits the viewport');
+    await dialog.screenshot({path:`${out}/account-consultation-${followup}-${width}.png`});
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'hidden'});
+    assert(await button.evaluate(element=>element===document.activeElement));
+  }
   await page.close();
 }
 

@@ -5,6 +5,8 @@ from app.site_links import public_site_origin
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from hashlib import sha256
+import logging
+import sqlite3
 from urllib.parse import unquote
 import uuid
 
@@ -34,6 +36,7 @@ from app.auth import require_admin
 from app.config import Settings, get_settings
 from app.legacy_course_access import has_course
 from app.checkout_reference import tilda_order_command
+from app.client_board_records import consulted_user_ids
 from app.database import get_db
 from app.legal_service import (
     accept_current_legal_documents,
@@ -62,6 +65,7 @@ from app.application_access_service import application_access_state
 
 
 router = APIRouter(tags=["access-links"])
+logger = logging.getLogger(__name__)
 
 RESOURCE_PRODUCT_CODES = {
     "ACCESS_MASTERCLASS": "masterclass",
@@ -633,6 +637,15 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
             item["purchase_mode"] = None
         if code == "masterclass" and masterclass_purchase:
             item["tariff"] = masterclass_purchase["tariff"]
+        if code == "consultation" and progress_user_id == user.id:
+            followup = "paid" if any(p.get("product_code") == "MASTERCLASS_CONSULT" for p in purchases) else None
+            try:
+                if user.id in consulted_user_ids([user.id]):
+                    followup = "completed"
+            except (HTTPException, sqlite3.Error):
+                logger.warning("Consultation completion status unavailable for account")
+            if followup:
+                item["consultation_followup"] = followup
         if (
             code in {"calories", "strength"} and item["owned"]
             and item["ready"] and not item["maintenance"]
