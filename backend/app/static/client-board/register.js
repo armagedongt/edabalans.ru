@@ -266,7 +266,8 @@
         <p class="muted">Пароль создаётся при сохранении. Мессенджер подтверждается по ссылке из этой формы.</p>
         <h3>Доступы к курсам</h3>
         ${matrix.courseTable("Доступы к курсам")}
-        <p class="muted" data-create-courses-status role="status">Загружаю список курсов…</p>
+        <fieldset data-offer-apps hidden><legend>Приложения</legend><div data-offer-app-list></div></fieldset>
+        <p class="muted" data-create-courses-status role="status">Загружаю доступы…</p>
         <div class="board-create-actions">
           <button type="submit" class="control" value="copy">Сохранить и скопировать</button>
           <button type="submit" class="primary" value="email">Сохранить и отправить на почту</button>
@@ -295,6 +296,9 @@
       if (!form.isConnected) return;
       const courses = matrix.availableCourses(resources);
       matrix.renderCourseRows(table,courses);
+      const applications = matrix.availableApplications(resources);
+      form.querySelector("[data-offer-apps]").hidden = !applications.length;
+      matrix.renderApplicationRows(form.querySelector("[data-offer-app-list]"),applications);
       courseStatus.textContent = courses.length ? "" : "Нет доступных курсов.";
     }).catch(error => {
       courseStatus.textContent = error.message;
@@ -312,7 +316,11 @@
       buttons.forEach(button => {button.disabled = true;});
       message.textContent = "Сохраняю…";
       try {
-        const account = await request("users", {...fields,delivery:choice,course_ranks:Object.fromEntries(ranks)});
+        const applicationRanks = Object.fromEntries([...form.querySelectorAll("[data-app-code]")]
+          .filter(select => select.value).map(select => [select.dataset.appCode, Number(select.value)]));
+        const account = await request("users", {
+          ...fields, delivery:choice, course_ranks:Object.fromEntries(ranks), application_ranks:applicationRanks,
+        });
         if (form.isConnected) showCreated(host,account,choice);
       } catch (error) {
         message.textContent = error.message;

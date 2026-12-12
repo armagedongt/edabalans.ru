@@ -356,13 +356,19 @@ def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
 
 def test_create_client_with_courses_and_optional_email(tmp_path, monkeypatch):
     from app.account_security import verify_password
+    from app.application_access_service import application_access_state
     from app.config import get_settings
     from app.models import AccountCredential, AccountOnboarding, Payment, UserCoursePolicy
 
     engine = create_engine(f"sqlite:///{(tmp_path / 'create-client.sqlite3').as_posix()}")
     Base.metadata.create_all(engine)
     with Session(engine) as db:
-        db.add(Resource(code="ACCESS_MASTERCLASS", name="Мастер-класс"))
+        db.add_all([
+            Resource(code="ACCESS_MASTERCLASS", name="Мастер-класс"),
+            Resource(code="ACCESS_RECIPES", name="Система рецептов"),
+            Resource(code="dqs", name="Баланс продуктовых категорий"),
+            Resource(code="strength", name="Силовые тренировки"),
+        ])
         owner = User()
         db.add(owner)
         db.flush()
@@ -391,7 +397,8 @@ def test_create_client_with_courses_and_optional_email(tmp_path, monkeypatch):
         "telegram": "@contact_example",
         "max": "123456789",
         "delivery": "copy",
-        "course_ranks": {"ACCESS_MASTERCLASS": 3},
+        "course_ranks": {"ACCESS_MASTERCLASS": 3, "ACCESS_RECIPES": 1},
+        "application_ranks": {"dqs": 1, "strength": 2},
     }
 
     assert client.post(path, json=submitted).status_code == 403
@@ -420,6 +427,13 @@ def test_create_client_with_courses_and_optional_email(tmp_path, monkeypatch):
         "delivery": "email",
     })
     assert failed.status_code == 409
+    bad_application = client.post(path, headers=headers, json={
+        "email": "rollback-app@example.test",
+        "course_ranks": {"ACCESS_MASTERCLASS": 1},
+        "application_ranks": {"dqs": 1, "strength": 2, "metabolism": 2},
+        "delivery": "email",
+    })
+    assert bad_application.status_code == 409
     mailed = client.post(path, json={"email": "mail@example.test", "delivery": "email"}, headers=headers)
     assert mailed.status_code == 200
     assert mailed.json()["email_status"] == "queued"
@@ -432,13 +446,23 @@ def test_create_client_with_courses_and_optional_email(tmp_path, monkeypatch):
             "Telegram: @contact_example", "MAX: 123456789",
         ]
         assert db.scalar(select(MessengerAccount.id).where(MessengerAccount.user_id == user_id)) is None
-        access = db.scalar(select(UserAccess).where(UserAccess.user_id == user_id))
-        assert access.source == "manual_admin" and access.source_payment_id is None
-        policy = db.scalar(select(UserCoursePolicy).where(UserCoursePolicy.user_id == user_id))
-        assert (policy.start_mode, policy.unlock_mode) == ("open", "fully_unlocked")
+        grants = db.execute(select(UserAccess, Resource.code).join(Resource).where(UserAccess.user_id == user_id)).all()
+        assert {code for _, code in grants} == {"ACCESS_MASTERCLASS", "ACCESS_RECIPES", "dqs", "strength"}
+        assert all(access.source == "manual_admin" and access.source_payment_id is None for access, _ in grants)
+        policies = dict(db.execute(select(Resource.code, UserCoursePolicy).join(UserCoursePolicy, UserCoursePolicy.resource_id == Resource.id)
+                                   .where(UserCoursePolicy.user_id == user_id)).all())
+        assert (policies["ACCESS_MASTERCLASS"].start_mode, policies["ACCESS_MASTERCLASS"].unlock_mode) == (
+            "open", "fully_unlocked",
+        )
+        assert policies["ACCESS_RECIPES"].start_mode == "auto"
+        assert application_access_state(db, user_id, "dqs")["entitled"]
+        assert not application_access_state(db, user_id, "dqs")["start_open"]
+        assert application_access_state(db, user_id, "strength")["start_open"]
+        assert application_access_state(db, user_id, "strength")["manual_start_open"]
         assert db.scalar(select(Payment.id)) is None
         assert db.scalar(select(UserEmail.id).where(UserEmail.email_normalized == "rollback@example.test")) is None
-        assert db.scalars(select(UserAccess.user_id)).all() == [user_id]
+        assert db.scalar(select(UserEmail.id).where(UserEmail.email_normalized == "rollback-app@example.test")) is None
+        assert set(db.scalars(select(UserAccess.user_id))) == {user_id}
         queue = db.scalars(select(AccountOnboarding)).all()
         assert [(str(row.user_id), row.delivery_mode) for row in queue] == [
             (mailed.json()["user_id"], "direct_password"),

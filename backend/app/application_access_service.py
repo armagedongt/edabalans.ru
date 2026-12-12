@@ -135,6 +135,7 @@ def application_matrix_state(db: Session, user_id: uuid.UUID, app_code: str) -> 
 
 def set_application_matrix_cell(
     db: Session, user_id: uuid.UUID, app_code: str, *, level: int, enabled: bool, admin: str,
+    commit: bool = True,
 ) -> None:
     current = application_matrix_state(db, user_id, app_code)
     if level == 2:
@@ -144,7 +145,9 @@ def set_application_matrix_cell(
             raise ValueError("application_start_is_automatic")
         if enabled and app_code == "dqs":
             _check_dqs_legacy(db, user_id)
-        set_manual_application_start(db, user_id, app_code, start_open=enabled, admin=admin, manual_grant_only=True)
+        set_manual_application_start(
+            db, user_id, app_code, start_open=enabled, admin=admin, manual_grant_only=True, commit=commit,
+        )
         return
     if bool(current["entitled"]) == enabled:
         return
@@ -170,7 +173,10 @@ def set_application_matrix_cell(
         admin_username=admin, target_user_id=user_id, app_code="crm",
         action="set_application_entitlement", details={"app_code": app_code, "entitled": enabled},
     ))
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
 
 
 def _check_dqs_legacy(db: Session, user_id: uuid.UUID) -> None:
@@ -187,6 +193,7 @@ def set_manual_application_start(
     start_open: bool,
     admin: str,
     manual_grant_only: bool = False,
+    commit: bool = True,
 ) -> dict[str, bool | str]:
     """Set the reversible immediate-start override without withdrawing a right."""
     if app_code not in APP_CODES:
@@ -221,5 +228,8 @@ def set_manual_application_start(
         action="set_application_start",
         details={"app_code": app_code, "start_open": start_open},
     ))
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
     return application_access_state(db, user_id, app_code)

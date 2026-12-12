@@ -42,6 +42,7 @@ from app.models import (
 )
 from app.account_security import decrypt_password, encrypt_password, generate_password, password_hash
 from app.account_onboarding_service import queue_direct_credential_email
+from app.application_access_service import set_application_matrix_cell, set_manual_application_start
 from app.app_service import EMAIL_RE, normalize_email
 from app.config import Settings
 from app.crm_history import paid_evidence
@@ -1477,9 +1478,9 @@ def reset_account_password(
 def create_manual_account(
     db: Session, *, email_original: str, display_name: str | None, settings: Settings, admin: str,
     send_email: bool = True, course_ranks: dict[str, int] | None = None,
-    messenger_hints: dict[str, str] | None = None,
+    messenger_hints: dict[str, str] | None = None, application_ranks: dict[str, int] | None = None,
 ) -> tuple[User, str]:
-    """Create the account, selected course grants and optional mail in one transaction."""
+    """Create the account, selected grants and optional mail in one transaction."""
     email = normalize_email(email_original)
     if not EMAIL_RE.match(email):
         raise ValueError("invalid_email")
@@ -1521,6 +1522,13 @@ def create_manual_account(
             db, user.id, code, entitled=True, start_open=rank >= 2,
             all_lessons_open=rank == 3, admin=admin, commit=False,
         )
+    for code, rank in (application_ranks or {}).items():
+        if rank == 2:
+            set_manual_application_start(
+                db, user.id, code, start_open=True, admin=admin, manual_grant_only=True, commit=False,
+            )
+        else:
+            set_application_matrix_cell(db, user.id, code, level=1, enabled=True, admin=admin, commit=False)
     if hints:
         labels = {"telegram": "Telegram", "max": "MAX"}
         contacts = "\n".join(f"{labels[platform]}: {value}" for platform, value in hints.items())

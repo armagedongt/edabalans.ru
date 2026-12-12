@@ -66,12 +66,14 @@
     }
   }
 
-  function renderLevels() {
-    renderCourseRows(dialog.querySelector('.board-offer-table'), activeCourses);
-    const list = dialog.querySelector('[data-offer-app-list]');
+  function availableApplications(resources) {
+    const activeCodes = new Set(resources.map(({code})=>code));
+    return Array.from(applications).filter(([code])=>activeCodes.has(code));
+  }
+
+  function renderApplicationRows(list, rows) {
     list.replaceChildren();
-    dialog.querySelector('[data-offer-apps]').hidden = !activeApplications.length;
-    for (const [code, name] of activeApplications) {
+    for (const [code, name] of rows) {
       const label = document.createElement('label');
       const select = document.createElement('select');
       select.dataset.appCode = code;
@@ -81,6 +83,13 @@
       label.append(name, select);
       list.append(label);
     }
+  }
+
+  function renderLevels() {
+    renderCourseRows(dialog.querySelector('.board-offer-table'), activeCourses);
+    const list = dialog.querySelector('[data-offer-app-list]');
+    dialog.querySelector('[data-offer-apps]').hidden = !activeApplications.length;
+    renderApplicationRows(list, activeApplications);
     refreshLevels();
   }
 
@@ -380,9 +389,8 @@
       const data = await response.json();
       if (!dialog.open || revision !== openRevision) return;
       existingRanks = customerRanks;
-      const names = new Map(data.map(({ code, name }) => [code, name]));
       activeCourses = availableCourses(data);
-      activeApplications = Array.from(applications).filter(([code]) => names.has(code));
+      activeApplications = availableApplications(data);
       renderLevels();
       if (!activeCourses.length && !activeApplications.length) throw new Error('Нет действующих курсов и приложений.');
       if (userId && !email) throw new Error('В карточке клиента нет почты.');
@@ -394,6 +402,6 @@
     }
   }
 
-  window.ClientBoardOffer = { open, courseTable, availableCourses, renderCourseRows };
+  window.ClientBoardOffer = { open, courseTable, availableCourses, renderCourseRows, availableApplications, renderApplicationRows };
   if (demoPage) mountDemoPayment();
 })();

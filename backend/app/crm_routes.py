@@ -330,6 +330,7 @@ class ManualAccountCreateIn(BaseModel):
         Literal["ACCESS_MASTERCLASS", "ACCESS_RECIPES", "ACCESS_CALORIES", "ACCESS_STRENGTH"],
         Literal[1, 2, 3],
     ] = Field(default_factory=dict)
+    application_ranks: dict[Literal["dqs", "strength", "metabolism"], Literal[1, 2]] = Field(default_factory=dict)
     telegram: str = Field(default="", max_length=128)
     max: str = Field(default="", max_length=128)
 
@@ -1104,7 +1105,7 @@ def admin_create_manual_account(
         user, password = create_manual_account(
             db, email_original=payload.email, display_name=payload.display_name,
             settings=settings, admin=admin, send_email=send_email, course_ranks=payload.course_ranks,
-            messenger_hints={"telegram": payload.telegram, "max": payload.max},
+            messenger_hints={"telegram": payload.telegram, "max": payload.max}, application_ranks=payload.application_ranks,
         )
     except IntegrityError:
         db.rollback()
@@ -1118,7 +1119,9 @@ def admin_create_manual_account(
             "email_exists": duplicate_email,
             "messenger_exists": "Контакт мессенджера уже есть в CRM — проверьте существующую карточку",
             "invalid_messenger_hint": "Введите имя пользователя или ID мессенджера одной строкой",
-            "user_or_resource_not_found": "Один из выбранных курсов недоступен. Обновите список курсов.",
+            "user_or_resource_not_found": "Один из выбранных курсов недоступен. Обновите список доступов.",
+            "application_resource_not_found": "Одно из выбранных приложений недоступно. Обновите список доступов.",
+            "application_requires_current_masterclass": "Для DQS нужен доступ к текущему Мастер-классу.",
         }
         raise HTTPException(409, messages.get(str(exc), "Не удалось создать аккаунт")) from exc
     return JSONResponse({
