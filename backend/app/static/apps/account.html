@@ -264,26 +264,49 @@
   function fullSoon(title,afterMasterclass){
     return '<button class="account-open account-full-soon" type="button" data-full-soon="'+esc(title)+'" data-after-masterclass="'+Boolean(afterMasterclass)+'" aria-haspopup="dialog">Скоро</button>';
   }
+  function legalAccessHelp(item){
+    return accountData.state==='ready'&&accountData.legal?.required&&item.owned&&item.state==='available'
+      ? '<button class="account-open account-legal-help" type="button" data-legal-help aria-haspopup="dialog"><span>Доступ закрыт</span>'+fullIcon('circle-help')+'</button>'
+      : '';
+  }
   root.addEventListener('click',function(event){
-    var trigger=event.target.closest('button:is([data-full-soon],[data-consultation-followup]):not(:disabled)');
+    var trigger=event.target.closest('button:is([data-full-soon],[data-consultation-followup],[data-legal-help]):not(:disabled)');
     if(!trigger)return;
     var dialog=document.createElement('dialog');
     dialog.className='account-soon-dialog';
     dialog.setAttribute('aria-labelledby','account-full-soon-title');
     dialog.innerHTML='<header><h2 id="account-full-soon-title"></h2><form method="dialog"><button type="submit" aria-label="Закрыть">'+fullIcon('x')+'</button></form></header><p></p>';
     var consultation=trigger.dataset.consultationFollowup;
-    dialog.querySelector('h2').textContent=consultation?'Индивидуальная консультация':trigger.dataset.fullSoon;
-    dialog.querySelector('p').textContent=consultation
+    var legalHelp=trigger.hasAttribute('data-legal-help');
+    dialog.querySelector('h2').textContent=legalHelp?'Подтвердите документы':consultation?'Индивидуальная консультация':trigger.dataset.fullSoon;
+    dialog.querySelector('p').textContent=legalHelp
+      ? 'У вас есть доступ к этому материалу. Для просмотра материалов нужно прочитать и подтвердить документы в личном кабинете.'
+      : consultation
       ? (consultation==='completed'?'Мы уже провели первую консультацию.':'Первая консультация у вас уже оплачена.')
         +' Если вам нужна повторная консультация или вы хотите узнать, как проходит сопровождение, напишите мне в личные сообщения.'
       : trigger.dataset.afterMasterclass==='true'?'Откроется после завершения Мастер-класса.':'Материал ещё готовится. Точная дата открытия пока не объявлена.';
     if(consultation)dialog.insertAdjacentHTML('beforeend',directContactLinks());
+    if(legalHelp){
+      var documents=document.createElement('ul');
+      accountData.legal.documents.filter(function(item){return !item.accepted}).forEach(function(item){
+        var entry=document.createElement('li');
+        entry.textContent=item.title;
+        documents.append(entry);
+      });
+      dialog.append(documents);
+      dialog.insertAdjacentHTML('beforeend','<form method="dialog"><button type="submit" value="documents">К документам</button></form>');
+    }
     dialog.addEventListener('click',function(e){
       if(e.target!==dialog)return;
       const {top,right,bottom,left}=dialog.getBoundingClientRect();
       if(e.clientX<left||e.clientX>right||e.clientY<top||e.clientY>bottom)dialog.close();
     });
-    dialog.addEventListener('close',function(){dialog.remove();trigger.focus({preventScroll:true})},{once:true});
+    dialog.addEventListener('close',function(){
+      dialog.remove();
+      var target=dialog.returnValue==='documents'?root.querySelector('[data-legal]'):null;
+      if(target)target.focus();
+      else trigger.focus({preventScroll:true});
+    },{once:true});
     root.append(dialog);
     dialog.showModal();
   });
@@ -305,6 +328,7 @@
     if(status==='soon'&&item.state!=='consultation_locked')action=fullSoon(fullTitle,item.state==='masterclass_locked');
     if(consultationFollowup)action='<button type="button" class="account-open purchase" data-consultation-followup="'+esc(consultationFollowup)+'" aria-haspopup="dialog">'+buyLabel+'</button>';
     var visibleTitle=fullTitle===title?esc(title):'<span class="account-compact-label">'+esc(title)+'</span><span class="account-full-label">'+esc(fullTitle)+'</span>';
+    action=legalAccessHelp(item)||action;
     action=action.replace(/^(<button|<a)/,'$1 aria-describedby="'+headingId+'"');
     return '<article class="account-card'+cardCls+'" data-course-code="'+esc(item.code)+'" data-card-state="'+status+'"><div class="account-card-copy"><h3 id="'+headingId+'">'+visibleTitle+'</h3><p>'+esc(item.summary)+'</p></div>'+action+'</article>';
   }
@@ -327,7 +351,7 @@
       :canContinue?'<button class="account-open available account-resume" data-app="'+esc(item.action_app)+'">'+esc(item.action_label||'Продолжить Мастер-класс')+'</button>'
       :offer?'<button class="account-open purchase application-primary" data-offer-product="'+offer+'" data-public-masterclass="'+String(offer==='masterclass')+'" aria-label="'+esc(buyLabel+': '+title)+'">'+buyLabel+'</button>'
       :soon?fullSoon(item.title,item.state==='masterclass_locked'):'<button class="account-open" disabled>'+label+'</button>';
-    return '<article class="application-card" data-application-code="'+esc(item.code)+'" data-card-state="'+(canOpen?'open':soon?'soon':'closed')+'">'+applicationIcon(item.code)+'<div class="account-card-copy"><h3>'+esc(title)+'</h3><p>'+esc(item.summary)+'</p></div>'+action+'</article>';
+    return '<article class="application-card" data-application-code="'+esc(item.code)+'" data-card-state="'+(canOpen?'open':soon?'soon':'closed')+'">'+applicationIcon(item.code)+'<div class="account-card-copy"><h3>'+esc(title)+'</h3><p>'+esc(item.summary)+'</p></div>'+(legalAccessHelp(item)||action)+'</article>';
   }
   function legacyPortal(data){return ''}
   function legalSummary(value){return String(value||'').split(/\n\s*\n/).map(function(paragraph){return '<span class="legal-paragraph">'+esc(paragraph)+'</span>'}).join('')}

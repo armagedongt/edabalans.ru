@@ -34,13 +34,13 @@ const accountData = {
   account_manager:{can_manage:true,actor:{email:'sergey@example.test'}},
   legal: {required: false, documents: []},
   courses: [
-    {code: 'masterclass', title: 'Мастер-класс по изменению питания и пищевых привычек', summary: '20 дней последовательной программы.', tariff: 'С консультацией', app: 'masterclass-course', owned: true, ready: true, maintenance: false},
+    {code: 'masterclass', title: 'Мастер-класс по изменению питания и пищевых привычек', summary: '20 дней последовательной программы.', tariff: 'С консультацией', app: 'masterclass-course', owned: true, ready: true, state: 'available', maintenance: false},
     {code: 'recordings', title: 'Разборы реальных дневников питания', ready: false, owned: false},
     {code: 'calories', title: 'Мини-курс «Калорийный»', summary: 'Практика энергетического баланса.', app: 'calories-course', owned: false, ready: true, maintenance: false, product_code: 'calories'},
     {code: 'strength', title: 'Тренировки', product_code: 'training', owned: true, ready: true, state: 'masterclass_locked'},
   ],
   applications: [
-    {code: 'dqs', title: 'Система оценки качества питания', summary: 'Оценка качества питания.', app: 'dqs', owned: true, ready: true, maintenance: false, can_resend_link: true},
+    {code: 'dqs', title: 'Система оценки качества питания', summary: 'Оценка качества питания.', app: 'dqs', owned: true, ready: true, state: 'available', maintenance: false, can_resend_link: true},
     {code: 'strength', title: 'Дневник силовых тренировок', summary: 'История тренировок.', app: 'strength', owned: true, ready: true},
     {code: 'recipes', title: 'Калькулятор и каталог рецептов', summary: 'Ваши рецепты.', owned: false, ready: true},
     {code: 'metabolism', title: 'Калькулятор метаболизма', summary: 'Расход энергии.', owned: true, ready: true, state: 'masterclass_locked'},
@@ -325,6 +325,34 @@ async function captureAccount() {
     await page.keyboard.press('Escape');
     await dialog.waitFor({state:'hidden'});
     assert(await button.evaluate(element=>element===document.activeElement));
+  }
+  const pendingDocuments = {
+    ...accountData,
+    legal:{required:true,documents:[
+      {code:'educational_disclaimer',title:'Образовательный дисклеймер',accepted:false,url:'/disclaimer'},
+      {code:'personal_data_consent',title:'Согласие на обработку персональных данных',accepted:true,url:'/consent'},
+    ]},
+  };
+  await renderAccount(setup.replace(JSON.stringify(accountData),JSON.stringify(pendingDocuments)));
+  const courseHelp=page.locator('[data-course-code="masterclass"]').getByRole('button',{name:'Доступ закрыт'});
+  const appHelp=page.locator('[data-application-code="dqs"]').getByRole('button',{name:'Доступ закрыт'});
+  const lockedCourse=page.locator('[data-course-code="strength"]');
+  assert.equal(await lockedCourse.getByRole('button',{name:'Доступ закрыт'}).count(),0);
+  assert(await page.locator('[data-legal="educational_disclaimer"]').isVisible());
+  for(const [width,help] of [[360,courseHelp],[430,appHelp],[768,courseHelp],[1440,appHelp]]){
+    await page.setViewportSize({width,height:900});
+    await help.locator('..').screenshot({path:out+'/account-legal-card-'+width+'.png'});
+    await help.click();
+    const dialog=page.getByRole('dialog',{name:'Подтвердите документы'});
+    await dialog.getByText('Образовательный дисклеймер',{exact:true}).waitFor();
+    assert.equal(await dialog.getByText('Согласие на обработку персональных данных',{exact:true}).count(),0);
+    const rect=await dialog.boundingBox();
+    assert(rect.x>=0&&rect.x+rect.width<=width,'Document hint fits the viewport');
+    await dialog.screenshot({path:out+'/account-legal-help-'+width+'.png'});
+    await dialog.getByRole('button',{name:'К документам'}).click();
+    await dialog.waitFor({state:'hidden'});
+    await page.waitForFunction(()=>document.activeElement?.dataset.legal==='educational_disclaimer');
+    assert(await page.getByRole('button',{name:'Принять и продолжить'}).isDisabled());
   }
   await page.close();
 }

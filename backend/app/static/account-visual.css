@@ -368,6 +368,12 @@ html[data-account-theme="dark"] #account-app[data-account-layout]{
 #account-app[data-account-layout] :is(.account-grid,.application-grid) .account-open.purchase{
   background:var(--ed-color-action-gold);color:#16181d;border-color:transparent;
 }
+#account-app[data-account-layout] :is(.account-grid,.application-grid) .account-open.account-legal-help{
+  gap:5px;color:inherit;
+}
+#account-app .account-legal-help svg{
+  width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+}
 #account-app[data-account-layout] :is(.account-grid,.application-grid) .account-open:disabled{
   background:none;color:inherit;border-color:transparent;opacity:1;padding-inline:0;
 }
@@ -549,6 +555,9 @@ html[data-account-theme="dark"] #account-app[data-account-layout="full"]{
 #account-app .account-soon-dialog button{
   display:grid;place-items:center;width:36px;height:36px;padding:0;
   border:1px solid var(--account-theme-border,#dce9f1);border-radius:8px;background:transparent;color:inherit;cursor:pointer;
+}
+#account-app .account-soon-dialog button[value="documents"]{
+  width:auto;min-height:44px;padding:0 12px;font:inherit;font-weight:750;
 }
 #account-app[data-account-layout="full"] :is(.account-card,.application-card):is(:focus-within,:active):has(.account-open:not(:disabled)){
   border-color:var(--card-border,var(--account-neutral-line));
