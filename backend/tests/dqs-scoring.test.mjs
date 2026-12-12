@@ -60,7 +60,7 @@ test('the native application delegates all four existing calculation entry point
   const html=readFileSync(new URL('../app/static/apps/dqs.html',import.meta.url),'utf8');
   const code=html.slice(html.indexOf('function getPortionStepScore('),html.indexOf('function calcGroupTotal('));
   const calls=[],methods=['getPortionStepScore','calcPortionScore','calcCategoryTotal','calcDayTotal'];
-  const context={DQS_SCORING:Object.fromEntries(methods.map((name,i)=>[name,(...args)=>{calls.push([name,args]);return 100+i;}]))};
+  const context={APP_CONTEXT:{},DQS_SCORING:Object.fromEntries(methods.map((name,i)=>[name,(...args)=>{calls.push([name,args]);return 100+i;}]))};
   runInNewContext(code,context);const day=blank();
   assert.equal(context.getPortionStepScore(2,3),100);
   assert.equal(context.calcPortionScore(4,1.5),101);

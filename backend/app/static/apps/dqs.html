@@ -2278,8 +2278,8 @@ function emptyDay(){
   return {
     v:2,
     updated:new Date().toISOString(),
-    p:new Array(17).fill(0),
-    d:diversityDefaultArray()
+    p:new Array(17).fill(APP_CONTEXT.readOnly ? null : 0),
+    d:APP_CONTEXT.readOnly ? new Array(17).fill(null) : diversityDefaultArray()
   };
 }
 
@@ -2299,6 +2299,7 @@ function normalizeDay(day){
       i++
     ){
 
+      if(APP_CONTEXT.readOnly && day.p[i] == null)continue;
       const num =
         Number(day.p[i] || 0);
 
@@ -2332,8 +2333,9 @@ function normalizeDay(day){
         type === 'leader'
       ){
 
-        out.d[i] =
-          day.d[i] === true;
+        out.d[i] = APP_CONTEXT.readOnly
+          ? (typeof day.d[i] === 'boolean' ? day.d[i] : null)
+          : day.d[i] === true;
 
       }else{
 
@@ -2408,6 +2410,9 @@ function getDayData(dayNumber){
 ========================= */
 
 function api(params){
+  if(typeof APP_CONTEXT.transport === 'function'){
+    return Promise.resolve().then(() => APP_CONTEXT.transport(params));
+  }
 
   if(MANAGED_TARGET){
     return fetch(
@@ -2540,10 +2545,10 @@ function calcPortionScore(catIndex,portions){
   return DQS_SCORING.calcPortionScore(catIndex,portions);
 }
 function calcCategoryTotal(day,catIndex){
-  return DQS_SCORING.calcCategoryTotal(day,catIndex);
+  return APP_CONTEXT.readOnly ? DQS_SCORING.evaluateDay(day).scores[catIndex] : DQS_SCORING.calcCategoryTotal(day,catIndex);
 }
 function calcDayTotal(day){
-  return DQS_SCORING.calcDayTotal(day);
+  return APP_CONTEXT.readOnly ? DQS_SCORING.evaluateDay(day).total : DQS_SCORING.calcDayTotal(day);
 }
 function calcGroupTotal(
   day,
@@ -2563,11 +2568,9 @@ function calcGroupTotal(
       group
     ){
 
-      total +=
-        calcCategoryTotal(
-          day,
-          i
-        );
+      const score = calcCategoryTotal(day,i);
+      if(score === null)return null;
+      total += score;
     }
   }
 
@@ -3386,6 +3389,7 @@ function markTutorialSeen(){
 
 
 async function completeTutorial(){
+  if(APP_CONTEXT.readOnly)return;
 
   if(
     !currentUser ||
@@ -4032,6 +4036,7 @@ function showStartDate(){
 
 
 async function saveStartDate(){
+  if(APP_CONTEXT.readOnly)return;
 
   const startDate =
     document
@@ -4236,7 +4241,7 @@ function renderDiary(){
         i
       );
 
-    const totalClass =
+    const totalClass = total === null ? '' :
       total > 0
         ? 'pos'
         : total < 0
@@ -4783,6 +4788,8 @@ function renderCurrentView(
   }
 
 
+  applyDqsReadOnly();
+
   if(
     preserveScroll
   ){
@@ -4799,6 +4806,31 @@ function renderCurrentView(
   }
 }
 
+
+function applyDqsReadOnly(){
+  if(!APP_CONTEXT.readOnly)return;
+  const root=document.getElementById('dqs-app'),day=getDayData(currentDay);
+  root.querySelectorAll('.dqs-counter-btn').forEach(button=>{
+    button.setAttribute('aria-disabled','true');button.style.opacity='.35';button.style.cursor='default';
+  });
+  const inputs=[...root.querySelectorAll('.dqs-check')];let position=0;
+  CATEGORIES.forEach((category,index)=>{
+    if(category.diversity!=='self' && category.diversity!=='leader')return;
+    const input=inputs[position++];if(!input)return;input.disabled=true;input.indeterminate=day.d[index]===null;
+  });
+}
+
+if(APP_CONTEXT.readOnly && typeof APP_CONTEXT.transport==='function'){
+  APP_CONTEXT.refresh=async()=>{
+    const data=await api({action:'openUser'});
+    if(!data.ok)throw new Error(data.error||'Не удалось обновить DQS');
+    if(currentUser && currentUser.version===data.version)return false;
+    const sameRange=currentUser?.startDate===data.startDate;
+    currentUser=data;appDays=normalizeDays(data.days||[]);
+    if(!sameRange)currentDay=data.activeDay||getDefaultDay(data.startDate);
+    renderCurrentView(true);return true;
+  };
+}
 
 function setView(view){
 
@@ -4819,6 +4851,7 @@ function changePortion(
   index,
   delta
 ){
+  if(APP_CONTEXT.readOnly)return;
 
   const day =
     getDayData(
@@ -4857,6 +4890,7 @@ function toggleDiversity(
   index,
   checked
 ){
+  if(APP_CONTEXT.readOnly)return;
 
   const cat =
     CATEGORIES[index];
@@ -4896,6 +4930,7 @@ function toggleDiversity(
 function markDayChanged(
   dayNumber
 ){
+  if(APP_CONTEXT.readOnly)return;
 
   const day =
     getDayData(
@@ -4941,6 +4976,7 @@ function markDayChanged(
 async function saveDayToServer(
   dayNumber
 ){
+  if(APP_CONTEXT.readOnly)return;
 
   if(
     !dirtyDays[
@@ -5258,6 +5294,7 @@ function saveLocalDay(
   dayNumber,
   data
 ){
+  if(APP_CONTEXT.readOnly)return;
 
   localStorage
     .setItem(
@@ -5308,6 +5345,7 @@ function loadLocalDay(
 
 
 function mergeLocalDays(){
+  if(APP_CONTEXT.readOnly)return;
 
   for(
     let dayNumber=1;
@@ -5396,6 +5434,7 @@ function isNewer(a,b){
 function formatPortion(
   value
 ){
+  if(APP_CONTEXT.readOnly && value === null)return '—';
 
   const number =
     Number(
@@ -5424,6 +5463,7 @@ function formatPortion(
 function formatScore(
   value
 ){
+  if(APP_CONTEXT.readOnly && value === null)return '—';
 
   const number =
     Math.round(
@@ -5447,6 +5487,7 @@ function formatScore(
 function formatSignedScore(
   value
 ){
+  if(APP_CONTEXT.readOnly && value === null)return '—';
 
   const number =
     Math.round(
@@ -5556,7 +5597,7 @@ window
       ? String(accountIdentity.email || '')
           .trim()
           .toLowerCase()
-      : '';
+      : (APP_CONTEXT.readOnly && typeof APP_CONTEXT.transport === 'function' ? String(APP_CONTEXT.profileKey || '') : '');
 
   if(!accountEmail && !MANAGED_TARGET){
 
@@ -5565,7 +5606,7 @@ window
     return;
   }
 
-  if(accountEmail){
+  if(accountEmail && !APP_CONTEXT.readOnly){
     localStorage
       .setItem(
         STORAGE_EMAIL,
@@ -5630,10 +5671,8 @@ window
 
     }else{
 
-      currentDay =
-        getDefaultDay(
-          data.startDate
-        );
+      currentDay = Number.isInteger(data.activeDay) && data.activeDay >= 1 && data.activeDay <= DAY_COUNT
+        ? data.activeDay : getDefaultDay(data.startDate);
 
       currentView =
         'diary';
