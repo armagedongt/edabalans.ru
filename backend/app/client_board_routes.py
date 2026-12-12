@@ -19,7 +19,8 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.auth import admin_identity, require_admin, security
-from app.access_service import course_start_is_open
+from app.access_service import course_start_is_open, review_blocks_access
+from app.access_routes import consultation_followup_status
 from app.client_board_calendar import change_reminder, client_consultations, client_reminders, schedule_consultation, schedule_reminder
 from app.client_board_course_progress import board_course_history
 from app.client_board_inbox import INBOX_TITLE, lead_incoming_owner, lead_incoming_page, message_signal_key
@@ -47,6 +48,7 @@ from app.models import (
 )
 from app.owner_payment_notification_service import EVENT_FAILED, EVENT_PAID, EVENT_SUBSCRIPTION_CANCELLED, EVENT_UNFINISHED
 from app.payment_metrics import COACHING_MONTHLY, CONFIRMED_PAYMENT_STATUSES
+from app.product_identity import purchased_products
 from app.timeboard import HEADERS, storage_path
 
 router = APIRouter(prefix="/admin/client-board", include_in_schema=False)
@@ -639,6 +641,8 @@ def board_current_offers(user_id: UUID, _: str = Depends(require_admin), db: Ses
     user = db.get(User, user_id)
     if user is None or user.status != "active" or user.merged_into_user_id is not None:
         raise HTTPException(404, "Карточка не найдена")
+    if review_blocks_access(user):
+        return reply({"offers": [], "reason": "Доступы клиента на сверке. Предложения в ЛК скрыты."})
     owned = active_resource_codes(db, user_id)
     offer = confirmed_offer_payload(db, user, owned)
     reason = None
@@ -666,7 +670,13 @@ def board_current_offers(user_id: UUID, _: str = Depends(require_admin), db: Ses
     sources = [offer]
     seen = set()
     cards = []
-    for focus in offer.get("focusable_product_codes", []):
+    focus_products = offer.get("focusable_product_codes", [])
+    hide_consultation = "consultation" in focus_products and consultation_followup_status(
+        user_id, purchased_products(db, user_id),
+    )
+    for focus in focus_products:
+        if focus == "consultation" and hide_consultation:
+            continue
         try:
             sources.append(build_offers(
                 db, user, "offers-hub", focus_product_code=focus,
@@ -677,6 +687,8 @@ def board_current_offers(user_id: UUID, _: str = Depends(require_admin), db: Ses
                 raise
     for source in sources:
         for item in source["offers"]:
+            if hide_consultation and item.get("code") == "single:consultation":
+                continue
             key = (item.get("code") or item["title"], item["price"])
             if key in seen:
                 continue

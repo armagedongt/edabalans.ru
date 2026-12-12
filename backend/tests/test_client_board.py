@@ -100,6 +100,9 @@ def test_current_offers_use_the_readonly_account_placement_and_explain_progress(
         final = json.loads(board_current_offers(buyer.id, db=db).body)
         assert final["reason"] is None and final["final"]
         assert all(offer["expires"] is None for offer in final["offers"])
+        buyer.access_review_status = "pending"
+        pending = json.loads(board_current_offers(buyer.id, db=db).body)
+        assert not pending["offers"] and "на сверке" in pending["reason"]
 
 
 def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monkeypatch):

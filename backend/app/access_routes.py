@@ -575,6 +575,16 @@ def transferred_course_needs_review(db: Session, user_id: uuid.UUID, owned: set[
     ))
 
 
+
+def consultation_followup_status(user_id: uuid.UUID, purchases: list[dict]) -> str | None:
+    try:
+        if user_id in consulted_user_ids([user_id]):
+            return "completed"
+    except (HTTPException, sqlite3.Error):
+        logger.warning("Consultation completion status unavailable for account")
+    return "paid" if any(p.get("product_code") == "MASTERCLASS_CONSULT" for p in purchases) else None
+
+
 def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | None = None, managed_view: bool = False) -> dict:
     from app.legacy_upgrade_service import (
         confirmed_buyer_uses_staged_offers, confirmed_offer_payload, confirmed_window,
@@ -644,12 +654,7 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
         if code == "masterclass" and masterclass_purchase:
             item["tariff"] = masterclass_purchase["tariff"]
         if code == "consultation" and progress_user_id == user.id:
-            followup = "paid" if any(p.get("product_code") == "MASTERCLASS_CONSULT" for p in purchases) else None
-            try:
-                if user.id in consulted_user_ids([user.id]):
-                    followup = "completed"
-            except (HTTPException, sqlite3.Error):
-                logger.warning("Consultation completion status unavailable for account")
+            followup = consultation_followup_status(user.id, purchases)
             if followup:
                 item["consultation_followup"] = followup
         if (
