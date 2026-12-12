@@ -3515,8 +3515,8 @@ function openTutorial(
 
 
 window.EdabalansDqsOpenTutorial =
-  function(){
-    openTutorial(0, document.querySelector('#dqs-app .dqs-header-help'));
+  function(opener){
+    openTutorial(0, opener);
   };
 
 
@@ -4213,7 +4213,7 @@ function renderShell(bodyHtml){
           <button type="button" class="dqs-chip dqs-chip-score" aria-label="Баллы за выбранный день: ${formatScore(total)}"
             onclick="showDqsSummary(this)">DQS ${formatScore(total)}</button>
           <button type="button" class="dqs-header-help" aria-label="Как пользоваться" title="Как пользоваться"
-            onclick="window.EdabalansDqsOpenTutorial()">${headerIcon('circle-help')}</button>
+            onclick="window.EdabalansDqsOpenTutorial(this)">${headerIcon('circle-help')}</button>
           <a class="dqs-profile-link ed-app-account-link" data-ed-app-navigation href="${escapeHtml(accountUrl)}" aria-label="${accountLabel}" title="${accountLabel}">
             ${headerIcon(MANAGED_TARGET && !APP_CONTEXT.nativeManager ? 'arrow-left' : 'user-round')}
           </a>

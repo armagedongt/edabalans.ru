@@ -343,7 +343,7 @@ def test_application_fragments_use_server_api() -> None:
     assert 'aria-label="Вид дневника"' in dqs
     assert 'class="dqs-foot-account"' not in dqs
     assert 'data-edabalans-footer=' not in dqs
-    assert dqs.count('onclick="window.EdabalansDqsOpenTutorial()"') == 1
+    assert dqs.count('onclick="window.EdabalansDqsOpenTutorial(this)"') == 1
     assert "function masterclassCategoriesUrl()" in dqs
     assert "url.searchParams.set('course_day', '4')" in dqs
     assert "url.searchParams.set('course_material', 'day-04-article-01')" in dqs
