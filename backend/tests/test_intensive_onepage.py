@@ -9,6 +9,7 @@ os.environ.setdefault('DATABASE_URL', 'sqlite+pysqlite:///:memory:')
 
 from sqlalchemy import select
 
+from app.browser_errors import SCRIPT as BROWSER_ERROR_SCRIPT
 from app.intensive_onepage import GROUPS, SOURCE, reading_outline, render_article, render_source
 from app.intensive_web_access import issue_access_token
 from app.main import app
@@ -41,7 +42,10 @@ def test_public_article_archive_and_assets():
         assert page.headers['cache-control'] == 'no-store'
         assert client.get('/intensive/').text == page.text
         archive = client.get('/intensive/archive')
-        assert archive.content == (Path(__file__).parents[1] / 'app/static/intensive/index.html').read_bytes()
+        assert archive.content.count(BROWSER_ERROR_SCRIPT) == 1
+        assert archive.content.replace(BROWSER_ERROR_SCRIPT, b'', 1) == (
+            Path(__file__).parents[1] / 'app/static/intensive/index.html'
+        ).read_bytes()
         assert client.get('/intensive/menu').text == archive.text
         assert 'data-view="menu"' in archive.text
         for tag, attrs in Elements(page.text).tags:
