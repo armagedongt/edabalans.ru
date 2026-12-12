@@ -941,6 +941,8 @@
     .free-intensive__cta{display:flex;width:fit-content;min-height:54px;align-items:center;justify-content:center;margin:28px auto 0;padding:0 22px;border-radius:16px;background:linear-gradient(135deg,#ff4745 0%,#ff6940 52%,#f4bd36 100%);box-shadow:0 16px 30px -17px rgba(221,82,45,.68);color:#fff;font-size:16px;font-weight:800;text-decoration:none;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
     .free-intensive__cta:hover,.free-intensive__cta:focus-visible{box-shadow:0 20px 32px -17px rgba(17,142,216,.72);transform:translateY(-2px)}
     .reviews-featured-heading{padding-top:var(--space-section);padding-bottom:0}
+    .experience-proof + .approach-article-note{margin-top:var(--space-section)}
+    .approach-article-note + .reviews-featured-heading{padding-top:var(--space-related)}
     .reviews-featured__more-note{width:var(--content-frame);max-width:100%;margin:30px auto 0;color:#657785;font-size:15px;font-style:italic;font-weight:var(--ed-public-body-weight,500);line-height:1.45;text-align:center}
     .reviews-voice .voice-widget + .voice-widget{margin-top:var(--space-element)}
     .anya-story__cta{display:flex;width:var(--content-frame);max-width:calc(100% - var(--page-gutter) - var(--page-gutter));margin:var(--space-related) auto 0}
@@ -1143,8 +1145,8 @@
     .homepage-program__copy .homepage-program__topics{margin-top:16px}
     .homepage-program__topics strong{color:inherit;font-weight:800}
     .homepage-program__topic-list{display:grid;gap:3px;margin:6px 0 0;padding:0;list-style:none;color:inherit;font:inherit}
-    .homepage-program__topic-list li{display:grid;grid-template-columns:7px minmax(0,1fr);gap:6px;align-items:start}
-    .homepage-program__topic-list li::before{content:"";width:7px;height:7px;margin-top:.61em;border-radius:50%;background:var(--site-blue)}
+    .homepage-program__topic-list li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:7px;align-items:start}
+    .homepage-program__topic-list li::before{content:"✓" / "";display:grid;width:20px;height:20px;margin-top:.2em;place-items:center;border-radius:5px;background:#d0f0dd;color:#208e57;font-size:14px;font-weight:800;line-height:1}
     .homepage-consultation{margin:var(--space-related) auto 0;padding-top:0}
     .homepage-consultation .homepage-program__copy{margin-top:var(--space-element)}
     .homepage-consultation .homepage-program__copy p+p{margin-top:14px}
@@ -1154,7 +1156,7 @@
       .homepage-program__list .homepage-program__body{display:flow-root}
       .homepage-program__list .homepage-program__media{float:right;width:50%;margin:0 0 14px 26px}
       .homepage-program__topic-list{display:block}
-      .homepage-program__topic-list li{display:block;position:relative;padding-left:13px}
+      .homepage-program__topic-list li{display:block;position:relative;padding-left:27px}
       .homepage-program__topic-list li+li{margin-top:3px}
       .homepage-program__topic-list li::before{position:absolute;left:0;top:0}
     }
@@ -1389,7 +1391,6 @@
       <template><!-- homepage-slot:inside.p-19 --></template>
     </section>
 
-    <aside class="approach-article-note" data-homepage-block="approach-article-link" data-block-width="content"><!-- homepage-slot:approach-article-link.aside-01 --></aside>
     <section class="chain-block chain-block--before-after" id="before-after" aria-label="Похудение до и после Мастер-класса" data-homepage-block="before-after" data-homepage-field="visual" data-block-width="visual" data-analytics-section="before_after"><section class="wl-masterclass-story" aria-label="Похудение до и после мастер-класса">
   <div
     class="wl-masterclass-story__visual wl-masterclass-story__visual--before"
@@ -1443,6 +1444,7 @@
       </div>
     </section>
 
+    <aside class="approach-article-note" data-homepage-block="approach-article-link" data-block-width="content"><!-- homepage-slot:approach-article-link.aside-01 --></aside>
     <section class="chain-block copy-section reviews-featured-heading" data-homepage-block="reviews-featured-heading" data-block-width="content">
       <div class="copy-section__inner"><h2 id="reviews-featured-title" data-homepage-field="title" data-analytics-section="reviews_featured"><!-- homepage-slot:reviews-featured-heading.h2-01 --></h2></div>
     </section>

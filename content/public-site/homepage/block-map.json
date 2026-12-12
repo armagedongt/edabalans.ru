@@ -141,16 +141,6 @@
     },
     {
       "order": 100,
-      "id": "approach-article-link",
-      "label": "Ссылка на подробный материал о подходе",
-      "selector": "[data-homepage-block=\"approach-article-link\"]",
-      "fields": [],
-      "width": "content",
-      "source": "backend/app/static/homepage-preview/release-candidate.html",
-      "textSource": "public-site-homepage/homepage"
-    },
-    {
-      "order": 110,
       "id": "before-after",
       "label": "До и после Мастер-класса",
       "selector": "[data-homepage-block=\"before-after\"]",
@@ -165,7 +155,7 @@
       "analyticsSection": "before_after"
     },
     {
-      "order": 120,
+      "order": 110,
       "id": "experience-proof",
       "label": "Опыт автора",
       "selector": "[data-homepage-block=\"experience-proof\"]",
@@ -175,6 +165,16 @@
       "width": "content",
       "source": "backend/app/static/homepage-preview/release-candidate.html",
       "analyticsSection": "experience",
+      "textSource": "public-site-homepage/homepage"
+    },
+    {
+      "order": 120,
+      "id": "approach-article-link",
+      "label": "Ссылка на подробный материал о подходе",
+      "selector": "[data-homepage-block=\"approach-article-link\"]",
+      "fields": [],
+      "width": "content",
+      "source": "backend/app/static/homepage-preview/release-candidate.html",
       "textSource": "public-site-homepage/homepage"
     },
     {
