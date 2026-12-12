@@ -197,7 +197,19 @@ function buildFromManifest(manifest){courseManifest=manifest;document.querySelec
     function openCourseStep(d,stepIndex,options){var step=d.steps[stepIndex],topicIndex;if(!step||!stepNavigable(d,stepIndex)||!stepUnlocked(d,stepIndex))return;stopReadingPosition();resetArticleToc();currentStep=stepIndex;if(!options||!options.fromRoute)writeCourseRoute(step.id,!!(options&&options.replaceRoute),options&&options.anchor);if(step.kind==='article'){topicIndex=topicIndexForStep(d,stepIndex);if(topicIndex>=0)openArticle(topicIndex,Object.assign({},options||{},{routeWritten:true}));return}if(step.kind==='dqs'&&step.contentAsset){openDqsMaterial(d,stepIndex);return}openSpecialStep(d,stepIndex)}
     function advanceCourseStep(d,stepIndex,complete){var currentReading=readingPosition;if(courseManifest.linearNavigation){var target=linearNeighbor(d,stepIndex,1);return (complete===false?Promise.resolve():markStep(d,stepIndex)).then(function(){if(currentReading)currentReading.finish();if(target)openLinearMaterial(target,{startAtTop:true});else openMenu()}).catch(showActionError)}if(complete!==false&&d.steps[stepIndex].kind==='dqs'&&!stepDone(d,stepIndex)){dqsTutorialRequested=true;openDqsApplication(d,stepIndex);return}var action=complete===false?Promise.resolve():markStep(d,stepIndex);action.then(function(){if(currentReading)currentReading.finish();var next=nextVisibleStep(d,stepIndex);if(next>=0)openCourseStep(d,next,{startAtTop:true});else returnToDay(stepIndex,true)}).catch(showActionError)}
     function stopMessengerPolling(){if(messengerPollId){clearInterval(messengerPollId);messengerPollId=0}if(messengerPollTimeoutId){clearTimeout(messengerPollTimeoutId);messengerPollTimeoutId=0}}
-    function messengerRecheckButton(){var button=document.querySelector('#messenger-recheck');if(!button){button=document.createElement('button');button.id='messenger-recheck';button.type='button';button.className='secondary';button.textContent='Проверить ещё раз';button.hidden=true;document.querySelector('#messenger-preferred').after(button);button.onclick=function(){button.hidden=true;checkMessengerStatus();startMessengerPolling()}}return button}
+    function messengerRecheckButton(){
+      var button=document.querySelector('#messenger-recheck');
+      if(button)return button;
+      button=document.createElement('button');
+      button.id='messenger-recheck';
+      button.type='button';
+      button.className='secondary';
+      button.textContent='Проверить ещё раз';
+      button.hidden=true;
+      document.querySelector('#messenger-connection').after(button);
+      button.onclick=function(){button.hidden=true;checkMessengerStatus();startMessengerPolling()};
+      return button;
+    }
     function startMessengerPolling(){stopMessengerPolling();messengerRecheckButton().hidden=true;messengerPollId=setInterval(checkMessengerStatus,2500);messengerPollTimeoutId=setTimeout(function(){stopMessengerPolling();if(!messengerConfirmed)messengerRecheckButton().hidden=false},60000)}
     function disposeInlineMaterial(){stopMessengerPolling();window.dispatchEvent(new CustomEvent('edabalans:app-dispose'));document.querySelector('#inline-app-frame').innerHTML=''}
     function resetRouteOverlays(){stopReadingPosition();disposeInlineMaterial();resetArticleToc();document.querySelector('#questionnaire').hidden=true;document.querySelector('#inline-app-view').hidden=true;document.querySelector('#dqs-panel').hidden=true;document.querySelector('#sales-popup').hidden=true;document.querySelector('#messenger-popup').hidden=true;document.querySelector('#course-tutorial').hidden=true;document.body.style.overflow=''}

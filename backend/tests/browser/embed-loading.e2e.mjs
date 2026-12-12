@@ -6,6 +6,7 @@ const embed = await readFile(new URL('../../app/static/embed.js', import.meta.ur
 const portalHtml = await readFile(new URL('../../app/static/account-portal.html', import.meta.url), 'utf8')
 const accountHtml = await readFile(new URL('../../app/static/apps/account.html', import.meta.url), 'utf8')
 const courseHtml = await readFile(new URL('../../app/static/masterclass-first-days-preview.html', import.meta.url), 'utf8')
+const messengerConnection = await readFile(new URL('../../app/static/messenger-connection.mjs', import.meta.url), 'utf8')
 const questionnaireJs = await readFile(new URL('../../app/static/masterclass.js', import.meta.url), 'utf8')
 const personJs = await readFile(new URL('../../app/static/questionnaire-person.js', import.meta.url), 'utf8')
 const personCss = await readFile(new URL('../../app/static/questionnaire-person.css', import.meta.url), 'utf8')
@@ -298,6 +299,7 @@ try {
       if(path==='/assets/account-theme.js')return route.fulfill({contentType:'application/javascript',body:accountThemeJs})
       if(path==='/assets/app-client-picker.mjs')return route.fulfill({contentType:'application/javascript',body:clientPickerJs})
       if(path==='/assets/masterclass.js')return route.fulfill({contentType:'application/javascript',body:questionnaireJs})
+      if(path==='/assets/messenger-connection.mjs')return route.fulfill({contentType:'application/javascript',body:messengerConnection})
       if(path==='/assets/masterclass.css')return route.fulfill({contentType:'text/css',body:standaloneCss})
       if(path==='/assets/article-typography.css')return route.fulfill({contentType:'text/css',body:articleTypography})
       if(path==='/assets/article-note.css')return route.fulfill({contentType:'text/css',body:articleNote})
@@ -331,7 +333,11 @@ try {
       if(path==='/api/apps/strength')return route.fulfill({json:{ok:true,user:{user_id:'preview',email:account.email,display_name:'Предпросмотр'},workout:{workout_types:[],exercise_catalog:[],sessions:[],session_exercises:[],sets:[]}}})
       if(path==='/api/masterclass/messengers'||path==='/api/masterclass/messengers/preferred'){
         if(path.endsWith('/preferred'))preferredMessenger=route.request().postDataJSON().platform
-        return route.fulfill({json:{preferred_platform:preferredMessenger,linked:{telegram:{linked:true,preferred:preferredMessenger==='telegram'},max:{linked:true,preferred:preferredMessenger==='max'}}}})
+        return route.fulfill({json:delays.messengers||{preferred_platform:preferredMessenger,linked:{telegram:{linked:true,preferred:preferredMessenger==='telegram'},max:{linked:true,preferred:preferredMessenger==='max'}}}})
+      }
+      if(path==='/api/masterclass/messenger-links'){
+        const {platform}=route.request().postDataJSON()
+        return route.fulfill({json:{platform,deep_link:origin+'/test-connect/'+platform}})
       }
       if(path==='/api/masterclass/account-offers'){if(delays.offers)await delays.offers.promise;return route.fulfill({json:{focusable_product_codes:['calories'],product_presentations:{calories:{name:'Калорийный курс',description:'Программа курса',features:[],program:[]}},product_offer_actions:{calories:[{composition:'single',offer_code:'single:calories',title:'Калорийный курс',price:2900}]}}})}
       if(path==='/api/masterclass/course/manifest')return route.fulfill({json:delays.manifest||manifest})
@@ -721,6 +727,53 @@ try {
   assert.doesNotMatch(await currentStyle(ordinaryMaterial.native,'#days .day-button[data-day="1"]','boxShadow'),/rgb\(255, 194, 90\)/,'An open material does not add the recipe marker to an ordinary day')
   assert.deepEqual(ordinaryMaterial.faults,[])
   await ordinaryMaterial.native.close()
+
+  const messengerIndex=manifest.days[0].steps.findIndex(step=>step.id==='day-01-messenger-link')
+  const messengerProgress=structuredClone(progress)
+  messengerProgress.current_day=1
+  messengerProgress.days[0].completed_steps=[0,1]
+  for(const linked of [true,false]){
+    const messengers={
+      preferred_platform:linked?'telegram':null,
+      require_link:!linked,
+      require_preferred:false,
+      linked:{telegram:{linked,preferred:linked},max:{linked,preferred:false}},
+    }
+    const {native,requests,faults}=await nativePage('?course_day=1',{progress:messengerProgress,messengers})
+    const dialogs=[]
+    native.on('dialog',async dialog=>{dialogs.push(dialog.message());await dialog.dismiss()})
+    if(!linked){
+      await native.locator('#day [data-step="'+messengerIndex+'"]').waitFor()
+      await native.clock.install()
+    }
+    await native.locator('#day [data-step="'+messengerIndex+'"]').click()
+    const panel=native.locator('#messenger-popup')
+    await panel.waitFor()
+    const next=panel.getByRole('button',{name:'Продолжить →',exact:true})
+    if(linked){
+      await native.waitForFunction(()=>!document.querySelector('#messenger-close').disabled)
+      assert.equal(requests.completed,1,'An existing connection completes the course step')
+      await next.click()
+      await native.locator('#article-view').waitFor()
+    }else{
+      await panel.getByRole('link',{name:'Подключить Telegram',exact:true}).waitFor()
+      await panel.getByRole('link',{name:'Подключить MAX',exact:true}).waitFor()
+      assert.equal(await next.isDisabled(),true)
+      assert.equal(requests.completed,0,'The course step stays incomplete until an account is linked')
+      await native.clock.fastForward(60001)
+      const recheck=panel.getByRole('button',{name:'Проверить ещё раз',exact:true})
+      await recheck.waitFor()
+      messengers.require_link=false
+      messengers.preferred_platform='telegram'
+      messengers.linked.telegram={linked:true,preferred:true}
+      await recheck.click()
+      await native.waitForFunction(()=>!document.querySelector('#messenger-close').disabled)
+      assert.equal(requests.completed,1,'Rechecking a new connection completes the course step')
+    }
+    assert.deepEqual(dialogs,[])
+    assert.deepEqual(faults,[])
+    await native.close()
+  }
 
   const recipeIncompleteProgress=structuredClone(progress)
   Object.assign(recipeIncompleteProgress.days[5],{opened:true,can_open:true,completed:false,completed_at:null})
