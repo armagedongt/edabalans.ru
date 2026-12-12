@@ -786,8 +786,6 @@ body{
 .dqs-help-inner{
   max-width:560px;
 
-  min-height:100%;
-
   margin:0 auto;
 
   padding:10px 12px 28px;
@@ -1070,6 +1068,10 @@ body{
   text-decoration:none;
 }
 
+.dqs-date-actions .dqs-link-btn{background:#edf8ff;color:#075780;border:1px solid #b9dff3;border-radius:8px;padding:6px 9px}
+.dqs-date-actions .dqs-link-btn:disabled{opacity:.55;cursor:default}
+.dqs-modal-btn:hover{background:#c9e8fb}
+
 .dqs-modal-btn{
   width:100%;
 
@@ -1077,13 +1079,13 @@ body{
 
   height:43px;
 
-  border:0;
+  border:1px solid #9ed5f0;
 
   border-radius:var(--radius-control);
 
-  background:var(--dqs-accent);
+  background:#d8f0fd;
 
-  color:#fff;
+  color:#075780;
 
   font-size:14px;
   font-weight:800;
@@ -1147,6 +1149,7 @@ body{
 }
 
 .dqs-tutorial-card{
+  position:relative;
   width:100%;
   max-width:470px;
 
@@ -1162,6 +1165,15 @@ body{
   box-shadow:
     0 22px 70px
     rgba(18,20,35,.28);
+}
+
+.dqs-tutorial-close{
+  position:absolute;
+  inset:10px 10px auto auto;
+  width:34px;height:34px;padding:0;
+  display:grid;place-items:center;
+  border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;
+  color:var(--ed-work-action,#0879b3);background:#fff;font-size:23px;cursor:pointer;
 }
 
 .dqs-tutorial-progress{
@@ -1300,6 +1312,8 @@ body{
   font-size:11px;
   font-weight:800;
 }
+
+.dqs-tut-chip svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 
 .dqs-tut-chip.today{
   background:var(--today-bg);
@@ -1660,7 +1674,7 @@ body{
   border:1px solid var(--ed-work-border,#b9dff3);background:#fff;color:var(--dqs-accent);box-shadow:none;
 }
 .dqs-compact-head svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-.dqs-date-actions{display:flex;gap:16px;margin-bottom:8px}
+.dqs-date-actions{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}
 .dqs-date-actions button{min-height:32px}
 .dqs-date-actions button:disabled{opacity:.5}
 .dqs-tut-save svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75}
@@ -1721,7 +1735,7 @@ body{
   .dqs-header-actions{
     --dqs-nav-height:min(42px,var(--dqs-header-control));
     grid-template-columns:48px minmax(0,1fr) 48px;
-    gap:7px;
+    gap:9px;
   }
   .dqs-header-actions .dqs-navbtn{height:var(--dqs-nav-height);min-height:var(--dqs-nav-height)}
   .dqs-compact-head .dqs-chip-date{font-size:clamp(14px,4.1vw,18px);gap:5px}
@@ -1751,18 +1765,21 @@ body{
 #dqs-app,#dqs-app .dqs-sticky,#dqs-app .dqs-shell {background:#fff}
 #dqs-app .dqs-sticky>.ed-product-client-row .ed-client-button {border:1px solid var(--ed-work-border,#b9dff3);background:#fff;font:650 13px/1.25 var(--ed-font-body);padding:4px 8px}
 #dqs-app .dqs-compact-head .dqs-chip-score {border-color:var(--ed-work-border,#b9dff3);background:var(--dqs-accent-soft);color:var(--dqs-accent)}
-#dqs-app .dqs-header-help svg {width:var(--ed-app-tool-icon,20px);height:var(--ed-app-tool-icon,20px)}
-#dqs-app .dqs-sticky {background:#fff;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;padding:3px}
+#dqs-app .dqs-sticky :is(.dqs-header-help,.dqs-profile-link,.ed-product-switch-trigger .ed-switch-icon) svg {
+  width:22px;height:22px
+}
+#dqs-app .dqs-sticky .ed-product-switch-trigger .ed-switch-icon {width:22px}
+#dqs-app .dqs-sticky {background:#fff;padding:3px}
 #dqs-app .dqs-sticky :is(.dqs-header-help,.ed-product-switch-trigger){height:var(--ed-app-tool-size,36px);min-height:var(--ed-app-tool-size,36px)}
 #dqs-app .dqs-sticky .dqs-header-help{width:var(--ed-app-tool-size,36px)}
 
 @media(min-width:701px){
- #dqs-app .dqs-sticky:has(.ed-anchored-app-switch){display:grid;grid-template-columns:max-content minmax(100px,1fr) repeat(5,max-content);grid-template-areas:"previous date views score help application next";gap:4px;align-items:center;reading-flow:grid-rows}
+ #dqs-app .dqs-sticky:has(.ed-anchored-app-switch){display:grid;grid-template-columns:max-content minmax(100px,1fr) repeat(5,max-content);grid-template-areas:"previous date views score help application next";gap:6px;align-items:center;reading-flow:grid-rows}
  #dqs-app .dqs-sticky:has(.ed-product-client-row){grid-template-columns:max-content minmax(100px,1fr) minmax(0,.65fr) repeat(5,max-content);grid-template-areas:"previous date client views score help application next"}
  #dqs-app .dqs-sticky:has(.ed-anchored-app-switch) .dqs-compact-head,#dqs-app .dqs-sticky>.ed-product-client-row{display:contents}
  #dqs-app .dqs-sticky .ed-anchored-app-switch{grid-area:application}
  #dqs-app .dqs-sticky>.ed-product-client-row>.ed-client-button{grid-area:client;min-width:0;max-width:100%;margin:0;overflow:hidden}
- #dqs-app .dqs-sticky .dqs-compact-head .dqs-navbtn{width:28px}
+ #dqs-app .dqs-sticky .dqs-compact-head .dqs-navbtn{width:36px}
  #dqs-app .dqs-sticky .dqs-chip-date{font-size:13px}
  #dqs-app .dqs-sticky .dqs-date-long{display:inline}
  #dqs-app .dqs-sticky .dqs-date-short{display:none}
@@ -1771,8 +1788,10 @@ body{
  #dqs-app .dqs-header-day{grid-template-columns:minmax(0,1fr) max-content var(--dqs-header-control) max-content}
  #dqs-app .dqs-header-day .ed-product-switch-trigger{gap:4px;padding-inline:5px}
  #dqs-app .dqs-header-day .dqs-header-help{align-self:center}
- #dqs-app .dqs-sticky>.ed-product-client-row{order:-1;margin:0 0 4px;padding:0}
- #dqs-app .dqs-sticky>.ed-product-client-row .ed-client-button{width:100%;min-height:28px}
+ #dqs-app .dqs-sticky{padding-block:var(--ed-app-header-space,6px);row-gap:var(--ed-app-header-space,6px)}
+ #dqs-app .dqs-compact-head{margin:0;row-gap:var(--ed-app-header-space,6px)}
+ #dqs-app .dqs-sticky>.ed-product-client-row{order:-1;margin:0;padding:0}
+ #dqs-app .dqs-sticky>.ed-product-client-row .ed-client-button{box-sizing:border-box;width:100%;height:var(--dqs-header-control);min-height:var(--dqs-header-control)}
 }
 
 @media(max-width:370px){
@@ -2852,7 +2871,35 @@ function helpSection(
 }
 
 
+function bindPopupDismissal(overlay, dismiss){
+  overlay.addEventListener('click', event=>{
+    if(event.target===overlay)dismiss();
+  });
+  overlay.addEventListener('keydown', event=>{
+    if(event.key==='Escape'){
+      event.preventDefault();
+      event.stopPropagation();
+      dismiss();
+      return;
+    }
+    if(event.key!=='Tab')return;
+    const controls=[...overlay.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled)')];
+    if(!controls.length)return;
+    event.preventDefault();
+    const current=controls.indexOf(document.activeElement);
+    const next=current<0
+      ? (event.shiftKey ? controls.length-1 : 0)
+      : (current+(event.shiftKey ? -1 : 1)+controls.length)%controls.length;
+    controls[next].focus();
+  });
+}
+
 function openCategoryHelp(index){
+  const opener = document.activeElement;
+  const dismiss = ()=>{
+    closeCategoryHelp();
+    if(opener?.isConnected)opener.focus({preventScroll:true});
+  };
 
   const cat =
     CATEGORIES[index];
@@ -2877,7 +2924,7 @@ function openCategoryHelp(index){
 
         <button
           class="dqs-help-back"
-          onclick="closeCategoryHelp()"
+          type="button"
         >
           ← Назад
         </button>
@@ -2950,6 +2997,10 @@ function openCategoryHelp(index){
   document.body
     .style
     .overflow = 'hidden';
+  bindPopupDismissal(overlay, dismiss);
+  const back = overlay.querySelector('.dqs-help-back');
+  back.onclick = dismiss;
+  back.focus({preventScroll:true});
 }
 
 
@@ -2980,10 +3031,10 @@ function openModal({
   title='',
   html='',
   buttonText='Понятно',
-  onClose=null
+  onClose=null,
+  opener=document.activeElement
 }){
 
-  const opener = document.activeElement;
   closeModal();
 
   const overlay =
@@ -3047,19 +3098,13 @@ function openModal({
 
 
   const confirm = overlay.querySelector('#dqs-modal-ok');
-  confirm.onclick = function(){
+  const dismiss = ()=>{
     closeModal();
     if(typeof onClose === 'function')onClose();
     else if(opener?.isConnected)opener.focus({preventScroll:true});
   };
-  overlay.addEventListener('keydown', event=>{
-    if(event.key!=='Tab')return;
-    const controls=[...overlay.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled)')];
-    const edge=event.shiftKey ? controls[0] : controls.at(-1);
-    if(document.activeElement!==edge)return;
-    event.preventDefault();
-    (event.shiftKey ? controls.at(-1) : controls[0]).focus();
-  });
+  confirm.onclick = dismiss;
+  bindPopupDismissal(overlay, dismiss);
   confirm.focus({preventScroll:true});
 }
 
@@ -3103,7 +3148,7 @@ function changeDayFromDialog(direction){
   if(!document.getElementById('dqs-modal-ok'))document.querySelector('.dqs-chip-date')?.focus({preventScroll:true});
 }
 
-function showDqsSummary(){
+function showDqsSummary(opener){
 
   const day =
     getDayData(
@@ -3127,7 +3172,7 @@ function showDqsSummary(){
 
 
   openModal({
-
+    opener,
     title:
       'DQS за этот день',
 
@@ -3448,10 +3493,14 @@ function maybeShowTutorial(){
 }
 
 
+let tutorialOpener = null;
+
 function openTutorial(
-  step = 0
+  step = 0,
+  opener = document.activeElement
 ){
 
+  if(!document.getElementById('dqs-tutorial-overlay'))tutorialOpener = opener;
   tutorialStep =
     Math.max(
       0,
@@ -3467,7 +3516,7 @@ function openTutorial(
 
 window.EdabalansDqsOpenTutorial =
   function(){
-    openTutorial(0);
+    openTutorial(0, document.querySelector('#dqs-app .dqs-header-help'));
   };
 
 
@@ -3490,6 +3539,8 @@ function closeTutorial(
     .overflow = '';
 
 
+  if(tutorialOpener?.isConnected)tutorialOpener.focus({preventScroll:true});
+  tutorialOpener = null;
   if(remember){
     markTutorialSeen();
   }
@@ -3554,6 +3605,7 @@ function renderTutorial(){
 
     document.body
       .appendChild(overlay);
+    bindPopupDismissal(overlay, tutorialSkip);
   }
 
 
@@ -3571,6 +3623,7 @@ function renderTutorial(){
   overlay.innerHTML = `
 
     <div class="dqs-tutorial-card">
+      <button type="button" class="dqs-tutorial-close" onclick="tutorialSkip()" aria-label="Закрыть инструкцию">×</button>
 
       <div class="dqs-tutorial-progress">
         ${tutorialStep + 1} из 5
@@ -3628,6 +3681,7 @@ function renderTutorial(){
 
     </div>
   `;
+  overlay.querySelector('.dqs-tutorial-close').focus({preventScroll:true});
 }
 
 
@@ -3674,7 +3728,7 @@ function getTutorialSlide(step){
           </div>
 
           <div class="dqs-tut-chip" aria-label="Личный кабинет">
-            👤
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#user-round"/></svg>
           </div>
 
         </div>
@@ -4157,7 +4211,7 @@ function renderShell(bodyHtml){
             </button>
           </div>
           <button type="button" class="dqs-chip dqs-chip-score" aria-label="Баллы за выбранный день: ${formatScore(total)}"
-            onclick="showDqsSummary()">DQS ${formatScore(total)}</button>
+            onclick="showDqsSummary(this)">DQS ${formatScore(total)}</button>
           <button type="button" class="dqs-header-help" aria-label="Как пользоваться" title="Как пользоваться"
             onclick="window.EdabalansDqsOpenTutorial()">${headerIcon('circle-help')}</button>
           <a class="dqs-profile-link ed-app-account-link" data-ed-app-navigation href="${escapeHtml(accountUrl)}" aria-label="${accountLabel}" title="${accountLabel}">

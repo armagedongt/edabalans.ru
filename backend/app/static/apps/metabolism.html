@@ -335,7 +335,7 @@
 #metabolism-app .top .variants{flex:1;min-width:0;margin:0 auto 0 0;max-width:510px}
 #metabolism-app .top .variant{height:42px;font-size:13px;font-weight:650;padding-inline:2px}
 #metabolism-app .variant-label{display:block;white-space:nowrap;overflow:hidden;text-overflow:clip}
-#metabolism-app #compare-toggle[aria-pressed=true]{background:var(--ed-work-soft);border-color:var(--ed-work-action)}
+#metabolism-app > .top #compare-toggle[aria-pressed=true]{background:#ffdeaf;border-color:#df9c50;color:#843c13}
 #metabolism-app:has(#metabolism-owner-controls > *) .top-menu.apps,
 #metabolism-app[data-diary-metabolism] .top-menu.apps{display:none}
 #metabolism-app[data-dashboard-toolbar]{background:transparent}
@@ -408,7 +408,7 @@
 #metabolism-app .sugar-trigger[aria-invalid=true]{border-color:#a12727}
 #metabolism-app > #sugar-dialog{width:min(420px,calc(100% - 24px))}
 #metabolism-app #sugar-options{display:grid;gap:5px}
-#metabolism-app #sugar-options button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left}
+#metabolism-app #sugar-options button{display:grid;grid-template-columns: minmax(104px, 30%) minmax(0,1fr);align-items:center;gap:8px;text-align:left}
 #metabolism-app #sugar-options button[aria-pressed=true]{background:var(--ed-work-soft);border-color:var(--ed-work-action)}
 #metabolism-app #sugar-options strong{white-space:nowrap}
 #metabolism-app #sugar-options small{color:var(--ed-color-ink);font-weight:500}
@@ -442,21 +442,14 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
 #metabolism-app #comparison tbody .comparison-intake > *{background-color:var(--ed-work-soft);border-bottom:5px solid #fff}
 #metabolism-app:not([data-desktop-layout]) #comparison tr > :first-child{width:112px}
 #metabolism-app #comparison .selected{
-  background-color:transparent;
-  background-image:linear-gradient(#0879b324,#0879b324);
+  color:#075780;
+  box-shadow:inset 1px 0 #9bcce7,inset -1px 0 #9bcce7;
   font-weight:750;
 }
 #metabolism-app #comparison thead button{display:block;max-width:100%;margin:auto;border:0;padding:4px 1px;border-radius:4px;background:transparent;color:inherit;font:inherit;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #metabolism-app #comparison td[data-select-variant]{cursor:pointer}
 #metabolism-app #comparison .recommended button{color:#805111}
-#metabolism-app .comparison-variant{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0}
-#metabolism-app #comparison .comparison-variant button{margin:0;min-width:0}
-#metabolism-app #comparison .comparison-variant .rename-variant{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;padding:0;color:var(--ed-work-action)}
-#metabolism-app #comparison .rename-variant:hover{background:var(--ed-work-soft)}
-#metabolism-app .rename-variant svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-#metabolism-app #variants-dialog{margin:max(10px,env(safe-area-inset-top)) auto auto;max-height:calc(100dvh - 24px)}
-#metabolism-app #variant-rename{display:flex;align-items:center;gap:8px}
-#metabolism-app #variant-name{flex:1;min-width:0}
+#metabolism-app #comparison thead button[aria-pressed=true]{background:#d9effb;color:#075780}
 #metabolism-app[data-desktop-layout] .calculator-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:8px}
 #metabolism-app[data-desktop-layout] .calculator-inputs{grid-column:1;grid-row:1;margin:0}
 #metabolism-app[data-desktop-layout] .workspace:not(.phone) .dashboard{grid-column:2;grid-row:1;grid-template-columns:1fr;gap:7px}
@@ -514,11 +507,15 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
 
 #metabolism-app {container:metabolism-app / inline-size}
 #metabolism-app > .top {display:flex;align-items:center;gap:4px;flex-wrap:wrap;background:#fff}
-#metabolism-app > .top .variants {order:0;flex:1 1 200px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;max-width:510px;margin:0 auto 0 0;padding:0}
+#metabolism-app > .top .variants {order:0;flex:1 1 200px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;max-width:255px;margin:0 auto 0 0;padding:2px;background:#e7edf3;border-radius:8px}
 #metabolism-app > .top :is(.variants button,.ed-client-button,.top-tool,.ed-app-switch-trigger) {
  box-sizing:border-box;height:var(--ed-app-tool-size,36px);min-height:var(--ed-app-tool-size,36px)
 }
-#metabolism-app > .top .variants button {white-space:nowrap;min-width:0;padding:2px 4px}
+#metabolism-app > .top .variants button {
+  white-space:nowrap;min-width:0;min-height:0;height:calc(var(--ed-app-tool-size,36px) - 4px);padding:2px 4px;
+  border:0;border-radius:6px;background:transparent;color:#4b6171;font-size:14px;font-weight:750;
+}
+#metabolism-app > .top .variants button[aria-pressed=true]{background:#fff;color:#075780;box-shadow:0 1px 3px #183a5320}
 #metabolism-app > .top .top-tool {order:2;display:grid;place-items:center;flex:0 0 var(--ed-app-tool-size,36px);width:var(--ed-app-tool-size,36px);padding:0;color:var(--ed-work-action)}
 #metabolism-app > .top .top-tool[hidden] {display:none}
 #metabolism-app > .top .top-tool svg {width:var(--ed-app-tool-icon,20px);height:var(--ed-app-tool-icon,20px)}
@@ -526,6 +523,7 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
 #metabolism-app > .top #metabolism-reset-slot button {display:grid;place-items:center;width:var(--ed-app-tool-size,36px);height:var(--ed-app-tool-size,36px);min-height:var(--ed-app-tool-size,36px);padding:0}
 #metabolism-app > .top #metabolism-reset-slot svg {width:var(--ed-app-tool-icon,20px);height:var(--ed-app-tool-icon,20px)}
 #metabolism-app > .top :is(.ed-anchored-app-switch,.toolbar-cabinet) {order:3}
+#metabolism-app > .top :is(.ed-product-switch-trigger,.toolbar-cabinet) {color:var(--ed-work-action,#0879b3)}
 #metabolism-app > .top :is(.ed-product-client-row,#metabolism-owner-controls:not(:empty)) {order:1;flex:1 1 170px;max-width:250px;min-width:0;margin:0}
 #metabolism-app #metabolism-owner-controls:empty,#metabolism-app > .top #metabolism-reset-slot:empty {display:none}
 #metabolism-app > .top #metabolism-owner-controls .ed-app-switch-bar {padding:0;margin:0;border:0}
@@ -533,12 +531,12 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
 #metabolism-app[data-diary-metabolism] > .top > :not(.variants) {display:none!important}
 #metabolism-app[data-diary-metabolism] > .top {position:static;border:0;box-shadow:none;padding-inline:0}
 @container metabolism-app (max-width:700px) {
- #metabolism-app > .top {gap:3px}
+ #metabolism-app:not([data-diary-metabolism]) > .top {gap:var(--ed-app-header-space,6px) 4px;width:calc(100% - 8px);margin:4px auto;padding:var(--ed-app-header-space,6px) 4px;border:0;border-radius:9px;box-shadow:inset 0 0 0 1px #dce5ed;--ed-app-tool-size:36px;--ed-app-tool-icon:20px}
  #metabolism-app > .top .ed-product-switch-trigger .ed-switch-label {display:none}
- #metabolism-app > .top :is(.ed-product-client-row,#metabolism-owner-controls:not(:empty)) {order:-1;flex:0 0 100%;max-width:none;margin-bottom:2px}
- #metabolism-app > .top .ed-client-button {height:28px;min-height:28px}
- #metabolism-app > .top .variants {flex:1 1 110px}
- #metabolism-app > .top .variants button {font-size:clamp(10px,2.9vw,13px);padding-inline:3px}
+ #metabolism-app > .top :is(.ed-product-client-row,#metabolism-owner-controls:not(:empty)) {order:-1;flex:0 0 100%;max-width:none;margin:0}
+ #metabolism-app > .top .ed-client-button {height:32px;min-height:32px}
+ #metabolism-app > .top .variants {flex:1 1 98px;max-width:160px}
+ #metabolism-app > .top .variants button {font-size:clamp(13px,3.8vw,15px);padding-inline:2px}
  #metabolism-app > .top .ed-product-switch-trigger {min-width:calc(2 * var(--ed-app-tool-size,32px) - 6px)}
 }
 </style>
@@ -546,10 +544,9 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
   <header class="top">
       <div class="variants" id="variants" aria-label="Варианты расчёта"></div>
       <div id="metabolism-owner-controls"></div>
-      <button class="icon top-tool" id="edit-active-variant" type="button" aria-label="Переименовать выбранный вариант" title="Переименовать выбранный вариант"><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#pencil"/></svg></button>
       <div id="metabolism-reset-slot"></div>
-      <button class="icon top-tool" id="compare-toggle" type="button" aria-pressed="false" aria-label="Сравнение вариантов" title="Сравнение вариантов"><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chart-column"/></svg></button>
       <button class="icon top-tool toolbar-help" data-help="tutorial" aria-label="Инструкция" title="Инструкция"><svg><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></button>
+      <button class="icon top-tool" id="compare-toggle" type="button" aria-pressed="false" aria-label="Сравнение вариантов" title="Сравнение вариантов"><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chart-column"/></svg></button>
       <a class="ed-app-account-link icon toolbar-cabinet" data-ed-app-navigation href="/lk" aria-label="Личный кабинет" title="Личный кабинет"><svg><use href="/assets/ui-icons/lucide.svg#user-round"/></svg></a>
   </header>
   <main class="workspace">
@@ -557,7 +554,7 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
       <div class="calculator-main">
       <div class="dashboard">
         <section class="card energy tile-energy" aria-labelledby="energy-title">
-          <div class="energy-heading result-heading"><h2 id="energy-title">Энергетический <span class="term-help">баланс <button class="help" data-help="balance" aria-label="Что такое энергетический баланс">?</button></span></h2><strong><output id="balance"></output> <span>ккал</span></strong><button class="icon reset-button" id="reset-calculation" type="button" aria-label="Сбросить расчёты" title="Сбросить расчёты"><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#undo-2"/></svg><span hidden>Сброс</span></button></div>
+          <div class="energy-heading result-heading"><h2 id="energy-title">Энергетический <span class="term-help">баланс <button class="help" data-help="balance" aria-label="Что такое энергетический баланс">?</button></span></h2><strong><output id="balance"></output> <span>ккал</span></strong><button class="icon reset-button" id="reset-calculation" type="button" aria-label="Сбросить расчёты" title="Сбросить расчёты"><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg?v=20261212-reset#rotate-ccw"/></svg><span hidden>Сброс</span></button></div>
           <div class="bar" aria-hidden="true"></div>
           <table class="energy-table" aria-label="Состав энергобаланса">
             <tbody id="basal-parts"></tbody>
@@ -659,13 +656,6 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
       <div id="reset-options"><button class="action" type="button" data-cancel-reset autofocus>Отмена</button><button class="action" id="confirm-reset" type="button">Сбросить</button></div>
     </div>
   </dialog>
-  <dialog id="variants-dialog" aria-labelledby="variants-title">
-    <header><h2 id="variants-title">Название варианта</h2><button class="icon" data-close aria-label="Закрыть"><svg><use href="/assets/ui-icons/lucide.svg#x"/></svg></button></header>
-    <form class="dialog-body" id="variant-rename">
-      <input id="variant-name" type="text" aria-label="Название варианта" maxlength="36" required>
-      <button class="action" type="submit">Сохранить</button>
-    </form>
-  </dialog>
   <dialog id="sugar-dialog" aria-labelledby="sugar-title">
     <header><h2 id="sugar-title">Свободные сахара</h2><button class="icon" data-close aria-label="Закрыть"><svg><use href="/assets/ui-icons/lucide.svg#x"/></svg></button></header>
     <div class="dialog-body" id="sugar-options"></div>
@@ -682,8 +672,8 @@ const apiUrl=adminMode?'/admin/api/apps/metabolism/users/'+encodeURIComponent(co
       const variants=Array.from({length:3},()=>({...initial,basal_adjustment:0}));
       const defaultFoodSettings=()=>({sugarShare:5,proteinMode:'min',fatMode:'min',carbsMode:'max'});
       const foodSettings=Array.from({length:3},defaultFoodSettings);
-      const defaultNames=['Базовый','Шаги +','Трен +'];
-      const names=[...defaultNames];let active=0;
+      const variantNames=['База','#2','#3'];
+      let active=0;
       const fields=[['gender','Пол','','Человек'],['age','Возраст, лет','number','Человек'],['height','Рост, см','number','Человек'],['weight','Вес, кг','number','Человек'],['fat_percent','Жир, %','','Человек'],['protein','Белок, г/день','number','Активность и питание'],['steps','Шаги / день','number','Активность и питание'],['active_steps_percent','Активные шаги, %','','Активность и питание'],['train_week','Тренировки, ккал/нед','number','Активность и питание'],['deficit','Дефицит, ккал/день','number','Прогноз'],['time','Срок, дней','number','Прогноз']];
       const fmt=(n,d=0)=>n===''||n===null||n===undefined||!Number.isFinite(Number(n))?'—':Number(n).toLocaleString('ru-RU',{maximumFractionDigits:d,minimumFractionDigits:d});
       const personal=['gender','age','height','weight','fat_percent'];
@@ -770,11 +760,11 @@ const roundWhole = value => Math.sign(value)*Math.round(Math.abs(value)) || 0;
 const calories = value => numberWithUnit(value, 'ккал');
 const changeInMass = value => value == null ? '—' : `${value > 0 ? '−' : value < 0 ? '+' : ''}${fmt(Math.abs(value), 1)} кг`;
 const pluralDays = new Intl.PluralRules('ru');
-const basalPart = ['Базовый обмен','bmrRaw','#8ebbe0'];
+const basalPart = ['Базовый обмен','bmrRaw','#4da6dc'];
 const fatPart = ['Поправка на жир','bmrFat','#eab5bc'];
-const manualPart = ['Ручная поправка','manual','#f4cd32'];
+const manualPart = ['Ручная поправка','manual','#f49a54'];
 const energyParts = [
-  ['Шаги','neat','#68c587'], ['Тренировки','train','#b55549'],
+  ['Шаги','neat','#f4cd32'], ['Тренировки','train','#e3564e'],
   ['Термический эффект пищи','tef','#b484da'],
 ];
 $('#manual-swatch').style.setProperty('--segment',manualPart[2]);
@@ -807,10 +797,6 @@ function cell(tag, text, selected = false) {
   return node;
 }
 
-function compactDefaultName(index,name) {
-  return index === 2 && name === 'Тренировки +' ? defaultNames[index] : name;
-}
-
 function selectVariant(index) {
   if (index === active) return;
   active = index;
@@ -820,7 +806,6 @@ function selectVariant(index) {
 
 function renderComparison() {
   const results = variants.map(calc);
-  const desktop=root.hasAttribute('data-desktop-layout');
   const metrics = [
     ['Энергобаланс','Энергобаланс, ккал в день', (v,r) => fmt(r?.balance),'energy'],
     ['Дефицит','Дефицит, ккал в день', (v,r) => fmt(r?.deficit),'deficit'],
@@ -837,27 +822,11 @@ function renderComparison() {
     const heading = cell('th','',i === active);
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = names[i];
-    button.title = names[i];
-    if(desktop){
-      button.dataset.selectVariant=i;
-      button.setAttribute('aria-pressed',String(i===active));
-      const actions=document.createElement('div');
-      actions.className='comparison-variant';
-      const rename=document.createElement('button');
-      rename.type='button';
-      rename.className='rename-variant';
-      rename.dataset.renameVariant=i;
-      rename.title='Изменить название: '+names[i];
-      rename.setAttribute('aria-label',rename.title);
-      rename.innerHTML='<svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#pencil"/></svg>';
-      actions.append(button,rename);
-      heading.append(actions);
-    }else{
-      button.setAttribute('aria-label','Изменить название: '+names[i]);
-      button.dataset.renameVariant=i;
-      heading.append(button);
-    }
+    button.textContent = variantNames[i];
+    button.title = variantNames[i];
+    button.dataset.selectVariant=i;
+    button.setAttribute('aria-pressed',String(i===active));
+    heading.append(button);
     heading.classList.toggle('recommended', i === recommendation);
     return heading;
   }));
@@ -915,7 +884,7 @@ const sugarOptions = new Map([
   [5,'ВОЗ одобрительно кивает'],
   [10,'ВОЗ: почти договорились'],
   [15,'Хьюстон, у нас проблемы'],
-  [20,'Сахар, это уже перебор'],
+  [20,'Сахар, остановись, что ты делаешь?'],
 ]);
 const sugarDialog=$('#sugar-dialog');
 const sugarTrigger=$('#food-sugar');
@@ -1204,60 +1173,25 @@ function renderVariants() {
     choice.dataset.variant = index;
     const label = document.createElement('span');
     label.className = 'variant-label';
-    label.textContent = names[index];
+    label.textContent = variantNames[index];
     choice.append(label);
     choice.setAttribute('aria-pressed',String(index === active));
-    choice.title = names[index];
+    choice.title = variantNames[index];
     if (index === recommendation) {
       choice.insertAdjacentHTML('beforeend','<svg class="variant-recommended" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#star"/></svg>');
-      choice.setAttribute('aria-label',`${names[index]}, рекомендован`);
+      choice.setAttribute('aria-label',`${variantNames[index]}, рекомендован`);
     }
     choice.addEventListener('click', () => selectVariant(index));
     return choice;
   }));
 }
 
-const variantsDialog = $('#variants-dialog');
-const renameForm = $('#variant-rename');
-const nameInput = $('#variant-name');
-let renameIndex, renameFromToolbar=false;
-
-function openRename(index,fromToolbar=false){
-  renameIndex=index;
-  renameFromToolbar=fromToolbar;
-  nameInput.value=names[index];
-  variantsDialog.showModal();
-  nameInput.focus();
-  nameInput.select();
-}
 $('#comparison').addEventListener('click', event => {
-  const label = event.target.closest('[data-rename-variant]');
-  if (label) {
-    const index=Number(label.dataset.renameVariant);
-    if(!root.hasAttribute('data-desktop-layout')) selectVariant(index);
-    openRename(index);
-    return;
-  }
   const value = event.target.closest('[data-select-variant]');
-  if(value){
-    const index=Number(value.dataset.selectVariant);
-    selectVariant(index);
-    if(value.matches('button')) $('button[data-select-variant="'+index+'"]')?.focus({preventScroll:true});
-  }
-});
-renameForm.addEventListener('submit', event => {
-  event.preventDefault();
-  const name = nameInput.value.trim();
-  if (!name) return;
-  names[renameIndex] = compactDefaultName(renameIndex,name);
-  renderVariants();
-  renderComparison();
-  saveAccount();
-  variantsDialog.close();
-});
-variantsDialog.addEventListener('close', () => {
-  const opener=renameFromToolbar?$('#edit-active-variant'):$('[data-rename-variant="'+renameIndex+'"]');
-  opener?.focus({preventScroll:true});
+  if (!value) return;
+  const index = Number(value.dataset.selectVariant);
+  selectVariant(index);
+  if (value.matches('button')) $('button[data-select-variant="'+index+'"]')?.focus({preventScroll:true});
 });
 
 const compareToggle = $('#compare-toggle');
@@ -1321,7 +1255,6 @@ const layoutObserver=new ResizeObserver(()=>{
 });
 layoutObserver.observe(workspace);
 updateLayout(workspaceWidth());
-$('#edit-active-variant').addEventListener('click', () => openRename(active,true));
 compareToggle.addEventListener('click', () => {
   comparisonOpen=!comparisonOpen;
   updatePanels();
@@ -1405,7 +1338,7 @@ function snapshot(){
     const food=Object.fromEntries(Object.entries(foodSettings[i]).filter(([key,amount])=>!foodLimitError(key,amount,Number(v.weight))));
     const previous=resetPending ? {goal:''} : savedVariants[String(i+1)];
     return [String(i+1),{...previous,...v,
-      _name:names[i],_unit:"kcal",_percent:0,
+      _name:previous?._name??variantNames[i],_unit:"kcal",_percent:0,
       _position:order.indexOf(i),_food:{...previous?._food,...food}}];
   }));
 }
@@ -1441,7 +1374,6 @@ $('#confirm-reset').onclick=()=>{
     const savedPerson=Object.fromEntries(personal.map(key=>[key,variant[key]]));
     variants[index]={...initial,...savedPerson,basal_adjustment:0};
     foodSettings[index]=defaultFoodSettings();
-    names[index]=defaultNames[index];
   });
   resetPending=true;
   active=0;
@@ -1461,7 +1393,6 @@ function hydrate(data){
         variants[i][id]=id==='gender'?(['Женщина','Мужчина'].includes(saved[id])?saved[id]:''):
           saved[id]!==''&&Number.isFinite(Number(saved[id]))?Number(saved[id]):'';
       }
-      if(typeof saved._name==='string')names[i]=compactDefaultName(i,saved._name.slice(0,36));
       for(const key of ['sugarShare','proteinGrams','fatGrams','carbsGrams']){
         if(Number.isFinite(saved._food?.[key])||saved._food?.[key]==='')foodSettings[i][key]=saved._food[key];
       }
@@ -1487,7 +1418,7 @@ const account=$('.toolbar-cabinet');
 account.href=context.accountUrl||'/lk';
 if(adminMode&&!context.previewEmptyMetabolism&&!context.nativeManager&&!context.externalAdminToolbar){
   const button=$('#admin-account');
-  import('/assets/app-client-picker.mjs?v=20261212-app-headers').then(({mount})=>{
+  import('/assets/app-client-picker.mjs?v=20261212-disclosure-spacing').then(({mount})=>{
     const picker=mount(root,'metabolism',{
       can_manage:true,selected:{user_id:context.targetUserId},dashboard_url:'/admin/client-diary'
     },location.origin,{button,maySwitch:context.canSwitchClient,
