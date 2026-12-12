@@ -1163,8 +1163,8 @@ depends_on = ["platform.auth", "platform.crm"]
 id = "admin.endurance"
 parent = "admin"
 card = "docs/knowledge-base/modules/catalog/admin.endurance.md"
-depends_on = ["platform.auth", "admin.control", "operations.delivery"]
-reads_from = ["platform.web_design"]
+depends_on = ["platform.auth", "admin.control", "operations.delivery", "products.dqs"]
+reads_from = ["platform.web_design", "products.dqs"]
 admin_catalog = [
   { category = "external", order = 23, url = "/admin/endurance/", label = "Тренировки", hub_section = "personal", icon = "🚴", description = "Тренировки, планы, показатели и питание." },
 ]
