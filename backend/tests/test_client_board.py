@@ -366,6 +366,7 @@ def test_create_client_with_courses_and_optional_email(tmp_path, monkeypatch):
         db.add_all([
             Resource(code="ACCESS_MASTERCLASS", name="Мастер-класс"),
             Resource(code="ACCESS_RECIPES", name="Система рецептов"),
+            Resource(code="ACCESS_STRENGTH", name="Курс тренировок"),
             Resource(code="dqs", name="Баланс продуктовых категорий"),
             Resource(code="strength", name="Силовые тренировки"),
         ])
@@ -397,7 +398,7 @@ def test_create_client_with_courses_and_optional_email(tmp_path, monkeypatch):
         "telegram": "@contact_example",
         "max": "123456789",
         "delivery": "copy",
-        "course_ranks": {"ACCESS_MASTERCLASS": 3, "ACCESS_RECIPES": 1},
+        "course_ranks": {"ACCESS_MASTERCLASS": 3, "ACCESS_RECIPES": 1, "ACCESS_STRENGTH": 2},
         "application_ranks": {"dqs": 1, "strength": 2},
     }
 
@@ -411,7 +412,7 @@ def test_create_client_with_courses_and_optional_email(tmp_path, monkeypatch):
     assert duplicate_contact.status_code == 409
     assert "Контакт мессенджера уже есть" in duplicate_contact.json()["detail"]
     created = client.post(path, json=submitted, headers=headers)
-    assert created.status_code == 200
+    assert created.status_code == 200, created.text
     assert created.headers["cache-control"] == "no-store"
     body = created.json()
     user_id = UUID(body["user_id"])
@@ -447,7 +448,7 @@ def test_create_client_with_courses_and_optional_email(tmp_path, monkeypatch):
         ]
         assert db.scalar(select(MessengerAccount.id).where(MessengerAccount.user_id == user_id)) is None
         grants = db.execute(select(UserAccess, Resource.code).join(Resource).where(UserAccess.user_id == user_id)).all()
-        assert {code for _, code in grants} == {"ACCESS_MASTERCLASS", "ACCESS_RECIPES", "dqs", "strength"}
+        assert {code for _, code in grants} == {"ACCESS_MASTERCLASS", "ACCESS_RECIPES", "ACCESS_STRENGTH", "dqs"}
         assert all(access.source == "manual_admin" and access.source_payment_id is None for access, _ in grants)
         policies = dict(db.execute(select(Resource.code, UserCoursePolicy).join(UserCoursePolicy, UserCoursePolicy.resource_id == Resource.id)
                                    .where(UserCoursePolicy.user_id == user_id)).all())
