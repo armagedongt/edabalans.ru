@@ -20,6 +20,7 @@ from app.account_security import password_hash  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import (  # noqa: E402
+    AdminAppEdit,
     OfferCheckout,
     PersonalAccessLink,
     Resource,
@@ -30,6 +31,7 @@ from app.models import (  # noqa: E402
     UserLegalAcceptance, AccountCredential,
     MasterclassEvent,
 )
+
 
 def setup():
     engine = create_engine(
@@ -92,6 +94,41 @@ def teardown_function() -> None:
 def login_user(client, email):
     response = client.post("/api/account-auth/login", json={"email": email, "password": "Test-Password-9"})
     assert response.status_code == 200, response.text
+
+
+def test_contact_notice_shows_only_in_the_cabinet_of_the_reconciled_user():
+    client, factory, user_id = setup()
+    now = datetime.now(timezone.utc)
+    with factory() as db:
+        db.get(User, user_id).access_review_status = "completed"
+        course = db.scalar(select(Resource).where(Resource.code == "ACCESS_MASTERCLASS"))
+        row = UserAccess(user_id=user_id, resource_id=course.id, source="tilda_members_legacy",
+                         granted_at=now, paused_at=now)
+        db.add(row)
+        db.flush()
+        access_id = str(row.id)
+        db.commit()
+    endpoint = "/api/account-auth/account"
+    login_user(client, "client@example.test")
+    assert client.get(endpoint).json()["transferred_course_needs_review"] is False
+    with factory() as db:
+        db.add(AdminAppEdit(admin_username="admin", target_user_id=user_id, app_code="crm",
+                            action="pause_tilda_unpaid_update", details={"access_id": access_id}))
+        db.commit()
+    account = client.get(endpoint)
+    assert account.status_code == 200
+    assert account.json()["state"] == "ready"
+    assert account.json()["transferred_course_needs_review"] is True
+    login_user(client, "other@example.test")
+    assert client.get(endpoint).json()["transferred_course_needs_review"] is False
+    other_view = client.get("/api/account", params={"email": "client@example.test"})
+    assert not other_view.json().get("transferred_course_needs_review", False)
+    with factory() as db:
+        legacy = db.scalar(select(Resource).where(Resource.code == "ACCESS_MASTERCLASS_LEGACY"))
+        db.add(UserAccess(user_id=user_id, resource_id=legacy.id, source="manual_admin", granted_at=now))
+        db.commit()
+    login_user(client, "client@example.test")
+    assert client.get(endpoint).json()["transferred_course_needs_review"] is False
 
 
 def test_free_personal_link_is_bound_to_tilda_email_and_grants_once():

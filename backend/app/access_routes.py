@@ -536,6 +536,35 @@ def account_applications(
     return result
 
 
+def transferred_course_needs_review(db: Session, user_id: uuid.UUID, owned: set[str]) -> bool:
+    missing = {
+        code for code in ("ACCESS_MASTERCLASS", "ACCESS_CALORIES")
+        if not has_course(owned, code)
+    }
+    if not missing:
+        return False
+    paused = {
+        str(access_id) for access_id in db.scalars(
+            select(UserAccess.id).join(Resource, UserAccess.resource_id == Resource.id).where(
+                UserAccess.user_id == user_id,
+                UserAccess.source == "tilda_members_legacy",
+                UserAccess.paused_at.is_not(None),
+                UserAccess.revoked_at.is_(None),
+                Resource.code.in_(missing),
+            )
+        )
+    }
+    if not paused:
+        return False
+    return any(access_id in paused for access_id in db.scalars(
+        select(AdminAppEdit.details["access_id"].as_string()).where(
+            AdminAppEdit.target_user_id == user_id,
+            AdminAppEdit.app_code == "crm",
+            AdminAppEdit.action == "pause_tilda_unpaid_update",
+        )
+    ))
+
+
 def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | None = None) -> dict:
     from app.legacy_upgrade_service import (
         confirmed_buyer_uses_staged_offers, confirmed_offer_payload, confirmed_window,
@@ -630,6 +659,8 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
         "ok": True,
         "state": "ready",
         "review_status": user.access_review_status,
+        "transferred_course_needs_review": progress_user_id == user.id
+        and transferred_course_needs_review(db, user.id, owned),
         "email": email.strip().lower(),
         "legal": legal,
         "purchased_products": purchases,
