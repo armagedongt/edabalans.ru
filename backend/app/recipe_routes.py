@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.account_auth_routes import require_native_user
+from app.account_auth_routes import ACCOUNT_VIEW_HEADER, native_session_actor, require_native_user
 from app.app_service import AppAccessError, require_user_resource
 from app.database import get_db
 from app.config import get_settings
@@ -19,6 +19,7 @@ from app.app_management import require_application_manager, managed_user
 from app.recipe_models import NutritionProduct, RecipeBook, RecipeIngredient
 from app.recipe_service import MAX_WEIGHT, assert_recipe_owner, catalog_search, integer, normalize_name, normalized_key, product_payload, product_values, quantity, recipe_payload, validate_ingredients
 from app.recipe_originals import original_records, original_record, original_source
+from app.recipe_service import RECIPES_MAINTENANCE_NOTICE, recipes_maintenance_exceptions
 
 router = APIRouter()
 TUTORIAL_EVENT = "recipes_tutorial_completed"
@@ -35,6 +36,12 @@ def _error(exc: Exception, status: int = 400) -> JSONResponse:
 
 def _user(request: Request, db: Session):
     target = request.query_params.get("target_user_id")
+    exceptions = recipes_maintenance_exceptions()
+    if exceptions is not None:
+        actor = native_session_actor(request, db, touch=False)
+        if actor is None or actor.id not in exceptions or target or request.headers.get(ACCOUNT_VIEW_HEADER):
+            raise HTTPException(423, RECIPES_MAINTENANCE_NOTICE, headers={"Cache-Control": "private, no-store"})
+        return require_user_resource(db, actor, "recipes")
     if target:
         request.state.app_manager = require_application_manager(request, db)
         user = managed_user(db, target)

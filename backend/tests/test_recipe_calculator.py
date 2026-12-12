@@ -16,6 +16,7 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.config import Settings, get_settings  # noqa: E402
 from app.account_security import password_hash  # noqa: E402
+from app.account_auth_routes import ACCOUNT_MANAGER_EMAIL, ACCOUNT_VIEW_HEADER  # noqa: E402
 from app.main import app  # noqa: E402
 import app.main as main_module  # noqa: E402
 from app.models import AccountCredential, MasterclassEvent, Resource, User, UserAccess, UserCoursePolicy, UserEmail, UserLegalAcceptance  # noqa: E402
@@ -101,6 +102,71 @@ def test_recipe_calculator_does_not_depend_on_course_start_gate():
     sign_in(client, "gated@example.test")
 
     assert client.get("/api/apps/recipes").json()["ok"] is True
+
+
+def test_recipes_maintenance_separates_signed_in_exception_from_other_app_users(tmp_path, monkeypatch):
+    monkeypatch.setenv("TIMEBOARD_DB", str(tmp_path / "board.sqlite3"))
+    flag = tmp_path / "recipes-maintenance"
+    client, factory = make_client()
+    with factory() as db:
+        exception = grant_user(db, "exception@example.test")
+        grant_user(db, "other@example.test")
+        grant_user(db, ACCOUNT_MANAGER_EMAIL)
+        db.commit()
+        flag.write_text(str(exception.id), encoding="ascii")
+
+    def account_card(headers=None):
+        response = client.get("/api/account-auth/account", headers=headers)
+        assert response.status_code == 200
+        return next(card for card in response.json()["applications"] if card["code"] == "recipes")
+
+    try:
+        for path in ("/recipes", "/recipe-calculator", "/max-app?app=recipes"):
+            assert "data-edabalans-maintenance" in client.get(path).text
+        fragment = client.get("/apps/recipes.html")
+        assert "На ремонте" in fragment.text
+        assert fragment.headers["cache-control"] == "private, no-store"
+        assert client.get("/api/apps/recipes").status_code == 401
+
+        sign_in(client, "other@example.test")
+        assert account_card()["state"] == "maintenance"
+        assert account_card()["owned"] is True
+        assert "На ремонте" in client.get("/apps/recipes.html").text
+        blocked = client.get("/api/apps/recipes/catalog", params={"q": "молоко", "target_user_id": str(exception.id)})
+        assert blocked.status_code == 423
+        assert blocked.json()["detail"] == "На ремонте"
+        assert client.post("/api/apps/recipes/tutorial").status_code == 423
+        assert client.post("/api/apps/activity", json={"app_code": "recipes"}).json()["recorded"] is False
+
+        sign_in(client, ACCOUNT_MANAGER_EMAIL)
+        assert account_card({ACCOUNT_VIEW_HEADER: str(exception.id)})["state"] == "maintenance"
+
+        sign_in(client, "exception@example.test")
+        assert account_card()["app"] == "recipes"
+        fragment = client.get("/apps/recipes.html")
+        assert "На ремонте" not in fragment.text
+        assert fragment.headers["cache-control"] == "private, no-store"
+        assert client.get("/api/apps/recipes").json()["ok"] is True
+        assert client.get("/api/apps/recipes", params={"target_user_id": str(exception.id)}).status_code == 423
+
+        with factory() as db:
+            grant = db.scalar(select(UserAccess).where(UserAccess.user_id == exception.id))
+            grant.revoked_at = datetime.now(timezone.utc)
+            db.commit()
+        assert client.get("/api/apps/recipes").json()["ok"] is False
+        with factory() as db:
+            grant = db.scalar(select(UserAccess).where(UserAccess.user_id == exception.id))
+            grant.revoked_at = None
+            db.commit()
+
+        flag.write_text("invalid", encoding="ascii")
+        assert client.get("/api/apps/recipes").status_code == 423
+        flag.unlink()
+        assert "data-edabalans-maintenance" not in client.get("/recipes").text
+        assert client.get("/api/apps/recipes").json()["ok"] is True
+        assert account_card()["app"] == "recipes"
+    finally:
+        client.close()
 
 
 def test_recipe_rejects_decimal_weight_and_zero_yield():

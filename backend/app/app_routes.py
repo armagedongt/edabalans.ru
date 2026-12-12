@@ -45,7 +45,8 @@ from app.access_service import course_start_is_open
 from app.application_access_service import application_access_state
 from app.dqs_access_service import require_dqs_revealed
 from app.auth import admin_identity, require_admin, security, session_admin
-from app.account_auth_routes import native_session_user
+from app.account_auth_routes import native_session_actor, native_session_user
+from app.recipe_service import RECIPES_MAINTENANCE_NOTICE, recipes_maintenance_exceptions, recipes_under_maintenance
 from app.app_management import (application_manager, require_application_manager, managed_user, client_identity,
                                 client_directory, record_application_open, favorites_owner, client_favorites,
                                 change_client_favorites)
@@ -694,7 +695,7 @@ def homepage_mobile_preview_asset(asset_name: str) -> FileResponse:
 
 
 @router.get("/apps/{app_code}.html", include_in_schema=False)
-def app_fragment(app_code: str) -> Response:
+def app_fragment(app_code: str, request: Request, db: Session = Depends(get_db)) -> Response:
     if app_code == "strength-energy-guide":
         return FileResponse(STATIC_DIR / "strength-energy-guide.html", headers={"Cache-Control": "no-cache"})
     if app_code not in {"account", "dqs", "strength", "metabolism", "metabolism-old", "metabolism-visual-v2", "recipes", "masterclass-course", "calories-course", "recipes-course", "masterclass-sales", "onboarding-questionnaire", "masterclass-offers", "recipes-part-1", "recipes-part-2", "closing-review", "personal-access", "video-player"}:
@@ -703,14 +704,25 @@ def app_fragment(app_code: str) -> Response:
         (code for code, connection in PRODUCT_CONNECTIONS.items() if connection["app"] == app_code),
         None,
     )
-    if PRODUCT_CONNECTIONS.get(product_code, {}).get("maintenance"):
+    app_paused = False
+    if app_code == "recipes":
+        exceptions = recipes_maintenance_exceptions()
+        if exceptions is not None:
+            actor = native_session_actor(request, db, touch=False)
+            app_paused = actor is None or actor.id not in exceptions
+        if not app_paused:
+            response = public_asset(STATIC_DIR / "apps" / "recipes.html")
+            response.headers["Cache-Control"] = "private, no-store"
+            return response
+    if app_paused or PRODUCT_CONNECTIONS.get(product_code, {}).get("maintenance"):
         return HTMLResponse(
             '<link rel="stylesheet" href="/assets/app-shell.css?v=20261018-brand-hero">'
             f'<section id="{escape(app_code)}-app"><div class="ed-app-maintenance">'
-            '<h1>На ремонте</h1>'
+            f'<h1>{RECIPES_MAINTENANCE_NOTICE}</h1>'
             '<a class="ed-app-account-link ed-app-maintenance-account" href="/lk">Личный кабинет</a>'
             '</div></section>',
-            headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache"},
+            headers={"Cache-Control": "private, no-store"} if app_paused else
+            {"Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache"},
         )
     if app_code == "masterclass-course":
         return public_asset(STATIC_DIR / "masterclass-first-days-preview.html")
@@ -840,10 +852,10 @@ def metabolism_old_standalone() -> HTMLResponse:
 @router.get("/recipe-calculator", include_in_schema=False)
 @router.get("/recipe-calculator/", include_in_schema=False)
 def recipes_standalone() -> HTMLResponse:
-    return standalone_app_page("recipes", "\u041a\u0430\u043b\u044c\u043a\u0443\u043b\u044f\u0442\u043e\u0440 \u0440\u0435\u0446\u0435\u043f\u0442\u043e\u0432")
+    return standalone_app_page("recipes", "Калькулятор и каталог рецептов", maintenance=recipes_under_maintenance())
 
 
-def standalone_app_page(app_code: str, title: str) -> HTMLResponse:
+def standalone_app_page(app_code: str, title: str, *, maintenance: bool = False) -> HTMLResponse:
     template = (STATIC_DIR / "standalone-app.html").read_text(encoding="utf-8")
     if app_code == "strength":
         for alphabet in ("cyrillic", "latin"):
@@ -857,6 +869,7 @@ def standalone_app_page(app_code: str, title: str) -> HTMLResponse:
     template = (
         template.replace("{{PWA_HEAD}}", '<link rel="manifest" href="/assets/strength.webmanifest"><meta name="color-scheme" content="only light"><meta name="theme-color" content="#f5f5f7"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Силовые"><link rel="apple-touch-icon" href="/assets/strength-pwa-180.png">' if app_code == "strength" else '<link rel="manifest" href="/assets/account.webmanifest"><meta name="theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Личный кабинет"><link rel="apple-touch-icon" href="/apple-touch-icon.png">')
         .replace("{{APP_CODE}}", app_code)
+        .replace("{{APP_MAINTENANCE}}", " data-edabalans-maintenance" if maintenance else "")
         .replace("{{APP_TITLE}}", title)
         .replace("{{APP_FAVICON}}", favicon)
     )
@@ -868,8 +881,15 @@ def standalone_app_page(app_code: str, title: str) -> HTMLResponse:
 
 @router.get("/max-app", include_in_schema=False)
 @router.get("/max-app/", include_in_schema=False)
-def max_app_entry() -> FileResponse:
+def max_app_entry() -> Response:
+    if recipes_under_maintenance():
+        template = (STATIC_DIR / "max-app.html").read_text(encoding="utf-8")
+        return HTMLResponse(
+            template.replace('<main id="max-app-root"', '<main id="max-app-root" data-edabalans-maintenance'),
+            headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"},
+        )
     response = public_asset(STATIC_DIR / "max-app.html")
+    response.headers["Cache-Control"] = "no-cache"
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
 
@@ -2533,7 +2553,7 @@ def record_app_activity(body: ApplicationActivityIn, request: Request, db: Sessi
         return {"ok": True, "recorded": False}
     if body.app_code == "recipes":
         from app.course_access_service import active_resource_codes
-        if "recipes" not in active_resource_codes(db, user.id):
+        if recipes_under_maintenance(user.id) or "recipes" not in active_resource_codes(db, user.id):
             return {"ok": True, "recorded": False}
     record_application_open(db, user.id, body.app_code)
     db.commit()

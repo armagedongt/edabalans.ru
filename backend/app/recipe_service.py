@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.recipe_models import NutritionProduct, RecipeBook, RecipeIngredient
 from app.config import get_settings
 from app.site_links import relative_site_url
+from app.timeboard import storage_path
 
 INTEGER_RE = re.compile(r"^[0-9]+$")
 NUTRITION_RE = re.compile(r"^[0-9]+(?:[.,][0-9]{1,3})?$")
@@ -22,6 +23,23 @@ QUANTITY_RE = re.compile(r"^[0-9]+(?:[.,][0-9]{1,28})?$")
 NUTRIENTS = ("protein", "fat", "carbohydrate", "calories")
 MAX_WEIGHT = 99999
 CURATED_CATALOG_PREFIX = "curated://recipe-catalog/"
+RECIPES_MAINTENANCE_NOTICE = "На ремонте"
+
+
+def recipes_maintenance_exceptions() -> frozenset[uuid.UUID] | None:
+    # One UUID in the private file exempts that signed-in account. Missing file reopens the app.
+    try:
+        exception = storage_path().with_name("recipes-maintenance").read_text(encoding="ascii")
+        return frozenset({uuid.UUID(exception.strip())})
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return frozenset()
+
+
+def recipes_under_maintenance(user_id: uuid.UUID | None = None) -> bool:
+    exceptions = recipes_maintenance_exceptions()
+    return exceptions is not None and user_id not in exceptions
 
 
 def normalize_name(value: Any) -> str:

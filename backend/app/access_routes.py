@@ -56,6 +56,7 @@ from app.models import (
 )
 from app.product_identity import purchased_products
 from app.product_catalog_service import MAINTENANCE_APPS, PRODUCT_CONNECTIONS, product_public
+from app.recipe_service import recipes_under_maintenance
 from app.course_access_service import (
     active_resource_codes,
     course_entry_unlocked,
@@ -488,6 +489,7 @@ def account_applications(
     metabolism_unlocked: bool = False,
     dqs_revealed: bool = False,
     application_states: dict[str, dict] | None = None,
+    recipes_user_id: uuid.UUID | None = None,
 ) -> list[dict]:
     preview_enabled = APPLICATION_PREVIEW_RESOURCE in owned
     definitions = (
@@ -521,6 +523,10 @@ def account_applications(
     if "ACCESS_CALORIES_LEGACY" in owned and not owned.intersection({"ACCESS_CALORIES", "ACCESS_RECIPES"}):
         next(item for item in result if item["code"] == "recipes").update(owned=False, state="not_owned", app=None,
             summary="Доступен после перехода на обновляемый доступ.")
+    if recipes_under_maintenance(recipes_user_id):
+        next(item for item in result if item["code"] == "recipes").update(
+            maintenance=True, ready=False, state="maintenance", app=None,
+        )
     dqs = next(item for item in result if item["code"] == "dqs")
     if dqs["owned"] and not dqs_revealed:
         dqs.update({
@@ -569,7 +575,7 @@ def transferred_course_needs_review(db: Session, user_id: uuid.UUID, owned: set[
     ))
 
 
-def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | None = None) -> dict:
+def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | None = None, managed_view: bool = False) -> dict:
     from app.legacy_upgrade_service import (
         confirmed_buyer_uses_staged_offers, confirmed_offer_payload, confirmed_window,
     )
@@ -693,6 +699,7 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
             metabolism_unlocked=progress_user_id == user.id and bool(application_states["metabolism"]["start_open"]),
             dqs_revealed=bool(application_states["dqs"]["start_open"]),
             application_states=application_states,
+            recipes_user_id=progress_user_id if not managed_view and progress_user_id == user.id else None,
         ),
         "legacy_portal": {
             "available": personal["available"] if personal is not None else bool(
@@ -707,10 +714,11 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
 @router.get("/api/account")
 def account_catalog(email: str, request: Request, db: Session = Depends(get_db)) -> dict:
     """Universal Members Area home; Tilda supplies identity, PostgreSQL supplies data."""
-    from app.account_auth_routes import native_session_user
+    from app.account_auth_routes import ACCOUNT_VIEW_HEADER, native_session_user
 
     session_user = native_session_user(request, db)
-    return account_payload(email, db, progress_user_id=session_user.id if session_user else None)
+    return account_payload(email, db, progress_user_id=session_user.id if session_user else None,
+                           managed_view=bool(request.headers.get(ACCOUNT_VIEW_HEADER)))
 
 
 @router.post("/api/account/legacy-offer/show")
@@ -889,10 +897,11 @@ def accept_account_legal_documents(
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     db.commit()
-    from app.account_auth_routes import native_session_user
+    from app.account_auth_routes import ACCOUNT_VIEW_HEADER, native_session_user
 
     session_user = native_session_user(request, db)
-    return account_payload(body.email, db, progress_user_id=session_user.id if session_user else None)
+    return account_payload(body.email, db, progress_user_id=session_user.id if session_user else None,
+                           managed_view=bool(request.headers.get(ACCOUNT_VIEW_HEADER)))
 
 
 @router.post("/api/access/registration-seen")

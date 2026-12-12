@@ -472,7 +472,8 @@ def account_logout(
 @router.get("/api/account-auth/account")
 def native_account(request: Request, db: Session = Depends(get_db)) -> dict:
     user = require_native_user(request, db)
-    payload = account_payload(primary_email(db, user.id), db, progress_user_id=user.id)
+    payload = account_payload(primary_email(db, user.id), db, progress_user_id=user.id,
+                              managed_view=bool(request.headers.get(ACCOUNT_VIEW_HEADER)))
     actor = native_session_actor(request, db)
     if actor and primary_email(db, actor.id) == ACCOUNT_MANAGER_EMAIL:
         from app.app_management import client_identity

@@ -157,12 +157,16 @@
   function waitUntilReady(mount, request) { readyRequests.set(mount, request); }
 
   function appHtml(app) {
-    if (appHtmlCache[app]) return Promise.resolve(appHtmlCache[app]);
+    var sessionScoped = app === 'recipes';
+    if (!sessionScoped && appHtmlCache[app]) return Promise.resolve(appHtmlCache[app]);
     if (appHtmlRequests[app]) return appHtmlRequests[app];
-    appHtmlRequests[app] = fetch(APP_HOST + '/apps/' + app + '.html', {cache: 'no-cache'}).then(function (response) {
+    appHtmlRequests[app] = fetch(APP_HOST + '/apps/' + app + '.html', {cache: sessionScoped ? 'no-store' : 'no-cache'}).then(function (response) {
       if (!response.ok) throw new Error('Не удалось загрузить приложение');
       return response.text();
-    }).then(function (html) { appHtmlCache[app] = html; return html; }).finally(function () { delete appHtmlRequests[app]; });
+    }).then(function (html) {
+      if (!sessionScoped) appHtmlCache[app] = html;
+      return html;
+    }).finally(function () { delete appHtmlRequests[app]; });
     return appHtmlRequests[app];
   }
 
@@ -226,7 +230,7 @@
   }
 
   function prefetchAppHtml(appCode) {
-    if (!roots[appCode]) return;
+    if (!roots[appCode] || appCode === 'recipes') return;
     return appHtml(appCode).then(function (html) {
       prepareAppAssets(new DOMParser().parseFromString(html, 'text/html')).catch(function () {});
     }).catch(function () {});
@@ -586,7 +590,7 @@
           return readyRequests.get(mount);
         }).then(function () {
           finishLoading(mount);
-          if (['account','strength','dqs','metabolism','recipes'].indexOf(app) >= 0 && !adminUser && !accountViewUser) {
+          if (['account','strength','dqs','metabolism','recipes'].indexOf(app) >= 0 && !adminUser && !accountViewUser && !mount.querySelector('.ed-app-maintenance')) {
             // Successful mounting is a real opening; HTML prefetch and managed previews are not.
             fetch(APP_HOST + '/api/apps/activity', {method:'POST', credentials:'include',
               headers:{'Content-Type':'application/json'}, body:JSON.stringify({app_code:app})}).catch(function () {});
@@ -615,6 +619,7 @@
         standaloneBridgeReady = ready;
         if (ready) return boot();
         var mount = document.querySelector('[data-edabalans-app]');
+        if (mount && mount.hasAttribute('data-edabalans-maintenance')) return load(mount);
         if (mount) failLoading(mount, new Error('Не удалось загрузить вход через мессенджер. Проверьте соединение и повторите.'), function () { location.reload(); });
       });
     }
@@ -632,16 +637,19 @@
     var hasTelegramInitData = Boolean(telegram && telegram.initData);
     var max = window.WebApp;
     var hasMaxInitData = Boolean(max && max.initData);
+    var maintenance = appCode === 'recipes' && mounts[0].hasAttribute('data-edabalans-maintenance');
     prefetchAppHtml(appCode);
     if (hasTelegramInitData) {
       telegramMiniAppSession(sessionAppCode).then(function (telegramSession) {
         if (!telegramSession || !validEmail(telegramSession.email)) {
+          if (maintenance) return start(mounts);
           showStandaloneAccessError(mounts[0], 'Telegram не подключён к личному кабинету');
           return;
         }
         rememberNative(normalizeEmail(telegramSession.email));
         start(mounts);
       }).catch(function (error) {
+        if (maintenance) return start(mounts);
         showStandaloneAccessError(mounts[0], error.message || String(error));
       });
       return;
@@ -649,16 +657,19 @@
     if (hasMaxInitData) {
       maxMiniAppSession(sessionAppCode).then(function (maxSession) {
         if (!maxSession || !validEmail(maxSession.email)) {
+          if (maintenance) return start(mounts);
           showStandaloneAccessError(mounts[0], 'MAX не подключён к личному кабинету');
           return;
         }
         rememberNative(normalizeEmail(maxSession.email));
         start(mounts);
       }).catch(function (error) {
+        if (maintenance) return start(mounts);
         showStandaloneAccessError(mounts[0], error.message || String(error));
       });
       return;
     }
+    if (maintenance) return start(mounts);
     nativeSession().then(function (session) {
         if (!session.authenticated || !validEmail(session.email)) {
           redirectToAccountLogin();

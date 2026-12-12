@@ -242,16 +242,17 @@ try {
       ? await fetch(process.env.MAINTENANCE_ORIGIN+'/apps/'+app+'.html').then(response=>{assert.equal(response.status,200);return response.text()})
       : '<link rel="stylesheet" href="/assets/app-shell.css"><section id="'+app+'-app"><div class="ed-app-maintenance"><h1>На ремонте</h1><a class="ed-app-account-link ed-app-maintenance-account" href="/lk">Личный кабинет</a></div></section>'
     const paused=await browser.newPage({viewport:{width:360,height:1000}})
+    const standaloneRecipes=app==='recipes'
     await paused.route(origin+'/**',async route=>{
       const path=new URL(route.request().url()).pathname
-      if(path==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:'<meta charset="utf-8"><div data-edabalans-app="'+app+'"></div><script src="/embed.js"></script>'})
+      if(path==='/'||path==='/recipes')return route.fulfill({contentType:'text/html; charset=utf-8',body:'<meta charset="utf-8"><main data-edabalans-app="'+app+'"'+(standaloneRecipes?' data-edabalans-maintenance':'')+'></main><script src="/embed.js"></script>'})
       if(path==='/embed.js')return route.fulfill({contentType:'application/javascript',body:embed})
-      if(path==='/api/account-auth/session')return route.fulfill({json:{authenticated:true,email:'reader@example.test'}})
+      if(path==='/api/account-auth/session')return route.fulfill({json:standaloneRecipes?{authenticated:false}:{authenticated:true,email:'reader@example.test'}})
       if(path==='/apps/'+app+'.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:fragment})
       if(path==='/assets/app-shell.css')return route.fulfill({contentType:'text/css',body:appShellCss})
       return route.fulfill({contentType:'application/javascript',body:''})
     })
-    await paused.goto(origin,{waitUntil:'domcontentloaded'})
+    await paused.goto(origin+(standaloneRecipes?'/recipes':''),{waitUntil:'domcontentloaded'})
     await paused.waitForFunction(()=>!document.querySelector('.ed-loading-screen')&&document.querySelector('.ed-app-maintenance'))
     assert.equal(await paused.locator('.ed-app-maintenance').evaluate(el=>getComputedStyle(el).display),'grid')
     assert.equal(await paused.getByRole('heading',{name:'На ремонте'}).evaluate(el=>getComputedStyle(el).fontSize),'28px')
