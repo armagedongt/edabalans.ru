@@ -28,9 +28,12 @@ from app.intensive_web_access import (
     offer_user_id,
 )
 from app.models import OfferCheckout, PricingVersion, User
+from app.masterclass_offer_rules import OFFER_STAGE_DURATIONS
 from app.pricing_service import (
     CONSULT_TARIFF_CODE,
     STANDARD_TARIFF_CODE,
+    STAGED_UPSELL_BUNDLES,
+    STAGED_UPSELL_STAGES,
     GROUP_START_KEY,
     group_start_at,
     group_start_date,
@@ -48,6 +51,8 @@ from app.pricing_service import (
     serialize_entry,
     serialize_version,
     site_tariff_amount,
+    staged_upsell_code,
+    staged_upsell_enabled,
 )
 from app.product_catalog_service import catalog_index, product_public, tariff_public
 
@@ -150,9 +155,17 @@ def admin_pricing(
     )
     serialized = [serialize_version(db, version, include_entries=True) for version in versions]
     products, _ = catalog_index(db)
+    current_pricing = next((version for version in versions if version.status == "active"), None)
     return {
         "ok": True,
         "live_consumption_enabled": settings.pricing_catalog_enabled,
+        "offer_stage_hours": OFFER_STAGE_DURATIONS,
+        "staged_upsells": bool(current_pricing and staged_upsell_enabled(pricing_entry_map(db, current_pricing))),
+        "bundle_products": {
+            staged_upsell_code(stage, key): list(bundle)
+            for stage in STAGED_UPSELL_STAGES
+            for key, bundle in STAGED_UPSELL_BUNDLES.items()
+        },
         "versions": serialized,
         "product_names": {code: product["fullName"] for code, product in products.items()},
         "active_revision": next((version["revision"] for version in serialized if version["status"] == "active"), None),

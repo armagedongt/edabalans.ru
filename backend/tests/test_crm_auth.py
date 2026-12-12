@@ -340,47 +340,28 @@ def test_retired_masterclass_admin_surfaces_are_not_available() -> None:
         assert client.get(path).status_code == 404
 
 
-def test_masterclass_offers_preview_requires_authentication() -> None:
-    response = make_client().get(
-        "/admin/masterclass-offers-preview", follow_redirects=False
-    )
-    assert response.status_code == 303
-    assert response.headers["location"] == (
-        "/admin?next=/admin/masterclass-offers-preview"
-    )
-
-
-def test_masterclass_offers_preview_uses_canonical_course_sources() -> None:
+def test_old_offer_preview_redirects_to_the_owning_admin_screens() -> None:
     client = make_client()
-    login = client.post(
+    for path, target in (
+        ("/admin/masterclass-offers-preview", "/admin/pricing"),
+        ("/admin/masterclass-offers-preview?mode=client", "/admin/client-board/"),
+    ):
+        response = client.get(path, follow_redirects=False)
+        assert response.status_code == 303
+        assert response.headers["location"] == target
+        assert "Сценарный предпросмотр" not in response.text
+
+    assert client.get("/admin/pricing").text.find('id="login-form"') >= 0
+    assert client.get("/admin/client-board/api/00000000-0000-0000-0000-000000000000/current-offers").status_code == 401
+    assert client.post(
         "/admin/api/login",
         json={"username": "admin@example.com", "password": "test-admin-password"},
-    )
-    assert login.status_code == 200
-    response = client.get("/admin/masterclass-offers-preview")
-    assert response.status_code == 200
-    assert "Сценарный предпросмотр" in response.text
-    assert "/api/masterclass/admin/offer-stages" in response.text
-    assert "/api/masterclass/admin/offer-preview" in response.text
-    assert "Система рецептов" in response.text
-    assert "EdabalansMasterclassOfferView.markup(data)" in response.text
-    assert response.headers["cache-control"] == "no-store"
-    client_mode = client.get("/admin/masterclass-offers-preview?mode=client")
-    assert client_mode.status_code == 200
-    assert 'href="/admin/masterclass-offers-preview?mode=client" aria-selected="true"' in client_mode.text
-    assert 'id="scenario-mode" hidden' in client_mode.text
-    assert 'id="client-mode" class="client-mode is-active"' in client_mode.text
-    assert 'id="client-search-submit">Найти</button>' in client_mode.text
-    assert "Клиент с таким email не найден." in client_mode.text
-    assert "submit.onclick=search" in client_mode.text
-    assert "function showClient(id)" in client_mode.text
-    assert "clientInput.oninput=null" in client_mode.text
-    assert "То, что увидит клиент" not in client_mode.text
-    assert "Можно добавить к мастер-классу" in client_mode.text
-    assert "EdabalansMasterclassOfferView.headerMarkup()" in client_mode.text
-    for page in (response, client_mode):
-        assert "/admin/static/admin-shell.css" in page.text
-        assert "/admin/static/admin-shell.js" in page.text
+    ).status_code == 200
+    pricing = client.get("/admin/pricing")
+    assert pricing.status_code == 200
+    assert 'data-admin-workspace="pricing"' in pricing.text
+    assert "/admin/static/admin-workspaces.js" in pricing.text
+    assert pricing.headers["cache-control"] == "no-store"
 
 
 def test_unified_admin_assets_require_authentication() -> None:

@@ -788,10 +788,29 @@ function clientTagPanel(user){
   '<button class="control" type="button" data-action="client-tag">Добавить тег</button>','board-client-tags');
 }
 function offerPanel(p){
- const active=p.offers.map(o=>item(o.title,o.expires?'До '+stamp(o.expires):'Личный кабинет','<strong class="row-total">'+money(o.amount)+'</strong>')).join('');
  const history='<a class="control" href="/admin/client-board/?view=offers&amp;user='+encodeURIComponent(p.id)+'">История предложений</a>';
- return section('Доступные предложения',active||'<p class="muted">'+escapeHTML(p.offerState)+'</p>',
+ return section('Текущие предложения','<div data-current-offers aria-live="polite">Загружаю предложения…</div>',
    '<div class="board-offer-heading-actions">'+history+'<button type="button" class="control" data-action="offer-client" '+(p.email?'':'disabled')+'>Персональное предложение</button></div>');
+}
+async function mountCurrentOffers(pane,id){
+ const panel=pane.querySelector('[data-current-offers]');
+ if(!panel)return;
+ try{
+   const data=await window.BoardReconciliation.fetchAdmin(base+'/api/'+encodeURIComponent(id)+'/current-offers');
+   if(!panel.isConnected)return;
+   const cards=data.offers.map(offer=>{
+     const composition=[offer.package?'Пакет':'Отдельно',...offer.items].join(' · ');
+     const minutes = Math.ceil((Date.parse(offer.expires) - Date.now()) / 60000);
+     const duration = minutes >= 1440 ? Math.floor(minutes / 1440)+' д. '+Math.floor(minutes % 1440 / 60)+' ч.'
+       : minutes >= 60 ? Math.floor(minutes / 60)+' ч. '+minutes % 60+' мин.' : minutes+' мин.';
+     const term = offer.expires ? (minutes > 0 ? 'Осталось '+duration+' · до '+stamp(offer.expires) : 'Срок истёк')
+       : data.final ? 'Финальная цена' : data.confirmed ? 'Без срока окончания' : 'Срок пока не задан';
+     return item(offer.title,composition+' · '+term,'<strong class="row-total">'+money(offer.amount)+'</strong>');
+   }).join('');
+   panel.innerHTML=[data.stage,data.reason].filter(Boolean).map(text=>'<p class="muted">'+escapeHTML(text)+'</p>').join('')+cards;
+ }catch{
+   panel.textContent='Не удалось загрузить предложения. Обновите карточку.';
+ }
 }
 function notesFor(id){
  if(clients.some(person=>person.id===id))return profile(id).notes||[];
@@ -856,7 +875,7 @@ function renderGeneralDetail(pane,user,previous){
    overview:(buyer?sections.source+leadInfo+funnelPanel(pane,p.id,false):
      funnelPanel(pane,p.id,true)+leadInfo+sections.source)+clientTagPanel(user)+notesPanel(p.id)+supplementaryPanel(user,used),
    course:sections.courses,
-   access:accessPanel(p)+offerPanel({...p,offers:[],offerState:'Нет подходящих предложений'})+contactsPanel(p,user),
+   access:accessPanel(p)+offerPanel(p)+contactsPanel(p,user),
    payments:sections.payments,
    materials:section('Разборы и файлы','<p class="muted">Материалы в этой карточке пока не доступны.</p>'),
    chat:chatSection,
@@ -864,6 +883,7 @@ function renderGeneralDetail(pane,user,previous){
  pane.innerHTML=personHeader(p,false)+groups[tab];
  if(tab==='course')window.BoardCourseProgress?.mount(pane,p.id,previous);
  mountChat(pane,p.id);
+ mountCurrentOffers(pane,p.id);
  bindFunnelPanel(pane,p.id);
 }
 function renderDetail(){
@@ -907,6 +927,7 @@ function renderDetail(){
    window.BoardCourseProgress?.mount(pane,p.id,previous);
  }
  mountChat(pane,p.id);
+ mountCurrentOffers(pane,p.id);
  bindFunnelPanel(pane,p.id);
 }
 function say(text){

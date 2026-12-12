@@ -4,6 +4,7 @@
   const workspaces = [
     ["admin", "Админка", "/admin"],
     ["clients", "CRM", "/admin/client-board/"],
+    ["pricing", "Ценообразование", "/admin/pricing"],
     ["bots", "Боты", "/admin/messaging"],
     ["training", "Мои тренировки", "/admin/endurance/"],
     ["health", "Здоровье", "/admin/personal/health"],

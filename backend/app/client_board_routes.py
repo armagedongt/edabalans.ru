@@ -19,6 +19,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.auth import admin_identity, require_admin, security
+from app.access_service import course_start_is_open
 from app.client_board_calendar import change_reminder, client_consultations, client_reminders, schedule_consultation, schedule_reminder
 from app.client_board_course_progress import board_course_history
 from app.client_board_inbox import INBOX_TITLE, lead_incoming_owner, lead_incoming_page, message_signal_key
@@ -31,7 +32,7 @@ from app.client_board_records import (
 from app.config import get_settings
 from app.course_structure_service import course_context_for_user
 from app.application_access_service import APP_CODES, application_matrix_state, set_application_matrix_cell
-from app.course_access_service import COURSE_RESOURCE_CODES, course_entry_unlocked
+from app.course_access_service import COURSE_RESOURCE_CODES, active_resource_codes, course_entry_unlocked
 from app.account_auth_routes import ACCOUNT_MANAGER_EMAIL
 from app.crm_service import add_note, count_board_leads, course_access_states, list_users, update_course_access_state
 from app.crm_history import evidence_for
@@ -606,19 +607,6 @@ def card(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(g
                                 "done":bool(row and row.completed_at), "items":items,
                                 "opened_at":local(row.first_opened_at) if row else None,
                                 "completed_at":local(row.completed_at) if row else None})
-    offers = []
-    offer_state = "Нет подходящих предложений"
-    personal = confirmed_offer_payload(db, user)
-    if course or personal:
-        try:
-            offer = personal or build_offers(
-                db, user, "offers-hub", use_pricing_catalog=get_settings().pricing_catalog_enabled, readonly=True,
-            )
-            offers = [{"title":o["title"], "amount":o["price"], "expires":offer.get("expires_at")} for o in offer["offers"]]
-        except HTTPException as error:
-            if error.status_code not in (403, 409, 503):
-                raise
-            offer_state = "Предложения пока недоступны"
     seen = [{"title":o.title, "amount":float(o.amount), "date":local(o.created_at), "note":o.status}
             for o in db.scalars(select(OfferCheckout).where(OfferCheckout.user_id == user_id)
                                 .order_by(OfferCheckout.created_at.desc()).limit(12))]
@@ -635,13 +623,80 @@ def card(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(g
         "support":bool(sub), "supportUntil":local(sub.current_period_end) if sub else None,
         "next":local(sub.next_charge_at) if sub and sub.status != "cancelled" else None,
         "nextAmount":float(sub.amount) if sub and sub.status != "cancelled" and sub.next_charge_at else None,
-        "offers":offers, "offerState":offer_state, "seen":seen, "notes":notes,
+        "seen":seen, "notes":notes,
         "dqsLast":dates[-1] if dates else None, "dqsWeek":sum((now.astimezone(MOSCOW).date()-timedelta(days=6)).isoformat() <= x <= now.astimezone(MOSCOW).date().isoformat() for x in dates),
         "activity":local(activity),
         "historicalSources": evidence_for(db, user_id),
         "canClose": bool(day_payload) and all(day["done"] for day in day_payload) and not sub
         and set(bought) <= {"ACCESS_MASTERCLASS", "ACCESS_DQS"}
         and len(payments) == 1,
+    })
+
+
+
+@router.get("/api/{user_id}/current-offers")
+def board_current_offers(user_id: UUID, _: str = Depends(require_admin), db: Session = Depends(get_db)):
+    user = db.get(User, user_id)
+    if user is None or user.status != "active" or user.merged_into_user_id is not None:
+        raise HTTPException(404, "Карточка не найдена")
+    owned = active_resource_codes(db, user_id)
+    offer = confirmed_offer_payload(db, user, owned)
+    reason = None
+    if offer is None:
+        access = course_resource(owned, "ACCESS_MASTERCLASS")
+        if access not in owned:
+            return reply({"offers": [], "reason": "Нет действующего доступа к Мастер-классу."})
+        if not course_start_is_open(db, user_id, access):
+            return reply({"offers": [], "reason": "Условия для открытия Мастер-класса ещё не выполнены."})
+        first_day = db.scalar(select(MasterclassDayProgress.id).where(
+            MasterclassDayProgress.user_id == user_id, MasterclassDayProgress.day_number == 1,
+        ))
+        if first_day is None:
+            reason = "Первый день ещё не открыт. Стартовая скидка по первому дню не запущена."
+        try:
+            offer = build_offers(
+                db, user, "offers-hub", use_pricing_catalog=get_settings().pricing_catalog_enabled,
+                readonly=True, include_catalog_content=False,
+            )
+        except HTTPException as error:
+            if error.status_code not in (403, 409, 503):
+                raise
+            return reply({"offers": [], "reason": "Предложения пока недоступны."})
+
+    sources = [offer]
+    seen = set()
+    cards = []
+    for focus in offer.get("focusable_product_codes", []):
+        try:
+            sources.append(build_offers(
+                db, user, "offers-hub", focus_product_code=focus,
+                use_pricing_catalog=get_settings().pricing_catalog_enabled, readonly=True, include_catalog_content=False,
+            ))
+        except HTTPException as error:
+            if error.status_code not in (403, 409):
+                raise
+    for source in sources:
+        for item in source["offers"]:
+            key = (item.get("code") or item["title"], item["price"])
+            if key in seen:
+                continue
+            seen.add(key)
+            details = {detail["code"]: detail["name"] for detail in item.get("details", [])
+                       if detail.get("code") and detail.get("name")}
+            presentations = source.get("product_presentations") or {}
+            components = [details.get(code) or presentations.get(code, {}).get("name") or code
+                          for code in item.get("items", [])]
+            if details and all(code.startswith("ACCESS_") for code in components):
+                components = list(details.values())
+            cards.append({
+                "title": item["title"], "amount": item["price"], "items": components,
+                "package": item.get("composition") == "bundle" or len(components) > 1,
+                "expires": source.get("expires_at"),
+            })
+    return reply({
+        "offers": cards, "reason": reason if cards else reason or "Сейчас нет подходящих предложений.",
+        "stage": offer.get("stage_name"), "final": reason is None and offer.get("stage") == "standard",
+        "confirmed": bool(offer.get("confirmed_upgrade")),
     })
 
 

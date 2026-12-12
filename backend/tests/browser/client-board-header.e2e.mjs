@@ -26,6 +26,9 @@ const server=createServer(async(req,res)=>{
  if(req.method!=='GET')return reply({detail:'Просмотр без записи'},'application/json',405);
  if(url.pathname===board+'api')return reply({clients:[roster],leadCount:1,today,paymentNotifications:[]});
  if(url.pathname===board+'api/leads')return reply([people[lead]]);
+ if(url.pathname===board+'api/'+buyer+'/current-offers')return reply({
+  stage:'Итоговые цены',final:true,offers:[{title:'Пакет рецептов',amount:4000,items:['Система рецептов','Обсуждения'],package:true,expires:null}],
+ });
  if(url.pathname===board+'api/'+buyer)return reply({payments:[],bought:[],days:courseDays,openCourseCodes:['ACCESS_MASTERCLASS'],support:true,offers:[],notes:[]});
  if(url.pathname.endsWith('/course-progress'))return reply({user_id:url.pathname.split('/').at(-2),courses:[]});
  if(url.pathname.endsWith('/accesses'))return reply(access);
@@ -120,6 +123,14 @@ try {
      assert(Math.abs(edges[1][0].left-edges[0][0].right-8)<1,JSON.stringify(edges));
      assert(await page.locator('.client-row .row-status .status').first().evaluate(el=>el.scrollWidth<=el.clientWidth+1), `Client status fits at ${width}`);
      assert(await page.locator('.person-title h2').evaluate(el=>el.offsetWidth>=Math.min(el.scrollWidth,90)),`Client name fits at ${width}`);
+    }
+    if([390,1440].includes(width)){
+     await nav.getByRole('button',{name:'Доступы',exact:true}).click();
+     const current=page.locator('[data-current-offers]');
+     await current.getByText('Пакет рецептов',{exact:true}).waitFor();
+     assert.match(await current.textContent(), /Пакет .*Система рецептов.*Обсуждения.*Финальная цена.*4\s000/);
+     assert.equal(await page.getByRole('button',{name:'Персональное предложение'}).getAttribute('data-action'),'offer-client');
+     if(output)await page.screenshot({path:output+'/'+engine.name()+'-offers-'+width+'.png'});
     }
     await nav.getByRole('button',{name:'Курсы',exact:true}).click();
     const days=page.getByRole('group',{name:'Дни Мастер-класса'});

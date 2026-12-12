@@ -2237,6 +2237,7 @@ def build_offers(
     tariff_override: str | None = None,
     focus_product_code: str | None = None,
     readonly: bool = False,
+    include_catalog_content: bool = True,
 ) -> dict:
     if user is not None and stage_override is None and owned_resources_override is None:
         from app.legacy_upgrade_service import eligible, offer_payload
@@ -2707,7 +2708,7 @@ def build_offers(
         for product_code in visible_product_codes
     }
     for product_code in ("recipes", "calories", "training", "consultation", "discussion"):
-        if product_code not in product_presentations:
+        if not include_catalog_content or product_code not in product_presentations:
             continue
         html, version = read_public_site_article(db, product_code)
         product_presentations[product_code]["canonical_html"] = html

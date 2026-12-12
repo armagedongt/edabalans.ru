@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Ценообразование</title>
+  <link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg">
+  <link rel="stylesheet" href="/assets/site-typography.css">
+  <link rel="stylesheet" href="/admin/static/admin-workspaces.css">
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f3f5f7; color: #172433; font: 14px/1.45 var(--ed-font-body, Manrope, sans-serif) }
+    #admin-content { display: grid; gap: 12px; max-width: 1540px; margin: auto; padding: 14px }
+    .admin-card, .pricing-banner, .admin-error, .admin-empty { min-width: 0; padding: 14px; border: 1px solid #d5e5ee; border-radius: 12px; background: #fff }
+    .pricing-banner, .pricing-version-head, .pricing-actions, .pricing-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between }
+    .pricing-actions, .pricing-nav { justify-content: flex-start }
+    .pricing-banner h3, .pricing-version-head h2, .pricing-section h3, .pricing-history h3 { margin: 0 }
+    .pricing-banner p, .pricing-version-head p, .pricing-guide { margin: 4px 0; color: #526175 }
+    .pricing-banner.live { background: #edf8ff }
+    .pricing-meta, .pricing-table { display: grid; gap: 8px }
+    .pricing-meta { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin-block: 12px }
+    .pricing-meta label, .pricing-cell label { display: grid; gap: 4px; color: #43576a; font-weight: 650 }
+    .pricing-section { margin: 14px 0 }
+    .pricing-section h4 { margin: 10px 0 3px }
+    .pricing-row { display: grid; grid-template-columns: minmax(185px, 1.7fr) repeat(3, minmax(105px, 1fr)) minmax(94px, .7fr); gap: 8px; align-items: end; padding: 9px; border: 1px solid #d5e5ee; border-radius: 8px }
+    .pricing-name small, .pricing-cell small { display: block; color: #526175; overflow-wrap: anywhere }
+    .pricing-input, .admin-action { min-height: 36px; border: 1px solid #b9dff3; border-radius: 8px; background: #fff; color: #172433; padding: 5px 9px; font: inherit }
+    .pricing-input { width: 100%; min-width: 0 }
+    .pricing-input:disabled { background: #f3f5f7; opacity: 1 }
+    .pricing-check { display: flex; align-items: center; gap: 5px; min-height: 36px }
+    .admin-action, .pricing-nav a { color: #0879b3; text-decoration: none; font-weight: 750; cursor: pointer }
+    .admin-action.alt { background: #e6f4eb; border-color: #b7d9c4; color: #226246 }
+    .pricing-nav a { padding: 6px 9px; border: 1px solid #b9dff3; border-radius: 8px }
+    .admin-badge { padding: 4px 8px; border-radius: 8px; background: #edf8ff }
+    .admin-badge.warn { background: #fff4d8 }
+    .pricing-history button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 0; border: 0; border-bottom: 1px solid #d5e5ee; background: none; text-align: left; font: inherit; cursor: pointer }
+    .pricing-discount { font-weight: 750; color: #226246 }
+    @media (max-width: 830px) {
+      .pricing-row { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+      .pricing-name { grid-column: 1/-1 }
+    }
+    @media (max-width: 420px) {
+      #admin-content { padding: 8px }
+      .admin-card, .pricing-banner { padding: 10px }
+      .pricing-row { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    }
+  </style>
+</head>
+<body>
+  <header class="bar" data-admin-header>
+    <div class="bar-inner" data-admin-header-row>
+      <div data-admin-identity>
+        <a href="/admin" aria-label="Админка" data-admin-brand><img src="/assets/brain-logo.png" alt=""><span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span></a>
+        <h1 id="admin-title" data-admin-workspace="pricing">Ценообразование</h1>
+      </div>
+    </div>
+  </header>
+  <main id="admin-content"><p class="admin-empty">Загружаю цены…</p></main>
+  <script src="/admin/static/admin-workspaces.js" defer></script>
+  <script src="/admin/static/admin.js" defer></script>
+</body>
+</html>

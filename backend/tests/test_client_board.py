@@ -53,6 +53,55 @@ def test_board_course_dates_come_from_saved_events(monkeypatch):
     assert days[2]["stage"] == "open" and not days[2]["opened"]
 
 
+
+def test_current_offers_use_the_readonly_account_placement_and_explain_progress(monkeypatch):
+    from app.client_board_routes import board_current_offers
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    calls = []
+
+    def account_catalog(db, user, placement, **kwargs):
+        focus = kwargs.get("focus_product_code")
+        calls.append((user.id, placement, kwargs["readonly"], focus))
+        started = db.scalar(select(MasterclassDayProgress.id).where(MasterclassDayProgress.user_id == user.id))
+        return {
+            "stage": "standard" if started else "early",
+            "stage_name": "Итоговые цены" if started else "Стартовая скидка",
+            "expires_at": None if started else "2026-12-14T08:00:00+00:00",
+            "product_presentations": {"recipes": {"name": "Система рецептов"}, "discussion": {"name": "Обсуждения"}},
+            "focusable_product_codes": ["recipes"],
+            "offers": [{"title": "Система рецептов", "items": ["recipes"], "composition": "single", "price": 3000}]
+            if focus else [{"title": "Комплект", "items": ["recipes", "discussion"], "composition": "bundle", "price": 4000}],
+        }
+
+    monkeypatch.setattr("app.client_board_routes.build_offers", account_catalog)
+    with Session(engine) as db:
+        buyer, lead = User(), User()
+        course = Resource(code="ACCESS_MASTERCLASS", name="Мастер-класс")
+        db.add_all([buyer, lead, course])
+        db.flush()
+        db.add(UserAccess(user_id=buyer.id, resource_id=course.id, source="manual", granted_at=datetime.now(timezone.utc)))
+        db.flush()
+        lead_data = json.loads(board_current_offers(lead.id, db=db).body)
+        assert lead_data == {"offers": [], "reason": "Нет действующего доступа к Мастер-классу."}
+        data = json.loads(board_current_offers(buyer.id, db=db).body)
+        assert "Первый день ещё не открыт" in data["reason"]
+        assert data["offers"] == [
+            {"title": "Комплект", "items": ["Система рецептов", "Обсуждения"],
+             "package": True, "amount": 4000, "expires": "2026-12-14T08:00:00+00:00"},
+            {"title": "Система рецептов", "items": ["Система рецептов"],
+             "package": False, "amount": 3000, "expires": "2026-12-14T08:00:00+00:00"},
+        ]
+        assert not data["final"]
+        assert calls == [(buyer.id, "offers-hub", True, None), (buyer.id, "offers-hub", True, "recipes")]
+        db.add(MasterclassDayProgress(user_id=buyer.id, day_number=1))
+        db.flush()
+        final = json.loads(board_current_offers(buyer.id, db=db).body)
+        assert final["reason"] is None and final["final"]
+        assert all(offer["expires"] is None for offer in final["offers"])
+
+
 def test_client_board_reads_real_payments_and_persists_followups(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{(tmp_path / 'crm.sqlite3').as_posix()}")
     Base.metadata.create_all(engine)

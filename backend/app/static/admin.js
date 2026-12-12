@@ -62,7 +62,7 @@
 
   function setHeading(name, sub) {
     title.textContent = name;
-    kicker.textContent = sub || "Похудение — это есть!";
+    if (kicker) kicker.textContent = sub || "Похудение — это есть!";
   }
 
   function loading() { root.innerHTML = '<div class="admin-empty">Загружаю…</div>'; }
@@ -597,7 +597,7 @@
   }
 
   async function pricingCatalog() {
-    setHeading("Цены и тарифы", "ЕДИНЫЙ КАТАЛОГ");
+    setHeading("Ценообразование");
     loading();
     const payload = await api("/admin/api/pricing");
     const versions = payload.versions || [];
@@ -615,30 +615,73 @@
     const sameRevision = (left, right) => left == null && right == null || left && right && left.id === right.id && left.version_number === right.version_number && left.sha256 === right.sha256;
     const blockedDraft = selected.status === "draft" && (!selected.authoring_ready || !sameRevision(selected.base_active, payload.active_revision));
     const editable = selected.status === "draft" && !blockedDraft;
-    const sectionNames = { site_tariffs: "Три тарифа на главной странице", products: "Базовые цены продуктов", upsells: "Ступени допродаж после покупки" };
-    const grouped = (selected.entries || []).reduce((result, entry) => { (result[entry.section] ||= []).push(entry); return result; }, {});
-    const sections = Object.entries(grouped).map(([section, entries]) => `
-      <section class="pricing-section"><h3>${esc(sectionNames[section] || section)}</h3><div class="pricing-table">
-        ${entries.map((entry) => `<div class="pricing-row" data-price-code="${esc(entry.code)}">
-          <div class="pricing-name"><b>${esc((entry.code.startsWith("product.") && payload.product_names?.[entry.code.slice("product.".length)]) || entry.name)}</b><small>${esc(entry.code)}${entry.stage_code ? ` · этап ${esc(entry.stage_code)}` : ""}${entry.resource_codes.length ? ` · ${entry.resource_codes.map(esc).join(", ")}` : ""}</small></div>
-          <div class="pricing-cell"><label>БАЗОВАЯ<input class="pricing-input" data-field="regular_amount" type="number" min="0" step="0.01" value="${esc(pricingAmount(entry.regular_amount))}"></label></div>
-          <div class="pricing-cell"><label>ЗАЧЁРКНУТАЯ<input class="pricing-input" data-field="compare_at_amount" type="number" min="0" step="0.01" value="${esc(pricingAmount(entry.compare_at_amount))}"></label></div>
-          <div class="pricing-cell"><label>ЦЕНА ПРОДАЖИ<input class="pricing-input" data-field="sale_amount" type="number" min="0" step="0.01" value="${esc(pricingAmount(entry.sale_amount))}"></label></div>
+    const sectionNames = { site_tariffs: "Три тарифа на главной странице", products: "Базовые цены продуктов", upsells: "Матрица допродаж", subscriptions: "Подписки" };
+    const stageNames = { early: "Стартовая скидка", second: "Вторая ступень", review: "Финальный разбор", last_week: "Последняя неделя", standard: "Итоговые цены" };
+    const stageGuides = { early: "Стартовая скидка привязана к первому дню в действующей матрице.", second: "Следующая цена после стартовой ступени.", review: "Открывается на финальном разборе.", last_week: "Начинается после окна финального разбора.", standard: "Бессрочная цена." };
+    const grouped = (selected.entries || []).reduce((result, entry) => {
+      const section = entry.section === "offer_stages" ? "upsells" : entry.section;
+      (result[section] ||= []).push(entry);
+      return result;
+    }, {});
+    const bundleInfo = (entry) => {
+      const products = payload.bundle_products?.[entry.code] || [];
+      return products.length ? products.map(code => payload.product_names?.[code] || code).join(" · ")
+        : entry.item_count ? "Продуктов в наборе: "+entry.item_count : "";
+    };
+    const renderPricingRows = (entries) =>
+      entries.map((entry) => `<div class="pricing-row" data-price-code="${esc(entry.code)}" data-price-section="${esc(entry.section)}">
+          <div class="pricing-name"><b>${esc((entry.code.startsWith("product.") && payload.product_names?.[entry.code.slice("product.".length)]) || entry.name)}</b><small>${esc(entry.code)}${entry.stage_code ? ` · ${esc(stageNames[entry.stage_code] || entry.stage_code)}` : ""}${bundleInfo(entry) ? ` · ${esc(bundleInfo(entry))}` : ""}</small></div>
+          <div class="pricing-cell"><label>Базовая, ₽<input class="pricing-input" data-field="regular_amount" type="number" min="0" step="0.01" value="${esc(pricingAmount(entry.regular_amount))}"></label></div>
+          <div class="pricing-cell"><label>До скидки, ₽<input class="pricing-input" data-field="compare_at_amount" type="number" min="0" step="0.01" value="${esc(pricingAmount(entry.compare_at_amount))}"></label></div>
+          <div class="pricing-cell"><label>К оплате, ₽<input class="pricing-input" data-field="sale_amount" type="number" min="0" step="0.01" value="${esc(pricingAmount(entry.sale_amount))}"></label></div>
           ${entry.code === 'site.masterclass.recipes' ? `<div class="pricing-cell"><label>СТАРТ ГРУППЫ<input class="pricing-input" data-field="group_start_date" type="date" value="${esc(entry.metadata?.group_start_date || '')}"></label><small>Пусто — обычный тариф</small></div>` : ''}
           ${entry.code === 'site.masterclass.consult' ? `<div class="pricing-cell"><label>ДОПЛАТА ЗА ПОДДЕРЖКУ<input class="pricing-input" data-field="course_support_amount" type="number" min="0.01" step="0.01" value="${esc(pricingAmount(entry.metadata?.course_support_amount))}"></label></div>` : ''}
-          <label class="pricing-check"><input data-field="enabled" type="checkbox" ${entry.enabled ? "checked" : ""}> Показывать</label>
-        </div>`).join("")}
-      </div></section>`).join("");
+          ${entry.section === "site_tariffs" ? `<output class="pricing-discount" aria-label="Скидка"></output>` : ""}<label class="pricing-check"><input data-field="enabled" type="checkbox" ${entry.enabled ? "checked" : ""}> Показывать</label>
+        </div>`).join("");
+    const sections = Object.entries(grouped).map(([section, entries]) => `
+      <section id="pricing-${esc(section)}" class="pricing-section"><h3>${esc(sectionNames[section] || section)}</h3>
+        ${section === "upsells" ? [...Object.keys(stageNames), ""].map(stage => {
+          const rows = entries.filter(entry => stageNames[entry.stage_code] ? entry.stage_code === stage : !stage);
+          if (!rows.length) return "";
+          const hours = payload.offer_stage_hours?.[stage];
+          const historical = payload.staged_upsells ? rows.filter(entry => /[.]bundle[.][1-4]$/.test(entry.code)) : [];
+          const activeRows = rows.filter(entry => !historical.includes(entry));
+          return `<h4>${esc(stageNames[stage] || "Другие цены допродажи")}</h4>
+            <p class="pricing-guide">${esc(stageGuides[stage] || "")}${hours ? ` Для окна с таймером: ${esc(hours)} ч.` : ""}</p>
+            <div class="pricing-table">${renderPricingRows(activeRows)}</div>
+            ${historical.length ? `<details><summary>Резервная матрица по количеству</summary><p class="pricing-guide">Используется, когда выключена матрица именованных пакетов.</p><div class="pricing-table">${renderPricingRows(historical)}</div></details>` : ""}`;
+        }).join("") : `<div class="pricing-table">${renderPricingRows(entries)}</div>`}
+      </section>`).join("");
     root.innerHTML = `
       <div class="pricing-banner ${live ? "live" : ""}"><div><h3>${live ? "Серверный каталог включён" : "Подготовительный режим — на покупки не влияет"}</h3><p>${live ? "Новые страницы и checkout читают активную версию." : "Текущий сайт и существующая логика цен продолжают работать как раньше."}</p></div><span class="admin-badge ${live ? "" : "warn"}">${live ? "LIVE" : "ВЫКЛЮЧЕНО"}</span></div>
       <article class="admin-card ${editable ? "" : "pricing-readonly"}">
         <div class="pricing-version-head"><div><h2>Версия ${selected.version_number} · ${esc(selected.name)}</h2><p>${esc(selected.status)} · создана ${date(selected.created_at)}${selected.activated_at ? ` · опубликована ${date(selected.activated_at)}` : ""}</p></div><span class="admin-badge ${editable ? "warn" : ""}">${editable ? "ЧЕРНОВИК" : "НЕИЗМЕНЯЕМАЯ"}</span></div>
         <div class="pricing-meta"><label>НАЗВАНИЕ ВЕРСИИ<input class="pricing-input" id="pricing-name" value="${esc(selected.name)}"></label><label>КОММЕНТАРИЙ<textarea class="pricing-input" id="pricing-note">${esc(selected.note || "")}</textarea></label></div>
+
+        <nav class="pricing-nav" aria-label="Разделы цен">${Object.keys(grouped).map(section => `<a href="#pricing-${esc(section)}">${esc(sectionNames[section] || section)}</a>`).join("")}</nav>
+        <p class="pricing-guide">Цена к оплате применяется после публикации. Для тарифов на главной поле «До скидки» задаёт зачёркнутую цену. Выгода в ЛК рассчитывается от отдельных цен продуктов и зависит от уже купленного.</p>
         ${sections}
         <div class="pricing-actions">${blockedDraft ? '<p>Объедините черновик с действующей версией цен через Codex.</p>' : editable ? '<button class="admin-action" id="pricing-save">Сохранить черновик</button><button class="admin-action alt" id="pricing-publish">Опубликовать версию</button>' : '<button class="admin-action" id="pricing-create">Создать новый черновик из действующей версии</button>'}</div>
       </article>
       <article class="admin-card pricing-history"><h3>История версий</h3>${versions.map((version) => `<button class="admin-row" data-pricing-version="${version.id}"><span>v${version.version_number} · ${esc(version.name)}</span><b>${esc(version.status)}</b></button>`).join("")}</article>`;
     root.querySelectorAll("[data-pricing-version]").forEach((button) => button.onclick = () => { location.href = `/admin/pricing?version=${button.dataset.pricingVersion}`; });
+
+    const updateDiscount = (row) => {
+      const amount = (field) => row.querySelector(`[data-field="${field}"]`).value;
+      const sale = amount("sale_amount");
+      if (row.dataset.priceSection !== "site_tariffs") return;
+      const reference = Number(amount("compare_at_amount"));
+      const discount = sale === "" ? 0 : reference - Number(sale);
+      const formatted = new Intl.NumberFormat("ru-RU", {maximumFractionDigits:2});
+      row.querySelector("output").textContent = discount > 0
+        ? `−${formatted.format(discount)} ₽ · −${Math.round(discount * 100 / reference)}%` : "Без скидки";
+    };
+    root.querySelectorAll("[data-price-code]").forEach(updateDiscount);
+    root.oninput = (event) => {
+      const row = event.target.closest("[data-price-code]");
+      if (row) updateDiscount(row);
+    };
+    if (!editable) root.querySelectorAll(".pricing-input, .pricing-check input").forEach(input => { input.disabled = true; });
     if (blockedDraft) return;
     if (!editable) {
       document.getElementById("pricing-create").onclick = async () => { const result = await api("/admin/api/pricing/drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expected_active: payload.active_revision, expected_draft: null }) }); location.href = `/admin/pricing?version=${result.version.id}`; };
@@ -1419,12 +1462,12 @@
     return dashboard();
   }
 
-  document.getElementById("admin-global-search").addEventListener("submit", (event) => {
+  document.getElementById("admin-global-search")?.addEventListener("submit", (event) => {
     event.preventDefault();
     const q = new FormData(event.currentTarget).get("q").trim();
     location.href = `/admin/users${q ? `?q=${encodeURIComponent(q)}` : ""}`;
   });
-  document.getElementById("admin-logout").addEventListener("click", async () => {
+  document.getElementById("admin-logout")?.addEventListener("click", async () => {
     await fetch("/admin/api/logout", { method: "POST", credentials: "same-origin" });
     location.replace("/admin");
   });

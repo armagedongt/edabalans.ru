@@ -69,7 +69,6 @@ from app.account_onboarding_service import direct_credential_email_configuration
 from app.database import get_db
 from app.models import AdminAppEdit, ClientNote, User, UserEmail
 from app.app_service import normalize_email
-from scripts.generate_masterclass_offer_simulator import render_simulator_page
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 PRIVATE_DIARY_DIR = Path("/var/lib/edabalans/client-diaries")
@@ -424,28 +423,9 @@ def admin_web_manifest() -> Response:
 
 
 @router.get("/admin/masterclass-offers-preview", include_in_schema=False)
-def masterclass_offers_preview(
-    request: Request,
-    mode: str = "scenario",
-    credentials: HTTPBasicCredentials | None = Depends(security),
-) -> Response:
-    if not admin_identity(request, credentials):
-        return RedirectResponse(
-            "/admin?next=/admin/masterclass-offers-preview", status_code=303
-        )
-    source = render_simulator_page(mode=mode).replace(
-        "</head>",
-        '<link rel="stylesheet" href="/admin/static/admin-shell.css"></head>',
-        1,
-    ).replace(
-        "</body>",
-        '<script src="/admin/static/admin-shell.js"></script></body>',
-        1,
-    )
-    return HTMLResponse(
-        version_admin_html(source),
-        headers={"Cache-Control": "no-store"},
-    )
+def masterclass_offers_preview(mode: str = "scenario") -> Response:
+    target = "/admin/client-board/" if mode == "client" else "/admin/pricing"
+    return RedirectResponse(target, status_code=303)
 
 
 @router.get("/admin/knowledge-base", include_in_schema=False)
@@ -566,6 +546,8 @@ def admin_section(
         raise HTTPException(status_code=404, detail="Административный раздел не найден")
     if not admin_identity(request, credentials):
         return protected_file("admin-login.html")
+    if section == "pricing":
+        return protected_file("admin-pricing.html", request)
     if section in {"client-diary", "dqs", "strength", "metabolism"}:
         page = "client-dashboard.html" if section == "client-diary" and not request.url.path.endswith("/history") else "admin.html"
         source = (STATIC_DIR / page).read_text(encoding="utf-8")
