@@ -1,7 +1,7 @@
 import os
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
@@ -128,14 +128,48 @@ def test_reached_step_gates_current_contact_and_completed_event():
         assert set(by_code(notices, finished)) == {"finished"}
         assert set(by_code(notices, diary)) == {"dqs-first-entry"}
 
+        telegram = MessengerAccount(user_id=before_link.id, platform="telegram", platform_user_id="123",
+                                    source="test", linked_at=NOW - timedelta(hours=2))
         db.add_all([
-            MessengerAccount(user_id=before_link.id, platform="telegram", platform_user_id="123",
-                             source="test", linked_at=PAID),
+            telegram,
             QuestionnaireRun(user_id=before_form.id, kind="current-diet", status="skipped", submitted_at=PAID),
             DqsState(user_id=diary.id, start_date="2026-12-10", days={"1": {"p": [1]}}),
         ])
         db.commit()
         after = milestone_notifications(db, paid, now=NOW)
         assert "messenger" not in by_code(after, before_link)
+        assert "messenger-progress" not in by_code(after, before_link)
         assert "form-current-diet" not in by_code(after, before_form)
         assert "dqs-first-entry" not in by_code(after, diary)
+
+        single_link_due = NOW + timedelta(hours=22)
+        with_single_link = by_code(milestone_notifications(db, paid, now=single_link_due), before_link)
+        assert "messenger" not in with_single_link
+        assert "messenger-progress" in with_single_link
+
+        telegram.is_preferred = True
+        db.add(MessengerAccount(user_id=before_link.id, platform="max", platform_user_id="456",
+                                source="test", linked_at=NOW - timedelta(hours=1)))
+        previous_step = db.scalar(select(MasterclassStepProgress).where(
+            MasterclassStepProgress.user_id == before_link.id,
+            MasterclassStepProgress.step_id == "day-01-article-02",
+        ))
+        previous_step.completed_at = NOW
+        db.commit()
+        recently_reached = milestone_notifications(db, paid, now=single_link_due)
+        assert "messenger-progress" not in by_code(recently_reached, before_link)
+
+        due_at = NOW + timedelta(hours=24)
+        overdue = milestone_notifications(db, paid, now=due_at)
+        pending_link = by_code(overdue, before_link)["messenger-progress"]
+        assert pending_link["at"] == due_at.isoformat()
+        assert pending_link["title"] == "Проверить шаг подключения мессенджера"
+        assert "messenger" not in by_code(overdue, before_link)
+
+        db.add(MasterclassStepProgress(
+            user_id=before_link.id, day_number=1, step_index=2, step_id="day-01-messenger-link",
+            step_kind="messenger", completed_at=due_at,
+        ))
+        db.commit()
+        completed_link = milestone_notifications(db, paid, now=due_at)
+        assert "messenger-progress" not in by_code(completed_link, before_link)

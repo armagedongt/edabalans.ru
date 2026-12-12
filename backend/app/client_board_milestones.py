@@ -120,13 +120,13 @@ def milestone_notifications(
     ):
         events[user_id].setdefault(kind, aware_utc(occurred_at))
     linked = defaultdict(list)
-    for user_id, preferred in db.execute(
-        select(MessengerAccount.user_id, MessengerAccount.is_preferred).where(
+    for user_id, preferred, linked_at in db.execute(
+        select(MessengerAccount.user_id, MessengerAccount.is_preferred, MessengerAccount.linked_at).where(
             MessengerAccount.user_id.in_(ids), MessengerAccount.platform.in_(("telegram", "max")),
             MessengerAccount.linked_at.is_not(None), MessengerAccount.is_deliverable.is_(True),
         )
     ):
-        linked[user_id].append(preferred)
+        linked[user_id].append((preferred, aware_utc(linked_at)))
     policies = {row.user_id: row for row in db.scalars(
         select(UserCoursePolicy).join(Resource, UserCoursePolicy.resource_id == Resource.id).where(
             UserCoursePolicy.user_id.in_(ids), Resource.code == "ACCESS_MASTERCLASS",
@@ -150,6 +150,11 @@ def milestone_notifications(
         done_steps = completed[user_id]
         forms = questionnaires[user_id]
         notes = []
+        accounts = linked[user_id]
+        ready_at = (
+            accounts[0][1] if len(accounts) == 1
+            else next((linked_at for preferred, linked_at in accounts if preferred), None)
+        )
 
         def add(
             code: str, kind: Literal["attention", "contact"], at: datetime, title: str,
@@ -206,14 +211,21 @@ def milestone_notifications(
                 if (
                     number == latest_day and step["kind"] == "messenger" and policy and policy.course_policy_version >= 2
                     and step["id"] not in done_steps
-                    and (not linked[user_id] or len(linked[user_id]) > 1 and not any(linked[user_id]))
                 ):
                     reached = _step_reached(day, step, visit, done_steps, fully_unlocked)
-                    if reached:
+                    if reached and ready_at is None:
                         add(
                             "messenger", "attention", reached + timedelta(hours=24), "Помочь подключить мессенджер",
                             "Клиент дошёл до подключения, но в кабинете ещё нет готового канала уведомлений.",
                             "Удобнее получать сообщения в Telegram или MAX? Показать, как подключить или выбрать основной?",
+                            day=number,
+                        )
+                    elif reached:
+                        add(
+                            "messenger-progress", "attention", max(reached, ready_at) + timedelta(hours=24),
+                            "Проверить шаг подключения мессенджера",
+                            "Мессенджер подключён, а шаг курса больше суток остаётся незачтённым.",
+                            "Получилось открыть шаг «Подключить мессенджер» и перейти к следующему материалу?",
                             day=number,
                         )
 
