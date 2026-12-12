@@ -106,6 +106,18 @@ try {
      }));
      assert(rows.every(row=>Math.abs(row.h-36)<1),JSON.stringify(rows));
      assert(Math.abs(rows[0].y-rows[1].y)<1&&Math.abs(rows[2].y-rows[3].y)<1,JSON.stringify(rows));
+     const edges=await page.locator('#workspace').evaluate(el=>{
+      const rect=selector=>el.querySelector(selector).getBoundingClientRect();
+      return [
+       [rect('.filters'),rect('.search'),rect('.list-card')],
+       [rect('.person-row'),rect('.person-tabs'),rect('.stats')],
+      ].map(column=>column.map(({left,right,top})=>({left,right,top})));
+     });
+     for(const column of edges){
+      assert(column.every(row=>Math.abs(row.left-column[2].left)<1&&Math.abs(row.right-column[2].right)<1),JSON.stringify(edges));
+     }
+     assert(Math.abs(edges[0][2].top-edges[1][2].top)<1,JSON.stringify(edges));
+     assert(Math.abs(edges[1][0].left-edges[0][0].right-8)<1,JSON.stringify(edges));
      assert(await page.locator('.person-title h2').evaluate(el=>el.offsetWidth>=Math.min(el.scrollWidth,90)),`Client name fits at ${width}`);
     }
     await nav.getByRole('button',{name:'Курсы',exact:true}).click();
