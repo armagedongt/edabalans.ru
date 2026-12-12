@@ -396,7 +396,7 @@ def test_unified_shell_is_loaded_by_main_admin_surfaces() -> None:
         json={"username": "admin@example.com", "password": "test-admin-password"},
     )
     assert login.status_code == 200
-    for path in ("/admin?view=menu", "/crm", "/admin/content", "/admin/library", "/admin/knowledge-base", "/admin/courses", "/admin/products"):
+    for path in ("/crm", "/admin/content", "/admin/library", "/admin/knowledge-base", "/admin/courses", "/admin/products"):
         response = client.get(path)
         assert response.status_code == 200, path
         assert "/admin/static/admin-shell.css" in response.text, path
@@ -426,7 +426,17 @@ def test_login_creates_shared_admin_session() -> None:
     board = client.get("/admin/client-board/")
     assert board.status_code == 200
     assert 'id="workspace"' in board.text
-    assert "Разделы админки" in client.get("/admin?view=menu").text
+    old_catalog = client.get("/admin?view=menu", follow_redirects=False)
+    assert old_catalog.status_code == 303
+    assert old_catalog.headers["location"] == "/admin?section=project&layout=list&applications=managed"
+    contextual_catalog = client.get(
+        "/admin/?view=menu&section=technical&user=00000000-0000-4000-8000-000000000001",
+        follow_redirects=False,
+    )
+    assert contextual_catalog.status_code == 303
+    assert contextual_catalog.headers["location"] == (
+        "/admin?section=technical&user=00000000-0000-4000-8000-000000000001&layout=list&applications=managed"
+    )
 
 
 def test_login_rejects_wrong_password() -> None:

@@ -20,7 +20,13 @@
   const favoritesKey = "edabalans-admin-hub-favorites";
   const defaultFavorites = ["/admin/strength", "/admin/dqs", "https://похудение-это-есть.рф/lk", "/admin/client-board/"];
   let favorites;
-  let selected = tabs.find(tab => tab.dataset.section === new URLSearchParams(location.search).get("section")) || tabs[0];
+  const pageParams = new URLSearchParams(location.search);
+  const managedApplications = pageParams.get("applications") === "managed";
+  const targetClient = pageParams.get("user") || "";
+  const carriesClient = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(targetClient);
+  const applicationPaths = new Set(["/admin/dqs", "/admin/strength", "/admin/metabolism"]);
+  const clientPaths = new Set([...applicationPaths, "/admin/client-board/", "/admin/client-diary", "/admin/marketing"]);
+  let selected = tabs.find(tab => tab.dataset.section === pageParams.get("section")) || tabs[0];
   let entries = null;
 
   function readFavorites() {
@@ -62,8 +68,13 @@
   }
 
   function makeCard(entry) {
-    const url = safeLink(entry.hub_url || entry.url);
+    const workspace = safeLink(entry.url);
+    const isAdminLink = workspace?.origin === location.origin;
+    const needsClient = isAdminLink && carriesClient && clientPaths.has(workspace.pathname);
+    const opensManagedApp = isAdminLink && managedApplications && applicationPaths.has(workspace.pathname);
+    const url = needsClient || opensManagedApp ? workspace : safeLink(entry.hub_url || entry.url);
     if (!url) return null;
+    if (needsClient && !url.searchParams.has("user")) url.searchParams.set("user", targetClient);
     const item = element("li", "hub-card-item");
     const anchor = element("a", "hub-card");
     anchor.href = url.href;

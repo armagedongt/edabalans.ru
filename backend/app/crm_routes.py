@@ -356,7 +356,12 @@ def admin_index(
 ) -> Response:
     if admin_identity(request, credentials):
         if request.query_params.get("view") == "menu":
-            return protected_file("admin-catalog.html", request)
+            params = dict(request.query_params)
+            params.pop("view")
+            params.setdefault("section", "project")
+            params.setdefault("layout", "list")
+            params["applications"] = "managed"
+            return RedirectResponse("/admin?" + urlencode(params), status_code=303)
         return protected_file("admin-hub.html", request)
     return protected_file("admin-login.html")
 

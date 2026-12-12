@@ -95,8 +95,7 @@ const server = createServer((request, response) => {
   const url = new URL(request.url, "http://127.0.0.1");
   if (url.pathname === "/admin") {
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    const page = url.searchParams.get("view") === "menu" ? "admin-catalog.html" : "admin-hub.html";
-    return response.end(readFileSync(path.join(staticRoot, page)));
+    return response.end(readFileSync(path.join(staticRoot, "admin-hub.html")));
   }
   if (url.pathname === "/favicon.png") {
     response.writeHead(200, { "Content-Type": "image/png" });
@@ -342,9 +341,34 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   await page.close();
 }
 
+{
+  const page = await browser.newPage();
+  const client = "00000000-0000-4000-8000-000000000001";
+  const catalog = page.locator("#hub-panel");
+  await page.goto(`http://127.0.0.1:${port}/admin?section=project&layout=list&applications=managed`);
+  await catalog.waitFor();
+  for (const pathname of ["/admin/dqs", "/admin/strength", "/admin/metabolism"]) {
+    assert.equal(await catalog.locator(`a[href$="${pathname}"]`).count(), 1, pathname);
+  }
+  await page.goto(`http://127.0.0.1:${port}/admin?section=project&layout=list&user=${client}`);
+  await catalog.waitFor();
+  for (const pathname of ["/admin/client-board/", "/admin/client-diary", "/admin/dqs", "/admin/strength", "/admin/metabolism", "/admin/marketing"]) {
+    const link = catalog.locator(`a[href*="${pathname}"][href*="user=${client}"]`);
+    assert.equal(await link.count(), 1, pathname);
+  }
+  assert.equal(await catalog.locator('a[href*="/admin/messaging"][href*="user="]').count(), 0);
+  assert.equal(await catalog.locator('a[href*="/lk"][href*="user="]').count(), 0);
+  await page.goto(`http://127.0.0.1:${port}/admin?section=project&user=invalid-client`);
+  await catalog.waitFor();
+  const dqs = catalog.getByRole("link", {name: /^Баланс продуктовых категорий/});
+  assert.equal(await dqs.getAttribute("href"), new URL("https://похудение-это-есть.рф/dqs").href);
+  assert.equal(await catalog.locator('a[href*="user=invalid-client"]').count(), 0);
+  await page.close();
+}
+
 for (const width of [360, 430, 759, 761, 768, 1440]) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
-  await page.goto(`http://127.0.0.1:${port}/admin?view=menu`);
+  await page.goto(`http://127.0.0.1:${port}/admin/courses`);
   await page.getByRole("link", { name: "Финансовая модель" }).waitFor();
   assert.ok(await page.locator(".admin-brand img").evaluate((node) => node.complete && node.naturalWidth > 0));
   assert.equal(await page.getByText("Служебное", { exact: true }).count(), 1);

@@ -77,7 +77,7 @@
 |---|---|
 | Названия, продукты, домены, каналы, боты и контакты | `knowledge-base/PROJECT_IDENTITY.md`, `knowledge-base/PRODUCT_CATALOG.md` |
 | CRM, единый клиент и импорт | `CRM_CORE_DESIGN.md`, `CRM_DATA_MODEL.md` |
-| Клиентские приложения DQS/силовые/метаболизм | `APPLICATION_PLATFORM.md` |
+| Клиентские приложения, права и интерфейс | [Карта приложений](APPLICATION_PLATFORM.md#карта-приложений) → справочник каждого продукта и [брендбук](knowledge-base/SITE_TYPOGRAPHY.md) |
 | Расчёт прогрессии силовых: модель, источники, сравнение с ИИ и возвращение к исследованию | [Точка возврата](knowledge-base/modules/strength/PROGRESSION.md), модуль `products.strength` |
 | Рецепты: продукты и КБЖУ, приложение, материалы, карточки, история и доступ | `knowledge-base/RECIPE_CONTOUR.md` → владельцы частей |
 | Создание и загрузка приложений курсов | `knowledge-base/COURSE_APPLICATION_STANDARD.md` |
