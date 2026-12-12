@@ -34,6 +34,10 @@
   --ed-work-action:#0879b3;
   --ed-work-hover:#086a9d;
   --ed-work-soft:#edf8ff;
+  --ed-app-header-space:6px;
+  --ed-header-control-radius:8px;
+  --ed-disclosure-chevron-box:20px;
+  --ed-disclosure-chevron-icon:16px;
   --ed-work-border:#b9dff3;
   --ed-work-selected:#d9effb;
   --ed-color-deep-blue:#1262ee;

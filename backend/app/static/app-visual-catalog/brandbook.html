@@ -94,6 +94,9 @@
     .brandbook-dev code{overflow-wrap:anywhere}
     .compact-header-demo{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--ed-work-border);border-radius:var(--ed-control-radius)}
     .compact-header-demo strong{font-size:16px;line-height:1.3}
+    .header-spacing-demo{display:grid;gap:var(--ed-app-header-space,6px);max-width:380px;margin:12px 0;padding:var(--ed-app-header-space,6px);border:1px solid var(--ed-work-border);border-radius:8px;background:#fff}
+    .header-spacing-demo output{box-sizing:border-box;display:flex;align-items:center;min-height:32px;padding:0 8px;border:1px solid var(--ed-work-border);border-radius:8px;color:var(--ed-work-action);font-size:13px;font-weight:700}
+    .header-spacing-demo svg{display:block;width:var(--ed-disclosure-chevron-box,20px);height:var(--ed-disclosure-chevron-box,20px);margin-inline-start:auto;border-radius:6px;padding:2px;box-sizing:border-box;background:var(--ed-work-soft);fill:none;stroke:currentColor;stroke-width:1.75}
     .application-header-demo{display:grid;grid-template-columns:max-content minmax(0,1fr) 36px;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--ed-work-border);border-radius:var(--ed-control-radius)}
     .application-header-demo .header-account-example{min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;justify-self:start;padding:6px 8px;border:1px solid var(--ed-work-border);border-radius:8px;color:var(--ed-work-action);font-size:13px;text-decoration:none}
     .compact-header-demo .tool{text-decoration:none}
@@ -149,6 +152,23 @@
         <a class="tool" href="#dialogs" aria-label="К примерам окон"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></a>
       </div>
       <p>Вложенный экран: возврат, короткое название и нужные действия.</p>
+      <ul>
+        <li>Админка на ПК: фирменный блок, выбор раздела, выбор клиента и действия в одной строке. «Админка» первая в списке разделов.</li>
+        <li>На телефоне скрывайте фирменный блок целиком при нехватке места. У владельца приложения на узком экране выбор клиента занимает тонкую строку внутри общей белой поверхности.</li>
+        <li>Выбор клиента: белый фон, голубой контур, шеврон на отдельной светло-голубой плашке. Текст помещается в одну строку.</li>
+        <li>Сохраните предметную часть экрана при обновлении шапки. Дополнительный правый отступ у таблиц нужен в свёрнутом дашборде клиента на ПК.</li>
+      </ul>
+      <h3>Белая шапка приложения на телефоне</h3>
+      <div class="header-spacing-demo" aria-label="Образец отступов шапки Силовых">
+        <output>client@example.ru<svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chevron-down"/></svg></output>
+        <output>Шаблон<svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chevron-down"/></svg></output>
+        <output>№1 · 8 мин · 55 ккал · 9 дек</output>
+      </div>
+      <ul>
+        <li>Один белый фон под всеми рядами. Верхний отступ, зазоры между рядами и нижний отступ одинаковые, по 6 px. У скруглённой шапки одинаковые наружные отступы сверху и по бокам.</li>
+        <li>Клиент, шаблон и раздел раскрываются одной и той же светло-голубой плашкой. Место экономит текст, размер шеврона сохраняется.</li>
+        <li>Иконка сохраняет размер, пока размер кнопки тот же. Кнопки инструментов в ряду одной высоты. Узкую шапку освобождают короткие подписи, отдельные действия переходят в свой список только когда для них не хватает места.</li>
+      </ul>
       <h3>Приложение и почта</h3>
       <div class="application-header-demo" aria-label="Пример шапки приложения">
         <span class="ed-anchored-app-switch"><button type="button" data-brandbook-app-title aria-label="Выбрать приложение">DQS</button></span>

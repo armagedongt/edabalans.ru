@@ -78,10 +78,92 @@ try{
    await root.locator('[data-help=balance]').click();const help=root.locator('#help');assert.equal(await help.evaluate(e=>e.open),true);await capture(app+'-'+mode+'-help-'+width);await help.locator('[data-close]').click();
   }else if(app==='strength'){
    await page.waitForFunction(()=>{const r=document.querySelector('#strength-app');return r?.dataset.journalHeader===(r.clientWidth<700?'mobile':'desktop');});
-   await root.locator('.st-journal-mode-buttons [data-journal-mode-choice=training]').click();
-   const add=root.locator('[data-add-session-index="0"]').first();await add.click();const modal=root.locator('.st-modal-bg .st-modal');await modal.waitFor();assert.equal(await modal.locator('.st-modal-close').count(),1);await capture(app+'-'+mode+'-dialog-'+width);await modal.locator('.st-modal-close').click();await modal.waitFor({state:'detached'});await page.waitForFunction(()=>document.activeElement?.dataset.addSessionIndex==='0');
-   if (await root.locator('.st-template-options .st-template-edit').count()) await root.locator('.st-template-select summary').click();
-   await root.getByRole('button',{name:'Управление шаблонами',exact:true}).click();await root.locator('.st-template-board').waitFor();
+   const mobile=await root.getAttribute('data-journal-header')==='mobile';
+   async function chooseView(mode){
+    const controls=root.locator(mobile?'.st-journal-mode-mobile':'.st-journal-mode-buttons');
+    if(mobile)await controls.locator('summary').click();
+    await controls.locator('[data-journal-mode-choice="'+mode+'"]').click();
+    assert.equal(await root.getAttribute('data-journal-mode'),mode);
+   }
+   const dates=root.locator('.st-date-viewport');
+   const original=await dates.boundingBox();
+   for(const mode of ['workouts','exercise','training']){
+    await chooseView(mode);
+    const header=await dates.boundingBox();
+    assert(Math.abs(header.y-original.y)<1&&Math.abs(header.height-original.height)<1,'Date strip stays in place in every journal mode');
+    assert(await dates.evaluate(el=>{
+     const strip=getComputedStyle(el);
+     const toolbar=getComputedStyle(el.previousElementSibling);
+     return getComputedStyle(el.parentElement).backgroundColor==='rgb(255, 255, 255)' &&
+      strip.backgroundColor==='rgba(0, 0, 0, 0)' && toolbar.backgroundColor==='rgba(0, 0, 0, 0)' &&
+      strip.borderBottomStyle!=='dashed';
+    }),'Both rows leave the shared white header and its border visible');
+    assert.equal(await root.locator('.st-history-column [data-workout-header]').count(),0);
+    assert(await root.locator('.st-template-row').isVisible(),'Templates stay in the workout journal toolbar');
+   }
+   if(mobile){
+    assert.equal(await root.locator('.st-plan-visibility-toggle').isVisible(),false);
+    if(mode==='owner'){
+     const gaps=await root.locator('.st-session-sticky').evaluate(header=>{
+      const frame=header.getBoundingClientRect();
+      const rows=['.ed-client-button','.st-toolbar-add','.st-session-number']
+       .map(selector=>header.querySelector(selector).getBoundingClientRect());
+      return [rows[0].top-frame.top,rows[1].top-rows[0].bottom,
+       rows[2].top-rows[1].bottom,frame.bottom-rows[2].bottom];
+     });
+     assert(gaps.every(gap=>Math.abs(gap-6)<1),'The client, controls and dates are separated by 6px');
+     const disclosures=await root.locator('.st-session-sticky').evaluate(header=>{
+      const client=header.querySelector('.ed-client-button');
+      const template=header.querySelector('.st-template-select > summary');
+      const clientChevron=getComputedStyle(client,'::after');
+      const templateChevron=getComputedStyle(template.querySelector('.st-template-chevron'));
+      return [clientChevron,templateChevron].map((badge,index)=>({
+       width:badge.width,height:badge.height,radius:getComputedStyle(index===0?client:template).borderRadius
+      }));
+     });
+     assert.deepEqual(disclosures,[{width:'20px',height:'20px',radius:'8px'},{width:'20px',height:'20px',radius:'8px'}],
+      'Client and template disclosures use the same corners and chevron badge');
+    }
+   }
+   assert.equal(await root.locator('.st-journal-canvas [data-add-session-index]:visible').count(),0);
+   await dates.locator('.st-session-number').first().click();
+   const overview=root.locator('.st-workout-overview');
+   const add=overview.locator('[data-add-session-index]');await add.click();
+   const modal=root.locator('.st-modal-bg:not(.st-overview-screen) .st-modal');await modal.waitFor();
+   assert.equal(await modal.locator('.st-modal-close').count(),1);
+   await capture(app+'-'+mode+'-dialog-'+width);
+   await modal.locator('.st-modal-close').click();await modal.waitFor({state:'detached'});
+   await overview.getByRole('button',{name:'Закрыть',exact:true}).click();
+   await overview.waitFor({state:'detached'});
+   const templateEdit=root.locator('.st-session-toolbar').getByRole('button',{name:'Управление шаблонами',exact:true});
+   if(mobile&&mode==='owner'){
+    const view=page.viewportSize();
+    const tools=root.locator('.st-session-toolbar :is(.st-history-controls button svg, .st-journal-mode-mobile summary svg, .st-header-tools .st-icon-link svg, .ed-switch-icon svg, .st-template-chevron):visible');
+    const iconWidths=()=>tools.evaluateAll(icons=>icons.map(icon=>icon.getBoundingClientRect().width));
+    const wideIcons=await iconWidths();
+    await templateEdit.waitFor({state:'visible'});
+    await page.setViewportSize({...view,width:768});
+    await page.waitForFunction(()=>document.querySelector('#strength-app').dataset.journalHeader==='desktop');
+    await root.locator('.st-template-select > summary').waitFor();
+    await templateEdit.waitFor({state:'hidden'});
+    const templateLabel=await root.locator('.st-template-select > summary > span').first().evaluate(label=>({
+     name:label.textContent, available:label.clientWidth, needed:label.scrollWidth
+    }));
+    assert(templateLabel.available>=templateLabel.needed,JSON.stringify(templateLabel));
+    await page.setViewportSize({...view,width:360});
+    await page.waitForFunction(()=>document.querySelector('#strength-app').dataset.journalHeader==='mobile');
+    await templateEdit.waitFor({state:'hidden'});
+    assert.deepEqual(await iconWidths(),wideIcons,'Narrowing the template control keeps the icon sizes');
+    await root.locator('.st-template-select summary').click();
+    const editOption=root.locator('.st-template-options').getByRole('button',{name:'Изменить',exact:true});
+    await editOption.click();
+    await root.locator('.st-template-board').waitFor();
+    await capture(app+'-'+mode+'-template-edit-360');
+    await page.setViewportSize(view);
+   }else{
+    await templateEdit.click();
+    await root.locator('.st-template-board').waitFor();
+   }
    const remove=root.locator('[onclick="ST.removeTemplate(1)"]');await remove.click();const editor=page.locator('.st-action-dialog[open]');await editor.waitFor();await capture(app+'-'+mode+'-editor-'+width);await editor.getByRole('button',{name:'Закрыть',exact:true}).click();await editor.waitFor({state:'detached'});assert.equal(await remove.evaluate(e=>e===document.activeElement),true);await remove.click();await editor.waitFor();await page.mouse.click(0,0);await editor.waitFor({state:'detached'});assert.equal(await root.getByRole('textbox',{name:'Название шаблона 1',exact:true}).inputValue(),'Верх');
   }else{
    await root.locator('.open-library').click();const library=root.locator('.recipe-library');assert.equal(await library.evaluate(e=>e.open),true);await capture(app+'-'+mode+'-library-'+width);await library.locator('.close-library').click();assert.equal(await root.locator('.open-library').evaluate(e=>e===document.activeElement),true);

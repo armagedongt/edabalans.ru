@@ -10,6 +10,8 @@ const browser=await chromium.launch();const results=[];
 async function selectJournalMode(page,mode){
  const root=page.locator('#strength-app');
  if(await root.getAttribute('data-journal-mode')===mode)return;
+ const eye=root.locator('.st-journal-mode-mobile summary');
+ if(await eye.isVisible())await eye.click();
  await root.locator('[data-journal-mode-choice="'+mode+'"]:visible').click();
 }
 const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[360,430,768,1440,1919].map(width=>[width,'prefetched','']),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure])];
@@ -67,7 +69,7 @@ for(const [width,mode,failure] of cases){
  if(width===430&&!failure)await page.screenshot({path:`${out}/${mode}-shared-loader.png`});
  }
  releaseInitial();
- try{await page.locator('.st-session-toolbar .st-mode-tool:visible').first().waitFor();await selectJournalMode(page,'training');await page.locator('.st-history-row').waitFor();}
+ try{await page.locator('.st-session-toolbar :is(.st-mode-tool,.st-journal-mode-mobile summary):visible').first().waitFor();await selectJournalMode(page,'training');await page.locator('.st-history-row').waitFor();}
  catch(error){
   const snapshot=await page.evaluate(()=>({body:document.body.innerText.slice(0,1500),visibility:document.querySelector('#strength-app')?getComputedStyle(document.querySelector('#strength-app')).visibility:null})).catch(()=>null);
   console.error('Strength entry readiness failure:',JSON.stringify({width,mode,failure,errors,reads,snapshot}));throw error;
@@ -146,7 +148,7 @@ for(const [width,mode,failure] of cases){
     results.push({width,mode,view,pinch:{before,after},singleFingerSwipe:true});
    }
    const savedScale=await page.locator('.st-scale-button').inputValue();
-   await page.reload();await page.locator('.st-session-toolbar .st-mode-tool:visible').first().waitFor();
+   await page.reload();await page.locator('.st-session-toolbar :is(.st-mode-tool,.st-journal-mode-mobile summary):visible').first().waitFor();
    assert.equal(await page.locator('.st-scale-button').inputValue(),savedScale,'gesture scale survives reopening the standalone shell');
   }
   if(width===1440){
