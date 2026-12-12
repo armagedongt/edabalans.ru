@@ -18,7 +18,7 @@ const source = html.slice(html.indexOf('function tutorialStorageKey()'), html.in
 assert.ok(source.length > 100);
 function browser(completed=false, brokenStorage=false) {
   const storage = new Map(), timers = [], events = [], alerts = [];
-  const c = {currentUser:{email:'one@example.test', tutorialCompleted:completed},
+  const c = {APP_CONTEXT:{}, currentUser:{email:'one@example.test', tutorialCompleted:completed},
     TUTORIAL_PREFIX:'dqs_tutorial_seen_', tutorialStep:0, shown:0, closed:0,
     localStorage:{getItem(k){if(brokenStorage) throw Error('blocked'); return storage.get(k);},
       setItem(k,v){if(brokenStorage) throw Error('blocked'); storage.set(k,v);}},
@@ -64,6 +64,9 @@ function browser(completed=false, brokenStorage=false) {
   failed.c.tutorialStep=4; await failed.c.tutorialNext();
   assert.equal(failed.c.closed,0); assert.equal(failed.events.length,0);
   assert.equal(failed.c.currentUser.tutorialCompleted,false); assert.equal(failed.alerts.length,1);
+  const readonly=browser(); readonly.c.APP_CONTEXT.readOnly=true;
+  await readonly.c.completeTutorial();
+  assert.equal(readonly.events.length,0); assert.equal(readonly.c.currentUser.tutorialCompleted,false);
 })().catch(e=>{console.error(e);process.exit(1);});
 """
         result = subprocess.run([node, "-e", script], cwd=ROOT, capture_output=True, text=True)
