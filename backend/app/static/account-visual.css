@@ -699,7 +699,7 @@ body:has(#account-app[data-account-layout="compact"] .application-grid) .eb-foot
 #account-app[data-account-layout] .account-head h1{font-size:clamp(16px,2.1vw,20px);line-height:1.08}
 #account-app[data-account-layout] .account-head-brand .account-kicker{height:16px;margin-bottom:2px}
 #account-app[data-account-layout] .account-kicker::before{height:16px}
-#account-app[data-account-layout] .account-head .ed-app-switch-bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(168px,1fr);margin:0;width:100%;gap:6px}
+#account-app[data-account-layout] .account-head .ed-app-switch-bar{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,1fr);margin:0;width:100%;gap:6px}
 #account-app[data-account-layout] .account-head .ed-app-switch-bar>.ed-anchored-app-switch{max-width:none}
 #account-app[data-account-layout] .account-head .account-session{width:100%}
 #account-app[data-account-layout] .account-head :is(.account-profile-toggle,.ed-app-switch-button){width:100%;min-height:36px}
