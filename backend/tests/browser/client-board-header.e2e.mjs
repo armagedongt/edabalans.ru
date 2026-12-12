@@ -118,6 +118,7 @@ try {
      }
      assert(Math.abs(edges[0][2].top-edges[1][2].top)<1,JSON.stringify(edges));
      assert(Math.abs(edges[1][0].left-edges[0][0].right-8)<1,JSON.stringify(edges));
+     assert(await page.locator('.client-row .row-status .status').first().evaluate(el=>el.scrollWidth<=el.clientWidth+1), `Client status fits at ${width}`);
      assert(await page.locator('.person-title h2').evaluate(el=>el.offsetWidth>=Math.min(el.scrollWidth,90)),`Client name fits at ${width}`);
     }
     await nav.getByRole('button',{name:'Курсы',exact:true}).click();
