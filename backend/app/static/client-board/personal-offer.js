@@ -61,7 +61,7 @@
       const select = document.createElement('select');
       select.dataset.appCode = code;
       for (const [value, text] of [
-        ['', 'Как обычно'], ['1', 'Дать право'], ['2', 'Открыть сразу'],
+        ['', '—'], ['1', 'Право'], ['2', 'Открыто'],
       ]) select.add(new Option(text, value));
       label.append(name, select);
       list.append(label);
@@ -277,14 +277,13 @@
       '<p class="board-offer-mode" data-existing-rights hidden>Галочки в рамке уже есть у клиента. В предложение попадут только добавленные доступы.</p>' +
       '<table class="board-offer-table" aria-label="Доступы после оплаты"><thead><tr><th scope="col">Курс</th><th scope="col">Право</th><th scope="col">Старт</th><th scope="col">Открыто</th></tr></thead><tbody></tbody></table>' +
       '<fieldset data-offer-apps hidden><legend>Приложения</legend>'+
-      '<p class="board-offer-mode">«Как обычно» сохраняет правила программы. «Дать право» добавляет приложение в предложение, а «Открыть сразу» ещё и включает вход сразу после оплаты.</p>'+
       '<div data-offer-app-list></div></fieldset>'+
       '<div class="board-offer-amounts"><label>К оплате, ₽<input name="final_amount" type="number" min="0.01" max="10000000" step="0.01" inputmode="decimal" required></label>' +
       '<label>Обычная цена, ₽<input name="standard_amount" type="number" min="0" max="10000000" step="0.01" inputmode="decimal" placeholder="По желанию"></label>' +
-      '<label>Срок ссылки, дней<input name="expires_days" type="number" min="1" max="365" value="14" step="1" inputmode="numeric" required></label></div>' +
+      '<label>Срок ссылки, дней<input name="expires_days" type="number" min="1" max="365" value="14" step="1" inputmode="numeric" required></label><button class="primary" type="submit" data-offer-submit>Сформировать ссылку</button></div>' +
       '<label data-offer-delivery hidden>Способ открытия<select name="delivery"><option value="checkout">Страница оплаты</option><option value="account">Ссылка для текущего ЛК</option></select></label>' +
       '<p data-offer-error role="alert" hidden></p>' +
-      '<div class="board-offer-actions"><button class="primary" type="submit" data-offer-submit>Сформировать ссылку</button></div></form>' +
+      '</form>' +
       '<section data-offer-output hidden><label>Ссылка <input type="text" readonly></label>' +
       '<label hidden>Сообщение для клиента<textarea readonly></textarea></label>' +
       '<div class="board-offer-actions"><a class="control" target="_blank" rel="noopener">Открыть</a><button type="button" class="primary" data-offer-copy>Скопировать</button></div>' +

@@ -5,7 +5,19 @@
   const params = new URLSearchParams(location.search);
   const view = params.get("view");
   const active = ["reconciliation", "history", "historical-sales"].includes(view);
-  const panel = document.querySelector("#board-reconciliation");
+  const page = document.querySelector("#board-reconciliation");
+  const queueDialog = document.querySelector("#board-queue-dialog");
+  const queueTrigger = document.querySelector('[data-board-view="reconciliation"]');
+  const panel = !active ? queueDialog?.querySelector("[data-queue-content]") : page;
+
+  queueTrigger?.addEventListener("click", event => {
+    if (active || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || queueDialog.open) return;
+    event.preventDefault();
+    panel.innerHTML = '<p class="empty" role="status">Загружаю данные…</p>';
+    queueDialog.showModal();
+    showQueue().catch(showError);
+  });
+  queueDialog?.addEventListener("close", () => queueTrigger.focus({preventScroll:true}));
   const states = {open: "Открытые", deferred: "Отложенные", closed: "Закрытые", archive: "Архив без карточки"};
   const pageSize = 50;
   let state = Object.hasOwn(states, params.get("status")) ? params.get("status") : "open";
@@ -70,12 +82,14 @@
     fetchAdmin(apiRoot + "?state=open&limit=1").then(data => updateOpenCount(data.state_counts?.open)).catch(() => {});
   }
 
-  if (!active || !panel) return;
-  document.querySelector("#workspace").hidden = true;
-  panel.hidden = false;
-  panel.innerHTML = '<p class="empty" role="status">Загружаю данные…</p>';
-  if (view === "reconciliation") document.querySelector('[data-board-view="reconciliation"]')?.setAttribute("aria-current", "page");
-  if (view === "historical-sales") document.querySelector('[data-board-view="sales"]')?.setAttribute("aria-current", "page");
+  if (!panel) return;
+  if (active) {
+    document.querySelector("#workspace").hidden = true;
+    panel.hidden = false;
+    panel.innerHTML = '<p class="empty" role="status">Загружаю данные…</p>';
+    if (view === "reconciliation") queueTrigger?.setAttribute("aria-current", "page");
+    if (view === "historical-sales") document.querySelector('[data-board-view="sales"]')?.setAttribute("aria-current", "page");
+  }
 
   async function fetchAdmin(path, method = "GET", data = null, signal = undefined) {
     const response = await fetch(path, {
@@ -126,7 +140,7 @@
     updateOpenCount(stateCounts.open);
     const categories = Object.entries(data.category_counts || {}).sort(([a], [b]) => a.localeCompare(b, "ru"));
     if (category && !categories.some(([name]) => name === category)) categories.push([category, 0]);
-    panel.innerHTML = `<h2 class="board-history-title">Непонятки</h2>
+    panel.innerHTML = `${active ? '<h2 class="board-history-title">Непонятки</h2>' : ""}
       <section class="card board-history-card">
         <nav class="tabs board-history-actions" aria-label="Состояние вопросов">${Object.entries(states).map(([key, title]) =>
           `<button type="button" data-queue-state="${key}" aria-pressed="${key === state}">${title}${stateCounts[key] == null ? "" : ` (${stateCounts[key]})`}</button>`).join("")}</nav>
@@ -141,11 +155,15 @@
             <span class="muted" role="status"></span>
           </form></details>`}
       </section>
+      ${archive ? "" : '<details class="card board-history-card" data-access-review-queue><summary>Проверка доступов</summary><div data-access-review-list></div></details>'}
       ${data.rows.length ? archive ? `<section class="card board-history-card">${records(data.rows)}</section>` : data.rows.map(question).join("") : '<p class="empty">Пока пусто</p>'}
       <nav class="board-history-actions" aria-label="Страницы">
         ${offset ? '<button class="control" type="button" data-queue-page="-1">Назад</button>' : ""}
         ${data.more ? '<button class="control" type="button" data-queue-page="1">Дальше</button>' : ""}
       </nav>`;
+    panel.querySelector("[data-access-review-queue]")?.addEventListener("toggle", event => {
+      if (event.currentTarget.open) window.BoardRegister?.mountAccessReview(event.currentTarget.querySelector("[data-access-review-list]"));
+    });
   }
 
   async function showHistoricalSales() {
@@ -381,14 +399,14 @@
       const url = new URL(location.href);
       url.searchParams.set("status", state);
       url.searchParams.delete("category");
-      history.replaceState(null, "", url);
+      if (active) history.replaceState(null, "", url);
     } else if (button.hasAttribute("data-queue-category")) {
       category = button.dataset.queueCategory;
       offset = 0;
       const url = new URL(location.href);
       if (category) url.searchParams.set("category", category);
       else url.searchParams.delete("category");
-      history.replaceState(null, "", url);
+      if (active) history.replaceState(null, "", url);
     } else if (button.dataset.queuePage) {
       offset += Number(button.dataset.queuePage) * pageSize;
     } else return;
@@ -410,13 +428,14 @@
         await fetchAdmin(apiRoot, "POST", {caption: formData.get("caption"), note});
         state = "open";
         category = "";
-        history.replaceState(null, "", linkTo({view: "reconciliation"}));
+        if (active) history.replaceState(null, "", linkTo({view: "reconciliation"}));
       }
       offset = 0;
       await showQueue();
     } catch (error) { form.querySelector("[role=status]").textContent = error.message; }
     finally { buttons.forEach((button) => { button.disabled = false; }); }
   });
+  if (!active) return;
   const render = {history:showProfile,reconciliation:showQueue,"historical-sales":showHistoricalSales}[view];
   render().catch(showError);
 })();

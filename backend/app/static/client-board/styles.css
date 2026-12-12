@@ -511,3 +511,50 @@ button.access-toggle:active:not(:disabled){transform:translateY(0) scale(.97)}
   #workspace .person-apps .app-link-label{display:none}
   #workspace .person-apps .control{min-width:29px;justify-content:center}
 }
+
+/* Board controls use the same two tracks on desktop, with no tools below search. */
+#workspace .search{gap:7px}
+#workspace .search input{flex:1;min-width:0}
+#board-people-search{flex:none;width:29px;min-height:26px;padding:3px}
+#board-people-search svg{width:16px;height:16px}
+#workspace .filters button[data-filter$="attention"] svg{width:15px;height:15px}
+#workspace .filters button[data-filter$="attention"]{display:flex;align-items:center;justify-content:center;gap:4px}
+#clients [data-lead-tail]{height:1px}
+#clients .board-lead-inbox{padding:9px}
+.board-people-dialog .board-register-filters{margin:0 0 8px;padding:0}
+[data-people-results]{display:grid;gap:4px;margin-block:6px}
+.board-people-result{justify-content:flex-start;white-space:normal;overflow-wrap:anywhere;text-align:left}
+#board-create-dialog .board-register-filters{margin:0;padding:0}
+#board-create-dialog [data-password]{user-select:all;overflow-wrap:anywhere}
+.notification-block .item{grid-template-columns:minmax(0,1fr)}
+.notification-block .item > .task-actions{grid-column:1;justify-self:end}
+.board-offer-heading-actions,.contact-actions{display:flex;align-items:center;gap:5px}
+.board-offer-heading-actions .control{font:700 12px/1.2 Manrope,sans-serif;min-height:34px}
+.contact-grid{grid-template-columns:minmax(0,1fr)}
+.contact-line{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:7px}
+.contact-line > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.contact-line .control{min-height:30px;font-size:12px}
+.client-access-grid .access-toggle{width:min(100%,44px);min-height:27px}
+.access-recorded{display:inline-grid;place-items:center;color:#215e42;background:#dff3e7}
+header.bar[data-admin-header] .admin-workspaces>summary{color:var(--ed-work-action,#0879b3)}
+header.bar[data-admin-header] .admin-workspaces>summary h1{color:inherit}
+@media(min-width:981px){
+  #workspace .person-head>.person-row,#workspace .person-head>.person-tabs,
+  #workspace .list-tools>.filters,#workspace .list-tools>.search{box-sizing:border-box;height:36px}
+}
+@media(min-width:1000px){
+  header.bar[data-admin-header] [data-admin-brand]{font-size:clamp(12px,1.35vw,16px);line-height:1.26;gap:10px}
+  header.bar[data-admin-header] [data-admin-brand] img{width:36px;height:36px}
+  header.bar[data-admin-header] [data-admin-brand]::after{height:36px;background:#d7e3ed}
+  header.bar[data-admin-header] .admin-workspaces>summary{padding-inline:12px;gap:8px}
+  header.bar[data-admin-header] .admin-workspaces>summary h1{font-size:20px;line-height:1.2}
+  header.bar[data-admin-header] .admin-workspaces>summary::after{width:28px;height:28px}
+}
+@media(max-width:600px){
+  .board-people-dialog{width:100%;height:100%;max-width:none;max-height:100dvh;margin:0;border:0;border-radius:0}
+  .board-offer-heading-actions{grid-column:1/-1}
+  .section-head:has(.board-offer-heading-actions){flex-wrap:wrap}
+  .contact-line{grid-template-columns:65px minmax(0,1fr)}
+  .contact-actions{grid-column:2}
+  .contact-line > span{overflow-wrap:anywhere;white-space:normal}
+}

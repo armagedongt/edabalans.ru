@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CRM</title><link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg"><link rel="stylesheet" href="/assets/site-typography.css"><link rel="stylesheet" href="/admin/client-board/static/styles.css?v=20261212-crm-header"><link rel="stylesheet" href="/admin/client-board/static/personal-offer.css"><link rel="stylesheet" href="/admin/client-board/static/register.css?v=20261212-crm-header"><link rel="stylesheet" href="/admin/static/admin-workspaces.css?v=20261212-crm-header"></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CRM</title><link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg"><link rel="stylesheet" href="/assets/site-typography.css"><link rel="stylesheet" href="/admin/client-board/static/styles.css?v=20261212-crm-board"><link rel="stylesheet" href="/admin/client-board/static/personal-offer.css?v=20261212-crm-board"><link rel="stylesheet" href="/admin/client-board/static/register.css?v=20261212-crm-board"><link rel="stylesheet" href="/admin/static/admin-workspaces.css?v=20261212-crm-board"></head>
 <body>
 <header class="bar" data-admin-header>
   <div class="bar-inner" data-admin-header-row>
@@ -20,33 +20,12 @@
       <div class="list-tools">
         <nav class="tabs filters" aria-label="Фильтр клиентов">
           <button data-filter="active" aria-pressed="true">Активные <span id="active-count"></span></button>
-          <button data-filter="attention" aria-pressed="false">Требуют внимания <span id="attention-count"></span></button>
+          <button data-filter="attention" title="Внимание" aria-label="Внимание" aria-pressed="false"><span data-icon="bell"></span><span id="attention-count"></span></button>
           <button data-filter="archived" aria-pressed="false">Архив <span id="archive-count"></span></button>
           <button data-filter="leads" aria-pressed="false">Лиды <span id="lead-count"></span></button>
+          <button data-filter="lead-attention" title="Внимание по лидам" aria-label="Внимание по лидам" aria-pressed="false"><span data-icon="bell"></span></button>
         </nav>
-        <label class="search"><span data-icon="search"></span><input id="search" type="search" aria-label="Поиск по имени или почте" placeholder="Имя или почта" maxlength="255"></label>
-        <div class="board-register-header">
-          <a class="control" href="/admin/client-board/?filter=leads&amp;buyer_kind=all">Все люди</a>
-          <a class="control" href="/admin/client-board/?view=tags" data-board-view="tags">Теги</a>
-          <a class="control" href="/admin/client-board/?view=access-review" data-board-view="access-review">Проверка доступов</a>
-          <a class="control" href="/admin/client-board/?view=offers" data-board-view="offers">Предложения</a>
-        </div>
-        <details id="board-people-filters">
-          <summary>Фильтры всей базы</summary>
-          <form action="/admin/client-board/" method="get" class="board-register-filters">
-            <input type="hidden" name="filter" value="leads">
-            <input type="hidden" name="q">
-            <label>Группа<select name="buyer_kind"><option value="all">Все люди</option><option value="buyers">Покупатели</option><option value="non_buyers">Лиды</option></select></label>
-            <label>Продукт<select name="product_code"><option value="">Любой</option></select></label>
-            <label>Тег<select name="tag_id"><option value="">Любой</option></select></label>
-            <label>Появился с<input type="date" name="first_seen_from"></label>
-            <label>Появился по<input type="date" name="first_seen_to"></label>
-            <label>Доступ к Мастер-классу<select name="masterclass_access"><option value="">Любой</option><option value="true">Есть</option><option value="false">Нет</option></select></label>
-            <label>Сопровождение<select name="accompaniment_status"><option value="">Любое</option><option value="active">Текущее</option><option value="former">Бывшее</option></select></label>
-            <button type="submit" class="control">Показать</button><p role="status"></p>
-          </form>
-        </details>
-        <button type="button" class="control" data-action="clear-lead-filters" hidden>Сбросить дополнительные фильтры</button>
+        <div class="search"><span data-icon="search"></span><input id="search" type="search" aria-label="Поиск по имени или почте" placeholder="Имя или почта" maxlength="255"><button type="button" class="icon-btn" id="board-people-search" aria-haspopup="dialog" aria-label="Расширенный поиск" title="Расширенный поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#sliders-horizontal"/></svg></button></div>
       </div>
       <div class="list-card"><div id="clients"></div></div>
     </section>
@@ -55,6 +34,31 @@
 </main>
 <main id="board-reconciliation" hidden></main>
 <main id="board-register" hidden></main>
+<dialog class="board-offer-dialog board-people-dialog" id="board-people-filters" aria-labelledby="board-people-title">
+  <header class="board-offer-header"><h2 id="board-people-title">Расширенный поиск</h2><form method="dialog"><button class="control" aria-label="Закрыть">×</button></form></header>
+  <form class="board-register-filters" data-people-form role="search">
+    <label>Имя, почта, телефон или мессенджер<input type="search" name="q" maxlength="255"></label>
+            <label>Группа<select name="buyer_kind"><option value="all">Все люди</option><option value="buyers">Покупатели</option><option value="non_buyers">Лиды</option></select></label>
+            <label>Продукт<select name="product_code"><option value="">Любой</option></select></label>
+            <label>Тег<select name="tag_id"><option value="">Любой</option></select></label>
+            <label>Появился с<input type="date" name="first_seen_from"></label>
+            <label>Появился по<input type="date" name="first_seen_to"></label>
+            <label>Доступ к Мастер-классу<select name="masterclass_access"><option value="">Любой</option><option value="true">Есть</option><option value="false">Нет</option></select></label>
+            <label>Сопровождение<select name="accompaniment_status"><option value="">Любое</option><option value="active">Текущее</option><option value="former">Бывшее</option></select></label>
+    <button type="submit" class="primary">Найти</button>
+  </form>
+  <p role="status" data-people-status></p>
+  <div data-people-results></div>
+  <button type="button" class="control" data-people-more hidden>Показать ещё</button>
+</dialog>
+<dialog class="board-offer-dialog" id="board-create-dialog" aria-labelledby="board-create-title">
+  <header class="board-offer-header"><h2 id="board-create-title">Добавить человека</h2><form method="dialog"><button class="control" aria-label="Закрыть">×</button></form></header>
+  <div data-create-content></div>
+</dialog>
+<dialog class="board-sales-dialog" id="board-queue-dialog" aria-labelledby="board-queue-title">
+  <header class="board-sales-header"><h2 id="board-queue-title">Непонятки</h2><form method="dialog"><button class="icon-btn" aria-label="Закрыть">×</button></form></header>
+  <div data-queue-content></div>
+</dialog>
 <dialog class="board-sales-dialog" id="board-sales-dialog" aria-labelledby="board-sales-title">
   <header class="board-sales-header">
     <h2 id="board-sales-title">Продажи</h2>
@@ -65,11 +69,11 @@
 <dialog id="dialog" aria-labelledby="modal-title"><form id="dialog-form"><div class="dialog-title"><h2 id="modal-title"></h2><button class="icon-btn" type="button" data-action="close" aria-label="Закрыть"><span data-icon="close"></span></button></div><div id="dialog-body"></div><div class="dialog-actions"><button type="button" class="control" data-action="close">Закрыть</button><button class="primary" type="submit" id="dialog-save">Сохранить</button></div></form></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="/admin/static/admin-workspaces.js" defer></script>
-<script src="/admin/client-board/static/reconciliation.js"></script>
-<script src="/admin/client-board/static/register.js?v=20261212-crm-header"></script>
+<script src="/admin/client-board/static/reconciliation.js?v=20261212-crm-board"></script>
+<script src="/admin/client-board/static/register.js?v=20261212-crm-board"></script>
 <script src="/admin/client-board/static/chat.js"></script>
 <script src="/admin/client-board/static/course-progress.js"></script>
-<script src="/admin/client-board/static/lead-inbox.js"></script>
-<script src="/admin/client-board/static/app.js?v=20261212-crm-header"></script>
-<script src="/admin/client-board/static/personal-offer.js"></script>
+<script src="/admin/client-board/static/lead-inbox.js?v=20261212-crm-board"></script>
+<script src="/admin/client-board/static/app.js?v=20261212-crm-board"></script>
+<script src="/admin/client-board/static/personal-offer.js?v=20261212-crm-board"></script>
 </body></html>

@@ -174,15 +174,15 @@
     });
   }
 
-  function showCreate() {
-    root.innerHTML = `<div class="board-register-header"><h2>${heading}</h2></div>
+  function showCreate(host = root) {
+    host.innerHTML = `${host === root ? `<div class="board-register-header"><h2>${heading}</h2></div>` : ""}
       <form class="card board-register-filters">
         <label>Имя<input name="display_name" maxlength="255" autocomplete="off"></label>
         <label>Почта<input type="email" name="email" maxlength="320" required autocomplete="off"></label>
         <button type="submit" class="primary">Создать кабинет и отправить письмо</button>
         <p role="status"></p>
       </form>`;
-    root.querySelector("form").addEventListener("submit",async event => {
+    host.querySelector("form").addEventListener("submit",async event => {
       event.preventDefault();
       const form = event.currentTarget;
       const button = form.querySelector("button");
@@ -190,11 +190,12 @@
       button.disabled = true;
       try {
         const user = await request("users",Object.fromEntries(new FormData(form)));
-        root.innerHTML = `<section class="card board-register-filters">
+        if (!form.isConnected) return;
+        host.innerHTML = `<section class="card board-register-filters">
           <h2>Кабинет создан</h2><p>Письмо с данными для входа поставлено в очередь.</p>
           ${user.password ? '<p>Пароль для ручной передачи <code data-password></code></p>' : ""}
           <a class="control" href="${esc(linkTo({view:"history",user:user.user_id}))}">Открыть карточку</a></section>`;
-        if (user.password) root.querySelector("[data-password]").textContent = user.password;
+        if (user.password) host.querySelector("[data-password]").textContent = user.password;
       } catch (error) {
         message.textContent = error.message;
         button.disabled = false;
@@ -202,17 +203,58 @@
     });
   }
 
+  const createTrigger = document.querySelector("[data-board-view=create]");
+  const createDialog = document.querySelector("#board-create-dialog");
+  createTrigger?.addEventListener("click", event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || createDialog.open) return;
+    event.preventDefault();
+    showCreate(createDialog.querySelector("[data-create-content]"));
+    createDialog.showModal();
+  });
+  createDialog?.addEventListener("close", () => {
+    createDialog.querySelector("[data-create-content]").replaceChildren();
+    createTrigger.focus({preventScroll:true});
+  });
+
   const crmHeader = () => `<div class="board-register-header"><h2>${heading}</h2><a class="control" href="${route}">К клиентам</a></div>`;
 
-  async function showAccessReview() {
-    const rows = await request("access-reviews");
-    const people = rows.map(user => `<tr>
-      <td><a href="${esc(linkTo({filter:"leads",buyer_kind:"all",user:user.id,tab:"access"}))}">${text(user.display_name || user.email || user.telegram)}</a><small>${esc(user.email || "")}</small></td>
-      <td>${text(user.access_review_status)}</td><td>${text(user.tilda_access_status)}</td><td>${esc(user.purchase_count)}</td>
-    </tr>`).join("");
-    root.innerHTML = crmHeader() + (people ? `<div class="card board-register-scroll" role="region" aria-label="${heading}" tabindex="0">
-      <table class="board-register-table"><thead><tr><th>Человек</th><th>Проверка</th><th>Статус Tilda</th><th>Покупок</th></tr></thead><tbody>${people}</tbody></table>
-      </div>` : '<p class="empty">Очередь пуста.</p>');
+  async function mountAccessReview(host) {
+    host.textContent = "Загружаю проверки…";
+    try {
+      const rows = await request("access-reviews");
+      if (!host.isConnected) return;
+      host.innerHTML = rows.length ? rows.map(user => `<article class="card board-history-card">
+        <h3>${text(user.display_name || user.email || user.telegram)}</h3>
+        <p>${text(user.email)} · ${text(user.access_review_status)}</p>
+        <div class="board-history-actions">
+          <a class="control" href="${esc(linkTo({user:user.id,tab:"access"}))}">Карточка</a>
+          <button type="button" class="control" data-complete-review="${esc(user.id)}">Завершить проверку</button>
+        </div><p role="status"></p></article>`).join("") : '<p class="empty">Очередь пуста.</p>';
+      host.querySelectorAll("[data-complete-review]").forEach(button => {
+        button.onclick = async () => {
+          if (!window.confirm("Завершить проверку доступов этого человека?")) return;
+          const path = "users/" + encodeURIComponent(button.dataset.completeReview);
+          button.disabled = true;
+          try {
+            const user = await request(path);
+            if (!user.credential?.exists) throw Error("Сначала создайте пароль для входа");
+            await request(path + "/access-review", {status:"completed",tilda_status:user.tilda_access_status,note:user.access_review_note}, "PATCH");
+            if (host.isConnected) await mountAccessReview(host);
+          } catch (error) {
+            button.closest("article").querySelector("[role=status]").textContent = error.message;
+            button.disabled = false;
+          }
+        };
+      });
+    } catch (error) {
+      host.textContent = error.message;
+    }
+  }
+  window.BoardRegister.mountAccessReview = mountAccessReview;
+
+  function showAccessReview() {
+    root.innerHTML = crmHeader() + '<div data-access-reviews></div>';
+    return mountAccessReview(root.querySelector("[data-access-reviews]"));
   }
 
   async function showOffers() {

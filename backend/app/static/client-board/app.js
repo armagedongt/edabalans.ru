@@ -31,7 +31,7 @@ const timeFmt = new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit'
 const dm = x => x ? dateFmt.format(new Date(x.length===10 ? x+'T12:00:00+03:00' : x)) : '—';
 const stamp = x => x ? dm(x)+' · '+timeFmt.format(new Date(x)) : '—';
 const boardParams=new URLSearchParams(location.search);
-const filters=['active','attention','archived','leads'];
+const filters=['active','attention','archived','leads','lead-attention'];
 let clients=[], details={}, today='', selected=boardParams.get('user')||'',tab=Object.hasOwn(tabs,boardParams.get('tab'))?boardParams.get('tab'):'overview';
 let filter=filters.includes(boardParams.get('filter'))?boardParams.get('filter'):boardParams.get('view')==='leads'?'leads':'active';
 let mode='',editId='',toastTimer,refreshing=null,paymentNotifications=[],rosterLoaded=false;
@@ -53,33 +53,81 @@ for(const key of leadOptionKeys){
  if(boardParams.get(key))leadOptions.set(key,boardParams.get(key));
 }
 const peopleFilters=q('#board-people-filters');
-function syncPeopleFilters(){
- const form=peopleFilters?.querySelector('form');
- if(!form)return;
- form.elements.buyer_kind.value=filter==='leads'?leadScope:'all';
- for(const key of leadOptionKeys)form.elements[key].value=leadOptions.get(key)||'';
-}
-peopleFilters?.addEventListener('toggle',()=>{
- if(!peopleFilters.open)return;
- syncPeopleFilters();
+const peopleForm=peopleFilters.querySelector('[data-people-form]');
+const peopleStatus=peopleFilters.querySelector('[data-people-status]');
+const peopleResults=peopleFilters.querySelector('[data-people-results]');
+const peopleMore=peopleFilters.querySelector('[data-people-more]');
+let peopleRequest, peopleQuery, peopleOffset=0;
+
+function loadPeopleChoices(){
  if(peopleFilters.dataset.loaded)return;
  peopleFilters.dataset.loaded='1';
- const form=peopleFilters.querySelector('form');
  const api=window.BoardReconciliation.fetchAdmin;
  Promise.all([api('/admin/api/payment-products'),api('/admin/api/tags?status=active')]).then(([products,tags])=>{
    for(const [key,items,id] of [['product_code',products,'code'],['tag_id',tags,'id']]){
-     for(const row of items)form.elements[key].add(new Option(row.name,row[id]));
+     for(const row of items)peopleForm.elements[key].add(new Option(row.name,row[id]));
+     peopleForm.elements[key].value=leadOptions.get(key)||'';
    }
-   syncPeopleFilters();
-   form.querySelector('[role=status]').textContent='';
  }).catch(error=>{
    delete peopleFilters.dataset.loaded;
-   form.querySelector('[role=status]').textContent=error.message;
+   peopleStatus.textContent=error.message;
  });
+}
+
+async function searchPeople(offset=0){
+ peopleRequest?.abort();
+ const request=new AbortController();
+ peopleRequest=request;
+ peopleMore.hidden=true;
+ if(!offset)peopleResults.replaceChildren();
+ peopleStatus.textContent='Ищу…';
+ const query=new URLSearchParams(peopleQuery);
+ query.set('offset',offset);
+ query.set('limit',leadPageSize+1);
+ try{
+   const rows=await window.BoardReconciliation.fetchAdmin(base+'/api/leads?'+query,'GET',null,request.signal);
+   if(request.signal.aborted)return;
+   for(const person of rows.slice(0,leadPageSize)){
+     const button=document.createElement('button');
+     button.type='button';
+     button.className='control board-people-result';
+     button.textContent=person.display_name||person.email||person.telegram||'Без имени';
+     if(person.email&&person.email!==button.textContent)button.textContent+=' · '+person.email;
+     button.addEventListener('click',()=>{
+       peopleFilters.close();
+       attempt(()=>openCard(person.id));
+     });
+     peopleResults.append(button);
+   }
+   peopleOffset=offset+Math.min(rows.length,leadPageSize);
+   peopleMore.hidden=rows.length<=leadPageSize;
+   peopleStatus.textContent=peopleOffset?'':'Люди не найдены';
+ }catch(error){
+   if(request.signal.aborted)return;
+   peopleStatus.textContent=error.message;
+   if(offset)peopleMore.hidden=false;
+ }
+}
+q('#board-people-search').addEventListener('click',()=>{
+ peopleForm.elements.q.value=q('#search').value;
+ peopleFilters.showModal();
+ loadPeopleChoices();
 });
-peopleFilters?.querySelector('form').addEventListener('submit',event=>{
- event.currentTarget.elements.q.value=q('#search').value.trim();
+peopleForm.addEventListener('submit',event=>{
+ event.preventDefault();
+ peopleQuery=new URLSearchParams(new FormData(peopleForm));
+ for(const [key,value] of [...peopleQuery])if(!value.trim())peopleQuery.delete(key);
+ attempt(searchPeople);
 });
+peopleMore.addEventListener('click',()=>attempt(()=>searchPeople(peopleOffset)));
+peopleFilters.addEventListener('close',()=>peopleRequest?.abort());
+
+document.addEventListener('click',event=>{
+ const dialog=event.target;
+ if(!(dialog instanceof HTMLDialogElement)||!dialog.open||dialog.dataset.busy)return;
+ const rect=dialog.getBoundingClientRect();
+ if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();
+},true);
 function profile(id){return {...clients.find(x=>x.id===id),...details[id]};}
 async function request(path,body){
  const headers={'X-Client-Board-Request':'1'};
@@ -106,7 +154,7 @@ function refresh(){
     return;
   }
   const requested=new URLSearchParams(location.search).get('user');
-  if(!requested&&!clients.some(p=>p.id===selected&&matchesFilter(p)))selected=clients.find(matchesFilter)?.id||'';
+  if(!requested&&!clients.some(p=>p.id===selected&&matchesFilter(p)))selected=filter==='lead-attention'?'':clients.find(matchesFilter)?.id||'';
   drawList();
   if(selected&&requested)q('#workspace').classList.add('detail-open');
   if(selected&&(innerWidth>980||q('#workspace').classList.contains('detail-open')))await loadSelectedCard();
@@ -146,8 +194,6 @@ async function loadGeneralProfile(id){
    }else if(tab==='access'){
      const panel=q('#contacts-and-login');
      if(panel)panel.outerHTML=contactsPanel(profile(id),user);
-     const review=q('[data-client-access-review]');
-     if(review)review.innerHTML=accessReviewPanel(user);
    }else if(tab==='overview'){
      const tags=q('#board-client-tags');
      if(tags)tags.outerHTML=clientTagPanel(user);
@@ -190,8 +236,14 @@ function drawList(){
     q('#lead-count').textContent=Number.isInteger(leadCount)?nfmt.format(leadCount):'';
   }
   document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.filter===filter)));
-  const reset=q('[data-action="clear-lead-filters"]');
-  if(reset)reset.hidden=filter!=='leads'||(!leadOptions.size&&leadScope==='non_buyers');
+  if(filter==='lead-attention'){
+    if(!q('#clients [data-lead-inbox]')){
+      q('#clients').innerHTML=window.BoardLeadInbox.placeholder;
+      window.BoardLeadInbox.mount(q('#clients'), id=>attempt(()=>openCard(id)));
+      q('#clients [data-lead-inbox]').open=true;
+    }
+    return;
+  }
   q('#search').placeholder=filter==='leads'?'Имя, почта, телефон или мессенджер':'Имя или почта';
   q('#search').setAttribute('aria-label',q('#search').placeholder);
   if(filter==='leads'){drawLeads();return;}
@@ -238,11 +290,11 @@ function leadFacts(person){
 }
 function drawLeads(){
  const list=q('#clients');
- if(leadState==='error'){
+ if(leadState==='error'&&!leadRows.length){
    list.innerHTML='<p class="empty" role="alert">Список не загрузился. <button type="button" class="control" data-lead-page="0">Повторить</button></p>';
    return;
  }
- if(leadState==='loading'){
+ if(leadState==='loading'&&!leadRows.length){
    list.innerHTML='<p class="empty" role="status">Загружаю список…</p>';
    return;
  }
@@ -260,17 +312,29 @@ function drawLeads(){
      '<div class="row-alert"></div><div class="mini-chat">'+chatButton(p,'tg')+chatButton(p,'max')+'</div>'+
      '<div class="row-status"><span class="status" title="'+escapeHTML(title)+'">'+escapeHTML(stage)+'</span></div><div class="row-total lead-source" title="'+escapeHTML(last)+'">'+escapeHTML(last)+'</div></div>';
  }).join(''):'<p class="empty">Люди не найдены</p>';
- if(leadOffset||leadMore){
-   list.insertAdjacentHTML('beforeend','<nav class="board-lead-pager" aria-label="Страницы списка">'+
-    (leadOffset?'<button type="button" class="control" data-lead-page="-1">Назад</button>':'')+
-    (leadMore?'<button type="button" class="control" data-lead-page="1">Дальше</button>':'')+'</nav>');
+ if(leadState==='append-error'){
+   list.insertAdjacentHTML('beforeend','<button type="button" class="control" data-lead-page="retry">Повторить загрузку</button>');
+ }else if(leadMore&&leadState==='ready'){
+   list.insertAdjacentHTML('beforeend','<div data-lead-tail aria-hidden="true"></div>');
+   leadObserver.observe(list.lastElementChild);
  }
 }
+const leadObserver=new IntersectionObserver(entries=>{
+ for(const entry of entries){
+   if(!entry.isIntersecting||!entry.target.isConnected||filter!=='leads'||leadState!=='ready')continue;
+   leadObserver.unobserve(entry.target);
+   attempt(()=>loadLeads(leadRows.length));
+ }
+},{rootMargin:'0px 0px 120px'});
 async function loadLeads(offset=0){
+ leadObserver.disconnect();
  leadController?.abort();
  const controller=new AbortController();
  leadController=controller;
- leadOffset=offset;leadState='loading';drawLeads();
+ if(!offset){leadRows=[];leadMore=false;}
+ leadOffset=offset;
+ leadState='loading';
+ drawLeads();
  const query=new URLSearchParams(leadOptions);
  for(const [key,value] of Object.entries({buyer_kind:leadScope,
    q:q('#search').value.trim(),limit:leadPageSize+1,offset}))query.set(key,value);
@@ -280,11 +344,14 @@ async function loadLeads(offset=0){
    if(!response.ok)throw Error('Список не загрузился');
    const rows=await response.json();
    if(controller.signal.aborted||filter!=='leads')return;
-   leadMore=rows.length>leadPageSize;leadRows=rows.slice(0,leadPageSize);
-   leadState='ready';drawLeads();
+   leadMore=rows.length>leadPageSize;
+   leadRows.push(...rows.slice(0,leadPageSize));
+   leadState='ready';
+   drawLeads();
  }catch(error){
    if(controller.signal.aborted||filter!=='leads')return;
-   leadState='error';drawLeads();
+   leadState=offset?'append-error':'error';
+   drawLeads();
  }
 }
 function chooseFilter(next){
@@ -293,8 +360,8 @@ function chooseFilter(next){
  filter=next;
  leadScope='non_buyers';
  for(const key of leadOptionKeys)leadOptions.delete(key);
- syncPeopleFilters();
- selected=filter==='leads'?'':clients.find(matchesFilter)?.id||'';
+ leadObserver.disconnect();
+ selected=['leads','lead-attention'].includes(filter)?'':clients.find(matchesFilter)?.id||'';
  profileController?.abort();generalProfiles.clear();resetFunnelRequest();
  q('#workspace').classList.remove('detail-open');
  boardUrl(false);
@@ -411,7 +478,7 @@ function accessPanel(p){
     expiry(row.title)+'</th><td>'+accessToggle(row,'right',1)+'</td><td></td><td>'+accessToggle(row,'open',2)+'</td></tr>').join('');
   const represented=new Set([...draft.courses,...draft.apps].map(row=>accessName(row.title)));
   const other=bought.filter(row=>!represented.has(accessName(row.title)));
-  const previous=other.length?'<div class="access-other">'+other.map(row=>item(row.title,row.expires?'До '+dm(row.expires):'',chip('Доступ'))).join('')+'</div>':'';
+  const previous=other.map(row=>'<tr><th scope="row">'+escapeHTML(row.title)+(row.expires?'<small>До '+dm(row.expires)+'</small>':'')+'</th><td><span class="access-toggle access-recorded" role="img" aria-label="Доступ зафиксирован">'+icon('check')+'</span></td><td>—</td><td>—</td></tr>').join('');
   return '<section class="card access-card" id="course-access-board">'+
     '<table class="client-access-grid"><colgroup><col><col><col><col></colgroup>'+
     '<thead><tr><th scope="col"><h3>Курсы и доступы</h3></th><th scope="col">Право</th><th scope="col">Старт</th><th scope="col" title="Все уроки курса или вход в приложение">Открыто</th></tr></thead>'+
@@ -672,7 +739,7 @@ function profileContacts(user,platform){
    .map(row=>[row.username,row.platform_user_id].filter(Boolean).join(' · ')).filter(Boolean);
 }
 function contactsPanel(p,user){
- const line=(name,value,action='')=>'<div class="contact-line"><b>'+name+'</b><span>'+escapeHTML(value)+'</span>'+action+'</div>';
+ const line=(name,value,action='')=>'<div class="contact-line"><b>'+name+'</b><span title="'+escapeHTML(value)+'">'+escapeHTML(value)+'</span>'+(action?'<div class="contact-actions">'+action+'</div>':'')+'</div>';
  const action=(key,label)=>'<button class="control" type="button" data-action="'+key+'">'+label+'</button>';
  const tg=p.contacts.tg, max=p.contacts.max;
  const emails=(user?.emails||[]).map(row=>row.email).filter(Boolean);
@@ -686,11 +753,6 @@ function contactsPanel(p,user){
    (phones.length?line('Телефон',phones.join(', ')):'')+
    line('Пароль','',p.email?action('credential-copy','Копировать')+action('credential-set','Задать новый'):'')+'</div>','','contacts-and-login');
 }
-function accessReviewPanel(user){
- if(!user?.credential?.exists||!['pending','conflict','waiting_registration'].includes(user.access_review_status))return '';
- return section('Проверка доступов',item('Текущий статус',user.access_review_status),
-  '<button class="control" type="button" data-action="client-access-review">Завершить проверку</button>');
-}
 function clientTagPanel(user){
  const tags=(user?.tags||[]).map(tag=>item(tag.name,tag.category)).join('');
  return section('Теги',tags||'<p class="muted">Тегов пока нет</p>',
@@ -698,9 +760,9 @@ function clientTagPanel(user){
 }
 function offerPanel(p){
  const active=p.offers.map(o=>item(o.title,o.expires?'До '+stamp(o.expires):'Личный кабинет','<strong class="row-total">'+money(o.amount)+'</strong>')).join('');
- const history='<p><a class="control" href="/admin/client-board/?view=offers&amp;user='+encodeURIComponent(p.id)+'">История предложений</a></p>';
- return section('Доступные предложения',(active||'<p class="muted">'+escapeHTML(p.offerState)+'</p>')+history,
-   '<button type="button" class="control" data-action="offer-client" '+(p.email?'':'disabled')+'>Персональное предложение</button>');
+ const history='<a class="control" href="/admin/client-board/?view=offers&amp;user='+encodeURIComponent(p.id)+'">История предложений</a>';
+ return section('Доступные предложения',active||'<p class="muted">'+escapeHTML(p.offerState)+'</p>',
+   '<div class="board-offer-heading-actions">'+history+'<button type="button" class="control" data-action="offer-client" '+(p.email?'':'disabled')+'>Персональное предложение</button></div>');
 }
 function notesFor(id){
  if(clients.some(person=>person.id===id))return profile(id).notes||[];
@@ -765,7 +827,7 @@ function renderGeneralDetail(pane,user,previous){
    overview:(buyer?sections.source+leadInfo+funnelPanel(pane,p.id,false):
      funnelPanel(pane,p.id,true)+leadInfo+sections.source)+clientTagPanel(user)+notesPanel(p.id)+supplementaryPanel(user,used),
    course:sections.courses,
-   access:accessPanel(p)+accessReviewPanel(user)+offerPanel({...p,offers:[],offerState:'Нет подходящих предложений'})+contactsPanel(p,user),
+   access:accessPanel(p)+offerPanel({...p,offers:[],offerState:'Нет подходящих предложений'})+contactsPanel(p,user),
    payments:sections.payments,
    materials:section('Разборы и файлы','<p class="muted">Материалы в этой карточке пока не доступны.</p>'),
    chat:chatSection,
@@ -789,7 +851,7 @@ function renderDetail(){
    focused:previousStep===document.activeElement,
  }:null;
  pane.dataset.progressPerson=selected;
- if(!selected){pane.innerHTML='<p class="card empty">'+(filter==='leads'?'Выберите человека слева':'Пока нет клиентов')+'</p>';return;}
+ if(!selected){pane.innerHTML='<p class="card empty">'+(['leads','lead-attention'].includes(filter)?'Выберите человека слева':'Пока нет клиентов')+'</p>';return;}
  const rosterPerson=clients.some(person=>person.id===selected);
  const user=generalProfiles.get(selected);
  if(!rosterPerson&&user){renderGeneralDetail(pane,user,previous);return;}
@@ -804,7 +866,7 @@ function renderDetail(){
    overview:()=>finance+closeout+tasksPanel(p)+funnelPanel(pane,p.id,false)+notesPanel(p.id)+consultationPanel(p)+
      clientTagPanel(user)+supplementaryPanel(user)+(p.archived||closeout?'':'<div class="archive-action">'+archive+'</div>'),
    course:()=>coursesPanel(p),
-   access:()=>accessPanel(p)+'<div data-client-access-review>'+accessReviewPanel(user)+'</div>'+offerPanel(p)+contactsPanel(p,user),
+   access:()=>accessPanel(p)+offerPanel(p)+contactsPanel(p,user),
    payments:()=>paid+(p.historicalSources?.length && window.BoardReconciliation
        ? section('История из источников',window.BoardReconciliation.records(p.historicalSources)) : ''),
    materials:()=>materialPanel(p),
@@ -940,7 +1002,7 @@ async function reloadEditedCard(id){
    await refresh();
  }else{
    await loadGeneralProfile(id);
-   if(filter==='leads')await loadLeads(leadOffset);
+   if(filter==='leads')await loadLeads();
  }
 }
 async function credentialRequest(action,id=selected){
@@ -1019,12 +1081,11 @@ document.addEventListener('click',event=>{
     });
     return;
   }
-  if(d.action==='client-tag'||d.action==='client-email'||d.action==='client-access-review'){
+  if(d.action==='client-tag'||d.action==='client-email'){
     editProfileId=selected;
     const form={
       'client-tag':['Добавить тег','<label>Название<input name="name" maxlength="255" required></label>'],
       'client-email':['Сообщение клиенту','<button class="control" type="button" data-action="client-prepare-login">Подготовить данные для входа</button><label>Сообщение<textarea name="text" maxlength="10000" required></textarea></label><button class="control" type="button" data-action="client-copy-chat">Копировать и открыть чат</button>'],
-      'client-access-review':['Завершить проверку доступов','<p>После подтверждения клиент сможет открыть действующие доступы.</p>'],
     }[d.action];
     showModal(d.action,form[0],form[1]+'<p data-editor-status role="status"></p>');
     return;
@@ -1033,15 +1094,7 @@ document.addEventListener('click',event=>{
   if(d.action==='profile-email'&&mode==='profile'){attempt(()=>linkProfileEmail(b));return;}
   if(d.accessKey){attempt(()=>toggleAccess(d.accessKey,Number(d.accessRank)));return;}
   if(d.filter){chooseFilter(d.filter);return;}
-  if(d.leadPage){attempt(()=>loadLeads(Math.max(0,leadOffset+Number(d.leadPage)*leadPageSize)));return;}
-  if(d.action==='clear-lead-filters'){
-    for(const key of leadOptionKeys)leadOptions.delete(key);
-    leadScope='non_buyers';
-    syncPeopleFilters();
-    boardUrl();
-    drawList();attempt(loadLeads);
-    return;
-  }
+  if(d.leadPage){attempt(()=>loadLeads(d.leadPage==='retry'?leadOffset:0));return;}
   if(d.open){attempt(()=>openCard(d.open,d.section==='tasks'));return;}
   if(d.chat){
     const raw=generalProfiles.get(d.id);
@@ -1208,7 +1261,7 @@ document.addEventListener('click',event=>{
       const cardRefresh=refresh().then(()=>{
         if(id&&id===selected&&!clients.some(person=>person.id===id))return loadGeneralProfile(id);
       });
-      await Promise.all([loadLeads(leadOffset),cardRefresh]);
+      await Promise.all([loadLeads(),cardRefresh]);
     });
     else attempt(async()=>{await refresh();say('Данные обновлены');});
   }
@@ -1220,7 +1273,7 @@ q('#detail').addEventListener('keydown',event=>{
 q('#search').addEventListener('input',()=>{
  if(filter!=='leads'){drawList();return;}
  boardUrl(Boolean(new URLSearchParams(location.search).get('user')));
- clearTimeout(leadTimer);leadController?.abort();
+ clearTimeout(leadTimer);leadController?.abort();leadObserver.disconnect();
  leadTimer=setTimeout(()=>attempt(loadLeads),280);
 });
 
@@ -1247,7 +1300,7 @@ q('#dialog-form').addEventListener('submit',event=>{
   try{
    if(saveMode==='profile'){
     await saveProfileEditor(data,'name');
-   }else if(saveMode==='client-tag'||saveMode==='client-email'||saveMode==='client-access-review'){
+   }else if(saveMode==='client-tag'||saveMode==='client-email'){
     const target=editProfileId;
     const path='/admin/api/users/'+encodeURIComponent(target);
     const api=window.BoardReconciliation.fetchAdmin;
@@ -1263,11 +1316,6 @@ q('#dialog-form').addEventListener('submit',event=>{
      if(dialogVersion===version)q('#dialog').close();
      say('Письмо поставлено в очередь отправки');
      return;
-    }else{
-     const user=generalProfiles.get(target);
-     if(!user?.credential?.exists)throw Error('Сначала создайте пароль для входа');
-     await api(path+'/access-review','PATCH',{status:'completed',tilda_status:user.tilda_access_status,note:user.access_review_note});
-     await reloadEditedCard(target);
     }
    }else if(saveMode==='note'){
     const body=data.get('body').trim();

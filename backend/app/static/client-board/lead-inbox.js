@@ -14,7 +14,7 @@
     return element;
   }
 
-  function mount(container) {
+  function mount(container, openCard) {
     const panel = container.querySelector('[data-lead-inbox]');
     if (!panel) return;
     const status = panel.querySelector('[data-inbox-status]');
@@ -36,6 +36,11 @@
       card.className = 'control';
       card.href = '/admin/client-board/?' + new URLSearchParams({filter: 'leads', user: entry.user_id});
       card.textContent = 'Карточка';
+      if (openCard) card.addEventListener('click', event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        openCard(entry.user_id);
+      });
       const mark = button('Отметить обработанным', async () => {
         mark.disabled = true;
         try {
@@ -52,7 +57,7 @@
           mark.disabled = false;
         }
       });
-      actions.append(card, mark);
+      actions.append(mark, card);
       return wrapper;
     }
 
