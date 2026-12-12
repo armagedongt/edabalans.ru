@@ -59,6 +59,7 @@
 | Что сейчас исследуется/реализуется | `../work/` | временные feature artifacts |
 | Production, backup, restore, deploy | `OPERATIONS.md` | операционный документ и infra config |
 | Доступность, Telegram/MAX, аварии, DNS, уведомления и restart | `runtime-health/README.md` | модуль `operations.health` |
+| Подключить браузерные ошибки к уведомлениям CRM | [Ошибки браузера](runtime-health/BROWSER_ERRORS.md) | `operations.health`, `platform.crm` |
 | Перенос публичного домена | `DOMAIN_CUTOVER_RUNBOOK.md` | повторяемый cutover, ручные действия и приёмка |
 | Где старый домен ещё нужен и что осталось исправить | [Проверка остатков](DOMAIN_CUTOVER_RUNBOOK.md#остатки-старого-домена-проверка-19102026) | `operations.proxy`; совместимость, медиа, внешние настройки и отдельный preview |
 | Как выбирать глубину разработки и tests | `AI_DEVELOPMENT_WORKFLOW.md` | рабочий процесс |

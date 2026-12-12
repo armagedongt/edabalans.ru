@@ -592,17 +592,17 @@ def _payment_form_html(payment_form: dict) -> str:
     )
     action = escape(str(payment_form["action"]), quote=True)
     return (
-        '<!doctype html><html lang="ru"><meta charset="utf-8">'
+        '<!doctype html><html lang="ru"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<meta name="robots" content="noindex,nofollow"><title>Переход к оплате</title>'
         '<link rel=\"preload\" href=\"/assets/fonts/manrope-cyrillic-v1.woff2\" as=\"font\" type=\"font/woff2\" crossorigin><link rel=\"preload\" href=\"/assets/fonts/manrope-latin-v1.woff2\" as=\"font\" type=\"font/woff2\" crossorigin><link rel=\"stylesheet\" href=\"/assets/site-typography.css?v=20261018-brand-hero\"><style>body{margin:0;min-height:100svh;display:grid;place-items:center;'
         'font:16px var(--ed-font-body, Manrope, Arial, sans-serif);background:#eef8ff;color:#173f70}'
         'main{padding:28px;text-align:center}button{padding:14px 22px;border:0;border-radius:12px;'
-        'background:#159ee4;color:#fff;font-weight:700}</style><main>'
+        'background:#159ee4;color:#fff;font-weight:700}</style></head><body><main>'
         '<p>Открываю безопасную страницу оплаты…</p>'
         f'<form id="payment" action="{action}" method="POST">{fields}'
         '<button type="submit">Продолжить</button></form></main>'
-        '<script>document.getElementById("payment").submit()</script></html>'
+        '<script>document.getElementById("payment").submit()</script></body></html>'
     )
 
 
@@ -903,8 +903,23 @@ const statusUrl='/api/payments/robokassa/{invoice_id}/status';
 const claimUrl='/api/payments/robokassa/{invoice_id}/claim';
 const successContent={json.dumps(SUCCESS_CONTENT, ensure_ascii=False)};
 function showPaid(kind,entryMode){{const content=successContent[kind]||successContent[{json.dumps(SUCCESS_KIND_PUBLIC_MASTERCLASS)}];document.title=content.title;document.getElementById('payment-page-title').textContent=content.title;document.getElementById('state').innerHTML=entryMode==='existing_account'?'<p>Покупка добавлена в ваш существующий личный кабинет.</p><p>Новый пароль и повторное письмо не создавались. Войдите обычным способом.</p>':content.html;const actions=document.getElementById('payment-actions');actions.innerHTML='';const button=document.createElement('button');if(entryMode==='auto_login'){{button.textContent='Перейти в личный кабинет';button.onclick=claim;actions.appendChild(button);}}else{{const link=document.createElement('a');link.href='/lk';link.textContent='Открыть личный кабинет';actions.appendChild(link);}}}}
-async function claim(){{const button=document.querySelector('#payment-actions button');if(button){{button.disabled=true;button.textContent='Открываю…';}}try{{const r=await fetch(claimUrl,{{method:'POST',credentials:'same-origin'}});const d=await r.json();if(!r.ok)throw new Error(d.detail||'Не удалось войти');location.assign(d.account_url||'/lk');}}catch(error){{document.getElementById('payment-error').textContent=error.message;if(button){{button.disabled=false;button.textContent='Перейти в личный кабинет';}}}}}}
-async function check(){{try{{const r=await fetch(statusUrl,{{credentials:'same-origin'}});const d=await r.json();if(d.status==='paid'){{showPaid(d.success_kind,d.entry_mode);return;}}if(d.status==='test_paid'){{document.getElementById('state').textContent='Тестовая оплата подтверждена.';return;}}}}catch(e){{}}setTimeout(check,2000);}}check();
+async function claim(){{const button=document.querySelector('#payment-actions button');if(button){{button.disabled=true;button.textContent='Открываю…';}}try{{const r=await fetch(claimUrl,{{method:'POST',credentials:'same-origin'}});const d=await r.json();if(!r.ok)throw Object.assign(new Error(d.detail||'Не удалось войти'),{{status:r.status}});location.assign(d.account_url||'/lk');}}catch(error){{window.EdabalansBrowserErrors?.report('checkout-claim',error,{{surface:'checkout'}});document.getElementById('payment-error').textContent=error.message;if(button){{button.disabled=false;button.textContent='Перейти в личный кабинет';}}}}}}
+let statusReportSent=false;
+async function check(){{
+  try {{
+    const r=await fetch(statusUrl,{{credentials:'same-origin'}});
+    if(!r.ok)throw Object.assign(new Error('Payment status unavailable'),{{status:r.status}});
+    const d=await r.json();
+    if(d.status==='paid'){{showPaid(d.success_kind,d.entry_mode);return;}}
+    if(d.status==='test_paid'){{document.getElementById('state').textContent='Тестовая оплата подтверждена.';return;}}
+    statusReportSent=false;
+  }} catch(error) {{
+    if(!statusReportSent)window.EdabalansBrowserErrors?.report('checkout-status',error,{{surface:'checkout'}});
+    statusReportSent=true;
+  }}
+  setTimeout(check,2000);
+}}
+check();
 </script>"""
     if success_kind:
         content = SUCCESS_CONTENT[success_kind]
@@ -914,7 +929,7 @@ async function check(){{try{{const r=await fetch(statusUrl,{{credentials:'same-o
         f'<p><a href="{escape(return_url, quote=True)}">Вернуться на сайт</a></p>'
         if return_url else ""
     )
-    return HTMLResponse(f"""<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>{title}</title><link rel=\"preload\" href=\"/assets/fonts/manrope-cyrillic-v1.woff2\" as=\"font\" type=\"font/woff2\" crossorigin><link rel=\"preload\" href=\"/assets/fonts/manrope-latin-v1.woff2\" as=\"font\" type=\"font/woff2\" crossorigin><link rel=\"stylesheet\" href=\"/assets/site-typography.css?v=20261018-brand-hero\"><style>body{{margin:0;min-height:100svh;display:grid;grid-template-rows:1fr auto;place-items:center;background:#eef8ff;color:#173f70;font:16px/1.5 var(--ed-font-body, Manrope, Arial, sans-serif)}}main{{box-sizing:border-box;width:calc(100% - 40px);max-width:560px;margin:20px;padding:32px;border-radius:24px;background:white;box-shadow:0 20px 60px #176ba326;text-align:left}}a{{color:#167bc0}}#state p{{margin:0 0 14px}}#state p:last-child{{margin-bottom:0}}#payment-actions{{margin-top:22px}}#payment-actions button,#payment-actions a{{display:inline-block;padding:14px 20px;border:0;border-radius:12px;background:#159ee4;color:#fff;text-decoration:none;font:700 16px var(--ed-font-body, Manrope, Arial, sans-serif);cursor:pointer}}#payment-error{{color:#a33;margin-top:12px}}</style><main><h1 id=\"payment-page-title\">{title}</h1><div id=\"state\">{message}</div><div id=\"payment-actions\"></div><div id=\"payment-error\" aria-live=\"polite\"></div>{return_link}</main><div style="width:100%" data-edabalans-site-footer></div><script src="/site-footer.js" defer></script>{polling}</html>""", headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store"})
+    return HTMLResponse(f"""<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>{title}</title><link rel=\"preload\" href=\"/assets/fonts/manrope-cyrillic-v1.woff2\" as=\"font\" type=\"font/woff2\" crossorigin><link rel=\"preload\" href=\"/assets/fonts/manrope-latin-v1.woff2\" as=\"font\" type=\"font/woff2\" crossorigin><link rel=\"stylesheet\" href=\"/assets/site-typography.css?v=20261018-brand-hero\"><style>body{{margin:0;min-height:100svh;display:grid;grid-template-rows:1fr auto;place-items:center;background:#eef8ff;color:#173f70;font:16px/1.5 var(--ed-font-body, Manrope, Arial, sans-serif)}}main{{box-sizing:border-box;width:calc(100% - 40px);max-width:560px;margin:20px;padding:32px;border-radius:24px;background:white;box-shadow:0 20px 60px #176ba326;text-align:left}}a{{color:#167bc0}}#state p{{margin:0 0 14px}}#state p:last-child{{margin-bottom:0}}#payment-actions{{margin-top:22px}}#payment-actions button,#payment-actions a{{display:inline-block;padding:14px 20px;border:0;border-radius:12px;background:#159ee4;color:#fff;text-decoration:none;font:700 16px var(--ed-font-body, Manrope, Arial, sans-serif);cursor:pointer}}#payment-error{{color:#a33;margin-top:12px}}</style></head><body><main><h1 id=\"payment-page-title\">{title}</h1><div id=\"state\">{message}</div><div id=\"payment-actions\"></div><div id=\"payment-error\" aria-live=\"polite\"></div>{return_link}</main><div style="width:100%" data-edabalans-site-footer></div><script src="/site-footer.js" defer></script>{polling}</body></html>""", headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store"})
 
 
 @router.get("/payments/robokassa/success", include_in_schema=False)

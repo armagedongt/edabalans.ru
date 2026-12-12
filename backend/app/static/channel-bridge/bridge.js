@@ -46,7 +46,8 @@
       } else {
         app.openTelegramLink(target);
       }
-    } catch (_) {
+    } catch (error) {
+      window.EdabalansBrowserErrors?.report('bridge-open', error, {surface: 'channel-bridge'});
       status.textContent = 'Если канал не открылся, нажмите «Открыть канал».';
       return;
     }
@@ -80,7 +81,7 @@
     body: JSON.stringify({ init_data: app.initData }),
     signal: controller.signal
   }).then(function (response) {
-    if (!response.ok) throw new Error('Verification unavailable');
+    if (!response.ok) throw Object.assign(new Error('Verification unavailable'), {status: response.status});
     return response.json();
   }).then(function (data) {
     if (typeof data.destination !== 'string' || !/^https:\/\/t\.me\/Fitness_Talks\/[1-9][0-9]*$/.test(data.destination)) throw new Error('Unexpected destination');
@@ -89,7 +90,12 @@
     const user = app.initDataUnsafe && app.initDataUnsafe.user;
     const alreadyAllowed = user && user.allows_write_to_pm === true;
     continueToChannel(data.request_write_access === true && !alreadyAllowed);
-  }).catch(function () {
-    if (!navigationRequested) status.textContent = 'Если канал не открылся, нажмите «Открыть канал».';
+  }).catch(function (error) {
+    if (!navigationRequested) {
+      const failure = controller.signal.aborted
+        ? Object.assign(new Error('Bridge verification timed out'), {status: 504}) : error;
+      window.EdabalansBrowserErrors?.report('bridge-open', failure, {surface: 'channel-bridge'});
+      status.textContent = 'Если канал не открылся, нажмите «Открыть канал».';
+    }
   }).finally(function () { clearTimeout(timer); });
 }());

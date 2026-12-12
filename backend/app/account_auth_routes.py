@@ -130,7 +130,7 @@ def _record_registration_attempt(key: str) -> None:
         _registration_attempts[key] = (count + 1, expires)
 
 
-def native_session_actor(request: Request, db: Session) -> User | None:
+def native_session_actor(request: Request, db: Session, *, touch: bool = True) -> User | None:
     raw_token = request.cookies.get(COOKIE_NAME, "")
     if not raw_token:
         return None
@@ -154,7 +154,7 @@ def native_session_actor(request: Request, db: Session) -> User | None:
         or credential.password_version != row.password_version
     ):
         return None
-    if row.last_seen_at is None or now - _aware(row.last_seen_at) >= timedelta(hours=1):
+    if touch and (row.last_seen_at is None or now - _aware(row.last_seen_at) >= timedelta(hours=1)):
         row.last_seen_at = now
         db.commit()
     return user

@@ -949,6 +949,8 @@ def footer_preview() -> FileResponse:
 
 @router.get("/assets/{asset_name}", include_in_schema=False)
 def app_asset(asset_name: str) -> FileResponse:
+    if asset_name == "browser-errors.js":
+        return public_asset(STATIC_DIR / asset_name, stable_loader=True)
     if asset_name in {"strength.webmanifest", "account.webmanifest"}:
         return FileResponse(STATIC_DIR / asset_name, media_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
     if asset_name == "brain-logo.png":

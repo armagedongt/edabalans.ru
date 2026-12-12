@@ -132,6 +132,10 @@
   }
 
   function failLoading(mount, error, retry) {
+    var code = mount.getAttribute('data-edabalans-app');
+    window.EdabalansBrowserErrors?.report('mount', error, {
+      surface: ['account','masterclass-course','calories-course','recipes-course','dqs','strength','metabolism','recipes'].includes(code) ? code : 'app'
+    });
     beginLoading(mount, 'Не удалось загрузить страницу');
     var shared = loadingScreens.get(mount).shared;
     shared.failed = true;

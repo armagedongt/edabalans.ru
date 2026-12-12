@@ -35,6 +35,7 @@ const filters=['active','attention','archived','leads','lead-attention'];
 let clients=[], details={}, today='', selected=boardParams.get('user')||'',tab=Object.hasOwn(tabs,boardParams.get('tab'))?boardParams.get('tab'):'overview';
 let filter=filters.includes(boardParams.get('filter'))?boardParams.get('filter'):boardParams.get('view')==='leads'?'leads':'active';
 let mode='',editId='',toastTimer,refreshing=null,paymentNotifications=[],rosterLoaded=false;
+let browserErrors=[],browserErrorCount=0,browserErrorRefresh=null;
 let editProfileId='', noteBefore='', dialogVersion=0;
 const leadPageSize=25;
 let leadRows=[],leadOffset=0,leadMore=false,leadController,leadTimer,leadState='idle';
@@ -505,17 +506,45 @@ function dueNotifications(){
   return due;
 }
 function updateNotificationBadge(){
-  const count=dueNotifications().length;
+  const count=dueNotifications().length+browserErrorCount;
   q('#notification-count').hidden=!count;
   q('#notification-count').textContent=count;
   q('.notification-trigger').setAttribute('aria-label',count?'Уведомления: '+count:'Уведомления');
+}
+function browserErrorsBody(){
+  const rows=browserErrors.map(report=>{
+    const title=[report.surface,report.day?'День '+report.day:'',report.action].filter(Boolean).join(' · ');
+    const source=[report.source,report.line?'строка '+report.line:''].filter(Boolean).join(' · ');
+    const detail=[report.error,source,stamp(report.lastSeen),'Срабатываний: '+report.occurrences].filter(Boolean).join('\n');
+    const client=report.userId?'<button type="button" class="control" data-notification-client="'+escapeHTML(report.userId)+'">Карточка</button>':'';
+    const read='<button type="button" class="icon-btn" data-browser-error-read="'+escapeHTML(report.id)+'" aria-label="Отметить просмотренным" title="Отметить просмотренным">'+icon('check')+'</button>';
+    return item(title,detail,'<div class="task-actions">'+read+client+'</div>');
+  }).join('');
+  return '<section data-browser-errors><h3>Сбои на сайте</h3>'+(rows||'<p class="muted">Новых сбоев нет</p>')+'</section>';
+}
+function refreshBrowserErrors(){
+  if(browserErrorRefresh)return browserErrorRefresh;
+  browserErrorRefresh=request('/browser-errors').then(data=>{
+    const reports=data.reports||[];
+    const changed=JSON.stringify(browserErrors)!==JSON.stringify(reports);
+    browserErrors=reports;
+    browserErrorCount=data.count||0;
+    updateNotificationBadge();
+    const panel=q('#dialog-body [data-browser-errors]');
+    if(changed&&panel&&q('#dialog').open&&mode==='notifications'){
+      const focused=document.activeElement?.dataset.browserErrorRead;
+      panel.outerHTML=browserErrorsBody();
+      if(focused)q('#dialog-body [data-browser-error-read="'+CSS.escape(focused)+'"]')?.focus({preventScroll:true});
+    }
+  }).finally(()=>{browserErrorRefresh=null;});
+  return browserErrorRefresh;
 }
 function notificationsBody(){
   const list=dueNotifications().map(x=>item(x.title,profile(x.user).name+' · '+x.type+'\n'+x.detail,
     '<div class="task-actions">'+(x.key||x.task?'<button type="button" class="icon-btn" data-handle-user="'+x.user+'" data-handle-key="'+escapeHTML(x.key||'')+'" data-handle-task="'+escapeHTML(x.task||'')+'" data-handle-title="'+escapeHTML(x.title)+'" aria-label="Отметить выполненным" title="Отметить выполненным">'+icon('check')+'</button>':'')+'<button type="button" class="control" data-notification-client="'+x.user+'">Карточка</button></div>')).join('');
   const payments=paymentNotifications.map(x=>item(x.title,profile(x.user).name+' · '+stamp(x.at)+(x.product?'\n'+x.product:'')+(x.amount==null?'':' · '+nfmt.format(x.amount)+' '+(x.currency==='RUB'?'₽':x.currency)),
     '<button type="button" class="control" data-notification-client="'+x.user+'">Карточка</button>')).join('');
-  return '<div class="notification-block"><h3>Кому написать</h3>'+(list||'<p class="muted">На сегодня уведомлений нет</p>')+
+  return '<div class="notification-block">'+browserErrorsBody()+'<h3>Кому написать</h3>'+(list||'<p class="muted">На сегодня уведомлений нет</p>')+
     '<h3>Оплаты</h3>'+(payments||'<p class="muted">Уведомлений об оплатах пока нет</p>')+'</div>';
 }
 
@@ -1152,6 +1181,19 @@ document.addEventListener('click',event=>{
     });
     return;
   }
+  if(d.browserErrorRead){
+    const report=browserErrors.find(item=>item.id===d.browserErrorRead);
+    if(!report)return;
+    b.disabled=true;
+    attempt(async()=>{
+      try{
+        await request('/browser-errors/'+report.id+'/read',{occurrences:report.occurrences});
+        await browserErrorRefresh?.catch(()=>{});
+        await refreshBrowserErrors();
+      }finally{b.disabled=false;}
+    });
+    return;
+  }
   if(d.notificationClient){
     q('#dialog').close();
     if(window.BoardRegister?.active||window.BoardReconciliation?.active){
@@ -1160,6 +1202,7 @@ document.addEventListener('click',event=>{
     return;
   }
   if(d.action==='notifications'){
+    void refreshBrowserErrors().catch(()=>{});
     if(filter==='leads'||window.BoardRegister?.active||window.BoardReconciliation?.active){
       attempt(async()=>{await loadRoster();showModal('notifications','Уведомления',notificationsBody(),false);});
     }else showModal('notifications','Уведомления',notificationsBody(),false);
@@ -1385,3 +1428,9 @@ if(!window.BoardReconciliation?.active && !window.BoardRegister?.active){
  }else attempt(refresh);
  setInterval(()=>{if(filter!=='leads'&&!document.hidden&&!q('#dialog').open)attempt(refresh);},60000);
 } else attempt(loadRoster);
+if(!document.body.dataset.preview){
+  const refreshErrors=()=>{if(!document.hidden)void refreshBrowserErrors().catch(()=>{});};
+  refreshErrors();
+  document.addEventListener('visibilitychange',refreshErrors);
+  setInterval(refreshErrors,15000);
+}

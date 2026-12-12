@@ -412,7 +412,11 @@
       mountPanel();
       let initial;
       try { initial = await api('/thread'); }
-      catch (error) { loading.textContent = error.message; return; }
+      catch (error) {
+        window.EdabalansBrowserErrors?.report('discussion-load', error, {surface: 'discussion', day: dayNumber});
+        loading.textContent = error.message;
+        return;
+      }
       if (!panel.isConnected) return;
       loading.remove();
       voiceTemplate = initial.player;
@@ -1096,6 +1100,7 @@
           renderTimeline();
           jump(posted.id);
         } catch (error) {
+          window.EdabalansBrowserErrors?.report('discussion-save', error, {surface: 'discussion', day: dayNumber});
           status.textContent = image && error instanceof DiscussionConnectionError
             ? 'Фото осталось прикреплённым. Нажмите «Отправить», чтобы повторить.'
             : error.message;

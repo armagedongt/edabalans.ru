@@ -274,6 +274,8 @@ try {
     let preferredMessenger='telegram'
     await native.addInitScript(()=>{
       window.loaderCounts=[]
+      window.reportedBrowserErrors=[]
+      window.EdabalansBrowserErrors={report(action,error,context){window.reportedBrowserErrors.push({action,message:error.message,...context})}}
       new MutationObserver(()=>loaderCounts.push(document.querySelectorAll('.ed-loading-screen,.ed-loading-inline').length)).observe(document,{childList:true,subtree:true})
     })
     native.on('pageerror',e=>faults.push(String(e)))
@@ -332,6 +334,7 @@ try {
       }
       if(path==='/api/apps/strength')return route.fulfill({json:{ok:true,user:{user_id:'preview',email:account.email,display_name:'Предпросмотр'},workout:{workout_types:[],exercise_catalog:[],sessions:[],session_exercises:[],sets:[]}}})
       if(path==='/api/masterclass/messengers'||path==='/api/masterclass/messengers/preferred'){
+        if(delays.failMessenger)return route.fulfill({status:503,json:{detail:'Тестовый сбой подключения'}})
         if(path.endsWith('/preferred'))preferredMessenger=route.request().postDataJSON().platform
         return route.fulfill({json:delays.messengers||{preferred_platform:preferredMessenger,linked:{telegram:{linked:true,preferred:preferredMessenger==='telegram'},max:{linked:true,preferred:preferredMessenger==='max'}}}})
       }
@@ -732,6 +735,20 @@ try {
   const messengerProgress=structuredClone(progress)
   messengerProgress.current_day=1
   messengerProgress.days[0].completed_steps=[0,1]
+
+  const failedMessenger=await nativePage('?course_day=1',{progress:messengerProgress,messengers:null,failMessenger:true})
+  const messengerAlert=failedMessenger.native.waitForEvent('dialog')
+  const dismissed=messengerAlert.then(async dialog=>{
+    assert.match(dialog.message(),/Не удалось сохранить действие/)
+    await dialog.dismiss()
+  })
+  await failedMessenger.native.locator('#day [data-step="'+messengerIndex+'"]').click()
+  await dismissed
+  assert.deepEqual(await failedMessenger.native.evaluate(()=>window.reportedBrowserErrors),[
+    {action:'messenger-open',message:'Тестовый сбой подключения',surface:'masterclass-course',day:1},
+  ])
+  await failedMessenger.native.close()
+
   for(const linked of [true,false]){
     const messengers={
       preferred_platform:linked?'telegram':null,

@@ -31,7 +31,7 @@ sources = [
 
 [[modules]]
 id = "platform.crm"
-reads_from = ["messaging.telegram.attribution", "platform.commerce", "products.masterclass.runtime", "products.masterclass.offers", "products.dqs", "admin.control"]
+reads_from = ["messaging.telegram.attribution", "platform.commerce", "products.masterclass.runtime", "products.masterclass.offers", "products.dqs", "admin.control", "operations.health"]
 admin_catalog = [{ category = "clients", order = 10, url = "/admin/client-board/", label = "Доска клиентов", hub_label = "CRM", icon = "☷", description = "Клиенты, лиды, продажи, история контактов и вопросы сверки." }]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.crm.md"
@@ -1243,6 +1243,8 @@ depends_on = ["operations.database", "operations.proxy", "messaging.telegram.eng
 reads_from = ["messaging.telegram.engine", "messaging.max"]
 owns_files = [
   "docs/runtime-health/**", "infra/network/**",
+  "backend/app/browser_errors.py", "backend/app/static/browser-errors.js",
+  "backend/tests/test_browser_errors.py", "backend/tests/browser/browser-errors.e2e.mjs",
   "tools/edabalans_direct_ssh.py",
   "tools/tests/test_edabalans_direct_ssh.py",
   "infra/monitoring/cloudflare-watchdog/**",
@@ -1250,7 +1252,7 @@ owns_files = [
   "infra/systemd/edabalans-telegram-watchdog.*",
   "telegram-bot/service/app/max_health.py", "telegram-bot/service/tests/test_max_health.py",
 ]
-owns_routes = ["*/ready/max"]
+owns_routes = ["*/ready/max", "*/api/public/browser-errors", "*/assets/browser-errors.js"]
 sources = [
   { path = "tools/edabalans_direct_ssh.py", role = "runtime", shared = true, consumers = ["platform.content"] },
 ]

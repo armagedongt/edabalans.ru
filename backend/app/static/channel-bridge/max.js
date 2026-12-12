@@ -13,7 +13,9 @@
   function open(event) {
     if (!app || !app.initData || typeof app.openMaxLink !== 'function') return;
     event?.preventDefault();
-    try { app.openMaxLink(target); record(); } catch (_) { /* Keep the normal link available. */ }
+    try { app.openMaxLink(target); record(); } catch (error) {
+      window.EdabalansBrowserErrors?.report('bridge-open', error, {surface: 'channel-bridge'});
+    }
   }
   try {
     const card = await fetch('/apps/channel-bridge/card', {cache: 'no-store'});
@@ -28,13 +30,14 @@
     app.ready?.();
     const response = await fetch('/apps/channel-bridge/max/verify', {method: 'POST',
       headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init_data: app.initData})});
-    if (!response.ok) throw new Error('Verification unavailable');
+    if (!response.ok) throw Object.assign(new Error('Verification unavailable'), {status: response.status});
     const data = await response.json();
     if (!/^https:\/\/max\.ru\/(?:id230409966750_biz(?:\/[A-Za-z0-9_-]{1,128})?|c\/-[0-9]{1,20}\/[A-Za-z0-9_-]{1,128})$/.test(data.destination)) throw new Error('Invalid destination');
     target = data.destination;
     button.href = target;
     open();
-  } catch (_) {
+  } catch (error) {
+    window.EdabalansBrowserErrors?.report('bridge-open', error, {surface: 'channel-bridge'});
     if (button) document.getElementById('status').textContent = 'Если канал не открылся, нажмите «Открыть канал».';
     else { root.textContent = ''; const link = document.createElement('a'); link.href = target; link.textContent = 'Открыть канал'; root.appendChild(link); }
   }

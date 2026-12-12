@@ -3670,11 +3670,12 @@
             clearActiveOfferToken();
             response = await fetch(new URL(root.dataset.pricingEndpoint, window.location.origin), { credentials: 'omit' });
           }
-          if (!response.ok) throw new Error(`pricing catalog ${response.status}`);
+          if (!response.ok) throw Object.assign(new Error('Pricing catalog unavailable'), {status: response.status});
           const catalog = await response.json();
           saveActiveOfferExpiry(catalog.intensive_offer);
           renderPricingCatalog(catalog, 'database');
         } catch (error) {
+          window.EdabalansBrowserErrors?.report('checkout-prices', error, {surface: 'checkout'});
           root.dataset.pricingSource = 'unavailable';
           pricingStatus.textContent = 'Тарифы временно недоступны. Обновите страницу чуть позже.';
           pricingStatus.hidden = false;
@@ -3904,9 +3905,10 @@
             })
           });
           const result = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(result.detail || `checkout ${response.status}`);
+          if (!response.ok) throw Object.assign(new Error(result.detail || `checkout ${response.status}`), {status: response.status});
           openTildaCart(result.cart_command);
         } catch (error) {
+          window.EdabalansBrowserErrors?.report('checkout-start', error, {surface: 'checkout'});
           pricingStatus.textContent = error.message || 'Не удалось открыть корзину. Попробуйте ещё раз.';
           pricingStatus.hidden = false;
         } finally {

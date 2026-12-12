@@ -68,6 +68,7 @@ from app.blog_draft_routes import router as blog_draft_router
 from app.brand_routes import router as brand_router
 from app.public_video_analytics_routes import router as public_video_analytics_router
 from app.public_homepage_analytics_routes import router as public_homepage_analytics_router
+from app.browser_errors import BrowserErrorPageMiddleware, cleanup_worker as browser_error_cleanup, router as browser_errors_router
 from app.public_site_routes import router as public_site_router
 from app.public_not_found import router as public_not_found_router, public_http_exception
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -92,6 +93,7 @@ async def lifespan(_: FastAPI):
     from app.browser_journey_service import browser_history_worker
     from app.masterclass_discussion_push import worker as discussion_push_worker
     history_task = asyncio.create_task(browser_history_worker())
+    diagnostics_task = asyncio.create_task(browser_error_cleanup())
     stop_discussion_push = asyncio.Event()
     discussion_push_task = (
         asyncio.create_task(discussion_push_worker(stop_discussion_push)) if settings.masterclass_discussion_pilot and settings.masterclass_discussion_push_enabled else None
@@ -126,8 +128,11 @@ async def lifespan(_: FastAPI):
             with suppress(asyncio.CancelledError):
                 await discussion_push_task
         history_task.cancel()
+        diagnostics_task.cancel()
         with suppress(asyncio.CancelledError):
             await history_task
+        with suppress(asyncio.CancelledError):
+            await diagnostics_task
         stop_email_worker.set()
         stop_recurring_worker.set()
         stop_owner_payment_alerts.set()
@@ -162,6 +167,7 @@ app.add_middleware(
 app.add_middleware(BlogDraftBodyLimitMiddleware)
 app.add_middleware(TravelBodyLimit)
 app.add_middleware(PushBodyLimit)
+app.add_middleware(BrowserErrorPageMiddleware)
 
 
 @app.middleware("http")
@@ -303,6 +309,7 @@ app.include_router(channel_bridge_router)
 app.include_router(channel_entry_router)
 app.include_router(tilda_mailing_router)
 app.include_router(crm_router)
+app.include_router(browser_errors_router)
 app.include_router(client_board_router)
 app.include_router(content_router)
 app.include_router(app_router)
