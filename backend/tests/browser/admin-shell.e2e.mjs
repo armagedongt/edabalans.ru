@@ -254,7 +254,7 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   const catalog = page.getByRole("tabpanel");
   const header = page.locator("header.hub-header");
   const listMode = header.getByRole("button", { name: "Список", exact: true });
-  const cardsMode = header.getByRole("button", { name: "Карточки", exact: true });
+  const cardsMode = header.getByRole("button", { name: "Таблица карточек", exact: true });
   const row = header.locator("[data-admin-header-row]");
   const geometry = await row.evaluate(element => ({
     height: element.getBoundingClientRect().height,
@@ -307,8 +307,9 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   assert.equal(await marketing.getByRole("link", { name: /^Боты Telegram и MAX / }).count(), 1);
   const workspaceSwitch = header.locator(".admin-workspaces");
   await workspaceSwitch.locator("summary").click();
-  assert.equal(await workspaceSwitch.getByRole("link", { name: "Клиенты" }).getAttribute("href"), "/admin/client-board/");
+  assert.equal(await workspaceSwitch.getByRole("link", { name: "CRM" }).getAttribute("href"), "/admin/client-board/");
   assert.equal(await workspaceSwitch.getByRole("link", { name: "Боты" }).getAttribute("href"), "/admin/messaging");
+  assert.equal(await workspaceSwitch.getByRole("link").first().innerText(), "Админка");
   assert.equal(await workspaceSwitch.getByRole("link", { name: "Админка" }).getAttribute("aria-current"), "page");
   await page.keyboard.press("Escape");
   assert.equal(await workspaceSwitch.getAttribute("open"), null);

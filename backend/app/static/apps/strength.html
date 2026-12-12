@@ -1591,7 +1591,7 @@
 
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261211-ordered-toolbar">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261212-app-headers">
 <script src="/assets/strength-journal-model.js?v=20261211-journal-modes"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js"></script>
@@ -1655,7 +1655,7 @@ var app = {
   selectedPrevious:{},
   journalView:'workouts',
   planHidden:false,
-  progressionHidden:false,
+  progressionHidden:true,
   journalPendingIds:new Set(),
   journalFocusSession:null,
   journalBlankEdit:null,
@@ -3514,7 +3514,6 @@ function render(){
 
 
 
-try{app.progressionHidden=localStorage.getItem('edabalans-strength-progression-hidden')==='true';}catch(error){}
 try{var savedScale=Number(localStorage.getItem('edabalans-strength-scale'));if(savedScale>=50 && savedScale<=200 && savedScale%5===0)app.scale=Math.min(150,savedScale);}catch(error){}
 
 var screenHistory=null,screenOwner=String(Date.now())+Math.random(),journalWidthObserver=null,resizeJournal=null;
@@ -3632,19 +3631,12 @@ function layoutJournalToolbar(){
   root.dataset.journalHeader=mobile?'mobile':'desktop';
   if(!separate||!toolbar||!header)return;
   var templates=toolbar.querySelector('.st-template-row');
+  var edit=templates.querySelector('.st-template-edit');
+  var editPlace=mobile&&root.clientWidth<340&&root.dataset.journalMode!=='workouts'?templates.querySelector('.st-template-options'):templates;
+  if(edit.parentNode!==editPlace)editPlace.append(edit);
   if(header.parentNode!==toolbar)toolbar.append(header);
   var viewActions=toolbar.querySelector('.st-journal-view-actions');
   if(header.nextElementSibling!==viewActions)header.after(viewActions);
-  var history=root.querySelector('.st-session-sticky .st-history-controls');
-  var progression=toolbar.querySelector('.st-progression-toggle');
-  var compactActions=viewActions.querySelector('.st-journal-compact-actions');
-  if(mobile){
-    if(history.parentNode!==compactActions)compactActions.append(history);
-    if(progression&&progression.parentNode!==compactActions)compactActions.append(progression);
-  }else{
-    if(history.parentNode!==toolbar)toolbar.insertBefore(history,templates);
-    if(progression&&progression.parentNode!==viewActions)viewActions.prepend(progression);
-  }
   var add=toolbar.querySelector('.st-toolbar-add');
   if(add!==toolbar.lastElementChild)toolbar.append(add);
   if(!email)return;
@@ -3939,20 +3931,13 @@ var journalModes={
   exercise:{title:'Без пробелов',short:'Сжато',icon:'compact'}
 };
 function renderJournalModeControls(){
-  var desktop='',mobile='';
-  Object.entries(journalModes).forEach(function(entry){
-    var id=entry[0],option=entry[1],selected=id===app.journalView;
-    desktop+='<button type="button" class="st-mode-tool" data-journal-mode-choice="'+id+'" onclick="ST.setJournalView(this.dataset.journalModeChoice)" aria-pressed="'+selected+'" aria-label="'+option.title+'">'+
-      journalIcon(option.icon)+'<span aria-hidden="true">'+option.title+'</span></button>';
-    mobile+='<button type="button" data-journal-mode-choice="'+id+'" onclick="ST.setJournalView(this.dataset.journalModeChoice,true)" aria-pressed="'+selected+'">'+
-      option.title+(selected?journalIcon('check'):'')+'</button>';
-  });
-  var current=journalModes[app.journalView];
-  return '<div class="st-journal-mode-buttons" role="group" aria-label="Режим журнала">'+desktop+'</div>'+
-    '<details class="st-journal-mode-mobile"><summary aria-label="Текущий режим: '+current.title+'">'+current.short+journalChevron()+'</summary>'+
-    '<div class="st-journal-mode-options" role="group" aria-label="Режим журнала">'+mobile+
-    '<div class="st-journal-compact-actions" role="group" aria-label="Действия журнала"></div></div></details>';
+  return '<div class="st-journal-mode-buttons" role="group" aria-label="Режим журнала">'+
+    Object.entries(journalModes).map(function(entry){
+      var id=entry[0],option=entry[1],selected=id===app.journalView;
+      return '<button type="button" class="st-mode-tool" data-journal-mode-choice="'+id+'" onclick="ST.setJournalView(this.dataset.journalModeChoice)" aria-pressed="'+selected+'" aria-label="'+option.title+'" title="'+option.title+'">'+journalIcon(option.icon)+'</button>';
+    }).join('')+'</div>';
 }
+
 function renderJournalHeader(){
   var sessions=currentWorkout().sessions;
   var adminBrand=APP_CONTEXT.nativeManager||MANAGED_TARGET
@@ -3960,9 +3945,8 @@ function renderJournalHeader(){
     : '';
   var html='<div class="st-session-sticky"><div class="st-session-toolbar st-shared-toolbar">'+adminBrand+historyButtons(false,true)+
     renderTypes()+'<div class="st-toolbar-side st-journal-view-actions">';
-  if(app.canCoach&&app.canCalculateProgression)html+='<button type="button" class="st-progression-toggle" aria-pressed="'+!app.progressionHidden+'" aria-label="Показывать расчёт прогрессии" title="'+(app.progressionHidden?'Показать':'Скрыть')+' расчёт прогрессии" onclick="ST.toggleProgression(this)">'+journalIcon('progression')+'</button>';
   html+=renderJournalModeControls();
-  html+='<button type="button" class="st-plan-visibility-toggle" hidden aria-pressed="'+app.planHidden+'" onclick="ST.togglePlanVisibility(this)" aria-label="Скрыть план" title="'+(app.planHidden?'Показать план':'Скрыть план')+'">План</button>';
+  html+='<button type="button" class="st-plan-visibility-toggle" aria-pressed="'+app.planHidden+'" onclick="ST.togglePlanVisibility(this)" aria-label="Показать или скрыть план" title="'+(app.planHidden?'Показать план':'Скрыть план')+'">'+journalIcon('template')+'<span>План</span></button>';
   html+='<button class="st-toolbar-add" onclick="ST.createNextSession()" '+(app.allExercises || app.creatingSession || !app.workouts[app.workoutType]?'disabled':'')+' aria-label="Новая тренировка">'+journalIcon('add')+'</button>';
   html+='</div></div>';
   if(app.journalLayout.aligned&&app.journalLayout.indices.length)html+='<div class="st-date-viewport"><div class="st-date-track">'+app.journalLayout.indices.map(function(index){return journalDate(index,sessions[index],'st-date-cell');}).join('')+'</div></div>';

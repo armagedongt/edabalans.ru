@@ -215,7 +215,7 @@
 
 [data-admin-header] :is(.hub-logout,.board-quick) svg {width:18px;height:18px}
 [data-admin-header] .hub-views {gap:2px;padding:2px;border-radius:8px;background:#e7ebf0;margin-inline-start:auto}
-[data-admin-header] .hub-views button {min-height:calc(var(--admin-tool-height) - 4px);border:0;background:transparent}
+[data-admin-header] .hub-views button {box-sizing:border-box;height:calc(var(--admin-tool-height) - 4px);min-height:0;border:0;background:transparent}
 [data-admin-header] .hub-views button[aria-pressed=true] {background:#fff;box-shadow:0 1px 3px #183a5320}
 [data-admin-header] [data-admin-tools] .notification-trigger {width:calc(2 * var(--admin-tool-height));gap:7px;color:#8a5b00;background:#fff3bd;border-color:#e8c35e}
 [data-admin-header] [data-admin-tools] .notification-trigger .badge {position:static;background:#b92337;color:#fff}

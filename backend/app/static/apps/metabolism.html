@@ -511,35 +511,45 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
 }
 
 
-#metabolism-app > .top {display:flex;align-items:center;gap:5px;flex-wrap:wrap;background:#fff}
-#metabolism-app > .top .variants {flex:1 1 190px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;max-width:510px;margin:0;margin-inline-end:auto;padding:0}
-#metabolism-app > .top .variants button {white-space:nowrap;min-width:0;min-height:36px}
-#metabolism-app > .top :is(.toolbar-help,.toolbar-cabinet,.ed-app-switch-trigger,#compare-toggle) {height:36px;min-height:36px;color:var(--ed-work-action)}
-#metabolism-app > .top :is(.ed-product-client-row,#metabolism-owner-controls:not(:empty)) {order:-1;flex:0 0 100%;width:100%;margin:0}
+
+#metabolism-app {container:metabolism-app / inline-size}
+#metabolism-app > .top {display:flex;align-items:center;gap:4px;flex-wrap:wrap;background:#fff}
+#metabolism-app > .top .variants {order:0;flex:1 1 200px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;max-width:510px;margin:0 auto 0 0;padding:0}
+#metabolism-app > .top :is(.variants button,.ed-client-button,.top-tool,.ed-app-switch-trigger) {
+ box-sizing:border-box;height:var(--ed-app-tool-size,36px);min-height:var(--ed-app-tool-size,36px)
+}
+#metabolism-app > .top .variants button {white-space:nowrap;min-width:0;padding:2px 4px}
+#metabolism-app > .top .top-tool {order:2;display:grid;place-items:center;flex:0 0 var(--ed-app-tool-size,36px);width:var(--ed-app-tool-size,36px);padding:0;color:var(--ed-work-action)}
+#metabolism-app > .top .top-tool[hidden] {display:none}
+#metabolism-app > .top .top-tool svg {width:var(--ed-app-tool-icon,20px);height:var(--ed-app-tool-icon,20px)}
+#metabolism-app > .top #metabolism-reset-slot {order:2}
+#metabolism-app > .top #metabolism-reset-slot button {display:grid;place-items:center;width:var(--ed-app-tool-size,36px);height:var(--ed-app-tool-size,36px);min-height:var(--ed-app-tool-size,36px);padding:0}
+#metabolism-app > .top #metabolism-reset-slot svg {width:var(--ed-app-tool-icon,20px);height:var(--ed-app-tool-icon,20px)}
+#metabolism-app > .top :is(.ed-anchored-app-switch,.toolbar-cabinet) {order:3}
+#metabolism-app > .top :is(.ed-product-client-row,#metabolism-owner-controls:not(:empty)) {order:1;flex:1 1 170px;max-width:250px;min-width:0;margin:0}
 #metabolism-app #metabolism-owner-controls:empty,#metabolism-app > .top #metabolism-reset-slot:empty {display:none}
 #metabolism-app > .top #metabolism-owner-controls .ed-app-switch-bar {padding:0;margin:0;border:0}
-#metabolism-app > .top .ed-client-button {width:100%;max-width:none;min-height:34px;padding:4px 8px;justify-content:space-between}
+#metabolism-app > .top .ed-client-button {width:100%;max-width:none;padding:3px 6px;justify-content:space-between;font:650 13px/1.25 var(--ed-font-body,Manrope,sans-serif)}
 #metabolism-app[data-diary-metabolism] > .top > :not(.variants) {display:none!important}
 #metabolism-app[data-diary-metabolism] > .top {position:static;border:0;box-shadow:none;padding-inline:0}
-@media(max-width:850px) {
- #metabolism-app > .top .variants {flex:1 1 130px}
- #metabolism-app > .top .ed-client-button {min-height:28px}
- #metabolism-app > .top .variants button {font-size:clamp(10px,2.9vw,13px);padding-inline:3px}
- #metabolism-app > .top :is(.toolbar-help,.toolbar-cabinet,#compare-toggle) {flex:0 0 34px;width:34px;min-height:34px;height:34px}
-}
-@media(max-width:380px) {
+@container metabolism-app (max-width:700px) {
  #metabolism-app > .top {gap:3px}
- #metabolism-app > .top .ed-product-switch-trigger {min-width:56px;padding-inline:4px}
- #metabolism-app > .top .variants {flex-basis:118px}
+ #metabolism-app > .top .ed-product-switch-trigger .ed-switch-label {display:none}
+ #metabolism-app > .top :is(.ed-product-client-row,#metabolism-owner-controls:not(:empty)) {order:-1;flex:0 0 100%;max-width:none;margin-bottom:2px}
+ #metabolism-app > .top .ed-client-button {height:28px;min-height:28px}
+ #metabolism-app > .top .variants {flex:1 1 110px}
+ #metabolism-app > .top .variants button {font-size:clamp(10px,2.9vw,13px);padding-inline:3px}
+ #metabolism-app > .top .ed-product-switch-trigger {min-width:calc(2 * var(--ed-app-tool-size,32px) - 6px)}
 }
 </style>
   <button class="action" id="admin-account" type="button" hidden aria-label="Выбрать клиента">Выбрать клиента</button>
   <header class="top">
       <div class="variants" id="variants" aria-label="Варианты расчёта"></div>
       <div id="metabolism-owner-controls"></div>
+      <button class="icon top-tool" id="edit-active-variant" type="button" aria-label="Переименовать выбранный вариант" title="Переименовать выбранный вариант"><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#pencil"/></svg></button>
       <div id="metabolism-reset-slot"></div>
-      <button class="icon" id="compare-toggle" type="button" aria-pressed="false" aria-label="Сравнение вариантов" title="Сравнение вариантов"><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chart-column"/></svg></button>
-      <button class="icon toolbar-help" data-help="tutorial" aria-label="Инструкция" title="Инструкция"><svg><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></button>
+      <button class="icon top-tool" id="compare-toggle" type="button" aria-pressed="false" aria-label="Сравнение вариантов" title="Сравнение вариантов"><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chart-column"/></svg></button>
+      <button class="icon top-tool toolbar-help" data-help="tutorial" aria-label="Инструкция" title="Инструкция"><svg><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></button>
       <a class="ed-app-account-link icon toolbar-cabinet" data-ed-app-navigation href="/lk" aria-label="Личный кабинет" title="Личный кабинет"><svg><use href="/assets/ui-icons/lucide.svg#user-round"/></svg></a>
   </header>
   <main class="workspace">
@@ -1210,10 +1220,11 @@ function renderVariants() {
 const variantsDialog = $('#variants-dialog');
 const renameForm = $('#variant-rename');
 const nameInput = $('#variant-name');
-let renameIndex;
+let renameIndex, renameFromToolbar=false;
 
-function openRename(index){
+function openRename(index,fromToolbar=false){
   renameIndex=index;
+  renameFromToolbar=fromToolbar;
   nameInput.value=names[index];
   variantsDialog.showModal();
   nameInput.focus();
@@ -1245,7 +1256,8 @@ renameForm.addEventListener('submit', event => {
   variantsDialog.close();
 });
 variantsDialog.addEventListener('close', () => {
-  $('[data-rename-variant="'+renameIndex+'"]')?.focus({preventScroll:true});
+  const opener=renameFromToolbar?$('#edit-active-variant'):$('[data-rename-variant="'+renameIndex+'"]');
+  opener?.focus({preventScroll:true});
 });
 
 const compareToggle = $('#compare-toggle');
@@ -1271,9 +1283,11 @@ function updatePanels(){
   compareToggle.setAttribute('aria-pressed',String(comparisonOpen));
   compareToggle.hidden=desktop;
 }
+let layoutInitialized=false;
 function updateLayout(width){
   const desktop=width>=850;
-  if(desktop!==root.hasAttribute('data-desktop-layout')){
+  if(!layoutInitialized||desktop!==root.hasAttribute('data-desktop-layout')){
+    layoutInitialized=true;
     root.toggleAttribute('data-desktop-layout',desktop);
     desktopDetails.hidden=!desktop;
     if(desktop){
@@ -1281,8 +1295,8 @@ function updateLayout(width){
       calculatePanel.append(nutritionPanel);
       desktopDetails.append(calculationDetails);
     }else{
-      calculatorInputs.append(nutritionPanel);
-      secondary.append(calculationDetails,trainingPanel);
+      calculatorInputs.append(trainingPanel,nutritionPanel);
+      secondary.append(calculationDetails);
     }
     const resetSlot=desktop ? (dashboardActions||$('#metabolism-reset-slot')) : $('.energy-heading');
     resetSlot.append(resetButton);
@@ -1297,12 +1311,17 @@ function workspaceWidth(){
   const {paddingLeft,paddingRight}=getComputedStyle(workspace);
   return workspace.clientWidth-parseFloat(paddingLeft)-parseFloat(paddingRight);
 }
-const layoutObserver=new ResizeObserver(([entry])=>{
+let layoutFrame=0;
+const layoutObserver=new ResizeObserver(()=>{
   if(!workspace.isConnected){layoutObserver.disconnect();return;}
-  updateLayout(entry.contentRect.width);
+  cancelAnimationFrame(layoutFrame);
+  layoutFrame=requestAnimationFrame(()=>{
+    if(workspace.isConnected)updateLayout(workspaceWidth());
+  });
 });
 layoutObserver.observe(workspace);
 updateLayout(workspaceWidth());
+$('#edit-active-variant').addEventListener('click', () => openRename(active,true));
 compareToggle.addEventListener('click', () => {
   comparisonOpen=!comparisonOpen;
   updatePanels();
@@ -1468,7 +1487,7 @@ const account=$('.toolbar-cabinet');
 account.href=context.accountUrl||'/lk';
 if(adminMode&&!context.previewEmptyMetabolism&&!context.nativeManager&&!context.externalAdminToolbar){
   const button=$('#admin-account');
-  import('/assets/app-client-picker.mjs?v=20261209-inline-apps').then(({mount})=>{
+  import('/assets/app-client-picker.mjs?v=20261212-app-headers').then(({mount})=>{
     const picker=mount(root,'metabolism',{
       can_manage:true,selected:{user_id:context.targetUserId},dashboard_url:'/admin/client-diary'
     },location.origin,{button,maySwitch:context.canSwitchClient,

@@ -152,10 +152,10 @@
       <h3>Приложение и почта</h3>
       <div class="application-header-demo" aria-label="Пример шапки приложения">
         <span class="ed-anchored-app-switch"><button type="button" data-brandbook-app-title aria-label="Выбрать приложение">DQS</button></span>
-        <a class="header-account-example" href="#interactive" title="Перейти к рабочему выбору почты">почта@example.ru ▾</a>
+        <a class="header-account-example ed-client-button" href="#interactive" title="Перейти к рабочему выбору почты"><span>почта@example.ru</span></a>
         <a class="tool" href="#dialogs" aria-label="К примерам окон"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></a>
       </div>
-      <p>Название приложения открывает меню, почта выбирается отдельно. Второй кнопки «Приложения» нет. На ПК основная строка не переносится; мобильный профиль сохраняет доступность действий.</p>
+      <p>Название приложения открывает меню, почта выбирается отдельно. Второй кнопки «Приложения» нет. На ПК инструменты и клиент помещаются в одну строку. На телефоне у владельца выбор клиента расположен отдельной компактной строкой внутри общей шапки.</p>
       <details class="brandbook-dev">
         <summary>Разработчику: профиль шапки</summary>
         <p>Это шаблон компоновки, не новый общий контроллер и не универсальная высота. Оболочки и положение аккаунта описаны в <a href="https://github.com/armagedongt/edabalans.ru/blob/main/docs/APPLICATION_PLATFORM.md">APPLICATION_PLATFORM.md</a>. Выбор приложения и клиента подключает <code>app-client-picker.mjs</code>. Ссылки в этом образце перемещают только по брендбуку.</p>
@@ -417,12 +417,12 @@
       }
       const picker=document.getElementById('brandbook-client-picker');
       const switcher=document.getElementById('brandbook-app-switch');
-      const {mount}=await import('/assets/app-client-picker.mjs?v=20261211-favorite-stars');
+      const {mount}=await import('/assets/app-client-picker.mjs?v=20261212-app-headers');
       mount(picker,'strength',context,location.origin);
       mount(switcher,'account',context,location.origin);
       picker.hidden=switcher.hidden=false;
     }
-    import('/assets/app-client-picker.mjs?v=20261211-favorite-stars').then(({bindApplicationMenu})=>{
+    import('/assets/app-client-picker.mjs?v=20261212-app-headers').then(({bindApplicationMenu})=>{
       const button=document.querySelector('[data-brandbook-app-title]');
       bindApplicationMenu(button,'dqs','DQS',close=>{
         const panel=document.createElement('div'),nav=document.createElement('nav');nav.setAttribute('aria-label','Пример приложений');

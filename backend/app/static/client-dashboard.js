@@ -2,7 +2,7 @@
  'use strict';
  const root=document.getElementById('diary-three-tables'),$=s=>root.querySelector(s),source=root.dashboardSource;
  const {mountClientDiaryView}=await import('/admin/static/client-dashboard-view.mjs');
- const {positionClientPopup}=await import('/assets/app-client-picker.mjs?v=20261211-favorite-stars');
+ const {positionClientPopup}=await import('/assets/app-client-picker.mjs?v=20261212-app-headers');
  root.classList.add('client-diary-view');
  for(const [oldKey,newKey] of [['client-dashboard-column-widths-v3','client-dashboard:columns'],['client-dashboard-chart-v2','client-dashboard:chart']]){
   try{if(localStorage.getItem(newKey)===null&&localStorage.getItem(oldKey)!==null)localStorage.setItem(newKey,localStorage.getItem(oldKey));}catch{}

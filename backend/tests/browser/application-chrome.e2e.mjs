@@ -78,8 +78,9 @@ try{
    await root.locator('[data-help=balance]').click();const help=root.locator('#help');assert.equal(await help.evaluate(e=>e.open),true);await capture(app+'-'+mode+'-help-'+width);await help.locator('[data-close]').click();
   }else if(app==='strength'){
    await page.waitForFunction(()=>{const r=document.querySelector('#strength-app');return r?.dataset.journalHeader===(r.clientWidth<700?'mobile':'desktop');});
-   if(await root.evaluate(r=>r.clientWidth<700)){await root.locator('.st-journal-mode-mobile summary').click();await root.locator('.st-journal-mode-mobile [data-journal-mode-choice=training]').click();}else await root.locator('.st-journal-mode-buttons [data-journal-mode-choice=training]').click();
+   await root.locator('.st-journal-mode-buttons [data-journal-mode-choice=training]').click();
    const add=root.locator('[data-add-session-index="0"]').first();await add.click();const modal=root.locator('.st-modal-bg .st-modal');await modal.waitFor();assert.equal(await modal.locator('.st-modal-close').count(),1);await capture(app+'-'+mode+'-dialog-'+width);await modal.locator('.st-modal-close').click();await modal.waitFor({state:'detached'});await page.waitForFunction(()=>document.activeElement?.dataset.addSessionIndex==='0');
+   if (await root.locator('.st-template-options .st-template-edit').count()) await root.locator('.st-template-select summary').click();
    await root.getByRole('button',{name:'Управление шаблонами',exact:true}).click();await root.locator('.st-template-board').waitFor();
    const remove=root.locator('[onclick="ST.removeTemplate(1)"]');await remove.click();const editor=page.locator('.st-action-dialog[open]');await editor.waitFor();await capture(app+'-'+mode+'-editor-'+width);await editor.getByRole('button',{name:'Закрыть',exact:true}).click();await editor.waitFor({state:'detached'});assert.equal(await remove.evaluate(e=>e===document.activeElement),true);await remove.click();await editor.waitFor();await page.mouse.click(0,0);await editor.waitFor({state:'detached'});assert.equal(await root.getByRole('textbox',{name:'Название шаблона 1',exact:true}).inputValue(),'Верх');
   }else{

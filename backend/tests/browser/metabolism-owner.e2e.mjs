@@ -43,11 +43,10 @@ try{
     assert.equal(await page.getByRole('button',{name:'Вид телефона',exact:true}).isVisible(),false);
     assert.equal(await page.evaluate(()=>window.EdabalansAppContext.targetUserId),client);
     if(width===1440){
-      assert.equal(await toolbar.locator('.ed-switch-label').innerText(),'Калькулятор метаболизма');
+      assert.equal(await toolbar.locator('.ed-switch-label').innerText(),'Метаболизм');
       assert.ok(await toolbar.locator('.ed-switch-label').evaluate(e=>e.scrollWidth<=e.clientWidth));
       const [variants,profile,help,apps]=await Promise.all(['#variants','.ed-client-button','.toolbar-help','.ed-app-switch-trigger'].map(selector=>toolbar.locator(selector).boundingBox()));
-      assert.ok(profile.y+profile.height<=variants.y,'The owner selection sits above the app toolbar');
-      assert.ok(Math.abs(profile.x-variants.x)<2 && Math.abs(profile.x+profile.width-apps.x-apps.width)<2,'The owner selection spans the toolbar');
+      assert.ok(Math.abs(profile.y-variants.y)<2 && Math.abs(profile.height-variants.height)<2,'Owner switch and variants share a desktop row');
       assert.ok(variants.x<help.x && help.x<apps.x,'Variants, help and applications share the main row');
 
     }

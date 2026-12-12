@@ -86,7 +86,7 @@ function appMenuSlot(app, createPanel, product = false) {
   const slot = document.createElement('div');
   slot.className = 'ed-anchored-app-switch' + (product ? ' ed-product-switch' : '');
   slot.append(button);
-  const close = bindApplicationMenu(button,app,(app==='dqs'?'Diet Quality Score':appLabels[app]) || 'Дашборд',createPanel);
+  const close = bindApplicationMenu(button,app,(app==='dqs'?'Diet Quality Score':app==='metabolism'?'Метаболизм':appLabels[app]) || 'Дашборд',createPanel);
   return {slot,close};
 }
 
@@ -182,7 +182,7 @@ function installStyles() {
     style.id = 'app-client-picker-style';
     style.textContent = `
       .ed-client-button{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-height:34px;padding:4px 8px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:#fff;color:var(--ed-work-action,#0879b3);font:650 13px/1.25 var(--ed-font-body,Manrope,sans-serif);cursor:pointer;text-align:left}
-      .ed-client-button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.ed-client-button:after{content:'';flex:none;width:7px;height:7px;margin-inline:2px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+      .ed-client-button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.ed-client-button:after{content:'';flex:none;width:20px;height:20px;margin-inline-start:auto;border-radius:6px;background:var(--ed-work-soft,#edf8ff) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230879b3' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/16px no-repeat}
       .ed-client-button:focus-visible,.ed-client-popup :focus-visible{outline:2px solid var(--ed-work-action,#0879b3);outline-offset:2px}
       .admin-product-toolbar>.ed-anchored-app-switch{order:-1}
       .admin-product-toolbar:has(.ed-app-switch-inline){z-index:1200}
@@ -246,8 +246,11 @@ function installStyles() {
       .ed-product-switch{min-width:max-content}
       .ed-product-client-row{display:flex;align-items:center;gap:6px;min-width:0;margin:0 0 4px}
       .ed-product-client-row .ed-client-button{width:100%;max-width:100%;justify-content:space-between;color:var(--ed-work-action,#0879b3)}
-      .ed-product-client-row .ed-client-button::after{margin-inline:8px 3px}
-      .ed-product-switch-trigger{justify-content:center;height:36px;min-height:36px}
+      :is(#dqs-app,#metabolism-app,#strength-app) {--ed-app-tool-size:36px;--ed-app-tool-icon:20px}
+      .ed-product-switch-trigger{justify-content:center;height:var(--ed-app-tool-size,36px);min-height:var(--ed-app-tool-size,36px)}
+      .ed-product-switch-trigger :is(.ed-switch-icon,.ed-switch-chevron) svg{width:var(--ed-app-tool-icon,20px);height:var(--ed-app-tool-icon,20px)}
+      @media(max-width:700px){:is(#dqs-app,#metabolism-app,#strength-app){--ed-app-tool-size:32px;--ed-app-tool-icon:18px}}
+      @media(max-width:370px){:is(#dqs-app,#metabolism-app,#strength-app){--ed-app-tool-size:28px;--ed-app-tool-icon:16px}}
       @media(max-width:700px){
         .ed-product-switch-trigger .ed-switch-label{display:none}
         .ed-product-switch-trigger{height:var(--ed-app-tool-size,34px);min-height:var(--ed-app-tool-size,34px);min-width:48px;gap:3px;padding-inline:4px}

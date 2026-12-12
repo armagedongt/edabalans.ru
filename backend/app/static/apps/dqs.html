@@ -1706,7 +1706,7 @@ body{
 
 @media(max-width:700px){
   #dqs-app{
-    --dqs-header-control:clamp(34px,5.25dvh,46px);
+    --dqs-header-control:var(--ed-app-tool-size,32px);
     padding-inline:4px;
   }
   .dqs-shell{
@@ -1751,14 +1751,16 @@ body{
 #dqs-app,#dqs-app .dqs-sticky,#dqs-app .dqs-shell {background:#fff}
 #dqs-app .dqs-sticky>.ed-product-client-row .ed-client-button {border:1px solid var(--ed-work-border,#b9dff3);background:#fff;font:650 13px/1.25 var(--ed-font-body);padding:4px 8px}
 #dqs-app .dqs-compact-head .dqs-chip-score {border-color:var(--ed-work-border,#b9dff3);background:var(--dqs-accent-soft);color:var(--dqs-accent)}
-#dqs-app .dqs-header-help svg {width:23px;height:23px}
+#dqs-app .dqs-header-help svg {width:var(--ed-app-tool-icon,20px);height:var(--ed-app-tool-icon,20px)}
+#dqs-app .dqs-sticky {background:#fff;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;padding:3px}
+#dqs-app .dqs-sticky :is(.dqs-header-help,.ed-product-switch-trigger){height:var(--ed-app-tool-size,36px);min-height:var(--ed-app-tool-size,36px)}
+#dqs-app .dqs-sticky .dqs-header-help{width:var(--ed-app-tool-size,36px)}
 
 @media(min-width:701px){
  #dqs-app .dqs-sticky:has(.ed-anchored-app-switch){display:grid;grid-template-columns:max-content minmax(100px,1fr) repeat(5,max-content);grid-template-areas:"previous date views score help application next";gap:4px;align-items:center;reading-flow:grid-rows}
  #dqs-app .dqs-sticky:has(.ed-product-client-row){grid-template-columns:max-content minmax(100px,1fr) minmax(0,.65fr) repeat(5,max-content);grid-template-areas:"previous date client views score help application next"}
  #dqs-app .dqs-sticky:has(.ed-anchored-app-switch) .dqs-compact-head,#dqs-app .dqs-sticky>.ed-product-client-row{display:contents}
  #dqs-app .dqs-sticky .ed-anchored-app-switch{grid-area:application}
- #dqs-app .dqs-sticky .dqs-header-help{width:36px;min-height:36px}
  #dqs-app .dqs-sticky>.ed-product-client-row>.ed-client-button{grid-area:client;min-width:0;max-width:100%;margin:0;overflow:hidden}
  #dqs-app .dqs-sticky .dqs-compact-head .dqs-navbtn{width:28px}
  #dqs-app .dqs-sticky .dqs-chip-date{font-size:13px}
@@ -1767,9 +1769,9 @@ body{
 }
 @media(max-width:700px){
  #dqs-app .dqs-header-day{grid-template-columns:minmax(0,1fr) max-content var(--dqs-header-control) max-content}
- #dqs-app .dqs-header-day .ed-product-switch-trigger{height:34px;min-height:34px;gap:4px;padding-inline:5px}
- #dqs-app .dqs-header-day .dqs-header-help{height:34px;min-height:34px;align-self:center}
- #dqs-app .dqs-sticky>.ed-product-client-row{order:-1;margin:0;padding:0}
+ #dqs-app .dqs-header-day .ed-product-switch-trigger{gap:4px;padding-inline:5px}
+ #dqs-app .dqs-header-day .dqs-header-help{align-self:center}
+ #dqs-app .dqs-sticky>.ed-product-client-row{order:-1;margin:0 0 4px;padding:0}
  #dqs-app .dqs-sticky>.ed-product-client-row .ed-client-button{width:100%;min-height:28px}
 }
 
