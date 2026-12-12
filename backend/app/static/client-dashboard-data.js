@@ -10,26 +10,21 @@ window.ClientDashboardData = (() => {
   }
   function build(categories, source, diary, strength) {
     const rules = categories.map((c,i) => [c.id,c.icon,c.label,grams[i],c.scores]);
+    const scoring = window.EdabalansDqsScoring.create(categories);
     const days = new Map();
     const day = date => { if (!days.has(date)) days.set(date,empty()); return days.get(date); };
     for (const [key, entry] of Object.entries(source?.days || {})) {
       const n = Number(key);
       if (!validDate(source.start_date) || !Number.isInteger(n) || n<1 || n>30 || !Array.isArray(entry?.p)) continue;
       // DQS emptyDay() already has updated; visiting an empty day is not food intake.
-      if (!entry.p.some(p=>Number(p)>0) && !entry.d?.some?.(d=>d===true)) continue;
+      if (!entry.p.some(p=>typeof p==='number'&&Number.isFinite(p)&&p>0) && !entry.d?.some?.(d=>d===true)) continue;
       const date = new Date(Date.parse(source.start_date)+(n-1)*86400000).toISOString().slice(0,10);
       const r = day(date);
-      r.p = rules.map((_,j)=>Math.max(0,Number(entry.p[j])||0));
-      r.scores = rules.map((rule,j)=>{
-        const whole = Math.floor(r.p[j]), scores=rule[4];
-        let score=0;
-        for(let i=0;i<Math.min(whole,scores.length);i++) score+=scores[i];
-        score+=Math.max(0,whole-scores.length)*scores.at(-1);
-        score+=(r.p[j]-whole)*scores[Math.min(whole,scores.length-1)];
-        return score+([0,1,2,3,4,8].includes(j)&&entry.d?.[j]===true?1:0);
-      });
-      r.div=(entry.d||[]).filter(v=>v===true).length;
-      r.total=r.scores.reduce((a,b)=>a+b,0);
+      r.p = rules.map((_,j)=>typeof entry.p[j]==='number'&&Number.isFinite(entry.p[j])&&entry.p[j]>=0?entry.p[j]:null);
+      const evaluated=scoring.evaluateDay(entry);
+      r.scores=evaluated.scores;
+      r.div=evaluated.div;
+      r.total=evaluated.total;
     }
     for (const session of strength?.workouts || []) {
       if (session.status==='filled' && validDate(session.date)) {

@@ -1,5 +1,7 @@
 """Owner's existing admin session fronts the isolated private training runtime."""
 from contextlib import closing
+import base64
+from datetime import date, timedelta
 from hashlib import sha256
 import json
 import os
@@ -7,10 +9,11 @@ from pathlib import Path
 import shutil
 import sqlite3
 import tempfile
+import re
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasicCredentials
 
 from app.auth import admin_identity, security
@@ -21,6 +24,7 @@ PRIVATE = {'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Con
 CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'"
 MAX_STATE_BYTES = 32 * 1024 * 1024
 MAX_FILE_BYTES = 50 * 1024 * 1024
+DQS_TEMPLATE = Path(__file__).with_name('static') / 'apps' / 'dqs.html'
 
 
 def private_root():
@@ -61,6 +65,24 @@ def endurance_index(request: Request, credentials: HTTPBasicCredentials | None =
     if not target.is_file():
         raise HTTPException(503, detail='private application is not installed', headers=PRIVATE)
     return FileResponse(target, headers={**PRIVATE, 'Content-Security-Policy': CSP})
+
+
+@router.get('/admin/endurance/dqs/', include_in_schema=False)
+def endurance_dqs_page(request: Request, credentials: HTTPBasicCredentials | None = Depends(security)):
+    denied = authenticated(request, credentials, page=True)
+    if denied:
+        return denied
+    # Render the canonical application, not a separately maintained DQS template.
+    if not (private_root() / 'app' / 'dqs-bootstrap.js').is_file():
+        raise HTTPException(503, detail='private DQS adapter is not installed', headers=PRIVATE)
+    template = DQS_TEMPLATE.read_text(encoding='utf-8')
+    inline_hashes = []
+    for attrs, body in re.findall(r'<script\b([^>]*)>(.*?)</script\s*>', template, re.I | re.S):
+        if not re.search(r'\bsrc\s*=', attrs, re.I):
+            inline_hashes.append("'sha256-" + base64.b64encode(sha256(body.encode()).digest()).decode() + "'")
+    policy = CSP.replace("script-src 'self';", "script-src 'self' " + ' '.join(inline_hashes) + "; script-src-attr 'unsafe-inline';")
+    html = '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DQS · Личный дневник</title><script src="/admin/endurance/dqs-bootstrap.js"></script></head><body>' + template + '</body></html>'
+    return HTMLResponse(html, headers={**PRIVATE, 'Content-Security-Policy': policy})
 
 
 @router.get('/admin/endurance/{asset_path:path}', include_in_schema=False)
@@ -153,16 +175,64 @@ async def endurance_upload(key: str, request: Request, credentials: HTTPBasicCre
         temporary.unlink(missing_ok=True)
 
 
-@router.get('/admin/api/endurance/nutrition/state', include_in_schema=False)
-def endurance_nutrition(request: Request, credentials: HTTPBasicCredentials | None = Depends(security)):
-    authenticated(request, credentials)
+def published_nutrition():
     # Published atomically by the canonical private writer after committed changes.
     # No SQLite file is mounted: its crash-recovery journal must stay with its owner.
     source = Path(os.environ.get('ENDURANCE_NUTRITION_STATE', '/srv/sergey-health/nutrition/web-state.json'))
     try:
         payload = json.loads(source.read_text(encoding='utf-8'))
-        if payload.get('ok') is not True:
+        if not isinstance(payload, dict) or payload.get('ok') is not True:
             raise ValueError()
-        return JSONResponse(payload, headers=PRIVATE)
+        return payload
     except (OSError, ValueError):
         raise HTTPException(503, detail='private nutrition storage is unavailable', headers=PRIVATE)
+
+
+@router.get('/admin/api/endurance/nutrition/state', include_in_schema=False)
+def endurance_nutrition(request: Request, credentials: HTTPBasicCredentials | None = Depends(security)):
+    authenticated(request, credentials)
+    return JSONResponse(published_nutrition(), headers=PRIVATE)
+
+
+@router.get('/admin/api/endurance/dqs/state', include_in_schema=False)
+def endurance_dqs_state(request: Request, credentials: HTTPBasicCredentials | None = Depends(security)):
+    authenticated(request, credentials)
+    payload = published_nutrition()
+    requested = request.query_params.get('from')
+    if requested:
+        try:
+            start = date.fromisoformat(requested)
+            if start.isoformat() != requested:
+                raise ValueError()
+        except ValueError:
+            raise HTTPException(400, detail='from must be YYYY-MM-DD', headers=PRIVATE)
+    try:
+        source = sorted(payload['days'], key=lambda row: row['date'])
+        if not source:
+            raise HTTPException(404, detail='DQS has no recorded days yet', headers=PRIVATE)
+        if not requested:
+            start = max(date.fromisoformat(source[0]['date']), date.fromisoformat(source[-1]['date']) - timedelta(days=29))
+        days = [None] * 30
+        active = []
+        for row in source:
+            index = (date.fromisoformat(row['date']) - start).days
+            if not 0 <= index < 30:
+                continue
+            entry = row['dqs_input']
+            p, d = entry['p'], entry['d']
+            if p is None:
+                continue
+            if (not isinstance(p, list) or len(p) != 17 or not isinstance(d, list) or len(d) != 17
+                or any(type(v) not in (int, float) or not 0 <= v < float('inf') or v * 2 != round(v * 2) for v in p)
+                or any(v is not None and type(v) is not bool for v in d)):
+                raise ValueError()
+            days[index] = {'v': 2, 'p': p, 'd': d}
+            active.append(index + 1)
+        if not active:
+            raise HTTPException(404, detail='DQS has no classified days in this period', headers=PRIVATE)
+        # email is the legacy viewer's opaque profile key, not an account or CRM ID.
+        return JSONResponse({'ok': True, 'email': 'private-owner', 'startDate': start.isoformat(),
+                             'needsStartDate': False, 'tutorialCompleted': True, 'days': days,
+                             'version': payload['revision'], 'activeDay': max(active), 'readOnly': True}, headers=PRIVATE)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        raise HTTPException(503, detail='private DQS projection is unavailable', headers=PRIVATE)

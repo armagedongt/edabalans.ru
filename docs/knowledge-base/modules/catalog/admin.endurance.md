@@ -17,3 +17,5 @@ implementation_status: implemented
 Контракт хранения, выпуска и проверки — [ENDURANCE_ADMIN](../../../ENDURANCE_ADMIN.md).
 Общий renderer таблиц принадлежит `admin.control`, общие визуальные правила —
 `platform.web_design`; этот модуль не создаёт их вторую редакцию.
+Баллы личного питания рассчитывает общий engine `products.dqs`; нативное
+приложение доступно через защищённую проекцию только чтения без записи в CRM.

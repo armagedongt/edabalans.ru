@@ -26,6 +26,9 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.setenv('ADMIN_PASSWORD', AUTH[1])
     monkeypatch.setenv('ENDURANCE_ROOT', str(tmp_path))
     get_settings.cache_clear()
+    # Upload behavior is independent of the test runner's available disk space.
+    usage = shutil._ntuple_diskusage(10**12, 0, 10**12)
+    monkeypatch.setattr(endurance_routes.shutil, 'disk_usage', lambda _: usage)
     (tmp_path / 'app').mkdir()
     (tmp_path / 'app' / 'index.html').write_text('<h1>Private synthetic app</h1>', encoding='utf-8')
     (tmp_path / 'app' / 'store.js').write_text('/* synthetic code */', encoding='utf-8')
@@ -47,13 +50,14 @@ def packet(key, revision, **values):
 
 
 @pytest.mark.parametrize('path', ['/admin/endurance/', '/admin/endurance/store.js',
+                                  '/admin/endurance/dqs/', '/admin/api/endurance/dqs/state',
                                   '/admin/api/endurance/state', '/admin/api/endurance/files',
                                   '/admin/api/endurance/files/'+'a'*64, '/admin/api/endurance/nutrition/state'])
 def test_admin_is_required_before_any_private_page_asset_or_data(path, setup):
     client, _, _ = setup
     client.auth = None
     response = client.get(path, follow_redirects=False)
-    assert response.status_code == (303 if path.endswith('/endurance/') else 401)
+    assert response.status_code == (303 if path in {'/admin/endurance/', '/admin/endurance/dqs/'} else 401)
     assert 'Private synthetic' not in response.text
     assert response.headers['cache-control'] == 'no-store'
     client.cookies.set(ADMIN_COOKIE, admin_session_token(AUTH[0], 4102444800))
@@ -147,6 +151,59 @@ def test_private_assets_cannot_escape_and_page_has_csp(setup):
     assert response.headers['x-robots-tag'] == 'noindex, noarchive'
     assert client.get('/admin/endurance/%2e%2e%2fprivate.txt').status_code == 404
     assert client.get('/admin/endurance/README.md').status_code == 404
+
+
+def test_private_dqs_uses_canonical_app_and_hashed_scripts_without_inline_personal_data(setup):
+    client, _, root = setup
+    assert client.get('/admin/endurance/dqs/').status_code == 503
+    (root / 'app' / 'dqs-bootstrap.js').write_text('/* private transport */', encoding='utf-8')
+    response = client.get('/admin/endurance/dqs/')
+    assert response.status_code == 200
+    assert endurance_routes.DQS_TEMPLATE.read_text(encoding='utf-8') in response.text
+    assert '/admin/endurance/dqs-bootstrap.js' in response.text
+    policy = response.headers['content-security-policy']
+    assert "script-src 'self' 'sha256-" in policy
+    assert "script-src-attr 'unsafe-inline'" in policy
+    assert "'unsafe-eval'" not in policy
+    assert response.headers['cache-control'] == 'no-store'
+    assert client.post('/admin/api/endurance/dqs/state', json={}).status_code == 405
+
+
+def test_private_dqs_projects_only_native_portions_and_flags_and_preserves_unknown(setup, monkeypatch):
+    client, _, root = setup
+    source = root / 'published.json'
+    monkeypatch.setenv('ENDURANCE_NUTRITION_STATE', str(source))
+    portions = [0] * 17
+    portions[0] = 1.5
+    flags = [None] * 17
+    flags[0] = True
+    flags[1] = False
+    payload = {'ok': True, 'revision': 8, 'records': ['private-food-title'], 'days': [
+        {'date': '2025-01-03', 'dqs_input': {'p': portions, 'd': flags}, 'notes': 'private note'},
+        {'date': '2025-01-04', 'dqs_input': {'p': None, 'd': flags}},
+        {'date': '2025-01-05', 'dqs_input': {'p': [0] * 17, 'd': [None] * 17}},
+    ]}
+    source.write_text(json.dumps(payload), encoding='utf-8')
+    before = source.read_bytes()
+    response = client.get('/admin/api/endurance/dqs/state')
+    assert response.status_code == 200
+    data = response.json()
+    assert data['startDate'] == '2025-01-03'
+    assert data['version'] == 8 and data['activeDay'] == 3 and data['readOnly'] is True
+    assert len(data['days']) == 30
+    assert data['days'][0] == {'v': 2, 'p': portions, 'd': flags}
+    assert data['days'][1] is None
+    assert data['days'][2]['d'] == [None] * 17
+    assert 'private-food-title' not in response.text and 'private note' not in response.text
+    assert response.headers['cache-control'] == 'no-store'
+    assert source.read_bytes() == before
+    assert client.get('/admin/api/endurance/dqs/state?from=2025-01-04').json()['activeDay'] == 2
+    assert client.get('/admin/api/endurance/dqs/state?from=2026-01-01').status_code == 404
+    for bad in ['20250103', '2025-1-3', 'not-a-date']:
+        assert client.get('/admin/api/endurance/dqs/state', params={'from': bad}).status_code == 400
+    payload['days'][0]['dqs_input']['p'][0] = .25
+    source.write_text(json.dumps(payload), encoding='utf-8')
+    assert client.get('/admin/api/endurance/dqs/state').status_code == 503
 
 
 def test_snapshot_restores_state_and_preserves_original_references(setup):

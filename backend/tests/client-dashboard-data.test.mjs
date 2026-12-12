@@ -4,20 +4,66 @@ import {runInNewContext} from 'node:vm';
 import test from 'node:test';
 
 const window={};
-for(const name of ['apps/dqs-category-rules.js','client-dashboard-data.js'])
+for(const name of ['apps/dqs-category-rules.js','apps/dqs-scoring.js','client-dashboard-data.js'])
   runInNewContext(readFileSync(new URL('../app/static/'+name,import.meta.url),'utf8'),{window});
 const build=(source,diary={},strength={})=>window.ClientDashboardData.build(window.EdabalansDqsCategoryRows,source,diary,strength);
 
-test('native DQS uses canonical fractional scores and ignores untouched zero rows',()=>{
+const portions=values=>Array.from({length:17},(_,i)=>values[i]??0);
+const diversity=indices=>Array.from({length:17},(_,i)=>indices.includes(i));
+
+test('native DQS uses canonical scores and ignores untouched zero rows',()=>{
   const result=build({start_date:'2026-09-17',days:{
-    1:{p:[1.5],d:[true],updated:123},2:{p:Array(17).fill(0),d:[],updated:123},
-    3:{p:[1,0,0,0,0,0,0,0,0,0,0,0,1],updated:456}
+    1:{p:portions([1.5]),d:diversity([0]),updated:123},2:{p:portions([]),d:diversity([]),updated:123},
+    3:{p:portions({0:1,12:1}),d:diversity([]),updated:456}
   }});
   assert.equal(result.records[0].total,4);
   assert.equal(result.records[0].scores[0],4);
   assert.equal(result.records[1].total,null);
   assert.equal(result.records[2].total,0);
   assert.equal(result.date(0).toISOString().slice(0,10),'2026-09-17');
+});
+
+test('canonical rounding and diversity leaders replace the adapter formula',()=>{
+  const result=build({start_date:'2026-09-17',days:{1:{p:portions({0:1.3,4:1,5:1,8:1,9:1,10:1}),d:diversity([4,5,8,9,10])}}});
+  assert.equal(result.records[0].scores[0],3,'Native half-portion rounding is used');
+  assert.equal(result.records[0].scores[4],3);
+  assert.equal(result.records[0].scores[5],2,'Child flag is not an extra bonus');
+  assert.equal(result.records[0].div,2,'Each leader group is counted once');
+  assert.equal(result.records[0].total,15);
+});
+
+test('canonical zero and negative scores survive adapter projection',()=>{
+  const result=build({start_date:'2026-09-17',days:{1:{p:portions({0:11,12:7}),d:diversity([])}}});
+  assert.equal(result.records[0].scores[0],3,'Last step repeats beyond the score matrix');
+  assert.equal(result.records[0].scores[1],0);
+  assert.equal(result.records[0].scores[12],-14);
+  assert.equal(result.records[0].total,-11);
+});
+
+test('unknown portions and applicable diversity stay unknown',()=>{
+  const p=portions({0:1.5,4:1});p[1]=null;
+  const d=diversity([]);d[4]=null;
+  const result=build({start_date:'2026-09-17',days:{1:{p,d}}});
+  assert.equal(result.records[0].p[1],null);
+  assert.equal(result.records[0].scores[0],3);
+  assert.equal(result.records[0].scores[1],null);
+  assert.equal(result.records[0].scores[4],null);
+  assert.equal(result.records[0].total,null);
+  assert.equal(result.records[0].div,null);
+  const sparse=build({start_date:'2026-09-17',days:{1:{p:[1.5],d:[true]}}});
+  assert.equal(sparse.records[0].scores[0],4);
+  assert.equal(sparse.records[0].scores[1],null);
+  assert.equal(sparse.records[0].total,null,'Missing flags/portions are not filled with zero');
+});
+
+test('known portions do not make missing applicable diversity false',()=>{
+  for(const d of [undefined,[],[false]]){
+    const result=build({start_date:'2026-09-17',days:{1:{p:portions([1.5]),d}}});
+    assert.equal(result.records[0].scores[0],d?.[0]===false?3:null);
+    assert.equal(result.records[0].scores[1],null);
+    assert.equal(result.records[0].total,null);
+    assert.equal(result.records[0].div,null);
+  }
 });
 
 test('dated source joins preserve missing/zero, step qualifiers, rest and actual training',()=>{
