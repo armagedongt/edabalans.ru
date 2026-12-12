@@ -71,6 +71,7 @@ from app.intensive_web_access import (
     state_payload,
 )
 from app.account_auth_routes import require_native_user
+from app.importers.strength_exercise_catalog import LEGACY_EXERCISE_IDS
 from app.metabolism_service import require_metabolism_user, saved_basal_profile
 from app.strength_energy import (
     PublishEnergyRules, RestoreEnergyRules, active_rules, exercise_energy, publish_rules, restore_rules, rules_payload,
@@ -1459,6 +1460,19 @@ def strength_account_catalog(db: Session, state: StrengthState) -> list[dict[str
                     "tips": [],
                     "media_url": "",
                 }
+    energy_fields = ("energy_category", "energy_unit")
+    for exercise_id, item in items.items():
+        base = items.get(LEGACY_EXERCISE_IDS.get(exercise_id))
+        if item["source"] != "history" or base is None:
+            continue
+        energy = {field: base[field] for field in energy_fields}
+        # This legacy row represented either a pulldown or an assisted pull-up.
+        # Use the shared measurement only if both possible movements still agree.
+        if exercise_id == "pullup" and any(
+            items["lat-pulldown"][field] != value for field, value in energy.items()
+        ):
+            continue
+        item.update(energy)
     for setting in (state.hidden_exercises or []):
         if isinstance(setting, dict) and setting.get("scope") == "energy":
             item = items.get(setting.get("exercise_id"))

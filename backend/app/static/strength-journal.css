@@ -885,7 +885,7 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
   min-height:var(--st-workout-head-height);
 }
 #strength-app [data-workout-header] > .st-toolbar-delete,
-#strength-app .st-history-column .st-modern-tools > .st-card-delete{
+#strength-app .st-history-column .st-modern-tools > :is(.st-card-delete,.st-exercise-info){
   width:30px;
   min-width:30px;
   height:32px;
@@ -906,7 +906,7 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
   min-height:calc(var(--st-tool-size) - 4px);border:0;background:transparent;color:var(--st-accent);
 }
 #strength-app .st-session-toolbar .st-journal-mode-buttons .st-mode-tool[aria-pressed=true] {
-  background:white;box-shadow:0 1px 3px #183a5320;
+  background:#ffdeaf;color:#84470b;box-shadow:0 1px 3px #183a5320;
 }
 #strength-app .st-journal-mode-buttons .st-mode-label,#strength-app .st-journal-mode-mobile{display:none}
 @container (min-width:1180px){
@@ -915,7 +915,6 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 }
 #strength-app .st-mode-tool{position:relative}
 #strength-app .st-mode-tool svg{flex:none;width:20px;height:20px}
-#strength-app .st-session-toolbar>.st-toolbar-side .st-mode-tool[aria-pressed=true]{background:var(--st-accent-selected);border-color:var(--st-accent)}
 
 #strength-app .st-workout-stacks{display:flex;align-items:flex-start;gap:var(--st-history-gap);width:max-content}
 #strength-app .st-workout-stack{display:grid;align-content:start;gap:7px;flex:none;width:var(--st-history-width)}
@@ -997,7 +996,7 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 #strength-app .st-date-viewport::-webkit-scrollbar{display:none}
 #strength-app .st-date-cell[data-workout-header]{padding:0 6px;}
 #strength-app .st-date-cell[data-workout-header] :is(.st-session-number,.st-journal-date-text,.st-toolbar-delete),
-#strength-app .st-history-column .st-modern-tools > .st-card-delete{border-radius:8px}
+#strength-app .st-history-column .st-modern-tools > :is(.st-card-delete,.st-exercise-info){border-radius:8px}
 #strength-app .st-history-column .st-modern-head{padding-right:5px}
 
 #strength-app .st-journal-mode-mobile{position:relative}
@@ -1039,7 +1038,7 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 
 #strength-app [data-workout-header]{--st-workout-head-height:var(--st-tool-size)}
 #strength-app [data-workout-header] > .st-toolbar-delete,
-#strength-app .st-history-column .st-modern-tools > .st-card-delete{
+#strength-app .st-history-column .st-modern-tools > :is(.st-card-delete,.st-exercise-info){
   height:var(--st-tool-size);min-height:var(--st-tool-size)
 }
 #strength-app :is(.st-history-actions,.st-compact-actions)[hidden]{display:none}
@@ -1098,6 +1097,4 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 
 #strength-app .st-session-toolbar[data-template-overflow] .st-template-row > .st-types{display:none}
 #strength-app .st-session-toolbar[data-template-overflow] .st-template-row > .st-template-select{display:block;max-width:180px}
-#strength-app .st-journal-canvas .st-card-session{
-  padding:0 6px;background:var(--st-ex-bg);color:var(--ed-color-ink,#25364a);font:700 11px/1.5 var(--ed-font-body,Manrope,sans-serif);
-}
+#strength-app .st-journal-canvas .st-card-session[data-workout-header]{padding:4px 5px 0}

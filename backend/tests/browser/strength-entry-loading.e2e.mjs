@@ -14,6 +14,12 @@ async function selectJournalMode(page,mode){
  if(await eye.isVisible())await eye.click();
  await root.locator('[data-journal-mode-choice="'+mode+'"]:visible').click();
 }
+async function assertEqualExerciseTools(page){
+ const card=page.locator('.st-journal-canvas article').last();
+ const tools=await card.locator('.st-modern-tools :is(.st-exercise-info,.st-card-delete)').evaluateAll(buttons=>
+  buttons.map(button=>[button.getBoundingClientRect().width,button.getBoundingClientRect().height]));
+ assert.deepEqual(tools,[tools[0],tools[0]],'Exercise info and remove buttons have equal bounds');
+}
 const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[360,430,768,1440,1919].map(width=>[width,'prefetched','']),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure])];
 for(const [width,mode,failure] of cases){
  console.log('Strength entry case:',JSON.stringify({width,mode,failure}));
@@ -33,16 +39,21 @@ for(const [width,mode,failure] of cases){
    assert.equal(route.request().method(),'GET','entry performs no writes');const action=u.searchParams.get('action');reads.push(Object.fromEntries(u.searchParams));
    const user={user_id:'fixture',email:'example@example.test'};
    if(action==='openUser')return route.fulfill({json:{ok:true,user}});
+   if(action==='getWorkoutEnergy')return route.fulfill({json:{ok:true,version:1,
+    rules:{categories:{light:{seconds:2.5,rest:120,met_points:0}},setup:5,transition:120,preparation:60,finish:60,
+     warmup_rest:60,warmup_weight:.5,warmup_work_rpe:8,slowdown:{},met_base:5,recovery_percent:10,rounding_kcal:5},
+    basal_profile:{gender:'Мужчина',weight:75,height:180,age:40,fat_percent:20}
+   }});
    if(u.searchParams.has('catalog_only')){if(failure==='catalog-failure'&&catalogFailures>0){catalogFailures--;failedOnce=true;return route.fulfill({status:503,json:{ok:false,error:'Временно не удалось загрузить каталог'}});}await catalogGate;}else{if((failure==='initial-network'||failure==='initial-timeout')&&!failedOnce){failedOnce=true;if(failure==='initial-network')return route.abort('failed');timeoutIntercepted();return;}await initialGate;}
    const type=u.searchParams.has('initial')?2:Number(u.searchParams.get('type'));
    if(mode==='prefetched'){
     const history=Array.from({length:12},(_,i)=>({session_id:'scale-'+i,session_number:i+1,workout_type:2,date:'2026-10-'+String(i+1).padStart(2,'0')}));
-    const workout={selected_type:type,version:1,workout_types:[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.full_name,source:'base',active:true,sort_order:1}],sessions:u.searchParams.has('catalog_only')?[]:history,session_exercises:history.map(session=>({session_id:session.session_id,exercise_id:guide.code,exercise_name:guide.full_name,sort_order:1})),sets:history.flatMap((session,i)=>Array.from({length:4},(_,n)=>({session_id:session.session_id,exercise_id:guide.code,set_number:n+1,plan_weight:i===0?100.25:60,plan_reps:i===0?100:10,fact_weight:i<11?(i===0?100.25:60):'',fact_reps:i<11?(i===0?100:10):'',rpe:i<11?8:''})))};
+    const workout={selected_type:type,version:1,workout_types:[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.full_name,source:'base',active:true,sort_order:1,energy_category:'light',energy_unit:'reps'}],sessions:u.searchParams.has('catalog_only')?[]:history,session_exercises:history.map(session=>({session_id:session.session_id,exercise_id:guide.code,exercise_name:guide.full_name,sort_order:1})),sets:history.flatMap((session,i)=>Array.from({length:4},(_,n)=>({session_id:session.session_id,exercise_id:guide.code,set_number:n+1,plan_weight:i===0?100.25:60,plan_reps:i===0?100:10,fact_weight:i<11?(i===0?100.25:60):'',fact_reps:i<11?(i===0?100:10):'',rpe:i<11?8:''})))};
     if(mixedHistory){
      history[0].date='2026-12-09';
      history[10].date='2026-12-10';
      history[10].workout_type=1;
-     workout.exercise_catalog.push({exercise_id:alternateGuide.code,exercise_name:alternateGuide.name,source:'base',active:true,sort_order:2});
+     workout.exercise_catalog.push({exercise_id:alternateGuide.code,exercise_name:alternateGuide.name,source:'base',active:true,sort_order:2,energy_category:'light',energy_unit:'reps'});
      workout.workout_types.push(...Array.from({length:8},(_,index)=>({workout_type:index+3,title:'Длинное название шаблона '+index,active:true})));
      const sparseIds=new Set(history.filter((_,index)=>index%3===1).map(session=>session.session_id));
      for(const row of [...workout.session_exercises,...workout.sets]){
@@ -95,6 +106,8 @@ for(const [width,mode,failure] of cases){
     await days.evaluateAll(nodes=>nodes.map(node=>node.closest('.st-date-cell').dataset.sessionIndex)),
     'Exercise columns match the order of the shared date strip'
    );
+   await assertEqualExerciseTools(page);
+   await days.first().locator('.st-workout-calories').waitFor({state:'attached'});
    if([360,1440].includes(width))await page.screenshot({path:out+'/workouts-newest-right-'+width+'.png'});
   }
   await selectJournalMode(page,'training');await page.locator('.st-history-row').waitFor();
@@ -128,6 +141,8 @@ for(const [width,mode,failure] of cases){
   }
   for(const view of ['exercise','training']){
    await selectJournalMode(page,view);
+   await assertEqualExerciseTools(page);
+   if(view==='exercise')assert.equal(await page.locator('.st-date-viewport').count(),0);
    const metrics={};
    for(const scale of [100,60,50]){
     await page.evaluate(value=>ST.setScale(value),scale);await page.waitForTimeout(100);
@@ -204,7 +219,14 @@ for(const [width,mode,failure] of cases){
    const latestBounds=await latest.boundingBox(),dateBounds=await dates.boundingBox();
    assert(latestBounds.x>=dateBounds.x-1&&latestBounds.x+latestBounds.width<=dateBounds.x+dateBounds.width+1,
     'The latest completed workout from another template is in view on first open');
+   async function expectOrangeMode(mode){
+    const active=page.locator('.st-journal-mode-buttons .st-mode-tool[aria-pressed=true]');
+    assert.equal(await active.getAttribute('data-journal-mode-choice'),mode);
+    assert.equal(await active.evaluate(button=>getComputedStyle(button).backgroundColor),'rgb(255, 222, 175)');
+   }
+   await expectOrangeMode('workouts');
    await selectJournalMode(page,'training');
+   await expectOrangeMode('training');
    assert.equal(await dates.locator('[data-workout-id]').last().getAttribute('data-workout-id'),'scale-0',
     'The latest calendar date is rightmost despite its earlier saved number');
    assert.equal(await page.locator('.st-types:visible').count(),0,'Overflowing templates use a dropdown');
@@ -215,41 +237,60 @@ for(const [width,mode,failure] of cases){
    assert.equal((await plan.boundingBox()).height,expectedHeight);
    await plan.click();
    const scrollToFraction=(scroller,position)=>scroller.evaluate((node,p)=>{node.scrollLeft=(node.scrollWidth-node.clientWidth)*p;},position);
-   async function expectFraction(position){
-    await page.waitForFunction(p=>['[data-axis]','.st-date-viewport','.st-history-bottom-bar'].every(selector=>{
+   async function expectFraction(position,withDates=true){
+    await page.waitForFunction(({p,withDates})=>['[data-axis]','.st-history-bottom-bar',...(withDates?['.st-date-viewport']:[])].every(selector=>{
      const node=document.querySelector(selector);
-     return Math.abs(node.scrollLeft/(node.scrollWidth-node.clientWidth)-p)<0.02;
-    }),position);
+     return node&&Math.abs(node.scrollLeft/(node.scrollWidth-node.clientWidth)-p)<0.02;
+    }),{p:position,withDates});
    }
    await expectFraction(1);
    await scrollToFraction(axis,0.2);
    await expectFraction(0.2);
+   const headingValues=await dates.locator('[data-workout-header]').evaluateAll(headings=>headings.map(heading=>[
+    heading.dataset.sessionIndex,
+    heading.querySelector('.st-session-number').dataset.workoutId,
+    heading.querySelector('.st-journal-date-text').value
+   ]));
+   const headingByIndex=new Map(headingValues.map(([index,id,date])=>[index,[id,date]]));
+   const toolbarBounds=await page.locator('.st-session-sticky').boundingBox();
    await selectJournalMode(page,'exercise');
-   const identities=await page.locator('#strength-app').evaluate(root=>{
-    const ownLabels=new Map([...root.querySelectorAll('[data-workout-header]')].map(date=>{
-     const number=date.querySelector('.st-workout-number-label').textContent;
-     const day=date.querySelector('.st-journal-date-text').value;
-     return [date.dataset.sessionIndex,number+' · '+day];
-    }));
-    return [...root.querySelectorAll('.st-history-row article')].map(card=>[
-     card.querySelector('.st-card-session').textContent,ownLabels.get(card.dataset.sessionIndex)
-    ]);
-   });
-   assert(new Set(identities.map(([label])=>label)).size>1&&identities.every(([label,expected])=>label===expected),
-    'Cards in compact rows show the exact date and number of their own workouts');
-   assert(await axis.evaluate(el=>el.scrollWidth)<await dates.evaluate(el=>el.scrollWidth),
-    'The compact fixture deliberately puts different workouts in the same visual column');
+   assert.equal(await dates.count(),0,'The compact view has no global date strip');
+   assert((await page.locator('.st-session-sticky').boundingBox()).height<toolbarBounds.height-20,
+    'Compact cards move into the space of the removed date strip');
+   await expectOrangeMode('exercise');
+   const identities=await page.locator('.st-history-row article').evaluateAll(cards=>cards.map(card=>({
+    index:card.dataset.sessionIndex,
+    id:card.firstElementChild.querySelector('.st-session-number').dataset.workoutId,
+    date:card.firstElementChild.querySelector('.st-journal-date-text').value,
+    hasDelete:!!card.firstElementChild.querySelector('.st-toolbar-delete'),
+    hasMetrics:card.firstElementChild.querySelector('.st-workout-summary').textContent.includes('ккал')
+   })));
+   assert(new Set(identities.map(({id})=>id)).size>1);
+   for(const {index,id,date,hasDelete,hasMetrics} of identities){
+    assert.deepEqual([id,date],headingByIndex.get(index),'The top of each compact card identifies its own workout');
+    assert.equal(hasDelete,false,'Only the exercise delete button is available in the compact card');
+    assert.equal(hasMetrics,true);
+   }
+   const oldWorkout=page.locator('.st-card-session [data-workout-id="scale-1"]');
+   await oldWorkout.locator('.st-workout-calories').waitFor({state:'attached'});
+   assert(Number(await oldWorkout.locator('.st-workout-calories').textContent())>0);
+   assert(Number(await oldWorkout.locator('.st-workout-minutes').textContent())>0);
    await scrollToFraction(bar,0.55);
-   await expectFraction(0.55);
-   await scrollToFraction(dates,0.7);
-   await expectFraction(0.7);
+   await expectFraction(0.55,false);
+   await scrollToFraction(axis,0.7);
+   await expectFraction(0.7,false);
    await selectJournalMode(page,'training');
    await expectFraction(0.2);
    await page.locator('[data-journal-mode-choice="training"]:visible').click();
    await expectFraction(0.2);
    await selectJournalMode(page,'exercise');
-   await expectFraction(0.7);
+   await expectFraction(0.7,false);
    await page.screenshot({path:out+'/compact-synchronized-'+width+'.png'});
+   await oldWorkout.click();
+   const overview=page.locator('.st-workout-overview');
+   await overview.getByRole('button',{name:'Следующая тренировка'}).click();
+   await overview.getByRole('button',{name:'Закрыть',exact:true}).click();
+   await page.waitForFunction(()=>document.activeElement?.dataset.workoutId==='scale-2');
   }
  }
  assert(reads.some(r=>r.catalog_only==='1'));assert.deepEqual(errors,[]);

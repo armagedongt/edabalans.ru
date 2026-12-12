@@ -87,6 +87,29 @@ def test_catalog_requires_new_categories_and_can_classify_an_old_exercise():
     assert catalog["custom-new"]["energy_category"] == "heavy"
 
 
+def test_historical_aliases_inherit_energy_metadata_without_changing_the_workout():
+    client, factory, user_id, session = setup_history()
+    session["exercises"] = [
+        {**session["exercises"][0], "exercise_id": code, "exercise_name": code}
+        for code in ("incline_press", "pullup", "lateral_raise", "unknown-old-exercise")
+    ]
+    with factory() as db:
+        state = db.scalar(select(StrengthState))
+        state.workouts = [session]
+        state.hidden_exercises = [{"scope": "energy", "exercise_id": "lateral_raise",
+                                   "energy_category": "medium", "energy_unit": "per_side"}]
+        db.commit()
+    workout = client.get("/api/apps/strength", params={"action": "getWorkout", "target_user_id": user_id}).json()["workout"]
+    catalog = {item["exercise_id"]: item for item in workout["exercise_catalog"]}
+    assert (catalog["incline_press"]["energy_category"], catalog["incline_press"]["energy_unit"]) == ("medium", "reps")
+    assert (catalog["pullup"]["energy_category"], catalog["pullup"]["energy_unit"]) == ("medium", "reps")
+    assert (catalog["lateral_raise"]["energy_category"], catalog["lateral_raise"]["energy_unit"]) == ("medium", "per_side")
+    assert not catalog["unknown-old-exercise"].get("energy_category")
+    assert [exercise["exercise_id"] for exercise in workout["session_exercises"]] == [
+        exercise["exercise_id"] for exercise in session["exercises"]
+    ]
+
+
 def test_timer_round_trip_and_old_client_preservation():
     client, _, user_id, session = setup_history()
     started = 1790000000000
