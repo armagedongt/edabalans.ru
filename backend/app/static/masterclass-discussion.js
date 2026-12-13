@@ -440,7 +440,8 @@
       const timeline = element('div', 'day-discussion-timeline');
       const introduction = initial.introduction ? element('section', 'day-discussion-intro') : null;
       if (introduction) {
-        introduction.append(element('h2', '', dayNumber === 1 ? 'Давайте знакомиться' : 'Обсудим день'));
+        const heading = dayNumber === 1 ? 'Давайте знакомиться' : dayNumber === 20 ? 'Подведём итоги' : 'Вопросы по материалам дня';
+        introduction.append(element('h2', '', heading));
         for (const paragraph of initial.introduction.split(/\n\s*\n/)) introduction.append(element('p', '', paragraph));
       }
       const settings = element('section', 'day-discussion-settings');
@@ -1384,10 +1385,10 @@
       ? 'Читайте вопросы других участников и ответы Сергея. Задавайте свои вопросы по пройденным материалам.'
       : access.description || (access.mode === 'expired' ? access.notice : 'Доступ пока закрыт');
     copy.append(heading, element('p', '', description));
-    const go = button('Обсуждение →', () => open(day, go, dayNumber, access.mode), 'next-button ready');
+    const go = button('Открыть обсуждение', () => open(day, go, dayNumber, access.mode), 'next-button ready');
     entry.append(copy);
     if (access.mode === 'offer') {
-      const sale = button('Посмотреть варианты →', async () => {
+      const sale = button('Открыть обсуждение', async () => {
         sale.disabled = true;
         try {
           await window.EdabalansMasterclassOfferView.showAccountProduct('discussion', sale);

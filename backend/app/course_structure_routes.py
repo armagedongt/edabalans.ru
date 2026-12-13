@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import require_admin
 from app.course_structure_service import (
+    DISCUSSION_INTRO_CUSTOM_DAYS,
     DOCUMENT_KEY,
     DOCUMENT_TYPE,
     active_course_version,
@@ -55,8 +56,12 @@ def editor_payload(db: Session, course_code: str = DOCUMENT_KEY) -> dict:
     active_data["manifest"] = manifest_builder(active.payload)
     manifest = active_data["manifest"]
     if service is None:
+        custom_days = {day["number"]: day for day in active.payload["days"] if day["number"] in DISCUSSION_INTRO_CUSTOM_DAYS}
         for day in manifest["days"]:
-            day["discussionIntro"] = discussion_intro(day)
+            if day["number"] in custom_days:
+                day["discussionIntro"] = discussion_intro(custom_days[day["number"]])
+            else:
+                day.pop("discussionIntro", None)
     unit_name = "день" if service is None else "этап"
     return {
         "ok": True,

@@ -109,10 +109,14 @@ def discussion_intros() -> dict[str, str]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+DISCUSSION_INTRO_CUSTOM_DAYS = frozenset({1, 20})
+
+
 def discussion_intro(day: dict) -> str:
-    if "discussionIntro" in day:
+    if day["number"] in DISCUSSION_INTRO_CUSTOM_DAYS and "discussionIntro" in day:
         return day["discussionIntro"]
-    return discussion_intros().get(str(day["number"]), "")
+    intros = discussion_intros()
+    return intros.get(str(day["number"]), intros["default"])
 
 
 def normalize_seed(manifest: dict) -> dict:

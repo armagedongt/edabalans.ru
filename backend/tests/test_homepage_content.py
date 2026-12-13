@@ -111,7 +111,7 @@ def test_initial_homepage_keeps_the_accepted_html_without_client_content_fetch(c
     response = client.get("/preview/homepage-release-candidate")
     assert response.status_code == 200
     # Accepted shell includes analytics, shared frames and the reviewed lower-page rhythm.
-    assert hashlib.sha256(response.text.encode()).hexdigest() == "fa2d2834d462477a66d7a10308148cf522e2123b9c75baf2b448c1a85a80e630"
+    assert hashlib.sha256(response.text.encode()).hexdigest() == "149d62fcedb44687f67911395514801ffdb34b7fd6d777f7a9a8cf84237669e3"
     assert response.text.count('id="reader-channel-homepage"') == 1
     assert "<!-- homepage-slot:" not in response.text
     faq = response.text.split("<template data-local-faq-template>", 1)[1].split("</template>", 1)[0]

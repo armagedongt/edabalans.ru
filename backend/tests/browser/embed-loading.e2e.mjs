@@ -8,6 +8,7 @@ const accountHtml = await readFile(new URL('../../app/static/apps/account.html',
 const courseHtml = await readFile(new URL('../../app/static/masterclass-first-days-preview.html', import.meta.url), 'utf8')
 const messengerConnection = await readFile(new URL('../../app/static/messenger-connection.mjs', import.meta.url), 'utf8')
 const questionnaireJs = await readFile(new URL('../../app/static/masterclass.js', import.meta.url), 'utf8')
+const discussionJs = await readFile(new URL('../../app/static/masterclass-discussion.js', import.meta.url), 'utf8')
 const personJs = await readFile(new URL('../../app/static/questionnaire-person.js', import.meta.url), 'utf8')
 const personCss = await readFile(new URL('../../app/static/questionnaire-person.css', import.meta.url), 'utf8')
 const standaloneCss = await readFile(new URL('../../app/static/masterclass.css', import.meta.url), 'utf8')
@@ -302,6 +303,12 @@ try {
       if(path==='/assets/account-theme.js')return route.fulfill({contentType:'application/javascript',body:accountThemeJs})
       if(path==='/assets/app-client-picker.mjs')return route.fulfill({contentType:'application/javascript',body:clientPickerJs})
       if(path==='/assets/masterclass.js')return route.fulfill({contentType:'application/javascript',body:questionnaireJs})
+      if(delays.discussionOffer&&path==='/assets/masterclass-discussion.js')return route.fulfill({contentType:'application/javascript',body:discussionJs})
+      if(delays.discussionOffer&&path==='/api/masterclass/discussion/day-01/status')return route.fulfill({json:{mode:'offer',description:'Доступ на 30 дней'}})
+      if(delays.discussionOffer&&path==='/api/masterclass/account-offers'&&url.searchParams.get('focus_product_code')==='discussion'){
+        return route.fulfill({json:{product_presentations:{discussion:{name:'Обсуждения',canonical_html:'<p>Полное описание обсуждений</p>'}},
+          product_offer_actions:{discussion:[{composition:'single',offer_code:'single:discussion',title:'Обсуждения',price:2900}]}}})
+      }
       if(path==='/assets/messenger-connection.mjs')return route.fulfill({contentType:'application/javascript',body:messengerConnection})
       if(path==='/assets/masterclass.css')return route.fulfill({contentType:'text/css',body:standaloneCss})
       if(path==='/assets/article-typography.css')return route.fulfill({contentType:'text/css',body:articleTypography})
@@ -528,6 +535,20 @@ try {
   assert.equal(await dashboard.native.locator('.account-grid').isVisible(),true)
   assert.deepEqual(dashboard.faults,[])
   await dashboard.native.close()
+
+  const discussionSale=await nativePage('?course_day=1',{discussionOffer:true})
+  const discussionEntry=discussionSale.native.getByRole('region',{name:'Обсуждение дня'})
+  await discussionEntry.getByRole('button',{name:'Открыть обсуждение',exact:true}).click()
+  await discussionSale.native.getByRole('dialog',{name:'Обсуждения'}).getByText('Полное описание обсуждений',{exact:true}).waitFor()
+  await discussionSale.native.locator('[data-product-buy="single:discussion"]').click()
+  await discussionSale.native.locator('.mc-native-checkout__dialog').waitFor({state:'visible'})
+  assert.equal(discussionSale.checkoutRequests.length,0)
+  await discussionSale.native.locator('.mc-native-checkout [name="accept_offer"]').check()
+  await discussionSale.native.locator('.mc-native-checkout [name="data_consent"]').check()
+  await discussionSale.native.locator('.mc-native-checkout__submit').click()
+  await discussionSale.native.locator('.mc-native-checkout__error').filter({hasText:'Предложение изменилось'}).waitFor()
+  assert.deepEqual(discussionSale.checkoutRequests,[{offer_code:'single:discussion',focus_product_code:'discussion',accept_offer:true,data_consent:true}])
+  await discussionSale.native.close()
 
   const publicEntry=await nativePage('',{account:{...account,courses:[{...account.courses[1],purchase_mode:'public_masterclass_tariffs'}],
     applications:['dqs','strength','recipes','metabolism'].map(code=>({code,title:code,ready:true,owned:false}))}})

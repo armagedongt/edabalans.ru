@@ -319,23 +319,40 @@ def test_discussion_intro_comes_from_each_day_and_can_be_cleared(pilot):
     client, factory, _ = pilot
     owner = client("owner")
     assert "Расскажите о себе" in owner.get(discussion.day_path(1) + "/thread").json()["introduction"]
-    assert "DQS" in owner.get(BASE + "/thread").json()["introduction"]
+    assert "после материалов дня" in owner.get(BASE + "/thread").json()["introduction"]
+    assert "Поделитесь результатом" in owner.get(discussion.day_path(20) + "/thread").json()["introduction"]
     with factory() as db:
         version = discussion.active_course_version(db)
         editor_days = editor_payload(db)["active"]["manifest"]["days"]
-        assert len(editor_days) == 20 and all(day["discussionIntro"] for day in editor_days)
+        assert {day["number"] for day in editor_days if "discussionIntro" in day} == {1, 20}
         manifest = {
             **version.payload,
             "days": [
-                {**day, "discussionIntro": "" if day["number"] == 4 else "Сохранённый текст"}
-                if day["number"] in {1, 4} else day for day in version.payload["days"]
+                {**day, "discussionIntro": "" if day["number"] == 20 else "Сохранённый текст"}
+                if day["number"] in {1, 4, 20} else day for day in version.payload["days"]
             ],
         }
         publish_course_structure(db, manifest=manifest, expected_version=version.version_no, admin="test")
-        assert editor_payload(db)["active"]["manifest"]["days"][3]["discussionIntro"] == ""
+        saved = editor_payload(db)["active"]["manifest"]["days"]
+        assert {day["number"] for day in saved if "discussionIntro" in day} == {1, 20}
+        assert saved[19]["discussionIntro"] == ""
         assert all("discussionIntro" not in day for day in course_context(db).manifest["days"])
     assert owner.get(discussion.day_path(1) + "/thread").json()["introduction"] == "Сохранённый текст"
-    assert owner.get(BASE + "/thread").json()["introduction"] == ""
+    assert "после материалов дня" in owner.get(BASE + "/thread").json()["introduction"]
+    assert owner.get(discussion.day_path(20) + "/thread").json()["introduction"] == ""
+
+
+@pytest.mark.parametrize("day_number", [8, 16, 19])
+def test_discussion_unavailable_on_selected_days(pilot, day_number):
+    client, factory, _ = pilot
+    give_discussion_access(factory)
+    for who in ("owner", "member"):
+        viewer = client(who)
+        path = discussion.day_path(day_number)
+        assert viewer.get(path + "/status").json() == {"mode": "off"}
+        denied = {404} if who == "owner" else {403, 404}
+        assert viewer.get(path + "/thread").status_code in denied
+        assert viewer.post(path + "/posts", data={"nonce": str(uuid.uuid4()), "text": "Вопрос"}).status_code in denied
 
 
 def test_profile_and_private_photo_are_bound_to_native_account(pilot):

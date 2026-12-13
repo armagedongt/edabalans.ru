@@ -41,6 +41,7 @@ router = APIRouter(prefix="/api/masterclass/discussion", tags=["masterclass-disc
 PAGE_SIZE = 30
 EDIT_WINDOW = timedelta(hours=24)
 DISCUSSION_LOCK_NAMESPACE = 694128103
+DAYS_WITHOUT_DISCUSSION = frozenset({8, 16, 19})
 logger = logging.getLogger(__name__)
 PHOTO_LIMIT = 8_000_000
 VOICE_LIMIT = 16_000_000
@@ -122,6 +123,8 @@ def day_path(day_number: int) -> str:
 
 
 def require_day(db: Session, day_number: int) -> dict:
+    if day_number in DAYS_WITHOUT_DISCUSSION:
+        raise HTTPException(404, "В этот день нет обсуждения.")
     for day in active_course_version(db).payload["days"]:
         if int(day["number"]) == day_number:
             return day
@@ -382,7 +385,7 @@ def voice_template() -> str:
 @router.get("/day-{day_number}/status")
 def status(day_number: int, request: Request, response: Response, db: Session = Depends(get_db)) -> dict:
     response.headers.update(PRIVATE_HEADERS)
-    if not get_settings().masterclass_discussion_pilot:
+    if not get_settings().masterclass_discussion_pilot or day_number in DAYS_WITHOUT_DISCUSSION:
         return {"mode": "off"}
     actor, mode = participant(request, db, day_number)
     if actor is None:
