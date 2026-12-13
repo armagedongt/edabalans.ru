@@ -53,7 +53,7 @@
       const tabs = sections.querySelector('[role="tablist"]');
       const updateLabel = () => {
         const tab = tabs.querySelector('[aria-selected="true"]');
-        if (tab) {
+        if (tab && !sections.hasAttribute("data-fixed-label")) {
           const shortLabels = { project: "Проект", technical: "Техника" };
           label.textContent = shortLabels[tab.dataset.section] || tab.textContent;
         }

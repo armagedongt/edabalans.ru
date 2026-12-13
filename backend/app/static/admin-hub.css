@@ -237,3 +237,29 @@ button:not(:disabled) { cursor: pointer; }
   .hub-brand { gap: 4px; }
   .hub-inner { min-height: 54px; }
 }
+
+.hub-header .hub-views button > svg,
+.hub-header .hub-logout > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hub-confirm {
+  width: min(320px, calc(100% - 24px));
+  padding: 14px;
+  color: var(--ed-color-text, #3f4b55);
+  border: 1px solid var(--ed-work-border, #b9dff3);
+  border-radius: 12px;
+}
+.hub-confirm::backdrop { background: #182b4655; }
+.hub-confirm h2 { margin: 0 0 12px; font-size: 16px; }
+.hub-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+@media (max-width: 760px) {
+  .hub-header[data-admin-header] .hub-inner [data-admin-identity] { margin-inline-end: 0; }
+}

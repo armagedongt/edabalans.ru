@@ -25,8 +25,8 @@
         </a>
         <h1 data-admin-workspace="admin">Админка</h1>
       </div>
-      <details class="admin-header-sections" data-admin-sections open>
-        <summary>Избранное</summary>
+      <details class="admin-header-sections" data-admin-sections data-fixed-label open>
+        <summary>Разделы</summary>
       <nav class="hub-tabs" aria-label="Разделы админки" role="tablist">
         <button type="button" id="hub-tab-favorites" role="tab" data-section="favorites" aria-controls="hub-panel" aria-selected="true">Избранное</button>
         <button type="button" id="hub-tab-project" role="tab" data-section="project" aria-controls="hub-panel" aria-selected="false" tabindex="-1">Проект похудения</button>
@@ -41,6 +41,15 @@
       <button class="hub-button hub-logout" id="hub-logout" type="button" aria-label="Выйти" title="Выйти"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#arrow-right"/></svg><span class="tool-label">Выйти</span></button>
     </div>
   </header>
+  <dialog class="hub-confirm" id="hub-logout-dialog" aria-labelledby="hub-logout-title">
+    <form method="dialog">
+      <h2 id="hub-logout-title">Выйти из админки?</h2>
+      <div class="hub-confirm-actions">
+        <button type="submit" class="hub-button" value="cancel" autofocus>Остаться</button>
+        <button type="submit" class="hub-button" value="logout">Выйти</button>
+      </div>
+    </form>
+  </dialog>
   <main class="hub-main">
     <p class="hub-status" id="hub-status" role="status">Загружаю каталог…</p>
     <div class="hub-recovery" id="hub-recovery" hidden>

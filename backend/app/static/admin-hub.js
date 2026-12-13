@@ -216,8 +216,11 @@
     }
   }
 
-  async function logout(event) {
-    const button = event.currentTarget;
+  const logoutButton = document.querySelector("#hub-logout");
+  const logoutDialog = document.querySelector("#hub-logout-dialog");
+
+  async function logout() {
+    const button = logoutButton;
     button.disabled = true;
     try {
       const reply = await fetch("/admin/api/logout", {method: "POST", credentials: "same-origin"});
@@ -245,7 +248,17 @@
   setLayout(new URLSearchParams(location.search).get("layout") === "list" ? "list" : "cards");
 
   document.querySelector("#hub-retry").addEventListener("click", load);
-  document.querySelector("#hub-logout").addEventListener("click", logout);
+  logoutButton.addEventListener("click", () => {
+    logoutDialog.showModal();
+  });
+  logoutDialog.addEventListener("close", () => {
+    logoutButton.focus();
+    if (logoutDialog.returnValue === "logout") logout();
+    logoutDialog.returnValue = "";
+  });
+  logoutDialog.addEventListener("click", event => {
+    if (event.target === logoutDialog) logoutDialog.close();
+  });
   selectTab(selected);
   load();
 })();
