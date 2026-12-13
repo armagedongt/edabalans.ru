@@ -788,9 +788,10 @@ def robokassa_account_offer_checkout(
         raise HTTPException(409, "Цена изменилась. Обновите предложение.")
     try:
         checkout = create_offer_checkout_record(db, user, payload, card)
+        matrix_entry = pricing_matrix_entry(payload.get("stage"), card["code"]) if payload.get("staged_upsells") else None
         return create_member_offer_payment(
             db, settings, checkout, user, primary_email(db, user.id), legal_acceptance=legal_acceptance,
-            matrix_entry=pricing_matrix_entry(payload.get("stage"), card["code"]) if payload.get("staged_upsells") else None,
+            **({"matrix_entry": matrix_entry} if matrix_entry else {}),
         )
     except RobokassaError as exc:
         db.rollback()
@@ -821,10 +822,11 @@ def robokassa_course_offer_checkout(
         raise HTTPException(409, "Цена изменилась. Обновите предложение.")
     try:
         checkout = create_offer_checkout_record(db, user, payload, card)
+        matrix_entry = pricing_matrix_entry(payload.get("stage"), card["code"]) if payload.get("staged_upsells") else None
         return create_member_offer_payment(
             db, settings, checkout, user, primary_email(db, user.id),
             purchase_place="account" if body.placement == "offers-hub" else "course",
-            matrix_entry=pricing_matrix_entry(payload.get("stage"), card["code"]) if payload.get("staged_upsells") else None,
+            **({"matrix_entry": matrix_entry} if matrix_entry else {}),
             legal_acceptance=legal_acceptance,
         )
     except RobokassaError as exc:
