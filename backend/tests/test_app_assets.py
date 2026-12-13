@@ -343,7 +343,7 @@ def test_application_fragments_use_server_api() -> None:
     assert "Сергей Воронцов" not in dqs
     desktop_grid = "grid-template-columns:minmax(0,1.42fr) minmax(58px,1fr) minmax(58px,.92fr) 42px"
     compact_grid = "grid-template-columns:minmax(0,1.36fr) minmax(52px,1fr) minmax(52px,.94fr) 42px"
-    assert dqs.count(desktop_grid) == 3  # base, max-width:520px and tutorial preview
+    assert dqs.count(desktop_grid) == 2  # base and max-width:520px
     assert compact_grid in dqs  # max-width:385px
     assert 'class="dqs-compact-head"' in dqs
     assert 'data-dqs-day-shift="-1"' in dqs
@@ -361,7 +361,9 @@ def test_application_fragments_use_server_api() -> None:
         dqs.index("function getDateForDay") : dqs.index("function buildHelpScale")
     ]
     assert "year:'numeric'" not in date_formatter
-    dqs_radii = set(re.findall(r"border-radius:([^;]+)", dqs))
+    tutorial_marker = re.search(r"\.dqs-tutorial-marker\{[^}]+\}", dqs)
+    assert tutorial_marker and "border-radius:50%;" in tutorial_marker.group()
+    dqs_radii = set(re.findall(r"border-radius:([^;]+)", dqs.replace(tutorial_marker.group(), "")))
     assert dqs_radii <= {
         "8px",
         "10px",
