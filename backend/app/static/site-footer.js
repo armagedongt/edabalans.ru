@@ -173,9 +173,13 @@
       '<span class="eb-footer__contact-divider"> / </span>' + link(max, 'MAX') + '</span>';
   }
 
-  function mountDiscussionLinks(root) {
-    root.innerHTML = '<span>Написать мне лично:</span> ' + contactPair(LINKS.telegram, LINKS.max) +
-      ' <span class="day-discussion-privacy">' + link(LINKS.privacy, 'Политика обработки персональных данных') + '</span>';
+  function mountDiscussionLinks(root, includePrivacy = true) {
+    const label = includePrivacy ? 'Написать мне лично:' : 'Напишите мне в личные сообщения.';
+    root.innerHTML = '<span>' + label + '</span> ' + contactPair(LINKS.telegram, LINKS.max);
+    if (includePrivacy) {
+      root.insertAdjacentHTML('beforeend', ' <span class="day-discussion-privacy">' +
+        link(LINKS.privacy, 'Политика обработки персональных данных') + '</span>');
+    }
   }
 
   function compactPrivateMarkup() {

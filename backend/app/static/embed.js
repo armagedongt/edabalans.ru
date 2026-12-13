@@ -680,7 +680,7 @@
       }).catch(function (error) { failLoading(mounts[0], error, boot); });
   }
 
-  window.EdabalansEmbed = {load: load, boot: boot, prefetch: prefetchAppHtml, beginLoading: beginLoading, finishLoading: finishLoading, failLoading: failLoading, loadingHtml: loadingHtml, waitUntilReady: waitUntilReady};
+  window.EdabalansEmbed = {load: load, boot: boot, prefetch: prefetchAppHtml, beginLoading: beginLoading, finishLoading: finishLoading, failLoading: failLoading, loadingHtml: loadingHtml, waitUntilReady: waitUntilReady, ensureFooterRenderer: ensureFooterRenderer};
 
   if (!loaderOnly) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

@@ -9,6 +9,7 @@ const courseHtml = await readFile(new URL('../../app/static/masterclass-first-da
 const messengerConnection = await readFile(new URL('../../app/static/messenger-connection.mjs', import.meta.url), 'utf8')
 const questionnaireJs = await readFile(new URL('../../app/static/masterclass.js', import.meta.url), 'utf8')
 const discussionJs = await readFile(new URL('../../app/static/masterclass-discussion.js', import.meta.url), 'utf8')
+const footerJs = await readFile(new URL('../../app/static/site-footer.js', import.meta.url), 'utf8')
 const personJs = await readFile(new URL('../../app/static/questionnaire-person.js', import.meta.url), 'utf8')
 const personCss = await readFile(new URL('../../app/static/questionnaire-person.css', import.meta.url), 'utf8')
 const standaloneCss = await readFile(new URL('../../app/static/masterclass.css', import.meta.url), 'utf8')
@@ -269,6 +270,7 @@ try {
     const native = await browser.newPage({viewport:{width:delays.width||1440,height:1000},reducedMotion:'reduce'})
     const requests = {account:0,session:0,step:0,corpus:0,answers:[],submitted:0,completed:0}
     const checkoutRequests=[]
+    let discussionStatusRequests=0
     const accountSelections=[]
     const completedSteps=new Set((delays.progress||progress).days[0].completed_steps)
     const questionnaireStepIndex=(delays.manifest||manifest).days[0].steps.findIndex(step=>step.kind==='questionnaire')
@@ -284,7 +286,10 @@ try {
     native.on('console',message=>{if(message.type()==='warning')console.error(message.text())})
     await native.route('**/*', async route => {
       const url = new URL(route.request().url()), path = url.pathname
-      if(path==='/lk'||(delays.path&&path===delays.path))return route.fulfill({contentType:'text/html; charset=utf-8',body:portalHtml})
+      if(path==='/lk'||(delays.path&&path===delays.path)){
+        const body=delays.discussionFooter?portalHtml.replace('<script src="/site-footer.js" defer></script>',''):portalHtml
+        return route.fulfill({contentType:'text/html; charset=utf-8',body})
+      }
       if(path==='/embed.js')return route.fulfill({contentType:'application/javascript; charset=utf-8',body:embed})
       if(path==='/apps/account.html'){if(delays.html)delays.html.release();return route.fulfill({contentType:'text/html; charset=utf-8',body:accountHtml})}
       if(path==='/apps/masterclass-course.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:courseHtml})
@@ -303,7 +308,16 @@ try {
       if(path==='/assets/account-theme.js')return route.fulfill({contentType:'application/javascript',body:accountThemeJs})
       if(path==='/assets/app-client-picker.mjs')return route.fulfill({contentType:'application/javascript',body:clientPickerJs})
       if(path==='/assets/masterclass.js')return route.fulfill({contentType:'application/javascript',body:questionnaireJs})
-      if(delays.discussionOffer&&path==='/assets/masterclass-discussion.js')return route.fulfill({contentType:'application/javascript',body:discussionJs})
+      if((delays.discussionOffer||delays.discussionExpired)&&path==='/assets/masterclass-discussion.js')return route.fulfill({contentType:'application/javascript',body:discussionJs})
+      if(delays.discussionExpired&&path==='/site-footer.js'){
+        if(delays.discussionFooter)await delays.discussionFooter.promise
+        return route.fulfill({contentType:'application/javascript',body:footerJs})
+      }
+      if(delays.discussionExpired&&path==='/api/masterclass/discussion/day-01/status'){
+        const mode=discussionStatusRequests++===0&&delays.discussionExpired==='after-mount'?'member':'expired'
+        return route.fulfill({json:{mode,total:0,unread:0}})
+      }
+      if(delays.discussionExpired&&path==='/api/masterclass/discussion/day-01/thread')return route.fulfill({status:403,json:{detail:'Доступ к обсуждениям закончился.'}})
       if(delays.discussionOffer&&path==='/api/masterclass/discussion/day-01/status')return route.fulfill({json:{mode:'offer',description:'Доступ на 30 дней'}})
       if(delays.discussionOffer&&path==='/api/masterclass/account-offers'&&url.searchParams.get('focus_product_code')==='discussion'){
         return route.fulfill({json:{product_presentations:{discussion:{name:'Обсуждения',canonical_html:'<p>Полное описание обсуждений</p>'}},
@@ -549,6 +563,28 @@ try {
   await discussionSale.native.locator('.mc-native-checkout__error').filter({hasText:'Предложение изменилось'}).waitFor()
   assert.deepEqual(discussionSale.checkoutRequests,[{offer_code:'single:discussion',focus_product_code:'discussion',accept_offer:true,data_consent:true}])
   await discussionSale.native.close()
+
+  for(const discussionExpired of ['already-expired','after-mount']){
+    const discussionFooter=barrier()
+    const expiredPage=await nativePage('?course_day=1',{discussionExpired,discussionFooter,width:360})
+    const action=expiredPage.native.getByRole('region',{name:'Обсуждение дня'}).locator('button.next-button')
+    await action.waitFor()
+    const closeOutline=expiredPage.native.locator('#sidebar.open #close')
+    if(await closeOutline.isVisible())await closeOutline.click()
+    await action.click()
+    const contacts=expiredPage.native.getByRole('dialog',{name:'Продолжить общение'})
+    await contacts.getByText('Загружаем контакты…',{exact:true}).waitFor()
+    discussionFooter.release()
+    await contacts.getByText('Напишите мне в личные сообщения.',{exact:true}).waitFor()
+    assert.equal(await contacts.getByRole('link',{name:'Telegram',exact:true}).getAttribute('href'),'https://t.me/FitnessSergey')
+    assert.equal(await contacts.getByRole('link',{name:'MAX',exact:true}).getAttribute('href'),'https://max.ru/u/f9LHodD0cOJjmbADdxMaO0UzEfR_55NRvOSwSuS3C6mWE5T27DPcpczbvEw')
+    await contacts.getByRole('button',{name:'Закрыть',exact:true}).click()
+    await contacts.waitFor({state:'detached'})
+    assert.equal(await action.evaluate(element=>element===document.activeElement),true)
+    await action.click()
+    await contacts.getByRole('link',{name:'Telegram',exact:true}).waitFor()
+    await expiredPage.native.close()
+  }
 
   const publicEntry=await nativePage('',{account:{...account,courses:[{...account.courses[1],purchase_mode:'public_masterclass_tariffs'}],
     applications:['dqs','strength','recipes','metabolism'].map(code=>({code,title:code,ready:true,owned:false}))}})

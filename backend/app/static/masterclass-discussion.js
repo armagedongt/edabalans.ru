@@ -413,6 +413,15 @@
       let initial;
       try { initial = await api('/thread'); }
       catch (error) {
+        if (error.status === 403 && panel.isConnected) {
+          const access = await api('/status').catch(() => null);
+          if (panel.isConnected && access?.mode === 'expired') {
+            back.click();
+            setExpiredEntry(entry);
+            showExpiredDialog(entry);
+            return;
+          }
+        }
         window.EdabalansBrowserErrors?.report('discussion-load', error, {surface: 'discussion', day: dayNumber});
         loading.textContent = error.message;
         return;
@@ -1286,7 +1295,8 @@
               const card = entry.closest('.day-discussion-entry');
               const text = card?.querySelector('.day-discussion-entry-copy p');
               if (text) text.textContent = state.notice || error.message;
-              entry.disabled = true;
+              if (state.mode === 'expired') setExpiredEntry(entry);
+              else entry.disabled = true;
             }
           }
         }
@@ -1358,6 +1368,35 @@
       label.dataset.total + ', непрочитанных: ' + unreadCount);
   }
 
+  function setExpiredEntry(entry) {
+    entry.textContent = 'Открыть обсуждение';
+    entry.removeAttribute('aria-label');
+    entry.closest('.day-discussion-entry')?.querySelector('.day-discussion-total')?.remove();
+    entry.onclick = () => showExpiredDialog(entry);
+  }
+
+  async function showExpiredDialog(entry) {
+    const dialog = element('dialog', 'day-discussion-profile-dialog day-discussion-guide');
+    const title = 'Продолжить общение';
+    dialog.setAttribute('aria-label', title);
+    const contact = element('p', '', 'Загружаем контакты…');
+    const close = button('Закрыть', () => dialog.close());
+    dialog.append(element('h2', '', title),
+      element('p', '', 'Доступ к обсуждениям закончился.'), contact, close);
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      entry.focus({preventScroll:true});
+    }, {once:true});
+    entry.closest('.day-discussion-entry').append(dialog);
+    dialog.showModal();
+    try {
+      const footer = window.EdabalansFooter || await window.EdabalansEmbed.ensureFooterRenderer();
+      if (dialog.isConnected) footer.mountDiscussionLinks(contact, false);
+    } catch (error) {
+      if (dialog.isConnected) contact.textContent = 'Не удалось загрузить контакты. Закройте окно и откройте его ещё раз.';
+    }
+  }
+
   async function mount(day, assignment, dayNumber) {
     if (activePanel && !activePanel.isConnected) {
       pausePlayers(activePanel);
@@ -1383,9 +1422,12 @@
     heading.append(element('strong', '', 'Обсуждение дня'));
     const description = canRead(access.mode)
       ? 'Читайте вопросы других участников и ответы Сергея. Задавайте свои вопросы по пройденным материалам.'
-      : access.description || (access.mode === 'expired' ? access.notice : 'Доступ пока закрыт');
+      : access.description || (access.mode === 'expired' ? '30 дней доступа закончились.' : 'Доступ пока закрыт');
     copy.append(heading, element('p', '', description));
-    const go = button('Открыть обсуждение', () => open(day, go, dayNumber, access.mode), 'next-button ready');
+    const go = button('Открыть обсуждение', () => {
+      if (access.mode === 'expired') showExpiredDialog(go);
+      else open(day, go, dayNumber, access.mode);
+    }, 'next-button ready');
     entry.append(copy);
     if (access.mode === 'offer') {
       const sale = button('Открыть обсуждение', async () => {
@@ -1399,7 +1441,7 @@
         }
       }, 'next-button ready');
       entry.append(sale);
-    } else if (access.mode !== 'expired') {
+    } else {
       entry.append(go);
     }
     if (canRead(access.mode)) {
