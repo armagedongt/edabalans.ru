@@ -11,24 +11,37 @@
   <style>
     * { box-sizing: border-box }
     body { margin: 0; background: #f3f5f7; color: #172433; font: 14px/1.45 var(--ed-font-body, Manrope, sans-serif) }
-    #admin-content { display: grid; gap: 12px; max-width: 1540px; margin: auto; padding: 14px }
+    #admin-content { display: grid; gap: 12px; width: 100%; margin: 0; padding: 14px }
     .admin-card, .pricing-banner, .admin-error, .admin-empty { min-width: 0; padding: 14px; border: 1px solid #d5e5ee; border-radius: 12px; background: #fff }
     .pricing-banner, .pricing-version-head, .pricing-actions, .pricing-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between }
     .pricing-actions, .pricing-nav { justify-content: flex-start }
     .pricing-banner h3, .pricing-version-head h2, .pricing-section h3, .pricing-history h3 { margin: 0 }
     .pricing-banner p, .pricing-version-head p, .pricing-guide { margin: 4px 0; color: #526175 }
-    .pricing-banner.live { background: #edf8ff }
-    .pricing-meta, .pricing-table { display: grid; gap: 8px }
-    .pricing-meta { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin-block: 12px }
-    .pricing-meta label, .pricing-cell label { display: grid; gap: 4px; color: #43576a; font-weight: 650 }
-    .pricing-section { margin: 14px 0 }
+    .pricing-catalog-status { padding: 4px 8px; border-radius: 6px; background: #e6f4eb; color: #226246; font-size: 12px; font-weight: 750; white-space: nowrap }
+    .pricing-catalog-status[data-inactive] { background: #fff4d8; color: #795719 }
+    .pricing-version-head { justify-content: flex-start }
+    .pricing-version-name { display: flex; flex: 0 1 420px; min-width: 0; align-items: center; gap: 8px }
+    .pricing-version-name b, .pricing-actions time { white-space: nowrap }
+    .pricing-version-name input { min-width: 0; min-height: 32px }
+    .pricing-version .admin-action { min-height: 32px }
+    .pricing-actions time { color: #526175; font-size: 12px }
+    .pricing-version-summary { margin: 4px 0 0; font-size: 12px; color: #526175 }
+    .pricing-table { display: grid; gap: 0 }
+    .pricing-base-group { margin: 14px 0 }
+    .pricing-base-group h3 { margin: 0 0 4px; font-size: 15px }
+    .pricing-cell label { display: grid; gap: 2px; color: #43576a; font-size: 12px; font-weight: 650 }
+    .pricing-section { margin: 10px 0 0 }
+    .pricing-section:only-child { margin: 0 }
     .pricing-section h4 { margin: 10px 0 3px }
-    .pricing-row { display: grid; grid-template-columns: minmax(185px, 1.7fr) repeat(3, minmax(105px, 1fr)) minmax(94px, .7fr); gap: 8px; align-items: end; padding: 9px; border: 1px solid #d5e5ee; border-radius: 8px }
+    .pricing-row { display: grid; grid-template-columns: minmax(155px, 265px) repeat(3, minmax(78px, 100px)) repeat(3, minmax(0, max-content)); gap: 6px; align-items: end; padding: 5px 0; border-bottom: 1px solid #d5e5ee }
     .pricing-name small, .pricing-cell small { display: block; color: #526175; overflow-wrap: anywhere }
     .pricing-input, .admin-action { min-height: 36px; border: 1px solid #b9dff3; border-radius: 8px; background: #fff; color: #172433; padding: 5px 9px; font: inherit }
     .pricing-input { width: 100%; min-width: 0 }
+    .pricing-row .pricing-input { min-height: 30px; padding: 3px 6px }
+    .pricing-row .pricing-cell:has(input[data-field="group_start_date"]) { width: 130px }
+    .pricing-row .pricing-cell:has(input[data-field="course_support_amount"]) { width: 126px }
     .pricing-input:disabled { background: #f3f5f7; opacity: 1 }
-    .pricing-check { display: flex; align-items: center; gap: 5px; min-height: 36px }
+    .pricing-check { display: flex; align-items: center; gap: 5px; min-height: 30px }
     .admin-action, .pricing-nav a { color: #0879b3; text-decoration: none; font-weight: 750; cursor: pointer }
     .admin-action.alt { background: #e6f4eb; border-color: #b7d9c4; color: #226246 }
     .pricing-nav a { padding: 6px 9px; border: 1px solid #b9dff3; border-radius: 8px }
@@ -36,9 +49,49 @@
     .admin-badge.warn { background: #fff4d8 }
     .pricing-history button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 0; border: 0; border-bottom: 1px solid #d5e5ee; background: none; text-align: left; font: inherit; cursor: pointer }
     .pricing-discount { font-weight: 750; color: #226246 }
+    .pricing-section[hidden] { display: none }
+    .bar[data-compact] [data-admin-sections] .hub-tabs { inset-inline: auto 0 }
+    .bar[data-compact] .pricing-catalog-status:not([hidden]) { max-width: 70px; white-space: normal; font-size: 10px }
+    .pricing-tariffs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 765px }
+    .pricing-tariffs .pricing-row { display: grid; grid-template-columns: 1fr; align-content: start; gap: 7px; padding: 9px; border: 1px solid #d5e5ee; border-radius: 8px }
+    .pricing-tariffs .pricing-row .pricing-cell:has(input[data-field]) { width: auto }
+    .pricing-tariffs .pricing-cell label { grid-template-columns: minmax(0, 1fr) 92px; align-items: center; gap: 7px }
+    .pricing-tariffs .pricing-cell input { width: 92px; justify-self: end }
+    .pricing-tariffs .pricing-check { min-height: 24px }
+    .pricing-product-table { border-spacing: 0; width: 100%; max-width: 980px; min-width: 505px; font-variant-numeric: tabular-nums }
+    .pricing-product-table th, .pricing-product-table td { padding: 5px 8px; border-bottom: 1px solid #d5e5ee; text-align: left }
+    .pricing-product-table th:first-child { position: sticky; left: 0; z-index: 1; background: #fff; min-width: 120px }
+    .pricing-product-table thead th { white-space: nowrap; color: #43576a; font-size: 12px }
+    .pricing-product-table td { width: 105px }
+    .pricing-product-table .pricing-input { min-width: 65px; min-height: 30px; padding: 3px 6px }
+    .pricing-product-table .pricing-product-active { width: 62px; text-align: center }
+    .pricing-product-table .pricing-product-toggle { width: 16px; height: 16px; min-width: 0; min-height: 0; margin: 0 }
+    @media (max-width: 560px) {
+      body:has(.pricing-section:not([hidden]) .pricing-product-table) #admin-content { display: block }
+      .pricing-tariffs { grid-template-columns: 1fr; width: min(100%, 360px) }
+    }
+    .pricing-matrix { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 0; font-variant-numeric: tabular-nums }
+    .pricing-matrix th, .pricing-matrix td { padding: 5px 6px; border-bottom: 1px solid #d5e5ee; text-align: left; vertical-align: middle }
+    .pricing-matrix th:first-child { position: sticky; left: 0; background: white; z-index: 1; width: 172px; max-width: 172px; min-width: 122px }
+    .pricing-stage-help { display: inline-block; position: relative; margin-inline-start: 4px; font-size: 12px }
+    .pricing-stage-help summary { display: grid; place-items: center; width: 20px; height: 20px; list-style: none; cursor: pointer; border: 1px solid #b9dff3; border-radius: 100%; color: #0879b3 }
+    .pricing-stage-help summary::-webkit-details-marker { display: none }
+    .pricing-stage-help p { position: absolute; z-index: 4; inset-inline-end: 0; width: 170px; margin: 4px 0 0; padding: 8px; border: 1px solid #b9dff3; border-radius: 8px; background: #fff; font-weight: 500; box-shadow: 0 3px 8px #18394a25 }
+    .pricing-matrix-controls { display: flex; align-items: center; gap: 4px; min-width: 0 }
+    .pricing-matrix-controls .pricing-input { width: 58px; min-width: 58px; padding: 2px 3px; min-height: 29px; font-size: 13px; appearance: textfield }
+    .pricing-matrix-controls .pricing-input::-webkit-inner-spin-button { appearance: none }
+    .pricing-stage-reset { padding: 0 3px; border: 0; background: transparent; color: #0879b3; font: inherit; font-size: 11px; cursor: pointer }
+    .pricing-matrix [data-stage-show] { flex: none; min-width: 0; width: 14px; height: 14px; margin: 0 }
+    .pricing-partial-bundles { display: inline-flex; align-items: center; gap: 6px; margin: 1px 0 7px; color: #43576a; font-size: 13px }
+    .pricing-count { min-width: 17px; padding: 2px 3px; background: #edf8ff; color: #0879b3; border-radius: 6px; font-weight: 750; text-align: center }
+    @media (max-width: 820px) {
+      body:has(.pricing-section:not([hidden]) .pricing-matrix) #admin-content { display: block }
+    }
     @media (max-width: 830px) {
       .pricing-row { grid-template-columns: repeat(3, minmax(0, 1fr)) }
       .pricing-name { grid-column: 1/-1 }
+      .pricing-row .pricing-cell:has(input[data-field="group_start_date"], input[data-field="course_support_amount"]) { width: auto }
+      .pricing-version-name { flex-basis: 100% }
     }
     @media (max-width: 420px) {
       #admin-content { padding: 8px }
@@ -54,6 +107,11 @@
         <a href="/admin" aria-label="Админка" data-admin-brand><img src="/assets/brain-logo.png" alt=""><span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span></a>
         <h1 id="admin-title" data-admin-workspace="pricing">Ценообразование</h1>
       </div>
+      <details class="admin-header-sections" data-admin-sections open>
+        <summary>Разделы цен</summary>
+        <nav id="pricing-tabs" class="hub-tabs" aria-label="Разделы цен" role="tablist"></nav>
+      </details>
+      <div data-admin-tools><span class="pricing-catalog-status" id="pricing-catalog-status" role="status" hidden></span></div>
     </div>
   </header>
   <main id="admin-content"><p class="admin-empty">Загружаю цены…</p></main>

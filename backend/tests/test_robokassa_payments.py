@@ -1687,7 +1687,7 @@ def test_course_offer_opens_native_payment_and_rechecks_placement(monkeypatch) -
 
     def current_offer(db, user, placement, **kwargs):
         calls.append((user.id, placement))
-        return {"staged_upsells": True, "expires_at": None, "pricing_version_id": None, "offers": [{
+        return {"staged_upsells": True, "stage": "early", "expires_at": None, "pricing_version_id": None, "offers": [{
             "code": "single:recipes", "title": "Система рецептов", "items": ["recipes"], "price": 1900,
         }]}
 
@@ -1720,6 +1720,7 @@ def test_course_offer_opens_native_payment_and_rechecks_placement(monkeypatch) -
     monkeypatch.setattr("app.robokassa_routes.build_offers", current_offer)
     with factory() as db:
         payment = db.scalar(select(Payment))
+        assert payment.raw_payload["pricing_matrix_entry"] == "upsell.early.single"
         assert payment.raw_payload["legal_acceptance"]["offer"]
         payment.raw_payload = {key: value for key, value in payment.raw_payload.items() if key != "legal_acceptance"}
         db.commit()
@@ -1727,6 +1728,10 @@ def test_course_offer_opens_native_payment_and_rechecks_placement(monkeypatch) -
     assert retry.status_code == 200 and retry.json()["invoice_id"] == checkout.json()["invoice_id"]
     callback = client.post("/integrations/robokassa/result2", content=signed_result(key, checkout.json()["invoice_id"], "1900.00"))
     assert callback.status_code == 200, callback.text
+    with factory() as db:
+        settled = db.scalar(select(Payment))
+        assert settled.raw_payload["pricing_matrix_entry"] == "upsell.early.single"
+
     with factory() as db:
         assert db.scalar(select(func.count(OfferCheckout.id))) == 1
         assert db.scalar(select(func.count(Payment.id))) == 1

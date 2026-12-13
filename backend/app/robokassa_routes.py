@@ -34,6 +34,7 @@ from app.pricing_routes import enforce_preview_checkout_rate_limit
 from app.pricing_service import (
     active_pricing_version,
     pricing_entry_map,
+    pricing_matrix_entry,
     site_tariff_amount,
 )
 from app.robokassa_service import (
@@ -789,6 +790,7 @@ def robokassa_account_offer_checkout(
         checkout = create_offer_checkout_record(db, user, payload, card)
         return create_member_offer_payment(
             db, settings, checkout, user, primary_email(db, user.id), legal_acceptance=legal_acceptance,
+            matrix_entry=pricing_matrix_entry(payload.get("stage"), card["code"]) if payload.get("staged_upsells") else None,
         )
     except RobokassaError as exc:
         db.rollback()
@@ -822,6 +824,7 @@ def robokassa_course_offer_checkout(
         return create_member_offer_payment(
             db, settings, checkout, user, primary_email(db, user.id),
             purchase_place="account" if body.placement == "offers-hub" else "course",
+            matrix_entry=pricing_matrix_entry(payload.get("stage"), card["code"]) if payload.get("staged_upsells") else None,
             legal_acceptance=legal_acceptance,
         )
     except RobokassaError as exc:

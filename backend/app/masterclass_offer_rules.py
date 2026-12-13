@@ -51,4 +51,18 @@ OFFER_STAGE_ADMIN_RULES = {
     "standard": "Автоматически включается после last_week.expires_at; срока и скидки нет.",
 }
 
+
+def pricing_stage_guides(staged: bool) -> dict[str, str]:
+    if not staged:
+        return OFFER_STAGE_ADMIN_RULES
+    hours = OFFER_STAGE_DURATIONS
+    return {
+        "early": f"С первого открытия дня 1 Мастер-класса. Действует {hours['early']} часа.",
+        "second": "После стартовой скидки. Действует до открытия блока предложения на финальном разборе; отдельного таймера нет.",
+        "review": f"С открытия предложения на финальном разборе, день 19. Действует {hours['review']} часа.",
+        "last_week": f"Сразу после окончания окна финального разбора. Действует {hours['last_week'] // 24} дней.",
+        "standard": "После последней недели — без срока. Эти цены также могут показываться до активации стартовой скидки.",
+    }
+
+
 EMBED_PLACEMENTS = tuple(STAGE_BY_PLACEMENT) + ("offers-hub",)

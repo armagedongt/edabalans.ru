@@ -11,7 +11,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
-from sqlalchemy import delete, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -27,13 +27,24 @@ from app.intensive_web_access import (
     offer_token_row,
     offer_user_id,
 )
-from app.models import OfferCheckout, PricingVersion, User
-from app.masterclass_offer_rules import OFFER_STAGE_DURATIONS
+from app.models import OfferCheckout, Payment, PricingVersion, User
+from app.payment_metrics import CONFIRMED_PAYMENT_STATUSES
+from app.masterclass_offer_rules import OFFER_STAGE_DURATIONS, pricing_stage_guides
+from app.masterclass_offer_catalog import MIN_CONSULTATION_PRICE
 from app.pricing_service import (
     CONSULT_TARIFF_CODE,
     STANDARD_TARIFF_CODE,
     STAGED_UPSELL_BUNDLES,
     STAGED_UPSELL_STAGES,
+    STAGED_OFFER_LABELS,
+    STAGED_COURSE_OFFERS,
+    STAGED_ACCOUNT_OFFERS,
+    STAGED_OFFER_SETTINGS,
+    PARTIAL_BUNDLE_SETTINGS_CODE,
+    PARTIAL_BUNDLE_SETTINGS_KEY,
+    partial_bundles_enabled,
+    masterclass_upgrade_amounts,
+    stage_offer_settings,
     GROUP_START_KEY,
     group_start_at,
     group_start_date,
@@ -65,8 +76,16 @@ _preview_checkout_rate_lock = Lock()
 _preview_checkout_rate_state: dict[str, tuple[float, int]] = {}
 
 
+class StageOfferEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    show: StrictBool | None = None
+    price: StrictInt | None = Field(default=None, ge=1, le=10_000_000)
+
+
 class PriceEntryUpdate(BaseModel):
     group_start_date: date | None = None
+    stage_offers: dict[str, StageOfferEdit] | None = None
+    partial_bundles: StrictBool | None = None
     model_config = ConfigDict(extra="forbid")
     code: str = Field(min_length=3, max_length=120)
     regular_amount: Decimal | None = Field(ge=0, le=10_000_000, decimal_places=2)
@@ -144,6 +163,57 @@ def enforce_preview_checkout_origin(request: Request) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "preview checkout origin rejected")
 
 
+def pricing_purchase_counts(db: Session) -> dict:
+    stamped = case((Payment.source == "robokassa", Payment.raw_payload["pricing_matrix_entry"].as_string()))
+    entry_code = func.coalesce(stamped, OfferCheckout.price_entry_code)
+    counted = db.execute(
+        select(entry_code, OfferCheckout.offer_code, Payment.amount,
+               func.count(func.distinct(Payment.id)))
+        .join(Payment, Payment.id == OfferCheckout.payment_id)
+        .where(
+            OfferCheckout.checkout_kind == "member_offer",
+            OfferCheckout.status == "paid",
+            Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES),
+            Payment.amount == OfferCheckout.amount,
+            Payment.amount_is_estimated.is_(False),
+            Payment.currency == "RUB",
+        )
+        .group_by(entry_code, OfferCheckout.offer_code, Payment.amount)
+    )
+    rows = []
+    unknown = 0
+    for entry, offer, amount, count in counted:
+        if entry and entry.startswith(("upsell.", "legacy.upgrade.")):
+            rows.append({"entry": entry, "offer": offer, "amount": amount_value(amount), "count": count})
+        else:
+            unknown += count
+    return {"rows": rows, "unknown": unknown}
+
+
+def staged_editor_content(rows):
+    if not staged_upsell_enabled(rows):
+        return None
+    entered = {}
+    top = sum(masterclass_upgrade_amounts(rows).values())
+    for stage in STAGED_UPSELL_STAGES:
+        source = rows.get(f"upsell.{stage}.single")
+        if source is None or any(f"product.{code}" not in rows for code in ("discussion", "consultation")):
+            return None
+        consultation = rows.get(f"upsell.{stage}.consultation") if stage in ("review", "last_week") else None
+        entered[stage] = {
+            "prices": {
+                "recipes": int(source.sale_amount),
+                "calories": int(source.sale_amount),
+                "discussion": int(rows["product.discussion"].sale_amount),
+                "consultation": int((consultation or rows["product.consultation"]).sale_amount),
+                **{key: int(rows[staged_upsell_code(stage,key)].sale_amount) for key in STAGED_UPSELL_BUNDLES},
+                "full": top or None,
+            },
+            "overrides": stage_offer_settings(source),
+        }
+    return entered
+
+
 @router.get("/admin/api/pricing")
 def admin_pricing(
     _: str = Depends(require_admin),
@@ -156,11 +226,20 @@ def admin_pricing(
     serialized = [serialize_version(db, version, include_entries=True) for version in versions]
     products, _ = catalog_index(db)
     current_pricing = next((version for version in versions if version.status == "active"), None)
+    staged_upsells = bool(current_pricing and staged_upsell_enabled(pricing_entry_map(db, current_pricing)))
     return {
         "ok": True,
         "live_consumption_enabled": settings.pricing_catalog_enabled,
         "offer_stage_hours": OFFER_STAGE_DURATIONS,
-        "staged_upsells": bool(current_pricing and staged_upsell_enabled(pricing_entry_map(db, current_pricing))),
+        "purchase_counts": pricing_purchase_counts(db),
+        "staged_upsells": staged_upsells,
+        "offer_stage_rules": pricing_stage_guides(staged_upsells),
+        "stage_offer_labels": STAGED_OFFER_LABELS,
+        "stage_consultation_min": MIN_CONSULTATION_PRICE,
+        "stage_course_defaults": STAGED_COURSE_OFFERS,
+        "stage_account_defaults": STAGED_ACCOUNT_OFFERS,
+        "stage_editor": {str(version.id): staged_editor_content(pricing_entry_map(db, version)) for version in versions},
+        "partial_bundles": {str(version.id): partial_bundles_enabled(pricing_entry_map(db, version)) for version in versions},
         "bundle_products": {
             staged_upsell_code(stage, key): list(bundle)
             for stage in STAGED_UPSELL_STAGES
@@ -221,6 +300,16 @@ def admin_update_pricing_draft(
             raise HTTPException(422, "Дата группы доступна только для среднего тарифа")
         if "course_support_amount" in item.model_fields_set and item.code != CONSULT_TARIFF_CODE:
             raise HTTPException(422, "Доплата за поддержку доступна только для тарифа с консультацией")
+        if "stage_offers" in item.model_fields_set:
+            if row.code not in {f"upsell.{stage}.single" for stage in STAGED_UPSELL_STAGES}:
+                raise HTTPException(422, "Настройки показа доступны только для строк этапов")
+            if set(item.stage_offers or {}) - STAGED_OFFER_LABELS.keys():
+                raise HTTPException(422, "Неизвестная позиция допродажи")
+            if any(key in {"consultation", "full"} and value.price is not None and value.price < MIN_CONSULTATION_PRICE
+                   for key, value in (item.stage_offers or {}).items()):
+                raise HTTPException(422, f"Цена предложения с консультацией — от {MIN_CONSULTATION_PRICE} ₽")
+        if "partial_bundles" in item.model_fields_set and row.code != PARTIAL_BUNDLE_SETTINGS_CODE:
+            raise HTTPException(422, "Переключатель остатка находится в настройках допродаж")
     # Validate every row before changing any value.
     for item in body.entries:
         row = rows[item.code]
@@ -228,6 +317,22 @@ def admin_update_pricing_draft(
         row.compare_at_amount = item.compare_at_amount
         row.sale_amount = item.sale_amount
         row.enabled = item.enabled
+        if "partial_bundles" in item.model_fields_set:
+            metadata = dict(row.metadata_json or {})
+            if item.partial_bundles is None:
+                metadata.pop(PARTIAL_BUNDLE_SETTINGS_KEY, None)
+            else:
+                metadata[PARTIAL_BUNDLE_SETTINGS_KEY] = item.partial_bundles
+            row.metadata_json = metadata
+        if "stage_offers" in item.model_fields_set:
+            metadata = dict(row.metadata_json or {})
+            overrides = {key: value.model_dump(exclude_none=True)
+                         for key, value in (item.stage_offers or {}).items() if value.show is not None or value.price is not None}
+            if overrides:
+                metadata[STAGED_OFFER_SETTINGS] = overrides
+            else:
+                metadata.pop(STAGED_OFFER_SETTINGS, None)
+            row.metadata_json = metadata
         if "group_start_date" in item.model_fields_set:
             metadata = dict(row.metadata_json or {})
             if item.group_start_date is None:

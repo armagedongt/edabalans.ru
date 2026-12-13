@@ -400,9 +400,19 @@ for (const width of [360, 430, 759, 761, 768, 1440]) {
   if (width === 360 || width === 1440) {
     const pricing = await browser.newPage({ viewport: { width, height: 900 } });
     await pricing.goto(new URL("/admin/pricing", page.url()).href);
-    await pricing.getByRole("heading", { name: "Стартовая скидка" }).waitFor();
+    const header = pricing.locator("[data-admin-header]");
+    const sectionMenu = header.locator("[data-admin-sections]");
+    const tab = header.getByRole("tab", { name: "Матрица допродаж" });
+    if (width <= 950) await sectionMenu.locator("summary").click();
+    await tab.click();
+    assert.equal(await sectionMenu.getAttribute("open"), width <= 950 ? null : "");
+    assert(await header.evaluate(node => {
+      const row = node.querySelector("[data-admin-header-row]");
+      return node.children.length === 1 && node.getBoundingClientRect().height <= row.getBoundingClientRect().height + 1;
+    }), "Pricing navigation stays inside the single shared header row");
+    await pricing.getByRole("columnheader", { name: "Старт", exact: true }).waitFor();
     assert.equal(await pricing.getByText("Рецепты и обсуждения", { exact: true }).count(), 1);
-    assert.equal(await pricing.getByLabel("Скидка").textContent(), "Без скидки");
+    assert.equal(await pricing.getByLabel("Скидка", { exact: true }).textContent(), "Без скидки");
     assert.equal(await pricing.locator('[data-price-code="site.masterclass.basic"] input').first().isDisabled(), true);
     await pricing.close();
   }

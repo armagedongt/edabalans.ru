@@ -37,6 +37,109 @@ from app.product_catalog_service import PRODUCT_CATALOG_SEED  # noqa: E402
 TOKEN = "pricing-test-token"
 
 
+
+def test_purchase_counts_keep_paid_stage_amount_and_product_separate():
+    from app.pricing_routes import pricing_purchase_counts
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    expires = datetime.now(timezone.utc) + timedelta(hours=1)
+    with Session(engine) as db:
+        def add(entry, offer, amount, *, status="paid", checkout_amount=None, matrix_entry=None, source="robokassa"):
+            payment = Payment(source=source, product_name_raw="Offer", amount=amount, payment_status=status,
+                              raw_payload={"pricing_matrix_entry": matrix_entry} if matrix_entry else None)
+            db.add(payment)
+            db.flush()
+            db.add(OfferCheckout(
+                price_entry_code=entry, offer_code=offer, title="Offer", items=[offer],
+                amount=amount if checkout_amount is None else checkout_amount, expires_at=expires,
+                payment_id=payment.id, checkout_kind="member_offer", status="paid",
+            ))
+
+        add("upsell.early.single", "single:recipes", 2900)
+        add("upsell.early.single", "single:recipes", 2900)
+        add("upsell.early.single", "single:calories", 2900)
+        add("upsell.second.single", "single:recipes", 2900)
+        add("upsell.early.single", "single:recipes", 3100)
+        add("upsell.early.single", "single:recipes", 2900, status="test_paid")
+        add("upsell.early.single", "single:recipes", 2900, checkout_amount=2800)
+        add(None, "upgrade:recipes_discussion", 4000)
+        add(None, "upgrade:recipes_discussion", 4000, matrix_entry="upsell.early.staged.recipes_discussion")
+        add(None, "upgrade:recipes_discussion", 4000, matrix_entry="upsell.early.staged.recipes_discussion", source="tilda")
+        db.flush()
+        result = pricing_purchase_counts(db)
+
+    counts = {(row["entry"], row["offer"], row["amount"]): row["count"] for row in result["rows"]}
+    assert counts == {
+        ("upsell.early.single", "single:recipes", 2900): 2,
+        ("upsell.early.single", "single:calories", 2900): 1,
+        ("upsell.second.single", "single:recipes", 2900): 1,
+        ("upsell.early.single", "single:recipes", 3100): 1,
+        ("upsell.early.staged.recipes_discussion", "upgrade:recipes_discussion", 4000): 1,
+    }
+    assert result["unknown"] == 2
+
+
+
+def test_stage_overrides_keep_automatic_snapshot_and_allow_singles_and_bundles(monkeypatch):
+    from app.masterclass_offer_catalog import staged_masterclass_cards
+    from app.pricing_service import PARTIAL_BUNDLE_SETTINGS_KEY, STAGED_OFFER_SETTINGS
+
+    monkeypatch.setattr("app.masterclass_offer_catalog.tariff_public", lambda *_: {"name": "Пакет"})
+    products = {code: {"name": code, "description": "", "status": "active"}
+                for code in ("recipes", "discussion", "calories", "consultation")}
+    catalog = {f"product.{code}": PriceEntry(sale_amount=12000 if code == "consultation" else 4000)
+               for code in products}
+    for key in ("recipes_discussion", "recipes_calories", "self"):
+        catalog[f"upsell.early.staged.{key}"] = PriceEntry(sale_amount=8000)
+    source = PriceEntry(sale_amount=3000)
+    catalog["upsell.early.single"] = source
+
+    def cards(placement, focus=None):
+        items, _ = staged_masterclass_cards(None, None, "early", placement, focus, set(), products, catalog, 18000)
+        return {item["code"]: item["price"] for item in items}
+
+    automatic_course = cards("day-1-offer")
+    automatic_account = cards("offers-hub")
+    assert automatic_course["single:recipes"] == 3000
+    assert automatic_course["single:discussion"] == 4000
+    assert "single:recipes" not in automatic_account
+
+    source.metadata_json = {STAGED_OFFER_SETTINGS: {
+        "recipes": {"show": True, "price": 3100},
+        "discussion": {"show": False},
+        "recipes_discussion": {"show": False},
+    }}
+    account = cards("offers-hub")
+    assert account["single:recipes"] == 3100
+    assert "upgrade:recipes_discussion" not in account
+    assert "single:discussion" not in cards("day-1-offer")
+    assert "single:discussion" not in cards("offers-hub", "discussion")
+    assert "upgrade:self" in cards("offers-hub", "discussion")
+    source.metadata_json = {}
+    assert cards("day-1-offer") == automatic_course
+    assert cards("offers-hub") == automatic_account
+
+    def owned_recipes():
+        items, _ = staged_masterclass_cards(
+            None, None, "early", "day-1-offer", None, {"recipes"}, products, catalog, 18000,
+        )
+        return {item["code"]: item for item in items}
+
+    current = owned_recipes()
+    assert "upgrade:recipes_discussion" not in current
+    assert "upgrade:self" not in current
+    assert current["single:discussion"]["items"] == ["discussion"]
+
+    source.metadata_json = {PARTIAL_BUNDLE_SETTINGS_KEY: True}
+    restored = owned_recipes()
+    assert restored["upgrade:self"]["items"] == ["discussion", "calories"]
+    assert restored["upgrade:self"]["price"] == 4000
+    source.metadata_json = {PARTIAL_BUNDLE_SETTINGS_KEY: True, STAGED_OFFER_SETTINGS: {"self": {"price": 3000}}}
+    # The owned share is larger than the new package price. Skip a remainder with nothing to pay.
+    assert "upgrade:self" not in owned_recipes()
+
+
 def test_owner_approved_recordings_and_consultation_copy_is_exact() -> None:
     products = {
         item["code"]: item for item in PRODUCT_CATALOG_SEED["products"]
@@ -173,6 +276,39 @@ def active_with_disabled_original(client, factory):
     result = publish_pricing(client, initial_id)
     assert result.status_code == 200
     return result.json()["version"]
+
+
+
+def test_stage_configuration_is_versioned_and_preserves_service_metadata():
+    from app.pricing_service import PARTIAL_BUNDLE_SETTINGS_KEY, STAGED_OFFER_SETTINGS
+
+    client, factory = make_client(enabled=True)
+    try:
+        version = seed_draft(factory)
+        with factory() as db:
+            db.add(PriceEntry(version_id=uuid.UUID(version), code="upsell.early.single", section="upsells",
+                              name="Старт", sale_amount=2900, enabled=True, metadata_json={"keep": True}))
+            db.commit()
+        assert publish_pricing(client, version).status_code == 200
+        draft = create_pricing_draft(client).json()["version"]
+        update = source_update(draft["source"])
+        row = next(item for item in update["entries"] if item["code"] == "upsell.early.single")
+        row["partial_bundles"] = True
+        row["stage_offers"] = {"recipes": {"show": True, "price": 3100}}
+        result = update_pricing(client, draft["id"], json=update)
+        assert result.status_code == 200, result.text
+        editor = client.get("/admin/api/pricing").json()
+        assert editor["partial_bundles"][version] is False
+        assert editor["partial_bundles"][draft["id"]] is True
+        published = publish_pricing(client, draft["id"])
+        assert published.status_code == 200, published.text
+        saved = next(item for item in published.json()["version"]["entries"] if item["code"] == row["code"])
+        assert saved["metadata"][PARTIAL_BUNDLE_SETTINGS_KEY] is True
+        assert saved["metadata"][STAGED_OFFER_SETTINGS] == row["stage_offers"]
+        assert saved["metadata"]["keep"] is True
+        assert saved["sale_amount"] == 2900
+    finally:
+        app.dependency_overrides.clear()
 
 
 def test_guarded_clone_noop_and_update_preserve_full_pricing_original():
@@ -930,6 +1066,12 @@ def test_staged_catalog_uses_one_grid_and_credits_settled_products():
             assert prices("offers-hub", "review", set(), "consultation") == {("consultation",): 8900}
             after_consult = prices("closing-review", "review", {"ACCESS_CONSULTATION"})
             assert after_consult == {("recipes", "discussion", "calories"): 6900}
+            assert prices("day-1-offer", "early", {"ACCESS_RECIPES", DISCUSSION_ACCESS}) == {}
+            from app.pricing_service import PARTIAL_BUNDLE_SETTINGS_KEY, active_pricing_version, pricing_entry_map
+            active = active_pricing_version(db)
+            switch = pricing_entry_map(db, active)["upsell.early.single"]
+            switch.metadata_json = {**(switch.metadata_json or {}), PARTIAL_BUNDLE_SETTINGS_KEY: True}
+            db.flush()
             assert prices("day-1-offer", "early", {"ACCESS_RECIPES", DISCUSSION_ACCESS}) == {("calories",): 2400}
 
             user = User(display_name="Participant")

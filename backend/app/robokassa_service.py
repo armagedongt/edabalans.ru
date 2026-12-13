@@ -479,6 +479,7 @@ def create_member_offer_payment(
     *,
     legal_acceptance: dict,
     purchase_place: str = "account",
+    matrix_entry: str | None = None,
 ) -> dict:
     """Create a Robokassa invoice for an offer already recomputed for one signed-in user."""
     _require_checkout_settings(settings)
@@ -544,6 +545,8 @@ def create_member_offer_payment(
             "legal_acceptance": legal_acceptance,
         },
     )
+    if matrix_entry:
+        payment.raw_payload = {**payment.raw_payload, "pricing_matrix_entry": matrix_entry}
     db.add(payment)
     db.flush()
     checkout.payment_id = payment.id
@@ -1019,7 +1022,7 @@ def confirm_payment(db: Session, settings: Settings, compact_jws: str) -> str:
         "integration": {"test_mode": is_test_payment},
         "notification": payload,
     }
-    for key in ("course_support", "group_start_at", "consultation_place"):
+    for key in ("course_support", "group_start_at", "consultation_place", "pricing_matrix_entry"):
         if key in checkout_metadata:
             payment.raw_payload[key] = checkout_metadata[key]
     if not is_test_payment and checkout_metadata.get("consultation_place") is True:

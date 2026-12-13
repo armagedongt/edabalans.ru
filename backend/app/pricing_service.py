@@ -28,6 +28,55 @@ STAGED_UPSELL_BUNDLES = {
 STAGED_UPSELL_STAGES = ("early", "second", "review", "last_week", "standard")
 
 
+
+STAGED_OFFER_SETTINGS = "stage_offer_settings"
+PARTIAL_BUNDLE_SETTINGS_CODE = "upsell.early.single"
+PARTIAL_BUNDLE_SETTINGS_KEY = "offer_partial_bundles"
+STAGED_OFFER_LABELS = {
+    "recipes": "Система рецептов",
+    "discussion": "Вопросы и ответы с Сергеем",
+    "calories": "Калорийный курс",
+    "consultation": "Консультация",
+    "recipes_discussion": "Рецепты + обсуждения",
+    "recipes_calories": "Рецепты + Калорийный курс",
+    "self": "Все самостоятельные дополнения",
+    "full": "Все дополнения с консультацией",
+}
+STAGED_COURSE_OFFERS = {
+    "early": ("recipes", "discussion", "recipes_discussion", "self"),
+    "second": ("recipes", "calories", *STAGED_UPSELL_BUNDLES),
+    "review": ("self", "consultation", "full"),
+    "last_week": ("self", "consultation", "full"),
+    "standard": ("self", "consultation", "full"),
+}
+STAGED_ACCOUNT_OFFERS = ("recipes_discussion", "self", "full")
+
+
+def stage_offer_settings(entry: PriceEntry) -> dict:
+    return (entry.metadata_json or {}).get(STAGED_OFFER_SETTINGS, {})
+
+
+
+def partial_bundles_enabled(entries: dict[str, PriceEntry]) -> bool:
+    row = entries.get(PARTIAL_BUNDLE_SETTINGS_CODE)
+    return bool(row and (row.metadata_json or {}).get(PARTIAL_BUNDLE_SETTINGS_KEY) is True)
+
+
+
+def pricing_matrix_entry(stage: str | None, offer_code: str) -> str | None:
+    if stage not in STAGED_UPSELL_STAGES:
+        return None
+    if offer_code in {"single:recipes", "single:calories"}:
+        return f"upsell.{stage}.single"
+    if offer_code in {"single:discussion", "single:consultation"}:
+        return f"upsell.{stage}.{offer_code.split(':')[1]}"
+    if offer_code == "upgrade:consultation":
+        return f"upsell.{stage}.staged.full"
+    if offer_code in {f"upgrade:{key}" for key in STAGED_UPSELL_BUNDLES}:
+        return staged_upsell_code(stage, offer_code.split(":")[1])
+    return None
+
+
 def staged_upsell_code(stage: str, bundle: str) -> str:
     return f"upsell.{stage}.staged.{bundle}"
 

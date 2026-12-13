@@ -7,7 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.access_service import DISCUSSION_ACCESS
 from app.models import OfferCheckout, Payment, Resource, UserAccess
-from app.pricing_service import STAGED_UPSELL_BUNDLES, staged_upsell_code
+from app.pricing_service import (
+    STAGED_ACCOUNT_OFFERS, STAGED_COURSE_OFFERS, STAGED_UPSELL_BUNDLES,
+    partial_bundles_enabled, stage_offer_settings, staged_upsell_code,
+)
 from app.product_catalog_service import product_public, tariff_public
 
 
@@ -262,12 +265,17 @@ def paid_credit(db, user, products, owned, weights, maximum):
 
 def staged_masterclass_cards(db, user, stage, placement, focus, owned, products, catalog, top):
     """Build the same published ladder for the course and the account."""
-    bundle_prices = {
-        key: int(catalog[staged_upsell_code(stage, key)].sale_amount) for key in STAGED_UPSELL_BUNDLES
-    }
+    source = catalog[f"upsell.{stage}.single"]
+    settings = stage_offer_settings(source)
+
+    def entry_price(key, default):
+        return settings.get(key, {}).get("price", default)
+
+    bundle_prices = {key: entry_price(key, int(catalog[staged_upsell_code(stage, key)].sale_amount))
+                     for key in STAGED_UPSELL_BUNDLES}
     weights = {code: int(catalog[f"product.{code}"].sale_amount)
                for code in ("recipes", "discussion", "calories", "consultation")}
-    price = int(catalog[f"upsell.{stage}.single"].sale_amount)
+    price = int(source.sale_amount)
     single_prices = {"recipes": price, "calories": price, "discussion": weights["discussion"],
                      "consultation": weights["consultation"]}
     if focus != "consultation" and stage in {"review", "last_week"}:
@@ -288,9 +296,12 @@ def staged_masterclass_cards(db, user, stage, placement, focus, owned, products,
                 total if already == set(shares) else
                 pair_caps.get(frozenset(already), sum(shares.get(item, 0) for item in already))
             )
-        payable = amount - paid_credit(db, user, products, already, weights, cap) if already else amount
+        credit_limit = max(0, min(cap, amount))
+        payable = amount - paid_credit(db, user, products, already, weights, credit_limit) if already else amount
         if "consultation" in missing:
             payable = max(MIN_CONSULTATION_PRICE, payable)
+        if payable <= 0:
+            return None
         return {
             "code": code, "title": products[missing[0]]["name"] if len(missing) == 1 else title,
             "composition": "bundle" if len(missing) > 1 else "single",
@@ -303,27 +314,38 @@ def staged_masterclass_cards(db, user, stage, placement, focus, owned, products,
     labels = {"recipes_discussion": tariff_public(db, "MASTERCLASS_RECIPES")["name"],
               "recipes_calories": "Система рецептов и «Калорийный»",
               "self": "Все самостоятельные дополнения"}
-    singles = {item: card(f"single:{item}", products[item]["name"], (item,), amount)
+    singles = {item: card(f"single:{item}", products[item]["name"], (item,), entry_price(item, amount))
                for item, amount in single_prices.items()}
+    allow_partial = partial_bundles_enabled(catalog)
     bundles = {item: card(f"upgrade:{item}", labels[item], options, bundle_prices[item])
+               if allow_partial or owned.isdisjoint(options) else None
                for item, options in STAGED_UPSELL_BUNDLES.items()}
     full = None
-    if top and "consultation" not in owned:
+    full_price = entry_price("full", top)
+    if full_price and "consultation" not in owned:
         full = card("upgrade:consultation", tariff_public(db, "MASTERCLASS_CONSULT")["name"],
-                    (*STAGED_UPSELL_BUNDLES["self"], "consultation"), top)
+                    (*STAGED_UPSELL_BUNDLES["self"], "consultation"), full_price)
+    cards = {**singles, **bundles, "full": full}
+
+    def shown(key, default):
+        return settings.get(key, {}).get("show", default)
+
     if focus == "consultation":
-        visible = [singles[focus]]
+        defaults = ("consultation",)
     elif focus:
-        visible = [singles.get(focus), *bundles.values(), full]
-        visible = [entry for entry in visible if entry and focus in entry["items"]]
+        defaults = (focus, *bundles, "full")
     elif placement == "offers-hub":
-        visible = [bundles["recipes_discussion"], bundles["self"], full]
-    elif stage == "early":
-        visible = [singles["recipes"], singles["discussion"], bundles["recipes_discussion"], bundles["self"]]
-    elif stage == "second":
-        visible = [singles["recipes"], singles["calories"], *bundles.values()]
+        defaults = STAGED_ACCOUNT_OFFERS
     else:
-        visible = [bundles["self"], singles["consultation"], full]
+        defaults = STAGED_COURSE_OFFERS[stage]
+
+    visible_keys = [key for key in defaults if shown(key, True)]
+    for key in cards:
+        if key not in defaults and shown(key, False):
+            visible_keys.append(key)
+    visible = [cards[key] for key in visible_keys if key in cards]
+    if focus:
+        visible = [entry for entry in visible if entry and focus in entry["items"]]
     deduplicated = {}
     for entry in visible:
         if entry is None:
@@ -331,4 +353,13 @@ def staged_masterclass_cards(db, user, stage, placement, focus, owned, products,
         key = frozenset(entry["items"])
         if key not in deduplicated or entry["price"] < deduplicated[key]["price"]:
             deduplicated[key] = entry
-    return list(deduplicated.values()), [item for item, entry in singles.items() if entry]
+    focusable = []
+    for item, single in singles.items():
+        if single and shown(item, True):
+            focusable.append(item)
+        elif any(
+            entry and item in entry["items"] and shown(key, item != "consultation")
+            for key, entry in {**bundles, "full": full}.items()
+        ):
+            focusable.append(item)
+    return list(deduplicated.values()), focusable
