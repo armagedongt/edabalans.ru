@@ -261,8 +261,8 @@
     }).catch(function(error){prices.textContent=error.message;delete details.dataset.loaded});
   },true);
   function fullIcon(name){return accountIcon('<use href="/assets/ui-icons/lucide.svg#'+name+'"/>')}
-  function fullSoon(title,afterMasterclass){
-    return '<button class="account-open account-full-soon" type="button" data-full-soon="'+esc(title)+'" data-after-masterclass="'+Boolean(afterMasterclass)+'" aria-haspopup="dialog">Скоро</button>';
+  function fullSoon(title,afterMasterclass,maintenance=false){
+    return '<button class="account-open account-full-soon" type="button" data-full-soon="'+esc(title)+'" data-after-masterclass="'+Boolean(afterMasterclass)+'"'+(maintenance?' data-maintenance':'')+' aria-haspopup="dialog">Скоро</button>';
   }
   function legalAccessHelp(item){
     return accountData.state==='ready'&&accountData.legal?.required&&item.owned&&item.state==='available'
@@ -284,6 +284,7 @@
       : consultation
       ? (consultation==='completed'?'Мы уже провели первую консультацию.':'Первая консультация у вас уже оплачена.')
         +' Если вам нужна повторная консультация или вы хотите узнать, как проходит сопровождение, напишите мне в личные сообщения.'
+      : trigger.hasAttribute('data-maintenance')?'На ремонте'
       : trigger.dataset.afterMasterclass==='true'?'Откроется после завершения Мастер-класса.':'Материал ещё готовится. Точная дата открытия пока не объявлена.';
     if(consultation)dialog.insertAdjacentHTML('beforeend',directContactLinks());
     if(legalHelp){
@@ -342,15 +343,14 @@
   function applicationCard(item,locked,hasPublicTariffs,purchasable){
     var canOpen=Boolean(item.app)&&item.ready&&!locked&&!item.maintenance;
     var canContinue=item.state==='entitled_locked'&&!locked&&Boolean(item.action_app);
-    var soon=!item.maintenance&&(!item.ready||['entitled_locked','masterclass_locked'].includes(item.state));
+    var soon=item.maintenance||!item.ready||['entitled_locked','masterclass_locked'].includes(item.state);
     var offerAvailable=!item.owned&&!locked&&!item.maintenance&&!soon;
     var offer=offerAvailable?applicationOffer(item,purchasable,hasPublicTariffs):'';
     var title=item.title;
-    var label=item.maintenance?'На ремонте':soon?'Скоро':'Доступ закрыт';
     var action=canOpen?'<button class="account-open available application-primary" data-app="'+esc(item.app)+'" data-compact-open-label="'+esc('Открыть '+title)+'" data-full-open-label="'+esc('Открыть '+item.title)+'"><span class="account-compact-label">Открыть</span><span class="account-full-label">'+fullIcon('arrow-right')+'</span></button>'
       :canContinue?'<button class="account-open available account-resume" data-app="'+esc(item.action_app)+'">'+esc(item.action_label||'Продолжить Мастер-класс')+'</button>'
       :offer?'<button class="account-open purchase application-primary" data-offer-product="'+offer+'" data-public-masterclass="'+String(offer==='masterclass')+'" aria-label="'+esc(buyLabel+': '+title)+'">'+buyLabel+'</button>'
-      :soon?fullSoon(item.title,item.state==='masterclass_locked'):'<button class="account-open" disabled>'+label+'</button>';
+      :soon?fullSoon(item.title,item.state==='masterclass_locked',item.maintenance):'<button class="account-open" disabled>Доступ закрыт</button>';
     return '<article class="application-card" data-application-code="'+esc(item.code)+'" data-card-state="'+(canOpen?'open':soon?'soon':'closed')+'">'+applicationIcon(item.code)+'<div class="account-card-copy"><h3>'+esc(title)+'</h3><p>'+esc(item.summary)+'</p></div>'+(legalAccessHelp(item)||action)+'</article>';
   }
   function legacyPortal(data){return ''}
