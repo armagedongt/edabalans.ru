@@ -904,6 +904,11 @@ def dqs_scoring() -> FileResponse:
     return public_asset(STATIC_DIR / "apps" / "dqs-scoring.js")
 
 
+@router.get("/apps/dqs-tutorial/{slide}.png", include_in_schema=False)
+def dqs_tutorial_image(slide: Literal["top", "views", "entry"]) -> FileResponse:
+    return public_asset(STATIC_DIR / "apps" / "dqs-tutorial" / f"{slide}.png")
+
+
 @router.get("/assets/strength-exercises/{asset_name}", include_in_schema=False)
 def strength_exercise_asset(asset_name: str) -> FileResponse:
     allowed = {

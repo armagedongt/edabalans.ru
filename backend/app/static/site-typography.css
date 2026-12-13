@@ -153,6 +153,27 @@ code,kbd,samp,pre{font-family:var(--ed-font-code)}
   :root{--ed-article-size:17px;--ed-article-h1:32px;--ed-article-h2:25px;--ed-article-h3:21px}
 }
 
+.ed-primary-action{
+  background:var(--ed-account-primary-action);
+  color:#102d45;
+  border:0;
+  border-radius:var(--ed-header-control-radius);
+  min-height:43px;
+  padding:0 14px;
+  font:800 14px/1.2 var(--ed-font-body);
+  cursor:pointer;
+  transition:background-color .16s ease, box-shadow .16s ease;
+}
+.ed-primary-action:not(:disabled):hover{
+  background:#1e9fe5;
+  box-shadow:0 1px 3px #12588629;
+}
+.ed-primary-action:focus-visible{
+  outline:2px solid var(--ed-work-action);
+  outline-offset:2px;
+}
+.ed-primary-action:disabled{opacity:.55;cursor:default}
+
 /* Favorite buttons in the client selector, admin catalog and brandbook. */
 .ed-favorite-star[aria-pressed] {
   --ed-star-fill:var(--ed-favorite-fill);

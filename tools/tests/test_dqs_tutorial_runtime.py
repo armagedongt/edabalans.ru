@@ -57,11 +57,14 @@ function browser(completed=false, brokenStorage=false) {
   ({c}=browser(true)); c.maybeShowTutorial(); c.flush(); assert.equal(c.shown,0);
   c.window.EdabalansDqsOpenTutorial(); assert.equal(c.shown,1);
   ({c}=browser()); c.maybeShowTutorial(); c.closeTutorial(true); c.flush(); assert.equal(c.shown,0);
-  ({c}=browser(false,true)); c.tutorialStep=4; await c.tutorialNext();
+  ({c}=browser(false,true)); c.window.EdabalansDqsOpenTutorial();
+  await c.tutorialNext(); await c.tutorialNext();
+  assert.equal(c.tutorialStep,2); assert.equal(c.currentUser.tutorialCompleted,false);
+  await c.tutorialNext();
   assert.equal(c.closed,1); assert.equal(c.currentUser.tutorialCompleted,true);
-  c.maybeShowTutorial(); c.flush(); assert.equal(c.shown,0);
+  c.maybeShowTutorial(); c.flush(); assert.equal(c.shown,3);
   const failed=browser(); failed.c.api=async()=>({ok:false,error:'offline'});
-  failed.c.tutorialStep=4; await failed.c.tutorialNext();
+  failed.c.tutorialStep=2; await failed.c.tutorialNext();
   assert.equal(failed.c.closed,0); assert.equal(failed.events.length,0);
   assert.equal(failed.c.currentUser.tutorialCompleted,false); assert.equal(failed.alerts.length,1);
   const readonly=browser(); readonly.c.APP_CONTEXT.readOnly=true;

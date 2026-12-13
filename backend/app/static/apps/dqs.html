@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="/assets/site-typography.css?v=20261211-favorite-stars">
+<link rel="stylesheet" href="/assets/site-typography.css?v=20261213-primary-action">
 <div id="dqs-app"></div>
 
 <style>
@@ -31,8 +31,8 @@
   --cat-yellow:#f7eed1;
   --cat-peach:#fae8dc;
 
-  --today-bg:#edf8ec;
-  --today-border:#cfe7cb;
+  --today-bg:#e4f5e5;
+  --today-border:#a4d3aa;
   --today-text:#34733a;
 
   --other-date-bg:#f0f1f4;
@@ -1199,22 +1199,44 @@ body{
 }
 
 .dqs-tutorial-preview{
-  background:#f5f5f7;
-
-  border-radius:var(--radius-large);
-
-  padding:10px;
-
-  margin-bottom:15px;
+  position:relative;
+  margin-bottom:13px;
+  padding-top:26px;
 }
-
-.dqs-tutorial-arrow{
+.dqs-tutorial-marker{
+  position:absolute;
+  top:0;
+  left:var(--marker-x);
+  width:19px;
+  height:19px;
+  transform:translateX(-50%);
+  border-radius:50%;
+  background:#0879b3;
+  color:#fff;
+  font:800 12px/19px Manrope,Arial,sans-serif;
   text-align:center;
-
-  font-size:22px;
-  line-height:1;
-
-  margin:7px 0 6px;
+}
+.dqs-tutorial-marker::after{
+  position:absolute;
+  content:"";
+  top:100%;
+  left:50%;
+  width:2px;
+  height:7px;
+  background:#0879b3;
+  transform:translateX(-50%);
+}
+.dqs-tutorial-note ol{
+  margin:0;
+  padding-left:20px;
+}
+.dqs-tutorial-note li+li{margin-top:7px}
+.dqs-tutorial-note li::marker{font-weight:800;color:#0879b3}
+.dqs-tutorial-preview img{
+  display:block;
+  width:100%;
+  height:auto;
+  border-radius:8px;
 }
 
 .dqs-tutorial-note{
@@ -1262,247 +1284,10 @@ body{
   cursor:pointer;
 }
 
-.dqs-tutorial-next{
-  flex:1;
-
-  height:43px;
-
-  border:0;
-
-  border-radius:var(--radius-control);
-
-  background:var(--dqs-accent);
-
-  color:#fff;
-
-  font-size:14px;
-  font-weight:800;
-
-  cursor:pointer;
-}
+.dqs-tutorial-next{flex:1}
 
 
 /* tutorial previews */
-
-.dqs-tut-top{
-  display:grid;
-
-  grid-template-columns:minmax(0,1.42fr) minmax(58px,1fr) minmax(58px,.92fr) 42px;
-
-  gap:6px;
-}
-
-.dqs-tut-chip{
-  min-height:42px;
-
-  border-radius:var(--radius-small);
-
-  background:#fff;
-
-  box-shadow:0 4px 13px rgba(20,20,40,.07);
-
-  display:flex;
-  align-items:center;
-  justify-content:center;
-
-  padding:5px;
-
-  text-align:center;
-
-  font-size:11px;
-  font-weight:800;
-}
-
-.dqs-tut-chip svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-
-.dqs-tut-chip.today{
-  background:var(--today-bg);
-  color:var(--today-text);
-  border:1px solid var(--today-border);
-}
-
-.dqs-tut-chip.score{
-  background:var(--dqs-accent-soft);
-  color:var(--dqs-accent);
-  border:1px solid #ded3fb;
-}
-
-.dqs-tut-nav{
-  display:grid;
-
-  grid-template-columns:46px 1fr 46px;
-
-  gap:6px;
-}
-
-.dqs-tut-hand{
-  height:42px;
-
-  background:#fff;
-
-  border-radius:var(--radius-control);
-
-  display:flex;
-  align-items:center;
-  justify-content:center;
-
-  box-shadow:0 4px 13px rgba(20,20,40,.07);
-
-  font-size:20px;
-}
-
-.dqs-tut-segment{
-  height:42px;
-
-  background:#e3e5ec;
-
-  border-radius:var(--radius-control);
-
-  padding:3px;
-
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:3px;
-}
-
-.dqs-tut-segment span{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-
-  border-radius:var(--radius-control);
-
-  font-size:11px;
-  font-weight:800;
-
-  color:#74798a;
-}
-
-.dqs-tut-segment .active{
-  background:#fff;
-  color:#29263d;
-}
-
-.dqs-tut-row{
-  display:grid;
-
-  grid-template-columns:1.2fr 1fr .55fr;
-
-  gap:5px;
-
-  align-items:center;
-}
-
-.dqs-tut-cat{
-  min-height:42px;
-
-  border-radius:var(--radius-small);
-
-  display:flex;
-  align-items:center;
-  justify-content:center;
-
-  gap:8px;
-
-  padding:5px;
-
-  background:var(--cat-green);
-
-  font-size:12px;
-  font-weight:800;
-}
-
-.dqs-tut-counter{
-  display:grid;
-  grid-template-columns:30px 42px 30px;
-  gap:3px;
-}
-
-.dqs-tut-counter div{
-  height:32px;
-
-  background:#fff;
-
-  border:1px solid #dddfee;
-
-  border-radius:8px;
-
-  display:flex;
-  align-items:center;
-  justify-content:center;
-
-  font-size:13px;
-  font-weight:800;
-}
-
-.dqs-tut-counter div:first-child,
-.dqs-tut-counter div:last-child{
-  color:var(--dqs-accent);
-}
-
-.dqs-tut-check{
-  text-align:center;
-  font-size:22px;
-  color:#9ba3b6;
-}
-
-.dqs-tut-diversity{
-  background:#fff;
-
-  border-radius:var(--radius-small);
-
-  padding:11px;
-
-  box-shadow:0 4px 13px rgba(20,20,40,.07);
-
-  text-align:center;
-}
-
-.dqs-tut-diversity-title{
-  font-size:11px;
-  font-weight:800;
-  margin-bottom:8px;
-}
-
-.dqs-tut-footer-preview{
-  background:#fff;
-
-  border-radius:var(--radius-small);
-
-  box-shadow:0 4px 13px rgba(20,20,40,.07);
-
-  overflow:hidden;
-}
-
-.dqs-tut-save{
-  padding:9px;
-
-  display:flex;
-  justify-content:space-between;
-  gap:8px;
-
-  font-size:9px;
-
-  color:#7a8090;
-}
-
-.dqs-tut-footer-bottom{
-  border-top:1px solid #ececf2;
-
-  padding:10px;
-
-  text-align:center;
-
-  font-size:10px;
-  line-height:1.6;
-
-  color:#828796;
-}
-
-.dqs-tut-footer-bottom strong{
-  color:var(--dqs-accent);
-}
-
 
 /* =========================
    МОБИЛЬНЫЙ
@@ -1677,7 +1462,6 @@ body{
 .dqs-date-actions{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}
 .dqs-date-actions button{min-height:32px}
 .dqs-date-actions button:disabled{opacity:.5}
-.dqs-tut-save svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75}
 .dqs-sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 [data-edabalans-app="dqs"] .ed-app-switch-bar{padding:3px 4px;gap:4px;margin-bottom:4px;flex-wrap:nowrap}
 [data-edabalans-app="dqs"] .ed-app-switch-bar :is(.ed-client-button,.ed-app-switch-button){min-width:0;white-space:nowrap}
@@ -3494,6 +3278,7 @@ function maybeShowTutorial(){
 
 
 let tutorialOpener = null;
+const DQS_TUTORIAL_STEPS = 3;
 
 function openTutorial(
   step = 0,
@@ -3505,7 +3290,7 @@ function openTutorial(
     Math.max(
       0,
       Math.min(
-        4,
+        DQS_TUTORIAL_STEPS - 1,
         step
       )
     );
@@ -3550,7 +3335,7 @@ function closeTutorial(
 async function tutorialNext(){
 
   if(
-    tutorialStep >= 4
+    tutorialStep === DQS_TUTORIAL_STEPS - 1
   ){
 
     try{
@@ -3622,26 +3407,22 @@ function renderTutorial(){
 
   overlay.innerHTML = `
 
-    <div class="dqs-tutorial-card">
+    <div class="dqs-tutorial-card" role="dialog" aria-modal="true" aria-labelledby="dqs-tutorial-title">
       <button type="button" class="dqs-tutorial-close" onclick="tutorialSkip()" aria-label="Закрыть инструкцию">×</button>
 
       <div class="dqs-tutorial-progress">
-        ${tutorialStep + 1} из 5
+        ${tutorialStep + 1} из ${DQS_TUTORIAL_STEPS}
       </div>
 
 
-      <div class="dqs-tutorial-title">
+      <div class="dqs-tutorial-title" id="dqs-tutorial-title">
         ${slide.title}
       </div>
 
 
       <div class="dqs-tutorial-preview">
-        ${slide.preview}
-      </div>
-
-
-      <div class="dqs-tutorial-arrow">
-        ↓
+        ${slide.markers.map((x,index)=>`<span class="dqs-tutorial-marker" style="--marker-x:${x}%" aria-hidden="true">${index+1}</span>`).join('')}
+        <img src="/apps/dqs-tutorial/${slide.image}.png" alt="${slide.alt}">
       </div>
 
 
@@ -3667,11 +3448,11 @@ function renderTutorial(){
 
 
         <button
-          class="dqs-tutorial-next"
+          class="dqs-tutorial-next ed-primary-action"
           onclick="tutorialNext()"
         >
           ${
-            tutorialStep === 4
+            tutorialStep === DQS_TUTORIAL_STEPS - 1
               ? 'Начать'
               : 'Понятно'
           }
@@ -3686,288 +3467,50 @@ function renderTutorial(){
 
 
 function getTutorialSlide(step){
-
-  const realDate =
-    currentUser &&
-    currentUser.startDate
-      ? getDateForDay(
-          currentUser.startDate,
-          currentDay
-        )
-      : 'Сегодня';
-
-  const realDay =
-    currentDay || 1;
-
-  const realScore =
-    currentUser
-      ? formatScore(
-          calcDayTotal(
-            getDayData(
-              currentDay
-            )
-          )
-        )
-      : '0,0';
-
-
   const slides = [
-
     {
-      title:
-        'Дата, день и DQS',
-
-      preview:`
-
-        <div class="dqs-tut-top">
-
-          <div class="dqs-tut-chip today">${escapeHtml(realDate)} · День ${realDay}</div>
-
-          <div class="dqs-tut-chip score">
-            DQS ${realScore}
-          </div>
-
-          <div class="dqs-tut-chip" aria-label="Личный кабинет">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#user-round"/></svg>
-          </div>
-
-        </div>
-      `,
-
+      title:'Верхняя строка',
+      image:'top',
+      markers:[24.7,62.4,79.8,92.7],
+      alt:'Дата 13 декабря, день №4, итог DQS 12,0, кнопки инструкции и меню приложений',
       text:`
-
-        <p>
-          <strong>Дата</strong> показывает,
-          какой день вы сейчас заполняете.
-          Если дата зелёная — это сегодняшний день.
-          Если серая — вы открыли прошлый
-          или завтрашний день.
-        </p>
-
-        <p>
-          Когда вы впервые открываете дневник, выберите дату, с которой хотите
-          его вести. Это будет первый день. Допустим, вы выбрали 26 ноября.
-          Тогда второй день — 27 ноября, третий — 28 ноября. Даты проставляются
-          автоматически, и поменять дату отдельного дня нельзя.
-        </p>
-
-        <p>
-          Если вы не заполнили 27 ноября, пролистайте дневник до 28-го
-          и продолжайте с него. Страница за 27 ноября так и останется пустой.
-        </p>
-
-        <p>
-          <strong>DQS</strong> — итоговый счёт
-          качества рациона за выбранный день.
-          Нажмите на него, чтобы увидеть отдельно
-          <strong>баллы за здоровые категории</strong>,
-          <strong>баллы за нездоровые категории</strong>
-          и итоговый DQS.
-        </p>
+        <ol>
+          <li><strong>Дата и номер дня.</strong> Нажмите на дату, чтобы открыть выбор дня. Зелёным отмечена сегодняшняя дата. День №1 — день, с которого вы начали вести дневник.</li>
+          <li><strong>DQS (Diet Quality Score)</strong> — итоговый счёт за выбранный день. Нажмите на него, чтобы посмотреть, из чего сложился итог.</li>
+          <li><strong>Инструкция.</strong> Эта кнопка снова открывает справку.</li>
+          <li><strong>Меню приложений.</strong> Здесь можно открыть другое приложение или перейти в личный кабинет.</li>
+        </ol>
       `
     },
-
-
     {
-      title:
-        'Листайте дни и меняйте режим',
-
-      preview:`
-
-        <div class="dqs-tut-nav">
-          <div class="dqs-tut-hand">👈</div>
-
-          <div class="dqs-tut-segment">
-
-            <span class="active">
-              Дневник
-            </span>
-
-            <span>
-              Баллы
-            </span>
-
-          </div>
-          <div class="dqs-tut-hand">👉</div>
-        </div>
-      `,
-
+      title:'Как сменить день и вид',
+      image:'views',
+      markers:[6.4,50,93.6],
+      alt:'Кнопки перехода между днями по краям переключателя «Дневник / Баллы»',
       text:`
-
-        <p>
-          Нажимайте 👈 и 👉 по краям переключателя, чтобы выбрать предыдущий или следующий день.
-        </p>
-
-        <p>
-          Назад можно вернуться
-          к любому предыдущему дню.
-          Вперёд можно открыть максимум
-          <strong>завтрашний день</strong> —
-          например, если вы хотите заранее
-          внести часть завтрашнего рациона.
-        </p>
-
-        <p>
-          В режиме <strong>Дневник</strong>
-          вы вводите количество порций.
-        </p>
-
-        <p>
-          В режиме <strong>Баллы</strong>
-          можно посмотреть,
-          сколько баллов даёт первая,
-          вторая, третья и последующие
-          порции каждой категории.
-        </p>
+        <ol>
+          <li><strong>Предыдущий день.</strong> Кнопка слева открывает предыдущую дату.</li>
+          <li><strong>«Дневник / Баллы»</strong> меняет вид выбранного дня. В «Дневнике» отмечайте порции и разнообразие. В «Баллах» видно, из чего сложился счёт по каждой категории.</li>
+          <li><strong>Следующий день.</strong> Кнопка справа открывает следующую дату.</li>
+        </ol>
       `
     },
-
-
     {
-      title:
-        'Категории и порции',
-
-      preview:`
-
-        <div class="dqs-tut-row">
-
-          <div class="dqs-tut-cat">
-            🍏 Фрукты
-          </div>
-
-          <div class="dqs-tut-counter">
-
-            <div>−</div>
-            <div>1,5</div>
-            <div>+</div>
-
-          </div>
-
-          <div
-            style="
-              text-align:center;
-              font-weight:800;
-              color:#2e8c26;
-            "
-          >
-            +3
-          </div>
-
-        </div>
-      `,
-
+      title:'Как заполнить дневник',
+      image:'entry',
+      markers:[17.5,53.6,77.1,91],
+      alt:'Заполненный пример с четырьмя категориями, количеством порций, галочками разнообразия и баллами',
       text:`
-
-        <p>
-          Кнопками <strong>+</strong> и
-          <strong>−</strong> укажите,
-          сколько порций каждой категории
-          вы съели за день.
-          Один шаг — <strong>0,5 порции</strong>.
-        </p>
-
-        <p>
-          Нажмите прямо на
-          <strong>название категории</strong>,
-          если не уверены,
-          что туда относится
-          или сколько составляет порция.
-        </p>
-
-        <p>
-          В подсказке есть цветная шкала баллов,
-          блоки <strong>«Входит»</strong>,
-          <strong>«Не входит»</strong>,
-          <strong>«Размер порции»</strong>
-          и <strong>«Примечания»</strong>.
-        </p>
-      `
-    },
-
-
-    {
-      title:
-        'Разнообразие',
-
-      preview:`
-
-        <div class="dqs-tut-diversity">
-
-          <div class="dqs-tut-diversity-title">
-            Разн.
-          </div>
-
-          <div class="dqs-tut-check">
-            ☑
-          </div>
-
-        </div>
-      `,
-
-      text:`
-
-        <p>
-          Галочка рядом с порциями
-          даёт <strong>+1 балл</strong>,
-          если за день вы съели
-          3 или больше разных продуктов
-          внутри соответствующей
-          здоровой категории или группы.
-        </p>
-
-        <p>
-          <strong>Молочка + Сыры</strong>
-          для разнообразия считаются вместе.
-        </p>
-
-        <p>
-          <strong>ЦЗ + Бобовые + Картофель</strong>
-          тоже считаются вместе.
-        </p>
-      `
-    },
-
-
-    {
-      title:
-        'Сохранение и помощь',
-
-      preview:`
-
-        <div class="dqs-tut-footer-preview">
-          <div class="dqs-tut-save">${headerIcon('circle-help')} Как пользоваться</div>
-          <div class="dqs-tut-footer-bottom"><strong>Документы · Контакты</strong></div>
-        </div>
-      `,
-
-      text:`
-
-        <p>
-          Данные сохраняются автоматически.
-          Если связь с интернетом пропадёт,
-          изменения временно сохранятся
-          на вашем устройстве
-          и будут отправлены позже.
-        </p>
-
-        <p>
-          Чтобы открыть инструкцию заново, нажмите знак вопроса рядом со значком личного кабинета.
-        </p>
-
-        <p>
-          В конце таблицы есть ссылка
-          <strong>«Контакты»</strong>,
-          если потребуется связаться со мной.
-        </p>
+        <ol>
+          <li><strong>Название категории.</strong> Нажмите на него, чтобы узнать, какие продукты входят в категорию и что считать одной порцией.</li>
+          <li><strong>Количество порций.</strong> Одно нажатие на «−» убавляет полпорции, одно нажатие на «+» добавляет полпорции.</li>
+          <li><strong>Галочка разнообразия.</strong> Поставьте её, если выполнили условие из подсказки категории.</li>
+          <li><strong>Баллы категории.</strong> В правом столбце показан итог по каждой категории за выбранный день.</li>
+        </ol>
       `
     }
-
   ];
-
-
-  return slides[
-    step
-  ];
+  return slides[step];
 }
 
 
@@ -4204,7 +3747,7 @@ function renderShell(bodyHtml){
           <div class="dqs-header-day">
           <div class="dqs-date-field ${currentDay===getTodayDayNumber()?'is-today':'is-other'}">
             <button type="button" class="dqs-chip dqs-chip-date"
-              aria-label="${escapeHtml(dateText)}, день ${currentDay}. Выбрать день" aria-keyshortcuts="ArrowLeft ArrowRight"
+              aria-label="${escapeHtml(dateText)}, день ${currentDay}. Выбрать день" aria-keyshortcuts="ArrowLeft ArrowRight" ${currentDay===getTodayDayNumber()?'aria-current="date"':''}
               onclick="showDateHelp(this)">
               <span class="dqs-date-long">${escapeHtml(dateText)}</span><span class="dqs-date-short">${escapeHtml(shortDate)}</span>
               <span class="dqs-day-index">· №${currentDay}</span>

@@ -149,6 +149,14 @@ def test_public_cookie_notice_is_shared_persistent_and_limited_to_public_pages()
     assert "window.EdabalansCookieNotice.boot(document)" in tilda_loader
 
 
+def test_dqs_tutorial_serves_all_three_screenshots() -> None:
+    for slide in ("top", "views", "entry"):
+        response = client.get(f"/apps/dqs-tutorial/{slide}.png")
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "image/png"
+        assert response.content.startswith(b"\x89PNG")
+
+
 def test_dqs_and_training_have_standalone_account_aware_pages() -> None:
     for path, app_code in (
         ("/dqs", "dqs"),

@@ -8,7 +8,7 @@
   <link rel="preload" href="/assets/fonts/manrope-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/unbounded-800-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/unbounded-800-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/site-typography.css?v=20261211-favorite-stars">
+  <link rel="stylesheet" href="/assets/site-typography.css?v=20261213-primary-action">
   <script defer src="/site-footer.js"></script>
   <title>Брендбук интерфейсов</title>
   <style>
@@ -231,6 +231,10 @@
     <section id="buttons">
       <h2>Кнопки и статусы</h2>
       <div class="sample">
+        <div class="line"><button class="ed-primary-action" type="button">Далее</button></div>
+        <p>Основное действие в инструкции и похожем диалоге. Голубая заливка как у «Начать прямо сейчас» на главной, тёмная подпись для контраста. Общий класс <code>.ed-primary-action</code>.</p>
+      </div>
+      <div class="sample">
         <div class="line"><button class="ed-orange-action ed-orange-action--raised" type="button">Войти</button><button class="ed-orange-action ed-short-action" type="button">Хочу</button><span class="ed-soon-action ed-short-action">Скоро</span></div>
         <p>Оранжевый с белым текстом для входа и покупки. Жёлтый показывает ожидание. У «Хочу» и «Скоро» высота <span data-value="--ed-orange-action-height"></span> и ширина <span data-value="--ed-short-action-width"></span>. В локальном образце скругление 8 px. Тень используется у выделенного действия, как у входа.</p>
         <div class="line"><span class="ed-orange-action ed-short-action compact-example">Хочу</span><span class="ed-soon-action ed-short-action compact-example">Скоро</span></div>
@@ -344,6 +348,11 @@
         <button class="status-button brandbook-demo-action" type="button" data-footer-example="documents">Длинное окно</button>
       </div>
       <p>Короткое окно остаётся компактным. Длинное на телефоне занимает экран, крестик остаётся внутри. Клик по содержимому не закрывает окно. Escape, крестик и клик снаружи возвращают к исходному действию. Обязательное первое обучение приложения сохраняет свои условия завершения.</p>
+      <div class="sample" id="tutorials">
+        <h3>Инструкции в приложениях</h3>
+        <p>Один шаг — один сценарий. На актуальном мобильном скриншоте пронумерованы нужные элементы. Под ним пункты с теми же номерами объясняют, что нажать и что произойдёт. В примере заполнения видны введённые данные и итог.</p>
+        <p><a href="/dqs">DQS, кнопка «?»</a> · <a href="/assets/strength-tutorial/index.html">Инструкция «Силовых тренировок»</a></p>
+      </div>
       <div id="brandbook-dialog-footer" data-edabalans-footer="private-app-inline"></div>
       <p>Боковые поля задаёт контейнер. Между связанными элементами — 8–12 px; соседние блоки не складывают внешние отступы.</p>
       <details class="brandbook-dev">
