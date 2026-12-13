@@ -667,7 +667,8 @@ def test_masterclass_fragments_and_shared_assets_are_public(monkeypatch) -> None
     icons = dict(re.findall(r"(dqs|strength|recipes|metabolism):'([^']+)'", account))
     assert set(icons) == {"dqs", "strength", "recipes", "metabolism"}
     assert len(set(icons.values())) == 4
-    assert "soon?'Скоро':'Доступ закрыт'" in application_renderer
+    assert "fullSoon(" in application_renderer
+    assert "Доступ закрыт" in application_renderer
     course_renderer = account[account.index("function card") : account.index("function applicationIcon")]
     assert "data-card-state" in course_renderer
     assert "item.ready?'Доступ закрыт':'Скоро'" in course_renderer
