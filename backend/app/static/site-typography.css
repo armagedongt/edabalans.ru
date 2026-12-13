@@ -155,7 +155,7 @@ code,kbd,samp,pre{font-family:var(--ed-font-code)}
 
 .ed-primary-action{
   background:var(--ed-account-primary-action);
-  color:#102d45;
+  color:#fff;
   border:0;
   border-radius:var(--ed-header-control-radius);
   min-height:43px;

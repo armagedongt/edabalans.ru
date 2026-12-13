@@ -388,6 +388,8 @@
 #metabolism-app .fold-total{margin-inline-start:auto;white-space:nowrap;font-size:var(--ed-label-size)}
 #metabolism-app .calc-fold:not([open]) .fold-total{display:none}
 #metabolism-app #personal[open] #person-summary:not(.missing){display:none}
+#metabolism-app #personal > summary[aria-disabled=true]{cursor:default}
+#metabolism-app #personal > summary[aria-disabled=true] > svg{visibility:hidden}
 #metabolism-app .nutrition .nutrition-body{display:grid;grid-template-columns:1fr;gap:8px}
 #metabolism-app .calculator-inputs{display:grid;align-content:start;gap:7px;margin-block:7px}
 #metabolism-app #calculate :is(.calculator-inputs,.calculator-secondary) > .calc-fold{margin:0}
@@ -427,7 +429,7 @@
 #metabolism-app .personal-actions fieldset{grid-column:span 2}
 #metabolism-app .personal-actions .gender{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0;padding:0;background:transparent}
 #metabolism-app .personal-actions .gender label{position:relative;place-items:center;align-content:center;min-height:36px;margin:0;padding:2px;text-align:center;font-size:13px;background:#edf2f5;border-color:#dce5ed}
-#metabolism-app .personal-actions .gender label:has(input:checked){background:#fff;border-color:var(--ed-work-border)}
+#metabolism-app .personal-actions .gender label:has(input:checked){background:var(--ed-work-selected);border-color:var(--ed-work-action);color:var(--ed-work-hover);font-weight:800}
 #metabolism-app .personal-actions [type=submit]{grid-column:3/5;justify-self:end}
 body > #metabolism-app:has(>[data-edabalans-footer-mounted]){display:flex;flex-direction:column;min-height:100dvh}
 body > #metabolism-app > .workspace{flex:1;margin-block:0}
@@ -580,7 +582,7 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
       </div>
 
       <div class="calculator-inputs">
-      <details class="card fold calc-fold" id="personal" open><summary><span>Антропометрия</span><span id="person-summary"></span><output class="fold-total" id="person-basal" aria-label="Базовый обмен"></output><svg><use href="/assets/ui-icons/lucide.svg#chevron-down"/></svg></summary>
+      <details class="card fold calc-fold" id="personal" open><summary aria-disabled="true"><span>Антропометрия</span><span id="person-summary"></span><output class="fold-total" id="person-basal" aria-label="Базовый обмен"></output><svg><use href="/assets/ui-icons/lucide.svg#chevron-down"/></svg></summary>
         <form class="fold-body" id="personal-form" aria-keyshortcuts="Escape">
           <div class="person-fields">
             <label>Возраст<input aria-label="Возраст, лет" data-person="age" type="number" min="1" required></label>
@@ -1077,7 +1079,10 @@ function renderResult() {
   $('#basal-error').textContent = invalidBasal ? 'Базовый обмен с поправкой должен быть больше нуля.' : '';
   $('#basal-adjustment').setAttribute('aria-invalid', String(invalidBasal));
   $('.manual-value').toggleAttribute('data-positive', roundWhole(variant.basal_adjustment) > 0);
-  const missingPersonal = personal.some(field => variant[field] === '');
+  const missingPersonal = !hasPersonal(variant);
+  const personalPanel = $('#personal');
+  personalPanel.firstElementChild.setAttribute('aria-disabled', String(missingPersonal));
+  if (missingPersonal) personalPanel.open = true;
   const person = $('#person-summary');
   const fullSummary = `${variant.gender} · ${variant.age} лет · ${variant.height} см · ${variant.weight} кг · жир ${variant.fat_percent}%`;
   const compactSummary = [
@@ -1438,6 +1443,9 @@ $('#personal-form').addEventListener('keydown',event=>{
   if(event.defaultPrevented||event.key!=='Escape'||!personalDraft)return;
   personalDraft=false;
   renderVariant();
+});
+$('#personal > summary').addEventListener('click', event => {
+  if (event.currentTarget.getAttribute('aria-disabled') === 'true') event.preventDefault();
 });
 $('#personal').addEventListener('toggle',event=>{
   if(event.currentTarget.open || !personalDraft)return;
