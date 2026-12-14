@@ -9,7 +9,7 @@ const staticRoot = new URL('../../app/static/', import.meta.url);
 const appHtml = await readFile(new URL('apps/strength.html', staticRoot), 'utf8');
 const guide = JSON.parse(await readFile(new URL('../../app/strength_exercise_guides.json', import.meta.url), 'utf8'))[0];
 const content = JSON.parse(await readFile(new URL('strength-tutorial/content.json', staticRoot), 'utf8'));
-const expectedImageCounts = [1,2,3,1,2,1];
+const expectedImageCounts = [1,2,3,2,2,1];
 const output = process.env.QA_OUT;
 assert(output, 'Set QA_OUT for browser evidence');
 await mkdir(output, {recursive:true});
@@ -40,7 +40,7 @@ try {
       if (url.pathname === '/api/apps/strength') {
         const request = route.request();
         const data = request.method() === 'POST' ? request.postDataJSON() : Object.fromEntries(url.searchParams);
-        if (!['getWorkout', 'openUser'].includes(data.action)) writes.push(data.action);
+        if (request.method() === 'POST') writes.push(data.action);
         return route.fulfill({json:{ok:true, version:1, user:{user_id:'synthetic', email:'synthetic@example.test'},
           ...(data.action === 'getWorkout' ? {workout} : {})}});
       }

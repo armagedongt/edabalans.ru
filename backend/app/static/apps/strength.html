@@ -1601,7 +1601,10 @@
   min-height:var(--st-tool-size,36px);padding:0 8px;white-space:nowrap;position:relative;
   border:1px solid #288f50;border-radius:8px;background:#31a65e;color:#fff;
 }
-.st-guided-entry svg{width:18px;height:18px}
+#strength-app[data-journal-header="desktop"] .st-session-toolbar>.st-guided-entry{
+  width:auto;min-width:var(--st-tool-size);height:var(--st-tool-size);
+}
+.st-guided-entry svg{flex:none;width:18px;height:18px}
 .st-guided-entry span,.st-guided-empty span{font-size:13px;font-weight:800}
 #strength-app .st-session-toolbar .st-guided-entry[data-workout-active]{
   background:#25834b;border-color:#1d6f3f;color:#fff;
@@ -1690,8 +1693,8 @@
 }
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261212-compact-cards">
-<script src="/assets/strength-journal-model.js?v=20261212-history-order"></script>
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261215-desktop-tools">
+<script src="/assets/strength-journal-model.js?v=20261215-compact-history"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js?v=20261215-guided"></script>
 <script src="/assets/metabolism-basal.js"></script>
@@ -4066,7 +4069,8 @@ function renderJournalModeControls(){
     '<div class="st-journal-mode-options" role="group" aria-label="Управление журналом">'+choices(true)+settings+'</div></details>';
 }
 
-const guidedEnabled = new URLSearchParams(location.search).get('guided_start') === '1';
+const guidedOverride = new URLSearchParams(location.search).get('guided_start');
+const guidedEnabled = guidedOverride === '1' || (guidedOverride !== '0' && /^\/training\/?$/.test(location.pathname));
 const guidedIdleMs = 30 * 60 * 1000;
 const guidedPromptedUsers = new Set();
 let guidedActive = null;
@@ -4083,11 +4087,16 @@ function initializeGuidedStart(){
     if(day.guidedLastFactAt!=null&&Date.now()-day.guidedLastFactAt>=guidedIdleMs)closeGuidedWorkout(true);
     return;
   }
+  if(app.mainTab!=='training')return;
   const userId=currentUserId();
-  if(!guidedPromptedUsers.has(userId)){
-    guidedPromptedUsers.add(userId);
-    app.modal={type:'guidedStart'};
-  }
+  if(guidedPromptedUsers.has(userId))return;
+  const promptKey='strength-guided-prompt:'+userId;
+  try{
+    if(sessionStorage.getItem(promptKey))return;
+    sessionStorage.setItem(promptKey,'1');
+  }catch(error){/* A browser may disable session storage. */}
+  guidedPromptedUsers.add(userId);
+  app.modal={type:'guidedStart'};
 }
 
 function firstGuidedSession(type){
@@ -4313,7 +4322,7 @@ function buildJournalLayout(){
   var compact=app.journalView==='exercise';
   var layout=StrengthJournalModel.journalLayout({sessions:sessions,templates:app.templates,templateOnly:true,
     catalogue:templateBoardCatalog(),catalogues:catalogues,type:app.workoutType,all:app.allExercises||compact,performedOnly:app.allExercises,compact:compact,
-    focusId:app.journalFocusSession,blankEdit:app.journalBlankEdit,pendingIds:app.journalPendingIds,selectedIndex:app.selectedIndex,today:todayKey()});
+    focusId:compact?null:app.journalFocusSession,blankEdit:app.journalBlankEdit,pendingIds:app.journalPendingIds,selectedIndex:app.selectedIndex,today:todayKey()});
   if(compact)layout.rows=layout.rows.filter(row=>row.indices.some(index=>index>=0));
   return layout;
 }
@@ -4545,7 +4554,7 @@ function journalDate(index,session,exerciseId){
     (inCard?' data-overview-exercise="'+esc(exerciseId)+'"':'')+' aria-label="'+label+'" aria-pressed="'+(index===app.selectedIndex)+'"><span class="st-workout-number-label">'+(displayNumber?'№'+esc(displayNumber):journalIcon('eye'))+'</span>'+
     '<span class="st-workout-summary" data-workout-summary>'+workoutNumberSummary(session)+'</span></button>';
   var actions=inCard?'':'<button class="st-toolbar-delete" onclick="ST.deleteSession('+index+')" aria-label="Удалить тренировку'+workoutNumberSuffix(session)+'" title="Удалить всю тренировку'+workoutNumberSuffix(session)+'">×</button>'+journalSendPlan(index,session);
-  return '<div class="'+(inCard?'st-history-date st-card-session':'st-date-cell')+'" data-session-index="'+index+'" data-workout-header>'+number+
+  return '<div class="'+(inCard?'st-history-date st-card-session':'st-date-cell')+'" data-session-index="'+index+'" data-workout-date="'+esc(session.date||'')+'" data-workout-header>'+number+
     journalDateField(index,session,true)+actions+'</div>';
 }
 
@@ -6054,7 +6063,7 @@ function renderModal(){
   if(app.modal.type === 'tutorial'){
     return '<section class="st-tutorial-frame" role="dialog" aria-modal="true" aria-label="Как пользоваться тренировками">'+
       renderInternalHeader('Как пользоваться тренировками',{close:true,backLabel:'Закрыть справку',active:'tutorial'})+
-      '<iframe src="/assets/strength-tutorial/index.html?v=8" title="Справка по силовым тренировкам" onload="ST.alignTutorialHeader(this)"></iframe></section>';
+      '<iframe src="/assets/strength-tutorial/index.html?v=9" title="Справка по силовым тренировкам" onload="ST.alignTutorialHeader(this)"></iframe></section>';
   }
 
   if(app.modal.type === 'exerciseInfo'){

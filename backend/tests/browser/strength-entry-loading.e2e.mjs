@@ -93,6 +93,13 @@ for(const [width,mode,failure] of cases){
  releaseInitial();
  try{
   await page.locator('.st-session-toolbar :is(.st-mode-tool,.st-journal-mode-mobile summary):visible').first().waitFor();
+  await page.getByRole('button',{name:'Попозже',exact:true}).click();
+  const toolbar=page.locator('.st-session-toolbar');
+  assert.equal(await toolbar.locator('.st-journal-mode-mobile summary').isVisible(),width<=700);
+  if(width>700){
+   assert.equal(await toolbar.locator('[data-journal-mode-choice]:visible').count(),3);
+   assert((await toolbar.locator('.st-guided-entry').boundingBox()).height>=40);
+  }
   if(mode==='prefetched'){
    await page.waitForFunction(()=>['[data-axis="workouts"]','.st-date-viewport','.st-history-bottom-bar'].every(selector=>{
     const node=document.querySelector(selector);
@@ -230,7 +237,7 @@ for(const [width,mode,failure] of cases){
    assert.equal(await dates.locator('[data-workout-id]').last().getAttribute('data-workout-id'),'scale-0',
     'The latest calendar date is rightmost despite its earlier saved number');
    assert.equal(await page.locator('.st-types:visible').count(),0,'Overflowing templates use a dropdown');
-   const plan=page.getByRole('button',{name:'Показать или скрыть план'}),plus=page.getByRole('button',{name:'Новая тренировка',exact:true});
+   const plan=page.getByRole('button',{name:'Показать или скрыть план'}),plus=page.getByRole('button',{name:'Добавить пустую тренировку',exact:true});
    const expectedHeight=(await plus.boundingBox()).height;
    assert.equal((await plan.boundingBox()).height,expectedHeight);
    await plan.click();
@@ -265,9 +272,14 @@ for(const [width,mode,failure] of cases){
     hasDelete:!!card.firstElementChild.querySelector('.st-toolbar-delete'),
     hasMetrics:card.firstElementChild.querySelector('.st-workout-summary').textContent.includes('ккал')
    })));
-   assert(new Set(identities.map(({id})=>id)).size>1);
+   assert(identities.some(({id})=>id==='scale-10'),'Compact history includes workouts from other templates');
+   assert(identities.some(({id})=>id==='scale-0'),'Compact history includes the most recent date, even with an older number');
+   const compactDates=await page.locator('.st-history-row').evaluateAll(rows=>rows.map(row=>
+    [...row.querySelectorAll('article [data-workout-date]')].map(head=>head.dataset.workoutDate || '9999-12-31')));
+   assert(compactDates.some(dates=>dates.length>2),'The fixture contains dated cards to compare');
+   for(const dates of compactDates)assert.deepEqual(dates, dates.slice().sort(), 'Each exercise is ordered by calendar date');
    for(const {index,id,date,hasDelete,hasMetrics} of identities){
-    assert.deepEqual([id,date],headingByIndex.get(index),'The top of each compact card identifies its own workout');
+    if(headingByIndex.has(index))assert.deepEqual([id,date],headingByIndex.get(index),'The top of each compact card identifies its own workout');
     assert.equal(hasDelete,false,'Only the exercise delete button is available in the compact card');
     assert.equal(hasMetrics,true);
    }

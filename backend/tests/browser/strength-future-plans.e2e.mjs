@@ -105,7 +105,7 @@ try {
       return route.fulfill({contentType:({js:'text/javascript',mjs:'text/javascript',css:'text/css',svg:'image/svg+xml',woff2:'font/woff2'})[extension]||'application/octet-stream',body:await readFile(asset)});
     }catch{return route.abort();}
   });
-  await page.goto(origin+'/training');
+  await page.goto(origin+'/training?guided_start=0');
   const appSwitch=page.getByRole('button',{name:'Выбрать приложение',exact:true});
   await appSwitch.click();
   const apps=page.locator('.ed-app-switch-inline').filter({has:page.getByRole('navigation',{name:'Приложения',exact:true})});
@@ -130,13 +130,13 @@ try {
   await page.waitForFunction(()=>document.activeElement?.matches('.ed-product-switch-trigger'));
 
   for(const scope of ['account_user','app_user']){
-    await page.goto(origin+'/training?'+scope+'='+clientId);
+    await page.goto(origin+'/training?guided_start=0&'+scope+'='+clientId);
     await appSwitch.click();
     assert.equal(await apps.getByRole('link',{name:'Калькулятор и каталог рецептов'}).getAttribute('href'),'/recipes?account_user='+clientId);
     assert.equal(await apps.getByRole('link',{name:'Система оценки качества питания'}).getAttribute('href'),'/lk?product=masterclass&account_user='+clientId);
     assert.equal(accountScopes.at(-1),clientId);
   }
-  await page.goto(origin+'/training');
+  await page.goto(origin+'/training?guided_start=0');
 
   await page.getByRole('button',{name:'По шаблону',exact:true}).click();
   await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
@@ -178,7 +178,7 @@ try {
   await drafts.nth(1).click();
   const draft=page.getByRole('dialog',{name:'Черновик тренировки'});
   await draft.waitFor();
-  assert.equal(await draft.locator('h2').textContent(),'—');
+  assert.equal(await draft.locator('h2').textContent(),'Тренировка');
   assert.equal(await draft.getByRole('textbox',{name:'План вес'}).inputValue(),'20');
   await draft.getByRole('textbox',{name:'Факт вес'}).click();
   const datePicker=page.getByRole('dialog',{name:'Дата тренировки',exact:true});
@@ -193,7 +193,7 @@ try {
   const number=page.locator('.st-session-number[aria-label="Выбрать тренировку №3"]');
   const overview=page.getByRole('dialog',{name:'Тренировка №3'});
   await overview.waitFor();
-  assert.equal(await overview.locator('h2').textContent(),'#3');
+  assert.equal(await overview.locator('h2').textContent(),'№3');
   assert.equal(await number.getAttribute('aria-expanded'),'true');
   assert((await overview.getByRole('heading',{level:3}).count())>0);
   const plan=overview.getByRole('textbox',{name:'План вес'});
@@ -264,18 +264,17 @@ try {
   await page.waitForFunction(()=>document.querySelector('.st-date-cell [data-workout-id="second"] .st-workout-number-label')?.textContent==='№3');
   assert.equal(writes.at(-1).session.session_number,75,'undo restores the stored key of the deleted session');
   await number.click();
-  await overview.getByRole('button',{name:'Удалить упражнение из тренировки'}).click();
-  const removal=page.getByRole('alertdialog',{name:'Удалить упражнение'});
+  assert.equal(await overview.getByRole('button',{name:/Удалить/}).count(),0,'The workout editor has no delete controls');
+  await overview.getByRole('button',{name:'Закрыть',exact:true}).click();
+  const index=await number.locator('..').getAttribute('data-session-index');
+  const exerciseCard=page.locator('article[data-session-index="'+index+'"][data-exercise-id="bench-press"]');
+  await exerciseCard.getByRole('button',{name:/Удалить упражнение из тренировки/}).click();
+  const removal=page.getByRole('dialog',{name:'Удалить упражнение'});
   await removal.getByRole('button',{name:'Удалить из тренировки'}).click();
-  const emptyOverview=page.getByRole('dialog',{name:'Тренировка',exact:true});
-  await emptyOverview.getByText('Нет упражнений').waitFor();
-  assert.equal(await emptyOverview.locator('h2').textContent(),'—','a dated workout without records does not consume a visible number');
   await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
   assert.deepEqual(writes.at(-1).session.exercises,[]);
   assert.deepEqual(writes.at(-1).session.removed_exercise_ids,['bench-press']);
-  assert.equal(await emptyOverview.getByRole('button',{name:'Удалить тренировку',exact:true}).count(),0);
-  await emptyOverview.getByRole('button',{name:'Закрыть',exact:true}).click();
-  await emptyOverview.waitFor({state:'hidden'});
+  assert(!writes.at(-1).session.deleted);
   await secondNumber.locator('..').getByRole('button',{name:'Удалить тренировку',exact:true}).click();
   await page.getByRole('alertdialog',{name:'Удалить тренировку',exact:true}).getByRole('button',{name:'Удалить тренировку',exact:true}).click();
   await overview.waitFor({state:'hidden'});
@@ -286,7 +285,7 @@ try {
   assert.equal(await page.locator('.st-toolbar-add svg').count(),1);
   mixedStats=true;
   await page.reload();
-  await page.goto(origin+'/training?view=calendar');
+  await page.goto(origin+'/training?guided_start=0&view=calendar');
   await page.locator('.st-calendar-grid').waitFor();
   await page.reload();
   await page.locator('.st-calendar-grid').waitFor();
@@ -312,27 +311,20 @@ try {
   await page.locator('.st-stats-summary').getByRole('button',{name:'Календарь'}).click();
   const calendar=page.getByRole('dialog',{name:'Календарь',exact:true});
   await calendar.locator('[data-calendar-date="2026-12-03"]').click();
-  await page.getByRole('dialog',{name:'Тренировка №2'}).getByRole('button',{name:'Назад',exact:true}).click();
+  await page.getByRole('dialog',{name:'Тренировка №2'}).getByRole('button',{name:'Закрыть',exact:true}).click();
   await calendar.getByRole('button',{name:'Закрыть',exact:true}).click();
   await page.locator('.st-stats-range button').first().click();
   await page.getByRole('dialog',{name:'Начало периода',exact:true}).getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
   assert.equal(await page.locator('.st-volume-stats tbody tr').count(),0);
   await page.getByRole('button',{name:'Вернуться к тренировкам',exact:true}).click();
   await page.locator('.st-date-cell [data-workout-id="done"]').click();
-  const exerciseTools=page.getByRole('dialog',{name:'Тренировка №2'}).locator('.st-overview-exercise-tools');
-  assert.deepEqual(await exerciseTools.getByRole('button').evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-label'))),['Изменить дату упражнения: Жим штанги','Удалить упражнение из тренировки']);
-  await exerciseTools.getByRole('button',{name:/Изменить дату упражнения/}).click();
-  const transfer=page.getByRole('dialog',{name:'Перенести упражнение',exact:true});
-  await transfer.getByRole('button',{name:'01.12.2026',exact:true}).click();
-  await transfer.locator('[data-target="not-in-current-template"]').click();
-  assert.equal(writes.at(-1).action,'moveStrengthExercise');
-  assert.equal(writes.at(-1).source_session_id,'done');
-  assert.equal(writes.at(-1).target_session_id,'not-in-current-template');
-  await page.getByRole('dialog',{name:'Тренировка №1'}).locator('[data-exercise-id="bench-press"]').first().waitFor();
+  const completedOverview=page.getByRole('dialog',{name:'Тренировка №2'});
+  assert.equal(await completedOverview.getByRole('button',{name:/Изменить дату упражнения/}).count(),0);
+  await completedOverview.getByRole('button',{name:'Закрыть',exact:true}).click();
 
   await page.clock.setFixedTime(new Date('2026-12-03T12:00:00Z'));
   sessions.find(row=>row.session_id==='done').workout_type=1;
-  await page.goto(origin+'/training');
+  await page.goto(origin+'/training?guided_start=0');
   await page.getByRole('button',{name:'По шаблону',exact:true}).click();
   await page.locator('.st-template-row > .st-types').getByRole('button',{name:'Верх',exact:true}).click();
   const todayDialog=page.getByRole('dialog',{name:'Сегодняшняя тренировка'});
@@ -354,13 +346,15 @@ try {
   assert.equal(writes.at(-1).session.date,'');
   await page.getByRole('button',{name:'По тренировкам',exact:true}).click();
   await page.locator('.st-date-cell [data-workout-id="done"]').click();
-  let timePanel=page.locator('.st-workout-timer');
+  await page.getByRole('button',{name:'Время и расход',exact:true}).click();
+  const timePanel=page.locator('.st-workout-timer');
   await timePanel.getByRole('button',{name:'Начать тренировку'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-workout-timer]'));
   await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
   assert.equal(writes.at(-1).session.timer_started_at,Date.parse('2026-12-03T12:00:00Z'));
   await page.reload();
   await page.locator('.st-date-cell [data-workout-id="done"]').click();
+  await page.getByRole('button',{name:'Время и расход',exact:true}).click();
   await timePanel.getByRole('button',{name:'Завершить тренировку'}).waitFor();
   await page.clock.setFixedTime(new Date('2026-12-03T12:46:00Z'));
   await timePanel.getByRole('button',{name:'Завершить тренировку'}).click();
