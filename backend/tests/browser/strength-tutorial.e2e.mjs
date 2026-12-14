@@ -9,7 +9,7 @@ const staticRoot = new URL('../../app/static/', import.meta.url);
 const appHtml = await readFile(new URL('apps/strength.html', staticRoot), 'utf8');
 const guide = JSON.parse(await readFile(new URL('../../app/strength_exercise_guides.json', import.meta.url), 'utf8'))[0];
 const content = JSON.parse(await readFile(new URL('strength-tutorial/content.json', staticRoot), 'utf8'));
-const expectedImageCounts = [1,2,3,2,2,1];
+const expectedImageCounts = [1,2,1,1,2,1];
 const output = process.env.QA_OUT;
 assert(output, 'Set QA_OUT for browser evidence');
 await mkdir(output, {recursive:true});
@@ -71,6 +71,7 @@ try {
       assert.equal(await iframe.locator('#screenshots img').count(), expectedImageCounts[index]);
       await iframe.locator('#screenshots img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
       if (index === 0 || index === 1) assert(await iframe.locator('#lesson-lead').isVisible());
+      if (index === 1) assert.equal(await iframe.locator('[data-shot=editor-entry] svg ellipse.annotation-target').count(), 1);
       if (index === 1) assert.match(await iframe.locator('#lesson-text li').last().textContent(), /другой шаблон/);
       if (index === 5) assert.match(await iframe.locator('#lesson-after').textContent(), /Сохранено.*Повторить/);
       const metrics = await iframe.locator('html').evaluate(el => ({width:innerWidth, height:innerHeight,

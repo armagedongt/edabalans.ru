@@ -323,3 +323,18 @@ test('workout columns include only fact, newest dates on the right and distinct 
   assert.equal(exerciseSkipped({sets:[{planReps:10},{planReps:8}]}),true);
   assert.equal(exerciseSkipped({sets:[{planReps:10,completed:true}]}),false);
 });
+
+test('compact template rows include actuals from other templates, including older numbers on newer dates',()=>{
+  const input=journalFixture();
+  input.templateOnly=false;
+  input.sessions.forEach((session,index)=>{
+    session.number=index+1;
+    session.date=String(index+10).padStart(2,'0');
+    session.date='2026-12-'+session.date;
+  });
+  input.sessions[0].date='2026-12-20';
+  const compact=journalLayout(input);
+  assert.deepEqual(compact.rows.map(row=>row.item.exercise_id),['press','curl']);
+  assert.deepEqual(compact.rows.find(row=>row.item.exercise_id==='curl').indices,[1,3,0]);
+  assert(!compact.indices.includes(4),'A plan for another template does not appear as a performance');
+});

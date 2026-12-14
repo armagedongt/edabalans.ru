@@ -111,16 +111,17 @@
       indices=indices.filter(function(index){return Number(sessions[index].workoutType)===Number(options.type);})
         .sort(function(a,b){return compareTemplateSessions(sessions[a],sessions[b]);});
     }
-    if(allHistory){
-      indices=indices.filter(function(index){return sessionHasRecord(sessions[index]);});
-      if(options.compact)indices.sort(function(a,b){return compareTemplateSessions(sessions[a],sessions[b]);});
-    }
+    if(allHistory)indices=indices.filter(function(index){return sessionHasRecord(sessions[index]);});
+    if(options.compact&&!options.templateOnly)indices.sort(function(a,b){return compareTemplateSessions(sessions[a],sessions[b]);});
     var aligned=options.compact!==true,maxRecords=0;
     rows.forEach(function(row){
       row.indices=indices.filter(function(index){
         var session=sessions[index],id=String(row.item.exercise_id);
         var exercise=session.exercises.find(function(ex){return String(ex.id)===id;});
         if(options.performedOnly)return Boolean(exercise&&(exercise.sets||[]).some(performed));
+        if(options.compact&&options.templateOnly===false&&!options.all&&focus<0&&Number(session.workoutType)!==Number(options.type)){
+          return Boolean(exercise&&exercisePerformed(exercise));
+        }
         if((allHistory&&options.compact)||(!options.all&&focus<0&&Number(session.workoutType)!==Number(options.type))){
           var edited=options.blankEdit;
           return Boolean(exercise&&(hasRecord(exercise)||(!exercise.planCleared&&edited?.sessionId===session.session_id&&edited.exerciseId===id)));

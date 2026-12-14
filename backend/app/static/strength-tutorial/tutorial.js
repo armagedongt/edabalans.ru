@@ -20,6 +20,12 @@ function figure(key) {
   const shot = illustrations[key], a = shot.annotation;
   let targets = '', labels = '';
   for (const mark of a.marks) {
+    if (mark.ellipse) {
+      const [cx, cy, rx, ry] = mark.ellipse;
+      const ellipse = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"`;
+      targets += ellipse + ' class="annotation-target-halo"/>' + ellipse + ' class="annotation-target"/>';
+      if (!mark.n) continue;
+    }
     if (!mark.n) {
       const [[x,y],[tip,top]]=mark.leader;
       labels+=`<path class="annotation-leader" d="M ${x} ${y} L ${tip} ${top} m -5 ${mark.down?-5:5} l 5 ${mark.down?5:-5} l 5 ${mark.down?-5:5}"/>`;
@@ -27,7 +33,7 @@ function figure(key) {
     }
     const [x, y, width, height, radius] = mark.target;
     const rect = `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}"`;
-    targets += rect + ' class="annotation-target-halo"/>' + rect + ' class="annotation-target"/>';
+    if (!mark.ellipse) targets += rect + ' class="annotation-target-halo"/>' + rect + ' class="annotation-target"/>';
     labels += `<polyline class="annotation-leader" points="${mark.leader.map(p => p.join(',')).join(' ')}"/>` +
       `<circle class="annotation-badge" cx="${mark.badge[0]}" cy="${mark.badge[1]}" r="11"/>` +
       `<text class="annotation-badge-label" x="${mark.badge[0]}" y="${mark.badge[1]}">${mark.n}</text>`;
@@ -35,7 +41,7 @@ function figure(key) {
   return `<figure class="shot" data-shot="${key}" style="width:${a.width}px"><div class="shot-plate" style="aspect-ratio:${a.width}/${a.height}">` +
     `<img src="${esc(shot.src)}" alt="${esc(shot.alt)}" width="${shot.width}" height="${shot.height}" ` +
     `style="position:absolute;left:${(a.imageX || 0) / a.width * 100}%;top:${a.offset / a.height * 100}%;width:${a.imageWidth / a.width * 100}%">` +
-    (labels ? `<svg aria-hidden="true" viewBox="0 0 ${a.width} ${a.height}">${targets}${labels}</svg>` : '') + '</div>' +
+    (targets || labels ? `<svg aria-hidden="true" viewBox="0 0 ${a.width} ${a.height}">${targets}${labels}</svg>` : '') + '</div>' +
     (shot.caption ? `<figcaption>${esc(shot.caption)}</figcaption>` : '') + '</figure>';
 }
 
@@ -85,7 +91,7 @@ if (close) {
   });
 }
 
-fetch('content.json?v=10').then(response => {
+fetch('content.json?v=11').then(response => {
   if (!response.ok) throw new Error('tutorial unavailable');
   return response.json();
 }).then(data => {
