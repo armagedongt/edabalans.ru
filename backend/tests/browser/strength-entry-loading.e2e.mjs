@@ -107,7 +107,7 @@ for(const [width,mode,failure] of cases){
    }));
    const days=page.locator('.st-date-cell [data-workout-id]');
    assert.deepEqual(await days.evaluateAll(nodes=>nodes.map(node=>node.dataset.workoutId)),
-    Array.from({length:11},(_,i)=>'scale-'+i),'Performed workouts run oldest to newest; the unfinished plan is omitted');
+    Array.from({length:12},(_,i)=>'scale-'+i),'Workouts and unfinished plans run oldest to newest');
    assert.deepEqual(
     await page.locator('.st-workout-stack > article:first-child').evaluateAll(cards=>cards.map(card=>card.dataset.sessionIndex)),
     await days.evaluateAll(nodes=>nodes.map(node=>node.closest('.st-date-cell').dataset.sessionIndex)),
@@ -220,7 +220,7 @@ for(const [width,mode,failure] of cases){
    await page.locator('.st-session-toolbar .st-template-select > summary').waitFor();
    const axis=page.locator('[data-axis]'),dates=page.locator('.st-date-viewport'),bar=page.locator('.st-history-bottom-bar');
    const latest=dates.locator('[data-workout-id]').last();
-   assert.equal(await latest.getAttribute('data-workout-id'),'scale-10','The latest performed workout is rightmost even in another template');
+   assert.equal(await latest.getAttribute('data-workout-id'),'scale-10','The latest dated workout is rightmost even in another template');
    await page.waitForFunction(()=>[...document.querySelectorAll('[data-axis="workouts"],.st-date-viewport,.st-history-bottom-bar')].every(node=>
     Math.abs(node.scrollWidth-node.clientWidth-node.scrollLeft)<2));
    const latestBounds=await latest.boundingBox(),dateBounds=await dates.boundingBox();

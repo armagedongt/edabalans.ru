@@ -1700,7 +1700,7 @@
 </style>
 
 <link rel="stylesheet" href="/assets/strength-journal.css?v=20261215-desktop-tools">
-<script src="/assets/strength-journal-model.js?v=20261215-compact-template"></script>
+<script src="/assets/strength-journal-model.js?v=20261215-all-workouts"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js?v=20261215-guided"></script>
 <script src="/assets/metabolism-basal.js"></script>
@@ -4346,10 +4346,10 @@ function journalAddExercise(index){
 }
 function renderWorkoutColumns(){
   var sessions=currentWorkout().sessions,indices=app.journalLayout.indices;
-  if(!indices.length)return '<p class="st-empty">История появится после первого выполненного подхода.</p>';
+  if(!indices.length)return '<p class="st-empty">Добавьте тренировку, чтобы начать журнал.</p>';
   var columns=indices.map(function(index){
     var day=sessions[index];
-    return '<div class="st-workout-stack">'+day.exercises.filter(StrengthJournalModel.exercisePerformed).map(function(exercise,order){
+    return '<div class="st-workout-stack">'+day.exercises.map(function(exercise,order){
       return renderHistoryExercise(index,catalogItemById(exercise.id)||{exercise_id:exercise.id},order,exercise.sets.length,false);
     }).join('')+'</div>';
   }).join('');
@@ -4513,7 +4513,7 @@ async function dateDraftWithQueuedPlans(day,date){
     }
     var index=currentWorkout().sessions.findIndex(function(session){return session.session_id===day.session_id;});
     if(index<0)throw new Error('Черновик уже удалён.');
-    var type=(app.modal?.returnOverview||app.allExercises)?day.workoutType:app.workoutType;
+    var type=day.workoutType;
     var body=sessionSaveBody(index,type);
     body.start_from_queue=true;
     body.session.date=date;
@@ -6094,7 +6094,7 @@ function renderModal(){
   if(app.modal.type === 'tutorial'){
     return '<section class="st-tutorial-frame" role="dialog" aria-modal="true" aria-label="Как пользоваться тренировками">'+
       renderInternalHeader('Как пользоваться тренировками',{close:true,backLabel:'Закрыть справку',active:'tutorial'})+
-      '<iframe src="/assets/strength-tutorial/index.html?v=11" title="Справка по силовым тренировкам" onload="ST.alignTutorialHeader(this)"></iframe></section>';
+      '<iframe src="/assets/strength-tutorial/index.html?v=12" title="Справка по силовым тренировкам" onload="ST.alignTutorialHeader(this)"></iframe></section>';
   }
 
   if(app.modal.type === 'exerciseInfo'){
@@ -7579,8 +7579,6 @@ window.ST = {
       return;
     }
     if(!separate&&offerToContinueToday(app.workoutType))return;
-    if(app.journalView==='workouts')app.journalView='training';
-
     rememberUndo();
 
     var workout = currentWorkout();
@@ -7594,8 +7592,6 @@ window.ST = {
     app.creatingSession = workout.sessions[app.selectedIndex].session_id;
     saveSessionNow(app.selectedIndex);
     render();
-    var axis=root.querySelector('[data-axis="journal"]');
-    if(axis)axis.scrollLeft=axis.scrollWidth;
 
   },
 
@@ -8437,7 +8433,6 @@ window.ST = {
     app.selectedIndex = index;
 
     app.allExercises=false;
-    if(app.journalView==='workouts'&&!global.sessions[index].exercises.some(StrengthJournalModel.exercisePerformed))app.journalView='training';
     app.journalFocusSession=global.sessions[index].session_id;
     app.axisTargetSession=app.journalFocusSession;
     ensureTemplate(app.workoutType).catch(function(){});

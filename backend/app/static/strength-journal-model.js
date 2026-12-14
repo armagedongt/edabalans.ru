@@ -53,9 +53,7 @@
       !hasFact(exercise)&&!sets.some(function(set){return set.completed;});
   }
   function workoutLayout(sessions){
-    var indices=sessions.map(function(_,index){return index;}).filter(function(index){
-      return sessions[index].exercises.some(exercisePerformed);
-    }).sort(function(a,b){
+    var indices=sessions.map(function(_,index){return index;}).sort(function(a,b){
       return compareTemplateSessions(sessions[a],sessions[b]);
     });
     return {indices:indices,aligned:true};
