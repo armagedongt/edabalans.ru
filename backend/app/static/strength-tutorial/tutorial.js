@@ -85,7 +85,7 @@ if (close) {
   });
 }
 
-fetch('content.json?v=9').then(response => {
+fetch('content.json?v=10').then(response => {
   if (!response.ok) throw new Error('tutorial unavailable');
   return response.json();
 }).then(data => {

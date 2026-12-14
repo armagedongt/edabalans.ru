@@ -22,7 +22,7 @@ def test_published_tutorial_and_all_illustrations_are_served() -> None:
         assert response.status_code == 200
         assert response.headers["content-type"].startswith(content_type)
     payload = client.get(BASE + "content.json").json()
-    assert payload["version"] == 9
+    assert payload["version"] == 10
     assert len(payload["screens"]) == 6
     for photo in payload["illustrations"].values():
         response = client.get(BASE + photo["src"])
