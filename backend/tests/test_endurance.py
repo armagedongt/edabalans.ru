@@ -51,6 +51,7 @@ def packet(key, revision, **values):
 
 @pytest.mark.parametrize('path', ['/admin/endurance/', '/admin/endurance/store.js',
                                   '/admin/endurance/dqs/', '/admin/api/endurance/dqs/state',
+                                  '/admin/api/endurance/strength',
                                   '/admin/api/endurance/state', '/admin/api/endurance/files',
                                   '/admin/api/endurance/files/'+'a'*64, '/admin/api/endurance/nutrition/state'])
 def test_admin_is_required_before_any_private_page_asset_or_data(path, setup):
@@ -204,6 +205,64 @@ def test_private_dqs_projects_only_native_portions_and_flags_and_preserves_unkno
     payload['days'][0]['dqs_input']['p'][0] = .25
     source.write_text(json.dumps(payload), encoding='utf-8')
     assert client.get('/admin/api/endurance/dqs/state').status_code == 503
+
+
+def test_strength_reads_only_canonical_owner_without_initializing_or_copying_state(setup, monkeypatch):
+    from sqlalchemy import create_engine, select, func
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+    from app.database import Base, get_db
+    from app.models import User, UserEmail, StrengthState
+    from app.models import ManagedDocumentVersion
+    from app.managed_documents import ensure_seed_document
+    from app.strength_energy import RULES_TYPE, RULES_KEY, SEED
+    from app import app_management
+    client, _, _ = setup
+    engine = create_engine('sqlite+pysqlite:///:memory:', connect_args={'check_same_thread': False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(engine, expire_on_commit=False)
+    def database():
+        with factory() as db:
+            yield db
+    app.dependency_overrides[get_db] = database
+    monkeypatch.setattr(app_management, 'OWNER_EMAIL', 'owner@example.test')
+    try:
+        assert client.get('/admin/api/endurance/strength').status_code == 404
+        with factory() as db:
+            owner, other = User(display_name='Owner'), User(display_name='Other')
+            db.add_all([owner, other]); db.flush()
+            db.add(UserEmail(user_id=owner.id, email_original='owner@example.test', email_normalized='owner@example.test', is_primary=True, source='test'))
+            db.commit(); owner_id, other_id = owner.id, other.id
+        empty = client.get('/admin/api/endurance/strength').json()
+        assert empty['sessions'] == [] and empty['version'] is None
+        with factory() as db:
+            assert db.scalar(select(func.count()).select_from(StrengthState)) == 0
+            assert db.scalar(select(func.count()).select_from(ManagedDocumentVersion)) == 0
+            workouts = [{'session_id': 'real', 'date': '2026-12-01', 'actual_duration_minutes': 45,
+                         'exercises': [{'exercise_id': 'test', 'sets': [{'fact_reps': 8, 'plan_reps': 10}]}]},
+                        {'session_id': 'example', 'source': 'model_example_at_owner_request', 'exercises': []}]
+            db.add_all([StrengthState(user_id=owner_id, workouts=workouts, version=7),
+                        StrengthState(user_id=other_id, workouts=[{'session_id': 'must-not-leak'}])])
+            ensure_seed_document(db, document_type=RULES_TYPE, document_key=RULES_KEY, schema_version=1, payload=SEED.model_dump())
+            db.commit()
+        response = client.get('/admin/api/endurance/strength', params={'user': str(other_id)})
+        assert response.status_code == 200 and response.headers['cache-control'] == 'no-store'
+        data = response.json()
+        assert data['version'] == 7 and len(data['sessions']) == 1
+        assert data['sessions'][0]['actual_duration_minutes'] == 45
+        assert data['sets'][0]['fact_reps'] == 8
+        assert data['energy_version'] == 1 and data['energy_rules'] == SEED.model_dump()
+        assert data['link'].endswith(str(owner_id))
+        assert 'must-not-leak' not in response.text and 'example_restore_token' not in response.text
+        with factory() as db:
+            state = db.scalar(select(StrengthState).where(StrengthState.user_id == owner_id))
+            assert state.workouts == workouts and state.version == 7
+            assert db.scalar(select(func.count()).select_from(StrengthState)) == 2
+            assert db.scalar(select(func.count()).select_from(ManagedDocumentVersion)) == 1
+        assert client.post('/admin/api/endurance/strength', json={}).status_code == 405
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        engine.dispose()
 
 
 def test_snapshot_restores_state_and_preserves_original_references(setup):

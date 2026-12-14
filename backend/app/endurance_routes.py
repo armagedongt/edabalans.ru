@@ -15,9 +15,14 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasicCredentials
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth import admin_identity, security
 from app.endurance_store import HASH, StateError, TrainingStore
+from app.database import get_db
+from app.models import StrengthState
 
 router = APIRouter()
 PRIVATE = {'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, noarchive'}
@@ -102,6 +107,38 @@ def endurance_state(request: Request, credentials: HTTPBasicCredentials | None =
         return JSONResponse(store().read(), headers=PRIVATE)
     except (OSError, sqlite3.Error):
         raise HTTPException(503, detail='private training storage is unavailable', headers=PRIVATE)
+
+
+@router.get('/admin/api/endurance/strength', include_in_schema=False)
+def endurance_strength(request: Request, credentials: HTTPBasicCredentials | None = Depends(security),
+                       db: Session = Depends(get_db)):
+    authenticated(request, credentials)
+    from app.app_management import favorites_owner
+    from app.app_routes import strength_payload
+    from app.managed_documents import active_document
+    from app.strength_energy import RULES_TYPE, RULES_KEY
+    try:
+        # The same canonical owner as the native apps; no browser-selected person.
+        owner = favorites_owner(db, request)
+        state = db.scalar(select(StrengthState).where(StrengthState.user_id == owner.id))
+        data = strength_payload(db, state, owner.id, 1) if state else {'sessions': [], 'sets': [], 'version': None}
+        sessions = [{key: row.get(key) for key in ('session_id', 'session_number', 'date', 'date_unknown',
+                    'actual_duration_minutes', 'source')} for row in data['sessions']
+                    if not str(row.get('source') or '').startswith('model_example')]
+        ids = {row['session_id'] for row in sessions}
+        sets = [{key: row.get(key) for key in ('session_id', 'exercise_id', 'fact_reps', 'plan_reps', 'plan_weight', 'role', 'rpe')}
+                for row in data['sets'] if row['session_id'] in ids]
+        energy = active_document(db, RULES_TYPE, RULES_KEY)
+        catalog = [{key: row.get(key) for key in ('exercise_id', 'energy_category', 'energy_unit')}
+                   for row in data.get('exercise_catalog', [])]
+        return JSONResponse({'ok': True, 'version': data['version'], 'sessions': sessions, 'sets': sets,
+                             'exercise_catalog': catalog, 'energy_version': energy.version_no if energy else None,
+                             'energy_rules': energy.payload if energy and energy.schema_version == 1 else None,
+                             'link': '/admin/strength?user=' + str(owner.id)}, headers=PRIVATE)
+    except HTTPException as exc:
+        raise HTTPException(exc.status_code, detail=exc.detail, headers=PRIVATE)
+    except SQLAlchemyError:
+        raise HTTPException(503, detail='Силовые временно недоступны', headers=PRIVATE)
 
 
 @router.post('/admin/api/endurance/state', include_in_schema=False)

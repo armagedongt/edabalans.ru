@@ -1162,8 +1162,8 @@ depends_on = ["platform.auth", "platform.crm"]
 id = "admin.endurance"
 parent = "admin"
 card = "docs/knowledge-base/modules/catalog/admin.endurance.md"
-depends_on = ["platform.auth", "admin.control", "operations.delivery", "products.dqs"]
-reads_from = ["platform.web_design", "products.dqs"]
+depends_on = ["platform.auth", "admin.control", "operations.delivery", "products.dqs", "products.strength"]
+reads_from = ["platform.web_design", "products.dqs", "products.strength"]
 admin_catalog = [
   { category = "external", order = 23, url = "/admin/endurance/", label = "Мои тренировки", hub_section = "personal", icon = "🚴", description = "Проект Триатлон: журнал, планы и показатели мощности." },
 ]
