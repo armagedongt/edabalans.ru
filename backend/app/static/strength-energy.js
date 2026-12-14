@@ -4,7 +4,7 @@
   const positive = value => Number.isFinite(Number(value)) && Number(value) > 0;
   const fmt = value => new Intl.NumberFormat('ru', { maximumFractionDigits: 2 }).format(value);
 
-  function estimate(workout, itemById, rules, basal) {
+  function estimate(workout, itemById, rules, basal, includePlannedCalories = false) {
     const fact = workout.exercises.some(exercise => exercise.sets.some(set => positive(set.factReps)));
     const key = fact ? 'factReps' : 'planReps';
     const groups = workout.exercises.map(exercise => ({
@@ -38,7 +38,7 @@
 
     const met = rules.met_base + points / weight;
     const result = { fact, seconds, met };
-    if (fact && positive(basal)) {
+    if ((fact || includePlannedCalories) && positive(basal)) {
       const active = (met - 1) * basal * seconds / 86400;
       const recovery = active * rules.recovery_percent / 100;
       const round = value => Math.ceil(value / rules.rounding_kcal) * rules.rounding_kcal;

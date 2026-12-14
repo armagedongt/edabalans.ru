@@ -50,3 +50,11 @@ test('rounds the raw sum separately from the active and recovery components', ()
   assert.equal(estimate(exercises, 1800).kcal.total, 55);
   assert.equal(estimate(exercises, 1800, { ...rules, recovery_percent: 15 }).kcal.total, 60);
 });
+
+test('guided workout can show calories with a plan and a basal profile', () => {
+  const workout = { exercises: [{ id: 'heavy', sets: [{ planReps: 8 }] }] };
+  const lookup = id => catalog[id];
+  assert.equal(StrengthEnergy.estimate(workout, lookup, rules, 1800).kcal, undefined);
+  assert.equal(StrengthEnergy.estimate(workout, lookup, rules, null, true).kcal, undefined);
+  assert.equal(StrengthEnergy.estimate(workout, lookup, rules, 1800, true).kcal.total, 25);
+});

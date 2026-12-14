@@ -121,3 +121,26 @@ def test_timer_round_trip_and_old_client_preservation():
     result = client.get("/api/apps/strength", params={"action": "getWorkout", "target_user_id": user_id}).json()
     stored = result["workout"]["sessions"][0]
     assert (stored["timer_started_at"], stored["timer_finished_at"], stored["actual_duration_minutes"]) == (started, ended, 52)
+
+
+
+def test_guided_workout_timing_survives_reload_and_legacy_save():
+    client, _, user_id, session = setup_history()
+    opened = 1790000000000
+    last_fact = opened + 24 * 60 * 1000
+    assert save(client, user_id, {**session, "guided_opened_at": opened}, 1)["ok"]
+    assert save(client, user_id, {**session, "guided_last_fact_at": last_fact,
+                                  "timer_started_at": last_fact}, 2)["ok"]
+    assert save(client, user_id, {**session, "guided_finished_at": last_fact - 1}, 3)["error"] == "INVALID_WORKOUT_TIMER"
+    finished = {**session, "guided_finished_at": last_fact + 1000,
+                "timer_finished_at": last_fact, "actual_duration_minutes": 42}
+    assert save(client, user_id, finished, 3)["ok"]
+    assert save(client, user_id, session, 4)["ok"]
+
+    params = {"action": "getWorkout", "target_user_id": user_id}
+    stored = client.get("/api/apps/strength", params=params).json()["workout"]["sessions"][0]
+    assert stored["guided_opened_at"] == opened
+    assert stored["guided_last_fact_at"] == last_fact
+    assert stored["guided_finished_at"] == last_fact + 1000
+    assert stored["timer_finished_at"] == last_fact
+    assert stored["actual_duration_minutes"] == 42

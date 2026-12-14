@@ -1811,6 +1811,9 @@ def strength_payload(db: Session, state: StrengthState, user_id: uuid.UUID, work
             "actual_duration_minutes": workout.get("actual_duration_minutes"),
             "timer_started_at": workout.get("timer_started_at"),
             "timer_finished_at": workout.get("timer_finished_at"),
+            "guided_opened_at": workout.get("guided_opened_at"),
+            "guided_last_fact_at": workout.get("guided_last_fact_at"),
+            "guided_finished_at": workout.get("guided_finished_at"),
             "removed_exercise_ids": workout.get("removed_exercise_ids", []),
         })
         if workout.get("source") == "model_example_at_owner_request":
@@ -2041,11 +2044,20 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 item = {**(existing or {}), **session, "session_id": session_id, "workout_type": workout_type, "session_number": number, "updated_at": now, "created_at": (existing or {}).get("created_at") or now, "source": source}
                 timer_start = item.get("timer_started_at")
                 timer_end = item.get("timer_finished_at")
+                guided_open = item.get("guided_opened_at")
+                guided_last = item.get("guided_last_fact_at")
+                guided_finish = item.get("guided_finished_at")
                 latest_timer_time = int(datetime.now(timezone.utc).timestamp() * 1000) + 300_000
                 if any(value is not None and (type(value) is not int or not 946_684_800_000 <= value <= latest_timer_time)
-                       for value in (timer_start, timer_end)):
+                       for value in (timer_start, timer_end, guided_open, guided_last, guided_finish)):
                     raise ValueError("INVALID_WORKOUT_TIMER")
                 if timer_end is not None and (timer_start is None or timer_end < timer_start):
+                    raise ValueError("INVALID_WORKOUT_TIMER")
+                if guided_last is not None and (guided_open is None or guided_last < guided_open):
+                    raise ValueError("INVALID_WORKOUT_TIMER")
+                if guided_finish is not None and (
+                    guided_open is None or guided_finish < (guided_last if guided_last is not None else guided_open)
+                ):
                     raise ValueError("INVALID_WORKOUT_TIMER")
                 previous_exercises = {
                     str(exercise.get("exercise_id")): exercise
