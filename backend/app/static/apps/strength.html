@@ -4076,7 +4076,8 @@ function renderJournalModeControls(){
 }
 
 const guidedOverride = new URLSearchParams(location.search).get('guided_start');
-const guidedEnabled = guidedOverride === '1' || (guidedOverride !== '0' && /^\/training\/?$/.test(location.pathname));
+const guidedEnabled = guidedOverride === '1' || (guidedOverride !== '0' &&
+  (APP_CONTEXT.app === 'strength' || /^\/training\/?$/.test(location.pathname)));
 const guidedIdleMs = 30 * 60 * 1000;
 const guidedPromptedUsers = new Set();
 let guidedActive = null;

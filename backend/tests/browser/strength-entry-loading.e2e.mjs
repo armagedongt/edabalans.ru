@@ -29,7 +29,7 @@ for(const [width,mode,failure] of cases){
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{
   const u=new URL(route.request().url());if(u.hostname!=='127.0.0.1')return route.abort();
-  if(u.pathname==='/training'){
+  if(['/training','/lk'].includes(u.pathname)){
    const shell=mode==='prefetched'?standalone.replace('</head>','<link rel="stylesheet" href="'+journalCss+'"></head>'):standalone;
    const body=mode!=='cabinet'?shell.replaceAll('{{APP_CODE}}','strength').replaceAll('{{APP_TITLE}}','Силовые тренировки').replaceAll('{{APP_FAVICON}}','/assets/strength-favicon.svg').replace('{{PWA_HEAD}}','<meta name="color-scheme" content="only light">'):'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div data-edabalans-app="account" data-edabalans-manual="true"><div data-edabalans-app="strength" data-edabalans-manual="true"></div></div><script src="/embed.js" data-edabalans-loader-only="true"></script><script>window.EdabalansIdentity={source:"native",email:"example@example.test"};window.EdabalansEmbed.load(document.querySelector(\'[data-edabalans-app="strength"]\'));</script>';
    return route.fulfill({contentType:'text/html',body});
@@ -71,7 +71,7 @@ for(const [width,mode,failure] of cases){
  if(mode==='prefetched'&&width===360&&(process.env.QA_BROWSER||'chromium')==='chromium'){
   const dark=await context.newCDPSession(page);await dark.send('Emulation.setAutoDarkModeOverride',{enabled:true});
  }
- await page.goto('http://127.0.0.1:8823/training');await page.waitForFunction(()=>document.querySelector('[aria-busy=true]'));
+ await page.goto('http://127.0.0.1:8823'+(mode==='cabinet'?'/lk':'/training'));await page.waitForFunction(()=>document.querySelector('[aria-busy=true]'));
  if(failure&&failure!=='catalog-failure'){
   if(failure.includes('timeout')){
    // The visible loader can precede this request on a slow runner.
