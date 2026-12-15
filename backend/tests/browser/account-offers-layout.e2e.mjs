@@ -385,7 +385,7 @@ async function captureOffers() {
   await page.evaluate(() => { document.documentElement.dataset.accountTheme = 'light'; });
   await page.locator('[data-product-info="recipes"]').click();
   await page.locator('.edb-program-card h3').first().waitFor();
-  assert.match(await page.locator('[data-product-buy]').first().textContent(),/^Хочу · /);
+  assert.match(await page.locator('[data-product-buy]').first().textContent(),/^Купить · /);
   assert.equal(await page.locator('.edb-program-card').evaluate(el => el.innerHTML), offerData.product_presentations.recipes.canonical_html, 'product content and order must remain unchanged');
   for (const width of [360, 1440]) {
     await page.setViewportSize({width, height: 1000});

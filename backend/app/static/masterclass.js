@@ -2,7 +2,7 @@
   'use strict';
   var ctx=window.EdabalansAppContext||{}, identity=window.EdabalansIdentity||{}, email=identity.email||'', sessionToken=identity.sessionToken||'', purchasePoll=null, activeProductClose=null, stopOfferTimer=null;
   var API=window.EdabalansAppHost||location.origin;
-  if(!document.getElementById('edabalans-masterclass-css')){var css=document.createElement('link');css.id='edabalans-masterclass-css';css.rel='stylesheet';css.href=API+'/assets/masterclass.css?v=20261215-preview-stages';document.head.appendChild(css);}
+  if(!document.getElementById('edabalans-masterclass-css')){var css=document.createElement('link');css.id='edabalans-masterclass-css';css.rel='stylesheet';css.href=API+'/assets/masterclass.css?v=20261215-offer-purchase-label';document.head.appendChild(css);}
   function root(){return document.getElementById(ctx.app+'-app');}
   function esc(v){return String(v||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   async function api(path,options){options=options||{};options.headers=options.headers||{};if(sessionToken)options.headers.Authorization='Bearer '+sessionToken;var r=await fetch(API+path,options);var j=await r.json();if(r.status===401&&sessionToken){try{localStorage.removeItem('edabalans_identity_v1');}catch(e){}throw new Error('Сессия входа закончилась. Обновите страницу и подтвердите email ещё раз.');}if(!r.ok){var error=new Error(j.detail||j.error||'Ошибка сервера');error.status=r.status;throw error;}return j;}
@@ -19,7 +19,7 @@
   }).catch(fail);}
   function countdown(value,node,onExpire){if(!value||!node)return;var end=new Date(value),timerId=null,disposed=false,productTimer=node.classList.contains('mc-product-countdown'),exact=end.toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});function cleanup(){disposed=true;if(timerId)clearInterval(timerId);window.removeEventListener('edabalans:app-dispose',dispose)}function dispose(){cleanup()}function tick(){if(disposed)return;var left=end-new Date();if(left<=0){cleanup();var appRoot=root();if(!appRoot)return;node.innerHTML='<span>Срок предложения завершён</span><button type="button" class="mc-refresh-offers">Обновить цены</button>';Array.prototype.forEach.call(appRoot.querySelectorAll('[data-offer]'),function(button){button.disabled=true;});if(onExpire)node.querySelector('.mc-refresh-offers').onclick=onExpire;return;}var total=Math.floor(left/6e4),days=Math.floor(total/1440),hours=Math.floor(total%1440/60),minutes=total%60;node.innerHTML=productTimer?'<span>Цена до '+esc(exact)+'</span>':'<span>Цена действует до '+esc(exact)+' по вашему времени</span><strong>Осталось: '+(days?days+' дн. ':'')+hours+' ч '+minutes+' мин</strong>';}window.addEventListener('edabalans:app-dispose',dispose);tick();if(end>new Date())timerId=setInterval(tick,60000);return cleanup;}
   function money(value){return Number(value||0).toLocaleString('ru-RU')+' ₽';}
-  function offerPageTitle(heading){return heading||'Можно добавить к мастер-классу';}
+  function offerPageTitle(heading){return heading||'Можно добавить к Мастер-классу';}
   function offerPageHeaderMarkup(){return '<h1>'+esc(offerPageTitle())+'</h1>';}
   function openTildaCart(command){var match=/^#order:([^=]+)=(\d+(?:\.\d+)?)$/.exec(String(command||''));if(match&&typeof window.tcart__addProduct==='function'&&typeof window.tcart__openCart==='function'){window.tcart__addProduct({name:match[1],price:Number(match[2]),quantity:1});window.tcart__openCart();return;}location.hash=command;}
   function submitPaymentForm(paymentForm){var form=document.createElement('form');form.method=paymentForm.method||'POST';form.action=paymentForm.action;Object.keys(paymentForm.fields||{}).forEach(function(name){var input=document.createElement('input');input.type='hidden';input.name=name;input.value=String(paymentForm.fields[name]);form.appendChild(input);});document.body.appendChild(form);form.submit();}
@@ -205,7 +205,7 @@
         + '<button type="button" class="mc-product-buy" data-product-buy="' + esc(action.offer_code)
         + '" data-offer-title="' + esc(action.title) + '" data-offer-amount="' + esc(action.price)
         + '" data-staged="' + String(Boolean(data.staged_upsells)) + '" data-offer-price="' + price
-        + '">Хочу · ' + price + '</button></div>';
+        + '">Купить · ' + price + '</button></div>';
     }).join('');
     const timer = data.expires_at ? '<div class="mc-countdown mc-product-countdown" role="timer"></div>' : '';
     return '<section class="mc-product-sheet ' + (product.canonical_html ? 'has-canonical-program-card' : '') + '">'
