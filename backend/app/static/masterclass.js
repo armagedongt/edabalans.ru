@@ -2,7 +2,7 @@
   'use strict';
   var ctx=window.EdabalansAppContext||{}, identity=window.EdabalansIdentity||{}, email=identity.email||'', sessionToken=identity.sessionToken||'', purchasePoll=null, activeProductClose=null, stopOfferTimer=null;
   var API=window.EdabalansAppHost||location.origin;
-  if(!document.getElementById('edabalans-masterclass-css')){var css=document.createElement('link');css.id='edabalans-masterclass-css';css.rel='stylesheet';css.href=API+'/assets/masterclass.css?v=20261215-offer-purchase-label';document.head.appendChild(css);}
+  if(!document.getElementById('edabalans-masterclass-css')){var css=document.createElement('link');css.id='edabalans-masterclass-css';css.rel='stylesheet';css.href=API+'/assets/masterclass.css?v=20261215-offer-contacts';document.head.appendChild(css);}
   function root(){return document.getElementById(ctx.app+'-app');}
   function esc(v){return String(v||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   async function api(path,options){options=options||{};options.headers=options.headers||{};if(sessionToken)options.headers.Authorization='Bearer '+sessionToken;var r=await fetch(API+path,options);var j=await r.json();if(r.status===401&&sessionToken){try{localStorage.removeItem('edabalans_identity_v1');}catch(e){}throw new Error('Сессия входа закончилась. Обновите страницу и подтвердите email ещё раз.');}if(!r.ok){var error=new Error(j.detail||j.error||'Ошибка сервера');error.status=r.status;throw error;}return j;}
@@ -129,14 +129,26 @@
         return '<li data-owned-product="' + esc(item.code) + '">' + esc(item.label) + '</li>';
       }).join('') + '</ul>' : '';
   }
+  function offerContactMarkup() {
+    return '<p class="mc-offer-contact">Есть вопросы или сомневаетесь, что выбрать? Напишите мне лично ' +
+      '<a href="https://t.me/FitnessSergey" target="_blank" rel="noopener">в Telegram</a> или ' +
+      '<a href="https://max.ru/u/f9LHodD0cOJjmbADdxMaO0UzEfR_55NRvOSwSuS3C6mWE5T27DPcpczbvEw" target="_blank" rel="noopener">в MAX</a>. ' +
+      'Расскажу, чем отличаются программы, и помогу понять, что подойдёт вам.</p>';
+  }
   function offerMarkup(data) {
     var owned = data.owned_products || [];
     var ownedCodes = new Set(owned.map(function (product) { return product.code; }));
     var names = data.product_names || {};
-    var ownedSection = owned.length ? '<section class="mc-owned"><h2>Уже доступно</h2>' +
-      offerChecklist(owned.map(function (product) {
-        return {code: product.code, label: names[product.code]?.short || product.name};
-      })) + '</section>' : '';
+    function ownedGroup(title, products) {
+      if (!products.length) return '';
+      return '<div class="mc-owned-group"><h2>' + title + '</h2>' +
+        offerChecklist(products.map(function (product) {
+          return {code: product.code, label: names[product.code]?.short || product.name};
+        })) + '</div>';
+    }
+    var ownedSection = owned.length ? '<section class="mc-owned">' +
+      ownedGroup('У вас уже куплено', owned.filter(function (product) { return product.purchased; })) +
+      ownedGroup('Уже доступно', owned.filter(function (product) { return !product.purchased; })) + '</section>' : '';
     var courseApps = {training: 'app:strength', calories: 'app:metabolism'};
     function includedApp(code) {
       var app = courseApps[code];
@@ -177,7 +189,8 @@
     var bundles = data.offers.filter(function (offer) { return offer.composition === 'bundle'; });
     var cards = offerGroup('Отдельно', singles) + offerGroup('Наборы', bundles);
     return '<section class="mc-offers"><div class="mc-offer-summary' + (timer ? ' has-timer' : '') + '">' + ownedSection + timer + '</div>' +
-      (cards || '<section class="mc-card mc-offer-empty"><h2>Подходящих предложений сейчас нет</h2></section>') + '</section>';
+      (cards || '<section class="mc-card mc-offer-empty"><h2>Подходящих предложений сейчас нет</h2></section>') +
+      offerContactMarkup() + '</section>';
   }
   function productPresentationMarkup(data, productCode, dialogHeading) {
     const product = (data.product_presentations || {})[productCode];
@@ -211,7 +224,8 @@
     return '<section class="mc-product-sheet ' + (product.canonical_html ? 'has-canonical-program-card' : '') + '">'
       + (dialogHeading ? '' : '<h1>' + esc(product.name) + '</h1>')
       + (product.canonical_html ? '' : '<p class="lead">' + esc(product.description) + '</p>')
-      + presentation + timer + '<section class="mc-product-actions">' + buttons + '</section></section>';
+      + presentation + timer + '<section class="mc-product-actions">' + buttons + '</section>' +
+      offerContactMarkup() + '</section>';
   }
   window.EdabalansMasterclassOfferView={markup:offerMarkup,productPresentationMarkup:productPresentationMarkup,headerMarkup:offerPageHeaderMarkup,showAccountProduct:showAccountProduct,openProduct:openOfferProduct,openPreview:openOfferPreview,checkout:nativeCheckout};
   function checkoutOffer(code,refresh,peek,button,offerContext){var checkoutContext=offerContext||ctx,account=Boolean(checkoutContext.accountOffer),path=account?'/api/masterclass/account-offers/checkout':'/api/masterclass/checkout',body=account?{email:email,offer_code:code,focus_product_code:checkoutContext.focusProductCode}:{email:email,placement:checkoutContext.placement||'offers-hub',placement_token:checkoutContext.placementToken||'',offer_code:code};if(identity.source==='native'){var endpoint=account?'/api/payments/robokassa/account-offers/checkout':'/api/payments/robokassa/course-offers/checkout',nativeBody=account?{offer_code:code,focus_product_code:checkoutContext.focusProductCode||null}:{offer_code:code,placement:body.placement,placement_token:body.placement_token};if(button&&button.dataset.offerAmount&&(button.dataset.staged==='true'||(account&&code.startsWith('upgrade:'))))nativeBody.expected_price=Number(button.dataset.offerAmount);return nativeCheckout(endpoint,nativeBody,button&&button.dataset.offerTitle||'Дополнение к программе',button&&button.dataset.offerPrice||'').then(function(result){if(result!==null)watchPurchase(code,refresh,peek,account,checkoutContext);});}return api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(result){openTildaCart(result.cart_command);watchPurchase(code,refresh,peek,account,checkoutContext);});}
@@ -340,10 +354,8 @@
     var embeddedHomepage = Boolean(host.closest('#pricing'));
     var page = host.querySelector('.mc-sale-dialog:not(.mc-sale-dialog--product)');
     if (embeddedHomepage) {
-      layout(offerPageTitle(heading),'',offerMarkup(data));
-      page = host.querySelector('.mc');
-      page.classList.add('mc-offer-page','mc-offer-page--compact');
-      page.querySelector('.lead').remove();
+      host.innerHTML = '<section class="mc mc-offer-page mc-offer-page--compact">' +
+        '<h2 class="mc-offer-inline-title">Дополнения к Мастер-классу</h2>' + offerMarkup(data) + '</section>';
     } else if (page) {
       page.querySelector('.mc-sale-body').innerHTML = offerMarkup(data);
     } else {

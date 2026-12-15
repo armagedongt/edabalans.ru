@@ -49,7 +49,10 @@ const accountData = {
 
 const offerData = {
   expires_at: null,
-  owned_products: [{name: 'Мастер-класс по изменению питания и пищевых привычек', tariff: 'С консультацией'}],
+  owned_products: [
+    {code: 'masterclass', name: 'Мастер-класс', purchased: true},
+    {code: 'app:dqs', name: 'Баланс категорий', purchased: false},
+  ],
   offers: [
     {code: 'single:recipes', composition: 'single', title: 'Система рецептов', description: 'Как научиться собирать здоровые тарелки быстро, просто и вкусно.', long_description: '', items: ['recipes'], details: [], standard_price: 3900, price: 2900, saving: 1000, saving_percent: 26},
     {code: 'single:calories', composition: 'single', title: 'Мини-курс «Калорийный»', description: 'Как разобраться с калориями без вечной бухгалтерии.', long_description: '', items: ['calories'], details: [], standard_price: 3900, price: 2900, saving: 1000, saving_percent: 26},
@@ -370,6 +373,12 @@ async function captureOffers() {
   await page.setContent(`<!doctype html><meta charset="utf-8"><style>${manropeFace}</style><style id="edabalans-masterclass-css">${masterclassCss}</style><style>${articleTypography}${articleNote}${programCardCss.replace(/^@import[^;]+;/gm, '')}</style><style>${accountThemeCss}</style><div id="masterclass-offers-app"></div>${setup}<script>${programCardJs}</script><script>${masterclassJs}</script>`, {waitUntil: 'domcontentloaded'});
   await page.locator('.mc-offer-card').first().waitFor();
   assert.deepEqual(await page.locator('[data-offer]').allTextContents(),offerData.offers.map(()=> 'Хочу'));
+  assert.equal(await page.getByRole('heading', {name: 'У вас уже куплено'}).locator('..').getByRole('listitem').textContent(), 'Мастер-класс');
+  assert.equal(await page.getByRole('heading', {name: 'Уже доступно'}).locator('..').getByRole('listitem').textContent(), 'Баланс категорий');
+  const contact = page.locator('.mc-offer-contact');
+  assert.equal(await contact.getByRole('link', {name: 'в Telegram'}).getAttribute('href'), 'https://t.me/FitnessSergey');
+  assert.equal(await contact.getByRole('link', {name: 'в MAX'}).getAttribute('href'), 'https://max.ru/u/f9LHodD0cOJjmbADdxMaO0UzEfR_55NRvOSwSuS3C6mWE5T27DPcpczbvEw');
+  assert(await contact.evaluate(element => element === element.parentElement.lastElementChild));
   await page.evaluate(() => document.fonts.ready);
   assert(await page.evaluate(() => document.fonts.check('16px Manrope')), 'Manrope fixture font is unavailable');
   for (const width of [360, 430, 768, 1440]) {
@@ -386,6 +395,8 @@ async function captureOffers() {
   await page.locator('[data-product-info="recipes"]').click();
   await page.locator('.edb-program-card h3').first().waitFor();
   assert.match(await page.locator('[data-product-buy]').first().textContent(),/^Купить · /);
+  const details = page.locator('dialog.mc-sale-dialog--product[open]');
+  assert.equal(await details.locator('.mc-offer-contact').getByRole('link').count(), 2);
   assert.equal(await page.locator('.edb-program-card').evaluate(el => el.innerHTML), offerData.product_presentations.recipes.canonical_html, 'product content and order must remain unchanged');
   for (const width of [360, 1440]) {
     await page.setViewportSize({width, height: 1000});
@@ -397,6 +408,12 @@ async function captureOffers() {
   assert.equal(await page.locator('.edb-program-card>blockquote').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
   assert.equal(await page.locator('.edb-program-card>blockquote p').evaluate(el => getComputedStyle(el).color), 'rgb(237, 241, 245)');
   await page.screenshot({path: `${out}/offer-recipes-dark-360.png`, fullPage: true});
+
+  await page.setContent(`<!doctype html><meta charset="utf-8"><h1>Главная</h1><section id="pricing"><div id="masterclass-offers-app"></div></section>${setup}<script>${masterclassJs}</script>`, {waitUntil: 'domcontentloaded'});
+  const pricing = page.locator('#pricing');
+  await pricing.getByRole('heading', {name: 'Дополнения к Мастер-классу', level: 2}).waitFor();
+  assert.equal(await pricing.getByRole('dialog').count(), 0);
+  assert.equal(await pricing.locator('.mc-offer-contact').getByRole('link').count(), 2);
   await page.close();
 }
 

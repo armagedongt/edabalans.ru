@@ -64,7 +64,7 @@ from app.pricing_service import (
     masterclass_upgrade_amounts, paid_minimal_masterclass_amount, pricing_entry_map,
     staged_upsell_enabled,
 )
-from app.product_identity import purchased_products
+from app.product_identity import CONFIRMED_PAYMENT_STATUSES, purchased_products
 from app.product_catalog_service import catalog_index, product_public, tariff_public
 from app.public_site_content_service import read_public_site_article
 from app.course_structure_service import (
@@ -2046,9 +2046,39 @@ def reveal_course_application(
     }
 
 
-def access_codes(db: Session, user_id: uuid.UUID) -> set[str]:
+def access_codes(db: Session, user_id: uuid.UUID, *, purchased: bool = False) -> set[str]:
     now = datetime.now(timezone.utc)
-    return set(db.scalars(select(Resource.code).join(UserAccess, UserAccess.resource_id == Resource.id).where(UserAccess.user_id == user_id, UserAccess.revoked_at.is_(None), UserAccess.paused_at.is_(None), (UserAccess.expires_at.is_(None) | (UserAccess.expires_at > now)))).all())
+    query = select(Resource.code).join(UserAccess, UserAccess.resource_id == Resource.id).where(
+        UserAccess.user_id == user_id,
+        UserAccess.revoked_at.is_(None),
+        UserAccess.paused_at.is_(None),
+        UserAccess.expires_at.is_(None) | (UserAccess.expires_at > now),
+    )
+    if purchased:
+        query = query.join(Payment, Payment.id == UserAccess.source_payment_id).where(
+            Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES),
+        )
+    return set(db.scalars(query))
+
+
+def purchased_offer_resources(db: Session, user_id: uuid.UUID) -> set[str]:
+    from app.tilda_service import OFFER_RESOURCES
+
+    # A paid checkout may reuse a right that was granted before the purchase.
+    paid_checkouts = db.scalars(
+        select(OfferCheckout.items)
+        .join(Payment, Payment.id == OfferCheckout.payment_id)
+        .where(Payment.user_id == user_id, Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES))
+    )
+    paid_course_rights = {
+        code for code in access_codes(db, user_id, purchased=True) if code.startswith("ACCESS_")
+    }
+    # Applications included automatically with a course are not separate purchases.
+    return paid_course_rights | {
+        OFFER_RESOURCES.get(item, item)
+        for items in paid_checkouts
+        for item in items
+    }
 
 
 def configured_offer_stage(db: Session, code: str) -> OfferStage:
@@ -2614,15 +2644,10 @@ def build_offers(
     }]
     owned_products.extend(
         {"code": code, "name": product["name"]}
-        for code in digital_product_codes
-        for product in (products[code],)
+        for code, product in products.items()
         if product["resource"] in owned
     )
-    if "ACCESS_CONSULTATION" in owned:
-        owned_products.append({
-            "code": "consultation",
-            "name": products["consultation"]["name"],
-        })
+    paid_resources = owned if user is None else purchased_offer_resources(db, user.id)
     if user is not None and owned_resources_override is None:
         from app.access_routes import account_applications
         from app.application_access_service import APP_CODES, application_access_state
@@ -2641,8 +2666,17 @@ def build_offers(
         owned_products.extend(
             {"code": f"app:{item['code']}", "name": item["title"]}
             for item in applications
-            if item["app"]
+            if item["app"] or item["code"] in paid_resources
         )
+    masterclass_resources = {"ACCESS_MASTERCLASS", "ACCESS_MASTERCLASS_LEGACY"}
+    for item in owned_products:
+        code = item["code"]
+        if code == "masterclass":
+            item["purchased"] = bool(masterclass_purchase or masterclass_resources & paid_resources)
+        elif code.startswith("app:"):
+            item["purchased"] = code.removeprefix("app:") in paid_resources
+        else:
+            item["purchased"] = products[code]["resource"] in paid_resources
     focusable_product_codes = [code for code, _ in missing]
     if discussion_cards:
         focusable_product_codes.append("discussion")

@@ -176,7 +176,10 @@
 .mc-offer-page--compact .mc-offer-summary:empty{display:none}
 .mc-offer-page--compact .mc-offers .mc-owned{gap:0;padding:0;border:0;background:none;color:inherit;min-height:0;box-shadow:none}
 .mc-offer-page--compact .mc-offer-group{margin-top:16px}
-.mc-offer-page--compact :is(.mc-offer-group,.mc-owned)>h2{font-size:18px;font-weight:750;line-height:1.25;margin:0 0 7px}
+.mc-offer-page--compact :is(.mc-offer-group,.mc-owned-group)>h2{font-size:18px;font-weight:750;line-height:1.25;margin:0 0 7px}
+.mc.mc-offer-page .mc-offer-inline-title{font-size:clamp(20px,3vw,26px);font-weight:800;line-height:1.2}
+.mc-offer-contact{margin:18px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:var(--ed-text-size,16px)}
+.mc-offer-contact a{color:var(--ed-work-action,#0879b3);text-decoration:underline;text-underline-offset:.14em;white-space:nowrap}
 .mc-offer-page--compact .mc-offers .offer-grid{gap:8px}
 .mc.mc-offer-page .mc-offer-card--compact{
   grid-template-columns:minmax(0,1fr) max-content;align-items:start;

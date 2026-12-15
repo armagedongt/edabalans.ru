@@ -2587,7 +2587,33 @@ def test_single_offers_stay_concise_and_bundles_list_their_products():
     remaining_client, factory = setup()
     with factory() as db:
         user = db.scalar(select(User).where(User.display_name == "Участник"))
-        for code in ("ACCESS_RECIPES", "ACCESS_CALORIES"):
+        for code, status, items in (
+            ("additions", "paid", ["recipes", "discussion", "dqs"]),
+            ("calories", "pending", ["calories"]),
+        ):
+            payment = Payment(
+                user_id=user.id,
+                source="test",
+                email_at_purchase="member@example.test",
+                product_name_raw=code,
+                currency="RUB",
+                payment_status=status,
+            )
+            db.add(payment)
+            db.flush()
+            if status == "paid":
+                paid_id = payment.id
+            db.add(OfferCheckout(
+                user_id=user.id,
+                checkout_kind="account_offer",
+                offer_code=f"single:{code}",
+                title=code,
+                items=items,
+                amount=2900,
+                expires_at=datetime.now(timezone.utc) + timedelta(days=1),
+                payment_id=payment.id,
+            ))
+        for code in ("ACCESS_RECIPES", "ACCESS_CALORIES", "ACCESS_MASTERCLASS_DISCUSSION", "dqs", "recipes"):
             resource = db.scalar(select(Resource).where(Resource.code == code))
             if resource is None:
                 resource = Resource(code=code, name=code, status="active")
@@ -2597,6 +2623,7 @@ def test_single_offers_stay_concise_and_bundles_list_their_products():
                 user_id=user.id,
                 resource_id=resource.id,
                 source="test",
+                source_payment_id=paid_id if code == "recipes" else None,
                 granted_at=datetime.now(timezone.utc),
             ))
         db.commit()
@@ -2615,6 +2642,12 @@ def test_single_offers_stay_concise_and_bundles_list_their_products():
     assert "Мастер-класс по изменению питания и пищевых привычек" in owned_names
     assert "Система рецептов" in owned_names
     assert "Мини-курс «Калорийный»" in owned_names
+    purchases = {product["code"]: product["purchased"] for product in remaining.json()["owned_products"]}
+    assert purchases["recipes"] is True
+    assert purchases["calories"] is False
+    assert purchases["discussion"] is True
+    assert purchases["app:dqs"] is True
+    assert purchases["app:recipes"] is False
 
 
 def test_bundle_rows_use_the_same_catalog_fields_as_single_cards():
@@ -2927,6 +2960,7 @@ def test_admin_offer_preview_uses_production_offer_builder() -> None:
     assert payload["stage"] == "early"
     assert payload["owned_products"][0]["tariff"] == "С рецептами"
     assert payload["owned_products"][1]["code"] == "recipes"
+    assert all(product["purchased"] for product in payload["owned_products"])
     assert payload["offers"][0]["code"] == "single:calories"
     assert payload["offers"][1]["code"] == "bundle:site-short-consultation"
     assert payload["expires_at"] is not None
