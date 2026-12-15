@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
+import path from 'node:path';
 
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE_URL||'playwright');
+const evidence=process.env.QA_OUT;
+if(evidence)await mkdir(evidence,{recursive:true});
 const root=new URL('../../app/static/',import.meta.url);
 const html=await readFile(new URL('apps/strength.html',root),'utf8');
 const origin='http://127.0.0.1:8897';
@@ -17,13 +20,13 @@ const draft=(session_id,session_number,date='',plan=12)=>({
   session_id,session_number,date,plan,workout_type:1,exercises:catalogue[1],
 });
 const scenarios=[
-  {label:'incomplete',width:350, expected:null, active:'incomplete', legacy:true},
+  {label:'incomplete',width:320, expected:null, active:'incomplete', legacy:true},
   {label:'reuse',width:1440, expected:'valid', drafts:[draft('valid',7)]},
-  {label:'first plan after the last fact',width:350, expected:'next-plan', active:'old-active', drafts:[
+  {label:'first plan after the last fact',width:844, expected:'next-plan', active:'old-active', drafts:[
     draft('old-active',3,today),draft('different-date',7,tomorrow),draft('earlier-blank',8,today,''),
     {...draft('next-plan',9,'',''),weight:42},draft('later-plan',10,today),draft('latest-plan',12),
   ]},
-  {label:'confirmed future date',width:350, expected:'next-day-plan', date:tomorrow, drafts:[
+  {label:'confirmed future date',width:430, expected:'next-day-plan', date:tomorrow, drafts:[
     draft('today-plan',7,today),draft('next-day-plan',8,tomorrow),
   ]},
   {label:'unnumbered plan with an extra exercise',width:350, expected:'fresh-undated', drafts:[
@@ -50,7 +53,9 @@ try{
         fact:true,source:'model_example_at_owner_request'},
       ...(scenario.drafts||[]),
     ];
-    const page=await browser.newPage({viewport:{width:scenario.width,height:900},timezoneId:'Europe/Moscow'});
+    const mobile=scenario.width<900;
+    const page=await browser.newPage({viewport:{width:scenario.width,height:900},timezoneId:'Europe/Moscow',
+      isMobile:mobile,hasTouch:mobile});
     const writes=[],errors=[];
     page.on('pageerror',error=>errors.push(error.message));
     await page.clock.setFixedTime(new Date(today+'T12:00:00Z'));
@@ -89,6 +94,31 @@ try{
       }catch{return route.fulfill({status:404});}
     });
     await page.goto(origin+'/training');
+    const toolbar=page.locator('.st-session-toolbar');
+    await toolbar.waitFor();
+    assert.equal(await page.locator('#strength-app').getAttribute('data-journal-header'),mobile?'mobile':'desktop');
+    assert.equal(await toolbar.locator(':scope > .st-history-controls').isVisible(),!mobile);
+    assert.equal(await toolbar.locator('.st-template-edit').isVisible(),!mobile);
+    if(mobile){
+      const tools=await toolbar.evaluate(node=>{
+        const bounds=selector=>node.querySelector(selector).getBoundingClientRect();
+        const plus=node.querySelector('.st-guided-empty'),play=node.querySelector('.st-guided-entry');
+        return {template:bounds('.st-template-select > summary').right,plus:plus.getBoundingClientRect().left,
+          play:play.getBoundingClientRect().right,toolbar:node.getBoundingClientRect().right,
+          plusColor:getComputedStyle(plus).backgroundColor,playColor:getComputedStyle(play).backgroundColor,
+          squares:['.st-help','.ed-app-account-link','.st-journal-mode-mobile > summary','.st-guided-empty','.st-guided-entry']
+            .map(selector=>[bounds(selector).width,bounds(selector).height]),
+          numberLabelsFit:[...node.parentElement.querySelectorAll('.st-workout-number-label')].every(label=>label.scrollWidth<=label.clientWidth+1),
+          icon:plus.querySelector('svg').getBoundingClientRect().width};
+      });
+      assert(tools.plus>=tools.template-1&&tools.plus<=tools.template+8,JSON.stringify(tools));
+      assert(tools.play<=tools.toolbar+1&&tools.play>=tools.toolbar-8,JSON.stringify(tools));
+      assert.equal(tools.plusColor,'rgb(255, 240, 230)');
+      assert.equal(tools.playColor,scenario.label==='switch'?'rgb(37, 131, 75)':'rgb(49, 166, 94)');
+      assert.deepEqual(tools.squares,Array.from({length:5},()=>[40,40]));
+      assert(tools.numberLabelsFit);
+      assert(tools.icon>=18);
+    }
     const type=scenario.type||1;
     const savedDraft=scenario.drafts?.find(day=>day.session_id===scenario.expected);
     const exercises=savedDraft?.exercises||catalogue[type];
@@ -145,6 +175,50 @@ try{
       assert.deepEqual(prior.session.exercises.map(item=>item.exercise_id),['squat','press']);
     }
     assert.equal(writes.filter(item=>item.session.guided_opened_at!=null).length,1);
+    if(evidence&&scenario.width===844){
+      await page.getByRole('button',{name:'Свернуть тренировку',exact:true}).click();
+      await page.screenshot({path:path.join(evidence,'wide-phone.png')});
+    }
+    if(scenario.legacy){
+      const measureOverview=()=>page.locator('.st-guided-workout').evaluate(dialog=>{
+        const height=selector=>dialog.querySelector(selector).getBoundingClientRect().height;
+        const body=dialog.querySelector('.st-overview-body');
+        return {header:height('.st-overview-header'),date:height('.st-journal-date-text'),
+          box:height('.st-overview-exercise'),overflow:body.scrollWidth>body.clientWidth+1};
+      });
+      const normal=await measureOverview();
+      const cdp=await page.context().newCDPSession(page);
+      const body=await page.locator('.st-overview-content').boundingBox();
+      const fingers=distance=>[0,1].map(id=>({id,x:scenario.width/2+(id?1:-1)*distance/2,y:body.y+72}));
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:fingers(100)});
+      for(const distance of [115,130,150])await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:fingers(distance)});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await page.waitForFunction(()=>document.querySelector('.st-scale-button').value==='150');
+      await cdp.detach();
+      const enlarged=await measureOverview();
+      assert.equal(enlarged.header,normal.header);
+      assert(Math.abs(enlarged.date-normal.date*1.5)<2&&enlarged.box>normal.box,JSON.stringify({normal,enlarged}));
+      assert.equal(enlarged.overflow,false);
+      assert(await page.locator('.st-guided-workout .st-grid-set input').evaluateAll(fields=>{
+        const measure=document.createElement('canvas').getContext('2d');
+        return fields.every(field=>{
+          const style=getComputedStyle(field);
+          measure.font=style.font;
+          return measure.measureText(field.value).width<=field.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)+1;
+        });
+      }),'saved values fit their fields at 150%');
+      if(evidence)await page.screenshot({path:path.join(evidence,'workout-zoom-150-mobile.png')});
+      await page.evaluate(()=>ST.setScale(100));
+      await page.getByRole('button',{name:'Свернуть тренировку',exact:true}).click();
+      const settings=toolbar.locator('.st-journal-mode-mobile > summary');
+      await settings.click();
+      assert.equal(await page.getByRole('button',{name:'Отменить действие',exact:true}).count(),1);
+      assert.equal(await page.getByRole('button',{name:'Повторить действие',exact:true}).count(),1);
+      if(evidence)await page.screenshot({path:path.join(evidence,'mobile-settings.png')});
+      await toolbar.locator('.st-template-select > summary').click();
+      await toolbar.getByRole('button',{name:'Изменить',exact:true}).waitFor();
+      if(evidence)await page.screenshot({path:path.join(evidence,'mobile-templates.png')});
+    }
     assert.deepEqual(errors,[]);
     await page.close();
   }

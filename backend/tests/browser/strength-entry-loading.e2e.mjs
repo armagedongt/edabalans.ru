@@ -20,13 +20,15 @@ async function assertEqualExerciseTools(page){
   buttons.map(button=>[button.getBoundingClientRect().width,button.getBoundingClientRect().height]));
  assert.deepEqual(tools,[tools[0],tools[0]],'Exercise info and remove buttons have equal bounds');
 }
-const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[360,430,768,1440,1919].map(width=>[width,'prefetched','']),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure])];
+const managedClient='00000000-0000-4000-8000-000000000001';
+const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[360,430,768,1440,1919].map(width=>[width,'prefetched','']),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure]),[390,'manager','']];
 for(const [width,mode,failure] of cases){
  console.log('Strength entry case:',JSON.stringify({width,mode,failure}));
  const context=await browser.newContext({viewport:{width,height:900},hasTouch:width<=700,isMobile:width<=700,colorScheme:mode==='prefetched'&&width===360?'dark':'light'}),page=await context.newPage();let releaseInitial,releaseCatalog,timeoutIntercepted;
  let failedOnce=false,catalogFailures=2,mixedHistory=false;
- const initialGate=new Promise(r=>{releaseInitial=r;}),catalogGate=new Promise(r=>{releaseCatalog=r;}),timeoutPhase=new Promise(r=>{timeoutIntercepted=r;});const reads=[],errors=[];
+ const initialGate=new Promise(r=>{releaseInitial=r;}),catalogGate=new Promise(r=>{releaseCatalog=r;}),timeoutPhase=new Promise(r=>{timeoutIntercepted=r;});const reads=[],errors=[],exerciseMedia=[];
  page.on('pageerror',e=>errors.push(e.message));
+ page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/assets/strength-exercises/'))exerciseMedia.push(request.url());});
  await page.route('**/*',async route=>{
   const u=new URL(route.request().url());if(u.hostname!=='127.0.0.1')return route.abort();
   if(['/training','/lk'].includes(u.pathname)){
@@ -35,6 +37,10 @@ for(const [width,mode,failure] of cases){
    return route.fulfill({contentType:'text/html',body});
   }
   if(u.pathname==='/api/account-auth/session'){if(failure==='session-timeout'&&!failedOnce){failedOnce=true;timeoutIntercepted();return;}return route.fulfill({json:{authenticated:true,email:'example@example.test'}});}
+  if(u.pathname==='/api/apps/manager/context'&&mode==='manager')return route.fulfill({json:{
+   ok:true,can_manage:true,selected:{user_id:managedClient,email:'client.long.address@example.test'},
+   actor:{user_id:'owner',email:'owner@example.test'},applications:[],
+  }});
   if(u.pathname==='/api/apps/strength'){
    assert.equal(route.request().method(),'GET','entry performs no writes');const action=u.searchParams.get('action');reads.push(Object.fromEntries(u.searchParams));
    const user={user_id:'fixture',email:'example@example.test'};
@@ -65,13 +71,13 @@ for(const [width,mode,failure] of cases){
    return route.fulfill({json:{ok:true,user,workout:{selected_type:type,version:1,workout_types:[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.name,short_name:guide.short_name,source:'base',active:true,sort_order:1,guide:guide.guide,media_url:guide.media_url}],sessions:u.searchParams.has('catalog_only')?[]:[{session_id:'last',session_number:7,workout_type:2,date:'2026-10-21'}],session_exercises:[{session_id:'last',exercise_id:guide.code,exercise_name:guide.name,sort_order:1}],sets:[{session_id:'last',exercise_id:guide.code,set_number:1,plan_weight:60,plan_reps:10}]}}});
   }
   const pathname=u.pathname.replace(/^\/(assets\/)?/,'');const asset=new URL(pathname,root);if(!asset.href.startsWith(root.href))return route.abort();
-  try{return route.fulfill({contentType:({'.css':'text/css','.js':'text/javascript','.html':'text/html','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'})[path.extname(pathname)]||'application/octet-stream',body:await readFile(asset)});}catch{return route.abort();}
+  try{return route.fulfill({contentType:({'.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.html':'text/html','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'})[path.extname(pathname)]||'application/octet-stream',body:await readFile(asset)});}catch{return route.abort();}
  });
  if(failure.includes('timeout'))await page.clock.install();
  if(mode==='prefetched'&&width===360&&(process.env.QA_BROWSER||'chromium')==='chromium'){
   const dark=await context.newCDPSession(page);await dark.send('Emulation.setAutoDarkModeOverride',{enabled:true});
  }
- await page.goto('http://127.0.0.1:8823'+(mode==='cabinet'?'/lk':'/training'));await page.waitForFunction(()=>document.querySelector('[aria-busy=true]'));
+ await page.goto('http://127.0.0.1:8823'+(mode==='cabinet'?'/lk':'/training')+(mode==='manager'?'?app_user='+managedClient:''));await page.waitForFunction(()=>document.querySelector('[aria-busy=true]'));
  if(failure&&failure!=='catalog-failure'){
   if(failure.includes('timeout')){
    // The visible loader can precede this request on a slow runner.
@@ -95,6 +101,16 @@ for(const [width,mode,failure] of cases){
   await page.locator('.st-session-toolbar :is(.st-mode-tool,.st-journal-mode-mobile summary):visible').first().waitFor();
   await page.getByRole('button',{name:'Попозже',exact:true}).click();
   const toolbar=page.locator('.st-session-toolbar');
+  assert.deepEqual(exerciseMedia,[],'opening the journal does not download exercise demonstrations');
+  if(mode==='manager'){
+   const account=page.locator('.st-journal-account .ed-client-button');
+   await account.waitFor();
+   const client=await account.boundingBox(),navigation=await toolbar.boundingBox();
+   const dates=await page.locator('.st-date-viewport').boundingBox();
+   assert(client.y+client.height<=navigation.y+1&&navigation.y+navigation.height<dates.y);
+   assert(Math.abs(client.x-navigation.x)<8&&Math.abs(client.width-navigation.width)<12);
+   await page.screenshot({path:out+'/manager-mobile.png'});
+  }
   assert.equal(await toolbar.locator('.st-journal-mode-mobile summary').isVisible(),width<=700);
   if(width>700){
    assert.equal(await toolbar.locator('[data-journal-mode-choice]:visible').count(),3);
@@ -181,7 +197,15 @@ for(const [width,mode,failure] of cases){
    for(const view of ['exercise','training']){
     await selectJournalMode(page,view);
     await page.evaluate(()=>{ST.setScale(100);window.scrollTo(0,0);});
-    const measure=()=>page.evaluate(()=>{const card=document.querySelector('[data-axis] article').getBoundingClientRect();return {width:card.width,height:card.height,pageScale:visualViewport.scale,headers:[...document.querySelectorAll('.st-top,.st-session-toolbar')].map(e=>{const r=e.getBoundingClientRect();return {width:r.width,height:r.height};})};});
+    const measure=()=>page.evaluate(()=>{
+     const card=document.querySelector('[data-axis] article').getBoundingClientRect();
+     const dates=document.querySelector('.st-date-track');
+     const dateControls=dates&&['.st-date-cell','.st-session-number','.st-journal-date-text','.st-date-picker svg','.st-toolbar-delete'].map(selector=>{
+      const {width,height}=dates.querySelector(selector).getBoundingClientRect();return {width,height};
+     });
+     return {width:card.width,height:card.height,dateControls,pageScale:visualViewport.scale,
+      headers:[...document.querySelectorAll('.st-top,.st-session-toolbar')].map(e=>{const r=e.getBoundingClientRect();return {width:r.width,height:r.height};})};
+    });
     const before=await measure();
     assert(Math.abs(before.width-284)<1,'historical mobile cards keep their readable width in both views');
     const bounds=await page.locator('[data-axis]').boundingBox(),x=width/2,y=bounds.y+90;
@@ -193,6 +217,26 @@ for(const [width,mode,failure] of cases){
     const after=await measure();
     assert(Math.abs(after.width-before.width*.6)<2&&Math.abs(after.height-before.height*.6)<4,'two fingers scale the entire workout card in both dimensions');
     assert.deepEqual(after.headers,before.headers,'pinching workouts leaves the account and control headers at their original size');
+    if(before.dateControls){
+     assert(Math.abs(before.dateControls[0].width-before.width)<2,'date column matches the exercise column');
+     assert(Math.abs(after.dateControls[0].width-after.width)<2,'the date column stays aligned at 60%');
+     after.dateControls.forEach((rect,index)=>{
+      assert(Math.abs(rect.height-before.dateControls[index].height*.6)<2,JSON.stringify({rect,before,index}));
+     });
+     const strip=await page.locator('.st-date-viewport').boundingBox();
+     const stripFingers=distance=>[0,1].map(id=>({id,x:x+(id?1:-1)*distance/2,y:strip.y+strip.height/2}));
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:stripFingers(80)});
+     for(const distance of [120,160,200])await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:stripFingers(distance)});
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     await page.waitForFunction(()=>document.querySelector('.st-scale-button').value==='150');
+     const enlarged=await measure();
+     assert(Math.abs(enlarged.dateControls[0].width-enlarged.width)<2,'the date column stays aligned at 150%');
+     assert.deepEqual(enlarged.headers,before.headers);
+     enlarged.dateControls.forEach((rect,index)=>{
+      assert(Math.abs(rect.height-before.dateControls[index].height*1.5)<2,JSON.stringify({rect,before,index}));
+     });
+     await page.evaluate(()=>ST.setScale(60));
+    }
     assert.equal(after.pageScale,1,'the workout component zooms without zooming the page');
     assert.equal(await page.locator('.st-scale-button').isVisible(),false,'the old scale picker stays hidden');
     await page.screenshot({path:out+'/pinch-'+view+'-'+width+'.png'});

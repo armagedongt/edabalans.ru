@@ -1616,16 +1616,9 @@
 #strength-app[data-journal-header="desktop"] .st-session-toolbar>.st-toolbar-add.st-guided-empty{
   width:auto;min-width:0;padding-inline:8px;display:inline-flex;gap:4px;
 }
-#strength-app .st-session-toolbar>.st-guided-empty{
-  background:#fff0e6;color:#99441f;border-color:#e9ba9d;
-}
-#strength-app[data-journal-header="mobile"] .st-session-toolbar>.st-guided-entry{order:6}
-#strength-app[data-journal-header="mobile"] .st-session-toolbar>.st-guided-empty{order:0}
 #strength-app[data-journal-header="mobile"] .st-guided-toolbar .st-template-select>summary{
   font-size:clamp(14px,4vw,16px);font-weight:800;
 }
-#strength-app[data-journal-header="mobile"] .st-guided-toolbar>.st-history-controls,
-#strength-app[data-journal-header="mobile"] .st-guided-toolbar .st-header-tools [aria-label="Статистика"]{display:none}
 #strength-app .st-guided-toolbar .st-journal-mode-options{gap:4px;padding:5px;width:max-content;min-width:190px;max-width:calc(100vw - 20px)}
 #strength-app .st-guided-toolbar .st-journal-settings-actions{display:grid;gap:3px;padding-top:4px;border-top:1px solid var(--st-accent-line)}
 #strength-app .st-guided-toolbar .st-journal-history-actions{
@@ -1700,7 +1693,7 @@
 }
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261215-desktop-tools">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261215-mobile-workout-strip">
 <script src="/assets/strength-journal-model.js?v=20261215-all-workouts"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js?v=20261215-guided"></script>
@@ -3607,13 +3600,15 @@ function templatePageOpen(){
   return Boolean(app.modal&&(app.modal.type==='templates'||app.modal.boardType!==undefined));
 }
 function applyJournalScale(){
-  var templates=templatePageOpen(),zoom=app.mainTab==='training'&&!templates?app.scale/100:1;
+  var templates=templatePageOpen();
+  var overview=app.modal?.type==='workoutOverview'||app.modal?.returnOverview;
+  var zoom=!templates&&(app.mainTab==='training'||overview)?app.scale/100:1;
   root.dataset.templatePage=String(templates);
   root.style.setProperty('--st-root-zoom',1);
   root.style.setProperty('--st-canvas-zoom',zoom);
   root.style.zoom=1;
   root.dataset.compactDates=String(zoom<1);
-  // Only the canvas scales. New card controls inherit its zoom automatically.
+  // The navigation remains fixed while the journal, date cards and workout content scale.
   root.style.setProperty('--st-scale',1);
   root.style.setProperty('--st-row-scale',1);
 }
@@ -3767,7 +3762,7 @@ function focusWorkoutOverview(modal){
 function layoutJournalToolbar(){
   var separate=root.querySelector('.st-journal-account'),toolbar=root.querySelector('.st-session-toolbar');
   var header=root.querySelector('.st-top'),email=root.querySelector('.st-top-email');
-  var mobile=root.clientWidth<700;
+  var mobile=root.clientWidth<700||matchMedia('(hover: none) and (pointer: coarse)').matches;
   root.dataset.journalHeader=mobile?'mobile':'desktop';
   if(!separate||!toolbar||!header)return;
   var templates=toolbar.querySelector('.st-template-row');
@@ -3788,6 +3783,7 @@ function layoutJournalToolbar(){
       toolbar.insertBefore(email,templates);
     }
   }
+  if(mobile){toolbar.removeAttribute('data-template-overflow');return;}
   var strip=templates.querySelector('.st-types');
   toolbar.removeAttribute('data-template-overflow');
   toolbar.toggleAttribute('data-template-overflow',strip.clientWidth>0&&strip.scrollWidth>strip.clientWidth+1);
@@ -4085,14 +4081,14 @@ function renderJournalModeControls(){
         '<span class="st-mode-label" aria-hidden="true">'+(mobile?option.title:option.short)+'</span></button>';
     }).join('');
   }
-  const settings=guidedEnabled?'<div class="st-journal-settings-actions">'+
+  const settings='<div class="st-journal-settings-actions">'+
     '<button type="button" class="st-mode-tool" onclick="ST.setMainTab(\'stats\',\'statistics\')">'+journalIcon('statistics')+'<span>Статистика</span></button>'+
     '<div class="st-journal-history-actions" role="group" aria-label="История правок">'+
     '<button type="button" class="st-mode-tool" onclick="ST.undo()" '+(!app.undoStack.length?'disabled':'')+' aria-label="Отменить действие" title="Отменить действие">'+journalIcon('undo')+'</button>'+
-    '<button type="button" class="st-mode-tool" onclick="ST.redo()" '+(!app.redoStack.length?'disabled':'')+' aria-label="Повторить действие" title="Повторить действие">'+journalIcon('redo')+'</button></div></div>':'';
+    '<button type="button" class="st-mode-tool" onclick="ST.redo()" '+(!app.redoStack.length?'disabled':'')+' aria-label="Повторить действие" title="Повторить действие">'+journalIcon('redo')+'</button></div></div>';
   return '<div class="st-journal-mode-buttons" role="group" aria-label="Режим журнала">'+choices(false)+'</div>'+
-    '<details class="st-journal-mode-mobile"><summary aria-label="'+(guidedEnabled?'Настройки журнала':'Выбрать вид журнала')+
-    '" title="'+journalModes[app.journalView].title+'">'+journalIcon(guidedEnabled?'settings':'eye')+'</summary>'+
+    '<details class="st-journal-mode-mobile"><summary aria-label="Настройки журнала" title="'+
+    journalModes[app.journalView].title+'">'+journalIcon('settings')+'</summary>'+
     '<div class="st-journal-mode-options" role="group" aria-label="Управление журналом">'+choices(true)+settings+'</div></details>';
 }
 
@@ -4682,7 +4678,8 @@ function renderHistoryExercise(index,item,order,maxSets,inOverview=false){
     '<section class="st-modern-editor"><div class="st-grid-labels">'+
     (inOverview?'':'<button type="button" class="st-clear-exercise-plan"'+data+' onclick="ST.clearExercisePlan('+args+')" aria-label="Очистить план упражнения" title="Очистить план упражнения" '+(emptyPlan?'disabled':'')+'>×</button>')+
     '<span class="st-plan-label">'+(inOverview?'':renderCopyButton(exercise.id,index,false,'',emptyPlan))+'<span>План</span></span><span class="st-fact-label">'+(inOverview?'':renderCopyButton(exercise.id,index,true,'',!exerciseHasFact(exercise)))+'<span>Факт</span></span><span>RPE</span></div>';
-  exercise.sets.forEach(function(set,setIndex){html+=renderModernSet(index,exercise,setIndex,set);});
+  var previous=previousFactExercise(index,exercise.id);
+  exercise.sets.forEach(function(set,setIndex){html+=renderModernSet(index,exercise,setIndex,set,previous);});
   html+=(inOverview?'':'<div class="st-history-set-space" style="height:calc('+Math.max(0,(maxSets-exercise.sets.length)*33)+'px * var(--st-row-scale,1))"></div>')+
     '<div class="st-exercise-actions">'+(inOverview?'':renderProgressionControls(index,exercise,item))+
     '<div class="st-exercise-action-row">'+renderJournalNotes(index,exercise)+'<div class="st-set-actions" role="group" aria-label="Подходы"><button type="button"'+data+' onclick="ST.addSet('+args+')" aria-label="Добавить подход" title="Добавить подход">＋</button>'+
@@ -5195,9 +5192,20 @@ function updateEditedSet(index,exercise,setIndex,field){
     if(plan && !plan.classList.contains('st-paste-offer'))plan.disabled=!exercise.sets.some(function(set){return !blank(set.planWeight)||!blank(set.planReps);});
     if(fact)fact.disabled=!exerciseHasFact(exercise);
   });
-  if(field.indexOf('fact')===0){root.querySelectorAll('article[data-exercise-id]').forEach(function(other){if(other.dataset.exerciseId!==String(exercise.id))return;var otherIndex=Number(other.dataset.sessionIndex);other.querySelectorAll('.st-grid-set').forEach(function(otherRow,otherSetIndex){['planWeight','planReps'].forEach(function(planField){var el=otherRow.querySelector('[data-field="'+planField+'"]');if(el)el.className=planFieldTone(otherIndex,exercise.id,otherSetIndex,planField,el.value);});});});}
-  var undo=root.querySelector('[aria-label="Отменить действие"]'),redo=root.querySelector('[aria-label="Повторить действие"]');
-  if(undo)undo.disabled=!app.undoStack.length;if(redo)redo.disabled=!app.redoStack.length;
+  if(field.indexOf('fact')===0){
+    root.querySelectorAll('article[data-exercise-id]').forEach(function(other){
+      if(other.dataset.exerciseId!==String(exercise.id))return;
+      var otherIndex=Number(other.dataset.sessionIndex);
+      var previous=previousFactExercise(otherIndex,exercise.id);
+      other.querySelectorAll('.st-grid-set').forEach(function(otherRow,otherSetIndex){
+        otherRow.querySelectorAll('[data-field="planWeight"],[data-field="planReps"]').forEach(function(el){
+          el.className=planFieldTone(otherIndex,exercise.id,otherSetIndex,el.dataset.field,el.value,previous);
+        });
+      });
+    });
+  }
+  root.querySelectorAll('[aria-label="Отменить действие"]').forEach(button=>{button.disabled=!app.undoStack.length;});
+  root.querySelectorAll('[aria-label="Повторить действие"]').forEach(button=>{button.disabled=!app.redoStack.length;});
 }
 
 function previousFactExercise(index,id){
@@ -5205,8 +5213,8 @@ function previousFactExercise(index,id){
   for(var i=index-1;i>=0;i--){var ex=findExercise(sessions[i],id);if(ex && ex.sets.some(function(set){return !blank(set.factWeight)||!blank(set.factReps);}))return ex;}
   return null;
 }
-function planFieldTone(index,id,setIndex,field,value){
-  var previous=previousFactExercise(index,id),set=previous && previous.sets[setIndex];
+function planFieldTone(index,id,setIndex,field,value,previous=previousFactExercise(index,id)){
+  var set=previous?.sets[setIndex];
   return planClass(value,set?set[field==='planWeight'?'factWeight':'factReps']:'');
 }
 
@@ -5214,10 +5222,10 @@ function sizeSetField(input){
   input.style.setProperty('--st-value-length',input.value.length||1);
 }
 
-function renderModernSet(index,exercise,setIndex,set){
+function renderModernSet(index,exercise,setIndex,set,previous){
   var status=StrengthJournalModel.completion(set),arg=index+',this.dataset.exerciseId,'+setIndex;
   var data=' data-exercise-id="'+esc(exercise.id)+'"';
-  function input(field,placeholder,mode){return '<input style="--st-value-length:'+(String(set[field]??'').length||1)+'" oninput="ST.sizeSetField(this)" class="'+(field.indexOf('plan')===0?planFieldTone(index,exercise.id,setIndex,field,set[field]):'')+'"'+data+' data-field="'+field+'" inputmode="'+mode+'" aria-label="'+(field.indexOf('plan')===0?'План':'Факт')+' '+(field.indexOf('Weight')>=0?'вес':'повторения')+'" placeholder="'+placeholder+'" value="'+esc(set[field])+'" onclick="ST.numberClick(event,'+index+','+(field.indexOf('plan')===0)+')" onfocus="ST.numberClick(event,'+index+','+(field.indexOf('plan')===0)+')" onchange="ST.changeField('+arg+',\''+field+'\',this.value)">';}
+  function input(field,placeholder,mode){return '<input style="--st-value-length:'+(String(set[field]??'').length||1)+'" oninput="ST.sizeSetField(this)" class="'+(field.indexOf('plan')===0?planFieldTone(index,exercise.id,setIndex,field,set[field],previous):'')+'"'+data+' data-field="'+field+'" inputmode="'+mode+'" aria-label="'+(field.indexOf('plan')===0?'План':'Факт')+' '+(field.indexOf('Weight')>=0?'вес':'повторения')+'" placeholder="'+placeholder+'" value="'+esc(set[field])+'" onclick="ST.numberClick(event,'+index+','+(field.indexOf('plan')===0)+')" onfocus="ST.numberClick(event,'+index+','+(field.indexOf('plan')===0)+')" onchange="ST.changeField('+arg+',\''+field+'\',this.value)">';}
   var warmup=set.role==='warmup',roleLabel='Подход '+(setIndex+1)+': '+(warmup?'разминочный':'рабочий')+'. Изменить тип подхода';
   return '<div class="st-grid-set"><button class="st-modern-number '+(warmup?'st-warmup':'st-work')+'"'+data+' onclick="ST.toggleSetRole('+arg+')" aria-pressed="'+warmup+'" aria-label="'+roleLabel+'" title="'+roleLabel+'">'+(setIndex+1)+'</button>'+input('planWeight','кг','decimal')+input('planReps','раз','numeric')+
     '<button class="st-set-done '+status+'"'+data+' onclick="ST.completeSet('+arg+')" aria-label="'+({neutral:'Заполнить факт по плану',done:'Выполнено',over:'Перевыполнено',under:'Недовыполнено'}[status])+'" title="'+({neutral:'Заполнить факт по плану',done:'Выполнено',over:'Перевыполнено',under:'Недовыполнено'}[status])+'">✓</button>'+
@@ -5248,8 +5256,9 @@ function renderCurrentExercises(){
           (app.entryMode === 'edit' ? '<span></span>' : '')+'<span class="st-plan-label">'+(app.entryMode === 'edit' ? renderCopyButton(exercise.id,app.selectedIndex,false,'st-plan-copy-label',!findExercise(session,exercise.id)) : '')+'<span>План</span></span>'+
           (app.entryMode === 'train' ? '<span>✓</span>' : '')+'<span class="st-fact-label">'+(app.entryMode === 'edit' ? renderCopyButton(exercise.id,app.selectedIndex,true,'st-fact-copy-label',!exerciseHasFact(exercise)) : '')+'<span>Факт</span></span><span>RPE</span>'+
         '</div>';
+    var previous=previousFactExercise(app.selectedIndex,exercise.id);
     for(var setIndex=0;setIndex<exercise.sets.length;setIndex++){
-      html += renderModernSet(app.selectedIndex,exercise,setIndex,exercise.sets[setIndex]);
+      html += renderModernSet(app.selectedIndex,exercise,setIndex,exercise.sets[setIndex],previous);
     }
     html += '<div class="st-modern-set-actions">'+
       '<button data-exercise-id="'+esc(exercise.id)+'" onclick="ST.addSet(this.dataset.exerciseId)">＋ Подход</button>'+
@@ -5995,7 +6004,7 @@ function renderWorkoutOverview(index,overview,covered){
     (guided?' st-guided-workout':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'">'+
     '<header class="st-overview-header st-modal-heading">'+heading+
     '<button type="button" class="st-overview-icon st-modal-close" onclick="ST.closeModal()" aria-label="'+closeLabel+'" title="'+closeLabel+'">'+journalIcon(guided?'collapse':'close')+'</button></header>'+
-    '<div class="st-overview-body" data-workout-id="'+esc(day.session_id)+'">'+
+    '<div class="st-overview-body" data-workout-id="'+esc(day.session_id)+'"><div class="st-overview-content">'+
     '<div class="st-guided-date-strip">'+journalDateField(index,day)+
     '<button type="button" class="st-guided-estimate" aria-label="Время и расход" aria-expanded="'+(overview.energyOpen===true)+'" onclick="ST.toggleOverviewEnergy()">'+
     '<span class="st-workout-summary" data-guided-estimate>'+workoutNumberSummary(day,true)+'</span></button>'+actual+'</div>'+
@@ -6003,7 +6012,7 @@ function renderWorkoutOverview(index,overview,covered){
     (exercises?'<div class="st-overview-cards">'+exercises+'</div>':'<p>Нет упражнений</p>')+
     (!guided?'<div class="st-modal-actions">'+journalAddExercise(index)+'</div>':'')+
     (overview.calendarDate?'<div class="st-modal-actions"><button type="button" class="st-modal-btn" data-workout-id="'+esc(day.session_id)+'" onclick="ST.jumpToSession(this.dataset.workoutId)">Открыть в журнале</button></div>':'')+
-    '</div>'+renderSessionSaveState()+renderFloatingRpe()+'</section></div>';
+    '</div></div>'+renderSessionSaveState()+renderFloatingRpe()+'</section></div>';
 }
 
 function analyticsDialog(title,content,wide){
@@ -8683,7 +8692,10 @@ function journalTouchDistance(touches){
   return Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
 }
 root.addEventListener('touchstart',function(event){
-  if(event.touches.length!==2||app.mode!=='client'||app.mainTab!=='training'||app.modal||!event.target.closest('.st-journal-canvas'))return;
+  if(event.touches.length!==2||app.mode!=='client')return;
+  const surface=app.modal?.type==='workoutOverview'&&root.dataset.journalHeader==='mobile'?'.st-overview-content':
+    !app.modal&&app.mainTab==='training'?'.st-journal-canvas,.st-date-viewport':null;
+  if(!surface||!event.target.closest(surface))return;
   var distance=journalTouchDistance(event.touches);if(!distance)return;
   journalPinch={distance:distance,scale:app.scale};
   event.preventDefault();
@@ -8694,7 +8706,7 @@ root.addEventListener('touchmove',function(event){
   var scale=Math.max(50,Math.min(150,Math.round(journalPinch.scale*journalTouchDistance(event.touches)/journalPinch.distance/5)*5));
   if(scale===app.scale)return;
   app.scale=scale;
-  // Keep the touched DOM in place until the gesture ends; only resize the canvas.
+  // Keep the touched DOM in place until the gesture ends.
   applyJournalScale();if(resizeJournal)resizeJournal();
 },{passive:false});
 function finishJournalPinch(event){
