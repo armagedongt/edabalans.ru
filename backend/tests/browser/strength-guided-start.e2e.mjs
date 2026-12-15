@@ -48,6 +48,9 @@ const scenarios=[
     {...draft('first-queued',null,'',14),queued_plan:true,created_at:today+'T09:30:00Z',exercises:['bench'],removed_exercise_ids:['pull']},
   ]},
   {label:'switch',width:350, expected:null, active:'other'},
+  {label:'play loads the other template for subsequent journal use',width:390,type:2,expected:'ready-second',drafts:[
+    {...draft('ready-second',12),workout_type:2,exercises:catalogue[2],queued_plan:true,created_at:today+'T10:00:00Z'},
+  ]},
   {label:'legacy server and catalogue unavailable',width:350,type:3,expected:null},
   {label:'catalogue unavailable before first workout',width:350,type:4,expected:null},
 ];
@@ -69,6 +72,7 @@ try{
     const page=await browser.newPage({viewport:{width:scenario.width,height:900},timezoneId:'Europe/Moscow',deviceScaleFactor:2,
       isMobile:mobile,hasTouch:mobile});
     const writes=[],errors=[];
+    let energyReads=0;
     page.on('pageerror',error=>errors.push(error.message));
     await page.clock.setFixedTime(new Date(today+'T12:00:00Z'));
     await page.route(origin+'/**',async route=>{
@@ -84,9 +88,9 @@ try{
         }
         const action=url.searchParams.get('action');
         if(action==='openUser')return route.fulfill({json:{ok:true,user:{...user,can_coach:!!scenario.manager}}});
-        if(action==='getWorkoutEnergy')return route.fulfill({json:{ok:true}});
+        if(action==='getWorkoutEnergy'){energyReads++;return route.fulfill({json:{ok:true}});}
         const type=Number(url.searchParams.get('type'))||1;
-        if(scenario.type===type)return route.fulfill({status:503,json:{ok:false,error:'Тестовый сбой каталога'}});
+        if(scenario.type===type&&type>=3)return route.fulfill({status:503,json:{ok:false,error:'Тестовый сбой каталога'}});
         const workout={selected_type:type,version:1,workout_types:templates,
           ...(url.searchParams.has('initial')&&scenario.type!==3?{template_catalog_ids:catalogue}:{}),
           exercise_catalog:Object.values(catalogue).flat().map(id=>({...exercise(id),active:catalogue[type].includes(id)})),
@@ -193,6 +197,13 @@ try{
       assert.deepEqual(prior.session.exercises.map(item=>item.exercise_id),['squat','press']);
     }
     assert.equal(writes.filter(item=>item.session.guided_opened_at!=null).length,1);
+    if(type===2){
+      await page.getByRole('button',{name:'Свернуть тренировку',exact:true}).click();
+      await page.waitForFunction(()=>!document.querySelector('.st-guided-empty')?.disabled);
+      await toolbar.locator('.st-journal-mode-mobile summary').click();
+      await toolbar.locator('.st-journal-mode-mobile [data-journal-mode-choice="training"]').click();
+      await page.locator('.st-history-row > article').first().waitFor({state:'attached'});
+    }
     if(scenario.overnight){
       await page.getByRole('button',{name:'Свернуть тренировку',exact:true}).click();
       await page.clock.setFixedTime(new Date(tomorrow+'T12:00:00Z'));
@@ -228,9 +239,15 @@ try{
     }
     if(scenario.manager){
       assert.deepEqual(start.session.removed_exercise_ids,['pull']);
+      const currentEnergyReads=energyReads;
+      const factSaved=page.waitForResponse(response=>response.request().method()==='POST'&&
+        response.request().postDataJSON().session.exercises.some(item=>item.sets.some(set=>Number(set.fact_reps)===11)));
       const reps=page.locator('.st-guided-workout input[data-field="factReps"]').first();
       await reps.fill('11');
       await reps.press('Tab');
+      await factSaved;
+      await page.waitForFunction(()=>document.querySelector('.st-workout-overview #st-save-state')?.textContent.includes('Сохранено'));
+      assert.equal(energyReads,currentEnergyReads,'saving a set uses the rules already loaded');
       await page.getByRole('button',{name:'Завершить',exact:true}).click();
       await page.getByRole('button',{name:'Отменить тренировку',exact:true}).click();
       await page.getByText('Введённые результаты и фактическое время будут удалены.',{exact:false}).waitFor();

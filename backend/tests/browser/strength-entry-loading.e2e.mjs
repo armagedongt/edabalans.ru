@@ -26,7 +26,7 @@ for(const [width,mode,failure] of cases){
  const manager=mode==='manager'||mode==='own-manager';
  console.log('Strength entry case:',JSON.stringify({width,mode,failure}));
  const context=await browser.newContext({viewport:{width,height:900},hasTouch:width<=700,isMobile:width<=700,colorScheme:mode==='prefetched'&&width===360?'dark':'light'}),page=await context.newPage();let releaseInitial,releaseCatalog,timeoutIntercepted;
- let failedOnce=false,catalogFailures=2,mixedHistory=false;
+ let failedOnce=false,catalogFailures=1,mixedHistory=false;
  const initialGate=new Promise(r=>{releaseInitial=r;}),catalogGate=new Promise(r=>{releaseCatalog=r;}),timeoutPhase=new Promise(r=>{timeoutIntercepted=r;});const reads=[],errors=[],exerciseMedia=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/assets/strength-exercises/'))exerciseMedia.push(request.url());});
@@ -105,7 +105,10 @@ for(const [width,mode,failure] of cases){
  releaseInitial();
  try{
   await page.locator('.st-session-toolbar :is(.st-mode-tool,.st-journal-mode-mobile summary):visible').first().waitFor();
+  await page.locator('.st-journal-canvas').evaluate(node=>node.dataset.initialCanvas='retained');
   await page.getByRole('button',{name:'Попозже',exact:true}).click();
+  assert.equal(await page.locator('.st-journal-canvas').getAttribute('data-initial-canvas'),'retained');
+  assert(!reads.some(r=>r.catalog_only==='1'),'opening the journal does not fetch another template catalogue');
   const toolbar=page.locator('.st-session-toolbar');
   assert.deepEqual(exerciseMedia,[],'opening the journal does not download exercise demonstrations');
   if(manager){
@@ -278,6 +281,13 @@ for(const [width,mode,failure] of cases){
    const latestBounds=await latest.boundingBox(),dateBounds=await dates.boundingBox();
    assert(latestBounds.x>=dateBounds.x-1&&latestBounds.x+latestBounds.width<=dateBounds.x+dateBounds.width+1,
     'The latest completed workout from another template is in view on first open');
+   const otherTemplateIndex=await latest.locator('..').getAttribute('data-session-index');
+   const otherTemplateCard=page.locator('.st-workout-stack > article[data-session-index="'+otherTemplateIndex+'"]');
+   await otherTemplateCard.locator('.st-card-delete').click();
+   const removal=page.getByRole('dialog',{name:'Удалить упражнение'});
+   await removal.locator('.st-remove-template:enabled').waitFor();
+   assert(reads.some(query=>query.catalog_only==='1'&&query.type==='1'),'opening a cross-template action loads its catalogue');
+   await removal.getByRole('button',{name:'Закрыть',exact:true}).click();
    async function expectOrangeMode(mode){
     const active=page.locator('.st-journal-mode-buttons .st-mode-tool[aria-pressed=true]');
     assert.equal(await active.getAttribute('data-journal-mode-choice'),mode);
@@ -357,8 +367,9 @@ for(const [width,mode,failure] of cases){
    await page.waitForFunction(()=>document.activeElement?.dataset.workoutId==='scale-2');
   }
  }
- assert(reads.some(r=>r.catalog_only==='1'));assert.deepEqual(errors,[]);
- results.push({width,mode,failure,initialTemplates:reads.filter(r=>r.initial).length,backgroundCatalogues:reads.filter(r=>r.catalog_only).length});
+ if(failure==='catalog-failure')assert.equal(reads.filter(r=>r.catalog_only==='1'&&r.type==='1').length,2);
+ assert.deepEqual(errors,[]);
+ results.push({width,mode,failure,initialTemplates:reads.filter(r=>r.initial).length,requestedCatalogues:reads.filter(r=>r.catalog_only).length});
  await context.close();
 }
-await writeFile(out+'/report.json',JSON.stringify(results,null,2));await browser.close();console.log('PASS: direct/cabinet loader waits for first journal; other templates load later');
+await writeFile(out+'/report.json',JSON.stringify(results,null,2));await browser.close();console.log('PASS: direct/cabinet loader waits for first journal; template catalogues are loaded on demand');
