@@ -187,6 +187,47 @@ curl() {
         )
         self.assertIsNotNone(re.search(pull_pattern, "docker compose build \\\n  --pull"))
 
+    @unittest.skipUnless(shutil.which("bash"), "restore selector requires Bash")
+    def test_restore_selects_latest_complete_backup_set_before_touching_databases(self) -> None:
+        source = (REPOSITORY_ROOT / "infra/scripts/test-restore-postgres.sh").read_text(encoding="utf-8")
+        selection, _ = source.split('\ninstall -d -m 700 "${RESTORE_DIR}"', 1)
+        selection = selection.replace('"/var/lock/edabalans-postgres-restore-test.lock"', '"/dev/null"')
+        stubs = """
+source() { :; }
+export S3_ACCESS_KEY_ID=fake S3_SECRET_ACCESS_KEY=fake S3_REGION=fake S3_ENDPOINT=fake
+flock() { return "$LOCK_STATUS"; }
+docker() {
+    case " $* " in
+        *' --prefix postgres/edabalans- '*) printf '%s\\n' "$EDABALANS_KEYS" ;;
+        *' --prefix postgres/nocodb_meta- '*) printf '%s\\n' "$NOCO_KEYS" ;;
+        *) return 90 ;;
+    esac
+}
+"""
+
+        def keys(database: str, stamp: str) -> str:
+            path = f"postgres/{database}-{stamp}.dump"
+            return f"{path}\t{path}.sha256"
+
+        older, newer = "20261214T000000Z", "20261215T000000Z"
+        user_keys = f"{keys('edabalans', newer)}\n{keys('edabalans', older)}"
+        noco_older = keys("nocodb_meta", older)
+        noco_newer = keys("nocodb_meta", newer)
+        cases = (
+            ("partial newer set", f"{noco_older}\npostgres/nocodb_meta-{newer}.dump", "0", 0, older),
+            ("complete newer set", f"{noco_older}\n{noco_newer}", "0", 0, newer),
+            ("no complete set", "None", "0", 1, "No complete PostgreSQL backup set"),
+            ("already locked", noco_newer, "1", 3, "Another PostgreSQL restore test"),
+        )
+        for label, noco_keys, lock_status, exit_code, message in cases:
+            with self.subTest(case=label):
+                result = subprocess.run(
+                    ["bash", "-c", stubs + selection], capture_output=True, text=True,
+                    env={**os.environ, "EDABALANS_KEYS": user_keys, "NOCO_KEYS": noco_keys, "LOCK_STATUS": lock_status},
+                )
+                self.assertEqual(exit_code, result.returncode, result.stderr)
+                self.assertIn(message, result.stdout + result.stderr)
+
     def test_deploy_smoke_checks_the_public_blog_boundary(self) -> None:
         source = (REPOSITORY_ROOT / "infra/deploy/edabalans-deploy").read_text(encoding="utf-8")
 
