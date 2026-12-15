@@ -267,3 +267,32 @@ def test_engine_persists_partial_media_receipt_on_retry(campaign):
     assert receipt.payload_snapshot["media_message_id"]=="photo-already-sent"
     advance_run(session,run,sender)
     assert len(sender.sent)==1 and receipt.status=="sent"
+
+@pytest.mark.parametrize("suffix", ["tg_full", "max_full"])
+def test_edit_of_passed_slot_does_not_queue_a_message(campaign, suffix):
+    from app.main import publish_content
+    from app.schemas import ContentPublishIn
+
+    session, contact = campaign
+    if suffix == "max_full":
+        bot = BotInstance(code="max", username="pilot_max", display_name="MAX", token_env_name="MAX_BOT_TOKEN")
+        session.add(bot)
+        session.flush()
+        contact.bot_instance_id = bot.id
+        session.commit()
+    set_live(session, LiveIn(enabled=True, confirm=True))
+    run = start_run(session, contact.id, "prepurchase_nurture")
+    run.current_step_key = "post_09_delay"
+    run.next_action_at = datetime.now(UTC) + timedelta(days=1)
+    original_time = run.next_action_at
+    code = "tpl_nurture_01_" + suffix
+    approve(session, code, family="already_configured")
+    item = session.scalar(select(ContentItem).where(ContentItem.code == code))
+    publish_content(code, ContentPublishIn(expected_version=item.content_version, body_source="Правка текста",
+                                           purpose="Цель", writer_brief="ТЗ", confirm=True), session)
+    assert item.body_source == "Правка текста"
+    assert not run.context.get("campaign_pending")
+    assert run.next_action_at.replace(tzinfo=UTC) == original_time.replace(tzinfo=UTC)
+    sender = Sender()
+    advance_run(session, run, sender)
+    assert sender.sent == []

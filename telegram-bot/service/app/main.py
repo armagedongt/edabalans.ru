@@ -17,7 +17,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from typing import Literal
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
@@ -26,6 +26,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app import editor_channel_reader, editor_media, editor_pilot
 from app.strength_delivery import router as strength_delivery_router
 from app.customer_lifecycle import reconcile_masterclass_presale_runs, stop_presale_runs_from_purchase_events, stop_runs_for_contact
 from app.database import Base, SessionLocal, engine, get_db
@@ -974,9 +975,15 @@ def bot_admin(request: Request, credentials: HTTPBasicCredentials | None = Depen
     return FileResponse(STATIC_ROOT / page)
 
 
+@app.get("/bot/editor", dependencies=[Depends(require_admin)], include_in_schema=False)
+def editor_pilot_page() -> FileResponse:
+    _pilot_enabled()
+    return FileResponse(STATIC_ROOT / "editor-pilot.html")
+
+
 @app.get("/bot/{asset_name}", include_in_schema=False)
 def bot_admin_asset(asset_name: str) -> FileResponse:
-    if asset_name not in {"admin-favicon.svg", "app.js", "login.js", "styles.css", "module-map.css"}:
+    if asset_name not in {"admin-favicon.svg", "app.js", "login.js", "styles.css", "module-map.css", "editor-pilot.js"}:
         raise HTTPException(404)
     headers = {"Cache-Control": "no-store"} if asset_name == "login.js" else None
     return FileResponse(STATIC_ROOT / asset_name, headers=headers)
@@ -1127,6 +1134,9 @@ def process_update(update: dict, session: Session, *, telegram_source_trusted: b
     update_id = str(update.get("update_id", ""))
     if not update_id:
         raise HTTPException(400, "update_id is required")
+    editor_result = editor_pilot.receive(session, update, settings.telegram_editor_channel_id, trusted=telegram_source_trusted)
+    if editor_result is not None:
+        return editor_result
     if telegram_source_trusted:
         cross_messenger_result = process_cross_messenger_telegram_update(session, update, bridge_max_client)
         if cross_messenger_result is not None:
@@ -1616,6 +1626,135 @@ def cross_messenger_max_webhook(
     return result if result is not None else {"ok": True, "ignored": True}
 
 
+def _pilot_max_adapter() -> MaxClient:
+    return MaxClient("", bot_username=settings.max_bot_username, channel_url=settings.max_channel_url,
+                     contact_url=settings.max_contact_url)
+
+
+def _pilot_enabled() -> None:
+    if not (settings.telegram_editor_channel_id or settings.telegram_mtproto_api_id or settings.telegram_mtproto_api_hash):
+        raise HTTPException(404)
+
+
+@app.get("/bot-api/editor-pilot", dependencies=[Depends(require_admin)])
+def editor_pilot_state(step: int = Query(1, ge=0, le=2**31 - 1), chain: str = editor_pilot.DEFAULT_CHAIN,
+                       session: Session = Depends(get_db)) -> dict:
+    _pilot_enabled()
+    channel = settings.telegram_editor_channel_id
+    state = editor_pilot.chain_state(session, chain, step)
+    active = state["active"]
+    if active:
+        prefix = f"https://t.me/{editor_pilot.PUBLIC_CHANNEL}" if active.get("public_post") else f"https://t.me/c/{channel[4:]}"
+        state["source_url"] = f"{prefix}/{active['message_id']}"
+    posts = session.scalars(select(editor_pilot.PilotPost).where(
+        editor_pilot.PilotPost.channel_id == channel,
+    ).order_by(editor_pilot.PilotPost.revision.desc()).limit(30))
+    state["posts"] = [{"message_id": post.message_id, "url": f"https://t.me/c/{channel[4:]}/{post.message_id}",
+                       "text": (post.source.get("text") or post.source.get("caption") or "Вложение")[:90]}
+                      for post in posts]
+    return state
+
+
+@app.post("/bot-api/editor-pilot/chains", dependencies=[Depends(require_admin)])
+def editor_pilot_create_chain(body: dict[str, str], session: Session = Depends(get_db)) -> dict:
+    _pilot_enabled()
+    return editor_pilot.save_chain(session, body.get("name", ""))
+
+
+@app.put("/bot-api/editor-pilot/chains/{code}", dependencies=[Depends(require_admin)])
+def editor_pilot_rename_chain(code: str, body: dict[str, str], session: Session = Depends(get_db)) -> dict:
+    _pilot_enabled()
+    return editor_pilot.save_chain(session, body.get("name", ""), code)
+
+
+def _pilot_media_root() -> Path:
+    return Path(settings.media_root).resolve() / "editor-pilot"
+
+
+def _pilot_read_public(message_id: int) -> editor_pilot.PilotPost:
+    if not 1 <= message_id < 2**31:
+        raise HTTPException(422, "Проверьте номер поста Telegram.")
+    api_id, api_hash = settings.telegram_mtproto_api_id, settings.telegram_mtproto_api_hash
+    if not api_id and not api_hash:
+        return editor_pilot.read_public_post(message_id)
+    if not api_id or not api_hash:
+        raise HTTPException(503, "Для прямого чтения Telegram нужны оба параметра приложения.")
+    if not settings.telegram_test_bot_token:
+        raise HTTPException(503, "Токен бота для чтения Telegram не настроен.")
+    revision, source = editor_channel_reader.read(
+        editor_pilot.PUBLIC_CHANNEL, message_id, _pilot_media_root(),
+        api_id=api_id, api_hash=api_hash, token=settings.telegram_test_bot_token,
+    )
+    return editor_pilot.PilotPost(channel_id=editor_pilot.PUBLIC_CHANNEL, message_id=message_id,
+                                 revision=revision, source=source)
+
+
+def _pilot_preview(session: Session, post: editor_pilot.PilotPost, keys: list[str]) -> dict:
+    return editor_pilot.prepare_preview(session, post, _pilot_max_adapter(), _pilot_media_root(), client, keys)
+
+
+@app.post("/bot-api/editor-pilot/media", dependencies=[Depends(require_admin)])
+def editor_pilot_upload_media(files: list[UploadFile] = File(...)) -> dict:
+    _pilot_enabled()
+    if sum(file.size or 0 for file in files) > editor_media.MAX_TOTAL_BYTES:
+        raise HTTPException(413, "Общий размер файлов превышает лимит пилота.")
+    return {"keys": editor_media.upload(_pilot_media_root(), [file.file for file in files])}
+
+
+@app.get("/bot-api/editor-pilot/media/{key}", dependencies=[Depends(require_admin)])
+def editor_pilot_view_media(key: str) -> FileResponse:
+    _pilot_enabled()
+    return FileResponse(editor_media.path_for(_pilot_media_root(), key),
+                        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600"})
+
+
+@app.get("/bot-api/editor-pilot/preview-link", dependencies=[Depends(require_admin)])
+def editor_pilot_preview_link(url: str, media_key: list[str] = Query(default=[]),
+                              session: Session = Depends(get_db)) -> dict:
+    _pilot_enabled()
+    post = editor_pilot.find_post_by_link(session, url, settings.telegram_editor_channel_id, _pilot_read_public)
+    return editor_pilot.public_snapshot(_pilot_preview(session, post, media_key))
+
+
+@app.get("/bot-api/editor-pilot/preview/{message_id}", dependencies=[Depends(require_admin)])
+def editor_pilot_preview(message_id: int, session: Session = Depends(get_db)) -> dict:
+    _pilot_enabled()
+    post = session.get(editor_pilot.PilotPost, (settings.telegram_editor_channel_id, message_id))
+    if post is None:
+        raise HTTPException(404)
+    return editor_pilot.public_snapshot(_pilot_preview(session, post, []))
+
+
+@app.put("/bot-api/editor-pilot", dependencies=[Depends(require_admin)])
+def editor_pilot_apply(revision: int, message_id: int | None = None, source_revision: int | None = None,
+                       step: int = Query(1, ge=0, le=2**31 - 1), public_post: bool = False,
+                       chain: str = editor_pilot.DEFAULT_CHAIN, name: str | None = None, media_key: list[str] = Query(default=[]), session: Session = Depends(get_db)) -> dict:
+    _pilot_enabled()
+    post = None
+    if public_post:
+        if message_id is None or not 1 <= message_id < 10**18:
+            raise HTTPException(422, "Укажите номер публичного поста.")
+        post = _pilot_read_public(message_id)
+    elif message_id is not None:
+        post = session.get(editor_pilot.PilotPost, (settings.telegram_editor_channel_id, message_id), with_for_update=True)
+        if post is None:
+            raise HTTPException(404)
+    try:
+        candidate = _pilot_preview(session, post, media_key) if post is not None else None
+        return editor_pilot.publish(session, expected=revision, candidate=candidate, source_revision=source_revision,
+                                    root=_pilot_media_root(), position=step, chain_code=chain, name=name)
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(409, "Состояние изменилось. Обновите страницу.") from None
+
+
+@app.put("/bot-api/editor-pilot/name", dependencies=[Depends(require_admin)])
+def editor_pilot_rename(body: dict[str, str], step: int = Query(1, ge=1, le=2**31 - 1), chain: str = editor_pilot.DEFAULT_CHAIN,
+                        session: Session = Depends(get_db)) -> dict:
+    _pilot_enabled()
+    return {"name": editor_pilot.rename_step(session, step, body.get("name", ""), chain)}
+
+
 @app.get("/bot-api/sequences", dependencies=[Depends(require_admin)])
 def list_sequences(session: Session = Depends(get_db)) -> list[dict]:
     start_graph = module_graph(session, "start_attribution")
@@ -1792,8 +1931,6 @@ def publish_content(content_code: str, body: ContentPublishIn, session: Session 
     item.editorial_status = "approved"
     item.status = "published"
     item.content_version += 1
-    from app.onepage_campaign import queue_added_family
-    queue_added_family(session,item)
     session.commit()
     return authoring_payload(item, content_usages(session).get(item.code, []))
 

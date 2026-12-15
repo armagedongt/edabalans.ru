@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Цепочки · Боты</title>
+  <link rel="stylesheet" href="/assets/site-typography.css">
+  <link rel="stylesheet" href="/assets/admin-workspaces.css">
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f3f5f7; color: #172433; font: 14px/1.45 var(--ed-font-body, Manrope, sans-serif) }
+    main { padding: 12px 14px; display: grid; gap: 8px }
+    h3, p { margin: 0 }
+    h3 { font-size: 13px }
+    .card { min-width: 0; padding: 9px 10px; border: 1px solid #d5e5ee; border-radius: 8px; background: #fff }
+    .source, .row, .chain-controls, .steps, .rename { display: flex; align-items: center; gap: 5px }
+    .row, .chain-controls, .source { flex-wrap: wrap }
+    .chain-controls { min-width: 0 }
+    .chain-controls select { max-width: min(100%, 34ch) }
+    [data-admin-header] .steps { padding: 3px 14px 6px; border-top: 1px solid #d5e5ee; overflow-x: auto }
+    .steps button[data-step] { max-width: 25ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+    .steps button[data-ready="false"] { border-style: dashed }
+    .step-slot { display: flex; align-items: center; gap: 2px; flex: 0 0 auto }
+    .icon-button { display: inline-grid; place-items: center; flex: 0 0 32px; width: 32px; padding: 0 }
+    [data-admin-header] .icon-button { padding: 0 }
+    .icon-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2 }
+    .rename { min-width: 0 }
+    .rename input { width: 18ch; min-width: 0 }
+    .source { flex: 1 1 325px; max-width: 470px; min-width: 0 }
+    .source input { flex: 1 1 180px; width: 100%; min-width: 0 }
+    #post-name { width: min(100%, 21ch) }
+    input, select, button { min-height: 30px; border: 1px solid var(--ed-work-border); border-radius: 8px; background: white; color: inherit; padding: 4px 8px; font: inherit }
+    button { font-weight: 750; color: var(--ed-work-action); cursor: pointer }
+    button:hover:not(:disabled), .steps button[aria-pressed="true"] { background: var(--ed-work-soft, #eaf5fb) }
+    button.primary { color: white; background: var(--ed-work-action); border-color: var(--ed-work-action) }
+    button.primary:hover:not(:disabled) { background: var(--ed-work-action-hover, #066795) }
+    button:disabled { opacity: .5; cursor: default }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 8px }
+    .message { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere }
+    #status { color: #526175; font-size: 12px }
+    #status:not(:empty) { margin-top: 3px }
+    .preview-media { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 5px }
+    .preview-media:not(:empty) { margin-top: 6px }
+    .preview-media :is(img, video) { display: block; width: 100%; max-height: 230px; object-fit: contain; border-radius: 6px; background: #edf2f5 }
+    #media-order { margin: 4px 0; padding-inline-start: 22px }
+    #media-order button { margin-inline-start: 5px }
+    #errors { margin: 4px 0 0; padding-inline-start: 20px; color: #9c4335 }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+    [hidden] { display: none }
+    @media (max-width: 520px) {
+      main { padding-inline: 8px }
+      [data-admin-header] .steps { padding-inline: 8px }
+      .source { max-width: 100% }
+      .source input { flex-basis: 100% }
+    }
+  </style>
+</head>
+<body>
+  <header data-admin-header>
+    <div data-admin-header-row>
+      <div data-admin-identity>
+        <a href="/admin" aria-label="Админка" data-admin-brand><img src="/assets/brain-logo.png" alt=""><span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span></a>
+        <h1 data-admin-workspace="bots">Боты</h1>
+      </div>
+      <div class="chain-controls">
+        <label class="sr-only" for="chain-select">Цепочка</label>
+        <select id="chain-select" disabled></select>
+        <button class="icon-button" id="edit-chain" type="button" aria-label="Изменить название цепочки" title="Изменить название цепочки" disabled>
+          <svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#pencil"></use></svg>
+        </button>
+        <button id="new-chain" type="button" disabled>Новая цепочка</button>
+        <form class="rename" id="chain-form" hidden>
+          <label class="sr-only" for="chain-name">Название цепочки</label>
+          <input id="chain-name" placeholder="Название цепочки" maxlength="80" required>
+          <button class="icon-button primary" type="submit" aria-label="Сохранить цепочку" title="Сохранить цепочку">
+            <svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#check"></use></svg>
+          </button>
+          <button class="icon-button" type="button" id="cancel-chain" aria-label="Отмена" title="Отмена">
+            <svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#x"></use></svg>
+          </button>
+        </form>
+      </div>
+    </div>
+    <div class="steps" id="steps" role="group" aria-label="Посты цепочки"></div>
+  </header>
+  <main>
+    <section class="card">
+      <div class="row">
+        <button type="button" id="add-post" disabled>+ Пост</button>
+        <input id="post-name" aria-label="Название нового поста" placeholder="Название поста" maxlength="80" hidden>
+        <form class="source" id="source">
+          <label class="sr-only" for="post-url">Ссылка на пост Telegram</label>
+          <input id="post-url" type="text" inputmode="url" autocomplete="off" placeholder="Ссылка на пост Telegram" list="post-examples" required>
+          <datalist id="post-examples"></datalist>
+          <button type="submit" id="preview" disabled>Подтянуть</button>
+        </form>
+        <button class="primary" id="apply" disabled>Применить</button>
+        <button id="rollback" disabled>Откатить</button>
+        <button id="choose-media" type="button" hidden>Загрузить оригиналы</button>
+        <button id="copy" type="button" hidden>Скопировать задачу для Codex</button>
+        <input id="media-files" type="file" accept=".jpg,.jpeg,.png,.mp4" multiple hidden aria-label="Оригиналы фото и видео">
+      </div>
+      <p role="status" id="status"></p>
+      <ul id="errors" hidden></ul>
+      <ol id="media-order" hidden></ol>
+    </section>
+    <div class="grid" id="previews" hidden>
+      <article class="card"><h3>Telegram</h3><div class="preview-media" id="telegram-media"></div><div class="message" id="telegram"></div></article>
+      <article class="card"><h3>MAX</h3><div class="preview-media" id="max-media"></div><div class="message" id="max"></div></article>
+    </div>
+  </main>
+  <template id="step-edit-template">
+    <button class="icon-button" type="button" aria-label="Изменить название поста" title="Изменить название поста">
+      <svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#pencil"></use></svg>
+    </button>
+  </template>
+  <template id="step-rename-template">
+    <form class="rename">
+      <label class="sr-only" for="step-name">Название поста</label>
+      <input id="step-name" maxlength="80" required>
+      <button class="icon-button primary" type="submit" aria-label="Сохранить название поста" title="Сохранить название поста">
+        <svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#check"></use></svg>
+      </button>
+      <button class="icon-button" type="button" aria-label="Отменить переименование поста" title="Отменить переименование поста">
+        <svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#x"></use></svg>
+      </button>
+    </form>
+  </template>
+  <script src="/assets/admin-workspaces.js" defer></script>
+  <script src="/admin/messaging/editor-pilot.js" defer></script>
+</body>
+</html>

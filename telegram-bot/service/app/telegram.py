@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import json
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
+from types import SimpleNamespace
+from urllib.parse import quote
 from typing import Any
 
 import httpx
@@ -60,7 +64,6 @@ class TelegramClient:
         form = dict(payload)
         reply_markup = form.get("reply_markup")
         if reply_markup:
-            import json
             form["reply_markup"] = json.dumps(reply_markup, ensure_ascii=False)
         with path.open("rb") as stream, self._client(120) as client:
             response = client.post(f"{self.base_url}/{method}", data=form, files={field: (path.name, stream)})
@@ -70,6 +73,72 @@ class TelegramClient:
         if not data.get("ok"):
             raise TelegramError(data.get("description", "Telegram API upload error"))
         return data["result"]
+
+    @contextmanager
+    def download_file(self, file_id: str):
+        try:
+            result = self.call("getFile", {"file_id": file_id})
+            relative_path = result.get("file_path") if isinstance(result, dict) else None
+            if not relative_path or any(part in {"", ".", ".."} for part in relative_path.split("/")):
+                raise TelegramError("Telegram did not return a usable original file.")
+            path = quote(relative_path, safe="/")
+            if self.api_base_url:
+                url = f"{self.api_base_url}/file/{path}"
+            else:
+                url = f"https://api.telegram.org/file/bot{self.token}/{path}"
+            with self._client(30) as client, client.stream("GET", url) as response:
+                response.raise_for_status()
+                yield response.iter_bytes(65536)
+        except httpx.HTTPError:
+            # The download URL contains the bot token.
+            raise TelegramError("Telegram original file download failed.") from None
+
+    def _send_editor_media(self, chat_id: str, media: list[dict], caption: str, configuration: dict[str, Any]) -> str:
+        # Resume the same delivery even if an editor has since changed the step.
+        if configuration.get("editor_caption"):
+            return self.send_html_message(chat_id, configuration["editor_caption"])
+        separate = len(caption.encode("utf-16-le")) // 2 > 1024
+        if not configuration.get("media_message_id"):
+            displayed_caption = "" if separate else caption
+            if len(media) == 1:
+                entry = media[0]
+                message = SimpleNamespace(body_source=displayed_caption, media_kind=entry["kind"],
+                                          media_path=entry["path"], telegram_file_id=None, title="")
+                message_id = self.send_content(chat_id, message, {})
+            else:
+                message_id = self._send_editor_album(chat_id, media, displayed_caption)
+            if separate:
+                configuration["media_message_id"] = message_id
+                configuration["editor_caption"] = caption
+        else:
+            message_id = configuration["media_message_id"]
+        return self.send_html_message(chat_id, caption) if separate else message_id
+
+    def _send_editor_album(self, chat_id: str, media: list[dict], caption: str) -> str:
+        group = []
+        files = {}
+        with ExitStack() as stack:
+            for index, entry in enumerate(media):
+                key = f"media_{index}"
+                path = Path(entry["path"])
+                kind = entry["kind"]
+                element = {"type": kind, "media": f"attach://{key}"}
+                if kind == "video":
+                    element["supports_streaming"] = True
+                if index == 0 and caption:
+                    element.update(caption=caption, parse_mode="HTML")
+                group.append(element)
+                files[key] = (path.name, stack.enter_context(path.open("rb")))
+            with self._client(120) as client:
+                response = client.post(f"{self.base_url}/sendMediaGroup",
+                                       data={"chat_id": chat_id, "media": json.dumps(group, ensure_ascii=False)},
+                                       files=files)
+        if not response.is_success:
+            raise TelegramError(f"Telegram album upload HTTP {response.status_code}")
+        result = response.json()
+        if not result.get("ok") or not result.get("result"):
+            raise TelegramError(result.get("description", "Telegram album upload error"))
+        return str(result["result"][0]["message_id"])
 
     @staticmethod
     def _reply_markup(configuration: dict[str, Any]) -> dict[str, Any] | None:
@@ -93,8 +162,9 @@ class TelegramClient:
 
     def send_content(self, chat_id: str, content: Any, configuration: dict[str, Any]) -> str:
         rendered_body = content_body_for_telegram(content)
+        if configuration.get("editor_media") or configuration.get("editor_caption"):
+            return self._send_editor_media(chat_id, configuration.get("editor_media", []), rendered_body, configuration)
         if configuration.get("media_separate") and content.media_kind in {"photo", "video", "voice"} and len(rendered_body) > 1024:
-            from types import SimpleNamespace
             media = SimpleNamespace(**vars(content))
             media.body_source = ""
             if not configuration.get("media_message_id"):

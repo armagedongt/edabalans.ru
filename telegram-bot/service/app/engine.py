@@ -594,8 +594,9 @@ def advance_run(
                 )
                 if "{{" in (rendered_content.body_source or "") or "{{" in str(rendered_config):
                     raise RuntimeError(f"Unresolved delivery template: {rendered_content.code}")
-                if delivery.payload_snapshot.get("media_message_id"):
-                    rendered_config = {**rendered_config,"media_message_id":delivery.payload_snapshot["media_message_id"]}
+                for field in ("media_message_id", "editor_caption"):
+                    if delivery.payload_snapshot.get(field):
+                        rendered_config[field] = delivery.payload_snapshot[field]
                 validate_body("sequence_message", rendered_content.body_source)
                 delivery.platform_message_id = sender.send_content(
                     contact.chat_id, rendered_content, rendered_config
@@ -612,8 +613,9 @@ def advance_run(
                     record_family(session, contact, family, content.code, delivery.platform_message_id)
                     run.context = {**run.context, "last_family": family}
             except Exception as exc:
-                if rendered_config and rendered_config.get("media_message_id"):
-                    delivery.payload_snapshot = {**delivery.payload_snapshot,"media_message_id":rendered_config["media_message_id"]}
+                for field in ("media_message_id", "editor_caption"):
+                    if rendered_config and rendered_config.get(field):
+                        delivery.payload_snapshot = {**delivery.payload_snapshot, field: rendered_config[field]}
                 message = str(exc)
                 delivery.error_message = message
                 delivery.error_code = str(_delivery_http_status(exc) or type(exc).__name__)[:80]

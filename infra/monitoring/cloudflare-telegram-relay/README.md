@@ -6,6 +6,7 @@
 
 - `GET /health` — техническая проверка самого relay;
 - `POST /telegram/<method>` — закрытая передача Telegram Bot API;
+- `GET /telegram/file/<file_path>` — закрытая потоковая отдача файлов Telegram без кеширования;
 - `RELAY_TOKEN` хранится только в Cloudflare secrets и `/opt/edabalans/.env`;
 - bot token передаётся только в закрытом заголовке и удаляется перед ответом;
 - Cloudflare observability выключена, чтобы URL и заголовки Telegram-запросов не

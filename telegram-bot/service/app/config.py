@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     telegram_api_base_url: str = ""
     telegram_gateway_token: str = ""
     telegram_channel_id: str = ""
+    telegram_editor_channel_id: str = ""
+    telegram_mtproto_api_id: int = 0
+    telegram_mtproto_api_hash: str = ""
     telegram_polling_enabled: bool = False
     telegram_polling_timeout_seconds: int = 25
     telegram_maintenance_mode: bool = False

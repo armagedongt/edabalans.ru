@@ -111,7 +111,7 @@ class MaxClient:
             if "канал" in normalized_label and "max" in normalized_label:
                 href = self.channel_url
             else:
-                href = self._platform_url(href)
+                href = self._platform_url(html.unescape(href))
             return f'<a href="{html.escape(href, quote=True)}"{attributes}>{label}</a>'
 
         text_value = HTML_LINK_PATTERN.sub(replace_link, value)
@@ -299,7 +299,12 @@ class MaxClient:
         remote_image_url: str | None = None
         media_path = str(getattr(content, "media_path", "") or "")
         media_kind = str(getattr(content, "media_kind", "") or "")
-        if media_kind in {"photo", "video", "video_note"} and media_path:
+        editor_media = configuration.get("editor_media") or []
+        if editor_media:
+            for entry in editor_media:
+                max_type = "image" if entry["kind"] == "photo" else "video"
+                attachments.append({"type": max_type, "payload": self.upload_local_media(max_type, Path(entry["path"]))})
+        elif media_kind in {"photo", "video", "video_note"} and media_path:
             max_type = "image" if media_kind == "photo" else "video"
             if max_type == "image" and media_path.startswith(("https://", "http://")):
                 remote_image_url = media_path
@@ -347,7 +352,7 @@ class MaxClient:
         }
         if attachments:
             body["attachments"] = attachments
-        with self._client(120 if media_path else 20) as client:
+        with self._client(120 if media_path or editor_media else 20) as client:
             response = client.post(
                 f"{MAX_API_BASE}/messages",
                 params={"user_id": user_id},

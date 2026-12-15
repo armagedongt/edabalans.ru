@@ -52,3 +52,25 @@ test("relay strips private headers and forwards the body to Telegram", async () 
   assert.equal(calls[0].options.headers.has("X-Untrusted-Forwarded-Header"), false);
   assert.equal(calls[0].body, JSON.stringify({ timeout: 25 }));
 });
+
+test("file relay requires authentication and streams bytes without caching", async () => {
+  const url = "https://relay.test/telegram/file/videos/file_42.mp4";
+  const env = { RELAY_TOKEN: "private" };
+  const bot = "123456:abcdefghijklmnopqrstuvwxyz";
+  assert.equal((await handleRequest(new Request(url), env)).status, 401);
+  const headers = { "X-Edabalans-Relay-Token": "private", "X-Telegram-Bot-Token": bot };
+  let fetched = 0;
+  const fetcher = async (target, options) => {
+    fetched++;
+    assert.equal(target, `https://api.telegram.org/file/bot${bot}/videos/file_42.mp4`);
+    assert.equal(options.redirect, "manual");
+    assert.equal(options.headers, undefined);
+    return new Response(Uint8Array.from([1, 2, 3]));
+  };
+  const ok = await handleRequest(new Request(url, { headers }), env, fetcher);
+  assert.equal(ok.headers.get("Cache-Control"), "private, no-store");
+  assert.deepEqual([...new Uint8Array(await ok.arrayBuffer())], [1, 2, 3]);
+  const malformed = new Request("https://relay.test/telegram/file/videos/%2Fsecrets.mp4", { headers });
+  assert.equal((await handleRequest(malformed, env, fetcher)).status, 400);
+  assert.equal(fetched, 1);
+});

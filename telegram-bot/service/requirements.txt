@@ -6,4 +6,5 @@ psycopg[binary]==3.3.4
 pydantic-settings==2.15.0
 python-multipart==0.0.22
 SQLAlchemy==2.0.52
+Telethon==1.45.0
 uvicorn==0.52.4
