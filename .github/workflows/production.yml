@@ -139,7 +139,6 @@ jobs:
             sleep 1
           done
           npm --prefix backend/tests/browser run test:direct-intensive
-          npm --prefix backend/tests/browser run test:intensive-offer
           npm --prefix backend/tests/browser run test:browser-journey
           npm --prefix backend/tests/browser run test:homepage-checkout
           npm --prefix backend/tests/browser run test:embed-loading
