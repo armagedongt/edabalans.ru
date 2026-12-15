@@ -124,14 +124,19 @@
   window.addEventListener('edabalans:app-dispose',function(){if(purchasePoll){clearInterval(purchasePoll);purchasePoll=null;}});
   function offerChecklist(items) {
     return items.length ? '<ul class="mc-offer-checklist" role="list">' +
-      items.map(function (item) { return '<li>' + esc(item) + '</li>'; }).join('') + '</ul>' : '';
+      items.map(function (item) {
+        if (typeof item === 'string') return '<li>' + esc(item) + '</li>';
+        return '<li data-owned-product="' + esc(item.code) + '">' + esc(item.label) + '</li>';
+      }).join('') + '</ul>' : '';
   }
   function offerMarkup(data) {
     var owned = data.owned_products || [];
     var ownedCodes = new Set(owned.map(function (product) { return product.code; }));
     var names = data.product_names || {};
     var ownedSection = owned.length ? '<section class="mc-owned"><h2>Уже доступно</h2>' +
-      offerChecklist(owned.map(function (product) { return names[product.code]?.short || product.name; })) + '</section>' : '';
+      offerChecklist(owned.map(function (product) {
+        return {code: product.code, label: names[product.code]?.short || product.name};
+      })) + '</section>' : '';
     var courseApps = {training: 'app:strength', calories: 'app:metabolism'};
     function includedApp(code) {
       var app = courseApps[code];
