@@ -1693,7 +1693,7 @@
 }
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261215-mobile-workout-strip">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261215-queued-plans">
 <script src="/assets/strength-journal-model.js?v=20261215-all-workouts"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js?v=20261215-guided"></script>
@@ -2281,6 +2281,7 @@ function restoreUndo(snapshot){
   app.selectedIndex = Math.max(0,Math.min(Number(snapshot.selectedIndex || 0),app.globalWorkout.sessions.length-1));
   if(templateSessionIndices().indexOf(app.selectedIndex) < 0){ selectLatestTemplateSession(); }
   app.axisTargetSession=app.selectedIndex>=0 && app.globalWorkout.sessions[app.selectedIndex]?app.globalWorkout.sessions[app.selectedIndex].session_id:null;
+  restoreGuidedActive();
 }
 
 
@@ -2471,6 +2472,8 @@ function buildWorkoutModel(raw){
       guidedOpenedAt:row.guided_opened_at??null,
       guidedLastFactAt:row.guided_last_fact_at??null,
       guidedFinishedAt:row.guided_finished_at??null,
+      guidedOriginalDate:row.guided_original_date??null,
+      queuedPlan:row.queued_plan===true,
 
       date:
         row.date
@@ -2888,6 +2891,7 @@ function sessionPayload(session){
     result.guided_finished_at=session.guidedFinishedAt??null;
   }
   if(session.exampleRestoreToken)result.example_restore_token=session.exampleRestoreToken;
+  if(session.queuedPlan)result.queued_plan=true;
   if(Object.hasOwn(session,'actualDuration'))result.actual_duration_minutes=session.actualDuration;
   if(Object.hasOwn(session,'timerStartedAt'))result.timer_started_at=session.timerStartedAt;
   if(Object.hasOwn(session,'timerFinishedAt'))result.timer_finished_at=session.timerFinishedAt;
@@ -3405,9 +3409,9 @@ function sessionTemplateCatalog(type){
   }).sort(function(a,b){return Number(a.sort_order)-Number(b.sort_order);});
 }
 
-function appendTemplateSession(type,catalog=sessionTemplateCatalog(type)){
+function appendTemplateSession(type,catalog=sessionTemplateCatalog(type),queuedPlan=false){
   var sessions=currentWorkout().sessions;
-  sessions.push({session_id:newSessionId(),number:null,createdAt:new Date().toISOString(),source:'app',date:'',status:'planned',workoutType:Number(type),exercises:catalog.map(function(item,index){return {id:item.exercise_id,name:item.exercise_name,sort_order:index+1,note:'',sets:newExerciseSets(item.exercise_id)};})});
+  sessions.push({session_id:newSessionId(),number:null,createdAt:new Date().toISOString(),source:'app',date:'',status:'planned',queuedPlan,workoutType:Number(type),exercises:catalog.map(function(item,index){return {id:item.exercise_id,name:item.exercise_name,sort_order:index+1,note:'',sets:newExerciseSets(item.exercise_id)};})});
   app.journalPendingIds.add(sessions[sessions.length-1].session_id);
   return sessions.length-1;
 }
@@ -3783,6 +3787,12 @@ function layoutJournalToolbar(){
       toolbar.insertBefore(email,templates);
     }
   }
+  var compactControl=toolbar.querySelector('[data-journal-mode-choice="exercise"]')||
+    separate.querySelector('[data-journal-mode-choice="exercise"]');
+  if(compactControl){
+    var controls=mobile?separate:toolbar.querySelector('.st-journal-mode-buttons');
+    if(compactControl.parentNode!==controls)controls.append(compactControl);
+  }
   if(mobile){toolbar.removeAttribute('data-template-overflow');return;}
   var strip=templates.querySelector('.st-types');
   toolbar.removeAttribute('data-template-overflow');
@@ -4073,9 +4083,12 @@ var journalModes={
   training:{title:'По шаблону',short:'Шабл',icon:'template'},
   exercise:{title:'Без пробелов',short:'Сжато',icon:'compact'}
 };
+function canUseCompactJournal(){
+  return APP_CONTEXT.mode==='admin'||APP_CONTEXT.nativeManager===true;
+}
 function renderJournalModeControls(){
   function choices(mobile){
-    return Object.entries(journalModes).map(function(entry){
+    return Object.entries(journalModes).filter(([id])=>id!=='exercise'||(!mobile&&canUseCompactJournal())).map(function(entry){
       var id=entry[0],option=entry[1],selected=id===app.journalView;
       return '<button type="button" class="st-mode-tool" data-journal-mode-choice="'+id+'" onclick="ST.setJournalView(this.dataset.journalModeChoice,'+mobile+')" aria-pressed="'+selected+'" aria-label="'+option.title+'" title="'+option.title+'">'+journalIcon(option.icon)+
         '<span class="st-mode-label" aria-hidden="true">'+(mobile?option.title:option.short)+'</span></button>';
@@ -4100,18 +4113,24 @@ const guidedPromptedUsers = new Set();
 let guidedActive = null;
 let guidedLoading = false;
 
-function initializeGuidedStart(){
+function restoreGuidedActive(){
   guidedActive=null;
   if(!guidedEnabled)return;
   const day=currentWorkout().sessions.filter(session=>session.guidedOpenedAt!=null&&
     session.guidedFinishedAt==null&&session.timerFinishedAt==null&&
     (session.guidedLastFactAt!=null||
       (!guidedSessionHasFact(session)&&session.date>=todayKey()&&
-        ((!app.workouts[session.workoutType]&&!Object.hasOwn(app.templateCatalogIds,session.workoutType))||
+        (session.queuedPlan||(!app.workouts[session.workoutType]&&!Object.hasOwn(app.templateCatalogIds,session.workoutType))||
           isNextGuidedSession(session)))))
     .sort((a,b)=>b.guidedOpenedAt-a.guidedOpenedAt)[0];
+  if(day)guidedActive={id:day.session_id,lastFact:day.guidedLastFactAt};
+  return day;
+}
+
+function initializeGuidedStart(){
+  const day=restoreGuidedActive();
+  if(!guidedEnabled)return;
   if(day){
-    guidedActive={id:day.session_id,lastFact:day.guidedLastFactAt};
     if(day.guidedLastFactAt!=null&&Date.now()-day.guidedLastFactAt>=guidedIdleMs)closeGuidedWorkout(true);
     return;
   }
@@ -4159,21 +4178,28 @@ function guidedTemplateCatalog(type,date){
 function nextGuidedSession(type,date,items){
   const sessions=currentWorkout().sessions;
   const indices=templateSessionIndices(type).filter(index=>sessions[index].source!=='model_example_at_owner_request');
+  const pending=indices.filter(index=>{
+    const day=sessions[index];
+    return !day.dateUnknown&&(!day.date||day.date===date)&&day.timerFinishedAt==null&&
+      day.guidedFinishedAt==null&&!guidedSessionHasFact(day);
+  });
+  const queued=pending.filter(index=>sessions[index].queuedPlan&&sessions[index].exercises.length)
+    .sort((a,b)=>sessions[a].createdAt.localeCompare(sessions[b].createdAt)||
+      StrengthJournalModel.compareSessions(sessions[a],sessions[b]));
+  if(queued.length)return queued[0];
   const recorded=indices.map(index=>sessions[index]).filter(day=>
     guidedSessionHasFact(day)||day.timerFinishedAt!=null||day.guidedFinishedAt!=null);
   const lastNumbered=recorded.filter(day=>day.number).sort(StrengthJournalModel.compareSessions).at(-1);
   const lastRecorded=lastNumbered||recorded.sort(StrengthJournalModel.compareSessions).at(-1);
   const lastRecordedAt=Date.parse(lastRecorded?.createdAt||lastRecorded?.date);
-  const eligible=indices.filter(index=>{
+  const eligible=pending.filter(index=>{
     const day=sessions[index];
     const newer=day.number&&lastNumbered ? day.number>lastNumbered.number :
       !lastRecorded||Date.parse(day.createdAt||day.date)>lastRecordedAt;
-    return newer&&!day.dateUnknown&&(!day.date||day.date===date)&&
-      guidedMatchesTemplate(day,items)&&day.timerFinishedAt==null&&
-      day.guidedFinishedAt==null&&!guidedSessionHasFact(day);
+    return newer&&guidedMatchesTemplate(day,items);
   }).sort((a,b)=>StrengthJournalModel.compareSessions(sessions[a],sessions[b]));
   return eligible.find(index=>sessions[index].exercises.some(exercise=>
-    exercise.sets.some(set=>!blank(set.planWeight)||!blank(set.planReps))))??eligible.at(-1);
+    exercise.sets.some(set=>!blank(set.planWeight)||!blank(set.planReps))));
 }
 
 function isNextGuidedSession(day){
@@ -4571,7 +4597,7 @@ window.addEventListener('resize',function(){
   if(frame)ST.alignTutorialHeader(frame);
 });
 function journalFutureDraft(day){
-  return !day.date&&!day.dateUnknown&&(day.source==='app'||day.number===null)&&!day.exercises.some(function(exercise){
+  return !day.queuedPlan&&!day.date&&!day.dateUnknown&&(day.source==='app'||day.number===null)&&!day.exercises.some(function(exercise){
     return StrengthJournalModel.hasFact(exercise)||exercise.sets.some(function(set){return set.completed;});
   });
 }
@@ -6027,12 +6053,21 @@ function openWorkoutTimePopup(mode,minutes){
 
 function renderWorkoutTimePopup(draft){
   const finishing=draft.mode==='guidedFinish';
+  if(draft.mode==='guidedCancel'){
+    const message=guidedSessionHasFact(modalWorkout())
+      ? 'Введённые результаты и фактическое время будут удалены. План тренировки сохранится.'
+      : 'План сохранится. Эту тренировку можно будет снова открыть через быстрый старт.';
+    return analyticsDialog('Отменить тренировку?', '<p>'+message+'</p>'+
+      '<div class="st-modal-actions"><button type="button" class="st-modal-btn" onclick="ST.closeModal()">Вернуться к тренировке</button>'+
+      '<button type="button" class="st-modal-btn" onclick="ST.cancelGuidedWorkout(true)">Отменить тренировку</button></div>');
+  }
   return analyticsDialog('Фактическое время',
     '<form class="st-workout-time-form st-workout-time-popup" onsubmit="event.preventDefault();ST.saveWorkoutTime(this)">'+
     '<label>Минуты<input class="st-input" name="minutes" type="number" min="1" max="1440" step="1" inputmode="numeric"'+
     (finishing?' required':'')+' value="'+esc(draft.minutes??'')+'"></label>'+
     '<div class="st-modal-actions"><button type="button" class="st-modal-btn" onclick="ST.closeModal()">Отмена</button>'+
-    '<button type="submit" class="st-modal-btn st-modal-save">'+(finishing?'Завершить':'Сохранить')+'</button></div></form>');
+    '<button type="submit" class="st-modal-btn st-modal-save">'+(finishing?'Завершить':'Сохранить')+'</button></div></form>'+
+    (finishing?'<button type="button" class="st-modal-btn" onclick="ST.cancelGuidedWorkout(false)">Отменить тренировку</button>':''));
 }
 
 function renderModal(){
@@ -6184,7 +6219,7 @@ function renderModal(){
   if(app.modal.type === 'tutorial'){
     return '<section class="st-tutorial-frame" role="dialog" aria-modal="true" aria-label="Как пользоваться тренировками">'+
       renderInternalHeader('Как пользоваться тренировками',{close:true,backLabel:'Закрыть справку',active:'tutorial'})+
-      '<iframe src="/assets/strength-tutorial/index.html?v=13" title="Справка по силовым тренировкам" onload="ST.alignTutorialHeader(this)"></iframe></section>';
+      '<iframe src="/assets/strength-tutorial/index.html?v=14" title="Справка по силовым тренировкам" onload="ST.alignTutorialHeader(this)"></iframe></section>';
   }
 
   if(app.modal.type === 'exerciseInfo'){
@@ -6746,7 +6781,8 @@ window.ST = {
     ST.createNextSession(true);
   },
   setJournalView:function(mode,mobile){
-    if(!Object.hasOwn(journalModes,mode))return;
+    if(!Object.hasOwn(journalModes,mode)||(mode==='exercise'&&!canUseCompactJournal()))return;
+    if(mode==='exercise'&&app.journalView===mode&&root.dataset.journalHeader==='mobile')mode='workouts';
     if(app.journalView===mode){
       var menu=root.querySelector('.st-journal-mode-mobile');
       if(mobile&&menu){
@@ -6759,7 +6795,7 @@ window.ST = {
     if(mode==='workouts')app.allExercises=false;
     app.journalFocusSession=null;app.journalBlankEdit=null;
     app.rpeMenu=null;app.axisTargetSession=null;renderWithoutViewportJump();
-    var selector=mobile?'.st-journal-mode-mobile summary':'.st-journal-mode-buttons [aria-pressed="true"]';
+    var selector=mobile?'.st-journal-mode-mobile summary':mode==='exercise'?'[data-journal-mode-choice="exercise"]':'.st-journal-mode-buttons [aria-pressed="true"]';
     root.querySelector(selector)?.focus({preventScroll:true});
   },
   toggleProgression:function(button){
@@ -7640,21 +7676,27 @@ window.ST = {
       }
       if(generation!==clientLoadGeneration||app.modal!==modal)return;
       const items=guidedTemplateCatalog(type,date);
-      if(!items.length){
+      const sessions=currentWorkout().sessions;
+      const next=nextGuidedSession(type,date,items);
+      if(!items.length&&next===undefined){
         ST.openTemplates();
         return;
       }
-      let modelTimeout;
-      const model=await Promise.race([
-        import('/assets/strength-progression-model.mjs?v=20261121-repeat-facts').catch(()=>null),
-        new Promise(resolve=>{modelTimeout=setTimeout(()=>resolve(null),2500);})
-      ]).finally(()=>clearTimeout(modelTimeout));
+      const hasPreparedPlan=day=>day?.queuedPlan&&day.exercises.some(exercise=>exercise.sets.some(set=>
+        !blank(set.planReps)||!blank(set.planWeight)));
+      let model=null;
+      if(!hasPreparedPlan(sessions[next])){
+        let modelTimeout;
+        model=await Promise.race([
+          import('/assets/strength-progression-model.mjs?v=20261121-repeat-facts').catch(()=>null),
+          new Promise(resolve=>{modelTimeout=setTimeout(()=>resolve(null),2500);})
+        ]).finally(()=>clearTimeout(modelTimeout));
+      }
       if(generation!==clientLoadGeneration||app.modal!==modal)return;
       if(date<todayKey()){
         modal.error='Выберите сегодня или более позднюю дату.';
         return;
       }
-      const sessions=currentWorkout().sessions;
       let index=nextGuidedSession(type,date,items);
       app.workoutType=type;
       app.allExercises=false;
@@ -7662,12 +7704,13 @@ window.ST = {
       const reuse=index!==undefined;
       rememberUndo();
       if(!reuse){
-        index=appendTemplateSession(type,items);
+        index=appendTemplateSession(type,items,true);
         app.creatingSession=sessions[index].session_id;
       }
       const day=sessions[index];
+      day.guidedOriginalDate=day.date;
       day.date=date;
-      guidedPlan(index,model,reuse);
+      if(!hasPreparedPlan(day))guidedPlan(index,model,reuse);
       day.guidedOpenedAt=Date.now();
       day.guidedLastFactAt=null;
       day.guidedFinishedAt=null;
@@ -7701,6 +7744,37 @@ window.ST = {
       ? Math.max(1,Math.min(1440,Math.round((last-day.timerStartedAt)/60000))) : null);
     openWorkoutTimePopup('guidedFinish',minutes);
   },
+  cancelGuidedWorkout:function(confirmed){
+    if(app.modal?.type!=='workoutTime'||hasSaveConflict())return;
+    const day=modalWorkout();
+    if(!day||day.session_id!==guidedActive?.id)return;
+    if(!confirmed&&app.modal.timeEditor.mode==='guidedFinish'){
+      app.modal.timeEditor.mode='guidedCancel';
+      renderWithoutViewportJump();
+      root.querySelector('.st-modal-actions button')?.focus({preventScroll:true});
+      return;
+    }
+    if(!confirmed||app.modal.timeEditor.mode!=='guidedCancel')return;
+    rememberUndo();
+    day.exercises.forEach(exercise=>exercise.sets.forEach(set=>{
+      set.factWeight='';set.factReps='';set.rpe='';set.completed=false;
+    }));
+    day.actualDuration=null;
+    day.timerStartedAt=null;
+    day.timerFinishedAt=null;
+    day.guidedOpenedAt=null;
+    day.guidedLastFactAt=null;
+    day.guidedFinishedAt=null;
+    day.clearGuidedStart=true;
+    if(day.guidedOriginalDate!==null)day.date=day.guidedOriginalDate;
+    if(!day.date)day.number=null;
+    guidedActive=null;
+    app.modal=null;
+    cancelPendingSaveForSession(day);
+    saveSessionNow(currentWorkout().sessions.indexOf(day));
+    renderWithoutViewportJump();
+    root.querySelector('.st-guided-entry')?.focus({preventScroll:true});
+  },
 
   createNextSession:function(separate){
 
@@ -7711,7 +7785,7 @@ window.ST = {
     rememberUndo();
 
     var workout = currentWorkout();
-    appendTemplateSession(app.workoutType);
+    appendTemplateSession(app.workoutType,sessionTemplateCatalog(app.workoutType),true);
 
     app.selectedIndex = workout.sessions.length-1;
     app.journalFocusSession=null;

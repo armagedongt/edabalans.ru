@@ -32,8 +32,13 @@ const scenarios=[
   {label:'unnumbered plan with an extra exercise',width:350, expected:'fresh-undated', drafts:[
     {...draft('fresh-undated',null),created_at:today+'T11:00:00Z',exercises:[...catalogue[1],'press']},
   ]},
-  {label:'newest blank draft when no plan is scheduled',width:350, expected:'latest-blank', drafts:[
+  {label:'old blank drafts do not start a workout',width:350, expected:null, drafts:[
     draft('older-blank',7,today,''),draft('latest-blank',8,today,''),
+  ]},
+  {label:'prepared workouts keep their composition and order',width:390,manager:true,expected:'first-queued',drafts:[
+    draft('old-manual',7,today),
+    {...draft('second-queued',null),queued_plan:true,created_at:today+'T10:00:00Z'},
+    {...draft('first-queued',null,'',14),queued_plan:true,created_at:today+'T09:30:00Z',exercises:['bench'],removed_exercise_ids:['pull']},
   ]},
   {label:'switch',width:350, expected:null, active:'other'},
   {label:'legacy server and catalogue unavailable',width:350,type:3,expected:null},
@@ -54,7 +59,7 @@ try{
       ...(scenario.drafts||[]),
     ];
     const mobile=scenario.width<900;
-    const page=await browser.newPage({viewport:{width:scenario.width,height:900},timezoneId:'Europe/Moscow',
+    const page=await browser.newPage({viewport:{width:scenario.width,height:900},timezoneId:'Europe/Moscow',deviceScaleFactor:2,
       isMobile:mobile,hasTouch:mobile});
     const writes=[],errors=[];
     page.on('pageerror',error=>errors.push(error.message));
@@ -62,7 +67,8 @@ try{
     await page.route(origin+'/**',async route=>{
       const url=new URL(route.request().url());
       if(url.pathname==='/training')return route.fulfill({contentType:'text/html; charset=utf-8',body:
-        '<meta name="viewport" content="width=device-width,initial-scale=1"><script>window.EdabalansIdentity={source:"native",email:"guided@example.test"};</script>'+html});
+        '<meta name="viewport" content="width=device-width,initial-scale=1"><script>window.EdabalansIdentity={source:"native",email:"guided@example.test"};'+
+        (scenario.manager?'window.EdabalansAppContext={nativeManager:true};':'')+'</script>'+html});
       if(url.pathname==='/api/apps/strength'){
         const request=route.request();
         if(request.method()==='POST'){
@@ -96,6 +102,8 @@ try{
     await page.goto(origin+'/training');
     const toolbar=page.locator('.st-session-toolbar');
     await toolbar.waitFor();
+    assert.equal(await page.locator('[data-journal-mode-choice="exercise"]').count(),scenario.manager?1:0);
+    if(scenario.manager)assert(await page.locator('.st-journal-account [data-journal-mode-choice="exercise"]').isVisible());
     assert.equal(await page.locator('#strength-app').getAttribute('data-journal-header'),mobile?'mobile':'desktop');
     assert.equal(await toolbar.locator(':scope > .st-history-controls').isVisible(),!mobile);
     assert.equal(await toolbar.locator('.st-template-edit').isVisible(),!mobile);
@@ -175,6 +183,42 @@ try{
       assert.deepEqual(prior.session.exercises.map(item=>item.exercise_id),['squat','press']);
     }
     assert.equal(writes.filter(item=>item.session.guided_opened_at!=null).length,1);
+    if(scenario.manager){
+      assert.deepEqual(start.session.removed_exercise_ids,['pull']);
+      const reps=page.locator('.st-guided-workout input[data-field="factReps"]').first();
+      await reps.fill('11');
+      await reps.press('Tab');
+      await page.getByRole('button',{name:'Завершить',exact:true}).click();
+      await page.getByRole('button',{name:'Отменить тренировку',exact:true}).click();
+      await page.getByText('Введённые результаты и фактическое время будут удалены.',{exact:false}).waitFor();
+      const savedCancellation=page.waitForResponse(response=>response.request().method()==='POST'&&
+        response.request().postDataJSON().session.guided_opened_at===null);
+      await page.getByRole('button',{name:'Отменить тренировку',exact:true}).click();
+      await savedCancellation;
+      assert.equal(writes.at(-1).session.session_id,start.session.session_id);
+      assert.equal(writes.at(-1).session.date,'');
+      assert.equal(writes.at(-1).session.guided_opened_at,null);
+      assert.deepEqual(writes.at(-1).session.exercises,start.session.exercises);
+      await toolbar.locator('.st-journal-mode-mobile summary').click();
+      await toolbar.locator('.st-journal-mode-mobile').getByRole('button',{name:'Отменить действие',exact:true}).click();
+      assert(await page.getByRole('button',{name:'Продолжить тренировку',exact:true}).isVisible());
+      await toolbar.locator('.st-journal-mode-mobile summary').click();
+      await toolbar.locator('.st-journal-mode-mobile').getByRole('button',{name:'Повторить действие',exact:true}).click();
+      assert(await page.getByRole('button',{name:'Начать новую тренировку',exact:true}).isVisible());
+      const compact=page.locator('.st-journal-account [data-journal-mode-choice="exercise"]');
+      await compact.click();
+      assert.equal(await compact.getAttribute('aria-pressed'),'true');
+      await compact.click();
+      assert.equal(await compact.getAttribute('aria-pressed'),'false');
+      const created=page.waitForResponse(response=>response.request().method()==='POST'&&response.request().postDataJSON().session.session_id!==start.session.session_id);
+      await page.getByRole('button',{name:'Добавить пустую тренировку',exact:true}).click();
+      const added=(await created).request().postDataJSON().session;
+      assert.equal(added.queued_plan,true);
+      await page.locator('.st-date-track [data-workout-id="'+added.session_id+'"]').waitFor({state:'attached'});
+      await toolbar.locator('.st-journal-mode-mobile summary').click();
+      await toolbar.locator('.st-journal-mode-mobile [data-journal-mode-choice="training"]').click();
+      await page.locator('.st-date-track [data-workout-id="'+added.session_id+'"]').waitFor({state:'attached'});
+    }
     if(evidence&&scenario.width===844){
       await page.getByRole('button',{name:'Свернуть тренировку',exact:true}).click();
       await page.screenshot({path:path.join(evidence,'wide-phone.png')});
@@ -215,6 +259,17 @@ try{
       assert.equal(await page.getByRole('button',{name:'Отменить действие',exact:true}).count(),1);
       assert.equal(await page.getByRole('button',{name:'Повторить действие',exact:true}).count(),1);
       if(evidence)await page.screenshot({path:path.join(evidence,'mobile-settings.png')});
+      if(evidence){
+        const menu=toolbar.locator('.st-journal-mode-options');
+        await menu.screenshot({path:path.join(evidence,'journal-view.png')});
+        const geometry=await menu.evaluate(node=>{
+          const rect=node.getBoundingClientRect();
+          const box=element=>{const r=element.getBoundingClientRect();return [r.x-rect.x,r.y-rect.y,r.width,r.height].map(Math.round);};
+          return {width:Math.round(rect.width),height:Math.round(rect.height),choices:[...node.querySelectorAll('[data-journal-mode-choice]')].map(box),
+            stats:box(node.querySelector('.st-journal-settings-actions>button')),history:box(node.querySelector('.st-journal-history-actions'))};
+        });
+        console.log('Journal tutorial geometry',JSON.stringify(geometry));
+      }
       await toolbar.locator('.st-template-select > summary').click();
       await toolbar.getByRole('button',{name:'Изменить',exact:true}).waitFor();
       if(evidence)await page.screenshot({path:path.join(evidence,'mobile-templates.png')});

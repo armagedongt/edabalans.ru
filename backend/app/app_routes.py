@@ -1828,6 +1828,8 @@ def strength_payload(db: Session, state: StrengthState, user_id: uuid.UUID, work
             "guided_opened_at": workout.get("guided_opened_at"),
             "guided_last_fact_at": workout.get("guided_last_fact_at"),
             "guided_finished_at": workout.get("guided_finished_at"),
+            "guided_original_date": workout.get("guided_original_date"),
+            "queued_plan": workout.get("queued_plan") is True,
             "removed_exercise_ids": workout.get("removed_exercise_ids", []),
         })
         if workout.get("source") == "model_example_at_owner_request":
@@ -2041,11 +2043,13 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 session_id = requested_session_id or str(uuid.uuid4())
                 number = int((existing or {}).get("session_number") or 0) or None
                 start_from_queue = body.get("start_from_queue") is True
+                exchange_future_plans = start_from_queue and (existing or {}).get("queued_plan") is not True
                 date_value = session.get("date", (existing or {}).get("date")) or ""
                 if start_from_queue:
                     if not existing or not future_workout(existing) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", str(date_value)):
                         raise ValueError("INVALID_SESSION")
                     datetime.strptime(date_value, "%Y-%m-%d")
+                if exchange_future_plans:
                     configured_types = state.workout_types or [{"workout_type": value} for value in (1, 2, 3)]
                     if not any(t["workout_type"] == workout_type and t.get("active") is not False for t in configured_types):
                         raise ValueError("INVALID_WORKOUT_TEMPLATES")
@@ -2070,7 +2074,11 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                     expected = strength_example_restore_token(user.id, session_id, number or 0)
                     if expected and re.fullmatch(r"[0-9a-f]{64}", restore_token) and hmac.compare_digest(expected, restore_token):
                         source = "model_example_at_owner_request"
+                queued_plan = session.pop("queued_plan", False) is True
+                session.pop("guided_original_date", None)
                 item = {**(existing or {}), **session, "session_id": session_id, "workout_type": workout_type, "session_number": number, "updated_at": now, "created_at": (existing or {}).get("created_at") or now, "source": source}
+                if existing is None and source == "app" and queued_plan:
+                    item["queued_plan"] = True
                 timer_start = item.get("timer_started_at")
                 timer_end = item.get("timer_finished_at")
                 guided_open = item.get("guided_opened_at")
@@ -2089,6 +2097,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 ):
                     raise ValueError("INVALID_WORKOUT_TIMER")
                 if guided_open is not None and guided_open != (existing or {}).get("guided_opened_at"):
+                    item["guided_original_date"] = (existing or {}).get("date") or ""
                     try:
                         guided_zone = ZoneInfo(body.get("guided_timezone") or "Europe/Moscow")
                     except (TypeError, ValueError, ZoneInfoNotFoundError) as exc:
@@ -2108,7 +2117,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 previous_exercises = {
                     str(exercise.get("exercise_id")): exercise
                     for exercise in (existing or {}).get("exercises", [])
-                } if not start_from_queue else {}
+                } if not exchange_future_plans else {}
                 for exercise in item.get("exercises", []):
                     previous_exercise = previous_exercises.get(str(exercise.get("exercise_id")), {})
                     previous_sets = {
@@ -2124,7 +2133,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                         if "role" in row and row["role"] not in ("warmup", "work"):
                             raise ValueError("INVALID_SET_ROLE")
                     evidence = exercise.get("progression_evidence")
-                    if not start_from_queue and (
+                    if not exchange_future_plans and (
                         not can_coach or not isinstance(evidence, str)
                         or (evidence and not re.fullmatch(r"facts-v1:[0-9a-f]{1,8}", evidence))
                     ):
@@ -2133,7 +2142,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                             exercise["progression_evidence"] = previous_exercise["progression_evidence"]
                     if "plan_cleared" not in exercise and "plan_cleared" in previous_exercise:
                         exercise["plan_cleared"] = previous_exercise["plan_cleared"]
-                    if not can_coach and not start_from_queue:
+                    if not can_coach and not exchange_future_plans:
                         exercise["coach_note"] = previous_exercise.get("coach_note", "")
                     elif "coach_note" in exercise:
                         if not isinstance(exercise["coach_note"], str) or len(exercise["coach_note"]) > 20000:

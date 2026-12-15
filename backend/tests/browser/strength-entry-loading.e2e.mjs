@@ -11,7 +11,7 @@ async function selectJournalMode(page,mode){
  const root=page.locator('#strength-app');
  if(await root.getAttribute('data-journal-mode')===mode)return;
  const eye=root.locator('.st-journal-mode-mobile summary');
- if(await eye.isVisible())await eye.click();
+ if(mode!=='exercise'&&await eye.isVisible())await eye.click();
  await root.locator('[data-journal-mode-choice="'+mode+'"]:visible').click();
 }
 async function assertEqualExerciseTools(page){
@@ -71,7 +71,12 @@ for(const [width,mode,failure] of cases){
    return route.fulfill({json:{ok:true,user,workout:{selected_type:type,version:1,workout_types:[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.name,short_name:guide.short_name,source:'base',active:true,sort_order:1,guide:guide.guide,media_url:guide.media_url}],sessions:u.searchParams.has('catalog_only')?[]:[{session_id:'last',session_number:7,workout_type:2,date:'2026-10-21'}],session_exercises:[{session_id:'last',exercise_id:guide.code,exercise_name:guide.name,sort_order:1}],sets:[{session_id:'last',exercise_id:guide.code,set_number:1,plan_weight:60,plan_reps:10}]}}});
   }
   const pathname=u.pathname.replace(/^\/(assets\/)?/,'');const asset=new URL(pathname,root);if(!asset.href.startsWith(root.href))return route.abort();
-  try{return route.fulfill({contentType:({'.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.html':'text/html','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'})[path.extname(pathname)]||'application/octet-stream',body:await readFile(asset)});}catch{return route.abort();}
+  try{
+   const body=pathname==='apps/strength.html'&&mode==='prefetched'
+    ? '<script>window.EdabalansAppContext.nativeManager=true;</script>'+fragment
+    : await readFile(asset);
+   return route.fulfill({contentType:({'.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.html':'text/html','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'})[path.extname(pathname)]||'application/octet-stream',body});
+  }catch{return route.abort();}
  });
  if(failure.includes('timeout'))await page.clock.install();
  if(mode==='prefetched'&&width===360&&(process.env.QA_BROWSER||'chromium')==='chromium'){
@@ -108,12 +113,14 @@ for(const [width,mode,failure] of cases){
    const client=await account.boundingBox(),navigation=await toolbar.boundingBox();
    const dates=await page.locator('.st-date-viewport').boundingBox();
    assert(client.y+client.height<=navigation.y+1&&navigation.y+navigation.height<dates.y);
-   assert(Math.abs(client.x-navigation.x)<8&&Math.abs(client.width-navigation.width)<12);
+   const compact=await page.locator('.st-journal-account [data-journal-mode-choice="exercise"]').boundingBox();
+   assert(Math.abs(client.x-navigation.x)<8&&Math.abs(compact.x+compact.width-navigation.x-navigation.width)<12);
+   assert(client.x+client.width<=compact.x&&Math.abs(client.y-compact.y)<8);
    await page.screenshot({path:out+'/manager-mobile.png'});
   }
   assert.equal(await toolbar.locator('.st-journal-mode-mobile summary').isVisible(),width<=700);
   if(width>700){
-   assert.equal(await toolbar.locator('[data-journal-mode-choice]:visible').count(),3);
+   assert.equal(await toolbar.locator('[data-journal-mode-choice]:visible').count(),mode==='prefetched'?3:2);
    assert((await toolbar.locator('.st-guided-entry').boundingBox()).height>=40);
   }
   if(mode==='prefetched'){

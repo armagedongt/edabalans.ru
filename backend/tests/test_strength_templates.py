@@ -284,6 +284,18 @@ def test_draft_gets_a_number_at_date_and_takes_the_oldest_plan_per_exercise():
     assert next_workout["session"]["exercises"][0]["sets"][0]["plan_weight"] == 20
     assert next_workout["workout"]["sessions"][0]["session_number"] == 75
 
+    queued = save(5, {"session_id": "queued", "date": "", "queued_plan": True,
+                      "exercises": [plan(shared, 40)]}, workout_type=2)
+    assert queued["session"]["queued_plan"] is True
+    save(6, {"session_id": "legacy-draft", "date": "", "exercises": []}, workout_type=2)
+    legacy = save(7, {"session_id": "legacy-draft", "date": "2026-12-10"}, workout_type=2, start=True)
+    assert next(row for row in legacy["workout"]["sessions"] if row["session_id"] == "queued")["queued_plan"] is True
+    assert next(row for row in legacy["workout"]["sets"] if row["session_id"] == "queued")["plan_weight"] == 40
+    dated = save(8, {"session_id": "queued", "date": "2026-12-11"}, workout_type=2, start=True)
+    assert dated["session"]["queued_plan"] is True
+    assert dated["session"]["exercises"][0]["sets"][0]["plan_weight"] == 40
+    assert next(row for row in dated["workout"]["sessions"] if row["session_id"] == "queued")["date"] == "2026-12-11"
+
 def test_starting_a_blank_draft_from_the_queue_does_not_leave_an_extra_draft():
     exercise = {"exercise_id": "bench-press", "exercise_name": "Жим штанги"}
     first = {"session_id": "first", "workout_type": 1, "created_at": "2026-12-01",

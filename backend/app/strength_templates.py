@@ -137,7 +137,7 @@ def has_future_plan(exercise: dict) -> bool:
 def take_future_plans(workouts: list[dict], draft: dict, catalogue: list[dict], workout_type: int) -> tuple[list[dict], list[dict]]:
     """Consume one queued plan for each exercise of the chosen workout."""
     future = sorted(
-        (workout for workout in workouts if future_workout(workout)),
+        (workout for workout in workouts if future_workout(workout) and workout.get("queued_plan") is not True),
         key=lambda workout: (str(workout.get("created_at") or ""), int(workout.get("session_number") or 0)),
     )
     wanted = {str(item["exercise_id"]): item for item in catalogue if item["active"] and item.get("catalog_active") is not False}

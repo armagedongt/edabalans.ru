@@ -1129,6 +1129,18 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 #strength-app[data-journal-header="mobile"] .st-session-sticky > .st-journal-account:has(.ed-client-button){
   border-radius:8px 8px 0 0;margin-bottom:calc(-1 * var(--ed-app-header-space,6px));padding-bottom:0;
 }
+#strength-app[data-journal-header="mobile"] .st-session-sticky>.st-journal-account:has(>[data-journal-mode-choice="exercise"]){
+  display:flex;align-items:center;gap:4px;
+}
+#strength-app[data-journal-header="mobile"] .st-journal-account>.st-top-email{flex:1;min-width:0}
+#strength-app[data-journal-header="mobile"] .st-journal-account>[data-journal-mode-choice="exercise"]{
+  display:grid;place-items:center;flex:none;width:var(--st-tool-size);height:var(--st-tool-size);
+  border:1px solid var(--st-accent-line);border-radius:8px;background:#fff;color:var(--st-accent);
+}
+#strength-app[data-journal-header="mobile"] .st-journal-account>[data-journal-mode-choice="exercise"][aria-pressed=true]{
+  background:#fff0e4;color:#94431f;
+}
+#strength-app[data-journal-header="mobile"] .st-journal-account>.st-mode-tool .st-mode-label{display:none}
 #strength-app[data-journal-header="mobile"][data-journal-view="unified"] .st-session-sticky:has(> .st-journal-account .ed-client-button) > .st-session-toolbar{
   border-top-left-radius:0;border-top-right-radius:0;
 }
