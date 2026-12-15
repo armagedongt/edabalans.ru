@@ -54,6 +54,7 @@
 | Какие уведомления существуют, от чего вызываются и что реально отправляли человеку | `knowledge-base/USER_NOTIFICATIONS.md` | `platform.content`; общий договор, оригиналы и доставка — у указанных владельцев |
 | Где искать изображения, как добавлять новые, сжимать и переиспользовать без дублей | [Контур изображений](IMAGE_CATALOG.md) | `platform.content`; карточки и поиск — через `platform.knowledge` |
 | Что существует и как связано | `modules.toml`, `generated/module-map.md` | registry; Markdown — производная |
+| Как соотносятся AGENTS, навыки, карта и Wiki | [Обзор базы знаний](knowledge-base/README.md) | навигатор базы знаний |
 | Что делает конкретный модуль | `knowledge-base/modules/catalog/<module_id>.md` | карточка модуля |
 | Полные правила бизнеса/продукта | `knowledge-base/README.md` и ссылки из карточки | канонический Markdown |
 | Что явно отложено | `plans/README.md` | plan-файл с module id |
