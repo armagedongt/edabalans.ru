@@ -53,8 +53,12 @@
       !hasFact(exercise)&&!sets.some(function(set){return set.completed;});
   }
   function workoutLayout(sessions){
+    function journalDate(session){
+      return session.date||(session.dateUnknown?'':'9999-12-31');
+    }
     var indices=sessions.map(function(_,index){return index;}).sort(function(a,b){
-      return compareTemplateSessions(sessions[a],sessions[b]);
+      var left=sessions[a],right=sessions[b];
+      return journalDate(left).localeCompare(journalDate(right))||compareSessions(left,right);
     });
     return {indices:indices,aligned:true};
   }

@@ -316,7 +316,12 @@ test('workout columns include drafts, with newer dates on the right and distinct
   input.sessions.push({...input.sessions[0],session_id:'same-day-later',number:6});
   input.sessions.push({...input.sessions[0],session_id:'undated-fact',number:7,date:''});
   input.sessions.push({session_id:'empty-undated',number:null,date:'',exercises:[]});
-  assert.deepEqual(workoutLayout(input.sessions).indices,[6,0,2,3,4,5,1,7]);
+  input.sessions.push({session_id:'legacy-unknown',number:8,date:'',dateUnknown:true,exercises:[]});
+  assert.deepEqual(workoutLayout(input.sessions).indices,[8,0,2,3,4,5,1,6,7]);
+  input.sessions[6].exercises=[{sets:[{planReps:8}]}];
+  input.sessions[7].exercises=[{sets:[{factReps:8}]}];
+  assert.deepEqual(workoutLayout(input.sessions).indices,[8,0,2,3,4,5,1,6,7],
+    'changing only fact on undated workouts does not move their columns');
   input.compact=false;
   input.templateOnly=true;
   assert(journalLayout(input).indices.every(index=>input.sessions[index].workoutType===input.type));
