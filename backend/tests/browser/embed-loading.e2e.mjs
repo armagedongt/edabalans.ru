@@ -662,6 +662,7 @@ try {
     const header = navigation.native.locator('#'+app+'-app')
     const switcher = header.getByRole('button',{name:'Выбрать приложение',exact:true})
     await switcher.waitFor()
+    if(app==='strength')await header.getByRole('button',{name:'Попозже',exact:true}).click()
     for(const width of [360,430,768,1440]){
       await navigation.native.setViewportSize({width,height:1000})
       const box=await switcher.boundingBox()
@@ -726,6 +727,7 @@ try {
   await managedStrength.native.setViewportSize({width:1440,height:1000})
   await managedStrength.native.locator('[data-app="strength"]').click()
   const wideToolbar=managedStrength.native.locator('.st-session-toolbar');
+  await managedStrength.native.getByRole('button',{name:'Попозже',exact:true}).click()
   await wideToolbar.getByRole('button',{name:'Выбрать приложение',exact:true}).click()
   const strengthApps=managedStrength.native.getByRole('navigation',{name:'Приложения',exact:true});
   await strengthApps.getByRole('link',{name:'Силовые',exact:true}).waitFor();
