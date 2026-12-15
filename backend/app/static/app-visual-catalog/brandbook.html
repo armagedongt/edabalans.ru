@@ -10,8 +10,11 @@
   <link rel="preload" href="/assets/fonts/unbounded-800-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/site-typography.css?v=20261213-primary-action-white">
   <script defer src="/site-footer.js"></script>
+  <link rel="stylesheet" href="/assets/admin-workspaces.css?v=20261215-brandbook">
+  <script defer src="/assets/admin-workspaces.js?v=20261215-brandbook"></script>
   <title>Брендбук интерфейсов</title>
   <style>
+    #admin-header .admin-workspaces{margin:0}
     *{box-sizing:border-box}
     body{margin:0;color:var(--ed-color-ink);background:#f4f9fc}
     main{--example-radius:8px;max-width:980px;margin:auto;padding:clamp(16px,3vw,28px)}
@@ -130,7 +133,7 @@
     <h1>Брендбук интерфейсов</h1>
     <p class="brandbook-notice">Шаблоны шапки и формы работают без сохранения данных.</p>
     <nav class="brandbook-index" aria-label="Разделы брендбука">
-      <a href="#rules">Как использовать</a><a href="#palette">Цвета</a><a href="#category-colors">Категории</a><a href="#type">Шрифты</a><a href="#buttons">Кнопки и статусы</a><a href="#favorites">Избранное</a><a href="#headers">Шапки</a><a href="#forms">Формы</a><a href="#dialogs">Окна</a><a href="#courses">Навигация курса</a><a href="#footers">Подвалы</a><a href="#interactive">Рабочие компоненты</a><a href="#icons">Иконки</a>
+      <a href="#rules">Как использовать</a><a href="#palette">Цвета</a><a href="#category-colors">Категории</a><a href="#type">Шрифты</a><a href="#buttons">Кнопки и статусы</a><a href="#favorites">Избранное</a><a href="#headers">Шапки</a><a href="#admin-header">Админка и CRM</a><a href="#forms">Формы</a><a href="#dialogs">Окна</a><a href="#courses">Навигация курса</a><a href="#footers">Подвалы</a><a href="#interactive">Рабочие компоненты</a><a href="#icons">Иконки</a>
     </nav>
     <section id="rules">
       <h2>Как использовать образцы</h2>
@@ -187,6 +190,25 @@
       <details class="brandbook-dev">
         <summary>Разработчику: профиль шапки</summary>
         <p>Это шаблон компоновки, не новый общий контроллер и не универсальная высота. Оболочки и положение аккаунта описаны в <a href="https://github.com/armagedongt/edabalans.ru/blob/main/docs/APPLICATION_PLATFORM.md">APPLICATION_PLATFORM.md</a>. Выбор приложения и клиента подключает <code>app-client-picker.mjs</code>. Действующие административные входы и владельцы собраны в <a href="https://github.com/armagedongt/edabalans.ru/blob/main/docs/ADMIN_ARCHITECTURE.md">ADMIN_ARCHITECTURE.md</a>.</p>
+      </details>
+    </section>
+    <section id="admin-header">
+      <h2>Административная шапка</h2>
+      <p>Рабочий профиль для админки и CRM. Название открывает общий список экранов; выбор клиента и действия остаются у своего экрана.</p>
+      <header data-admin-header aria-label="Пример административной шапки">
+        <div data-admin-header-row>
+          <div data-admin-identity>
+            <a data-admin-brand href="#rules" aria-label="К правилам брендбука"><img src="/assets/brain-logo.png" alt=""><span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span></a>
+            <h1 data-admin-workspace="clients">CRM</h1>
+          </div>
+        </div>
+      </header>
+      <p>Действующий общий компонент: меню открывается по названию, закрывается по Escape и нажатию снаружи. Пункты ведут на рабочие экраны с их обычной проверкой доступа. Пример не загружает клиентов и не сохраняет данные.</p>
+      <p><strong>Принятый локальный эталон.</strong> Уточнённый левый блок от 12.12.2026 описан отдельно у владельца. Он ещё отличается от этой действующей оболочки и не означает, что все экраны уже обновлены.</p>
+      <details class="brandbook-dev">
+        <summary>Разработчику: компонент, статус и первый HTML</summary>
+        <p>Разметка примера использует <code>admin-workspaces.css/js</code>, без отдельной копии стилей. Точные роли и локальный эталон — в <a href="https://github.com/armagedongt/edabalans.ru/blob/main/docs/ADMIN_ARCHITECTURE.md#общая-шапка-рабочих-экранов">контракте административной шапки</a>; предметная компоновка CRM — в <a href="https://github.com/armagedongt/edabalans.ru/blob/main/docs/CRM_CLIENT_BOARD.md#шапка-и-рабочие-окна">контракте рабочего экрана</a>.</p>
+        <p><a href="https://github.com/armagedongt/edabalans.ru/blob/main/docs/ADMIN_ARCHITECTURE.md#иконки-при-первом-показе">Контракт первого HTML</a>: постоянные значки серверной шапки уже находятся в ответе, не ждут API и отдельного SVG. Данные управляют доступностью действия. В этом небольшом образце только навигация; серверный рендер значков описан у владельца.</p>
       </details>
     </section>
     <section id="forms">

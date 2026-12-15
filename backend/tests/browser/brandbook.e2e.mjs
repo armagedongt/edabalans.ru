@@ -15,12 +15,13 @@ const run = path.join(evidenceRoot, new Date().toISOString().replaceAll(':','-')
 await mkdir(run, {recursive:true});
 // Baseline widths and both sides of the course layout (480) and owner's
 // full-screen documents dialog (600) breakpoints. No production services run.
-const widths = [360,430,479,480,481,599,600,601,720,721,768,1440];
+const adminOnly = process.env.QA_FOCUS === 'admin';
+const widths = adminOnly ? [360,430,679,680,681,768,949,950,951,1440] : [360,430,479,480,481,599,600,601,679,680,681,720,721,768,949,950,951,1440];
 const baseline = new Set([360,430,768,1440]);
 const results = [];
 const brandbook = await readFile(path.join(staticRoot,'app-visual-catalog','brandbook.html'));
 const sourceHashes = {};
-for(const name of ['app-visual-catalog/brandbook.html','site-footer.js','site-typography.css'])sourceHashes[name]=createHash('sha256').update(await readFile(path.join(staticRoot,name))).digest('hex');
+for(const name of ['app-visual-catalog/brandbook.html','site-footer.js','site-typography.css','admin-workspaces.css','admin-workspaces.js'])sourceHashes[name]=createHash('sha256').update(await readFile(path.join(staticRoot,name))).digest('hex');
 const browser = await chromium.launch({headless:true});
 const mime = {'.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.mjs':'application/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
 const legalPage = (offer=false) => '<!doctype html><html lang="ru"><head><meta charset="utf-8"><link rel="stylesheet" href="/assets/site-typography.css"></head><body><main><h1>'+(offer?'Оферта':'Документы')+'</h1>'+(offer?'':'<a href="/legal/offer">Оферта</a>')+'<p>Проверочный текст документа вне области изменений брендбука.</p>'.repeat(45)+'</main></body></html>';
@@ -29,6 +30,7 @@ const box = locator => locator.evaluate(el => {
   return {x:r.x,y:r.y,width:r.width,height:r.height,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,font:s.fontFamily,size:s.fontSize,overflow:s.overflow,background:s.backgroundColor};
 });
 async function screenshot(page,name,locator=null,fullPage=true){
+  if(process.env.QA_NO_SCREENSHOTS === '1')return;
   if(locator)await locator.screenshot({path:path.join(run,name+'.png')});
   else await page.screenshot({path:path.join(run,name+'.png'),fullPage});
 }
@@ -67,6 +69,32 @@ try {
       assert.ok(font.loaded>0&&font.available&&font.body.includes('Manrope'),'Real local Manrope is loaded before geometry checks');row.font=font;
       const initial=await page.evaluate(()=>({body:document.body.scrollWidth,viewport:document.documentElement.clientWidth}));
       assert.ok(initial.body<=initial.viewport+1,'Ordinary examples do not create page-wide horizontal scrolling: '+JSON.stringify(initial));row.page=initial;
+      const admin=page.locator('[data-admin-header][aria-label="Пример административной шапки"]'),workspace=admin.locator('.admin-workspaces'),workspaceTrigger=workspace.locator('summary');
+      await workspaceTrigger.waitFor();
+      assert.equal(await workspace.locator('nav [aria-current="page"]').textContent(),'CRM');
+      const adminBox=await box(admin),adminRow=await box(admin.locator('[data-admin-header-row]'));
+      inside(adminRow,adminBox,'Administrative header row');inside(await box(workspaceTrigger),adminBox,'Administrative screen switcher');
+      const ownerMinHeight=await admin.locator('[data-admin-header-row]').evaluate(el=>parseFloat(getComputedStyle(el).minHeight));
+      assert.ok(adminRow.height<=ownerMinHeight+1,'Catalogue spacing does not increase the owning header height');
+      assert.ok((await workspaceTrigger.textContent()).includes('CRM'),'Screen identity remains readable');
+      assert.equal(await admin.locator('img').evaluate(el=>el.complete&&el.naturalWidth>0),true,'Current project sign loads');
+      const brandFont=await admin.locator('[data-admin-brand]').evaluate(el=>getComputedStyle(el).fontFamily);
+      assert.ok(brandFont.includes('Unbounded'),'Admin brand uses its owning font');
+      await workspaceTrigger.click();assert.equal(await workspace.evaluate(el=>el.open),true);
+      const workspaceMenu=await box(workspace.locator('nav'));inside(workspaceMenu,{x:0,width},'Open workspace menu');
+      assert.equal(await workspace.locator('nav a').first().getAttribute('href'),'/admin');
+      if(baseline.has(width))await screenshot(page,width+'-admin-menu',workspace.locator('nav'));
+      await page.keyboard.press('Escape');assert.equal(await workspace.evaluate(el=>el.open),false);assert.equal(await workspaceTrigger.evaluate(el=>el===document.activeElement),true);
+      await workspaceTrigger.click();await page.locator('#admin-header h2').click();assert.equal(await workspace.evaluate(el=>el.open),false,'Outside press closes native workspace menu');
+      assert.ok((await page.locator('#admin-header').textContent()).includes('Принятый локальный эталон'),'Local approval is separate from the current component');
+      assert.equal(await page.locator('#admin-header a[href$="#иконки-при-первом-показе"]').count(),1,'First HTML contract has an owning source');
+      row.admin={row:adminRow,font:brandFont,menu:workspaceMenu};
+      if(baseline.has(width))await screenshot(page,width+'-admin-header',page.locator('#admin-header'));
+      if(adminOnly){
+        assert.equal(mutations.length,0);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
+        assert.ok(!requests.some(request=>/client-board|client-diary/.test(request.path)),'Sample does not load a protected working screen');
+        row.status='passed';row.requests=requests;results.push(row);console.log(width+': current administrative header, menu, focus and status passed');continue;
+      }
       const navigation=page.getByRole('navigation',{name:'Разделы брендбука'});
       const anchors=await navigation.locator('a').evaluateAll(nodes=>nodes.map(el=>el.getAttribute('href')));
       assert.ok(anchors.includes('#headers')&&anchors.includes('#forms')&&anchors.includes('#dialogs'),'New samples are directly reachable');
