@@ -469,7 +469,7 @@ class ProjectVoiceManifestTests(unittest.TestCase):
         self.assertIn("skill `edabalans-librarian`", agents)
         self.assertIn("install_edabalans_writer_skill.py --check", agents)
         self.assertIn("install_edabalans_librarian_skill.py --check", agents)
-        self.assertIn("Слово «автономно» не отменяет предстартовый аудит", agents)
+        self.assertIn("Просьба продолжать самостоятельно включает автономный режим и предстартовый аудит", agents)
         self.assertIn("Для ясной задачи ничего не спрашивать", writer_skill)
         self.assertIn("ближайшую принятую авторскую основу", librarian_skill)
         self.assertIn("каждый раз читать всю", librarian_skill)
