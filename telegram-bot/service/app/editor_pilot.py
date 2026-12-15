@@ -400,9 +400,15 @@ def prepare_preview(session: Session, record: PilotPost, adapter: MaxClient, roo
                 if len(keys) != len(descriptions):
                     raise TelegramError("Telegram did not supply all files.")
                 media = editor_media.resolve(root, keys)
-            except (HTTPException, TelegramError, OSError):
+            except (HTTPException, TelegramError, OSError) as error:
                 needs_originals = True
-                errors.append("Оригиналы пока недоступны боту. Загрузите все файлы вручную или повторите получение.")
+                if isinstance(error, TelegramError) and "file is too big" in str(error).lower():
+                    message = "Telegram отдаёт боту файлы до 20 МБ. Загрузите видео в MP4 до 48 МБ вручную."
+                    if len(descriptions) > 1:
+                        message += " Для альбома выберите сразу все файлы в исходном порядке."
+                    errors.append(message)
+                else:
+                    errors.append("Оригиналы пока недоступны боту. Загрузите все файлы вручную или повторите получение.")
     snapshot = preview(record, adapter, source=source, has_media=bool(media) or needs_originals)
     snapshot.update(source_revision=revision, media=media, needs_originals=needs_originals)
     snapshot["errors"] = errors + snapshot["errors"]

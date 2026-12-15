@@ -175,9 +175,12 @@ def test_pilot_media_upload_editorial_album_preview_publish_and_delivery(tmp_pat
     def fake_download(request):
         if request.url.path.endswith("/getFile"):
             source = json.loads(request.content)["file_id"]
+            if source == "large-video":
+                return httpx.Response(400, json={"ok": False, "description": "Bad Request: file is too big"})
             return httpx.Response(200, json={"ok": True, "result": {"file_path": "media/" + source}})
         assert request.url.host == "api.telegram.org"
-        return httpx.Response(200, content=png if request.url.path.endswith("photo") else mp4_header)
+        filename = request.url.path.rsplit("/", 1)[-1]
+        return httpx.Response(200, content=png if filename.startswith("photo") else mp4_header)
 
     monkeypatch.setattr(main, "client", lambda: TelegramClient("fixture", transport=httpx.MockTransport(fake_download)))
     sources = {
@@ -185,9 +188,12 @@ def test_pilot_media_upload_editorial_album_preview_publish_and_delivery(tmp_pat
         12: {"caption": "Видео", "video": {"file_id": "video"}},
         13: {"caption": "Галерея " + "а" * 1100, "media_group_id": "album", "video": {"file_id": "video"}},
         14: {"media_group_id": "album", "photo": [{"file_id": "photo"}]},
+        15: {"caption": "Большое видео", "video": {"file_id": "large-video"}},
+        16: {"caption": "Фото 1 и 2", "media_group_id": "photos", "photo": [{"file_id": "photo-first"}]},
+        17: {"media_group_id": "photos", "photo": [{"file_id": "photo-second"}]},
     }
     with Session(engine) as session:
-        for message_id in (14, 11, 12, 13):
+        for message_id in (14, 17, 11, 12, 13, 15, 16):
             record = editor_pilot.PilotPost(channel_id="-10011", message_id=message_id, revision=message_id,
                                            source={**sources[message_id], "chat": {"id": -10011}})
             session.add(record)
@@ -197,6 +203,20 @@ def test_pilot_media_upload_editorial_album_preview_publish_and_delivery(tmp_pat
         "url": "https://t.me/c/11/13", "media_key": staged[0],
     }).json()
     assert partial["needs_originals"] and any("Не хватает видео" in error for error in partial["errors"])
+
+    failure = web.get(api + "/preview/15", auth=auth).json()
+    assert failure["needs_originals"] and any("20 МБ" in error and "48 МБ" in error for error in failure["errors"])
+    clip = mp4_header.ljust(26_239_159, b"\x00")
+    upload = web.post(api + "/media", auth=auth, files=[("files", ("large.mp4", clip))])
+    assert upload.status_code == 200
+    large_key, = upload.json()["keys"]
+    manual = web.get(api + "/preview-link", auth=auth, params={"url": "https://t.me/c/11/15", "media_key": large_key}).json()
+    assert not manual["errors"] and manual["media"] == [{"kind": "video", "key": large_key}]
+    assert web.get(f"{api}/media/{large_key}", auth=auth).content == clip
+
+    photos = web.get(api + "/preview/17", auth=auth).json()
+    assert not photos["errors"] and photos["variants"]["telegram"] == "Фото 1 и 2"
+    assert [entry["kind"] for entry in photos["media"]] == ["photo", "photo"]
 
     def timeout(_request):
         raise httpx.ReadTimeout("getFile unavailable")
