@@ -11,6 +11,19 @@
     * { box-sizing: border-box }
     body { margin: 0; background: #f3f5f7; color: #172433; font: 14px/1.45 var(--ed-font-body, Manrope, sans-serif) }
     main { padding: 12px 14px; display: grid; gap: 8px }
+    .workspace { grid-template-columns: minmax(0, 1fr) minmax(235px, 290px); align-items: start; grid-template-areas: "editor feed" }
+    .editor { min-width: 0; grid-area: editor; display: grid; gap: 8px }
+    .feed { min-width: 0; grid-area: feed }
+    .feed > summary { display: none }
+    .feed h2 { margin: 0 0 6px; font-size: 15px }
+    .feed .chain-controls { margin-bottom: 7px }
+    .feed .chain-controls select { flex: 1 1 90px; min-width: 0 }
+    .feed .steps { display: grid; gap: 4px }
+    .feed .step-slot { align-items: start }
+    .feed .step-slot > button[data-step] { flex: 1 1 auto; min-width: 0; max-width: none; text-align: start; white-space: normal; overflow-wrap: anywhere }
+    .step-title, .step-excerpt { display: block }
+    .step-excerpt { margin-top: 2px; color: var(--ed-work-muted, #526175); font-size: 12px; font-weight: 500 }
+    .toolbar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px }
     h3, p { margin: 0 }
     h3 { font-size: 13px }
     .card { position: relative; min-width: 0; padding: 9px 10px; border: 1px solid #d5e5ee; border-radius: 8px; background: #fff }
@@ -18,8 +31,6 @@
     .row, .chain-controls, .source { flex-wrap: wrap }
     .chain-controls { min-width: 0 }
     .chain-controls select { max-width: min(100%, 34ch) }
-    [data-admin-header] .steps { padding: 3px 14px 6px; border-top: 1px solid #d5e5ee; overflow-x: auto }
-    .steps button[data-step] { max-width: 25ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
     .steps button[data-ready="false"] { border-style: dashed }
     .step-slot { display: flex; align-items: center; gap: 2px; flex: 0 0 auto }
     .icon-button { display: inline-grid; place-items: center; flex: 0 0 32px; width: 32px; padding: 0 }
@@ -33,7 +44,9 @@
     input, select, button, summary { min-height: 30px; border: 1px solid var(--ed-work-border); border-radius: 8px; background: white; color: inherit; padding: 4px 8px; font: inherit }
     button, summary { font-weight: 750; color: var(--ed-work-action); cursor: pointer }
     button:hover:not(:disabled), summary:hover, details[open] summary, .steps button[aria-pressed="true"] { background: var(--ed-work-soft, #eaf5fb) }
-    .post-list { position: absolute; z-index: 1; inset-inline-start: 10px; width: min(28rem, calc(100% - 20px)); max-height: 18rem; overflow: auto; margin: 4px 0 0; padding: 4px; list-style: none; background: white; border: 1px solid var(--ed-work-border); border-radius: 8px }
+    #channel-posts[open] { flex-basis: 100%; min-width: 0 }
+    #channel-posts summary { width: fit-content }
+    .post-list { width: min(28rem, 100%); max-height: 18rem; overflow: auto; margin: 4px 0 0; padding: 4px; list-style: none; background: white; border: 1px solid var(--ed-work-border); border-radius: 8px }
     .post-list button { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 7px; text-align: start; border-color: transparent; overflow-wrap: anywhere }
     .post-list .empty { padding: 4px 8px }
     button.primary { color: white; background: var(--ed-work-action); border-color: var(--ed-work-action) }
@@ -51,14 +64,14 @@
     #errors { margin: 4px 0 0; padding-inline-start: 20px; color: #9c4335 }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
     [hidden] { display: none }
-    @media (max-width: 600px) {
-      #channel-posts[open] { flex-basis: 100%; min-width: 0 }
-      #channel-posts summary { width: fit-content }
-      .post-list { position: static; width: 100% }
+    @media (max-width: 899px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "feed" "editor" }
+      .feed > summary { display: list-item; width: fit-content }
+      .feed h2 { display: none }
+      .feed .chain-controls { margin-top: 7px }
     }
     @media (max-width: 520px) {
       main { padding-inline: 8px }
-      [data-admin-header] .steps { padding-inline: 8px }
       .source { max-width: 100% }
       .source input { flex-basis: 100% }
     }
@@ -71,13 +84,22 @@
         <a href="/admin" aria-label="Админка" data-admin-brand><img src="/assets/brain-logo.png" alt=""><span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span></a>
         <h1 data-admin-workspace="bots">Боты</h1>
       </div>
+      <div class="toolbar">
+        <button id="refresh-posts" type="button" aria-label="Обновить посты из канала" disabled>Обновить</button>
+        <button id="new-chain" type="button" disabled>Новая цепочка</button>
+      </div>
+    </div>
+  </header>
+  <main class="workspace">
+    <details class="card feed" id="chain-feed" open>
+      <summary>Показать воронку</summary>
+      <h2>Воронка</h2>
       <div class="chain-controls">
         <label class="sr-only" for="chain-select">Цепочка</label>
         <select id="chain-select" disabled></select>
         <button class="icon-button" id="edit-chain" type="button" aria-label="Изменить название цепочки" title="Изменить название цепочки" disabled>
           <svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#pencil"></use></svg>
         </button>
-        <button id="new-chain" type="button" disabled>Новая цепочка</button>
         <form class="rename" id="chain-form" hidden>
           <label class="sr-only" for="chain-name">Название цепочки</label>
           <input id="chain-name" placeholder="Название цепочки" maxlength="80" required>
@@ -89,10 +111,9 @@
           </button>
         </form>
       </div>
-    </div>
-    <div class="steps" id="steps" role="group" aria-label="Посты цепочки"></div>
-  </header>
-  <main>
+      <div class="steps" id="steps" role="group" aria-label="Посты цепочки"></div>
+    </details>
+    <div class="editor">
     <section class="card">
       <div class="row">
         <button type="button" id="add-post" disabled>+ Пост</button>
@@ -119,6 +140,7 @@
     <div class="grid" id="previews" hidden>
       <article class="card"><h3>Telegram</h3><div class="preview-media" id="telegram-media"></div><div class="message" id="telegram"></div></article>
       <article class="card"><h3>MAX</h3><div class="preview-media" id="max-media"></div><div class="message" id="max"></div></article>
+    </div>
     </div>
   </main>
   <template id="step-edit-template">

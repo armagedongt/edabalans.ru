@@ -4,6 +4,13 @@
   const url = id("post-url");
   const chainSelect = id("chain-select");
   const chainForm = id("chain-form");
+  const chainFeed = id("chain-feed");
+  const wideEditor = matchMedia("(min-width: 900px)");
+  chainFeed.open = wideEditor.matches;
+  wideEditor.addEventListener("change", () => { chainFeed.open = wideEditor.matches; });
+  chainFeed.ontoggle = () => {
+    chainFeed.querySelector("summary").textContent = chainFeed.open ? "Свернуть воронку" : "Показать воронку";
+  };
   const channelPosts = id("channel-posts");
   const channelPostList = id("channel-post-list");
   const locationParams = new URLSearchParams(location.search);
@@ -84,7 +91,7 @@
     id("post-name").hidden = step !== "0";
     id("apply").textContent = step === "0" ? "Добавить в цепочку" : "Применить";
     id("add-post").hidden = step === "0" || !state?.can_append;
-    for (const key of ["new-chain", "edit-chain", "add-post", "choose-media", "chain-select"]) {
+    for (const key of ["new-chain", "edit-chain", "add-post", "choose-media", "chain-select", "refresh-posts"]) {
       id(key).disabled = pending || !state;
     }
   }
@@ -100,11 +107,20 @@
       button.type = "button";
       button.dataset.step = item.position;
       button.dataset.ready = String(item.ready);
-      button.textContent = item.position + ". " + item.name;
-      button.title = button.textContent;
       button.setAttribute("aria-pressed", String(String(item.position) === step));
+      const title = document.createElement("span");
+      title.className = "step-title";
+      title.textContent = item.position + ". " + item.name;
+      const excerpt = document.createElement("span");
+      excerpt.className = "step-excerpt";
+      excerpt.textContent = item.excerpt || (item.ready ? "Вложение" : "Пост ещё не добавлен");
+      button.append(title, excerpt);
       button.onclick = () => run(async () => {
         if (step !== String(item.position)) await load(chain, String(item.position));
+        if (!wideEditor.matches) {
+          chainFeed.open = false;
+          url.focus();
+        }
       });
       slot.append(button);
       if (String(item.position) === step) {
@@ -183,16 +199,21 @@
     if (focusedUrl) (restoreFocus || channelPosts.querySelector("summary")).focus();
   }
 
-  channelPosts.ontoggle = async () => {
+  async function refreshChannelPosts(onlyWhenOpen) {
+    if (!state || (onlyWhenOpen && !channelPosts.open)) return;
     const requestId = ++channelPostRequest;
-    if (!channelPosts.open || !state) return;
-    try {
-      const latest = await request(stateQuery(chain, step));
-      if (channelPosts.open && requestId === channelPostRequest) renderChannelPosts(latest.posts);
-    } catch (error) {
-      if (channelPosts.open && requestId === channelPostRequest) show(error.message);
-    }
+    const latest = await request(stateQuery(chain, step));
+    if (requestId === channelPostRequest && (!onlyWhenOpen || channelPosts.open)) renderChannelPosts(latest.posts);
+  }
+
+  channelPosts.ontoggle = () => {
+    if (pending) return;
+    refreshChannelPosts(true).catch(error => { if (channelPosts.open) show(error.message); });
   };
+  id("refresh-posts").onclick = () => run(async () => {
+    await refreshChannelPosts(false);
+    show("Посты обновлены");
+  });
   channelPosts.onkeydown = (event) => {
     if (event.key === "Escape" && channelPosts.open) {
       channelPosts.open = false;
@@ -245,6 +266,7 @@
     chainForm.dataset.mode = mode;
     const field = id("chain-name");
     field.value = mode === "rename" ? chainSelect.selectedOptions[0].textContent : "";
+    chainFeed.open = true;
     chainForm.hidden = false;
     field.focus();
     field.select();

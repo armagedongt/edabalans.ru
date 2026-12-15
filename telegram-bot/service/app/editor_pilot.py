@@ -118,6 +118,14 @@ def _step_label(position: int, code: str, state: _Revision | None) -> str:
     ) or f"Пост {position}"
 
 
+def _step_summary(position: int, name: str, state: _Revision | None) -> dict:
+    saved = state.active if state else None
+    body = (saved or {}).get("variants", {}).get("telegram", "")
+    text = " ".join(unescape(re.sub(r"<[^>]*>", "", body)).split())
+    excerpt = text[:140].rstrip() + ("…" if len(text) > 140 else "")
+    return {"position": position, "name": name, "ready": bool(saved), "excerpt": excerpt}
+
+
 def chain_state(session: Session, code: str, position: int) -> dict:
     _chain(session, code)
     states = _step_states(session, code)
@@ -129,8 +137,7 @@ def chain_state(session: Session, code: str, position: int) -> dict:
         "revision": state.revision if state else 0, "active": state.active if state else None,
         "can_rollback": bool(state and state.previous), "can_append": code != DEFAULT_CHAIN,
         "names": names, "chains": chain_rows(session),
-        "steps": [{"position": number, "name": name, "ready": bool(states[number] and states[number].active)}
-                  for number, name in names.items()],
+        "steps": [_step_summary(number, name, states[number]) for number, name in names.items()],
     }
 
 

@@ -69,6 +69,11 @@ def test_pilot_webhook_preview_apply_and_rollback(tmp_path, monkeypatch):
     assert publish(104, "Первая версия", edited=True).status_code == 200
     assert client.put(api + "?revision=0&message_id=11&source_revision=104", auth=auth).status_code == 200
     assert publish(105, "Правка из Telegram", edited=True).status_code == 200
+    feed = client.get(api, auth=auth).json()["steps"]
+    assert feed == [
+        {"position": 1, "name": "Старт", "ready": True, "excerpt": "Первая версия"},
+        {"position": 2, "name": "Продолжение", "ready": False, "excerpt": ""},
+    ]
     assert publish(103, "Старая правка", edited=True).json()["editor"] == "duplicate"
     assert client.put(api + "?revision=1&message_id=11&source_revision=105", auth=auth).status_code == 200
     rolled_back = client.put(api + "?revision=2", auth=auth)
