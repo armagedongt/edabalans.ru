@@ -1646,12 +1646,7 @@ def editor_pilot_state(step: int = Query(1, ge=0, le=2**31 - 1), chain: str = ed
     if active:
         prefix = f"https://t.me/{editor_pilot.PUBLIC_CHANNEL}" if active.get("public_post") else f"https://t.me/c/{channel[4:]}"
         state["source_url"] = f"{prefix}/{active['message_id']}"
-    posts = session.scalars(select(editor_pilot.PilotPost).where(
-        editor_pilot.PilotPost.channel_id == channel,
-    ).order_by(editor_pilot.PilotPost.revision.desc()).limit(30))
-    state["posts"] = [{"message_id": post.message_id, "url": f"https://t.me/c/{channel[4:]}/{post.message_id}",
-                       "text": (post.source.get("text") or post.source.get("caption") or "Вложение")[:90]}
-                      for post in posts]
+    state["posts"] = editor_pilot.recent_posts(session, channel) if channel else []
     return state
 
 

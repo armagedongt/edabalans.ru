@@ -194,10 +194,15 @@ def test_pilot_media_upload_editorial_album_preview_publish_and_delivery(tmp_pat
     }
     with Session(engine) as session:
         for message_id in (14, 17, 11, 12, 13, 15, 16):
-            record = editor_pilot.PilotPost(channel_id="-10011", message_id=message_id, revision=message_id,
+            record = editor_pilot.PilotPost(channel_id="-10011", message_id=message_id,
+                                           revision=100 if message_id == 11 else message_id,
                                            source={**sources[message_id], "chat": {"id": -10011}})
             session.add(record)
         session.commit()
+
+    posts = web.get(api, auth=auth).json()["posts"]
+    assert [post["message_id"] for post in posts] == [16, 15, 13, 12, 11]
+    assert posts[0] == {"message_id": 16, "url": "https://t.me/c/11/16", "text": "Фото 1 и 2"}
 
     partial = web.get(api + "/preview-link", auth=auth, params={
         "url": "https://t.me/c/11/13", "media_key": staged[0],

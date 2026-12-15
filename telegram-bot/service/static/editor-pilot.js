@@ -4,10 +4,14 @@
   const url = id("post-url");
   const chainSelect = id("chain-select");
   const chainForm = id("chain-form");
+  const channelPosts = id("channel-posts");
+  const channelPostList = id("channel-post-list");
   const locationParams = new URLSearchParams(location.search);
   let chain = locationParams.get("chain") || "pilot";
   let step = locationParams.get("step") || "1";
   let state, draft, pending = false, originals = [];
+  let channelPostSignature;
+  let channelPostRequest = 0;
 
   const show = (message) => { id("status").textContent = message; };
 
@@ -143,6 +147,59 @@
     return "?" + new URLSearchParams({ chain: selectedChain, step: selectedStep });
   }
 
+  function renderChannelPosts(posts) {
+    const signature = JSON.stringify(posts);
+    if (signature === channelPostSignature) return;
+    channelPostSignature = signature;
+    const focusedUrl = document.activeElement?.dataset.postUrl;
+    let restoreFocus;
+    channelPostList.replaceChildren(...posts.map(post => {
+      const row = document.createElement("li");
+      const button = document.createElement("button");
+      const number = document.createElement("strong");
+      const title = document.createElement("span");
+      button.type = "button";
+      button.dataset.postUrl = post.url;
+      if (post.url === focusedUrl) restoreFocus = button;
+      number.textContent = "№" + post.message_id;
+      title.textContent = post.text;
+      button.append(number, title);
+      button.onclick = () => run(async () => {
+        if (url.value !== post.url) originals = [];
+        url.value = post.url;
+        channelPosts.open = false;
+        url.focus();
+        await pull();
+      });
+      row.append(button);
+      return row;
+    }));
+    if (!posts.length) {
+      const empty = document.createElement("li");
+      empty.className = "empty";
+      empty.textContent = "Бот ещё не получил ни одного поста.";
+      channelPostList.append(empty);
+    }
+    if (focusedUrl) (restoreFocus || channelPosts.querySelector("summary")).focus();
+  }
+
+  channelPosts.ontoggle = async () => {
+    const requestId = ++channelPostRequest;
+    if (!channelPosts.open || !state) return;
+    try {
+      const latest = await request(stateQuery(chain, step));
+      if (channelPosts.open && requestId === channelPostRequest) renderChannelPosts(latest.posts);
+    } catch (error) {
+      if (channelPosts.open && requestId === channelPostRequest) show(error.message);
+    }
+  };
+  channelPosts.onkeydown = (event) => {
+    if (event.key === "Escape" && channelPosts.open) {
+      channelPosts.open = false;
+      channelPosts.querySelector("summary").focus();
+    }
+  };
+
   async function load(selectedChain, selectedStep, selectFirst = false) {
     let next = await request(stateQuery(selectedChain, selectedStep));
     if (selectFirst && next.steps.length) {
@@ -159,12 +216,9 @@
     renderHeader();
     id("post-name").value = "";
     url.value = state.source_url || "";
-    id("post-examples").replaceChildren(...state.posts.map(post => {
-      const option = document.createElement("option");
-      option.value = post.url;
-      option.label = post.text;
-      return option;
-    }));
+    channelPosts.open = false;
+    channelPosts.hidden = false;
+    renderChannelPosts(state.posts);
     display(state.active);
     show("");
   }

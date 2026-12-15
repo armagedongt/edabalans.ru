@@ -13,7 +13,7 @@
     main { padding: 12px 14px; display: grid; gap: 8px }
     h3, p { margin: 0 }
     h3 { font-size: 13px }
-    .card { min-width: 0; padding: 9px 10px; border: 1px solid #d5e5ee; border-radius: 8px; background: #fff }
+    .card { position: relative; min-width: 0; padding: 9px 10px; border: 1px solid #d5e5ee; border-radius: 8px; background: #fff }
     .source, .row, .chain-controls, .steps, .rename { display: flex; align-items: center; gap: 5px }
     .row, .chain-controls, .source { flex-wrap: wrap }
     .chain-controls { min-width: 0 }
@@ -30,9 +30,12 @@
     .source { flex: 1 1 325px; max-width: 470px; min-width: 0 }
     .source input { flex: 1 1 180px; width: 100%; min-width: 0 }
     #post-name { width: min(100%, 21ch) }
-    input, select, button { min-height: 30px; border: 1px solid var(--ed-work-border); border-radius: 8px; background: white; color: inherit; padding: 4px 8px; font: inherit }
-    button { font-weight: 750; color: var(--ed-work-action); cursor: pointer }
-    button:hover:not(:disabled), .steps button[aria-pressed="true"] { background: var(--ed-work-soft, #eaf5fb) }
+    input, select, button, summary { min-height: 30px; border: 1px solid var(--ed-work-border); border-radius: 8px; background: white; color: inherit; padding: 4px 8px; font: inherit }
+    button, summary { font-weight: 750; color: var(--ed-work-action); cursor: pointer }
+    button:hover:not(:disabled), summary:hover, details[open] summary, .steps button[aria-pressed="true"] { background: var(--ed-work-soft, #eaf5fb) }
+    .post-list { position: absolute; z-index: 1; inset-inline-start: 10px; width: min(28rem, calc(100% - 20px)); max-height: 18rem; overflow: auto; margin: 4px 0 0; padding: 4px; list-style: none; background: white; border: 1px solid var(--ed-work-border); border-radius: 8px }
+    .post-list button { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 7px; text-align: start; border-color: transparent; overflow-wrap: anywhere }
+    .post-list .empty { padding: 4px 8px }
     button.primary { color: white; background: var(--ed-work-action); border-color: var(--ed-work-action) }
     button.primary:hover:not(:disabled) { background: var(--ed-work-action-hover, #066795) }
     button:disabled { opacity: .5; cursor: default }
@@ -48,6 +51,11 @@
     #errors { margin: 4px 0 0; padding-inline-start: 20px; color: #9c4335 }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
     [hidden] { display: none }
+    @media (max-width: 600px) {
+      #channel-posts[open] { flex-basis: 100%; min-width: 0 }
+      #channel-posts summary { width: fit-content }
+      .post-list { position: static; width: 100% }
+    }
     @media (max-width: 520px) {
       main { padding-inline: 8px }
       [data-admin-header] .steps { padding-inline: 8px }
@@ -89,10 +97,13 @@
       <div class="row">
         <button type="button" id="add-post" disabled>+ Пост</button>
         <input id="post-name" aria-label="Название нового поста" placeholder="Название поста" maxlength="80" hidden>
+        <details id="channel-posts" hidden>
+          <summary>Посты из канала</summary>
+          <ul class="post-list" id="channel-post-list"></ul>
+        </details>
         <form class="source" id="source">
           <label class="sr-only" for="post-url">Ссылка на пост Telegram</label>
-          <input id="post-url" type="text" inputmode="url" autocomplete="off" placeholder="Ссылка на пост Telegram" list="post-examples" required>
-          <datalist id="post-examples"></datalist>
+          <input id="post-url" type="text" inputmode="url" autocomplete="off" placeholder="Ссылка на пост Telegram" required>
           <button type="submit" id="preview" disabled>Подтянуть</button>
         </form>
         <button class="primary" id="apply" disabled>Применить</button>

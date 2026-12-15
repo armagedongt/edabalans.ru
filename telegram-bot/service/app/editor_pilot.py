@@ -166,6 +166,34 @@ def parse_link(link: str) -> tuple[str, int]:
     return match["chat"].lower(), int(match["post"])
 
 
+def recent_posts(session: Session, channel_id: str) -> list[dict]:
+    limit = 30
+    rows = session.scalars(select(PilotPost).where(PilotPost.channel_id == channel_id)
+                           .order_by(PilotPost.message_id.desc()).limit(limit * editor_media.MAX_FILES))
+    groups: dict[tuple[str, str | int], list[PilotPost]] = {}
+    for row in rows:
+        album_id = row.source.get("media_group_id")
+        key = ("album", album_id) if album_id else ("post", row.message_id)
+        groups.setdefault(key, []).append(row)
+
+    posts = []
+    for (kind, _), members in list(groups.items())[:limit]:
+        first = members[-1]
+        captions = (str(member.source.get("caption") or member.source.get("text") or "").strip()
+                    for member in reversed(members))
+        fallback = {"video": "Видео", "photo": "Фото"}
+        label = "Альбом" if kind == "album" else next(
+            (name for media_type, name in fallback.items() if first.source.get(media_type)), "Вложение",
+        )
+        title = next((caption for caption in captions if caption), label)
+        posts.append({
+            "message_id": first.message_id,
+            "url": f"https://t.me/c/{channel_id[4:]}/{first.message_id}",
+            "text": title.splitlines()[0][:90],
+        })
+    return posts
+
+
 def find_post_by_link(session: Session, link: str, channel_id: str,
                       read_public: Callable[[int], PilotPost]) -> PilotPost:
     chat, message_id = parse_link(link)
