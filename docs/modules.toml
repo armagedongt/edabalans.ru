@@ -850,7 +850,7 @@ owns_files = [
 owns_tables = ["offer_stages", "user_offers", "offer_checkouts"]
 owns_routes = ["*/api/masterclass/*offer*", "*/admin/api/masterclass/*offer*"]
 depends_on = ["platform.commerce", "products.masterclass.runtime", "products.public-site"]
-reads_from = ["platform.web_design", "products.public-site"]
+reads_from = ["platform.web_design", "products.catalog", "products.public-site"]
 sources = [
   { path = "backend/app/masterclass_offer_rules.py", role = "rule", shared = true, consumers = ["messaging.telegram.postpurchase"] },
   { path = "backend/app/masterclass_offer_catalog.py", role = "copy", shared = false, consumers = [] },
