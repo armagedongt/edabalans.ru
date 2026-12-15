@@ -918,7 +918,6 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 
 #strength-app .st-workout-stacks{display:flex;align-items:flex-start;gap:var(--st-history-gap);width:max-content}
 #strength-app .st-workout-stack{display:grid;align-content:start;gap:7px;flex:none;width:var(--st-history-width)}
-#strength-app [data-exercise-skipped]{outline:1px solid #ca5b65;outline-offset:-1px}
 #strength-app .st-workout-timer{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
 #strength-app .st-workout-timer [data-workout-timer]{font-variant-numeric:tabular-nums}
 #strength-app .st-workout-time-actions,#strength-app .st-workout-time-form{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
