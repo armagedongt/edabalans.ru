@@ -1128,6 +1128,7 @@ admin_catalog = [
 parent = "admin"
 card = "docs/knowledge-base/modules/catalog/admin.control.md"
 owns_files = [
+  "docs/CLIENT_DASHBOARD.md",
   "backend/app/crm_routes.py",
   "backend/app/static/client-dashboard*",
   "backend/tests/client-dashboard-data.test.mjs",

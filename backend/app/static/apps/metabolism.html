@@ -755,6 +755,15 @@ const apiUrl=adminMode?'/admin/api/apps/metabolism/users/'+encodeURIComponent(co
           loss:weightChange(deficit,days)};
       }
 
+// Both the calculator and diary use calc; daily facts only override activity/protein.
+root.calculateDiaryDay = day => {
+  const variant=variants[active],protein=Number.isFinite(day.protein)?day.protein:variant.protein;
+  const result=calc({...variant,protein,steps:Number.isFinite(day.steps)?day.steps:0,train_week:0});
+  if(!result)return null;
+  return {base:result.bmr,tef:result.tef,stepKcal:Number.isFinite(day.steps)?result.neat:null,
+    expense:Number.isFinite(day.steps)&&Number.isFinite(day.training)?result.balance+day.training:null,
+    proteinSource:Number.isFinite(day.protein)?'day':hasNumber(variant.protein)?'profile':'default'};
+};
 const $ = selector => root.querySelector(selector);
 const $$ = selector => [...root.querySelectorAll(selector)];
 const numberWithUnit = (value, unit, digits = 0) => value == null ? '—' : `${fmt(value, digits)} ${unit}`.trim();
@@ -1052,6 +1061,9 @@ function renderResult() {
   const variant = variants[active];
   renderCardio(variant);
   const result = calc(variant);
+  const unitMovement=movementValues({...variant,steps:1,train_week:0});
+  root.metabolismDiaryProfile = result ? {base:result.bmr+result.tef,fixed:0,stepRate:unitMovement.neat,variant:active+1} : null;
+  root.dispatchEvent(new CustomEvent('edabalans:metabolism-change',{detail:root.metabolismDiaryProfile}));
   const energy = result;
   const days = Number(variant.time);
   const dayWord = {one:'день',few:'дня',many:'дней',other:'дня'}[pluralDays.select(days)];

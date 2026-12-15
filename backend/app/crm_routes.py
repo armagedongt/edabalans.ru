@@ -100,6 +100,7 @@ class DiaryOldDqs(BaseModel):
 
 
 class DiaryTrainingSession(BaseModel):
+    strength_session_id: str | None = Field(default=None, max_length=100)
     start: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     type: str
     moving_seconds: int = Field(ge=0)
@@ -129,6 +130,15 @@ class DiaryEnergySummary(BaseModel):
     source: str
 
 
+class DiaryMealBreakdown(BaseModel):
+    breakfast: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    lunch: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    dinner: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    snacks: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    reported_total: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    count: int | None = Field(default=None, ge=0)
+
+
 class ImportedDiaryDay(BaseModel):
     date: date
     weight: float | None = Field(default=None, gt=0, allow_inf_nan=False)
@@ -141,6 +151,7 @@ class ImportedDiaryDay(BaseModel):
     activity: str | None = None
     alcohol: str | None = None
     legacy_dqs: DiaryOldDqs | None = None
+    meals: DiaryMealBreakdown | None = None
     source: str = ""
     training_sessions: list[DiaryTrainingSession] | None = None
 

@@ -242,7 +242,7 @@ def test_training_and_period_summaries_roundtrip_without_changing_dqs(diary):
         "energy_summaries": [summary]}, "prior_note_ids": []}), encoding="utf-8")
     login(client)
     result = client.get(f"/admin/api/users/{user_id}/diary").json()["imported"]
-    assert result["days"][0]["training_sessions"] == [session]
+    assert result["days"][0]["training_sessions"] == [{**session, "strength_session_id": None}]
     assert result["energy_summaries"] == [summary]
     assert result["days"][0]["kcal"] is None
     with factory() as db:
@@ -270,3 +270,33 @@ def test_shared_view_assets_preserve_admin_access(diary):
         response = client.get(path)
         assert response.status_code == 200
         assert response.text
+
+
+def test_meal_breakdown_survives_protected_diary_read_without_recalculating_report(diary):
+    client, factory, user_id, path = diary
+    path.write_text(json.dumps({"data": {"categories": [], "days": [
+        {"date": "2026-11-09", "kcal": 1000, "meals": {"breakfast": 100.4, "lunch": 500, "dinner": None, "snacks": 0, "reported_total": 1000, "count": 3}}
+    ]}, "prior_note_ids": []}), encoding="utf-8")
+    url = f"/admin/api/users/{user_id}/diary"
+    assert client.get(url).status_code == 401
+    login(client)
+    meals = client.get(url).json()["imported"]["days"][0]["meals"]
+    assert meals == {"breakfast": 100.4, "lunch": 500, "dinner": None, "snacks": 0, "reported_total": 1000, "count": 3}
+
+
+@pytest.mark.parametrize("meals", [{"breakfast": -1}, {"lunch": float("inf")}, {"dinner": float("nan")}, {"count": 1.5}])
+def test_invalid_meal_values_are_rejected(meals):
+    with pytest.raises(ValidationError):
+        crm_routes.ImportedDiaryDay(date="2026-11-09", meals=meals)
+
+
+def test_diary_training_corrections_preserve_sources_and_readable_history(diary):
+    client, factory, user_id, path = diary
+    login(client)
+    url = f"/admin/api/users/{user_id}/diary/training"
+    for key, value in [("diaryTraining", 125), ("diaryTrainingName", "Танцы после силовой")]:
+        assert client.post(url, json={"date": "2026-11-09", "key": key, "value": value}).status_code == 201
+    rows = client.get(f"/admin/api/users/{user_id}/diary").json()["training_corrections"]
+    assert [(row["key"], row["value"]) for row in rows] == [("diaryTraining",125), ("diaryTrainingName","Танцы после силовой")]
+    assert client.post(url, json={"date":"2026-11-09","key":"diaryTraining","value":-1}).status_code == 422
+    assert client.post(url, json={"date":"2026-11-09","key":"diaryTrainingName","value":"x"*4001}).status_code == 422

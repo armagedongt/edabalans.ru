@@ -44,12 +44,33 @@
     const [card,diary,dqs,strength]=await Promise.all([
       api(base),api(base+'/diary'),api('/admin/api/apps/dqs/users/'+id),api('/admin/api/apps/strength/users/'+id)
     ]);
-    const source=ClientDashboardData.build(window.EdabalansDqsCategoryRows,dqs.state?.data,diary,strength.state?.data);
+    let energy={};
+    if(strength.state?.data?.workouts?.length){
+      const target='&target_user_id='+encodeURIComponent(id);
+      const [snapshot,catalog]=await Promise.all([
+        api('/api/apps/strength?action=getWorkoutEnergy'+target).catch(()=>null),
+        api('/api/apps/strength?action=getWorkout&catalog_only=1'+target).catch(()=>null)
+      ]);
+      energy={snapshot,catalog:catalog?.workout?.exercise_catalog||[]};
+    }
+    const source=ClientDashboardData.build(window.EdabalansDqsCategoryRows,dqs.state?.data,diary,strength.state?.data,energy);
     const f=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d}):'';
     if(/^[A-Za-z0-9_-]{43}$/.test(diary.share_token||'')){
       const link=root.querySelector('[data-client-share]');
       link.href=publicSite+'/client-diary-share#'+diary.share_token;
       link.hidden=false;
+    }
+
+    const mealRows=source.records.flatMap((record,index)=>record.meals&&Object.values(record.meals).some(Number.isFinite)?[{meals:record.meals,index}]:[]);
+    if(mealRows.length){
+      const body=root.querySelector('#meal-section tbody');body.replaceChildren();
+      for(const {meals,index} of mealRows){
+        const tr=document.createElement('tr'),date=source.date(index),months=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+        for(const value of [date.getUTCDate()+' '+months[date.getUTCMonth()],...['count','breakfast','lunch','dinner','snacks','reported_total'].map(key=>f(meals[key],0))]){
+          const td=document.createElement('td');td.textContent=value;tr.append(td);
+        }
+        body.append(tr);
+      }
     }
     const summaries=diary.imported?.energy_summaries||[];
     if(summaries.length){
@@ -83,6 +104,7 @@
     calculator.dataset.edabalansAdminUser=id;
     calculator.dataset.edabalansAccountUrl='/admin/metabolism?user='+encodeURIComponent(id);
     calculator.dataset.edabalansApp='metabolism';
+    calculator.metabolismActionsSlot=root.querySelector('[data-metabolism-actions-slot]');
     window.EdabalansEmbed?.load(calculator);
     const script=document.createElement('script');
     script.src=document.querySelector('script[data-dashboard-ui]').src;

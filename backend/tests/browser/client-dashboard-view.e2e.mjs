@@ -55,9 +55,9 @@ try{
  },{origin});
  assert.equal(await page.evaluate(()=>location.protocol),'file:');
  assert.equal(await page.locator('#a .heat tbody tr').count(),3);
- assert.equal(await page.locator('#a .heat tbody tr').first().locator('td').first().textContent(),'','Unknown daily DQS stays blank');
+ assert.equal(await page.locator('#a .heat tbody tr').first().locator('td').first().textContent(),'—','Unknown daily DQS is explicit');
  await page.locator('#a [data-heat-mode=scores]').click();
- assert.equal(await page.locator('#a .heat tbody tr').first().locator('td').nth(2).textContent(),'','Unknown category score stays blank');
+ assert.equal(await page.locator('#a .heat tbody tr').first().locator('td').nth(2).textContent(),'—','Unknown category score is explicit');
  assert.equal(await page.locator('#a img').count(),0,'Imported values cannot inject markup');assert.equal(await page.evaluate(()=>window.__injected),undefined);
  assert.equal(await page.locator('#a .heat tbody tr').first().locator('td').nth(3).getAttribute('class'),'','Unknown portion has no heat signal');
  await page.locator('#a [data-heat-mode=portions]').click();
@@ -73,6 +73,35 @@ try{
  assert.equal(await energyCell('#b','Сальдо'),'-200');
  assert.equal(await energyCell('#c','Дефицит'),'200');
  assert.equal(await energyCell('#b','Сальдо',2),'','Open/unknown day energy stays blank');
+ await page.evaluate(()=>{
+  const host=document.createElement('div');host.id='d';document.body.append(host);
+  const scoreA=Array(17).fill(0),scoreB=Array(17).fill(0);scoreA[0]=2;scoreA[2]=-1.5;scoreB[0]=4;scoreB[2]=-2;
+  window.d=window.mountView(host,{storageKey:'supplied-dqs',initialDays:3,features:['quality','heat','daily','chart'],iconHref:name=>'#fixture-'+name,data:{categories:window.inputData.categories,days:[
+   {date:'2026-12-09',p:Array(17).fill(1),scores:scoreA,total:.5,div:0},
+   {date:'2026-12-10',p:Array(17).fill(2),scores:scoreB,total:2,div:3},
+   {date:'2026-12-11',p:Array(17).fill(3),scores:Array(17).fill(null),total:null,div:null}
+  ]}});
+ });
+ await page.locator('#d [data-heat-mode=scores]').click();
+ const dRow=page.locator('#d .heat tbody tr');
+ assert.deepEqual(await dRow.nth(0).locator('td').allTextContents(),['0,5','0','2,0','0,0','-1,5',...Array(14).fill('0,0')],'Supplied zero, negative and fractional scores remain numbers');
+ assert.deepEqual(await dRow.nth(2).locator('td').allTextContents(),Array(19).fill('—'),'Unknown DQS scores, total and diversity are never coerced to zero');
+ assert.equal(await page.locator('#d [data-total]').textContent(),'1,3');
+ assert.equal(await page.locator('#d [data-plus]').textContent(),'+3,0');
+ assert.equal(await page.locator('#d [data-minus]').textContent(),'-1,8');
+ assert.deepEqual(await page.locator('#d .points').allTextContents(),['3,0','0,0','-1,8',...Array(14).fill('0,0')]);
+ await page.evaluate(()=>window.d.setRange('2026-12-10','2026-12-10'));
+ assert.equal(await page.locator('#d [data-total]').textContent(),'2,0');
+ assert.equal(await page.locator('#d [data-plus]').textContent(),'+4,0');
+ assert.equal(await page.locator('#d [data-minus]').textContent(),'-2,0');
+ await page.evaluate(()=>window.d.setRange('2026-12-11','2026-12-11'));
+ for(const field of ['total','plus','minus'])assert.equal(await page.locator('#d [data-'+field+']').textContent(),'—');
+ assert.equal(await page.locator('#d .averages th').nth(1).textContent(),'—');
+ assert.equal(await page.locator('#d .data-table tbody tr').last().locator('td').first().textContent(),'—');
+ assert.equal(await page.locator('#d .data-table tbody tr').last().locator('td').nth(1).textContent(),'','Non-DQS unknown weight keeps the accepted blank formatting');
+ const scoreOut=process.env.DASHBOARD_EVIDENCE;if(scoreOut){mkdirSync(scoreOut,{recursive:true});await page.evaluate(()=>window.d.setRange('2026-12-09','2026-12-11'));for(const width of [360,430,768,1440]){await page.setViewportSize({width,height:1000});await page.locator('#d').screenshot({path:path.join(scoreOut,'supplied-dqs-'+width+'.png')});}}
+ await page.evaluate(()=>window.d.destroy());
+
  await page.locator('#b [data-chart-settings]').click();
  assert.equal(await page.locator('#b [data-metric-row=deficit] th').textContent(),'Сальдо ккал');
  await page.locator('#b [data-metric-row=deficit] [data-mode=bars]').click();
@@ -88,7 +117,7 @@ try{
  assert.equal(await page.locator('#b .averages th').nth(1).textContent(),'81,50');
  await page.evaluate(()=>{window.refreshOnRange=true;window.refreshCount=0;window.a.setRange('2026-12-09','2026-12-09');});
  assert.equal(await page.evaluate(()=>window.refreshCount),1,'A host can refresh data on range change without render/update recursion');
- assert.match(await page.locator('#a [data-local-period]').textContent(),/9 дек — 9 дек/);
+ for(const label of await page.locator('#a [data-local-period]').allTextContents())assert.match(label,/9 дек — 9 дек/,'Every period label updates with the selected range');
  assert.equal(await page.evaluate(()=>JSON.stringify(window.inputData)===window.inputBefore),true,'Mount and padding never mutate source data');
  await page.evaluate(()=>window.b.update({days:[{date:'2026-12-09',weight:90,kcal:1500}]}));
  assert.equal(await page.locator('#b .data-table [data-row="0"]').first().textContent(),'90,00');
@@ -108,7 +137,8 @@ try{
  await page.evaluate(()=>{window.a=window.mountView(document.querySelector('#a'),{features:['daily'],storageKey:'private-remount',initialDays:3,data:{days:[{date:'2026-12-10',weight:65}]}});window.a.setRange('2026-12-10','2026-12-10');});
  assert.equal(await page.locator('#a .averages th').nth(1).textContent(),'65,00');
  await page.evaluate(()=>{window.a.destroy();window.a=window.mountView(document.querySelector('#a'),{storageKey:'unknown-scores',initialDays:3,features:['quality'],data:window.inputData});});
- assert.equal(await page.locator('#a [data-total]').textContent(),'');assert.equal(await page.locator('#a [data-plus]').textContent(),'');assert.equal(await page.locator('#a .summary tbody tr').first().locator('td').nth(2).textContent(),'');
+ assert.equal(await page.locator('#a [data-total]').textContent(),'—');assert.equal(await page.locator('#a [data-plus]').textContent(),'—');assert.equal(await page.locator('#a .points').first().textContent(),'—');assert.equal(await page.locator('#a .summary tbody tr').first().locator('td').nth(2).textContent(),'');
+ const longCategoryWidth=await page.locator('#a .summary col').first().evaluate(e=>parseFloat(e.style.width));await page.evaluate(()=>window.a.update({...window.inputData,categories:window.inputData.categories.map(c=>({...c,label:'Фрукты'}))}));assert.ok(await page.locator('#a .summary col').first().evaluate(e=>parseFloat(e.style.width))<longCategoryWidth,'Category column shrinks when labels become shorter');
  await page.evaluate(()=>window.a.destroy());
  await page.evaluate(()=>{window.a=window.mountView(document.querySelector('#a'),{storageKey:'expanded-heat',initialDays:50,features:['heat'],data:window.inputData});});
  await page.locator('#a [data-more-heat]').click();assert.equal(await page.locator('#a .heat tbody tr').count(),70);

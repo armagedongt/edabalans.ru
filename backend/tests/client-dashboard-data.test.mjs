@@ -113,3 +113,56 @@ test('table_from hides earlier daily rows without discarding source for SMA',()=
   assert.equal(result.tableFromIndex,1);
   assert.equal(result.records[0].weight,60);
 });
+
+
+test('meal projection keeps zero and unknown separate without replacing reported totals',()=>{
+ const result=build(null,{imported:{days:[{date:'2026-11-09',kcal:1000,meals:{breakfast:100.4,lunch:500,dinner:null,snacks:0,count:3,reported_total:1000}},{date:'2026-11-10',meals:{breakfast:-1,lunch:'500',count:1.5}}]}});
+ assert.equal(result.records[0].meals.breakfast,100.4);assert.equal(result.records[0].meals.snacks,0);assert.equal(result.records[0].meals.dinner,null);assert.equal(result.records[0].meals.reported_total,1000);assert.equal(result.records[0].kcal,1000,'A partial meal breakdown never replaces the daily reported intake');
+ assert.equal(result.records[1].meals.breakfast,null);assert.equal(result.records[1].meals.lunch,null);assert.equal(result.records[1].meals.count,null);
+});
+
+
+test('strength facts join by date without requiring an RPE status and plans stay empty',()=>{
+ const result=build(null,{}, {workouts:[
+  {date:'2026-11-09',status:'planned',exercises:[{sets:[{plan_reps:10,fact_reps:8}]}]},
+  {date:'2026-11-10',status:'planned',exercises:[{sets:[{plan_reps:10,fact_reps:''}]}]},
+  {date:'2026-11-11',status:'filled',exercises:[]}
+ ]});
+ assert.equal(result.records[0].trainingName,'Силовая');assert.equal(result.records[0].trainingFact,1);assert.equal(result.records[0].training,null);
+ assert.equal(result.records[1].trainingFact,null);assert.equal(result.records[1].trainingName,'');
+ assert.equal(result.records[2].trainingFact,1);
+});
+
+
+test('training sources add distinct activities and match a linked strength session once',()=>{
+ const strength={workouts:[{session_id:'s1',date:'2026-11-09',status:'filled',exercises:[]}]};
+ const result=build(null,{imported:{days:[{date:'2026-11-09',training_sessions:[{strength_session_id:'s1',type:'Силовая',kcal_active:200,source_url:'https://example.test/a',start:'10:00'},{type:'Танцы',kcal_active:100,source_url:'https://example.test/b',start:'18:00'},{type:'Танцы',kcal_active:100,source_url:'https://example.test/b',start:'18:00'}]}]}},strength);
+ assert.equal(result.records[0].training,300);assert.equal(result.records[0].strengthDisplay[0].energySource,'diary');assert.equal(result.records[0].strengthTotal,200);assert.equal(result.records[0].diaryTotal,100);
+});
+test('ambiguous strength match is unknown and explicit diary correction is additive',()=>{
+ const strength={workouts:['a','b'].map(session_id=>({session_id,date:'2026-11-09',status:'filled',exercises:[]}))};
+ const result=build(null,{imported:{days:[{date:'2026-11-09',training_sessions:[{type:'Силовая',kcal_active:200,source_url:'https://example.test/a',start:'10:00'}]}]}},strength);
+ assert.equal(result.records[0].training,null);assert.equal(result.records[0].trainingConflict,true);
+ const corrected=build(null,{imported:{days:[{date:'2026-11-09',activity:'Отдых'}]},training_corrections:[{date:'2026-11-09',key:'diaryTraining',value:100},{date:'2026-11-09',key:'diaryTrainingName',value:'Танцы'}]});
+ assert.equal(corrected.records[0].training,100);assert.equal(corrected.records[0].trainingName,'Танцы');
+});
+
+
+test('manual extra energy remains additive to a known app workout',()=>{
+ const diary={imported:{days:[{date:'2026-11-09',training_sessions:[{strength_session_id:'a',type:'Силовая',kcal_active:200,source_url:'https://example.test/a',start:'10:00'}]}]},training_corrections:[{date:'2026-11-09',key:'diaryTraining',value:150},{date:'2026-11-09',key:'diaryTrainingName',value:'Танцы'}]};
+ const result=build(null,diary,{workouts:[{session_id:'a',date:'2026-11-09',status:'filled',exercises:[]}]});
+ assert.equal(result.records[0].strengthTotal,200);assert.equal(result.records[0].diaryTotal,150);assert.equal(result.records[0].training,350);
+});
+
+
+test('two unlinked diary strength sessions are not silently collapsed to one app session',()=>{
+ const result=build(null,{imported:{days:[{date:'2026-11-09',training_sessions:[{type:'Силовая',kcal_active:200,source_url:'https://example.test/a',start:'10:00'},{type:'Силовая',kcal_active:100,source_url:'https://example.test/b',start:'18:00'}]}]}},{workouts:[{session_id:'a',date:'2026-11-09',status:'filled',exercises:[]}]});
+ assert.equal(result.records[0].training,null);assert.equal(result.records[0].trainingConflict,true);assert.equal(result.records[0].diaryDisplay.length,2);
+});
+
+
+test('newly extended empty days accept manual diary activity without an import',()=>{
+ const row={training:null,trainingName:'',diaryTraining:150,diaryTrainingName:'Танцы'};
+ window.ClientDashboardData.refreshTrainingFact(row);
+ assert.equal(row.training,150);assert.equal(row.trainingName,'Танцы');assert.equal(row.trainingFact,1);
+});

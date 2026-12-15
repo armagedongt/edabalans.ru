@@ -13,14 +13,14 @@ PREFIX = "Правка тренировки · "
 
 class TrainingCorrection(BaseModel):
     date: date
-    key: Literal["training", "trainingName"]
+    key: Literal["training", "trainingName", "diaryTraining", "diaryTrainingName"]
     value: StrictStr | StrictFloat | None = Field(default=None)
 
     @model_validator(mode="after")
     def valid_value(self):
-        if self.key == "trainingName":
-            if not isinstance(self.value, str) or len(self.value) > 180:
-                raise ValueError("Название тренировки: до 180 символов")
+        if self.key in {"trainingName", "diaryTrainingName"}:
+            if not isinstance(self.value, str) or len(self.value) > (4000 if self.key == "diaryTrainingName" else 180):
+                raise ValueError("Описание из дневника: до 4000 символов" if self.key == "diaryTrainingName" else "Название тренировки: до 180 символов")
         elif self.value is not None:
             if isinstance(self.value, bool) or not isinstance(self.value, (int, float)):
                 raise ValueError("Расход должен быть числом")
@@ -54,5 +54,5 @@ def readable_note(body):
         item = TrainingCorrection.model_validate_json(body[len(PREFIX):])
     except ValueError:
         return body
-    label = "Тренировка" if item.key == "trainingName" else "Расход тренировки, ккал"
+    label = {"trainingName": "Тренировка", "training": "Расход тренировки, ккал", "diaryTrainingName": "Тренировки из дневника", "diaryTraining": "Расход тренировок из дневника, ккал"}[item.key]
     return f"{item.date}\n{label}: {item.value if item.value is not None else 'не указан'}"

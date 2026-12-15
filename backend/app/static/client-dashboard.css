@@ -1,6 +1,8 @@
 body {margin:0;background:#f4f5f8}
 #diary-three-tables {padding:0 12px 12px;min-height:100vh;background:#f4f5f8}
 .client-diary-view .dashboard-toolbar {display:flex;align-items:center;gap:8px;min-height:51px;padding:6px 12px;white-space:nowrap}
+.client-diary-view .dashboard-brand {display:inline-flex;align-items:center;gap:7px;flex:none;color:var(--ed-color-action-hover,#118ed8);text-decoration:none;font:800 14px/1.22 var(--ed-font-brand,Unbounded,Manrope,sans-serif);letter-spacing:var(--ed-brand-tracking,-.055em);text-transform:uppercase}
+.client-diary-view .dashboard-brand img {display:block;width:23px;height:23px;object-fit:contain}
 .client-diary-view .dashboard-toolbar .visually-hidden {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .client-diary-view .dashboard-app-title {flex:none;padding-left:8px;border-left:1px solid var(--line)}
 .client-diary-view .dashboard-app-title .ed-app-switch-trigger {height:34px;min-height:34px;font-size:14px;font-weight:750;border-radius:8px}
@@ -11,14 +13,18 @@ body {margin:0;background:#f4f5f8}
 .client-diary-view .toolbar-select-all svg {display:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .client-diary-view .dashboard-actions > button,.client-diary-view .dashboard-actions .ed-app-switch-trigger {height:34px;min-height:34px;font-size:13px;border-radius:8px;white-space:nowrap}
 .client-diary-view .dashboard-actions .toolbar-icon {display:inline-grid;place-items:center;flex:none;width:34px;height:34px;min-height:34px;padding:0;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:white;color:var(--ed-work-action,#0879b3)}
-.client-diary-view .dashboard-actions .toolbar-icon svg {width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.client-diary-view .dashboard-actions .toolbar-icon svg,.client-diary-view .metabolism-view-control > svg {width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .client-diary-view .dashboard-actions :is(button,a):hover {border-color:var(--ed-work-action,#0879b3);box-shadow:0 1px 5px #0879b326}
 .client-diary-view .scale-control {display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
 .client-diary-view .scale-control input {width:44px;height:34px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:white;color:var(--blue)}
+.client-diary-view .metabolism-view-control {position:relative;display:grid;place-items:center;width:34px;height:34px;flex:none;color:var(--blue)}
+.client-diary-view .metabolism-view-control:has([data-metabolism-view-slot][hidden]) {display:none}
+.client-diary-view .metabolism-view-control > svg {position:absolute;pointer-events:none}
+.client-diary-view .metabolism-view-control button {display:block;width:34px;height:34px;min-height:34px;padding:0;font-size:0;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:white}
 .client-diary-view #metabolism-section {margin-bottom:14px}
-.client-diary-view #metabolism-section #metabolism-app {background:transparent}
-.client-diary-view #metabolism-section .workspace {width:100%;padding:0}
 @media(min-width:851px) and (max-width:1200px){
+ .client-diary-view .dashboard-brand {font-size:12px;gap:4px}
+ .client-diary-view .dashboard-brand img {width:20px;height:20px}
  .client-diary-view .dashboard-toolbar {gap:5px;padding-inline:7px}
  .client-diary-view .dashboard-app-title {padding-left:5px}
  .client-diary-view .toolbar-select-all {width:34px;padding:0;justify-content:center}
@@ -29,6 +35,8 @@ body {margin:0;background:#f4f5f8}
 @media(max-width:850px){
  .client-diary-view .dashboard-toolbar {padding:6px 7px;display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:6px}
  .client-diary-view .dashboard-actions {grid-column:1/-1;flex-wrap:nowrap;margin-left:0;width:100%}
+ .client-diary-view .dashboard-brand {font-size:11px;gap:4px}
+ .client-diary-view .dashboard-brand img {width:18px;height:18px}
  .client-diary-view .dashboard-app-title {padding-left:5px}
  .client-diary-view .dashboard-app-title .ed-switch-icon {display:none}
  .client-diary-view .toolbar-select-all {width:34px;padding:0;justify-content:center}
@@ -39,27 +47,38 @@ body {margin:0;background:#f4f5f8}
 
 /* Application actions stay in the shared administrative header shell. */
 .client-diary-view [data-admin-header] [data-admin-header-row]{display:flex;flex-wrap:nowrap;box-sizing:border-box;min-height:44px;padding:3px 12px;gap:5px}
+.client-diary-view [data-admin-header] [data-admin-brand]{font-size:11px;line-height:1.26;letter-spacing:normal;text-transform:none;gap:6px}
+.client-diary-view [data-admin-header] [data-admin-brand] img{width:24px;height:24px}
 .client-diary-view [data-admin-header] [data-admin-identity]{margin-inline-end:0;gap:8px;min-width:0}
 .client-diary-view [data-admin-header] .dashboard-app-title{padding:0;border:0}
 .client-diary-view [data-admin-header] [data-client]{flex:1 1 130px;min-width:60px;max-width:240px;width:auto;grid-column:auto}
 .client-diary-view [data-admin-header] .dashboard-actions{width:auto;grid-column:auto;margin-left:auto;gap:4px}
+.client-diary-view [data-admin-header] .admin-header-more [data-admin-overflow]{box-sizing:border-box;min-height:36px;width:100%;display:flex;justify-content:flex-start}
+.client-diary-view [data-admin-header] .admin-header-more .toolbar-icon::after{content:attr(aria-label)}
+.client-diary-view [data-admin-header] .admin-header-more .metabolism-view-control{width:100%;justify-content:start}
+.client-diary-view [data-admin-header] .admin-header-more .metabolism-view-control:has([data-metabolism-view-slot][hidden]){display:none}
 @media(max-width:680px){
  .client-diary-view [data-admin-header] [data-admin-header-row]{min-height:48px;padding-inline:5px}
+ .client-diary-view [data-admin-header] [data-admin-brand] img{width:20px;height:20px}
  .client-diary-view [data-admin-header] [data-admin-identity]{gap:4px}
  .client-diary-view [data-admin-header] [data-client]{font-size:13px;padding:4px;max-width:none}
  .client-diary-view [data-admin-header] .dashboard-app-title .ed-switch-icon{display:none}
 }
 
+.client-diary-view [data-admin-header] .metabolism-view-control button{font-size:0;width:34px;min-width:34px;padding:0;overflow:hidden}
 .client-diary-view [data-admin-header] .header-days button{min-height:24px}
 
 .client-diary-view [data-admin-header] .toolbar-icon svg{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.client-diary-view [data-admin-header] .admin-header-more .toolbar-select-all{width:100%;padding:2px 8px}
+.client-diary-view [data-admin-header] .admin-header-more .toolbar-select-all span{display:inline}
 
 .client-diary-view [data-admin-header] [data-client-share][hidden]{display:none}
 .client-diary-view [data-admin-header] .scale-control{display:grid;grid-template-columns:30px 44px;gap:0;min-height:34px;width:76px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;overflow:hidden;background:#fff}
 .client-diary-view [data-admin-header] .scale-calendar{display:grid;place-items:center;align-self:stretch;border-right:1px solid var(--ed-work-border,#b9dff3);color:var(--blue)}
 .client-diary-view [data-admin-header] .scale-calendar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .client-diary-view [data-admin-header] .scale-control input{width:44px;min-width:0;height:32px;padding:2px 3px;border:0;border-radius:0;text-align:center;font:inherit}
-.client-diary-view [data-admin-header] .scale-control:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+.client-diary-view [data-admin-header] .scale-control:focus-within{outline:none}
+.client-diary-view [data-admin-header] .admin-header-more .scale-control{display:grid;width:76px;justify-content:initial}
 .client-diary-view .header-restore{background:var(--blue);color:#fff}
 .client-diary-view .header-restore:hover{background:#086a9a}
 @media(min-width:851px){
@@ -67,11 +86,13 @@ body {margin:0;background:#f4f5f8}
  .client-diary-view.header-hidden [data-diary-section=quality]{width:100%;min-width:0;max-width:100%}
 }
 
+@media(min-width:681px){
+ .client-diary-view [data-admin-header] [data-admin-brand] img{width:28px;height:28px}
+ .client-diary-view [data-admin-header] [data-admin-brand]::after{content:"";display:block;width:1px;height:25px;margin-left:2px;background:var(--line)}
+}
+
 .client-diary-view [data-scale]{appearance:textfield;-moz-appearance:textfield}
 .client-diary-view [data-scale]::-webkit-inner-spin-button,.client-diary-view [data-scale]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-#diary-three-tables [data-diary-section=chart]>.heading{display:none;position:static;top:auto}
-#diary-three-tables [data-diary-section=quality]>.heading{position:sticky!important;top:var(--app-header-height);z-index:10;background:#fff}
-#diary-three-tables [data-diary-section=quality] thead{position:sticky!important;top:var(--section-table-top);z-index:9;background:#fff}
 .client-diary-view #meal-section{width:max-content;max-width:100%}
 .client-diary-view #meal-section table{width:640px;min-width:640px;table-layout:fixed;font-size:12px}
 .client-diary-view #meal-section th,.client-diary-view #meal-section td{text-align:center;padding:5px 4px;white-space:nowrap}
@@ -79,32 +100,133 @@ body {margin:0;background:#f4f5f8}
 .client-diary-view #meal-section th:last-child,.client-diary-view #meal-section td:last-child{font-weight:700;background:#f2f8fc}
 .client-diary-view #meal-section .meal-example{margin-left:auto;font-size:12px;color:var(--muted)}
 
-.client-diary-view #notes-drawer {overflow:auto}
-.client-diary-view #notes-drawer #client-notes {border:0;margin:0;padding:0;min-width:0}
-.client-diary-view #notes-drawer .heading {position:static;background:#fff}
-.client-diary-view .header-restore {min-height:0;padding:0;border:1px solid var(--blue);border-radius:8px;display:grid;place-items:center}
-.client-diary-view .header-restore[hidden] {display:none}
-.client-diary-view .header-restore svg {width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-.client-diary-view [data-admin-header] :is([data-notes-open],[data-crm-link]) {display:inline-flex;width:auto;padding-inline:7px}
-.client-diary-view [data-admin-header] [data-client-share]:not([hidden]) {display:grid;place-items:center;width:var(--admin-tool-height);min-height:var(--admin-tool-height);border:1px solid var(--ed-work-border);border-radius:8px;color:var(--ed-work-action)}
+.client-diary-view [data-dashboard-block][hidden]{display:none!important}
+.client-diary-view .dashboard-block-close{display:inline-grid;place-items:center;flex:none;margin-left:auto;width:24px;height:24px;min-height:24px;padding:3px;border:1px solid var(--line);border-radius:5px;color:var(--blue);background:#fff}
+.client-diary-view .dashboard-block-close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+.client-diary-view .dashboard-block-plain{position:relative}
+.client-diary-view .dashboard-block-plain>.dashboard-block-close{position:absolute;right:5px;top:5px;z-index:2}
+.client-diary-view #metabolism-section.dashboard-block-plain{padding-top:30px}
+.client-diary-view [data-diary-section=chart] .chart-quick{padding-right:32px}
+.client-diary-view #notes-dialog .dashboard-block-close{display:none}
+.client-diary-view .dashboard-block-menu{position:relative}
+.client-diary-view .dashboard-block-menu>summary{display:flex;align-items:center;gap:4px;padding:4px 8px;min-height:34px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;color:var(--blue);background:#fff;cursor:pointer;list-style:none;font-size:13px;font-weight:700}
+.client-diary-view .dashboard-block-menu>summary::-webkit-details-marker{display:none}
+.client-diary-view .dashboard-block-menu>summary svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7}
+.client-diary-view .dashboard-block-options{position:absolute;top:calc(100% + 4px);right:0;z-index:60;display:grid;gap:2px;min-width:230px;padding:6px;border:1px solid var(--line);border-radius:8px;background:#fff;box-shadow:0 4px 12px #16354a1c}
+.client-diary-view .dashboard-block-menu:not([open]) .dashboard-block-options{display:none}
+.client-diary-view .dashboard-block-options label{display:flex;align-items:center;gap:8px;min-height:32px;padding:3px 6px;font-size:13px;color:var(--ink);cursor:pointer}
+.client-diary-view .dashboard-block-options input{width:16px;height:16px;margin:0;accent-color:var(--blue)}
+
+/* Local dashboard controls: every action remains on the header surface. */
+.client-diary-view [data-admin-header] [data-admin-header-row]{padding-right:53px;flex-wrap:wrap}
+.client-diary-view [data-admin-header] .dashboard-actions{flex-wrap:wrap}
+.client-diary-view [data-admin-header] .days-control{display:flex;align-items:center;gap:0;height:34px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:#fff}
+.client-diary-view [data-admin-header] .days-control .scale-control{width:74px;height:32px;min-height:32px;border:0;border-radius:7px 0 0 7px;overflow:hidden}
+.client-diary-view [data-admin-header] .days-control>.toolbar-icon{width:32px;height:32px;min-height:32px;border:0;border-left:1px solid var(--line);border-radius:0}
+.client-diary-view [data-admin-header] .days-control>.toolbar-icon:last-child{border-radius:0 8px 8px 0}
+.client-diary-view [data-admin-header] [data-crm-link]{display:inline-flex;width:auto;padding:0 7px;gap:4px;color:var(--blue);text-decoration:none;font-size:13px;font-weight:650}
+.client-diary-view [data-header-toggle]{position:fixed;right:12px;top:8px;z-index:60;display:grid;place-items:center;box-sizing:border-box;width:29px;height:29px;min-height:29px;padding:5px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:5px;color:var(--blue);background:#fff}
+.client-diary-view [data-header-toggle] svg{transform:none;width:18px;height:18px}
+.client-diary-view.header-hidden [data-header-toggle]{color:#fff;background:var(--blue);border-color:var(--blue)}
+.client-diary-view #notes-dialog{position:fixed;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;width:min(760px,calc(100vw - 40px));max-width:calc(100vw - 40px);height:fit-content;max-height:calc(100dvh - 40px);padding:0;border:1px solid var(--line);border-radius:10px;overflow:auto;background:#fff}
+.client-diary-view #notes-dialog::backdrop{background:#172a4140}
+.client-diary-view #notes-dialog #client-notes{margin:0;padding:16px;border:0;border-radius:0;min-height:0}
+.client-diary-view #notes-dialog .heading{position:sticky;top:0;padding:8px 0;background:#fff;z-index:1}
+.client-diary-view #notes-dialog .dashboard-block-close{display:none}
+.client-diary-view .dashboard-block-close{box-sizing:border-box;min-width:24px;max-width:24px;line-height:1;align-items:center;justify-content:center}
+.client-diary-view .dashboard-block-close>svg{position:static;display:block;width:16px;height:16px;flex:none;margin:0;transform:none}
+.client-diary-view .nutrition-grid{display:flex;flex-direction:column;width:100%;align-items:flex-start}
+.client-diary-view [data-diary-section=quality]{order:0;width:100%;min-width:544px;max-width:100%}
+.client-diary-view [data-diary-section=heat]{order:1}
+.client-diary-view .nutrition-grid.alongside{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:start}
+.client-diary-view .nutrition-grid.alongside [data-diary-section=heat]{order:0}
+.client-diary-view .nutrition-grid.alongside [data-diary-section=quality]{order:1;min-width:0}
+.client-diary-view .metabolism-calculator-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;padding-right:30px}
 @media(max-width:680px){
- .client-diary-view [data-admin-header] [data-admin-header-row] {display:grid;grid-template-columns:minmax(0,1fr) max-content max-content var(--admin-tool-height) var(--admin-tool-height);gap:4px}
- .client-diary-view [data-admin-header] [data-client] {grid-area:1/1/2/3;width:100%;height:28px;min-height:28px}
- .client-diary-view [data-admin-header] .dashboard-actions {display:contents}
- .client-diary-view [data-admin-identity] {grid-area:2/1/3/2}
- .client-diary-view [data-notes-open] {grid-area:2/2/3/3}
- .client-diary-view [data-crm-link] {grid-area:2/3/3/4}
- .client-diary-view [data-client-share] {grid-area:2/4/3/5;justify-self:end}
- .client-diary-view [data-admin-header] .scale-control {grid-area:1/3/2/4;grid-template-columns:22px 29px;width:53px;min-height:28px}
- .client-diary-view [data-admin-header] .scale-control input {width:29px;height:26px}
- .client-diary-view [data-admin-header] [data-all] {grid-area:1/4/2/5;justify-self:end;min-height:28px}
- .client-diary-view [data-range-toggle] {grid-area:1/5/2/6;min-height:28px}
- .client-diary-view [data-header-toggle] {grid-area:2/5/3/6}
+ .client-diary-view [data-admin-header] [data-admin-brand]{display:none}
+ .client-diary-view [data-admin-header] [data-admin-header-row]{padding-right:53px}
+ .client-diary-view [data-admin-header] [data-admin-tools]{width:100%;margin-left:0;justify-content:flex-start}
+ .client-diary-view #notes-dialog{inset:0;transform:none;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0}
 }
 
-.client-diary-view [data-header-toggle] {background:#fff}
-@media(max-width:680px){
- .client-diary-view [data-admin-header] .dashboard-app-title .ed-app-switch-trigger {max-width:100%}
- .client-diary-view [data-admin-header] :is([data-all],[data-range-toggle]) {width:var(--admin-tool-height)}
- .client-diary-view [data-admin-header] [data-crm-link] {justify-content:center}
+.client-diary-view [data-range-toggle][aria-expanded=true]{background:var(--ed-work-soft,#edf8ff)}
+@media(max-width:680px){.client-diary-view .dashboard-block-options{position:fixed;left:8px;right:auto;top:var(--app-header-height);max-width:calc(100vw - 16px)}}
+
+.client-diary-view [data-header-toggle]:hover{background:var(--ed-work-soft,#edf8ff);color:var(--blue);border-color:var(--blue)}
+.client-diary-view.header-hidden [data-header-toggle]:hover{background:var(--ed-color-action-hover,#086a9a);color:#fff}
+
+.client-diary-view [data-admin-header] .days-control:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+.client-diary-view [data-admin-header] .days-control :is(input,button):focus{outline:none;box-shadow:none}
+.client-diary-view [data-admin-header] .days-control button:focus-visible{background:var(--ed-work-soft,#edf8ff)}
+
+#diary-three-tables [data-admin-header] .days-control [data-scale]{width:44px}
+
+/* Daily energy details and compact source comments. */
+.client-diary-view #meal-section table{width:428px;min-width:428px}
+.client-diary-view #meal-section th,.client-diary-view #meal-section td{width:60px;padding:4px 3px}
+.client-diary-view #meal-section th:first-child,.client-diary-view #meal-section td:first-child{width:64px}
+.client-diary-view .data-table :is(td,th){white-space:nowrap}
+.client-diary-view .data-table .training-note{overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.client-diary-view [data-diary-section=chart]{margin-bottom:48px}
+.client-diary-view .training-popover{position:fixed;z-index:90;width:380px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;box-shadow:0 6px 24px #172a4130;font-size:13px}
+.client-diary-view .training-popover[hidden]{display:none}
+.client-diary-view .training-popover-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.client-diary-view .training-popover-head svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75}
+.client-diary-view .training-popover section+section{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.client-diary-view .training-popover p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+.client-diary-view .training-popover label{display:block;margin:8px 0}
+.client-diary-view .training-popover textarea{display:block;width:100%;min-height:70px;font:inherit}
+.client-diary-view .training-popover input[type=number]{width:100px}
+.client-diary-view .training-warning{color:#8f4312}
+
+/* Clear calculator heading; the moved controls keep their runtime handlers. */
+.client-diary-view .metabolism-calculator-header{display:flex;align-items:center;gap:12px;margin:0 0 8px;padding:0;flex-wrap:wrap}
+.client-diary-view .metabolism-calculator-header h3{flex:none}
+.client-diary-view .metabolism-variant-group{display:flex;align-items:center;gap:8px;flex:1;min-width:0;flex-wrap:wrap}
+.client-diary-view .metabolism-variant-caption{font-size:12px;color:var(--muted);white-space:nowrap}
+.client-diary-view .metabolism-calculator-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;min-width:0;margin:0;padding:0}
+.client-diary-view .metabolism-calculator-toolbar .variants{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;margin:0}
+.client-diary-view .metabolism-calculator-toolbar button{min-height:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:4px 9px;font-size:13px;white-space:nowrap}
+.client-diary-view .metabolism-calculator-toolbar .variant-label{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:250px}
+.client-diary-view .metabolism-calculator-toolbar #reset-calculation{width:auto;min-width:80px;flex:none;margin-left:auto;border-radius:5px}
+.client-diary-view .metabolism-calculator-toolbar #reset-calculation svg{width:16px;height:16px;flex:none}
+.client-diary-view :is(.heat,.data-table) .date-cell::after{content:'';position:absolute;top:0;bottom:0;left:25px;border-right:1px solid #cbdfea;pointer-events:none}
+.client-diary-view :is(.heat,.data-table) .date-cell .day-number{width:21px!important;text-align:center!important}
+.client-diary-view :is(.heat,.data-table) .date-cell .date-divider{width:6px}
+.client-diary-view :is(.heat,.data-table) thead tr:first-child th:first-child{word-spacing:5px}
+@media(max-width:700px){
+ .client-diary-view .metabolism-calculator-header{display:grid;grid-template-columns:minmax(0,1fr) 24px;gap:8px}
+ .client-diary-view .metabolism-calculator-header h3{grid-column:1;grid-row:1}
+ .client-diary-view .metabolism-calculator-header>.dashboard-block-close{grid-column:2;grid-row:1;margin:0}
+ .client-diary-view .metabolism-variant-group{grid-column:1/-1;grid-row:2}
+ .client-diary-view .metabolism-calculator-toolbar .variants{gap:4px}
+ .client-diary-view .metabolism-calculator-toolbar .variant-label{max-width:180px}
 }
+
+/* DQS tools belong to the compact table header, not another outer stripe. */
+.client-diary-view [data-diary-section=quality]{--section-table-top:var(--app-header-height)}
+.client-diary-view [data-diary-section=quality] .summary th:first-child>.heading{display:block;min-height:0;margin:0;padding:0;white-space:nowrap}
+.client-diary-view [data-diary-section=quality] .summary h3{font-size:12px;line-height:16px;margin:0}
+.client-diary-view [data-diary-section=quality] .summary [data-local-period]{font-size:10px;line-height:13px;font-weight:400;margin:0}
+.client-diary-view .summary-header-tools{display:flex;align-items:center;gap:4px;padding-right:6px;min-width:0}
+.client-diary-view .summary-header-tools .scores{flex:1;min-width:0}
+.client-diary-view .summary-header-tools .dashboard-block-close{margin:0;flex:0 0 24px}
+/* Period uses the existing date header; modes use compact icons below close. */
+.client-diary-view .heat-layout{display:grid;grid-template-columns:max-content 24px;align-items:start;gap:4px}
+.client-diary-view .heat-side-controls{position:sticky;top:var(--app-header-height);align-self:start;padding:0}
+.client-diary-view .heat-controls{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.client-diary-view .heat-controls .tools{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.client-diary-view .heat-controls button{display:inline-flex;align-items:center;justify-content:center;width:24px;min-width:24px;min-height:26px;height:26px;padding:3px}
+.client-diary-view .heat-controls button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.client-diary-view .heat-controls .dashboard-block-close{margin:0;order:-1}
+.client-diary-view .heat thead .vertical-label{font-size:9px;line-height:10px}
+.client-diary-view .heat thead .date-cell{word-spacing:normal}
+.client-diary-view .heat thead .date-cell::after{top:15px}
+.client-diary-view [data-diary-section=heat]{--section-table-top:var(--app-header-height)}
+@media(max-width:700px){
+ .client-diary-view .heat-layout{grid-template-columns:24px max-content}
+ .client-diary-view .heat-side-controls{grid-column:1;grid-row:1}
+ .client-diary-view .heat-layout>.heat{grid-column:2;grid-row:1}
+}
+
+.client-diary-view .heat .category-group-start{border-left:2px solid #cbdfea}
