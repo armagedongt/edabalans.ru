@@ -977,7 +977,8 @@ def homepage_tariff_cards() -> HTMLResponse:
     source = (STATIC_DIR / "homepage-preview" / "release-candidate.html").read_text(encoding="utf-8")
     styles = homepage_library_fragment(source, "tariff-card-css")
     cards = homepage_library_fragment(source, "tariff-card-markup")
-    return HTMLResponse(styles + cards, headers={"Cache-Control": "no-cache"})
+    icons = homepage_library_fragment(source, "tariff-card-icons")
+    return HTMLResponse(styles + cards + icons, headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/assets/{asset_name}", include_in_schema=False)

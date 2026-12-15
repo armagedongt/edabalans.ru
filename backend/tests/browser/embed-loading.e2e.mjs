@@ -11,6 +11,7 @@ const questionnaireJs = await readFile(new URL('../../app/static/masterclass.js'
 const tariffCardsJs = await readFile(new URL('../../app/static/homepage-tariff-cards.js',import.meta.url),'utf8')
 const tariffTemplate = await readFile(new URL('../../app/static/homepage-preview/release-candidate.html',import.meta.url),'utf8')
 const tariffCardsHtml = tariffTemplate.split('<!-- library:tariff-card-markup:start -->')[1].split('<!-- library:tariff-card-markup:end -->')[0]
+  + tariffTemplate.split('<!-- library:tariff-card-icons:start -->')[1].split('<!-- library:tariff-card-icons:end -->')[0]
 const discussionJs = await readFile(new URL('../../app/static/masterclass-discussion.js', import.meta.url), 'utf8')
 const footerJs = await readFile(new URL('../../app/static/site-footer.js', import.meta.url), 'utf8')
 const personJs = await readFile(new URL('../../app/static/questionnaire-person.js', import.meta.url), 'utf8')
@@ -606,6 +607,9 @@ try {
   assert.equal(await tariffPanel.getByRole('link',{name:'на главной странице моего сайта',exact:true}).getAttribute('href'),origin+'/')
   await tariffPanel.getByText('Мастер-класс длится 21 день.',{exact:true}).waitFor()
   await tariffPanel.getByRole('button',{name:'Начать прямо сейчас!',exact:true}).waitFor()
+  const tariffIcons = await tariffPanel.locator('use[href^="#edb-icon-"]').evaluateAll(icons =>
+    icons.map(icon => Boolean(document.getElementById(icon.getAttribute('href').slice(1)))))
+  assert(tariffIcons.length > 0 && tariffIcons.every(Boolean), 'Every shared tariff icon resolves in the account dialog')
   await tariffPanel.getByRole('button',{name:'Закрыть',exact:true}).click()
   assert.equal(await tariffPanel.count(),0)
   assert.equal(await publicEntry.native.locator('[data-application-code=dqs] [data-public-masterclass="true"]').evaluate(el=>el===document.activeElement),true)

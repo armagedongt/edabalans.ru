@@ -1092,6 +1092,13 @@ def test_staged_catalog_uses_one_grid_and_credits_settled_products():
             assert recipe["amount"] == 5555
             assert set(recipe["surfaces"]) == {"course", "account"}
             assert client.get("/admin/api/pricing").json()["active_revision"] == published
+            with_legacy_flag = client.post("/admin/api/pricing/offer-preview", json={
+                "version": published["id"], "surface": "both", "tariff": "MASTERCLASS_BASIC",
+                "stage_offers": {"early": {"recipes": {"show": True, "price": 5555}}},
+                "partial_bundles": True,
+            })
+            assert with_legacy_flag.status_code == 200
+            assert with_legacy_flag.json() == scenario.json()
             enrolled = client.post("/admin/api/pricing/offer-preview", json={
                 "version": published["id"], "surface": "both", "tariff": "MASTERCLASS_RECIPES",
             }).json()
@@ -1110,6 +1117,9 @@ def test_staged_catalog_uses_one_grid_and_credits_settled_products():
             after_consult = prices("closing-review", "review", {"ACCESS_CONSULTATION"})
             assert after_consult == {("recipes", "discussion", "calories"): 6900}
             assert prices("day-1-offer", "early", {"ACCESS_RECIPES", DISCUSSION_ACCESS}) == {("calories",): 2400}
+            assert prices("recipes-part-2-gate", "second", {"ACCESS_RECIPES"}) == {
+                ("calories",): 3300, ("discussion", "calories"): 4900,
+            }
 
             user = User(display_name="Participant")
             db.add(user)
