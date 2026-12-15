@@ -12,7 +12,7 @@ window.ClientDashboardData = (() => {
     if(!r.strengthSessions){r.trainingFact=r.training>0?1:r.trainingName?(isRest(r.trainingName)?0:1):r.training===0?0:r.sourceTrainingFact??null;return;}
     const app=r.strengthSessions.map(item=>({...item})),diary=[],seen=new Set();let conflict=false;
     const entries=[];
-    for(const entry of r.diarySessions||[]){const key=[entry.source_url,entry.start,entry.type].join('|');if(!seen.has(key)){seen.add(key);entries.push(entry);}}
+    for(const entry of r.diarySessions||[]){const key=entry.id?'id:'+entry.id:['legacy',entry.source_url,entry.start,entry.type].join('|');if(!seen.has(key)){seen.add(key);entries.push(entry);}}
     const linked=new Set(entries.map(entry=>entry.strength_session_id).filter(Boolean));
     const unlinkedStrength=entries.filter(entry=>!entry.strength_session_id&&strengthType(entry.type));
     for(const entry of entries){

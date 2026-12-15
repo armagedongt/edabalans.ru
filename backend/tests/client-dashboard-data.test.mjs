@@ -186,3 +186,13 @@ test('session tags preserve manual additions, distinct identity and safe text', 
  assert.ok(!unsafe.includes('<img'));assert.ok(!unsafe.includes('"onclick="bad'));
  assert.equal(workoutTags({...r,trainingFact:0},0),'');
 });
+
+
+test('explicit session identities survive equal legacy source/time/type and retries deduplicate',()=>{
+ const one={id:'session-one',start:'08:00',type:'Плавание',source_url:'https://example.test/diary',kcal_active:100};
+ const two={...one,id:'session-two',kcal_active:200};
+ const result=build(null,{imported:{days:[{date:'2026-11-09',training_sessions:[one,two,one]}]}});
+ assert.equal(result.records[0].diaryDisplay.length,2);
+ assert.equal(result.records[0].training,300);
+ assert.deepEqual(Array.from(result.records[0].diaryDisplay,x=>x.id),['session-one','session-two']);
+});

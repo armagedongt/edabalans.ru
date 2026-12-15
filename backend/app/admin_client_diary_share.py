@@ -92,7 +92,7 @@ class ClientShareData(BaseModel):
         return self
 
 def client_snapshot(data: ClientShareData, static: Path) -> str:
-    # No supplied HTML, JS, URLs, notes, identifiers or edit history enter the document.
+    # Only whitelisted values enter the document: no executable markup, CRM identity/notes or edit history.
     payload=json.dumps(data.model_dump(mode="json"),ensure_ascii=True).replace("<", "\\u003c")
     tags=(static/"client-dashboard-workout-tags.mjs").read_text(encoding="utf-8").replace("export function ","function ")
     view=(static/"client-dashboard-view.mjs").read_text(encoding="utf-8").replace("import {workoutItems,workoutTags} from './client-dashboard-workout-tags.mjs';","").replace("export function ","function ")
