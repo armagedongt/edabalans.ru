@@ -14,6 +14,9 @@
   <script defer src="/assets/admin-workspaces.js?v=20261215-brandbook"></script>
   <title>Брендбук интерфейсов</title>
   <style>
+    #messengers{container-type:inline-size}
+    .messenger-template-frame{display:block;width:100%;height:540px;border:0}
+    @container(min-width:561px){.messenger-template-frame{height:430px}}
     #admin-header .admin-workspaces{margin:0}
     *{box-sizing:border-box}
     body{margin:0;color:var(--ed-color-ink);background:#f4f9fc}
@@ -133,7 +136,7 @@
     <h1>Брендбук интерфейсов</h1>
     <p class="brandbook-notice">Шаблоны шапки и формы работают без сохранения данных.</p>
     <nav class="brandbook-index" aria-label="Разделы брендбука">
-      <a href="#rules">Как использовать</a><a href="#palette">Цвета</a><a href="#category-colors">Категории</a><a href="#type">Шрифты</a><a href="#buttons">Кнопки и статусы</a><a href="#favorites">Избранное</a><a href="#headers">Шапки</a><a href="#admin-header">Админка и CRM</a><a href="#forms">Формы</a><a href="#dialogs">Окна</a><a href="#courses">Навигация курса</a><a href="#footers">Подвалы</a><a href="#interactive">Рабочие компоненты</a><a href="#icons">Иконки</a>
+      <a href="#rules">Как использовать</a><a href="#palette">Цвета</a><a href="#category-colors">Категории</a><a href="#type">Шрифты</a><a href="#buttons">Кнопки и статусы</a><a href="#favorites">Избранное</a><a href="#headers">Шапки</a><a href="#admin-header">Админка и CRM</a><a href="#messengers">Telegram и MAX</a><a href="#forms">Формы</a><a href="#dialogs">Окна</a><a href="#courses">Навигация курса</a><a href="#footers">Подвалы</a><a href="#interactive">Рабочие компоненты</a><a href="#icons">Иконки</a>
     </nav>
     <section id="rules">
       <h2>Как использовать образцы</h2>
@@ -209,6 +212,19 @@
         <summary>Разработчику: компонент, статус и первый HTML</summary>
         <p>Разметка примера использует <code>admin-workspaces.css/js</code>, без отдельной копии стилей. Точные роли и локальный эталон — в <a href="https://github.com/armagedongt/edabalans.ru/blob/main/docs/ADMIN_ARCHITECTURE.md#общая-шапка-рабочих-экранов">контракте административной шапки</a>; предметная компоновка CRM — в <a href="https://github.com/armagedongt/edabalans.ru/blob/main/docs/CRM_CLIENT_BOARD.md#шапка-и-рабочие-окна">контракте рабочего экрана</a>.</p>
         <p><a href="https://github.com/armagedongt/edabalans.ru/blob/main/docs/ADMIN_ARCHITECTURE.md#иконки-при-первом-показе">Контракт первого HTML</a>: постоянные значки серверной шапки уже находятся в ответе, не ждут API и отдельного SVG. Данные управляют доступностью действия. В этом небольшом образце только навигация; серверный рендер значков описан у владельца.</p>
+      </details>
+    </section>
+    <section id="messengers">
+      <h2>Telegram и MAX</h2>
+      <p>Пара кнопок на главной ведёт в личные сообщения. Чтение канала — отдельное действие в общем подвале, его не подменяют ссылкой на личный профиль.</p>
+      <p><a href="/#final-title">Посмотреть рабочие кнопки на главной</a>: брендовая Telegram и тёмная MAX на светлой поверхности, с исходными состояниями наведения и клавиатурного фокуса.</p>
+      <p><strong>Принятый демонстрационный шаблон от 17.09.2026.</strong> Для насыщенной или тёмной поверхности в нём сохранена белая пара. Это отдельный образец, а не утверждение, что белые кнопки уже используются на главной.</p>
+      <p id="messenger-demo-note">Ниже — оформление обеих схем из одного шаблона. Переходы в мессенджеры в демонстрации заблокированы; рабочая ссылка на главную расположена выше.</p>
+      <iframe class="messenger-template-frame" title="Две схемы кнопок Telegram и MAX без переходов" aria-describedby="messenger-demo-note" sandbox="" loading="lazy" src="/preview/app-visual-catalog/messengers"></iframe>
+      <details class="brandbook-dev">
+        <summary>Разработчику: обе схемы и их источник</summary>
+        <p><a href="https://github.com/armagedongt/edabalans.ru/blob/main/content/design-workflow/templates/social-contact-buttons/index.html">Канонический HTML/CSS обеих схем</a> и <a href="https://github.com/armagedongt/edabalans.ru/blob/main/content/design-workflow/templates/social-contact-buttons/README.md">статус и ограничения шаблона</a>. Его геометрия, фирменные знаки и анимация здесь не копируются и не переопределяются.</p>
+        <p>Правила применения — у <a href="https://github.com/armagedongt/edabalans.ru/blob/main/content/design-workflow/image-generation-protocol.md#принятый-шаблон-telegrammax">владельца принятого шаблона</a>. Адреса личных профилей и каналов проверяются отдельно от оформления.</p>
       </details>
     </section>
     <section id="forms">

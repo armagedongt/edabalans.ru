@@ -236,6 +236,7 @@ class DeployPolicyTests(unittest.TestCase):
             editorial_material = (
                 repo / "content" / "masterclass" / "editorial" / "materials" / "русский-материал.md"
             )
+            messenger_template = repo / "content" / "design-workflow" / "templates" / "social-contact-buttons" / "index.html"
             main.parent.mkdir(parents=True)
             backend.parent.mkdir(parents=True)
             migration.parent.mkdir(parents=True)
@@ -243,6 +244,7 @@ class DeployPolicyTests(unittest.TestCase):
             caddy.parent.mkdir(parents=True)
             blog_article.parent.mkdir(parents=True)
             editorial_material.parent.mkdir(parents=True)
+            messenger_template.parent.mkdir(parents=True)
             main.write_text(
                 "def start():\n"
                 "        seed_defaults(\n"
@@ -256,6 +258,7 @@ class DeployPolicyTests(unittest.TestCase):
             caddy.write_text("example.com\n", encoding="utf-8")
             blog_article.write_text("first version\n", encoding="utf-8")
             editorial_material.write_text("first version\n", encoding="utf-8")
+            messenger_template.write_text("first messenger version\n", encoding="utf-8")
             (repo / "compose.yaml").write_text("services: {}\n", encoding="utf-8")
             (repo / "README.md").write_text("base\n", encoding="utf-8")
             base = self.commit(repo, "base")
@@ -286,9 +289,13 @@ class DeployPolicyTests(unittest.TestCase):
             email_sha = self.commit(repo, "service email template")
             self.assertEqual((False, False, True, False, False, False), self.classify(repo, editorial_sha, email_sha))
 
+            messenger_template.write_text("updated messenger version\n", encoding="utf-8")
+            messenger_sha = self.commit(repo, "messenger template only")
+            self.assertEqual((False, False, True, False, False, False), self.classify(repo, email_sha, messenger_sha))
+
             migration.write_text("migration\n", encoding="utf-8")
             migration_sha = self.commit(repo, "migration")
-            self.assertEqual((True, False, True, False, False, False), self.classify(repo, email_sha, migration_sha))
+            self.assertEqual((True, False, True, False, False, False), self.classify(repo, messenger_sha, migration_sha))
 
             seed.write_text("DEFAULT = 2\n", encoding="utf-8")
             seed_sha = self.commit(repo, "seed")

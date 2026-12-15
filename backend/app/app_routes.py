@@ -427,6 +427,21 @@ def interface_brandbook_preview() -> FileResponse:
     return response
 
 
+@router.get("/preview/app-visual-catalog/messengers", include_in_schema=False)
+def messenger_button_template_preview() -> HTMLResponse:
+    source = (STATIC_DIR.parents[2] / "content" / "design-workflow" / "templates" /
+              "social-contact-buttons" / "index.html").read_text(encoding="utf-8")
+    assets = {
+        "manrope-800.ttf": "/intensive/assets/roadmap/manrope-800.ttf",
+        "max-full-colored-official.png": "/preview/homepage-mobile/max-full-colored-official.png",
+        "max-full-colored-dark-official.png": "/preview/homepage-mobile/max-full-colored-dark-official.png",
+    }
+    for name, public_url in assets.items():
+        source = source.replace(name, public_url)
+    return HTMLResponse(source, headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow",
+                                         "Content-Security-Policy": "sandbox"})
+
+
 @router.get(
     "/preview/homepage-recognition/crying-character.png",
     include_in_schema=False,

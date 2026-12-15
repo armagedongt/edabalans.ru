@@ -7,7 +7,9 @@ import {createHash} from 'node:crypto';
 const playwright = await import(process.env.PLAYWRIGHT_MODULE_URL || 'playwright');
 const {chromium} = playwright.chromium ? playwright : playwright.default;
 const staticRoot = fileURLToPath(new URL('../../app/static/', import.meta.url));
-const origin = 'http://brandbook.test';
+const origin = process.env.QA_BASE_URL || 'http://brandbook.test';
+const messengersOnly = process.env.QA_FOCUS === 'messengers';
+assert.ok(!messengersOnly || process.env.QA_BASE_URL, 'Messenger smoke requires a real FastAPI QA_BASE_URL');
 const entry = '/preview/app-visual-catalog/brandbook';
 const evidenceRoot = process.env.QA_OUT;
 assert(evidenceRoot, 'QA_OUT must name an external evidence directory');
@@ -16,10 +18,17 @@ await mkdir(run, {recursive:true});
 // Baseline widths and both sides of the course layout (480) and owner's
 // full-screen documents dialog (600) breakpoints. No production services run.
 const adminOnly = process.env.QA_FOCUS === 'admin';
-const widths = adminOnly ? [360,430,679,680,681,768,949,950,951,1440] : [360,430,479,480,481,599,600,601,679,680,681,720,721,768,949,950,951,1440];
+const widths = messengersOnly ? [360,430,560,561,647,648,649,650,651,768,1440] : adminOnly ? [360,430,679,680,681,768,949,950,951,1440] : [360,430,479,480,481,599,600,601,679,680,681,720,721,768,949,950,951,1440];
 const baseline = new Set([360,430,768,1440]);
 const results = [];
 const brandbook = await readFile(path.join(staticRoot,'app-visual-catalog','brandbook.html'));
+const messengerAssets = {
+  'manrope-800.ttf':'/intensive/assets/roadmap/manrope-800.ttf',
+  'max-full-colored-official.png':'/preview/homepage-mobile/max-full-colored-official.png',
+  'max-full-colored-dark-official.png':'/preview/homepage-mobile/max-full-colored-dark-official.png',
+};
+let messengerFixture = await readFile(path.resolve(staticRoot,'../../../content/design-workflow/templates/social-contact-buttons/index.html'),'utf8');
+for(const [name,url] of Object.entries(messengerAssets))messengerFixture=messengerFixture.replaceAll(name,url);
 const sourceHashes = {};
 for(const name of ['app-visual-catalog/brandbook.html','site-footer.js','site-typography.css','admin-workspaces.css','admin-workspaces.js'])sourceHashes[name]=createHash('sha256').update(await readFile(path.join(staticRoot,name))).digest('hex');
 const browser = await chromium.launch({headless:true});
@@ -47,7 +56,13 @@ try {
       requests.push({method:request.method(),path:url.pathname});
       if(!['GET','HEAD'].includes(request.method())){mutations.push({method:request.method(),url:request.url()});return route.abort('blockedbyclient');}
       if(url.origin!==origin){unexpected.push(request.url());return route.abort('blockedbyclient');}
+      if(messengersOnly)return route.continue();
       if(url.pathname===entry)return route.fulfill({contentType:'text/html; charset=utf-8',body:brandbook});
+      if(url.pathname==='/preview/app-visual-catalog/messengers')return route.fulfill({contentType:'text/html; charset=utf-8',headers:{'Content-Security-Policy':'sandbox'},body:messengerFixture});
+      if(Object.values(messengerAssets).includes(url.pathname)){
+        const relative=url.pathname.startsWith('/preview/')?'homepage-preview/'+url.pathname.split('/').at(-1):url.pathname.slice(1);
+        return route.fulfill({contentType:url.pathname.endsWith('.png')?'image/png':'application/octet-stream',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(path.join(staticRoot,relative))});
+      }
       if(url.pathname==='/api/apps/manager/context')return route.fulfill({json:{can_manage:false}});
       if(url.pathname==='/legal'||url.pathname==='/legal/offer')return route.fulfill({contentType:'text/html; charset=utf-8',body:legalPage(url.pathname.endsWith('/offer'))});
       if(url.pathname==='/favicon.ico')return route.fulfill({status:204,body:''});
@@ -69,6 +84,29 @@ try {
       assert.ok(font.loaded>0&&font.available&&font.body.includes('Manrope'),'Real local Manrope is loaded before geometry checks');row.font=font;
       const initial=await page.evaluate(()=>({body:document.body.scrollWidth,viewport:document.documentElement.clientWidth}));
       assert.ok(initial.body<=initial.viewport+1,'Ordinary examples do not create page-wide horizontal scrolling: '+JSON.stringify(initial));row.page=initial;
+      if(messengersOnly){
+        const section=page.locator('#messengers'),frameElement=section.locator('iframe'),frame=frameElement.contentFrame();
+        assert.equal(await frameElement.getAttribute('sandbox'),'','Demo grants no script, popup or navigation privileges');
+        await frameElement.scrollIntoViewIfNeeded();
+        await frame.getByRole('link').last().waitFor();await frame.locator('body').evaluate(()=>document.fonts.ready);
+        assert.equal(await frame.getByRole('link').count(),4,'Both schemes render the same messenger pair');
+        assert.equal(await frame.locator('img').evaluateAll(images=>images.every(img=>img.complete&&img.naturalWidth>0)),true);
+        assert.equal(await frame.locator('body').evaluate(()=>[...document.fonts].filter(font=>font.family==='Manrope'&&font.status==='loaded').length),1);
+        const layout=await frame.locator('body').evaluate(()=>({scroll:document.documentElement.scrollHeight,height:innerHeight,width:innerWidth,content:document.documentElement.scrollWidth}));
+        assert.ok(layout.scroll<=layout.height+1,'Both schemes fit without a second vertical scroll: '+JSON.stringify(layout));
+        assert.ok(layout.content<=layout.width+1,'Template does not overflow horizontally');
+        for(const scheme of ['brand','light']){
+          const pair=frame.locator('.eb-social-links--'+scheme),telegram=pair.getByRole('link',{name:'Написать в Telegram',exact:true});
+          assert.equal(await pair.getByRole('link',{name:'Написать в MAX',exact:true}).count(),1);
+          await telegram.hover();assert.notEqual(await telegram.evaluate(el=>getComputedStyle(el).transform),'none');
+          await telegram.focus();assert.equal(await telegram.evaluate(el=>document.activeElement===el),true);
+          if(baseline.has(width))await screenshot(page,width+'-messenger-'+scheme+'-focus',pair);
+        }
+        assert.ok(!requests.some(request=>/client-board|client-diary/.test(request.path)),'Demo loads no protected working screen');
+        assert.equal(mutations.length,0);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
+        if(baseline.has(width))await screenshot(page,width+'-messenger-schemes',section);
+        row.messengers=layout;row.status='passed';row.requests=requests;results.push(row);console.log(width+': real FastAPI messenger template, font, both schemes and sandbox passed');continue;
+      }
       const admin=page.locator('[data-admin-header][aria-label="Пример административной шапки"]'),workspace=admin.locator('.admin-workspaces'),workspaceTrigger=workspace.locator('summary');
       await workspaceTrigger.waitFor();
       assert.equal(await workspace.locator('nav [aria-current="page"]').textContent(),'CRM');
@@ -97,7 +135,7 @@ try {
       }
       const navigation=page.getByRole('navigation',{name:'Разделы брендбука'});
       const anchors=await navigation.locator('a').evaluateAll(nodes=>nodes.map(el=>el.getAttribute('href')));
-      assert.ok(anchors.includes('#headers')&&anchors.includes('#forms')&&anchors.includes('#dialogs'),'New samples are directly reachable');
+      assert.ok(anchors.includes('#headers')&&anchors.includes('#forms')&&anchors.includes('#dialogs')&&anchors.includes('#messengers'),'New samples are directly reachable');
       for(const hash of anchors){
         assert.ok(/^#[a-z][a-z-]*$/.test(hash),'Navigation stays on this brandbook');
         const target=page.locator(hash);assert.equal(await target.count(),1,'One target exists for '+hash);assert.equal(await target.evaluate(el=>el.tagName),'SECTION');
@@ -105,6 +143,12 @@ try {
         await page.waitForURL(url=>url.hash===hash);
         assert.ok(await target.isVisible(),'Navigation opens a ready group');
       }
+      const messengerSection=page.locator('#messengers');
+      assert.equal(await messengerSection.locator('a[href="/#final-title"]').count(),1,'Messenger entry points to the working public example');
+      assert.equal(await messengerSection.locator('a[href$="social-contact-buttons/index.html"]').count(),1,'Both schemes point to their single canonical source');
+      assert.equal(await messengerSection.locator('.social-button,.eb-social-link').count(),0,'Parent page does not duplicate the messenger component');
+      assert.equal(await messengerSection.locator('iframe[sandbox=""][src="/preview/app-visual-catalog/messengers"]').count(),1,'One restricted frame reads the canonical template');
+      if(baseline.has(width))await screenshot(page,width+'-messenger-entry',messengerSection);
       const footerSection=page.locator('#footers');
       const currentSamples=footerSection.locator('#footer-current [data-footer-sample]');
       assert.equal(await currentSamples.count(),3);

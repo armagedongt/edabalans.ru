@@ -3,6 +3,7 @@ import os
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
+from hashlib import sha256
 
 os.environ.setdefault(
     "DATABASE_URL",
@@ -1512,3 +1513,50 @@ def test_brandbook_shared_admin_navigation_is_public_without_opening_admin_asset
     assert client.get("/assets/admin.js").status_code == 404
     assert client.get("/assets/unknown.css").status_code == 404
     assert client.get("/assets/client-dashboard.js").status_code == 404
+
+
+def test_messenger_template_uses_only_existing_public_assets() -> None:
+    page = client.get("/preview/app-visual-catalog/brandbook")
+    assert page.status_code == 200
+    frames = re.findall(r'<iframe\b[^>]*src="(/preview/app-visual-catalog/messengers)"[^>]*>', page.text)
+    assert frames == ["/preview/app-visual-catalog/messengers"]
+    frame_tag = re.search(r'<iframe\b[^>]*src="/preview/app-visual-catalog/messengers"[^>]*>', page.text).group(0)
+    assert 'sandbox=""' in frame_tag
+    template = client.get(frames[0])
+    assert template.status_code == 200
+    assert template.headers["content-type"].startswith("text/html")
+    assert template.headers["cache-control"] == "no-cache"
+    assert template.headers["x-robots-tag"] == "noindex, nofollow"
+    assert template.headers["content-security-policy"] == "sandbox"
+    root = Path(__file__).resolve().parents[2]
+    canonical = root / "content/design-workflow/templates/social-contact-buttons"
+    assets = {
+        "manrope-800.ttf": "/intensive/assets/roadmap/manrope-800.ttf",
+        "max-full-colored-official.png": "/preview/homepage-mobile/max-full-colored-official.png",
+        "max-full-colored-dark-official.png": "/preview/homepage-mobile/max-full-colored-dark-official.png",
+    }
+    # Approved template resources; their source-folder copies are not shipped.
+    resource_hashes = {
+        "manrope-800.ttf": "b8f802f05b322a7345805f5b89f8bb976604cc719a91530918d5ce3c47160950",
+        "max-full-colored-official.png": "13114e17577356603db4c8923023b6e61e139255b1e037ab56684e75c585e5e6",
+        "max-full-colored-dark-official.png": "8070d6a897d91149b4cb5204ecfa167ce937e16793c26a138e2105f419312594",
+    }
+    expected = (canonical / "index.html").read_text(encoding="utf-8")
+    for name, url in assets.items():
+        expected = expected.replace(name, url)
+    assert template.text == expected
+    references = re.findall(r'(?:src="|url\(\x27)(/[^"\x27]+)', template.text)
+    assert set(references) == set(assets.values())
+    for name, url in assets.items():
+        asset = client.get(url)
+        assert asset.status_code == 200
+        assert sha256(asset.content).hexdigest() == resource_hashes[name]
+        if name.endswith(".png"):
+            assert asset.headers["content-type"].startswith("image/png")
+        else:
+            assert asset.headers["content-type"].split(";")[0] in {"font/ttf", "application/octet-stream"}
+            assert asset.content.startswith(b"\x00\x01\x00\x00")
+    assert "<script" not in template.text.lower()
+    assert "<form" not in template.text.lower()
+    assert client.get("/preview/app-visual-catalog/messengers/unknown.css").status_code == 404
+    assert client.get("/preview/app-visual-catalog/messengers?template=../../private").text == expected

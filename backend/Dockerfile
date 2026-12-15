@@ -26,6 +26,7 @@ COPY content/masterclass/source-current /app/content/masterclass/source-current
 COPY content/masterclass/editorial /app/content/masterclass/editorial
 COPY content/masterclass/components /app/content/masterclass/components
 COPY content/article-components /app/content/article-components
+COPY content/design-workflow/templates/social-contact-buttons/index.html /app/content/design-workflow/templates/social-contact-buttons/index.html
 COPY content/calories/course/course.json /app/content/calories/course/course.json
 COPY content/blog /app/content/blog
 COPY content/public-site /app/content/public-site
