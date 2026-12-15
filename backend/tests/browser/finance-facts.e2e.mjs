@@ -9,6 +9,11 @@ assert(['127.0.0.1','localhost','[::1]'].includes(new URL(base).hostname),'Use a
 const browser=await chromium.launch();
 const page=await browser.newPage({viewport:{width:430,height:900}});
 const errors=[];page.on('pageerror',error=>errors.push(error.message));
+async function selectMode(mode){
+ const tab=page.locator(`[data-finance-mode="${mode}"]`);
+ if(!await tab.isVisible())await page.locator('[data-admin-sections] > summary').click();
+ await tab.click();
+}
 let createdPlan=null;
 let originalExpenses=null;
 try{
@@ -25,7 +30,7 @@ try{
  await page.reload();await page.waitForFunction(()=>!document.getElementById('save').disabled);
  assert.equal(await page.locator('#personal').textContent(),planIncome);
  assert.deepEqual(await page.evaluate(()=>window.financeModel.values()),planParameters);
- await page.locator('[data-finance-mode="month"]').click();
+ await selectMode('month');
  await page.waitForFunction(()=>!document.getElementById('fact-view').hasAttribute('aria-busy'));
  await page.locator('#fact-month').fill('2026-10');await page.locator('#fact-month').dispatchEvent('change');
  await page.waitForFunction(()=>!document.getElementById('fact-view').hasAttribute('aria-busy'));
@@ -75,11 +80,11 @@ try{
  await page.locator('#fact-expenses button').click();
  await page.waitForFunction(()=>document.getElementById('ads-card').textContent==='—'&&!document.getElementById('fact-view').hasAttribute('aria-busy'));
  await checkFacts(source,null,0);
- await page.locator('[data-finance-mode="all"]').click();
+ await selectMode('all');
  await page.waitForFunction(()=>!document.getElementById('fact-view').hasAttribute('aria-busy'));
  assert.match(await page.locator('#fact-title').textContent(),/1 сентября 2026/);
  assert(!await page.locator('#fact-expenses').isVisible());
- await page.locator('[data-finance-mode="plan"]').click();
+ await selectMode('plan');
  assert.equal(await page.locator('#personal').textContent(),planIncome);
  assert.deepEqual(await page.evaluate(()=>window.financeModel.values()),planParameters);
  const parts={paidConversion30:2,paidConversionLater:planParameters.conversion-2,organicConversion30:3,organicConversionLater:2};

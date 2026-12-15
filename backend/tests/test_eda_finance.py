@@ -47,8 +47,9 @@ def test_finance_model_uses_admin_session() -> None:
     assert "reallocatedByCap=excessConsultDemand*.90" in response.text
     assert "finance-tooltip" in response.text
     assert "edabalans-finance-model-v2" in response.text
-    assert "/admin/static/admin-shell.css" in response.text
-    assert "/admin/static/admin-shell.js" in response.text
+    assert "/admin/static/admin-workspaces.css" in response.text
+    assert "/admin/static/admin-workspaces.js" in response.text
+    assert 'data-admin-workspace="finance"' in response.text
 
 
 import pytest

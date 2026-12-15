@@ -93,14 +93,30 @@
     }catch(error){if(seq!==state.sequence)return;state.data=null;if(state.mode!=='plan'){set('fact-status',error.message);byId('fact-retry').hidden=false;document.querySelectorAll('#fact-view .row').forEach(el=>el.remove());for(const id of ['fact-conversions','fact-people'])table(id,[]);}}
     finally{if(seq===state.sequence)byId('fact-view').removeAttribute('aria-busy');}
   }
+  const tabs=[...document.querySelectorAll('[data-finance-mode]')];
   function switchMode(mode){
     state.mode=mode;state.sequence++;
-    document.querySelectorAll('[data-finance-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.financeMode===mode)));
+    for(const tab of tabs){
+      const selected=tab.dataset.financeMode===mode;
+      tab.setAttribute('aria-selected',String(selected));
+      tab.tabIndex=selected?0:-1;
+      if(selected&&mode!=='plan')byId('fact-view').setAttribute('aria-labelledby',tab.id);
+    }
     byId('plan-view').hidden=mode!=='plan';byId('finance-plan-controls').hidden=mode!=='plan';byId('fact-view').hidden=mode==='plan';byId('fact-month-control').hidden=mode!=='month';
     if(mode==='plan'){model.calculate();document.querySelector('.finance-summary').setAttribute('aria-label','Результат в устойчивый месяц');}
     else loadFacts();
   }
-  document.querySelectorAll('[data-finance-mode]').forEach(button=>button.addEventListener('click',()=>switchMode(button.dataset.financeMode)));
+  tabs.forEach((tab,index)=>{
+    tab.addEventListener('click',()=>switchMode(tab.dataset.financeMode));
+    tab.addEventListener('keydown',event=>{
+      const next={ArrowLeft:(index-1+tabs.length)%tabs.length,ArrowRight:(index+1)%tabs.length,
+        Home:0,End:tabs.length-1}[event.key];
+      if(next===undefined)return;
+      event.preventDefault();
+      tabs[next].focus();
+      switchMode(tabs[next].dataset.financeMode);
+    });
+  });
   byId('fact-month').addEventListener('change',loadFacts);byId('fact-retry').addEventListener('click',loadFacts);
   document.addEventListener('finance-plan-ready',()=>{if(state.mode!=='plan'&&state.data)render(state.data);});
   byId('fact-expenses').addEventListener('submit',async event=>{

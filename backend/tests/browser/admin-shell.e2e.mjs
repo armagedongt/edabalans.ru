@@ -126,6 +126,8 @@ const server = createServer((request, response) => {
     "/admin/static/admin-hub.css": "admin-hub.css",
     "/admin/static/admin-workspaces.css": "admin-workspaces.css",
     "/admin/static/admin-workspaces.js": "admin-workspaces.js",
+    "/admin/static/finance-facts.js": "finance-facts.js",
+    "/admin/static/finance-facts.css": "finance-facts.css",
     "/admin/static/admin-hub.js": "admin-hub.js",
     "/admin/static/admin-shell.css": "admin-shell.css",
     "/admin/static/admin-shell.js": "admin-shell.js",
@@ -468,12 +470,15 @@ for (const width of [360, 430, 759, 761, 768, 1440]) {
 for (const [width, expectedParameterColumns] of [[360, 1], [430, 1], [760, 2], [768, 1], [1100, 1], [1101, 2], [1279, 2], [1280, 4], [1440, 4]]) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   await page.goto(`http://127.0.0.1:${port}/finance`);
-  await page.getByRole("link", { name: "Финансовая модель" }).waitFor();
+  const financeHeader = page.locator("header[data-admin-header]");
+  const workspace = financeHeader.locator(".admin-workspaces");
+  await workspace.locator("summary").click();
+  assert.equal(await workspace.getByRole("link", { name: "Финансовая модель", exact: true }).getAttribute("aria-current"), "page");
+  assert.equal(await workspace.getByRole("link", { name: "Финансовая модель", exact: true }).getAttribute("href"), "/finance");
+  await page.keyboard.press("Escape");
+  assert.equal(await workspace.getAttribute("open"), null);
   await page.getByRole("heading", { name: "Параметры" }).waitFor();
-  // The shared shell animates its desktop offset for 180 ms. Measure the
-  // settled layout, not an intermediate frame where body padding can add a
-  // few transient pixels to scrollWidth.
-  await page.waitForTimeout(220);
+  assert.equal(await page.locator(".ed-admin-shell, .finance-modebar").count(), 0);
   const dimensions = await page.locator("body").evaluate((node) => ({scrollWidth:node.scrollWidth,clientWidth:node.clientWidth}));
   const columns = await page.locator("main > .grid").evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").filter(Boolean).length);
   assert.equal(columns, 1, JSON.stringify({width,columns}));
@@ -482,8 +487,20 @@ for (const [width, expectedParameterColumns] of [[360, 1], [430, 1], [760, 2], [
   assert.equal(await page.locator(".finance-mode-note").count(), 0);
   assert.equal(await page.locator(".finance-summary .metric").count(), 6);
   await page.evaluate(() => window.scrollTo(0, 500));
-  assert.equal(await page.locator(".finance-summary").evaluate(node => Math.round(node.getBoundingClientRect().top)), 0);
+  const headerBottom = await financeHeader.evaluate(node => Math.round(node.getBoundingClientRect().bottom));
+  assert.equal(await page.locator(".finance-summary").evaluate(node => Math.round(node.getBoundingClientRect().top)), headerBottom);
   await page.evaluate(() => window.scrollTo(0, 0));
+  const modes = financeHeader.locator("[data-admin-sections]");
+  if (width <= 950) await modes.locator("summary").click();
+  await modes.getByRole("tab", { name: "Факт · месяц" }).click();
+  assert.equal(await modes.locator('[data-finance-mode="month"]').getAttribute("aria-selected"), "true");
+  assert.ok(await page.locator("#fact-month").isVisible());
+  if (width <= 950) await modes.locator("summary").click();
+  await modes.getByRole("tab", { name: "Факт · месяц" }).press("ArrowRight");
+  assert.equal(await modes.getByRole("tab", { name: "Факт · всё время" }).getAttribute("aria-selected"), "true");
+  assert.equal(await page.locator("#fact-month").isVisible(), false);
+  await modes.getByRole("tab", { name: "План" }).click();
+  await page.getByRole("heading", { name: "Параметры" }).waitFor();
   if (evidence) await page.screenshot({ path: path.join(evidence, `admin-finance-${width}.png`), fullPage: true });
   assert.ok(dimensions.scrollWidth <= dimensions.clientWidth, JSON.stringify({width,dimensions}));
   await page.close();

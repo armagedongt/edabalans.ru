@@ -5,6 +5,7 @@
     ["admin", "Админка", "/admin"],
     ["clients", "CRM", "/admin/client-board/"],
     ["pricing", "Продукты и цены", "/admin/products"],
+    ["finance", "Финансовая модель", "/finance"],
     ["bots", "Боты", "/admin/messaging"],
     ["training", "Мои тренировки", "/admin/endurance/"],
     ["health", "Здоровье", "/admin/personal/health"],
