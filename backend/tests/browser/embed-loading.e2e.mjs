@@ -8,6 +8,9 @@ const accountHtml = await readFile(new URL('../../app/static/apps/account.html',
 const courseHtml = await readFile(new URL('../../app/static/masterclass-first-days-preview.html', import.meta.url), 'utf8')
 const messengerConnection = await readFile(new URL('../../app/static/messenger-connection.mjs', import.meta.url), 'utf8')
 const questionnaireJs = await readFile(new URL('../../app/static/masterclass.js', import.meta.url), 'utf8')
+const tariffCardsJs = await readFile(new URL('../../app/static/homepage-tariff-cards.js',import.meta.url),'utf8')
+const tariffTemplate = await readFile(new URL('../../app/static/homepage-preview/release-candidate.html',import.meta.url),'utf8')
+const tariffCardsHtml = tariffTemplate.split('<!-- library:tariff-card-markup:start -->')[1].split('<!-- library:tariff-card-markup:end -->')[0]
 const discussionJs = await readFile(new URL('../../app/static/masterclass-discussion.js', import.meta.url), 'utf8')
 const footerJs = await readFile(new URL('../../app/static/site-footer.js', import.meta.url), 'utf8')
 const personJs = await readFile(new URL('../../app/static/questionnaire-person.js', import.meta.url), 'utf8')
@@ -299,7 +302,9 @@ try {
       if(path==='/assets/strength-journal-model.js')return route.fulfill({contentType:'application/javascript',body:strengthJournalModel})
       if(path==='/apps/dqs-category-rules.js')return route.fulfill({contentType:'application/javascript; charset=utf-8',body:dqsRules})
       if(path==='/apps/dqs-scoring.js')return route.fulfill({contentType:'application/javascript; charset=utf-8',body:dqsScoring})
-      if(path==='/apps/masterclass-offers.html'){if(delays.special)await delays.special.promise;return route.fulfill({contentType:'text/html; charset=utf-8',body:'<div id="masterclass-offers-app">Готовые предложения</div>'})}
+      if(path==='/apps/masterclass-offers.html'){if(delays.special)await delays.special.promise;return route.fulfill({contentType:'text/html; charset=utf-8',body:delays.publicTariffPanel
+        ? '<div id="masterclass-offers-app"></div><script src="/assets/masterclass.js"></script>'
+        : '<div id="masterclass-offers-app">Готовые предложения</div>' })}
       if(path==='/assets/course-visual.css')return route.fulfill({contentType:'text/css',body:visualCss})
       if(path==='/assets/reading-position.css')return route.fulfill({contentType:'text/css',body:readingPositionCss})
       if(path==='/assets/reading-position.js')return route.fulfill({contentType:'application/javascript',body:readingPositionJs})
@@ -308,6 +313,9 @@ try {
       if(path==='/assets/account-theme.js')return route.fulfill({contentType:'application/javascript',body:accountThemeJs})
       if(path==='/assets/app-client-picker.mjs')return route.fulfill({contentType:'application/javascript',body:clientPickerJs})
       if(path==='/assets/masterclass.js')return route.fulfill({contentType:'application/javascript',body:questionnaireJs})
+      if(path==='/assets/homepage-tariff-cards.js')return route.fulfill({contentType:'application/javascript',body:tariffCardsJs})
+      if(path==='/assets/homepage-tariff-cards.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:tariffCardsHtml})
+      if(path==='/api/pricing/site')return route.fulfill({json:{tariffs:[{code:'site.masterclass.basic',name:'Минимальный',sale_amount:7800,benefits:[{icon:'book',text:'Основная программа Мастер-класса'}]}]}})
       if((delays.discussionOffer||delays.discussionExpired)&&path==='/assets/masterclass-discussion.js')return route.fulfill({contentType:'application/javascript',body:discussionJs})
       if(delays.discussionExpired&&path==='/site-footer.js'){
         if(delays.discussionFooter)await delays.discussionFooter.promise
@@ -586,13 +594,22 @@ try {
     await expiredPage.native.close()
   }
 
-  const publicEntry=await nativePage('',{account:{...account,courses:[{...account.courses[1],purchase_mode:'public_masterclass_tariffs'}],
+  const publicEntry=await nativePage('',{publicTariffPanel:true,account:{...account,courses:[{...account.courses[1],purchase_mode:'public_masterclass_tariffs'}],
     applications:['dqs','strength','recipes','metabolism'].map(code=>({code,title:code,ready:true,owned:false}))}})
   await waitForReveal(publicEntry.native)
   assert.equal(await publicEntry.native.locator('[data-product-sale]').count(),0)
   assert.equal(await publicEntry.native.locator('.application-grid [data-public-masterclass="true"]').count(),1)
   await publicEntry.native.locator('[data-application-code=dqs] [data-public-masterclass="true"]').click()
-  await publicEntry.native.locator('#masterclass-offers-app[data-edabalans-public-masterclass="true"]').waitFor()
+  const tariffPanel=publicEntry.native.getByRole('dialog',{name:'Тарифы Мастер-класса'})
+  await tariffPanel.getByText('Основная программа Мастер-класса',{exact:true}).waitFor()
+  assert.equal(await tariffPanel.getByRole('link',{name:'Перейти на главную',exact:true}).count(),2)
+  assert.equal(await tariffPanel.getByRole('link',{name:'на главной странице моего сайта',exact:true}).getAttribute('href'),origin+'/')
+  await tariffPanel.getByText('Мастер-класс длится 21 день.',{exact:true}).waitFor()
+  await tariffPanel.getByRole('button',{name:'Начать прямо сейчас!',exact:true}).waitFor()
+  await tariffPanel.getByRole('button',{name:'Закрыть',exact:true}).click()
+  assert.equal(await tariffPanel.count(),0)
+  assert.equal(await publicEntry.native.locator('[data-application-code=dqs] [data-public-masterclass="true"]').evaluate(el=>el===document.activeElement),true)
+  assert.equal(new URL(publicEntry.native.url()).pathname,'/lk')
   await publicEntry.native.close()
 
   const legacyEntry=await nativePage('',{account:{...account,legacy_portal:{available:true}}})

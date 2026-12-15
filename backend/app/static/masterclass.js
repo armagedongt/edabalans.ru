@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var ctx=window.EdabalansAppContext||{}, identity=window.EdabalansIdentity||{}, email=identity.email||'', sessionToken=identity.sessionToken||'', purchasePoll=null, activeProductClose=null;
+  var ctx=window.EdabalansAppContext||{}, identity=window.EdabalansIdentity||{}, email=identity.email||'', sessionToken=identity.sessionToken||'', purchasePoll=null, activeProductClose=null, stopOfferTimer=null;
   var API=window.EdabalansAppHost||location.origin;
   if(!document.getElementById('edabalans-masterclass-css')){var css=document.createElement('link');css.id='edabalans-masterclass-css';css.rel='stylesheet';css.href=API+'/assets/masterclass.css';document.head.appendChild(css);}
   function root(){return document.getElementById(ctx.app+'-app');}
@@ -24,6 +24,58 @@
   function offerPageHeaderMarkup(){return '<h1>'+esc(offerPageTitle())+'</h1>';}
   function openTildaCart(command){var match=/^#order:([^=]+)=(\d+(?:\.\d+)?)$/.exec(String(command||''));if(match&&typeof window.tcart__addProduct==='function'&&typeof window.tcart__openCart==='function'){window.tcart__addProduct({name:match[1],price:Number(match[2]),quantity:1});window.tcart__openCart();return;}location.hash=command;}
   function submitPaymentForm(paymentForm){var form=document.createElement('form');form.method=paymentForm.method||'POST';form.action=paymentForm.action;Object.keys(paymentForm.fields||{}).forEach(function(name){var input=document.createElement('input');input.type='hidden';input.name=name;input.value=String(paymentForm.fields[name]);form.appendChild(input);});document.body.appendChild(form);form.submit();}
+  let saleDialogId = 0;
+  function saleDialog(host, title, markup, opener, options) {
+    options = options || {};
+    const id = 'mc-sale-title-' + (++saleDialogId);
+    const dialog = document.createElement('dialog');
+    dialog.className = 'mc mc-offer-page mc-offer-page--compact mc-sale-dialog' + (options.wide ? ' mc-sale-dialog--wide' : options.compact ? ' mc-sale-dialog--small' : '');
+    dialog.setAttribute('aria-labelledby', id);
+    dialog.innerHTML = '<header class="mc-sale-header"><h1 id="' + id + '">' + esc(title)
+      + '</h1><button type="button" class="mc-sale-close" autofocus aria-label="Закрыть"><svg aria-hidden="true"><use href="'
+      + esc(API) + '/assets/ui-icons/lucide.svg#x"/></svg></button></header><div class="mc-sale-body">'
+      + markup + '</div>';
+    const reopen = document.createElement('button');
+    reopen.type = 'button';
+    reopen.className = 'mc-sale-trigger';
+    reopen.textContent = title;
+    function open() {
+      if (!dialog.isConnected || dialog.open) return;
+      dialog.showModal();
+      requestAnimationFrame(function(){
+        if (dialog.open && !dialog.contains(document.activeElement)) closeButton.focus();
+      });
+    }
+    function close() { dialog.close(); }
+    const closeButton = dialog.querySelector('.mc-sale-close');
+    closeButton.onclick = close;
+    reopen.onclick = open;
+    dialog.addEventListener('keydown', function(event) {
+      if (event.key !== 'Escape' || event.defaultPrevented
+        || event.target.closest('dialog') !== dialog
+        || event.target.closest('.mc-product-overlay')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    });
+    let downOnBackdrop = false;
+    dialog.addEventListener('pointerdown', function(event) { downOnBackdrop = event.target === dialog; });
+    dialog.addEventListener('click', function(event) {
+      if (event.target !== dialog || !downOnBackdrop) return;
+      const rect = dialog.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close();
+    });
+    dialog.addEventListener('close', function() {
+      if (options.onClose) options.onClose();
+      if (opener && opener.isConnected && opener !== document.body) opener.focus();
+      else if (reopen.isConnected) reopen.focus();
+    });
+    host.replaceChildren();
+    if (!options.modalOpener) host.appendChild(reopen);
+    host.appendChild(dialog);
+    open();
+    return dialog;
+  }
   function nativeCheckout(endpoint,body,title,amount){
     return new Promise(function(resolve,reject){
       var overlay=document.createElement('div');
@@ -32,12 +84,25 @@
         '<label><input type="checkbox" name="accept_offer"> Я принимаю <a href="/legal/offer" target="_blank" rel="noopener">публичную оферту</a>.</label>'+
         '<label><input type="checkbox" name="data_consent"> Я даю <a href="/legal/consent" target="_blank" rel="noopener">согласие на обработку персональных данных</a>.</label>'+
         '<p class="mc-native-checkout__error" aria-live="polite"></p><button type="button" class="mc-native-checkout__submit">Перейти к оплате</button></section>';
-      document.body.appendChild(overlay);
+      var modal = document.createElement('dialog');
+      modal.className = 'mc-native-checkout-modal';
+      modal.setAttribute('aria-label','Переход к оплате');
+      overlay.querySelector('[role=dialog]').removeAttribute('role');
+      overlay.querySelector('[aria-modal]').removeAttribute('aria-modal');
+      var opener = document.activeElement;
+      modal.appendChild(overlay);
+      document.body.appendChild(modal);
+      modal.showModal();
       var closeButton=overlay.querySelector('.mc-native-checkout__close');
       var offer=overlay.querySelector('[name="accept_offer"]'), consent=overlay.querySelector('[name="data_consent"]');
       var error=overlay.querySelector('.mc-native-checkout__error'), submit=overlay.querySelector('.mc-native-checkout__submit');
       closeButton.focus();
-      function close(){overlay.remove();resolve(null)}
+      function close(){modal.close();}
+      modal.addEventListener('close',function(){
+        modal.remove();
+        if (opener && opener.isConnected) opener.focus();
+        resolve(null);
+      },{once:true});
       closeButton.onclick=close;
       overlay.querySelector('.mc-native-checkout__backdrop').onclick=close;
       submit.onclick=function(){
@@ -162,26 +227,162 @@
   }
   function offerCards(data,heading,refresh,peek){
     if(activeProductClose)activeProductClose();
+    if(stopOfferTimer)stopOfferTimer();
     function bind(){
       Array.prototype.forEach.call(root().querySelectorAll('[data-offer]'),function(button){button.onclick=function(){checkoutOffer(button.dataset.offer,refresh,peek,button).catch(function(){});};});
       Array.prototype.forEach.call(root().querySelectorAll('[data-product-info]'),function(button){button.onclick=function(){openOfferProduct(data,button.dataset.productInfo,button,{refresh:refresh,buy:function(code,details){return checkoutOffer(code,refresh,peek,details)}});};});
       var accountBack=root().querySelector('[data-account-back]');
       if(accountBack)accountBack.onclick=function(){location.href=ctx.accountUrl||location.href;};
     }
-    layout(offerPageTitle(heading),'',offerMarkup(data));
-    var page=root().querySelector('.mc');
-    page.classList.add('mc-offer-page','mc-offer-page--compact');
-    page.querySelector('.lead').remove();
-    if(ctx.accountOffer) {
-      page.querySelector('h1').insertAdjacentHTML('afterend',
-        '<button type="button" class="mc-offer-close" data-account-back aria-label="Закрыть и вернуться в личный кабинет">×</button>');
+    var host = root();
+    var embeddedHomepage = Boolean(host.closest('#pricing'));
+    var page = host.querySelector('.mc-sale-dialog');
+    if (embeddedHomepage) {
+      layout(offerPageTitle(heading),'',offerMarkup(data));
+      page = host.querySelector('.mc');
+      page.classList.add('mc-offer-page','mc-offer-page--compact');
+      page.querySelector('.lead').remove();
+    } else if (page) {
+      page.querySelector('.mc-sale-body').innerHTML = offerMarkup(data);
+    } else {
+      page = saleDialog(host, offerPageTitle(heading), offerMarkup(data),
+        host.edabalansOfferOpener || document.activeElement, {
+          modalOpener: host.edabalansOfferOpener,
+          onClose: host.edabalansOfferOpener ? function() {
+            if (activeProductClose) activeProductClose();
+            if (stopOfferTimer) stopOfferTimer();
+            if (purchasePoll) { clearInterval(purchasePoll); purchasePoll = null; }
+            host.remove();
+          } : null,
+        });
     }
-    countdown(data.expires_at,root().querySelector('#mc-timer'),refresh);
+    stopOfferTimer=countdown(data.expires_at,root().querySelector('#mc-timer'),refresh);
     bind();
   }
-  function offers(){function peek(){if(ctx.accountOffer){var focus=String(ctx.focusProductCode||'');return api('/api/masterclass/account-offers?email='+encodeURIComponent(email)+(focus?'&focus_product_code='+encodeURIComponent(focus):''));}return api('/api/masterclass/offers?email='+encodeURIComponent(email)+'&placement='+encodeURIComponent(ctx.placement||'offers-hub')+'&placement_token='+encodeURIComponent(ctx.placementToken||''));}function load(){return peek().then(function(d){if(d.legacy_upgrade){layout('Переход на обновляемый доступ','Получите все самостоятельные программы одним пакетом.','<section class="mc-card"><p><a href="'+esc(ctx.accountUrl||'/lk')+'">Посмотреть полный пакет и цену в личном кабинете →</a></p></section>');return d;}offerCards(d,null,load,peek);return d;}).catch(function(e){fail(e);throw e;});}load();}
-  function publicTariffMarkup(data){var cards=(data.tariffs||[]).map(function(tariff){var old=tariff.compare_at_amount&&Number(tariff.compare_at_amount)>Number(tariff.sale_amount)?'<span class="offer-old">'+money(tariff.compare_at_amount)+'</span>':'';var date=tariff.group_start_date?new Date(tariff.group_start_date+'T06:00:00+03:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'Europe/Moscow'}):'';var action;if(tariff.sales_closed){action='<span>'+(date?'Набор завершён':'Пока нет свободных мест')+'</span>'}else if(date||tariff.course_support_amount){action='<a class="button" href="/#pricing">'+(date?'Забронировать':'Выбрать вариант')+'</a>'}else{action='<button data-tariff="'+esc(tariff.code)+'" data-tariff-title="'+esc(tariff.name)+'" data-tariff-price="'+esc(money(tariff.sale_amount))+'">Хочу</button>'}return '<article class="mc-offer-card"><div class="mc-offer-copy"><span class="mc-offer-kind">Тариф Мастер-класса</span><h2>'+esc(tariff.name)+'</h2><p>'+esc(tariff.descriptor)+'</p>'+(date?'<p>Старт '+esc(date)+' в 06:00 мск</p>':'')+'</div><div class="mc-offer-terms"><div class="mc-offer-prices">'+old+'<strong class="offer-price">'+money(tariff.sale_amount)+'</strong></div>'+action+'</div></article>';}).join('');return '<section class="mc-offers"><div class="offer-grid">'+cards+'</div><div class="mc-public-program"><p>Хотите сначала разобраться в программе?</p><a class="button" href="/">Подробнее о программе</a></div></section>';}
-  function publicTariffs(){var back='<button type="button" class="mc-product-back" data-account-back>← Личный кабинет</button>';api('/api/pricing/site').then(function(data){layout('Мастер-класс','Три базовых тарифа с главной страницы.',back+publicTariffMarkup(data));root().querySelector('.mc').classList.add('mc-offer-page');root().querySelector('[data-account-back]').onclick=function(){location.href=ctx.accountUrl||location.href;};Array.prototype.forEach.call(root().querySelectorAll('[data-tariff]'),function(button){button.onclick=function(){nativeCheckout('/api/payments/robokassa/account-tariffs/checkout',{price_code:button.dataset.tariff},button.dataset.tariffTitle,button.dataset.tariffPrice).catch(function(){});};});}).catch(fail);}
-  function gate(part){function peek(){return api('/api/masterclass/gate/'+part+'?email='+encodeURIComponent(email)+'&placement_token='+encodeURIComponent(ctx.placementToken||''));}function itemCards(items){var soon=(items||[]).filter(function(item){return item.status==='soon'||!item.openable;});if(!soon.length)return'<p>Здесь появятся карточки рецептов. Уже открытый доступ сохранится.</p>';return'<div class="mc-recipe-items">'+soon.map(function(item){return'<div class="mc-recipe-item soon" aria-disabled="true"><span>'+esc(item.title)+'</span><strong>Скоро</strong></div>'}).join('')+'</div>';}function load(){return peek().then(function(d){if(d.allowed){layout(esc(d.title||'Рецепты'),'Этот раздел входит в ваш тариф.','<section class="mc-card"><h2>Подборка открыта</h2><p>'+esc(d.message)+'</p>'+itemCards(d.items)+'</section>');}else{offerCards(d.offer,d.editorialTitle||'Рецепты пока недоступны',load,peek);if(d.editorialHtml){var prelude=document.createElement('article');prelude.className='article special-material-prelude';prelude.innerHTML=d.editorialHtml;root().querySelector('.mc').insertBefore(prelude,root().querySelector('.mc').firstChild);}}return d;}).catch(function(e){fail(e);throw e;});}load();}
+  function offers() {
+    var host = root();
+    function peek() {
+      if (ctx.accountOffer) {
+        var focus = String(ctx.focusProductCode || '');
+        return api('/api/masterclass/account-offers?email=' + encodeURIComponent(email)
+          + (focus ? '&focus_product_code=' + encodeURIComponent(focus) : ''));
+      }
+      return api('/api/masterclass/offers?email=' + encodeURIComponent(email)
+        + '&placement=' + encodeURIComponent(ctx.placement || 'offers-hub')
+        + '&placement_token=' + encodeURIComponent(ctx.placementToken || ''));
+    }
+    function load() {
+      return peek().then(function(data) {
+        if (!host.isConnected) return data;
+        if (data.legacy_upgrade) {
+          const title = 'Переход на обновляемый доступ';
+          const message = '<p>Получите все самостоятельные программы одним пакетом.</p><a class="mc-sale-link" href="'
+            + esc(ctx.accountUrl || '/lk') + '">Посмотреть полный пакет и цену</a>';
+          if (host.closest('#pricing')) {
+            layout(title, '', message);
+          } else {
+            saleDialog(host, title, message, host.edabalansOfferOpener, {
+              modalOpener: host.edabalansOfferOpener,
+              onClose: host.edabalansOfferOpener ? function() { host.remove(); } : null,
+            });
+          }
+        } else {
+          offerCards(data, null, load, peek);
+        }
+        return data;
+      }).catch(function(error) {
+        if (!host.isConnected) return null;
+        if (host.closest('#pricing')) {
+          fail(error);
+          return null;
+        }
+        const previous = host.querySelector('.mc-sale-dialog');
+        const message = '<p>' + esc(error.message || 'Не удалось загрузить предложения') + '</p>'
+          + '<button type="button" class="mc-sale-trigger" data-sale-retry>Повторить</button>';
+        const dialog = previous || saleDialog(host, offerPageTitle(), message, host.edabalansOfferOpener, {
+          modalOpener: host.edabalansOfferOpener,
+          onClose: host.edabalansOfferOpener ? function() { host.remove(); } : null,
+        });
+        if (previous) dialog.querySelector('.mc-sale-body').innerHTML = message;
+        dialog.querySelector('[data-sale-retry]').onclick = function(event) {
+          event.currentTarget.disabled = true;
+          load();
+        };
+        return null;
+      });
+    }
+    const request = load();
+    window.EdabalansEmbed?.waitUntilReady?.(host, request);
+  }
+  function loadTariffRenderer() {
+    if (window.EdabalansTariffCards) return Promise.resolve();
+    return new Promise(function(resolve, reject) {
+      var script = document.createElement('script');
+      script.src = API + '/assets/homepage-tariff-cards.js';
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+
+  function publicTariffs() {
+    var host = root();
+    var opener = host.edabalansOfferOpener || document.activeElement;
+    var request = Promise.all([
+      api('/api/pricing/site'),
+      fetch(API + '/assets/homepage-tariff-cards.html').then(function(response) {
+        if (!response.ok) throw new Error('Не удалось загрузить тарифы');
+        return response.text();
+      }),
+      loadTariffRenderer()
+    ]).then(function(results) {
+      if (!host.isConnected) return;
+      var data = results[0];
+      var homepage = esc(new URL('/', API).href);
+      var homepageButton = '<a class="ed-primary-action mc-tariff-homepage" href="' + homepage + '">Перейти на главную</a>';
+      var intro = '<div class="mc-tariff-intro"><p>Читайте подробное описание Мастер-класса, программу и отзывы участников '
+        + '<a href="' + homepage + '">на главной странице моего сайта</a>.</p>' + homepageButton + '</div>';
+      var outro = '<footer class="mc-tariff-outro"><p>Мастер-класс длится 21 день.</p>'
+        + '<p>Доступ к материалам и всем обновлениям — навсегда.</p>' + homepageButton + '</footer>';
+      var mount = '<section id="pricing" aria-label="Тарифы Мастер-класса"><div id="edb-pricing-neurozeh-v1" data-variant="vip">'
+        + results[1] + '</div></section>';
+      var surface = saleDialog(host, 'Тарифы Мастер-класса', intro + mount + outro, opener, {
+        wide: true, modalOpener: host.edabalansOfferOpener,
+        onClose: host.edabalansOfferOpener ? function() { host.remove(); } : null,
+      });
+      var list = surface.querySelector('.edb-pricing-list');
+      var byCode = new Map((data.tariffs || []).map(function(tariff) { return [tariff.code, tariff]; }));
+      list.querySelectorAll('[data-price-code]').forEach(function(plan) {
+        var tariff = byCode.get(plan.dataset.priceCode);
+        plan.hidden = !tariff;
+        if (!tariff) return;
+        window.EdabalansTariffCards.setup(plan, function(event) {
+          var noteHost = document.createElement('div');
+          surface.appendChild(noteHost);
+          saleDialog(noteHost, 'О местах на консультацию', window.EdabalansTariffCards.placesInfo,
+            event.currentTarget, {compact:true, modalOpener:event.currentTarget, onClose:function(){noteHost.remove();}});
+        });
+        window.EdabalansTariffCards.render(plan, tariff);
+        plan.querySelector('.edb-pricing-button').onclick = function() {
+          if (tariff.group_start_date || tariff.course_support_amount) {
+            location.assign(new URL('/#pricing', API).href);
+            return;
+          }
+          nativeCheckout('/api/payments/robokassa/account-tariffs/checkout', {price_code: tariff.code},
+            tariff.name, money(tariff.sale_amount)).catch(function() {});
+        };
+      });
+      if (byCode.size) list.hidden = false;
+      else list.insertAdjacentHTML('beforebegin','<p>Сейчас тарифы недоступны.</p>');
+    }).catch(function(error) {
+      if (host.isConnected) saleDialog(host, 'Тарифы Мастер-класса',
+        '<p>' + esc(error.message || 'Не удалось загрузить тарифы') + '</p>', opener, {
+          modalOpener: host.edabalansOfferOpener,
+          onClose: host.edabalansOfferOpener ? function() { host.remove(); } : null,
+        });
+    });
+    if (window.EdabalansEmbed) window.EdabalansEmbed.waitUntilReady?.(host, request);
+  }
+  function gate(part){function peek(){return api('/api/masterclass/gate/'+part+'?email='+encodeURIComponent(email)+'&placement_token='+encodeURIComponent(ctx.placementToken||''));}function itemCards(items){var soon=(items||[]).filter(function(item){return item.status==='soon'||!item.openable;});if(!soon.length)return'<p>Здесь появятся карточки рецептов. Уже открытый доступ сохранится.</p>';return'<div class="mc-recipe-items">'+soon.map(function(item){return'<div class="mc-recipe-item soon" aria-disabled="true"><span>'+esc(item.title)+'</span><strong>Скоро</strong></div>'}).join('')+'</div>';}function load(){return peek().then(function(d){if(d.allowed){layout(esc(d.title||'Рецепты'),'Этот раздел входит в ваш тариф.','<section class="mc-card"><h2>Подборка открыта</h2><p>'+esc(d.message)+'</p>'+itemCards(d.items)+'</section>');}else{offerCards(d.offer,d.editorialTitle||'Рецепты пока недоступны',load,peek);if(d.editorialHtml){var prelude=document.createElement('article');prelude.className='article special-material-prelude';prelude.innerHTML=d.editorialHtml;var content=root().querySelector('.mc-sale-body')||root().querySelector('.mc');content.prepend(prelude);}}return d;}).catch(function(e){fail(e);throw e;});}load();}
   if(ctx.app==='onboarding-questionnaire')questionnaire('onboarding');else if(ctx.app==='closing-review')questionnaire('closing-review');else if(ctx.app==='masterclass-offers')(ctx.publicMasterclass?publicTariffs:offers)();else if(ctx.app==='recipes-part-1')gate(1);else if(ctx.app==='recipes-part-2')gate(2);
 }());

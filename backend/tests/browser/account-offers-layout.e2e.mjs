@@ -30,7 +30,7 @@ const manropeFace = `@font-face{font-family:Manrope;src:url(data:font/woff2;base
 const accountData = {
   email: 'sergey@example.test',
   state: 'ready',
-  masterclass_upgrade_available: true,
+  masterclass_upgrade_available: false,
   account_manager:{can_manage:true,actor:{email:'sergey@example.test'}},
   legal: {required: false, documents: []},
   courses: [
@@ -105,7 +105,7 @@ async function captureAccount() {
         if(options.method!=='PUT')return Promise.resolve(new Response('{}',{status:405}));
         window.savedDiscussionProfile=body;payload={avatar:null};
       }
-      else if(path.indexOf('/account-offers')>=0) payload={focusable_product_codes:['calories','recipes']};
+      else if(path.indexOf('/account-offers')>=0) payload={staged_upsells:true,offers:[{code:'single:recipes'}],focusable_product_codes:['calories','recipes']};
       return Promise.resolve(new Response(JSON.stringify(payload),{status:200,headers:{'Content-Type':'application/json'}}));
     };
   </script>`;
@@ -354,6 +354,9 @@ async function captureAccount() {
     await page.waitForFunction(()=>document.activeElement?.dataset.legal==='educational_disclaimer');
     assert(await page.getByRole('button',{name:'Принять и продолжить'}).isDisabled());
   }
+  await renderAccount(setup.replace("offers:[{code:'single:recipes'}]", "offers:[]"));
+  await page.waitForFunction(() => window.__accountOfferContext?.staged_upsells && window.__accountOfferContext.offers.length === 0);
+  assert.equal(await page.locator('[data-tier-upgrades]').isVisible(), false);
   await page.close();
 }
 
@@ -377,7 +380,7 @@ async function captureOffers() {
   }
   await page.evaluate(() => { document.documentElement.dataset.accountTheme = 'dark'; });
   await page.setViewportSize({width: 360, height: 1000});
-  assert.equal(await page.locator('.mc.mc-offer-page>h1').evaluate(el => getComputedStyle(el).color), 'rgb(237, 241, 245)');
+  assert.equal(await page.locator('.mc-sale-dialog .mc-sale-header>h1').evaluate(el => getComputedStyle(el).color), 'rgb(237, 241, 245)');
   await page.screenshot({path: `${out}/offers-dark-360.png`, fullPage: true});
   await page.evaluate(() => { document.documentElement.dataset.accountTheme = 'light'; });
   await page.locator('[data-product-info="recipes"]').click();

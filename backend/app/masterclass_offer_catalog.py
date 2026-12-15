@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 from app.access_service import DISCUSSION_ACCESS
 from app.models import OfferCheckout, Payment, Resource, UserAccess
 from app.pricing_service import (
-    STAGED_ACCOUNT_OFFERS, STAGED_COURSE_OFFERS, STAGED_UPSELL_BUNDLES,
-    partial_bundles_enabled, stage_offer_settings, staged_upsell_code,
+    STAGED_DEFAULT_OFFERS, STAGED_UPSELL_BUNDLES,
+    stage_offer_settings, staged_upsell_code,
 )
 from app.product_catalog_service import product_public, tariff_public
 
@@ -263,7 +263,7 @@ def paid_credit(db, user, products, owned, weights, maximum):
     return min(maximum, total)
 
 
-def staged_masterclass_cards(db, user, stage, placement, focus, owned, products, catalog, top):
+def staged_masterclass_cards(db, user, stage, focus, owned, products, catalog, top):
     """Build the same published ladder for the course and the account."""
     source = catalog[f"upsell.{stage}.single"]
     settings = stage_offer_settings(source)
@@ -316,9 +316,8 @@ def staged_masterclass_cards(db, user, stage, placement, focus, owned, products,
               "self": "Все самостоятельные дополнения"}
     singles = {item: card(f"single:{item}", products[item]["name"], (item,), entry_price(item, amount))
                for item, amount in single_prices.items()}
-    allow_partial = partial_bundles_enabled(catalog)
     bundles = {item: card(f"upgrade:{item}", labels[item], options, bundle_prices[item])
-               if allow_partial or owned.isdisjoint(options) else None
+               if item == "self" or owned.isdisjoint(options) else None
                for item, options in STAGED_UPSELL_BUNDLES.items()}
     full = None
     full_price = entry_price("full", top)
@@ -334,10 +333,8 @@ def staged_masterclass_cards(db, user, stage, placement, focus, owned, products,
         defaults = ("consultation",)
     elif focus:
         defaults = (focus, *bundles, "full")
-    elif placement == "offers-hub":
-        defaults = STAGED_ACCOUNT_OFFERS
     else:
-        defaults = STAGED_COURSE_OFFERS[stage]
+        defaults = STAGED_DEFAULT_OFFERS[stage]
 
     visible_keys = [key for key in defaults if shown(key, True)]
     for key in cards:

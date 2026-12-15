@@ -2845,7 +2845,8 @@ def test_offer_simulator_is_generated_from_runtime_css_and_product_catalog():
     assert "class=\"mc-offer-card mc-offer-card--compact' + featured + '\"" in rendered
     assert "productPresentationMarkup" in rendered
     assert "headerMarkup:offerPageHeaderMarkup" in rendered
-    assert 'data-account-back aria-label="Закрыть и вернуться в личный кабинет"' in rendered
+    assert "function saleDialog(" in rendered
+    assert 'class="mc-sale-close" autofocus aria-label="Закрыть"' in rendered
     assert "account-offers/checkout" in rendered
     assert "${window.EdabalansMasterclassOfferView.headerMarkup()}${window.EdabalansMasterclassOfferView.markup(data)}" in rendered
     assert "data-product-info" in rendered

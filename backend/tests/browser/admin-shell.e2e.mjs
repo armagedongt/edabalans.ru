@@ -115,7 +115,7 @@ const server = createServer((request, response) => {
     "/admin/courses": "course-editors.html",
     "/admin/courses/masterclass-21/structure": "course-structure-editor.html",
     "/admin/courses/masterclass-21/materials/day-01-article-02/editor": "course-material-editor.html",
-    "/admin/products": "product-catalog-editor.html",
+    "/admin/products": "admin-pricing.html",
   };
   if (pages[url.pathname]) {
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -147,6 +147,7 @@ const server = createServer((request, response) => {
     "/crm/crm.css": "crm.css",
     "/crm/crm.js": "crm.js",
     "/assets/max-logo.png": "max-logo.png",
+    "/assets/public-program-card.css": "public-program-card.css",
   };
   if (assets[url.pathname]) {
     const name = assets[url.pathname];
@@ -239,7 +240,8 @@ const server = createServer((request, response) => {
   if (url.pathname === "/admin/api/editorial/masterclass/materials/day-01-article-02" && request.method === "GET") return json(response, { ok:true, step_id:"day-01-article-02", day:1, title:"Как вести дневник питания", path:"content/masterclass/editorial/materials/01-02.md", connected:true, main:{sha:"a".repeat(40),content:"# Как вести дневник питания\n\n## Зачем нужен дневник?\n\nТекст материала.\n"}, draft:null, draft_base_main_sha:null });
   if (url.pathname === "/admin/api/editorial/masterclass/materials/day-01-article-02/preview") return json(response, { ok:true, html:"<h2>Зачем нужен дневник?</h2><p>Текст материала.</p>", diff:"Изменений нет" });
   if (url.pathname === "/admin/api/editorial/masterclass/materials/day-01-article-02/history") return json(response, { ok:true, history:[{sha:"a".repeat(40),message:"content: source",author:"Admin",date:"2026-09-19T12:00:00Z",active:true}] });
-  if (url.pathname === "/admin/api/product-catalog") return json(response, { active: { version: 3, manifest: { products: [{ shortName: "Мастер-класс", fullName: "Мастер-класс по похудению", descriptor: "Как выстроить питание", status: "active", marketing: "" }], tariffs: [] } }, history: [] });
+  if (url.pathname === "/admin/api/public-site/content/program") return json(response, { active: { html: "<p>Основная программа мастер-класса</p>", markdown: "Основная программа мастер-класса", version: 3 } });
+  if (url.pathname === "/admin/api/product-catalog") return json(response, { active: { version: 3, manifest: { products: [{ code: "masterclass", shortName: "Мастер-класс", fullName: "Мастер-класс по похудению", descriptor: "Как выстроить питание", status: "active", marketing: "" }, { code: "discussion", shortName: "Обсуждения", fullName: "Раздел обсуждений", descriptor: "Общий текст", accountDescriptor: "Текст для кабинета", status: "active", marketing: "" }], tariffs: [] } }, history: [] });
   if (url.pathname === "/admin/api/logout") return json(response, { ok: true });
   response.writeHead(404);
   response.end("not found");
@@ -392,8 +394,8 @@ for (const width of [360, 430, 759, 761, 768, 1440]) {
   assert.equal(await page.getByRole("link", { name: "Силовые", exact: true }).locator(".admin-nav-icon").textContent(), "💪");
   assert.equal(await page.getByRole("link", { name: "Метаболизм", exact: true }).locator(".admin-nav-icon").textContent(), "🔥");
   assert.equal(await page.getByRole("link", { name: "Определитель допродаж" }).count(), 0);
-  const pricingLink = page.getByRole("link", { name: "Ценообразование", exact: true });
-  assert.equal(await pricingLink.getAttribute("href"), "/admin/pricing");
+  const pricingLink = page.getByRole("link", { name: "Продукты и цены", exact: true });
+  assert.equal(await pricingLink.getAttribute("href"), "/admin/products");
   const offerCategory = await pricingLink.evaluate((node) => { let current = node.previousElementSibling; while (current && current.tagName !== "SPAN") current = current.previousElementSibling; return current?.textContent.trim(); });
   const contentCategory = await page.getByRole("link", { name: "Каталог материалов" }).evaluate((node) => { let current = node.previousElementSibling; while (current && current.tagName !== "SPAN") current = current.previousElementSibling; return current?.textContent.trim(); });
   assert.equal(offerCategory, "Коммерция");
@@ -402,7 +404,7 @@ for (const width of [360, 430, 759, 761, 768, 1440]) {
     await pricing.goto(new URL("/admin/pricing", page.url()).href);
     const header = pricing.locator("[data-admin-header]");
     const sectionMenu = header.locator("[data-admin-sections]");
-    const tab = header.getByRole("tab", { name: "Матрица допродаж" });
+    const tab = header.getByRole("tab", { name: "Допродажи" });
     if (width <= 950) await sectionMenu.locator("summary").click();
     await tab.click();
     assert.equal(await sectionMenu.getAttribute("open"), width <= 950 ? null : "");
@@ -412,8 +414,10 @@ for (const width of [360, 430, 759, 761, 768, 1440]) {
     }), "Pricing navigation stays inside the single shared header row");
     await pricing.getByRole("columnheader", { name: "Старт", exact: true }).waitFor();
     assert.equal(await pricing.getByText("Рецепты и обсуждения", { exact: true }).count(), 1);
-    assert.equal(await pricing.getByLabel("Скидка", { exact: true }).textContent(), "Без скидки");
-    assert.equal(await pricing.locator('[data-price-code="site.masterclass.basic"] input').first().isDisabled(), true);
+    if (width <= 950) await sectionMenu.locator("summary").click();
+    await header.getByRole("tab", {name: "Цены", exact: true}).click();
+    assert.equal(await pricing.getByLabel("Скидка", { exact: true }).first().textContent(), "Без скидки");
+    assert.equal(await pricing.locator('[data-price-code="site.masterclass.basic"] input[data-field="sale_amount"]').isDisabled(), true);
     await pricing.close();
   }
   assert.equal(contentCategory, "Маркетинг");
@@ -493,7 +497,6 @@ const integratedPages = {
   courses: "/admin/courses",
   course: "/admin/courses/masterclass-21/structure",
   materialEditor: "/admin/courses/masterclass-21/materials/day-01-article-02/editor",
-  products: "/admin/products",
 };
 for (const [name, route] of Object.entries(integratedPages)) {
   for (const width of [360, 430, 768, 1440]) {
@@ -657,7 +660,7 @@ for (const [name, route] of Object.entries(integratedPages)) {
       await page.getByText("Ничего не найдено", { exact:true }).waitFor();
     }
     if (name === "products" && width === 1440) {
-      await page.getByRole("heading", { name:"Продукты и описания" }).waitFor();
+      await page.getByRole("heading", { name:"Продукты и цены" }).waitFor();
       assert.equal(await page.locator('[data-product="0"][data-field="shortName"]').evaluate((node) => node.tagName), "INPUT");
       assert.equal(await page.locator('[data-product="0"][data-field="marketing"]').evaluate((node) => node.tagName), "TEXTAREA");
       assert.match(await page.locator(".product-editor-item summary").first().textContent(), /Мастер-класс · active/);
@@ -689,16 +692,38 @@ for (const [name, route] of Object.entries(integratedPages)) {
 }
 
 {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 560 } });
-  await page.goto(`http://127.0.0.1:${port}/crm`);
-  await page.getByRole("link", { name: "Продукты и описания" }).waitFor();
-  await page.locator(".admin-shell-nav").evaluate((node) => { node.scrollTop = 220; });
-  await page.waitForTimeout(30);
-  const before = await page.locator(".admin-shell-nav").evaluate((node) => node.scrollTop);
+  const page = await browser.newPage({ viewport: { width: 430, height: 900 } });
+  const stylesheet = page.waitForResponse((response) => response.url().endsWith("/assets/public-program-card.css"));
   await page.goto(`http://127.0.0.1:${port}/admin/products`);
-  await page.getByRole("heading", { name: "Продукты и описания" }).waitFor();
-  const after = await page.locator(".admin-shell-nav").evaluate((node) => node.scrollTop);
-  assert.ok(before > 100 && Math.abs(after - before) <= 2, JSON.stringify({before,after}));
+  assert.ok((await stylesheet).ok());
+  await page.getByRole("heading", { name: "Продукты и цены" }).waitFor();
+  await page.locator("[data-admin-header] .admin-workspaces").waitFor();
+  const row = page.locator(".product-row").first();
+  assert.equal(await row.getByLabel("Краткое описание").inputValue(), "Как выстроить питание");
+  assert.equal(await page.locator('[data-code="discussion"]').getByLabel("Краткое описание").inputValue(), "Текст для кабинета");
+  assert.equal(await row.getByLabel("Полное название", { exact: true }).inputValue(), "Мастер-класс по похудению");
+  await row.getByLabel("Полное название", { exact: true }).fill("Новая версия названия");
+  await row.getByLabel("Краткое название", { exact: true }).fill("МК");
+  assert.ok(await row.getByRole("checkbox", { name: "Активен в каталоге" }).isChecked());
+  await row.getByRole("checkbox", { name: "Активен в каталоге" }).uncheck();
+  await row.getByRole("button", { name: "Полное описание" }).click();
+  await page.getByRole("dialog").getByText("Основная программа мастер-класса").waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  await row.getByRole("button", { name: "Контент для ИИ" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Редактировать" }).click();
+  await page.getByRole("dialog").getByLabel("Контент для ИИ").fill("Тестовый контекст");
+  await page.getByRole("dialog").getByRole("button", { name: "Применить к черновику" }).click();
+  await page.getByRole("dialog").getByText("Тестовый контекст", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  const catalogWrite = page.waitForRequest((request) =>
+    request.method() === "PUT" && request.url().endsWith("/admin/api/product-catalog"));
+  await page.locator("[data-admin-header] #workspace-apply").click();
+  const editedProduct = (await catalogWrite).postDataJSON().payload.products[0];
+  assert.equal(editedProduct.marketing, "Тестовый контекст");
+  assert.equal(editedProduct.fullName, "Новая версия названия");
+  assert.equal(editedProduct.shortName, "МК");
+  assert.equal(editedProduct.status, "planned");
   await page.close();
 }
 
@@ -710,7 +735,7 @@ for (const [name, route] of Object.entries(integratedPages)) {
   assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "DQS", exact: true }).getAttribute("href"), "/admin/dqs?user=u1");
   assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "Силовые", exact: true }).getAttribute("href"), "/admin/strength?user=u1");
   assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "Метаболизм", exact: true }).getAttribute("href"), "/admin/metabolism?user=u1");
-  assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "Продукты и описания", exact: true }).getAttribute("href"), "/admin/products?user=u1");
+  assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "Продукты и цены", exact: true }).getAttribute("href"), "/admin/products?user=u1");
   assert.equal(await page.locator(".admin-shell-footer").getByRole("link", { name: "Личный кабинет" }).getAttribute("href"), "/lk");
   await page.close();
 }

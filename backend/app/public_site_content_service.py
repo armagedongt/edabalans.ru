@@ -27,7 +27,7 @@ DOCUMENTS = {
     "approach": {"title": "Как устроен подход", "kind": "article", "file": "approach.md"},
     "program": {"title": "Основная программа", "kind": "article", "file": "program.md"},
     "recipes": {"title": "Система рецептов", "kind": "article", "file": "recipes.md"},
-    "discussion": {"title": "Раздел «Обсуждения»", "kind": "article", "file": "discussion.md"},
+    "discussion": {"title": "Раздел обсуждений", "kind": "article", "file": "discussion.md"},
     "consultation": {"title": "Индивидуальная консультация", "kind": "article", "file": "consultation.md"},
     "calories": {"title": "Мини-курс «Калорийный»", "kind": "article", "file": "calories.md"},
     "training": {"title": "Мини-курс «С мягкого дивана до регулярных тренировок»", "kind": "article", "file": "training.md"},

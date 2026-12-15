@@ -30,11 +30,9 @@ STAGED_UPSELL_STAGES = ("early", "second", "review", "last_week", "standard")
 
 
 STAGED_OFFER_SETTINGS = "stage_offer_settings"
-PARTIAL_BUNDLE_SETTINGS_CODE = "upsell.early.single"
-PARTIAL_BUNDLE_SETTINGS_KEY = "offer_partial_bundles"
 STAGED_OFFER_LABELS = {
     "recipes": "Система рецептов",
-    "discussion": "Вопросы и ответы с Сергеем",
+    "discussion": "Раздел обсуждений",
     "calories": "Калорийный курс",
     "consultation": "Консультация",
     "recipes_discussion": "Рецепты + обсуждения",
@@ -42,25 +40,17 @@ STAGED_OFFER_LABELS = {
     "self": "Все самостоятельные дополнения",
     "full": "Все дополнения с консультацией",
 }
-STAGED_COURSE_OFFERS = {
+STAGED_DEFAULT_OFFERS = {
     "early": ("recipes", "discussion", "recipes_discussion", "self"),
     "second": ("recipes", "calories", *STAGED_UPSELL_BUNDLES),
     "review": ("self", "consultation", "full"),
     "last_week": ("self", "consultation", "full"),
     "standard": ("self", "consultation", "full"),
 }
-STAGED_ACCOUNT_OFFERS = ("recipes_discussion", "self", "full")
 
 
 def stage_offer_settings(entry: PriceEntry) -> dict:
     return (entry.metadata_json or {}).get(STAGED_OFFER_SETTINGS, {})
-
-
-
-def partial_bundles_enabled(entries: dict[str, PriceEntry]) -> bool:
-    row = entries.get(PARTIAL_BUNDLE_SETTINGS_CODE)
-    return bool(row and (row.metadata_json or {}).get(PARTIAL_BUNDLE_SETTINGS_KEY) is True)
-
 
 
 def pricing_matrix_entry(stage: str | None, offer_code: str) -> str | None:

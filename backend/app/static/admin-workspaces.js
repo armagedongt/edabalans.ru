@@ -4,7 +4,7 @@
   const workspaces = [
     ["admin", "Админка", "/admin"],
     ["clients", "CRM", "/admin/client-board/"],
-    ["pricing", "Ценообразование", "/admin/pricing"],
+    ["pricing", "Продукты и цены", "/admin/products"],
     ["bots", "Боты", "/admin/messaging"],
     ["training", "Мои тренировки", "/admin/endurance/"],
     ["health", "Здоровье", "/admin/personal/health"],
@@ -40,7 +40,7 @@
   for (const header of document.querySelectorAll("[data-admin-header]")) {
     const row = header.querySelector("[data-admin-header-row]");
     const sections = header.querySelector("[data-admin-sections]");
-    const compact = matchMedia("(max-width: 950px)");
+    const compact = matchMedia(header.classList.contains("product-workspace") ? "(max-width: 1100px)" : "(max-width: 950px)");
     row.append(...header.querySelectorAll("[data-admin-terminal]"));
 
     function adapt() {

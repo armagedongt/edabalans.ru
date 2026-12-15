@@ -20,6 +20,7 @@ const catalog = {
       name: 'Самостоятельный',
       sale_amount: 3900,
       compare_at_amount: 4900,
+      benefits: [{ icon: 'book', text: 'Основная программа Мастер-класса' }],
     },
   ],
 }

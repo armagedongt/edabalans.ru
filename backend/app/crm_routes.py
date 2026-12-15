@@ -497,7 +497,7 @@ def product_catalog_page(
 ) -> Response:
     if not admin_identity(request, credentials):
         return RedirectResponse("/admin?next=/admin/products", status_code=303)
-    return protected_file("product-catalog-editor.html")
+    return protected_file("admin-pricing.html", request)
 
 
 @router.get("/admin/content", include_in_schema=False)

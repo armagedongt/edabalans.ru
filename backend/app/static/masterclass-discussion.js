@@ -299,12 +299,17 @@
     const markedReply = byId.get(answers[item.id]);
     if (markedReply && !markedReply.removed) {
       const answer = element('details', 'day-discussion-answer');
-      answer.append(element('summary', '', markedReply.voice ? 'Ответ Сергея · голосовое' : 'Ответ Сергея'));
+      const responseType = markedReply.voice ? 'голосовой ответ' : 'ответ';
+      const summary = element('summary', '', 'Показать ' + responseType);
+      answer.append(summary);
       if (markedReply.text) answer.append(element('p', '', markedReply.text));
       if (markedReply.voice) answer.append(player(markedReply.voice));
       if (markedReply.photo) answer.append(picture(markedReply.photo));
       answer.append(button('Перейти к ответу', () => jump(markedReply.id), 'day-discussion-text-action'));
-      answer.ontoggle = () => { if (!answer.open) pausePlayers(answer); };
+      answer.ontoggle = () => {
+        summary.textContent = (answer.open ? 'Свернуть ' : 'Показать ') + responseType;
+        if (!answer.open) pausePlayers(answer);
+      };
       card.append(answer);
     }
     {
@@ -838,7 +843,7 @@
           }, 'day-discussion-text-action')
         );
         if (canAuthor && !isOwnMessage(item)) {
-          const label = element('label', 'day-discussion-mark', 'Пометить как ответ Сергея');
+          const label = element('label', 'day-discussion-mark', 'Выделить ответ под вопросом');
           const check = element('input');
           check.type = 'checkbox';
           check.checked = authorAnswer;
@@ -1133,7 +1138,7 @@
         guide.append(element('h2', '', 'Как устроено обсуждение'));
         const tips = [
           ['Мой профиль', 'Нажмите на значок человека вверху. Там можно изменить имя и фото и выбрать, какие уведомления получать на этом устройстве.'],
-          ['Старые обсуждения', 'Здесь собраны прежние вопросы и ответы. Нажмите «Ответ Сергея», чтобы раскрыть ответ под вопросом.'],
+          ['Старые обсуждения', 'Здесь собраны прежние вопросы и ответы. Ответ можно раскрыть под вопросом.'],
           ['Новые вопросы', 'Здесь идёт текущая переписка. Сообщения Сергея Воронцова выделены оранжевым. Нажмите на цитату, чтобы перейти к исходному сообщению.'],
           ['Ваше сообщение', 'Поле ввода внизу. Нажмите скрепку, чтобы добавить фото. Голосовые записывает Сергей Воронцов. Метка «Непрочитанные сообщения» показывает, где вы остановились.'],
         ];
@@ -1421,7 +1426,7 @@
     const heading = element('div', 'day-discussion-entry-heading');
     heading.append(element('strong', '', 'Обсуждение дня'));
     const description = canRead(access.mode)
-      ? 'Читайте вопросы других участников и ответы Сергея. Задавайте свои вопросы по пройденным материалам.'
+      ? 'Читайте вопросы других участников и мои ответы. Задавайте свои вопросы по пройденным материалам.'
       : access.description || (access.mode === 'expired' ? '30 дней доступа закончились.' : 'Доступ пока закрыт');
     copy.append(heading, element('p', '', description));
     const go = button('Открыть обсуждение', () => {

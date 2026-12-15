@@ -34,10 +34,13 @@ PRODUCT_CONNECTIONS = {
 # когда появится самостоятельное управление ремонтом, оно задаётся здесь.
 MAINTENANCE_APPS = frozenset()
 
+LEGACY_DISCUSSION_TARIFF_DESCRIPTOR = "Мастер-класс, Система рецептов и 30 дней ответов Сергея на ваши вопросы по материалам."
+DISCUSSION_TARIFF_DESCRIPTOR = "Мастер-класс и Система рецептов. В течение 30 дней я отвечаю на ваши вопросы по материалам."
+
 DISCUSSION_PRODUCT_COPY = {
     "code": "discussion",
-    "shortName": "Вопросы и ответы",
-    "fullName": "Вопросы и ответы с Сергеем",
+    "shortName": "Обсуждения",
+    "fullName": "Раздел обсуждений",
     "descriptor": (
         "Читайте вопросы других участников и мои ответы на них. "
         "Задавайте свои вопросы по пройденным материалам — я лично отвечаю каждому. "
@@ -66,13 +69,13 @@ PRODUCT_CATALOG_SEED = {
         {"code": "training", "shortName": "Курс по тренировкам", "fullName": "Мини-курс «С мягкого дивана до регулярных тренировок»", "descriptor": "Как встать с дивана и начать получать от тренировок и удовольствие, и результат", "status": "planned", "programReference": "Будущая программа курса по тренировкам", "ai": {"core": "Выбор результата и реалистичного уровня тренировок вместо одной «идеальной» программы.", "mechanics": "Направления и три уровня: минимальный рабочий, любительский и более серьёзный.", "outcome": "Человек понимает, какой результат получит за свои усилия и время.", "theses": "Не всем нужны тренировки пять раз в неделю; цели требуют разного объёма; цена следующего уровня должна быть понятна заранее.", "pains": "Не понимаю, с чего начать; не знаю, сколько тренировок нужно; не хочу посвящать спорту всю жизнь.", "limits": "Продукт готовится; состав и программа будут утверждены отдельно."}},
         {"code": "recordings", "shortName": "Разборы реальных дневников питания", "fullName": "Разборы реальных дневников питания", "descriptor": "Оригиналы дневника и запись всей консультации.", "status": "planned", "programReference": "Будущая программа записей разборов", "ai": {"core": "", "mechanics": "", "outcome": "", "theses": "", "pains": "", "limits": "Содержание продукта ещё не утверждено."}},
         {"code": "consultation", "shortName": "Индивидуальная консультация", "fullName": "Индивидуальная консультация", "descriptor": "Разбор дневника питания, определение плана действий и ответы на любые вопросы.", "status": "active", "programReference": "Сценарий индивидуальной консультации", "ai": {"core": "Сначала разбирается дневник, затем обсуждаются выводы удобным способом.", "mechanics": "Предварительный разбор дневника и индивидуальное обсуждение звонком или голосовыми сообщениями.", "outcome": "Человек получает разбор своей ситуации и ответы на личные вопросы.", "theses": "Основание консультации — реальная история питания, а не общий совет.", "pains": "Хочу понять свою ситуацию и задать личные вопросы.", "limits": "Не является медицинской услугой и не заменяет назначения врача."}},
-        {"code": "coaching", "shortName": "Сопровождение", "fullName": "Индивидуальное сопровождение", "descriptor": "Как получать регулярную поддержку при внедрении изменений в питание", "status": "planned", "programReference": "Будущая программа индивидуального сопровождения", "ai": {"core": "", "mechanics": "", "outcome": "", "theses": "", "pains": "", "limits": "Содержание продукта ещё не утверждено."}},
+        {"code": "coaching", "shortName": "Сопровождение", "fullName": "Сопровождение", "descriptor": "Как получать регулярную поддержку при внедрении изменений в питание", "status": "planned", "programReference": "Будущая программа индивидуального сопровождения", "ai": {"core": "", "mechanics": "", "outcome": "", "theses": "", "pains": "", "limits": "Содержание продукта ещё не утверждено."}},
         {"code": "intensive", "shortName": "Бесплатный интенсив", "fullName": "Бесплатный интенсив «Последнее похудение»", "descriptor": "Как начать разбираться в похудении без жёстких ограничений", "status": "active", "programReference": "Программа бесплатного интенсива «Последнее похудение»", "ai": {"core": "Бесплатная вводная программа о плане похудения и базовых ошибках.", "mechanics": "Учебные материалы и практические задания.", "outcome": "Человек понимает первые шаги и недостающие навыки.", "theses": "Похудение начинается не с жёстких ограничений.", "pains": "Не понимаю, с чего начать и почему прежние попытки не держатся.", "limits": "Не является индивидуальной консультацией."}},
         DISCUSSION_PRODUCT_COPY,
     ],
     "tariffs": [
         {"code": "MASTERCLASS_BASIC", "name": "Минимальный", "descriptor": "Мастер-класс и все основные инструменты.", "products": ["masterclass"], "status": "active"},
-        {"code": "MASTERCLASS_RECIPES", "name": "С обсуждениями", "descriptor": "Мастер-класс, Система рецептов и 30 дней ответов Сергея на ваши вопросы по материалам.", "products": ["masterclass", "recipes", "discussion"], "status": "active"},
+        {"code": "MASTERCLASS_RECIPES", "name": "С обсуждениями", "descriptor": DISCUSSION_TARIFF_DESCRIPTOR, "products": ["masterclass", "recipes", "discussion"], "status": "active"},
         {"code": "MASTERCLASS_CONSULT", "name": "С консультацией", "descriptor": "Полный тариф с индивидуальным разбором.", "products": ["masterclass", "recipes", "consultation", "discussion"], "status": "active"},
     ],
 }
@@ -340,22 +343,56 @@ def legacy_marketing(item: dict) -> str:
     return "\n\n".join(f"{title}\n{value}" for title, value in parts if value)
 
 
+ADDITIONAL_CATALOG_PRODUCTS = (
+    ("subscription", "Подписка на закрытый чат", "Подписка", "Закрытый чат для общения после завершения доступа к обсуждениям."),
+    ("dqs_app", "Приложение «Баланс продуктовых категорий»", "Баланс категорий", ""),
+    ("strength_app", "Приложение «Силовые тренировки»", "Силовые тренировки", ""),
+    ("metabolism_app", "Калькулятор метаболизма", "Калькулятор метаболизма", ""),
+    ("recipes_app", "Приложение «Рецепты»", "Приложение рецептов", ""),
+)
+APP_CATALOG_CODES = {code for code, *_ in ADDITIONAL_CATALOG_PRODUCTS if code.endswith("_app")}
+CATALOG_FULL_DESCRIPTION_CODES = {"recordings", "coaching", "intensive"} | {
+    code for code, *_ in ADDITIONAL_CATALOG_PRODUCTS
+}
+LEGACY_PRODUCT_NAMES = {
+    "discussion": {
+        "shortName": {"Вопросы и ответы": "Обсуждения", "Вопросы и ответы с Сергеем": "Обсуждения"},
+        "fullName": {"Вопросы и ответы с Сергеем": "Раздел обсуждений"},
+    },
+    "coaching": {"fullName": {"Индивидуальное сопровождение": "Сопровождение"}},
+}
+
+
 def normalize_product_catalog(payload: dict) -> dict:
     """Expose the current product fields while keeping older revisions readable."""
     result = deepcopy(payload)
     result["schemaVersion"] = SCHEMA_VERSION
-    for item in result.get("products", []):
+    products = result.get("products", [])
+    present = {item["code"] for item in products}
+    products.extend(
+        {"code": code, "fullName": full, "shortName": short, "descriptor": descriptor, "status": "planned" if code == "subscription" else "active", "marketing": ""}
+        for code, full, short, descriptor in ADDITIONAL_CATALOG_PRODUCTS
+        if code not in present
+    )
+    for item in products:
+        for field, aliases in LEGACY_PRODUCT_NAMES.get(item.get("code"), {}).items():
+            item[field] = aliases.get(item.get(field), item.get(field))
         item.setdefault("accountDescriptor", ACCOUNT_CARD_DESCRIPTORS.get(item.get("code"), ""))
+        if item.get("code") in CATALOG_FULL_DESCRIPTION_CODES:
+            item.setdefault("fullDescription", "")
         original = item.get("marketing")
         item["marketing"] = original or MARKETING_CONTEXTS.get(item.get("code"), legacy_marketing(item))
         if not original and item.get("code") in LEGACY_DESCRIPTOR_OVERRIDES:
             item["descriptor"] = LEGACY_DESCRIPTOR_OVERRIDES[item["code"]]
         item.pop("ai", None)
         item.pop("programReference", None)
+    for tariff in result.get("tariffs", []):
+        if tariff.get("code") == "MASTERCLASS_RECIPES" and tariff.get("descriptor") == LEGACY_DISCUSSION_TARIFF_DESCRIPTOR:
+            tariff["descriptor"] = DISCUSSION_TARIFF_DESCRIPTOR
     return result
 
 
-PRODUCT_FIELDS = {"shortName", "fullName", "descriptor", "accountDescriptor", "status", "marketing"}
+PRODUCT_FIELDS = {"shortName", "fullName", "descriptor", "accountDescriptor", "fullDescription", "status", "marketing"}
 TARIFF_FIELDS = {"name", "descriptor", "status"}
 ALLOWED_STATUSES = {"active", "planned", "archived"}
 
@@ -379,10 +416,11 @@ def product_public(db: Session, code: str) -> dict:
         item = products[code]
     except KeyError as exc:
         raise KeyError(f"unknown catalog product: {code}") from exc
+    connection = PRODUCT_CONNECTIONS.get(code, {"resource": None, "app": None, "ready": False})
     return {
         "code": code, "name": item["fullName"], "short_name": item["shortName"],
         "description": item["descriptor"], "account_description": item["accountDescriptor"] or item["descriptor"],
-        "status": item["status"], **PRODUCT_CONNECTIONS[code],
+        "status": item["status"], **connection,
     }
 
 
@@ -409,6 +447,8 @@ def validate_catalog(proposed: dict, current: dict) -> dict:
         for item, old in zip(result[kind], current[kind], strict=True):
             if kind == "products":
                 item.setdefault("accountDescriptor", old["accountDescriptor"])
+                if "fullDescription" in old:
+                    item.setdefault("fullDescription", old["fullDescription"])
             if set(item) != set(old) or any(key not in allowed | {"code", "products"} for key in item):
                 raise HTTPException(422, "Набор полей каталога нельзя менять")
             for key in old:
@@ -420,7 +460,7 @@ def validate_catalog(proposed: dict, current: dict) -> dict:
                     if len(item[key]) > 20_000:
                         raise HTTPException(422, "Текст поля слишком длинный")
             if kind == "products":
-                if not item["fullName"] or not item["descriptor"]:
+                if not item["fullName"] or (not item["descriptor"] and item["code"] not in APP_CATALOG_CODES):
                     raise HTTPException(422, "Укажите полное название и дескрипшн")
             elif not item["name"]:
                 raise HTTPException(422, "Укажите название тарифа")

@@ -278,3 +278,21 @@ header.bar[data-admin-header] .bar-inner .add-person{background:#278442;border-c
   }
   header.bar[data-admin-header] [data-admin-header-row]{min-height:0;padding-block:var(--ed-app-header-space,6px)}
 }
+
+.product-workspace .hub-tabs a.control { text-decoration: none }
+.product-workspace:not([data-compact]) .hub-tabs a.control { min-height: 30px; border: 0; background: transparent; color: var(--ed-color-ink, #17191e) }
+.product-workspace:not([data-compact]) .hub-tabs a.control[aria-current] { background: #fff; color: var(--ed-work-action, #0879b3) }
+
+@media (max-width: 760px) {
+  header.product-workspace[data-admin-header] [data-admin-brand] { display: none }
+}
+@media (max-width: 600px) {
+  header.product-workspace[data-admin-header] [data-admin-identity] h1 { font-size: 13px }
+  header.product-workspace .pricing-history-link span { display: none }
+  header.product-workspace .pricing-history-link { width: var(--admin-tool-height); padding: 0 }
+}
+@media (max-width: 430px) {
+  header.product-workspace[data-admin-header] { --admin-tool-height: 34px }
+  header.product-workspace[data-admin-header] [data-admin-identity] h1 { max-width: 98px; white-space: normal; font-size: 12px }
+  header.product-workspace[data-admin-header] [data-admin-header-row] { gap: 2px }
+}

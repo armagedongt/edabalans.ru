@@ -27,7 +27,7 @@ from app.intensive_web_access import (
     offer_token_row,
     offer_user_id,
 )
-from app.models import OfferCheckout, Payment, PricingVersion, User
+from app.models import OfferCheckout, Payment, PriceEntry, PricingVersion, User
 from app.payment_metrics import CONFIRMED_PAYMENT_STATUSES
 from app.masterclass_offer_rules import OFFER_STAGE_DURATIONS, pricing_stage_guides
 from app.masterclass_offer_catalog import MIN_CONSULTATION_PRICE
@@ -37,12 +37,8 @@ from app.pricing_service import (
     STAGED_UPSELL_BUNDLES,
     STAGED_UPSELL_STAGES,
     STAGED_OFFER_LABELS,
-    STAGED_COURSE_OFFERS,
-    STAGED_ACCOUNT_OFFERS,
+    STAGED_DEFAULT_OFFERS,
     STAGED_OFFER_SETTINGS,
-    PARTIAL_BUNDLE_SETTINGS_CODE,
-    PARTIAL_BUNDLE_SETTINGS_KEY,
-    partial_bundles_enabled,
     masterclass_upgrade_amounts,
     stage_offer_settings,
     GROUP_START_KEY,
@@ -65,7 +61,7 @@ from app.pricing_service import (
     staged_upsell_code,
     staged_upsell_enabled,
 )
-from app.product_catalog_service import catalog_index, product_public, tariff_public
+from app.product_catalog_service import PRODUCT_CONNECTIONS, catalog_index, product_public, tariff_public
 
 
 router = APIRouter(tags=["pricing"])
@@ -85,7 +81,7 @@ class StageOfferEdit(BaseModel):
 class PriceEntryUpdate(BaseModel):
     group_start_date: date | None = None
     stage_offers: dict[str, StageOfferEdit] | None = None
-    partial_bundles: StrictBool | None = None
+    partial_bundles: StrictBool | None = Field(default=None, deprecated=True)
     model_config = ConfigDict(extra="forbid")
     code: str = Field(min_length=3, max_length=120)
     regular_amount: Decimal | None = Field(ge=0, le=10_000_000, decimal_places=2)
@@ -224,7 +220,7 @@ def admin_pricing(
         db.scalars(select(PricingVersion).order_by(PricingVersion.version_number.desc()))
     )
     serialized = [serialize_version(db, version, include_entries=True) for version in versions]
-    products, _ = catalog_index(db)
+    products, tariffs = catalog_index(db)
     current_pricing = next((version for version in versions if version.status == "active"), None)
     staged_upsells = bool(current_pricing and staged_upsell_enabled(pricing_entry_map(db, current_pricing)))
     return {
@@ -236,10 +232,11 @@ def admin_pricing(
         "offer_stage_rules": pricing_stage_guides(staged_upsells),
         "stage_offer_labels": STAGED_OFFER_LABELS,
         "stage_consultation_min": MIN_CONSULTATION_PRICE,
-        "stage_course_defaults": STAGED_COURSE_OFFERS,
-        "stage_account_defaults": STAGED_ACCOUNT_OFFERS,
+        "stage_course_defaults": STAGED_DEFAULT_OFFERS,
+        # Keep the array for pricing tabs opened before the shared rules were deployed.
+        "stage_account_defaults": [],
         "stage_editor": {str(version.id): staged_editor_content(pricing_entry_map(db, version)) for version in versions},
-        "partial_bundles": {str(version.id): partial_bundles_enabled(pricing_entry_map(db, version)) for version in versions},
+        "partial_bundles": {},  # Compatibility with pricing tabs opened before the automatic rule.
         "bundle_products": {
             staged_upsell_code(stage, key): list(bundle)
             for stage in STAGED_UPSELL_STAGES
@@ -247,9 +244,131 @@ def admin_pricing(
         },
         "versions": serialized,
         "product_names": {code: product["fullName"] for code, product in products.items()},
+        "tariff_names": {code: tariff["name"] for code, tariff in tariffs.items()},
+        "offer_preview_products": [
+            {"code": code, "name": item["fullName"], "short_name": item["shortName"], "status": item["status"],
+             "resource": PRODUCT_CONNECTIONS.get(code, {}).get("resource")}
+            for code, item in products.items()
+        ],
+        "offer_preview_tariffs": {code: item["products"] for code, item in tariffs.items()},
         "active_revision": next((version["revision"] for version in serialized if version["status"] == "active"), None),
         "draft_revision": next((version["revision"] for version in serialized if version["status"] == "draft"), None),
     }
+
+
+class PricingOfferPreview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    owned: list[str] = Field(default_factory=list, max_length=50)
+    surface: Literal["account", "course", "both"] = "account"
+    version: uuid.UUID | None = None
+    tariff: Literal["MASTERCLASS_BASIC", "MASTERCLASS_RECIPES", "MASTERCLASS_CONSULT"] | None = None
+    stage_offers: dict[str, dict[str, StageOfferEdit]] = Field(default_factory=dict, max_length=5)
+    partial_bundles: StrictBool | None = Field(default=None, deprecated=True)
+
+
+def pricing_preview_catalog(db: Session, body: PricingOfferPreview):
+    if body.version is None:
+        if body.stage_offers:
+            raise HTTPException(422, "Выберите версию цен")
+        return None
+    version = db.get(PricingVersion, body.version)
+    if version is None:
+        raise HTTPException(404, "Версия цен не найдена")
+    rows = pricing_entry_map(db, version)
+    for stage, edits in body.stage_offers.items():
+        if stage not in STAGED_UPSELL_STAGES or set(edits) - STAGED_OFFER_LABELS.keys():
+            raise HTTPException(422, "Неизвестная позиция допродажи")
+        if any(key in {"consultation", "full"} and edit.price is not None and edit.price < MIN_CONSULTATION_PRICE
+               for key, edit in edits.items()):
+            raise HTTPException(422, f"Цена предложения с консультацией — от {MIN_CONSULTATION_PRICE} ₽")
+
+    for stage, edits in body.stage_offers.items():
+        code = f"upsell.{stage}.single"
+        row = rows.get(code)
+        if row is None:
+            raise HTTPException(422, "В версии отсутствуют цены этапа")
+        # A transient copy keeps preview changes out of the database session.
+        copied = PriceEntry(**{column.key: getattr(row, column.key) for column in PriceEntry.__table__.columns})
+        metadata = dict(row.metadata_json or {})
+        metadata[STAGED_OFFER_SETTINGS] = {
+            key: value.model_dump(exclude_none=True)
+            for key, value in edits.items() if value.show is not None or value.price is not None
+        }
+        copied.metadata_json = metadata
+        rows[code] = copied
+    return version, rows
+
+
+@router.post("/admin/api/pricing/offer-preview")
+def admin_pricing_offer_preview(
+    body: PricingOfferPreview,
+    _: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    from app.masterclass_routes import build_offers
+    from app.masterclass_offer_catalog import offer_products
+
+    products, tariffs = catalog_index(db)
+    if set(body.owned) - products.keys():
+        raise HTTPException(422, "Неизвестный продукт")
+    catalog = pricing_preview_catalog(db, body)
+    purchased = set(body.owned)
+    if body.tariff:
+        purchased.update(tariffs.get(body.tariff, {}).get("products", ()))
+    resources = {"ACCESS_MASTERCLASS"} if body.surface != "both" else set()
+    offers_by_code = offer_products(db)
+    for code in purchased:
+        resource = (offers_by_code.get(code) or PRODUCT_CONNECTIONS.get(code, {})).get("resource")
+        if resource:
+            resources.add(resource)
+    if body.tariff and catalog is not None:
+        tariff_entry = next((entry for entry in catalog[1].values()
+                             if entry.section == "site_tariffs" and entry.product_code == body.tariff), None)
+        if tariff_entry is not None:
+            resources.update(tariff_entry.resource_codes or ())
+    if "ACCESS_MASTERCLASS" not in resources:
+        return {"stages": [{"stage": stage, "offers": []} for stage in STAGED_UPSELL_STAGES]}
+
+    course_placements = {
+        "early": "day-1-offer", "second": "recipes-part-2-gate", "review": "closing-review",
+        "last_week": "post-review", "standard": "day-21-offer",
+    }
+
+    def calculate(stage, placement, focus=None):
+        return build_offers(
+            db, None, placement, stage_override=stage, owned_resources_override=resources,
+            use_pricing_catalog=settings.pricing_catalog_enabled or catalog is not None, readonly=True,
+            tariff_override=body.tariff, focus_product_code=focus, include_catalog_content=False, pricing_preview=catalog,
+        )
+
+    stages = []
+    for stage in STAGED_UPSELL_STAGES:
+        cards = {}
+
+        def add(items, surface):
+            for card in items:
+                code = card["code"]
+                key = (code, card["price"], tuple(card["items"]))
+                matrix_key = "full" if code == "upgrade:consultation" else code.partition(":")[2]
+                match = cards.setdefault(key, {
+                    "code": code, "matrix_key": matrix_key, "title": card["title"], "amount": card["price"],
+                    "items": [products[item]["fullName"] if item in products else item for item in card["items"]],
+                    "surfaces": [],
+                })
+                if surface not in match["surfaces"]:
+                    match["surfaces"].append(surface)
+
+        if body.surface in {"course", "both"}:
+            add(calculate(stage, course_placements[stage])["offers"], "course")
+        if body.surface in {"account", "both"}:
+            account = calculate(stage, "offers-hub")
+            add(account["offers"], "account")
+            if body.surface == "account":
+                for focus in account.get("focusable_product_codes", []):
+                    add(calculate(stage, "offers-hub", focus)["offers"], "account")
+        stages.append({"stage": stage, "offers": list(cards.values())})
+    return {"stages": stages}
 
 
 @router.post("/admin/api/pricing/drafts")
@@ -308,8 +427,6 @@ def admin_update_pricing_draft(
             if any(key in {"consultation", "full"} and value.price is not None and value.price < MIN_CONSULTATION_PRICE
                    for key, value in (item.stage_offers or {}).items()):
                 raise HTTPException(422, f"Цена предложения с консультацией — от {MIN_CONSULTATION_PRICE} ₽")
-        if "partial_bundles" in item.model_fields_set and row.code != PARTIAL_BUNDLE_SETTINGS_CODE:
-            raise HTTPException(422, "Переключатель остатка находится в настройках допродаж")
     # Validate every row before changing any value.
     for item in body.entries:
         row = rows[item.code]
@@ -317,13 +434,6 @@ def admin_update_pricing_draft(
         row.compare_at_amount = item.compare_at_amount
         row.sale_amount = item.sale_amount
         row.enabled = item.enabled
-        if "partial_bundles" in item.model_fields_set:
-            metadata = dict(row.metadata_json or {})
-            if item.partial_bundles is None:
-                metadata.pop(PARTIAL_BUNDLE_SETTINGS_KEY, None)
-            else:
-                metadata[PARTIAL_BUNDLE_SETTINGS_KEY] = item.partial_bundles
-            row.metadata_json = metadata
         if "stage_offers" in item.model_fields_set:
             metadata = dict(row.metadata_json or {})
             overrides = {key: value.model_dump(exclude_none=True)
@@ -395,6 +505,35 @@ def admin_publish_pricing_version(
     }
 
 
+def site_tariff_benefits(tariff: dict) -> list[dict[str, str]]:
+    """One benefit list for the homepage and the first purchase screen in the account."""
+    code = tariff["code"]
+    benefits = [{"icon": "book", "text": "Основная программа Мастер-класса"}]
+    if code not in {"site.masterclass.recipes", "site.masterclass.consult"}:
+        return benefits
+
+    benefits.append({"icon": "pot", "text": "Система рецептов"})
+    if tariff.get("group_start_date"):
+        benefits.append({"icon": "chat", "text": "Общий чат участников — лично отвечаю на вопросы каждый день"})
+    else:
+        benefits.append({"icon": "grid", "text": "Каталог приёмов пищи"})
+
+    consultation = code == "site.masterclass.consult"
+    if tariff.get("discussion_description"):
+        benefits.append({
+            "icon": "chat",
+            "text": "Раздел «Обсуждения»" if consultation else tariff["discussion_description"],
+        })
+    if consultation:
+        if not tariff.get("course_support_amount"):
+            benefits.append({"icon": "chat", "text": "Ответы на вопросы во время прохождения программы"})
+        benefits.extend([
+            {"icon": "clipboard", "text": "Индивидуальная консультация и разбор дневника в конце программы"},
+            {"icon": "gift", "text": "Тёплые слова поддержки в подарок"},
+        ])
+    return benefits
+
+
 def site_pricing_payload(
     db: Session,
     version: PricingVersion,
@@ -437,6 +576,8 @@ def site_pricing_payload(
                 ),
             }
         )
+    for tariff in entries:
+        tariff["benefits"] = site_tariff_benefits(tariff)
     entries.sort(key=lambda item: item["sort_order"])
     payload = {
         "ok": True,

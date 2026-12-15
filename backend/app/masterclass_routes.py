@@ -35,6 +35,8 @@ from app.models import (
     MasterclassStepProgress, MessengerAccount, MessengerLinkToken, OfferCheckout, OfferStage,
     QuestionnaireAnswer, QuestionnaireRun, Resource, User, UserAccess, UserEmail, UserOffer,
     UserCoursePolicy, Payment,
+    PriceEntry,
+    PricingVersion,
 )
 from app.masterclass_feedback import KINDS, eligible_payment, pending_pulse, should_block_completion, store_feedback, validated_answers
 from app.masterclass_offer_catalog import (
@@ -2238,16 +2240,20 @@ def build_offers(
     focus_product_code: str | None = None,
     readonly: bool = False,
     include_catalog_content: bool = True,
+    pricing_preview: tuple[PricingVersion, dict[str, PriceEntry]] | None = None,
 ) -> dict:
     if user is not None and stage_override is None and owned_resources_override is None:
         from app.legacy_upgrade_service import eligible, offer_payload
         if eligible(db, user):
             return offer_payload(db, user, start=False)
     products = offer_products(db)
-    pricing_version = active_pricing_version(db) if use_pricing_catalog else None
-    if use_pricing_catalog and pricing_version is None:
-        raise HTTPException(503, "active pricing version is not configured")
-    catalog = pricing_entry_map(db, pricing_version) if pricing_version else {}
+    if pricing_preview is not None:
+        pricing_version, catalog = pricing_preview
+    else:
+        pricing_version = active_pricing_version(db) if use_pricing_catalog else None
+        if use_pricing_catalog and pricing_version is None:
+            raise HTTPException(503, "active pricing version is not configured")
+        catalog = pricing_entry_map(db, pricing_version) if pricing_version else {}
     staged = staged_upsell_enabled(catalog)
     if stage_override is None:
         if user is None:
@@ -2651,7 +2657,7 @@ def build_offers(
         if user is not None and discussion_access_window(db, user.id) is not None:
             owned_addons.add("discussion")
         cards, focusable_product_codes = staged_masterclass_cards(
-            db, user, stage.code, placement, focus_product_code, owned_addons, products, catalog, top,
+            db, user, stage.code, focus_product_code, owned_addons, products, catalog, top,
         )
         if focus_product_code and focus_product_code not in focusable_product_codes:
             raise HTTPException(409, "Этот продукт сейчас недоступен для покупки")

@@ -842,7 +842,7 @@ def test_empty_account_routes_masterclass_to_the_common_purchase_view():
 
     assert 'data-public-masterclass="true"' in account_app
     assert "public_masterclass_tariffs" in account_app
-    assert 'data-edabalans-app="masterclass-offers"' in account_app
+    assert "mount.setAttribute('data-edabalans-app','masterclass-offers')" in account_app
     assert "data-edabalans-public-masterclass" in account_app
     assert "publicMasterclassTariffs" not in account_app
     masterclass_script = (
@@ -851,7 +851,9 @@ def test_empty_account_routes_masterclass_to_the_common_purchase_view():
     assert "function publicTariffs" in masterclass_script
     assert "ctx.publicMasterclass?publicTariffs:offers" in masterclass_script
     assert "api('/api/pricing/site')" in masterclass_script
-    assert "Подробнее о программе" in masterclass_script
+    assert "/assets/homepage-tariff-cards.html" in masterclass_script
+    assert "Перейти на главную" in masterclass_script
+    assert "tariff.descriptor" not in masterclass_script
     embed_script = (
         Path(__file__).resolve().parents[1] / "app" / "static" / "embed.js"
     ).read_text(encoding="utf-8")

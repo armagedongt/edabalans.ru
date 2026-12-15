@@ -60,7 +60,6 @@ owns_routes = ["*/admin/client-board*", "*/admin/api/crm/reconciliation*"]
 id = "platform.commerce"
 reads_from = ["platform", "platform.web_design", "messaging.telegram.attribution", "platform.content", "products.masterclass.runtime"]
 admin_catalog = [
-  { category = "commerce", order = 20, url = "/admin/pricing", label = "Ценообразование", icon = "🏷️", description = "Цены продуктов, тарифы и дополнительные предложения." },
   { category = "commerce", order = 40, url = "/finance", label = "Финансовая модель", icon = "📊", description = "Расчёт потока, выручки, рекламы, нагрузки и маржи." },
   { category = "commerce", order = 50, url = "/admin/tilda-mailing", label = "Перенос кабинетов — письма", hub_section = "technical", icon = "✉️", description = "Шаблоны писем, исключения и управление отправкой." },
 ]
@@ -439,6 +438,7 @@ card = "docs/knowledge-base/modules/catalog/products.public-site.md"
 depends_on = ["platform.content", "platform.commerce", "platform.web_design"]
 reads_from = ["platform.web_design", "platform", "platform.content"]
 owns_files = [
+  "backend/app/static/homepage-tariff-cards.js",
     "backend/app/public_site_content_service.py", "backend/app/public_site_routes.py",
     "backend/app/homepage_content_service.py", "backend/tests/test_homepage_content.py",
   "backend/app/public_not_found.py", "backend/app/static/public-site-errors/**",
@@ -469,6 +469,7 @@ sources = [
 ]
 owns_routes = [
   "*/", "*/members", "*/members/*", "*/homepage.js", "*/preview/homepage-recognition*", "*/preview/homepage-mobile*",
+  "*/assets/homepage-tariff-cards.html", "*/assets/homepage-tariff-cards.js",
   "*/public-site-errors/*",
   "*/preview/members-moved",
   "*/preview/homepage-release-candidate*",
@@ -488,7 +489,7 @@ owns_tables = ["public_video_views", "public_homepage_events"]
 
 [[modules]]
 id = "products.catalog"
-admin_catalog = [{ category = "commerce", order = 10, url = "/admin/products", label = "Продукты и описания", icon = "📦", description = "Названия продуктов, краткие описания и рабочий контекст." }]
+admin_catalog = [{ category = "commerce", order = 10, url = "/admin/products", label = "Продукты и цены", icon = "📦", description = "Описания продуктов, базовые цены, тарифы и матрица допродаж." }]
 parent = "products"
 card = "docs/knowledge-base/modules/catalog/products.catalog.md"
 depends_on = ["platform.auth", "platform.commerce"]

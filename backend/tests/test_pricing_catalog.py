@@ -83,7 +83,7 @@ def test_purchase_counts_keep_paid_stage_amount_and_product_separate():
 
 def test_stage_overrides_keep_automatic_snapshot_and_allow_singles_and_bundles(monkeypatch):
     from app.masterclass_offer_catalog import staged_masterclass_cards
-    from app.pricing_service import PARTIAL_BUNDLE_SETTINGS_KEY, STAGED_OFFER_SETTINGS
+    from app.pricing_service import STAGED_OFFER_SETTINGS
 
     monkeypatch.setattr("app.masterclass_offer_catalog.tariff_public", lambda *_: {"name": "Пакет"})
     products = {code: {"name": code, "description": "", "status": "active"}
@@ -95,47 +95,43 @@ def test_stage_overrides_keep_automatic_snapshot_and_allow_singles_and_bundles(m
     source = PriceEntry(sale_amount=3000)
     catalog["upsell.early.single"] = source
 
-    def cards(placement, focus=None):
-        items, _ = staged_masterclass_cards(None, None, "early", placement, focus, set(), products, catalog, 18000)
+    def cards(focus=None):
+        items, _ = staged_masterclass_cards(None, None, "early", focus, set(), products, catalog, 18000)
         return {item["code"]: item["price"] for item in items}
 
-    automatic_course = cards("day-1-offer")
-    automatic_account = cards("offers-hub")
-    assert automatic_course["single:recipes"] == 3000
-    assert automatic_course["single:discussion"] == 4000
-    assert "single:recipes" not in automatic_account
+    automatic = cards()
+    assert automatic["single:recipes"] == 3000
+    assert automatic["single:discussion"] == 4000
 
     source.metadata_json = {STAGED_OFFER_SETTINGS: {
         "recipes": {"show": True, "price": 3100},
         "discussion": {"show": False},
         "recipes_discussion": {"show": False},
     }}
-    account = cards("offers-hub")
-    assert account["single:recipes"] == 3100
-    assert "upgrade:recipes_discussion" not in account
-    assert "single:discussion" not in cards("day-1-offer")
-    assert "single:discussion" not in cards("offers-hub", "discussion")
-    assert "upgrade:self" in cards("offers-hub", "discussion")
+    explicit = cards()
+    assert explicit["single:recipes"] == 3100
+    assert "upgrade:recipes_discussion" not in explicit
+    assert "single:discussion" not in explicit
+    assert "single:discussion" not in cards("discussion")
+    assert "upgrade:self" in cards("discussion")
     source.metadata_json = {}
-    assert cards("day-1-offer") == automatic_course
-    assert cards("offers-hub") == automatic_account
+    assert cards() == automatic
 
     def owned_recipes():
         items, _ = staged_masterclass_cards(
-            None, None, "early", "day-1-offer", None, {"recipes"}, products, catalog, 18000,
+            None, None, "early", None, {"recipes"}, products, catalog, 18000,
         )
         return {item["code"]: item for item in items}
 
     current = owned_recipes()
     assert "upgrade:recipes_discussion" not in current
-    assert "upgrade:self" not in current
     assert current["single:discussion"]["items"] == ["discussion"]
+    assert current["upgrade:self"]["items"] == ["discussion", "calories"]
+    assert current["upgrade:self"]["price"] == 4000
 
-    source.metadata_json = {PARTIAL_BUNDLE_SETTINGS_KEY: True}
-    restored = owned_recipes()
-    assert restored["upgrade:self"]["items"] == ["discussion", "calories"]
-    assert restored["upgrade:self"]["price"] == 4000
-    source.metadata_json = {PARTIAL_BUNDLE_SETTINGS_KEY: True, STAGED_OFFER_SETTINGS: {"self": {"price": 3000}}}
+    source.metadata_json = {"offer_partial_bundles": True}
+    assert owned_recipes() == current
+    source.metadata_json = {"offer_partial_bundles": False, STAGED_OFFER_SETTINGS: {"self": {"price": 3000}}}
     # The owned share is larger than the new package price. Skip a remainder with nothing to pay.
     assert "upgrade:self" not in owned_recipes()
 
@@ -226,6 +222,22 @@ def seed_draft(factory: sessionmaker[Session]) -> str:
 
 
 
+def test_existing_discussion_tariff_uses_first_person_copy():
+    from app.product_catalog_service import LEGACY_DISCUSSION_TARIFF_DESCRIPTOR, normalize_product_catalog
+
+    saved = {
+        "products": [],
+        "tariffs": [
+            {"code": "MASTERCLASS_RECIPES", "descriptor": LEGACY_DISCUSSION_TARIFF_DESCRIPTOR},
+            {"code": "MASTERCLASS_BASIC", "descriptor": "Мой собственный текст тарифа"},
+        ],
+    }
+    tariffs = normalize_product_catalog(saved)["tariffs"]
+    assert tariffs[0]["descriptor"] == "Мастер-класс и Система рецептов. В течение 30 дней я отвечаю на ваши вопросы по материалам."
+    assert tariffs[1]["descriptor"] == saved["tariffs"][1]["descriptor"]
+    assert saved["tariffs"][0]["descriptor"] == LEGACY_DISCUSSION_TARIFF_DESCRIPTOR
+
+
 def test_pricing_table_reads_names_from_active_product_catalog():
     client, factory = make_client(enabled=True)
     seed_draft(factory)
@@ -280,7 +292,7 @@ def active_with_disabled_original(client, factory):
 
 
 def test_stage_configuration_is_versioned_and_preserves_service_metadata():
-    from app.pricing_service import PARTIAL_BUNDLE_SETTINGS_KEY, STAGED_OFFER_SETTINGS
+    from app.pricing_service import STAGED_OFFER_SETTINGS
 
     client, factory = make_client(enabled=True)
     try:
@@ -298,12 +310,11 @@ def test_stage_configuration_is_versioned_and_preserves_service_metadata():
         result = update_pricing(client, draft["id"], json=update)
         assert result.status_code == 200, result.text
         editor = client.get("/admin/api/pricing").json()
-        assert editor["partial_bundles"][version] is False
-        assert editor["partial_bundles"][draft["id"]] is True
+        assert editor["partial_bundles"] == {}
         published = publish_pricing(client, draft["id"])
         assert published.status_code == 200, published.text
         saved = next(item for item in published.json()["version"]["entries"] if item["code"] == row["code"])
-        assert saved["metadata"][PARTIAL_BUNDLE_SETTINGS_KEY] is True
+        assert "offer_partial_bundles" not in saved["metadata"]
         assert saved["metadata"][STAGED_OFFER_SETTINGS] == row["stage_offers"]
         assert saved["metadata"]["keep"] is True
         assert saved["sale_amount"] == 2900
@@ -522,12 +533,17 @@ def test_product_catalog_keeps_technical_connections_out_of_editor() -> None:
     edited["products"][0]["descriptor"] = "Утверждённый владельцем дескрипшн без шаблонного начала."
     discussion = next(item for item in edited["products"] if item["code"] == "discussion")
     discussion["accountDescriptor"] = "Ответы автора на вопросы по материалам."
+    recordings = next(item for item in edited["products"] if item["code"] == "recordings")
+    assert recordings["fullDescription"] == ""
+    recordings["fullDescription"] = "Полное описание двух разборов."
     saved = client.put(
         "/admin/api/product-catalog",
         json={"expected_version": body["active"]["version"], "payload": edited},
     )
     assert saved.status_code == 200
     assert saved.json()["active"]["manifest"]["products"][0]["descriptor"] == edited["products"][0]["descriptor"]
+    persisted = client.get("/admin/api/product-catalog").json()["active"]["manifest"]["products"]
+    assert next(item for item in persisted if item["code"] == "recordings")["fullDescription"] == recordings["fullDescription"]
 
     with factory() as db:
         courses = account_courses(account_product_definitions(db), set(), False)
@@ -919,9 +935,12 @@ def test_discussion_release_registers_product_without_rewriting_published_prices
         consult = next(row for row in public["tariffs"] if row["code"] == "site.masterclass.consult")
         assert DISCUSSION_ACCESS in consult["resource_codes"]
         assert "30 дней" in consult["discussion_description"]
+        assert [item["icon"] for item in consult["benefits"]] == ["book", "pot", "grid", "chat", "chat", "clipboard", "gift"]
+        assert consult["benefits"][3]["text"] == "Раздел «Обсуждения»"
         middle = next(row for row in public["tariffs"] if row["code"] == "site.masterclass.recipes")
         assert DISCUSSION_ACCESS in middle["resource_codes"]
         assert "group_start_date" not in middle
+        assert middle["benefits"][-1] == {"icon": "chat", "text": middle["discussion_description"]}
         with factory.begin() as db:
             active = db.scalar(select(PricingVersion).where(PricingVersion.status == "active"))
             price = db.scalar(select(PriceEntry).where(
@@ -1054,6 +1073,30 @@ def test_staged_catalog_uses_one_grid_and_credits_settled_products():
             assert publish(db)["status"] == "published"
             assert publish(db)["status"] == "already_published"
 
+            published = client.get("/admin/api/pricing").json()["active_revision"]
+            scenario = client.post("/admin/api/pricing/offer-preview", json={
+                "version": published["id"], "surface": "both", "tariff": "MASTERCLASS_BASIC",
+                "stage_offers": {"early": {"recipes": {"show": True, "price": 5555}}},
+            })
+            assert scenario.status_code == 200
+            scheduled = scenario.json()["stages"]
+            assert all(
+                set(offer["surfaces"]) == {"course", "account"}
+                for stage in scheduled for offer in stage["offers"]
+            )
+            assert [stage["stage"] for stage in scheduled if any(
+                offer["matrix_key"] == "full" for offer in stage["offers"]
+            )] == ["review", "last_week", "standard"]
+            start = scenario.json()["stages"][0]["offers"]
+            recipe = next(offer for offer in start if offer["code"] == "single:recipes")
+            assert recipe["amount"] == 5555
+            assert set(recipe["surfaces"]) == {"course", "account"}
+            assert client.get("/admin/api/pricing").json()["active_revision"] == published
+            enrolled = client.post("/admin/api/pricing/offer-preview", json={
+                "version": published["id"], "surface": "both", "tariff": "MASTERCLASS_RECIPES",
+            }).json()
+            assert all("single:recipes" not in {offer["code"] for offer in stage["offers"]} for stage in enrolled["stages"])
+
             def prices(place, stage, owned, focus=None, user=None):
                 result = build_offers(db, user, place, use_pricing_catalog=True, stage_override=stage,
                                       owned_resources_override={"ACCESS_MASTERCLASS", *owned}, focus_product_code=focus)
@@ -1066,12 +1109,6 @@ def test_staged_catalog_uses_one_grid_and_credits_settled_products():
             assert prices("offers-hub", "review", set(), "consultation") == {("consultation",): 8900}
             after_consult = prices("closing-review", "review", {"ACCESS_CONSULTATION"})
             assert after_consult == {("recipes", "discussion", "calories"): 6900}
-            assert prices("day-1-offer", "early", {"ACCESS_RECIPES", DISCUSSION_ACCESS}) == {}
-            from app.pricing_service import PARTIAL_BUNDLE_SETTINGS_KEY, active_pricing_version, pricing_entry_map
-            active = active_pricing_version(db)
-            switch = pricing_entry_map(db, active)["upsell.early.single"]
-            switch.metadata_json = {**(switch.metadata_json or {}), PARTIAL_BUNDLE_SETTINGS_KEY: True}
-            db.flush()
             assert prices("day-1-offer", "early", {"ACCESS_RECIPES", DISCUSSION_ACCESS}) == {("calories",): 2400}
 
             user = User(display_name="Participant")
@@ -1094,6 +1131,17 @@ def test_staged_catalog_uses_one_grid_and_credits_settled_products():
             window_row.expires_at = now - timedelta(hours=1)
             db.flush()
             assert offer_stage(db, user, "recipes-part-1-gate", readonly=True, staged=True)[0].code == "second"
+            assert offer_stage(db, user, "offers-hub", readonly=True, staged=True)[0].code == "second"
+
+            masterclass = Resource(code="ACCESS_MASTERCLASS", name="Masterclass", status="active")
+            db.add(masterclass)
+            db.flush()
+            db.add(UserAccess(user_id=user.id, resource_id=masterclass.id, source="test", granted_at=now))
+            db.flush()
+            course = build_offers(db, user, "recipes-part-1-gate", use_pricing_catalog=True, include_catalog_content=False)
+            account = build_offers(db, user, "offers-hub", use_pricing_catalog=True, readonly=True, include_catalog_content=False)
+            assert course["stage"] == account["stage"] == "second"
+            assert course["offers"] and course["offers"] == account["offers"]
 
             payment = Payment(user_id=user.id, source="robokassa", product_name_raw="Все дополнения",
                               payment_status="paid", amount=5900, currency="RUB")

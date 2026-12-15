@@ -972,6 +972,14 @@ def footer_preview() -> FileResponse:
     )
 
 
+@router.get("/assets/homepage-tariff-cards.html", include_in_schema=False)
+def homepage_tariff_cards() -> HTMLResponse:
+    source = (STATIC_DIR / "homepage-preview" / "release-candidate.html").read_text(encoding="utf-8")
+    styles = homepage_library_fragment(source, "tariff-card-css")
+    cards = homepage_library_fragment(source, "tariff-card-markup")
+    return HTMLResponse(styles + cards, headers={"Cache-Control": "no-cache"})
+
+
 @router.get("/assets/{asset_name}", include_in_schema=False)
 def app_asset(asset_name: str) -> FileResponse:
     if asset_name == "browser-errors.js":
@@ -988,7 +996,7 @@ def app_asset(asset_name: str) -> FileResponse:
         "strength-journal.css", "strength-journal-model.js", "strength-template-board.js", "strength-progression-model.mjs", "strength-energy.js", "strength-energy-guide.js", "metabolism-basal.js", "app-client-picker.mjs", "messenger-connection.mjs",
         "strength.webmanifest", "strength-pwa-180.png", "strength-pwa-192.png", "strength-pwa-512.png",
         "account-pwa-512.png",
-        "masterclass.js", "masterclass.css", "app-shell.css", "max-logo.png", "site-typography.css",
+        "masterclass.js", "masterclass.css", "homepage-tariff-cards.js", "app-shell.css", "max-logo.png", "site-typography.css",
         "content-gallery.js", "public-program-card.css", "public-program-card.js",
         "payment-page.css", "payment-page.js",
         "account-visual.css", "account-legacy-offer.js", "course-visual.css", "calories-course.css",

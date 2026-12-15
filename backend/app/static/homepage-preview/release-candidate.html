@@ -1572,6 +1572,7 @@
       </section>
     </div>
     <section class="chain-block chain-block--pricing" id="pricing" aria-label="Тарифы"><div id="edb-pricing-neurozeh-v1" data-variant="vip" data-pricing-endpoint="/api/pricing/site/preview" data-checkout-endpoint="/api/payments/robokassa/start" data-checkout-mode="robokassa">
+  <!-- library:tariff-card-css:start -->
   <style>
 
 
@@ -2960,8 +2961,7 @@
     }
     #edb-pricing-neurozeh-v1 .edb-checkout-submit:disabled { background:#dce3e9; color:#677787; box-shadow:none; cursor:not-allowed; }
     #edb-pricing-neurozeh-v1 .edb-checkout-dialog:has(.edb-checkout-support:not([hidden])) .edb-checkout-summary { margin-bottom:14px; }
-    #edb-pricing-neurozeh-v1 .edb-checkout-support[hidden],
-    #edb-pricing-neurozeh-v1 [data-course-support-included][hidden] { display:none; }
+    #edb-pricing-neurozeh-v1 .edb-checkout-support[hidden] { display:none; }
     #edb-pricing-neurozeh-v1 .edb-checkout-support { margin:16px 0 0; padding:0; border:0; min-width:0; }
     #edb-pricing-neurozeh-v1 .edb-checkout-support legend { padding:0; font-size:16px; font-weight:800; line-height:1.3; }
     #edb-pricing-neurozeh-v1 .edb-checkout-support p { margin:8px 0; font-size:13px; line-height:1.45; color:#536b7f; }
@@ -3142,6 +3142,7 @@
       width: var(--content-visual-frame);
     }
   </style>
+  <!-- library:tariff-card-css:end -->
 
   <div class="edb-preview-toolbar" aria-label="Варианты оформления">
     <button class="edb-preview-switch" type="button" data-variant-button="vip" aria-pressed="true">Основной вариант</button>
@@ -3169,12 +3170,11 @@
       <div data-edabalans-app="masterclass-offers" data-edabalans-manual="true" data-edabalans-inline="true" data-edabalans-account-offer="true" data-edabalans-account-url="/lk"></div>
     </section>
 
+    <!-- library:tariff-card-markup:start -->
     <div class="edb-pricing-list" data-homepage-block="pricing-cards" data-homepage-field="catalog" data-block-width="wide" hidden>
       <article class="edb-pricing-plan" data-price-code="site.masterclass.basic">
         <h3 class="edb-pricing-plan-name" id="pricing-basic-title" data-price-field="name"></h3>
-        <ul>
-          <li><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-book"></use></svg></span><span>Основная программа Мастер-класса</span></li>
-        </ul>
+        <ul></ul>
         <div class="edb-pricing-bottom">
           <div class="edb-pricing-price-row" aria-hidden="true"><div class="edb-pricing-old" data-price-field="compare"></div><div class="edb-pricing-discount-ticket" data-price-field="discount"><span class="edb-pricing-discount-icon"></span><span class="edb-pricing-discount-label">Скидка</span><strong></strong><span class="edb-pricing-discount-saving" data-price-field="saving"></span></div></div>
           <div class="edb-pricing-sale-line"><div class="edb-pricing-price" data-price-field="sale"></div><div class="edb-pricing-personal-price" data-price-field="personal-sale"></div></div>
@@ -3185,11 +3185,7 @@
       <article class="edb-pricing-plan edb-pricing-plan-featured" data-price-code="site.masterclass.recipes">
         <div class="edb-pricing-ribbon">Выбирают чаще</div>
         <h3 class="edb-pricing-plan-name" id="pricing-recipes-title" data-price-field="name"></h3>
-        <ul>
-          <li><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-book"></use></svg></span><span>Основная программа Мастер-класса</span></li>
-          <li><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-pot"></use></svg></span><span>Система рецептов</span></li>
-          <li><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-grid"></use></svg></span><span>Каталог приёмов пищи</span></li>
-        </ul>
+        <ul></ul>
         <div class="edb-pricing-bottom">
           <div class="edb-pricing-price-row" aria-hidden="true"><div class="edb-pricing-old" data-price-field="compare"></div><div class="edb-pricing-discount-ticket" data-price-field="discount"><span class="edb-pricing-discount-icon"></span><span class="edb-pricing-discount-label">Скидка</span><strong></strong><span class="edb-pricing-discount-saving" data-price-field="saving"></span></div></div>
           <div class="edb-pricing-sale-line"><div class="edb-pricing-price" data-price-field="sale"></div><div class="edb-pricing-personal-price" data-price-field="personal-sale"></div></div>
@@ -3200,14 +3196,7 @@
       <article class="edb-pricing-plan edb-pricing-plan-consult" data-price-code="site.masterclass.consult">
         <div class="edb-pricing-photo-sticker"><img src="data:image/jpeg;base64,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" alt="Сергей Воронцов"></div>
         <h3 class="edb-pricing-plan-name" id="pricing-consult-title" data-price-field="name"></h3>
-        <ul>
-          <li><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-book"></use></svg></span><span>Основная программа Мастер-класса</span></li>
-          <li><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-pot"></use></svg></span><span>Система рецептов</span></li>
-          <li><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-grid"></use></svg></span><span>Каталог приёмов пищи</span></li>
-          <li data-course-support-included class="edb-pricing-premium-item"><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-chat"></use></svg></span><span><strong>Ответы на вопросы</strong> во время прохождения программы</span></li>
-          <li class="edb-pricing-premium-item"><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-clipboard"></use></svg></span><span><strong>Индивидуальная консультация и разбор дневника в конце программы</strong></span></li>
-          <li class="edb-pricing-premium-item"><span class="edb-pricing-check"><svg aria-hidden="true"><use href="#edb-icon-gift"></use></svg></span><span><strong>Тёплые слова поддержки в подарок</strong></span></li>
-        </ul>
+        <ul></ul>
         <div class="edb-pricing-bottom">
           <div class="edb-pricing-price-row" aria-hidden="true"><div class="edb-pricing-old" data-price-field="compare"></div><div class="edb-pricing-discount-ticket" data-price-field="discount"><span class="edb-pricing-discount-icon"></span><span class="edb-pricing-discount-label">Скидка</span><strong></strong><span class="edb-pricing-discount-saving" data-price-field="saving"></span></div></div>
           <div class="edb-pricing-sale-line"><div class="edb-pricing-price" data-price-field="sale"></div><div class="edb-pricing-personal-price" data-price-field="personal-sale"></div></div>
@@ -3215,6 +3204,7 @@
         </div>
       </article>
     </div>
+    <!-- library:tariff-card-markup:end -->
 
     <ul class="edb-pricing-assurances" data-homepage-block="pricing-trust" data-homepage-field="text" data-block-width="content" hidden>
       <li>
@@ -3315,6 +3305,7 @@
     <symbol id="edb-icon-fire" viewBox="0 0 24 24"><path d="M12 22c4.4 0 8-3.6 8-8 0-3-1.5-5.6-4-8.5.2 2.2-.6 3.8-2.2 5C14.2 7 12 4 8.5 2c.3 3.8-2.2 6-3.5 8.2C4.4 11.3 4 12.5 4 14c0 4.4 3.6 8 8 8Z"/><path d="M9.5 17c0 1.4 1.1 2.5 2.5 2.5s2.5-1.1 2.5-2.5c0-1.2-.8-2.2-2.5-3.8-1.7 1.6-2.5 2.6-2.5 3.8Z"/></symbol>
   </svg>
 
+  <script src="/assets/homepage-tariff-cards.js"></script>
   <script>
     (() => {
       const root = document.getElementById('edb-pricing-neurozeh-v1');
@@ -3428,94 +3419,13 @@
       const placesInfo = document.createElement('dialog');
       placesInfo.className = 'tariff-info edb-product-overlay-dialog';
       placesInfo.setAttribute('aria-label', 'О местах на консультацию');
-      placesInfo.innerHTML = '<form method="dialog"><button class="edb-product-overlay-close" aria-label="Закрыть">×</button></form><div><p>Часть моего времени занята работой с клиентами, которых я уже сопровождаю.</p><p>Поэтому на первые консультации я могу взять ограниченное число новых клиентов. Здесь указано, сколько человек я могу принять в ближайшее время.</p></div>';
+      placesInfo.innerHTML = '<form method="dialog"><button class="edb-product-overlay-close" aria-label="Закрыть">×</button></form><div>'
+        + window.EdabalansTariffCards.placesInfo + '</div>';
       placesInfo.addEventListener('click', event => { if (event.target === placesInfo) placesInfo.close(); });
       root.append(placesInfo);
 
-      const tariffDetails = new Map();
-      for (const plan of plans) {
-        const heading = plan.querySelector('h3');
-        const header = document.createElement('div');
-        header.className = 'tariff-title-row';
-        const help = document.createElement('button');
-        help.type = 'button';
-        help.className = 'tariff-help';
-        help.disabled = true;
-        help.textContent = '?';
-        heading.before(header);
-        header.append(heading, help);
-        const button = plan.querySelector('.edb-pricing-button');
-        const note = document.createElement('div');
-        note.className = 'tariff-footnote';
-        button.after(note);
-        const ribbon = plan.querySelector('.edb-pricing-ribbon');
-        const list = plan.querySelector('ul');
-        const catalogItem = ribbon ? list.lastElementChild : null;
-        const chat = catalogItem?.cloneNode(true);
-        if (chat) {
-          chat.querySelector('use').setAttribute('href', '#edb-icon-chat');
-          chat.querySelector(':scope > span:last-child').textContent =
-            'Общий чат участников — лично отвечаю на вопросы каждый день';
-        }
-        const discussionItem = catalogItem?.cloneNode(true) || list.querySelector('li')?.cloneNode(true);
-        if (discussionItem) {
-          discussionItem.querySelector('use')?.setAttribute('href', '#edb-icon-chat');
-        }
-        tariffDetails.set(plan, { header, button, note, ribbon, list, catalogItem, chat, discussionItem });
-      }
-
-      function groupDateLabel(day) {
-        return new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'long', timeZone:'UTC'})
-          .format(new Date(day + 'T00:00:00Z'));
-      }
-
-      function renderTariffDetails(plan, tariff) {
-        const { header, button, note, ribbon, list, catalogItem, chat, discussionItem } = tariffDetails.get(plan);
-        const group = tariff.group_start_date;
-        button.disabled = Boolean(tariff.sales_closed);
-        button.textContent = group
-          ? (tariff.sales_closed ? 'Набор завершён' : 'Старт с ' + groupDateLabel(group) + ' — Забронировать!')
-          : (tariff.sales_closed ? 'Пока нет свободных мест' : 'Начать прямо сейчас!');
-        button.classList.toggle('pricing-group-cta', Boolean(group));
-        note.replaceChildren();
-        if (ribbon) {
-          ribbon.textContent = group ? 'В группе' : 'Выбирают чаще';
-          if (group) header.append(ribbon); else header.before(ribbon);
-          list.append(group ? chat : catalogItem);
-          (group ? catalogItem : chat).remove();
-          note.textContent = group ? 'Места ограничены' : 'Самый выгодный тариф';
-        } else if (tariff.code === 'site.masterclass.basic') {
-          note.textContent = 'Самостоятельно, в своём темпе';
-        } else if (Number.isInteger(tariff.available_places)) {
-          const count = tariff.available_places;
-          const plural = new Intl.PluralRules('ru').select(count);
-          const ending = { one: 'место', few: 'места', many: 'мест', other: 'места' }[plural];
-          const numeral = document.createElement('strong');
-          numeral.textContent = count;
-          note.className = 'tariff-capacity';
-          const question = document.createElement('button');
-          question.type = 'button';
-          question.className = 'tariff-help';
-          question.textContent = '?';
-          question.setAttribute('aria-label', 'Почему количество мест ограничено');
-          question.addEventListener('click', () => placesInfo.showModal());
-          const availability = document.createElement('span');
-          if (count > 0) availability.append('Сейчас доступно ещё ', numeral, ' ' + ending);
-          else availability.textContent = 'Пока нет свободных мест';
-          note.append(availability, question);
-        }
-        if (discussionItem) {
-          if (tariff.discussion_description) {
-            discussionItem.querySelector(':scope > span:last-child').textContent =
-              tariff.code === 'site.masterclass.consult' ? 'Раздел «Обсуждения»' : tariff.discussion_description;
-            const nextBenefit = list.querySelector('[data-course-support-included]');
-            list.insertBefore(discussionItem, nextBenefit);
-          } else {
-            discussionItem.remove();
-          }
-        }
-        note.hidden = !note.textContent;
-      }
+      for (const plan of plans) window.EdabalansTariffCards.setup(plan, () => placesInfo.showModal());
+      const groupDateLabel = window.EdabalansTariffCards.groupDateLabel;
 
       async function refreshConsultationPlaces() {
         if (document.hidden || !checkoutModal.hidden || pricingList.hidden) return;
@@ -3528,7 +3438,7 @@
           const plan = [...plans].find(item => item.dataset.priceCode === 'site.masterclass.consult');
           if (!tariff || !plan || tariff.available_places === pricingTariffs[tariff.code].available_places) return;
           pricingTariffs[tariff.code] = {...pricingTariffs[tariff.code], available_places:tariff.available_places};
-          renderTariffDetails(plan, tariff);
+          window.EdabalansTariffCards.render(plan, tariff);
         } catch (_) {
           // The checkout verifies availability even if the background refresh fails.
         }
@@ -3554,40 +3464,8 @@
           const tariff = byCode[plan.dataset.priceCode];
           plan.hidden = !tariff;
           if (!tariff) return;
-          const includedSupport = plan.querySelector('[data-course-support-included]');
-          if (includedSupport) includedSupport.hidden = Number(tariff.course_support_amount) > 0;
-          renderTariffDetails(plan, tariff);
-          const heading = plan.querySelector('[data-price-field="name"]');
-          heading.textContent = tariff.name;
-          heading.nextElementSibling.setAttribute('aria-label', 'Подробнее о тарифе «' + tariff.name + '»');
-          const price = plan.querySelector('[data-price-field="sale"]');
-          const currency = document.createElement('span');
-          currency.className = 'tariff-currency';
-          currency.textContent = '₽';
-          price.replaceChildren(formatPrice(tariff.sale_amount).replace(/\s*₽$/, ''), ' ', currency);
-          const personalSale = Number(tariff.personal_sale_amount);
-          const personalPrice = plan.querySelector('[data-price-field="personal-sale"]');
-          const hasPersonalPrice = Number.isFinite(personalSale) && personalSale >= 0 && personalSale < Number(tariff.sale_amount || 0);
-          personalPrice.textContent = hasPersonalPrice ? `Для вас ещё дешевле: ${formatPrice(personalSale)}` : '';
-          personalPrice.classList.toggle('is-visible', hasPersonalPrice);
-          const compare = Number(tariff.compare_at_amount || 0);
-          const sale = Number(tariff.sale_amount || 0);
-          const oldPrice = plan.querySelector('[data-price-field="compare"]');
-          const ticket = plan.querySelector('[data-price-field="discount"]');
-          const priceRow = oldPrice.closest('.edb-pricing-price-row');
-          const saving = plan.querySelector('[data-price-field="saving"]');
-          const hasDiscount = compare > sale && sale >= 0;
-          priceRow.hidden = !hasDiscount;
-          oldPrice.textContent = hasDiscount ? formatPrice(compare) : '';
-          ticket.classList.toggle('is-visible', hasDiscount);
-          const usesMoneyBadge = tariff.code === 'site.masterclass.basic';
-          ticket.classList.toggle('is-money', hasDiscount && usesMoneyBadge);
-          ticket.querySelector('strong').textContent = !hasDiscount
-            ? ''
-            : usesMoneyBadge
-              ? `−${formatPrice(compare - sale)}`
-              : `−${Math.round((1 - sale / compare) * 100)}%`;
-          saving.textContent = hasDiscount ? `экономия ${formatPrice(compare - sale)}` : '';
+          window.EdabalansTariffCards.render(plan, tariff);
+
         });
         root.dataset.pricingSource = source;
         root.dataset.pricingVersion = String(catalog.version || 'preview');
