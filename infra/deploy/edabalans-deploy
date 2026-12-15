@@ -126,7 +126,9 @@ docker compose config --quiet
 build_changed_services
 start_changed_services
 
-curl --fail --silent --show-error --max-time 15 \
+# Compose can finish starting Caddy before its HTTPS listener accepts requests.
+curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 2 \
+    --retry-max-time 15 --max-time 5 \
     --resolve edabalans.ru:443:127.0.0.1 \
     https://edabalans.ru/health >/dev/null
 curl --fail --silent --show-error --max-time 15 \
