@@ -104,15 +104,15 @@ try{
 
  for(const key of ['protein','fat','carbs','tef','expense','deficit'])assert.equal(await page.locator('#b [data-chart-quick] [data-chart-key='+key+']').count(),0,'Advanced metric stays out of compact controls');
  assert.equal(await page.locator('#b .chart-toolbar > [data-chart-settings]').count(),1,'Settings remain beside the compact controls');
- const stamps=await page.evaluate(()=>{const root=document.querySelector('#b'),ctx=root.querySelector('canvas').getContext('2d'),original=ctx.fillText,log=[];ctx.fillText=function(text,x,y,...rest){log.push({text,x,y});return original.call(this,text,x,y,...rest);};const p=root.querySelector('[data-chart-quick] [data-chart-key=presence]');p.checked=false;p.dispatchEvent(new Event('change',{bubbles:true}));log.length=0;p.checked=true;p.dispatchEvent(new Event('change',{bubbles:true}));ctx.fillText=original;return log;});
- const fires=stamps.filter(s=>s.text==='🔥');assert.equal(fires.length,1,'Only a confirmed training gets a flame; rest and unknown do not');assert.ok(fires[0].y>stamps.find(s=>s.text==='9 дек').y+10,'Flame is below the date on X axis');
+ const stamps=await page.evaluate(()=>{const root=document.querySelector('#b'),ctx=root.querySelector('canvas').getContext('2d'),original=ctx.fillText,log=[];ctx.fillText=function(text,x,y,...rest){const t=this.getTransform();log.push({text,x,y,originY:t.f,rotated:Math.abs(t.b)>.1,width:this.measureText(text).width});return original.call(this,text,x,y,...rest);};const p=root.querySelector('[data-chart-quick] [data-chart-key=presence]');p.checked=false;p.dispatchEvent(new Event('change',{bubbles:true}));log.length=0;p.checked=true;p.dispatchEvent(new Event('change',{bubbles:true}));ctx.fillText=original;return log;});
+ const fires=stamps.filter(s=>s.text==='🔥');assert.equal(fires.length,1,'Only a confirmed training gets a flame; rest and unknown do not');const dateStamp=stamps.find(s=>s.text==='9 дек'),dateBottom=dateStamp.originY+(dateStamp.rotated?dateStamp.width:6);assert.ok(fires[0].y-dateBottom>=8&&fires[0].y-dateBottom<=22,'Flame stays directly below the date, away from the legend: '+JSON.stringify({fire:fires[0],dateStamp}));
  const fixedCanvas=page.locator('#b [data-diary-chart]');await fixedCanvas.scrollIntoViewIfNeeded();const fixedBox=await fixedCanvas.boundingBox(),beforeDrag=await page.locator('#b [data-local-period]').allTextContents();await page.mouse.move(fixedBox.x+fixedBox.width*.25,fixedBox.y+100);await page.mouse.down();await page.mouse.move(fixedBox.x+fixedBox.width*.75,fixedBox.y+120,{steps:5});await page.mouse.up();assert.deepEqual(await page.locator('#b [data-local-period]').allTextContents(),beforeDrag,'Canvas dragging cannot change the shared date range');
  await page.locator('#b [data-chart-settings]').click();
  assert.equal(await page.locator('#b [data-metric-row=deficit] th').textContent(),'Сальдо ккал');
  await page.locator('#b [data-metric-row=deficit] [data-mode=bars]').click();
  assert.match(await page.locator('#b [data-diary-chart]').getAttribute('aria-label'),/Сальдо/);
  await page.locator('#b [data-chart-settings]').click();
- await page.locator('#b [data-chart-quick] input[data-chart-key=weight]').uncheck();
+ for(const view of ['points','rawLine','sma'])await page.locator('#b [data-weight-view='+view+']').uncheck();
  await page.locator('#b [data-chart-quick] input[data-chart-key=steps]').uncheck();
  const canvas=page.locator('#b [data-diary-chart]');await canvas.scrollIntoViewIfNeeded();
  const canvasBox=await canvas.boundingBox();let hovered='';
@@ -153,9 +153,31 @@ try{
  assert.deepEqual(errors,[]);
  await page.evaluate(()=>{const c=(mode,color)=>({enabled:true,mode,color,smooth:'#abcdef'});localStorage.setItem('legacy-chart:chart',JSON.stringify({weight:c('bars','#123456'),kcal:c('line','#654321'),deficit:c('bars','#aa1122')}));window.a=window.mountView(document.querySelector('#a'),{storageKey:'legacy-chart',features:['chart'],data:{days:[{date:'2026-12-09',weight:80,kcal:2000}]}});});
  const migrated=await page.evaluate(()=>JSON.parse(localStorage.getItem('legacy-chart:chart')));assert.equal(migrated.weight.mode,'line');assert.equal(migrated.kcal.mode,'bars');assert.equal(migrated.deficit.enabled,false);assert.equal(migrated.weight.smooth,migrated.weight.color,'Compact preset starts with one color per metric');
+ const weightChoice=view=>page.locator('#a [data-weight-view='+view+']');
+ await weightChoice('points').uncheck();await weightChoice('sma').uncheck();
+ assert.doesNotMatch(await page.locator('#a canvas').getAttribute('aria-label'),/Вес/,'No weight series when all three choices are off');
+ await weightChoice('rawLine').check();
+ assert.equal(await page.locator('#a .chart-legend .series-key').filter({hasText:'Вес · линия'}).getAttribute('data-style'),'line');
+ assert.doesNotMatch(await page.locator('#a canvas').getAttribute('aria-label'),/взвешивания|SMA 7/,'Raw line does not implicitly enable points or SMA');
+ await weightChoice('points').check();
+ assert.equal(await page.locator('#a .chart-legend .series-key').filter({hasText:'взвешивания'}).getAttribute('data-style'),'points');
+ await weightChoice('sma').check();
+ assert.equal(await page.locator('#a .chart-legend .series-key').filter({hasText:'Вес · SMA 7'}).getAttribute('data-style'),'line');
+ await weightChoice('points').uncheck();
+ await page.locator('#a [data-chart-settings]').click();await page.locator('#a [data-metric-row=weight] [data-mode=line]').click();await weightChoice('rawLine').check();assert.equal(await weightChoice('points').isChecked(),false);assert.equal(await weightChoice('sma').isChecked(),false,'Quick choice after disabling the advanced master enables only that choice');await weightChoice('sma').check();await page.locator('#a [data-chart-settings]').click();
  await page.locator('#a [data-chart-settings]').click();await page.locator('#a [data-metric-row=deficit] [data-mode=bars]').click();await page.locator('#a [data-metric-row=weight] [data-color=smooth]').evaluate(e=>{e.value='#445566';e.dispatchEvent(new Event('change',{bubbles:true}));});
  await page.evaluate(()=>{window.a.destroy();window.a=window.mountView(document.querySelector('#a'),{storageKey:'legacy-chart',features:['chart'],data:{days:[{date:'2026-12-09',weight:80,kcal:2000}]}});});
- assert.match(await page.locator('#a [data-diary-chart]').getAttribute('aria-label'),/Дефицит/,'Advanced selection survives reopening after migration');await page.locator('#a [data-chart-settings]').click();assert.equal(await page.locator('#a [data-metric-row=weight] [data-color=smooth]').inputValue(),'#445566','Advanced SMA color survives reopening after migration');await page.evaluate(()=>window.a.destroy());
+ assert.equal(await weightChoice('points').isChecked(),false);assert.equal(await weightChoice('rawLine').isChecked(),true);assert.equal(await weightChoice('sma').isChecked(),true);assert.match(await page.locator('#a [data-diary-chart]').getAttribute('aria-label'),/Дефицит/,'Advanced selection survives reopening after migration');await page.locator('#a [data-chart-settings]').click();assert.equal(await page.locator('#a [data-metric-row=weight] [data-color=smooth]').inputValue(),'#445566','Advanced SMA color survives reopening after migration');await page.evaluate(()=>window.a.destroy());
+ await page.evaluate(()=>{window.a=window.mountView(document.querySelector('#a'),{storageKey:'weight-values',features:['chart'],initialDays:8,data:{days:Array.from({length:8},(_,i)=>({date:'2026-12-'+String(i+1).padStart(2,'0'),weight:80+i}))}});});
+ await page.locator('#a [data-chart-quick] input[data-chart-key=steps]').uncheck();await page.locator('#a [data-chart-quick] input[data-chart-key=presence]').uncheck();
+ await weightChoice('points').uncheck();await weightChoice('sma').uncheck();await weightChoice('rawLine').check();
+ const lastWeightHover=()=>page.locator('#a canvas').evaluate(canvas=>{const box=canvas.getBoundingClientRect(),x=66+(box.width-80)*7.5/8,values=new Set();for(let y=24;y<box.height-50;y++){canvas.dispatchEvent(new PointerEvent('pointermove',{clientX:box.left+x,clientY:box.top+y}));if(canvas.dataset.hover)values.add(canvas.dataset.hover);}canvas.dispatchEvent(new PointerEvent('pointerleave'));return [...values];});
+ assert.ok((await lastWeightHover()).some(text=>/Вес · линия · 87,00/.test(text)),'Actual weight line plots the recorded87, not the SMA84');
+ await weightChoice('rawLine').uncheck();await weightChoice('sma').check();
+ assert.ok((await lastWeightHover()).some(text=>/Вес · SMA 7 · 84,00/.test(text)),'SMA7 plots the average of the last seven weighings81 through87');
+ await weightChoice('sma').uncheck();await weightChoice('points').check();
+ assert.ok((await lastWeightHover()).some(text=>/Вес · взвешивания · 87,00/.test(text)),'Actual weighing points retain the recorded87');
+ await page.evaluate(()=>window.a.destroy());
  console.log('PASS shared view: file origin, isolated mounts, null scores, balance/deficit, update/range/destroy, CSS and readonly');
 }finally{await browser.close();await new Promise(r=>server.close(r));}
 

@@ -49,7 +49,7 @@ body {margin:0;background:#f4f5f8}
 .client-diary-view [data-admin-header] [data-admin-header-row]{display:flex;flex-wrap:nowrap;box-sizing:border-box;min-height:44px;padding:3px 12px;gap:5px}
 .client-diary-view [data-admin-header] [data-admin-brand]{font-size:11px;line-height:1.26;letter-spacing:normal;text-transform:none;gap:6px}
 .client-diary-view [data-admin-header] [data-admin-brand] img{width:24px;height:24px}
-.client-diary-view [data-admin-header] [data-admin-identity]{margin-inline-end:0;gap:8px;min-width:0}
+.client-diary-view [data-admin-header] [data-admin-identity]{display:flex;flex:none;flex-wrap:nowrap;align-items:center;margin-inline-end:0;gap:8px;min-width:0}
 .client-diary-view [data-admin-header] .dashboard-app-title{padding:0;border:0}
 .client-diary-view [data-admin-header] [data-client]{flex:1 1 130px;min-width:60px;max-width:240px;width:auto;grid-column:auto}
 .client-diary-view [data-admin-header] .dashboard-actions{width:auto;grid-column:auto;margin-left:auto;gap:4px}
