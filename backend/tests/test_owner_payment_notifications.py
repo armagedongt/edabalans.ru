@@ -332,7 +332,7 @@ def test_discussion_is_in_tariff_receipt_when_it_was_in_the_checkout():
         ))
         db.flush()
         row = notification_service.enqueue_paid_payment_notification(db, payment)
-        assert "Мастер-класс + Система рецептов + Вопросы и ответы — С обсуждениями" in row.message_text
+        assert "Мастер-класс + Система рецептов + Обсуждения — С обсуждениями" in row.message_text
 
 
 def test_linking_messenger_refreshes_existing_notification_without_another_purchase(monkeypatch):

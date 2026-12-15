@@ -377,11 +377,17 @@ def test_unified_shell_is_loaded_by_main_admin_surfaces() -> None:
         json={"username": "admin@example.com", "password": "test-admin-password"},
     )
     assert login.status_code == 200
-    for path in ("/crm", "/admin/content", "/admin/library", "/admin/knowledge-base", "/admin/courses", "/admin/products"):
+    for path in ("/crm", "/admin/content", "/admin/library", "/admin/knowledge-base", "/admin/courses"):
         response = client.get(path)
         assert response.status_code == 200, path
         assert "/admin/static/admin-shell.css" in response.text, path
         assert "/admin/static/admin-shell.js" in response.text, path
+    for path in ("/admin/products", "/admin/pricing"):
+        response = client.get(path)
+        assert response.status_code == 200, path
+        assert "/admin/static/admin-workspaces.css" in response.text, path
+        assert "/admin/static/admin-workspaces.js" in response.text, path
+        assert 'id="pricing-tab-upsells"' in response.text, path
 
 
 def test_cross_module_user_summary_requires_authentication() -> None:
