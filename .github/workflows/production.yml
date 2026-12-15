@@ -115,7 +115,13 @@ jobs:
           echo "::error title=Backend pytest failed::$message"
           exit 1
 
-      - name: Run direct intensive browser test
+      - name: Install browser test dependencies
+        if: steps.impact.outputs.backend == 'true'
+        run: |
+          npm --prefix backend/tests/browser install --ignore-scripts
+          npm --prefix backend/tests/browser exec -- playwright install --only-shell chromium
+
+      - name: Run backend browser and frontend regression tests
         if: steps.impact.outputs.backend == 'true'
         shell: bash
         run: |
@@ -132,8 +138,6 @@ jobs:
             fi
             sleep 1
           done
-          npm --prefix backend/tests/browser install --ignore-scripts
-          npm --prefix backend/tests/browser exec -- playwright install chromium
           npm --prefix backend/tests/browser run test:direct-intensive
           npm --prefix backend/tests/browser run test:intensive-offer
           npm --prefix backend/tests/browser run test:browser-journey
