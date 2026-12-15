@@ -65,7 +65,7 @@ from app.pricing_service import (
     staged_upsell_enabled,
 )
 from app.product_identity import purchased_products
-from app.product_catalog_service import product_public, tariff_public
+from app.product_catalog_service import catalog_index, product_public, tariff_public
 from app.public_site_content_service import read_public_site_article
 from app.course_structure_service import (
     CourseContext,
@@ -2732,7 +2732,12 @@ def build_offers(
                 "saving_percent": card["saving_percent"],
                 "items": card["items"],
             })
-    return {"ok": True, "stage": stage.code, "stage_name": stage.name, "presentation": presentation["code"] if presentation else "canonical", "presentation_name": presentation["name"] if presentation else "Полный канонический каталог", "expires_at": visible_expiry, "owned_resources": sorted(owned), "owned_products": owned_products, "pricing_version_id": str(pricing_version.id) if pricing_version else None, "offers": visible_cards, "focus_product_code": focus_product_code, "focusable_product_codes": focusable_product_codes, "product_presentations": product_presentations, "product_offer_actions": product_offer_actions, "upgrade_ladder": bool(upgrade_costs), "staged_upsells": staged}
+    catalog_products, _ = catalog_index(db)
+    app_catalog_codes = {"dqs": "dqs_app", "strength": "strength_app", "recipes": "recipes_app", "metabolism": "metabolism_app"}
+    names = {code: catalog_products[code] for code in {*products, "masterclass"} if code in catalog_products}
+    names.update({f"app:{app}": catalog_products[code] for app, code in app_catalog_codes.items()})
+    public_names = {code: {"full": item["fullName"], "short": item["shortName"]} for code, item in names.items()}
+    return {"ok": True, "product_names": public_names, "stage": stage.code, "stage_name": stage.name, "presentation": presentation["code"] if presentation else "canonical", "presentation_name": presentation["name"] if presentation else "Полный канонический каталог", "expires_at": visible_expiry, "owned_resources": sorted(owned), "owned_products": owned_products, "pricing_version_id": str(pricing_version.id) if pricing_version else None, "offers": visible_cards, "focus_product_code": focus_product_code, "focusable_product_codes": focusable_product_codes, "product_presentations": product_presentations, "product_offer_actions": product_offer_actions, "upgrade_ladder": bool(upgrade_costs), "staged_upsells": staged}
 
 
 @router.get("/offers")

@@ -185,7 +185,7 @@
 .mc.mc-offer-page :is(.mc-offer-buy,.mc-product-buy){border:0;color:#fff;font-size:14px;font-weight:800}
 .mc.mc-offer-page .mc-offer-buy{
   min-height:36px;width:68px;padding:5px;border-radius:var(--ed-orange-action-radius,13px);
-  background:var(--ed-orange-action,#ff682e);
+  background:var(--ed-account-primary-action,#26afff);
 }
 .mc.mc-offer-page .mc-product-buy{
   border-radius:var(--ed-control-radius,12px);background:var(--ed-account-primary-action,#26afff);
@@ -201,6 +201,7 @@
 .mc-offer-details:empty{display:none}
 .mc-offer-card--compact .mc-offer-details p{max-width:none;line-height:1.4}
 .mc-offer-card--compact .mc-offer-checklist{margin:5px 0 0}
+.mc-offer-card--bundle .mc-offer-name .mc-offer-checklist{margin-top:3px}
 .mc-offer-discount{display:flex;align-items:baseline;gap:8px}
 @media(max-width:370px){
   .mc.mc-offer-page--compact{padding-inline:10px}
@@ -271,4 +272,10 @@ html[data-account-theme="dark"] .mc.mc-sale-dialog{background:#20242a;color:#edf
 html[data-account-theme="dark"] .mc-sale-dialog .mc-sale-header{border-color:#45505d}
 html[data-account-theme="dark"] .mc-sale-dialog .mc-sale-header>h1{color:#edf1f5}
 html[data-account-theme="dark"] .mc.mc-offer-page.mc-sale-dialog .mc-owned{background:none;color:inherit}
+.mc.mc-offer-page .mc-owned .mc-offer-checklist{display:flex;flex-wrap:wrap;gap:6px;font-size:var(--ed-text-size,16px)}
+.mc.mc-offer-page .mc-owned .mc-offer-checklist li{
+  align-items:center;min-height:32px;padding:4px 9px;border-radius:var(--ed-header-control-radius,8px);
+  background:#e9f5ed;color:#225c3c;font-weight:700
+}
+.mc-owned .mc-offer-checklist li::before{background:none;color:#287747}
 html[data-account-theme="dark"] .mc-sale-dialog :is(.mc-tariff-intro,.mc-tariff-outro)>p{color:#edf1f5}

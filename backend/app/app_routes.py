@@ -81,7 +81,7 @@ from app.strength_energy import (
 )
 from app.questionnaire_person_service import person_parameters
 from app.config import Settings, get_settings
-from app.product_catalog_service import PRODUCT_CONNECTIONS
+from app.product_catalog_service import METABOLISM_APP_TITLE, PRODUCT_CONNECTIONS
 from app.models import (
     AdminAppEdit,
     DqsState,
@@ -852,7 +852,7 @@ def dqs_standalone() -> HTMLResponse:
 @router.get("/metabolism", include_in_schema=False)
 @router.get("/metabolism/", include_in_schema=False)
 def metabolism_standalone() -> HTMLResponse:
-    return standalone_app_page("metabolism", "\u041a\u0430\u043b\u044c\u043a\u0443\u043b\u044f\u0442\u043e\u0440 \u043c\u0435\u0442\u0430\u0431\u043e\u043b\u0438\u0437\u043c\u0430")
+    return standalone_app_page("metabolism", METABOLISM_APP_TITLE)
 
 
 @router.get("/metabolism-old", include_in_schema=False)

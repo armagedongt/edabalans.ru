@@ -303,7 +303,7 @@ def test_universal_account_blocks_review_and_uses_server_resources_for_catalog()
         "Система оценки качества питания",
         "Дневник силовых тренировок",
         "Калькулятор и каталог рецептов",
-        "Калькулятор метаболизма",
+        "Авторский калькулятор метаболизма",
     ]
     assert blocked.json()["legacy_portal"]["available"] is False
 

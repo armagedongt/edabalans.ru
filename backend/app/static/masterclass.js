@@ -129,39 +129,40 @@
   function offerMarkup(data) {
     var owned = data.owned_products || [];
     var ownedCodes = new Set(owned.map(function (product) { return product.code; }));
+    var names = data.product_names || {};
     var ownedSection = owned.length ? '<section class="mc-owned"><h2>Уже доступно</h2>' +
-      offerChecklist(owned.map(function (product) { return product.name; })) + '</section>' : '';
-    var courseApps = {
-      training: { code: 'app:strength', label: 'Приложение «Силовые тренировки» — с открытием курса тренировок' },
-      calories: { code: 'app:metabolism', label: 'Калькулятор метаболизма — с открытием Калорийного курса' },
-    };
+      offerChecklist(owned.map(function (product) { return names[product.code]?.short || product.name; })) + '</section>' : '';
+    var courseApps = {training: 'app:strength', calories: 'app:metabolism'};
     function includedApp(code) {
       var app = courseApps[code];
-      return app && !ownedCodes.has(app.code) ? [app.label] : [];
+      var name = names[app]?.full;
+      return name && !ownedCodes.has(app) ? [name] : [];
     }
     var timer = data.expires_at ? '<div class="mc-countdown" id="mc-timer" role="timer"></div>' : '';
     function renderCard(offer) {
       var bundle = offer.composition === 'bundle';
       var featured = offer.code === 'single:consultation' ? ' is-featured' : '';
       var product = !bundle && offer.items && offer.items[0];
+      var title = names[product]?.full || offer.title;
       var hasPresentation = product && (data.product_presentations || {})[product];
       var info = hasPresentation ? '<button type="button" class="mc-offer-info" data-product-info="' + esc(product) +
-        '" aria-label="Подробное описание: ' + esc(offer.title) + '" aria-haspopup="dialog"><span>Подробное описание</span>' +
+        '" aria-label="Подробное описание: ' + esc(title) + '" aria-haspopup="dialog"><span>Подробное описание</span>' +
         '<svg aria-hidden="true"><use href="' + esc(API) + '/assets/ui-icons/lucide.svg#external-link"/></svg></button>' : '';
       var old = offer.saving > 0 ? '<span class="offer-old">' + money(offer.standard_price) + '</span>' : '';
       var saving = offer.saving > 0 ? '<span class="offer-saving">Выгода ' + offer.saving_percent + '%</span>' : '';
       var description = offer.description ? '<p>' + esc(offer.description) + '</p>' : '';
       var longText = offer.long_description && !hasPresentation ? '<p>' + esc(offer.long_description) + '</p>' : '';
       var contents = bundle
-        ? (offer.details || []).flatMap(function (item) { return [item.name].concat(includedApp(item.code)); })
+        ? (offer.details || []).flatMap(function (item) { return [names[item.code]?.full || item.name].concat(includedApp(item.code)); })
         : includedApp(product);
-      return '<article class="mc-offer-card mc-offer-card--compact' + featured + '"><div class="mc-offer-name"><h2>' + esc(offer.title) + '</h2>' + info + '</div>' +
+      return '<article class="mc-offer-card mc-offer-card--compact' + featured + (bundle ? ' mc-offer-card--bundle' : '') + '">'
+        + '<div class="mc-offer-name"><h2>' + esc(title) + '</h2>' + info + (bundle ? offerChecklist(contents) : '') + '</div>' +
         '<div class="mc-offer-pricing"><strong class="offer-price">' + money(offer.price) + '</strong>' +
         '<button type="button" class="mc-offer-buy" data-offer="' + esc(offer.code) + '" data-offer-title="' + esc(offer.title) +
         '" data-offer-amount="' + esc(offer.price) + '" data-staged="' + String(Boolean(data.staged_upsells)) +
         '" data-offer-price="' + esc(money(offer.price)) + '">Хочу</button>' +
         (saving ? '<div class="mc-offer-discount">' + old + saving + '</div>' : '') + '</div>' +
-        '<div class="mc-offer-details">' + description + longText + offerChecklist(contents) + '</div></article>';
+        '<div class="mc-offer-details">' + description + longText + (bundle ? '' : offerChecklist(contents)) + '</div></article>';
     }
     function offerGroup(title, offers) {
       if (!offers.length) return '';

@@ -157,7 +157,7 @@ try{for(const width of [360,430,600,601,768,1440]){
  assert.equal(await page.getByRole('button',{name:'Выбрать приложение',exact:true}).getAttribute('aria-expanded'),'true');
  assert(await apps.locator('[aria-current="page"]').getByText('Силовые').isVisible());
  assert(await page.locator('.ed-app-switch-trigger .ed-switch-label').evaluate(label=>label.clientWidth>=label.scrollWidth));
- for(const name of ['Калькулятор метаболизма','Рецепты']){
+ for(const name of ['Авторский калькулятор метаболизма','Рецепты']){
   const link=apps.getByRole('link',{name,exact:true});
   assert.equal(new URL(await link.getAttribute('href')).searchParams.get('app_user'),ids[0]);
  }

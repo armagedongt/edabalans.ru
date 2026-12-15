@@ -5,7 +5,7 @@
   const title = document.getElementById("admin-title");
   const kicker = document.getElementById("admin-kicker");
   const marketingTabs = document.getElementById("marketing-tabs");
-  const labels = { dqs: "DQS", strength: "Силовые", metabolism: "Калькулятор метаболизма" };
+  const labels = { dqs: "DQS", strength: "Силовые", metabolism: "Авторский калькулятор метаболизма" };
   const clientApps = { "client-diary": "Дашборд", ...labels };
   const descriptions = {
     dqs: "30-дневный дневник качества рациона",
@@ -2309,7 +2309,7 @@
       <section><div class="diary-heading"><h2>Динамика</h2><div class="diary-controls"><label>С <input type="date" data-diary-from></label><label>По <input type="date" data-diary-to></label></div></div>
         <div class="diary-charts">${metrics.map(([key, title, , windowSize]) => `<article data-diary-chart="${key}"><div class="diary-heading"><h3>${title}</h3><div class="diary-controls"><label>SMA <select aria-label="Период SMA: ${title}">${[3,5,7,10,14,21,30].map(n => `<option${n === windowSize ? " selected" : ""}>${n}</option>`).join("")}</select></label><button type="button" aria-label="Развернуть график: ${title}" title="На весь экран">⛶</button></div></div><div data-chart-plot></div></article>`).join("")}</div>
       </section>
-      <section aria-label="Калькулятор метаболизма"><div class="admin-managed-app" data-diary-metabolism data-edabalans-app="metabolism" data-edabalans-inline="true" data-edabalans-admin-user="${esc(selected)}" data-edabalans-account-url="${esc(applicationUserHref("metabolism", selected))}"><div class="admin-empty">Загружаю калькулятор…</div></div></section>
+      <section aria-label="Авторский калькулятор метаболизма"><div class="admin-managed-app" data-diary-metabolism data-edabalans-app="metabolism" data-edabalans-inline="true" data-edabalans-admin-user="${esc(selected)}" data-edabalans-account-url="${esc(applicationUserHref("metabolism", selected))}"><div class="admin-empty">Загружаю калькулятор…</div></div></section>
       <section><h2>Калории по приёмам пищи</h2><div class="diary-grid" tabindex="0" aria-label="Калории по приёмам пищи"><table><thead><tr>${["Дата", "Приёмов пищи", "Завтрак", "Обед", "Ужин", "Перекусы", "Итого, ккал"].map(label => `<th>${label}</th>`).join("")}</tr></thead><tbody><tr><td colspan="7">Выгрузка калорий пока не загружена</td></tr></tbody></table></div></section>
       <section><h2>Заметки</h2><form class="diary-notes-form"><label>Дата <input type="date" name="day"></label><textarea name="body" rows="4" maxlength="9985" required aria-label="Заметка" placeholder="Заметка к разбору"></textarea><button>Сохранить заметку</button><p role="status"></p></form>
       <div data-diary-notes></div></section></div>`;

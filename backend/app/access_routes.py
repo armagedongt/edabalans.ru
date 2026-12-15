@@ -55,7 +55,7 @@ from app.models import (
     UserEmail,
 )
 from app.product_identity import purchased_products
-from app.product_catalog_service import MAINTENANCE_APPS, PRODUCT_CONNECTIONS, product_public
+from app.product_catalog_service import MAINTENANCE_APPS, METABOLISM_APP_TITLE, PRODUCT_CONNECTIONS, product_public
 from app.recipe_service import recipes_under_maintenance
 from app.course_access_service import (
     active_resource_codes,
@@ -490,13 +490,14 @@ def account_applications(
     dqs_revealed: bool = False,
     application_states: dict[str, dict] | None = None,
     recipes_user_id: uuid.UUID | None = None,
+    metabolism_title: str = METABOLISM_APP_TITLE,
 ) -> list[dict]:
     preview_enabled = APPLICATION_PREVIEW_RESOURCE in owned
     definitions = (
         ("dqs", "Система оценки качества питания", "Оценивайте рацион по продуктовым категориям и наблюдайте изменения.", "dqs", "dqs", True),
         ("strength", "Дневник силовых тренировок", "Записывайте тренировки и следите за прогрессом.", "strength", "strength", True),
         ("recipes", "Калькулятор и каталог рецептов", "Считайте блюда и сохраняйте подходящие рецепты.", "recipes", "recipes", True),
-        ("metabolism", "Калькулятор метаболизма", "Оценивайте расход энергии и сравнивайте три варианта расчёта.", "metabolism", "metabolism", True),
+        ("metabolism", metabolism_title, "Оценивайте расход энергии и сравнивайте три варианта расчёта.", "metabolism", "metabolism", True),
     )
     application_states = application_states or {}
     result = [
@@ -514,7 +515,6 @@ def account_applications(
         for code, title, summary, resource, app, ready in definitions
     ]
     metabolism = next(item for item in result if item["code"] == "metabolism")
-    metabolism["title"] = "Калькулятор метаболизма"
     metabolism_state = application_states.get("metabolism", {})
     metabolism["owned"] = bool(metabolism_state.get("entitled", "ACCESS_CALORIES" in owned))
     metabolism["unlock_after_masterclass"] = True
@@ -604,7 +604,7 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
             ),
             "legal": None if user is None else legal_status_payload(db, user.id),
             "courses": account_courses(definitions, set(), False),
-            "applications": account_applications(set(), False),
+            "applications": account_applications(set(), False, metabolism_title=product_public(db, "metabolism_app")["name"]),
             "legacy_portal": {"available": False, "url": "/members/"},
         }
 
@@ -705,6 +705,7 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
             dqs_revealed=bool(application_states["dqs"]["start_open"]),
             application_states=application_states,
             recipes_user_id=progress_user_id if not managed_view and progress_user_id == user.id else None,
+            metabolism_title=product_public(db, "metabolism_app")["name"],
         ),
         "legacy_portal": {
             "available": personal["available"] if personal is not None else bool(

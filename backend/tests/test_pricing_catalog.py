@@ -1104,6 +1104,10 @@ def test_staged_catalog_uses_one_grid_and_credits_settled_products():
             preview_card = next(card for card in account_preview.json()["offer"]["offers"] if card["code"] == "single:recipes")
             assert preview_card["price"] == 5555
             assert account_preview.json()["offer"]["product_presentations"]["recipes"]["name"]
+            public_names = account_preview.json()["offer"]["product_names"]
+            assert public_names["masterclass"]["short"] == "Мастер-класс"
+            assert public_names["discussion"]["full"] == "Раздел обсуждений"
+            assert public_names["app:metabolism"]["full"] == "Авторский калькулятор метаболизма"
 
             draft = create_pricing_draft(client)
             assert draft.status_code == 200

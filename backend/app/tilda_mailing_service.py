@@ -39,10 +39,12 @@ def access_text(db, user):
             opening = "можно начать сразу; материалы открываются последовательно"
         edition = "необновляемый доступ" if resource.endswith("_LEGACY") else "обновляемый доступ"
         lines.append(f"— {product_public(db, product)['name']} — {edition}; {opening}.")
-    apps = [("dqs", "DQS — оценка качества питания"), ("metabolism", "Калькулятор метаболизма"),
+    apps = [("dqs", "DQS — оценка качества питания"), ("metabolism", "metabolism_app"),
             ("recipes", "Каталог и калькулятор рецептов"), ("strength", "Дневник силовых тренировок")]
     for code, name in apps:
         if code in owned:
+            if code == "metabolism":
+                name = product_public(db, name)["name"]
             lines.append(f"— {name} — по условиям открытия соответствующих материалов.")
     return "В вашем личном кабинете доступны:\n\n" + "\n".join(lines) if lines else render_section("tilda-transfer", "unconfirmed")
 

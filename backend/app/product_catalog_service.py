@@ -343,11 +343,14 @@ def legacy_marketing(item: dict) -> str:
     return "\n\n".join(f"{title}\n{value}" for title, value in parts if value)
 
 
+METABOLISM_APP_TITLE = "Авторский калькулятор метаболизма"
+
+
 ADDITIONAL_CATALOG_PRODUCTS = (
     ("subscription", "Подписка на закрытый чат", "Подписка", "Закрытый чат для общения после завершения доступа к обсуждениям."),
     ("dqs_app", "Приложение «Баланс продуктовых категорий»", "Баланс категорий", ""),
     ("strength_app", "Приложение «Силовые тренировки»", "Силовые тренировки", ""),
-    ("metabolism_app", "Калькулятор метаболизма", "Калькулятор метаболизма", ""),
+    ("metabolism_app", METABOLISM_APP_TITLE, METABOLISM_APP_TITLE, ""),
     ("recipes_app", "Приложение «Рецепты»", "Приложение рецептов", ""),
 )
 APP_CATALOG_CODES = {code for code, *_ in ADDITIONAL_CATALOG_PRODUCTS if code.endswith("_app")}

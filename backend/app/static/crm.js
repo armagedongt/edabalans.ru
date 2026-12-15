@@ -756,7 +756,7 @@
           <div class="crm-access-app-head"><span>Приложение</span><span>Право</span><span>Открыто</span></div>${[
           ["dqs", "DQS"],
           ["strength", "Дневник силовых тренировок"],
-          ["metabolism", "Калькулятор метаболизма"],
+          ["metabolism", "Авторский калькулятор метаболизма"],
         ].map(([code, name]) => {
           const item = preview.apps[code];
           const state = item.startOpen ? "✓" : "—";
@@ -1116,7 +1116,7 @@
         const courses = currentCourses.courses.filter(course => course.entitled).map(course =>
           `• ${course.name} — ${!course.start_open ? "начало по условиям программы" : course.all_lessons_open ? "материалы открыты сразу" : "можно начать, материалы открываются последовательно"}.`
         );
-        const applications = [["dqs", "Quality Score (DQS)"], ["metabolism", "Калькулятор метаболизма"], ["strength", "Дневник силовых тренировок"]]
+        const applications = [["dqs", "Quality Score (DQS)"], ["metabolism", "Авторский калькулятор метаболизма"], ["strength", "Дневник силовых тренировок"]]
           .filter(([code]) => currentModules.modules[code]?.has_access)
           .map(([code, name]) => `• ${name} — ${currentModules.modules[code].start_open ? "доступен" : "откроется по условиям программы"}.`);
         messageField.value = [

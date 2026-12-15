@@ -404,7 +404,7 @@ function materialPanel(p){
 const accessDrafts=new Map();
 const accessRequests=new Map();
 const accessWrites=new Set();
-const appAccessNames={dqs:'DQS',strength:'Дневник силовых тренировок',metabolism:'Калькулятор метаболизма'};
+const appAccessNames={dqs:'DQS',strength:'Дневник силовых тренировок',metabolism:'Авторский калькулятор метаболизма'};
 const accessColumns={right:'Право',start:'Открыт для старта',all:'Все уроки открыты',open:'Приложение открыто'};
 
 function normalizeAccess(result){
