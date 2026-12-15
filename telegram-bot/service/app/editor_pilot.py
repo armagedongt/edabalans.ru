@@ -344,8 +344,16 @@ def _html(post: dict, *, allow_empty: bool = False) -> str:
         end = start + span["length"] * 2
         if not 0 <= start < end <= len(raw):
             raise ValueError("Получены неверные границы форматирования Telegram.")
-        if kind in {"url", "text_link"}:
-            url = span.get("url") if kind == "text_link" else raw[start:end].decode("utf-16-le")
+        if kind in {"url", "text_link", "mention"}:
+            value = raw[start:end].decode("utf-16-le")
+            if kind == "mention":
+                if not re.fullmatch(r"@[A-Za-z0-9_]{5,32}", value):
+                    raise ValueError("Не удалось прочитать упоминание Telegram.")
+                url = "https://t.me/" + value[1:]
+            elif kind == "url":
+                url = value if ":" in value.split("/", 1)[0] else "https://" + value
+            else:
+                url = span.get("url")
             if not isinstance(url, str) or urlsplit(url).scheme not in {"https", "http"} or not urlsplit(url).netloc:
                 raise ValueError("Используйте обычную ссылку HTTP или HTTPS.")
             opening, closing = f'<a href="{escape(url, quote=True)}">', "</a>"
@@ -385,6 +393,7 @@ def prepare_preview(session: Session, record: PilotPost, adapter: MaxClient, roo
     members, revision = _source_parts(session, record)
     sources = [member.source for member in members]
     source = next((post for post in sources if post.get("caption")), record.source)
+    is_circle = bool(record.source.get("video_note"))
     errors = []
     media = []
     descriptions = []
@@ -392,13 +401,15 @@ def prepare_preview(session: Session, record: PilotPost, adapter: MaxClient, roo
     if record.source.get("multiple_captions") or sum(bool(post.get("caption")) for post in sources) > 1:
         errors.append("У альбома несколько разных подписей. Оставьте в Telegram одну общую подпись.")
     if any(post.get(key) for post in sources for key in
-           ("voice", "document", "animation", "sticker", "audio", "video_note", "poll", "contact", "location", "public_other_media")):
-        errors.append("Поддерживаются фотографии и обычные видео. Другой тип вложения требует отдельной адаптации.")
-    if uploaded:
+           ("voice", "document", "animation", "sticker", "audio", "poll", "contact", "location", "public_other_media")):
+        errors.append("Поддерживаются фотографии, видео и видеокружки. Для другого вложения нужна отдельная адаптация.")
+    if uploaded and is_circle:
+        errors.append("Для замены видеокружка опубликуйте новый кружок в Telegram.")
+    elif uploaded:
         media = editor_media.resolve(root, uploaded)
         expected = Counter(record.source.get("public_media_types") or [])
         expected.update("photo" if post.get("photo") else "video"
-                        for post in sources if post.get("photo") or post.get("video"))
+                        for post in sources if post.get("photo") or post.get("video") or post.get("video_note"))
         missing = expected - Counter(entry["kind"] for entry in media)
         if (record.source.get("media_group_id") or record.source.get("public_album")) and len(media) < 2:
             needs_originals = True
@@ -425,7 +436,7 @@ def prepare_preview(session: Session, record: PilotPost, adapter: MaxClient, roo
     else:
         for post in sources:
             kind = "photo" if post.get("photo") else "video"
-            asset = post.get("photo", [None])[-1] if kind == "photo" else post.get("video")
+            asset = post.get("photo", [None])[-1] if kind == "photo" else post.get("video") or post.get("video_note")
             if asset is not None:
                 descriptions.append((kind, asset.get("file_id")))
         if descriptions:
@@ -437,14 +448,23 @@ def prepare_preview(session: Session, record: PilotPost, adapter: MaxClient, roo
                 media = editor_media.resolve(root, keys)
             except (HTTPException, TelegramError, OSError) as error:
                 needs_originals = True
-                if isinstance(error, TelegramError) and "file is too big" in str(error).lower():
+                if is_circle:
+                    needs_originals = False
+                    errors.append("Telegram не отдал видеокружок. Подтяните пост ещё раз или опубликуйте новый кружок.")
+                elif isinstance(error, TelegramError) and "file is too big" in str(error).lower():
                     message = "Telegram отдаёт боту файлы до 20 МБ. Загрузите видео в MP4 до 48 МБ вручную."
                     if len(descriptions) > 1:
                         message += " Для альбома выберите сразу все файлы в исходном порядке."
                     errors.append(message)
                 else:
                     errors.append("Оригиналы пока недоступны боту. Загрузите все файлы вручную или повторите получение.")
-    snapshot = preview(record, adapter, source=source, has_media=bool(media) or needs_originals)
+    if is_circle and media:
+        if len(media) == 1 and media[0]["kind"] == "video":
+            media[0]["kind"] = "video_note"
+        else:
+            needs_originals = True
+            errors.append("Для видеокружка нужен один файл MP4.")
+    snapshot = preview(record, adapter, source=source, has_media=bool(media) or needs_originals or is_circle)
     snapshot.update(source_revision=revision, media=media, needs_originals=needs_originals)
     snapshot["errors"] = errors + snapshot["errors"]
     return snapshot
@@ -587,6 +607,8 @@ def publish(session: Session, *, expected: int, candidate: dict | None, source_r
         if candidate["errors"]:
             raise HTTPException(422, candidate["errors"])
     media = editor_media.resolve(root, [entry["key"] for entry in candidate.get("media", [])])
+    if len(media) == 1 and candidate["media"][0]["kind"] == "video_note":
+        media[0]["kind"] = "video_note"
     for platform, html in candidate["variants"].items():
         code = "tpl_" + _sequence_code(chain_code, platform)
         if chain_code != DEFAULT_CHAIN or position > 2:
@@ -600,7 +622,7 @@ def publish(session: Session, *, expected: int, candidate: dict | None, source_r
             session.add(item)
         elif item.origin_system != "editor_pilot":
             raise HTTPException(409, "Код тестового сообщения уже занят.")
-        if chain_code != DEFAULT_CHAIN and session.scalar(select(SequenceStep.id).join(SequenceVersion).where(
+        elif chain_code != DEFAULT_CHAIN and session.scalar(select(SequenceStep.id).join(SequenceVersion).where(
             SequenceStep.content_item_id == item.id, SequenceVersion.status == "published",
         ).limit(1)):
             raise HTTPException(409, "Пост используется в опубликованной цепочке. Для правок нужен черновик.")

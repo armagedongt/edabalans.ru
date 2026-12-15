@@ -196,9 +196,10 @@ def test_pilot_media_upload_editorial_album_preview_publish_and_delivery(tmp_pat
         15: {"caption": "Большое видео", "video": {"file_id": "large-video"}},
         16: {"caption": "Фото 1 и 2", "media_group_id": "photos", "photo": [{"file_id": "photo-first"}]},
         17: {"media_group_id": "photos", "photo": [{"file_id": "photo-second"}]},
+        18: {"video_note": {"file_id": "circle"}},
     }
     with Session(engine) as session:
-        for message_id in (14, 17, 11, 12, 13, 15, 16):
+        for message_id in (14, 17, 11, 12, 13, 15, 16, 18):
             record = editor_pilot.PilotPost(channel_id="-10011", message_id=message_id,
                                            revision=100 if message_id == 11 else message_id,
                                            source={**sources[message_id], "chat": {"id": -10011}})
@@ -206,8 +207,16 @@ def test_pilot_media_upload_editorial_album_preview_publish_and_delivery(tmp_pat
         session.commit()
 
     posts = web.get(api, auth=auth).json()["posts"]
-    assert [post["message_id"] for post in posts] == [16, 15, 13, 12, 11]
-    assert posts[0] == {"message_id": 16, "url": "https://t.me/c/11/16", "text": "Фото 1 и 2"}
+    assert [post["message_id"] for post in posts] == [18, 16, 15, 13, 12, 11]
+    assert posts[1] == {"message_id": 16, "url": "https://t.me/c/11/16", "text": "Фото 1 и 2"}
+
+    circle = web.get(api + "/preview/18", auth=auth).json()
+    assert not circle["errors"] and circle["variants"] == {"telegram": "", "max": ""}
+    assert [entry["kind"] for entry in circle["media"]] == ["video_note"]
+    replacement = web.get(api + "/preview-link", auth=auth, params={
+        "url": "https://t.me/c/11/18", "media_key": staged[1],
+    }).json()
+    assert replacement["errors"] and not replacement["media"]
 
     partial = web.get(api + "/preview-link", auth=auth, params={
         "url": "https://t.me/c/11/13", "media_key": staged[0],
@@ -262,7 +271,7 @@ def test_pilot_media_upload_editorial_album_preview_publish_and_delivery(tmp_pat
             assert request.content.index(b'"type": "video"') < request.content.index(b'"type": "photo"')
             assert b'"caption"' not in request.content
             return httpx.Response(200, json={"ok": True, "result": [{"message_id": 21}, {"message_id": 22}]})
-        if method in {"sendPhoto", "sendMessage"}:
+        if method in {"sendPhoto", "sendMessage", "sendVideoNote"}:
             return httpx.Response(200, json={"ok": True, "result": {"message_id": 23}})
         if method == "uploads":
             return httpx.Response(200, json={"url": "https://uploads.example.net/media"})
@@ -292,6 +301,19 @@ def test_pilot_media_upload_editorial_album_preview_publish_and_delivery(tmp_pat
 
     assert operations[:3] == ["sendPhoto", "sendMediaGroup", "sendMessage"]
     assert [op for op in operations if isinstance(op, list)] == [["image"], ["video", "image"]]
+    assert apply(18, 1, 1) == ["video_note"]
+    operations.clear()
+    with Session(engine) as session:
+        for platform, sender in (
+            ("telegram", TelegramClient("fixture", transport=transport)),
+            ("max", MaxClient("fixture", transport=transport)),
+        ):
+            content, step = session.execute(select(ContentItem, SequenceStep).join(
+                SequenceStep, SequenceStep.content_item_id == ContentItem.id,
+            ).where(ContentItem.code == "tpl_editor_pilot_" + platform)).one()
+            sender.send_content("102", content, step.configuration)
+    assert operations[0] == "sendVideoNote"
+    assert operations[-1] == ["video"]
 
 
 def test_telegram_media_retry_sends_saved_caption_after_editor_changes_attachment(tmp_path, monkeypatch):
@@ -416,6 +438,19 @@ def test_pilot_open_public_link_uses_read_only_bot_and_originals(tmp_path, monke
         assert session.scalar(select(func.count()).select_from(SequenceRun)) == 0
 
 
+def test_editor_formats_mentions_and_plain_web_addresses():
+    text = "@FitnessSergey похудение-это-есть.рф"
+    result = editor_pilot.preview(editor_pilot.PilotPost(message_id=7, channel_id="-10011", revision=1,
+        source={"text": text, "entities": [
+            {"type": "mention", "offset": 0, "length": len("@FitnessSergey")},
+            {"type": "url", "offset": len("@FitnessSergey "), "length": len("похудение-это-есть.рф")},
+        ]}), MaxClient(""))
+    assert not result["errors"]
+    assert 'href="https://t.me/FitnessSergey"' in result["variants"]["telegram"]
+    assert 'href="https://похудение-это-есть.рф"' in result["variants"]["telegram"]
+    assert 'href="https://max.ru/' in result["variants"]["max"]
+
+
 def test_editor_creates_independent_named_draft_chains_and_appends_posts(tmp_path, monkeypatch):
     from app.models import Sequence, SequenceVersion
 
@@ -433,6 +468,14 @@ def test_editor_creates_independent_named_draft_chains_and_appends_posts(tmp_pat
 
     monkeypatch.setitem(main.app.dependency_overrides, get_db, get_test_db)
     with Session(engine) as session:
+        live = Sequence(code="already_live", name="Действующая цепочка", status="published")
+        session.add(live)
+        session.flush()
+        version = SequenceVersion(sequence_id=live.id, version_no=1, status="published")
+        session.add(version)
+        session.flush()
+        session.add(SequenceStep(sequence_version_id=version.id, step_key="wait", position=1,
+                                 kind="DELAY", label="Пауза", delay_seconds=60))
         for i in range(1, 4):
             session.add(editor_pilot.PilotPost(channel_id="-10011", message_id=i, revision=i,
                                                source={"text": f"Пост {i}\nОписание"}))
@@ -471,10 +514,10 @@ def test_editor_creates_independent_named_draft_chains_and_appends_posts(tmp_pat
 
     with Session(engine) as session:
         assert session.scalar(select(func.count()).select_from(SequenceRun)) == 0
-        assert session.scalars(select(SequenceVersion.status)).all() == ["draft"] * 4
+        assert sorted(session.scalars(select(SequenceVersion.status))) == ["draft"] * 4 + ["published"]
         codes = set(session.scalars(select(Sequence.code)))
         assert codes == {f"editor_pilot_{chain}_{platform}"
-                         for chain in (first, second) for platform in ("telegram", "max")}
+                         for chain in (first, second) for platform in ("telegram", "max")} | {"already_live"}
         version = session.scalar(select(SequenceVersion).join(Sequence).where(
             Sequence.code == f"editor_pilot_{first}_telegram",
         ))

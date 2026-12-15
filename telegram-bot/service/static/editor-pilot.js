@@ -61,9 +61,10 @@
       // The server emits escaped text, restricted HTML tags and URLs.
       id(platform).innerHTML = result?.variants?.[platform] ?? "—";
       id(platform + "-media").replaceChildren(...(result?.media || []).map((file, index) => {
-        const asset = document.createElement(file.kind === "video" ? "video" : "img");
+        const isVideo = file.kind === "video" || file.kind === "video_note";
+        const asset = document.createElement(isVideo ? "video" : "img");
         asset.src = api + "/media/" + encodeURIComponent(file.key);
-        if (file.kind === "video") {
+        if (isVideo) {
           asset.controls = true;
           asset.preload = "metadata";
           asset.setAttribute("aria-label", "Видео " + (index + 1));
