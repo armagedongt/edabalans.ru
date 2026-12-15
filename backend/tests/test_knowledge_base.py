@@ -50,6 +50,10 @@ def test_knowledge_base_lists_and_renders_documents() -> None:
     assert 'id="wiki-tree"' in page.text
     assert 'data-view="map"' in page.text
     assert 'data-view="documents"' in page.text
+    assert 'data-admin-header-row' in page.text
+    assert 'href="/admin?section=technical"' in page.text
+    assert "/admin/static/admin-workspaces.js" in page.text
+    assert "/admin/static/admin-shell.js" not in page.text
 
     catalog = client.get("/admin/api/knowledge-base")
     assert catalog.status_code == 200

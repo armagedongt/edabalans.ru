@@ -2,14 +2,28 @@
   'use strict';
   var tree=document.getElementById('wiki-tree'),article=document.getElementById('wiki-article'),loading=document.getElementById('wiki-loading'),search=document.getElementById('wiki-search'),count=document.getElementById('wiki-count'),sidebar=document.getElementById('wiki-sidebar'),menu=document.getElementById('wiki-menu'),overlay=document.getElementById('wiki-overlay'),filters=document.getElementById('wiki-filters'),documentStatus=document.getElementById('document-status'),implementationStatus=document.getElementById('implementation-status'),notice=document.getElementById('wiki-notice');
   var knownPaths=new Set(),currentPath='',currentModule='',currentView='map',searchTimer=0,catalogData=null,projectMap=null;
+  var viewControls=Array.from(document.querySelectorAll('[data-view]')),panel=document.getElementById('wiki-panel');
+  var compact=matchMedia('(max-width:950px)');
   function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function hashValue(){try{return decodeURIComponent(location.hash.slice(1))}catch(e){return''}}
   function requestedView(){var view=new URLSearchParams(location.search).get('view'),hash=hashValue();if(['map','documents','guide','plans','technical'].indexOf(view)>=0)return view;return hash&&!hash.endsWith('.md')?'map':'guide'}
-  function closeMenu(){sidebar.classList.remove('open');overlay.hidden=true;menu.setAttribute('aria-expanded','false')}
+  function closeMenu(){
+    if(sidebar.classList.contains('open')&&sidebar.contains(document.activeElement)&&compact.matches)menu.focus();
+    sidebar.classList.remove('open');overlay.hidden=true;menu.setAttribute('aria-expanded','false')
+  }
   function showNotice(message){notice.innerHTML=esc(message)+' <button type="button">Открыть документы</button>';notice.hidden=false;notice.querySelector('button').onclick=function(){setView('documents')}}
   function clearNotice(){notice.hidden=true;notice.textContent=''}
   function setUrl(view,hash,replace){var url=new URL(location.href);url.searchParams.set('view',view);url.hash=hash?encodeURIComponent(hash):'';history[replace?'replaceState':'pushState']({},'',url)}
-  function syncViewControls(){Array.prototype.forEach.call(document.querySelectorAll('[data-view]'),function(button){button.classList.toggle('active',button.getAttribute('data-view')===currentView)});filters.hidden=currentView!=='map';search.placeholder=currentView==='map'?'Название, функция или файл':'Название или текст'}
+  function syncViewControls(){
+    viewControls.forEach(function(button){
+      var selected=button.dataset.view===currentView;
+      button.setAttribute('aria-selected',String(selected));
+      button.tabIndex=selected?0:-1;
+      if(selected)panel.setAttribute('aria-labelledby',button.id)
+    });
+    filters.hidden=currentView!=='map';
+    search.placeholder=currentView==='map'?'Название, функция или файл':'Название или текст'
+  }
   function setView(view,replace){currentView=view;currentPath='';currentModule='';syncViewControls();search.value='';clearNotice();setUrl(view,'',replace);renderView()}
   function leaf(doc){return '<a class="wiki-link" data-path="'+esc(doc.path)+'" href="?view='+currentView+'#'+encodeURIComponent(doc.path)+'">'+esc(doc.title)+(doc.status?'<small>'+esc(doc.status)+'</small>':'')+(doc.match?'<span class="wiki-match">'+esc(doc.match)+'</span>':'')+'</a>'}
   function branch(documents,depth){
@@ -118,11 +132,28 @@
     filters.hidden=true;loadCatalog('');
   }
   tree.addEventListener('click',function(event){var moduleLink=event.target.closest('[data-module]');if(moduleLink){renderModuleCard(moduleLink.getAttribute('data-module'));return}var link=event.target.closest('[data-path]');if(!link)return;event.preventDefault();loadDocument(link.getAttribute('data-path'))});
-  article.addEventListener('click',function(event){var card=event.target.closest('[data-card-path]');if(card){event.preventDefault();currentView='documents';Array.prototype.forEach.call(document.querySelectorAll('[data-view]'),function(button){button.classList.toggle('active',button.getAttribute('data-view')==='documents')});filters.hidden=true;loadCatalog('',true).then(function(){loadDocument(card.getAttribute('data-card-path'))});return}var link=event.target.closest('a');if(!link)return;var target=resolveInternal(link.getAttribute('href'));if(target&&knownPaths.has(target)){event.preventDefault();loadDocument(target)}});
-  Array.prototype.forEach.call(document.querySelectorAll('[data-view]'),function(button){button.onclick=function(){setView(button.getAttribute('data-view'))}});
+  article.addEventListener('click',function(event){var card=event.target.closest('[data-card-path]');if(card){event.preventDefault();currentView='documents';syncViewControls();loadCatalog('',true).then(function(){loadDocument(card.getAttribute('data-card-path'))});return}var link=event.target.closest('a');if(!link)return;var target=resolveInternal(link.getAttribute('href'));if(target&&knownPaths.has(target)){event.preventDefault();loadDocument(target)}});
+  viewControls.forEach(function(button,index){
+    button.onclick=function(){closeMenu();setView(button.dataset.view)};
+    button.onkeydown=function(event){
+      var size=viewControls.length;
+      var positions={ArrowLeft:(index+size-1)%size,ArrowRight:(index+1)%size,Home:0,End:size-1};
+      if(!Object.hasOwn(positions,event.key))return;
+      event.preventDefault();
+      var next=viewControls[positions[event.key]];
+      setView(next.dataset.view);
+      next.focus()
+    }
+  });
   addEventListener('popstate',function(){currentView=requestedView();syncViewControls();renderView()});
   search.addEventListener('input',function(){clearTimeout(searchTimer);searchTimer=setTimeout(function(){if(currentView==='map'){renderModuleTree()}else if(currentView==='plans'){loadPlans(search.value.trim())}else{loadCatalog(search.value.trim())}},220)});
   documentStatus.onchange=renderModuleTree;implementationStatus.onchange=renderModuleTree;
-  menu.onclick=function(){var open=!sidebar.classList.contains('open');sidebar.classList.toggle('open',open);overlay.hidden=!open;menu.setAttribute('aria-expanded',String(open))};overlay.onclick=closeMenu;
+  menu.onclick=function(){
+    if(sidebar.classList.contains('open')){closeMenu();return}
+    sidebar.classList.add('open');overlay.hidden=false;menu.setAttribute('aria-expanded','true');search.focus()
+  };
+  overlay.onclick=closeMenu;
+  compact.addEventListener('change',closeMenu);
+  addEventListener('keydown',function(event){if(event.key==='Escape'&&sidebar.classList.contains('open'))closeMenu()});
   currentView=requestedView();syncViewControls();renderView();
 }());

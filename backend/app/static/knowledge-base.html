@@ -7,24 +7,36 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <title>Карта проекта · edabalans</title>
+  <title>Wiki проекта · Похудение — это есть.рф</title>
   <link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg">
-  <link rel="stylesheet" href="/admin/static/knowledge-base.css?v=20261018-typography">
-  <link rel="stylesheet" href="/admin/static/admin-shell.css?v=20261018-brand-hero">
+  <link rel="stylesheet" href="/admin/static/admin-workspaces.css">
+  <link rel="stylesheet" href="/admin/static/knowledge-base.css">
 </head>
 <body>
-  <header class="wiki-topbar">
-    <a href="/control" class="wiki-back">← Управление</a>
-    <strong>Проект</strong>
-    <nav class="wiki-modes" aria-label="Представление проекта">
-      <button type="button" data-view="guide">Как работать</button>
-      <button type="button" data-view="map">Карта системы</button>
-      <button type="button" data-view="documents">Документы</button>
-      <a class="wiki-catalog-link" href="/admin/api/knowledge-base/skills-catalog">Навыки</a>
-      <button type="button" data-view="plans">Планы</button>
-      <button type="button" data-view="technical">Техническое</button>
-    </nav>
-    <button id="wiki-menu" type="button" aria-controls="wiki-sidebar" aria-expanded="false">Разделы</button>
+  <header class="wiki-topbar" data-admin-header data-compact>
+    <div class="wiki-header-row" data-admin-header-row>
+      <div data-admin-identity>
+        <a href="/admin?section=technical" data-admin-brand aria-label="Админка">
+          <img src="/assets/brain-logo.png" alt="">
+          <span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span>
+        </a>
+        <h1>Wiki</h1>
+      </div>
+      <details class="admin-header-sections" data-admin-sections>
+        <summary>Как работать</summary>
+        <nav class="hub-tabs" role="tablist" aria-label="Разделы Wiki">
+          <button type="button" id="wiki-mode-guide" role="tab" data-view="guide" aria-controls="wiki-panel" aria-selected="true">Как работать</button>
+          <button type="button" id="wiki-mode-map" role="tab" data-view="map" aria-controls="wiki-panel" aria-selected="false" tabindex="-1">Карта системы</button>
+          <button type="button" id="wiki-mode-documents" role="tab" data-view="documents" aria-controls="wiki-panel" aria-selected="false" tabindex="-1">Документы</button>
+          <button type="button" id="wiki-mode-plans" role="tab" data-view="plans" aria-controls="wiki-panel" aria-selected="false" tabindex="-1">Планы</button>
+          <button type="button" id="wiki-mode-technical" role="tab" data-view="technical" aria-controls="wiki-panel" aria-selected="false" tabindex="-1">Техническое</button>
+        </nav>
+      </details>
+      <div data-admin-tools>
+        <a class="wiki-catalog-link control" href="/admin/api/knowledge-base/skills-catalog">Навыки</a>
+        <button id="wiki-menu" type="button" aria-controls="wiki-sidebar" aria-expanded="false">Поиск</button>
+      </div>
+    </div>
   </header>
   <div class="wiki-layout">
     <aside class="wiki-sidebar" id="wiki-sidebar">
@@ -40,13 +52,15 @@
       <nav id="wiki-tree" aria-label="Разделы базы знаний"></nav>
     </aside>
     <main class="wiki-main">
-      <div class="wiki-notice" id="wiki-notice" hidden></div>
-      <div class="wiki-loading" id="wiki-loading">Открываю документ…</div>
-      <article class="wiki-article" id="wiki-article" hidden></article>
+      <section id="wiki-panel" role="tabpanel" aria-labelledby="wiki-mode-guide">
+        <div class="wiki-notice" id="wiki-notice" hidden></div>
+        <div class="wiki-loading" id="wiki-loading">Открываю документ…</div>
+        <article class="wiki-article" id="wiki-article" hidden></article>
+      </section>
     </main>
   </div>
   <div class="wiki-overlay" id="wiki-overlay" hidden></div>
-  <script src="/admin/static/admin-shell.js" defer></script>
+  <script src="/admin/static/admin-workspaces.js" defer></script>
   <script src="/admin/static/knowledge-base.js" defer></script>
 </body>
 </html>

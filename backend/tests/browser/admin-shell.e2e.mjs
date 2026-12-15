@@ -572,7 +572,6 @@ const integratedPages = {
   crm: "/crm",
   content: "/admin/content",
   library: "/admin/library",
-  knowledge: "/admin/knowledge-base",
   courses: "/admin/courses",
   course: "/admin/courses/masterclass-21/structure",
   materialEditor: "/admin/courses/masterclass-21/materials/day-01-article-02/editor",
@@ -750,13 +749,9 @@ for (const [name, route] of Object.entries(integratedPages)) {
     }
     if (width <= 760) {
       const burgerBox = await page.getByRole("button", { name: "Открыть меню" }).boundingBox();
-      const protectedContent = name === "knowledge"
-        ? await page.locator(".wiki-back").boundingBox()
-        : await page.locator("body > :not(.admin-sidebar):not(.admin-shell-backdrop):not(.admin-shell-open):not(.admin-shell-mobile-open)").first().boundingBox();
+      const protectedContent = await page.locator("body > :not(.admin-sidebar):not(.admin-shell-backdrop):not(.admin-shell-open):not(.admin-shell-mobile-open)").first().boundingBox();
       if (burgerBox && protectedContent) {
-        const separated = name === "knowledge"
-          ? protectedContent.x >= burgerBox.x + burgerBox.width
-          : protectedContent.y >= burgerBox.y + burgerBox.height;
+        const separated = protectedContent.y >= burgerBox.y + burgerBox.height;
         assert.ok(separated, JSON.stringify({name,width,burgerBox,protectedContent}));
       }
       const heading = page.locator("h1:visible").first();
@@ -766,6 +761,84 @@ for (const [name, route] of Object.entries(integratedPages)) {
       }
     }
     if (evidence) await page.screenshot({ path: path.join(evidence, `admin-${name}-${width}.png`), fullPage: false });
+    await page.close();
+  }
+}
+
+{
+  const overview = "docs/knowledge-base/README.md";
+  const workAreas = "docs/knowledge-base/WORK_AREAS.md";
+  for (const width of [360, 430, 480, 481, 680, 681, 768, 950, 951, 1440, 1904]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.route(/\/assets\/(?:brain-logo\.png|site-typography\.css(?:\?.*)?|fonts\/(?:manrope|unbounded)[^/?]+\.woff2)$/, route => {
+      const pathName = new URL(route.request().url()).pathname.slice("/assets/".length);
+      const filename = pathName === "brain-logo.png" ? "homepage-preview/favicon-no-outline.png" : pathName;
+      const contentType = filename.endsWith(".woff2") ? "font/woff2" : filename.endsWith(".png") ? "image/png" : "text/css";
+      return route.fulfill({ path: path.join(staticRoot, filename), contentType });
+    });
+    await page.route("**/admin/api/knowledge-base**", async route => {
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/document")) {
+        const path = url.searchParams.get("path");
+        const heading = path === overview ? "База знаний проекта" : "Что делает каждый раздел";
+        return route.fulfill({ json: { path, title: heading,
+          html: `<h1>${heading}</h1><p>Руководства, архитектура, рабочие правила и инструкции по выпуску.</p>` } });
+      }
+      const query = url.searchParams.get("q");
+      const documents = [
+        { path: overview, title: "База знаний проекта", parts: ["README.md"], status: "current" },
+        { path: workAreas, title: "Рабочие направления", parts: ["WORK_AREAS.md"], status: "current" },
+      ];
+      return route.fulfill({ json: { query, all_paths: [overview, workAreas],
+        sections: [{ code: "start", title: "С чего начать", documents: query ? documents.slice(1) : documents }] } });
+    });
+    await page.goto(`http://127.0.0.1:${port}/admin/knowledge-base?view=documents#${encodeURIComponent(workAreas)}`);
+    await page.getByRole("heading", { name: "Что делает каждый раздел" }).waitFor();
+    const header = page.locator("[data-admin-header]");
+    const row = header.locator("[data-admin-header-row]");
+    const modes = header.locator("[data-admin-sections]");
+    assert.equal(await page.locator(".admin-sidebar").count(), 0);
+    assert.equal(await header.getByRole("link", { name: "Админка" }).getAttribute("href"), "/admin?section=technical");
+    await page.waitForFunction(() => document.querySelector("[data-admin-brand] img").naturalWidth > 0);
+    await page.evaluate(() => document.fonts.ready);
+    assert.ok(await header.getByRole("link", { name: "Навыки" }).isVisible());
+    assert.ok(await row.evaluate(node => node.scrollWidth <= node.clientWidth && node.offsetHeight <= 48));
+    assert.ok(await row.evaluate(node =>
+      Math.abs(node.getBoundingClientRect().left - document.querySelector(".wiki-layout").getBoundingClientRect().left) <= 1));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (width <= 950) {
+      await modes.locator("summary", { hasText: "Документы" }).click();
+      const tabs = header.getByRole("tab");
+      assert.equal(await tabs.count(), 5);
+      for (const tab of await tabs.all()) assert.ok(await tab.isVisible());
+      const choices = await modes.getByRole("tablist").boundingBox();
+      assert.ok(choices && choices.x >= 0 && choices.x + choices.width <= width);
+      if (evidence) await page.screenshot({ path: path.join(evidence, `wiki-modes-${width}.png`) });
+    }
+    await header.getByRole("tab", { name: "Как работать" }).click();
+    await page.getByRole("heading", { name: "База знаний проекта" }).waitFor();
+    const search = page.locator("#wiki-search");
+    if (width <= 950) {
+      const toggle = header.getByRole("button", { name: "Поиск" });
+      assert.equal(await modes.getAttribute("open"), null);
+      assert.equal(await modes.locator("summary").textContent(), "Как работать");
+      assert.ok(!await search.isVisible());
+      await toggle.click();
+      await page.waitForFunction(() => document.activeElement?.id === "wiki-search");
+      assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+      await page.waitForFunction(() => document.querySelector("#wiki-sidebar").getBoundingClientRect().left >= -0.5);
+      if (evidence) await page.screenshot({ path: path.join(evidence, `wiki-search-${width}.png`) });
+      await page.keyboard.press("Escape");
+      assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+      await toggle.click();
+    } else {
+      assert.ok(await search.isVisible());
+    }
+    await search.fill("рабочие");
+    await page.getByText("Найдено: 1").waitFor();
+    await page.locator("#wiki-tree").getByRole("link", { name: /Рабочие направления/ }).click();
+    await page.getByRole("heading", { name: "Что делает каждый раздел" }).waitFor();
+    if (evidence) await page.screenshot({ path: path.join(evidence, `wiki-${width}.png`) });
     await page.close();
   }
 }
