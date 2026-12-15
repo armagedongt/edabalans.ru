@@ -2,7 +2,7 @@ import json
 import os
 import re
 from unittest.mock import patch
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 os.environ.setdefault('DATABASE_URL', 'postgresql+psycopg://test:test@127.0.0.1:5432/test')
 os.environ.setdefault('ADMIN_USERNAME', 'admin@example.com')
@@ -29,11 +29,26 @@ def test_navigation_is_authenticated_and_only_contains_catalog_fields(tmp_path, 
     monkeypatch.setattr(knowledge_routes, 'PROJECT_MAP_PATH', source)
     knowledge_routes._navigation_snapshot.cache_clear()
     c = client()
-    expected = [{'id': m['id'], 'admin_catalog': m['admin_catalog']} for m in original['modules'] if m.get('admin_catalog')]
+    expected = [
+        {'id': module['id'], 'admin_catalog': [
+            {key: value for key, value in item.items() if key != 'guide'}
+            for item in module['admin_catalog']
+        ]}
+        for module in original['modules'] if module.get('admin_catalog')
+    ]
     with patch.object(knowledge_routes, 'read_project_map', wraps=knowledge_routes.read_project_map) as read:
         first = c.get('/admin/api/navigation')
         assert first.status_code == 200
-        assert first.json() == {'modules': expected}
+        payload = first.json()
+        for module in payload['modules']:
+            for item in module['admin_catalog']:
+                wiki_url = item.pop('wiki_url', None)
+                if wiki_url:
+                    link = urlsplit(wiki_url)
+                    assert not link.netloc and link.path == '/admin/knowledge-base'
+                    assert parse_qs(link.query) == {'view': ['documents']}
+                    assert (knowledge_routes.PROJECT_ROOT / unquote(link.fragment)).is_file()
+        assert payload == {'modules': expected}
         assert first.headers['cache-control'] == 'no-store'
         assert len(first.content) < 20000
         assert c.get('/admin/api/navigation').json() == first.json()
