@@ -31,6 +31,7 @@ const server=createServer(async(req,res)=>{
       const body=JSON.parse(raw);if(holdTraining&&url.pathname.endsWith('/training'))await new Promise(resolve=>{releaseTraining=resolve;});posted.push({path:url.pathname,body});
       if(url.pathname.endsWith('/training'))diary.training_corrections.push({...body,who:'Coach',at:new Date().toISOString()});
       if(url.pathname.endsWith('/notes'))diary.notes.unshift({body:body.body,created_at:'2026-11-10T12:00:00Z',author:'Coach'});
+      if(url.pathname.endsWith('/diary/share'))return json({url:'/client-diary-share#'+'b'.repeat(43),requires_login:true});
       return json({status:'saved'});
     }
     return json(url.pathname.endsWith('/diary')?diary:url.pathname.includes('/apps/dqs/')?dqs:url.pathname.includes('/apps/strength/')?strength:url.pathname.endsWith('/notes')?diary.notes:url.pathname.includes('/apps/client-')?{users:[],more:false}:card);
@@ -55,7 +56,7 @@ try{
   const page=await browser.newPage({viewport:{width:1440,height:1000},hasTouch:true}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   const clickHeader=async selector=>{await page.locator(selector).click();};
-  const openTrainingHistory=async row=>{await page.locator('[data-training-cell][data-row="'+row+'"]').click();await page.locator('[data-training-history]').click();};
+  const openTrainingHistory=async row=>{await page.locator('[data-training-cell][data-row="'+row+'"]').click({position:{x:1,y:1}});await page.locator('[data-training-history]').click();};
   await page.goto(origin+'/fixture/old-dqs-rules');
   await page.waitForFunction(()=>window.EdabalansDqsCategoryRows?.length===17);
   assert.equal(await page.evaluate(()=>window.EdabalansDqsCategoryRows[0].diversity),undefined,'Old public rules are cached before updating the dashboard');
@@ -126,7 +127,7 @@ try{
   assert.equal(await page.locator('#meal-section').isVisible(),false);
   assert.match(await page.locator('#meal-section tbody tr').first().innerText(),/120.*650.*1[\s\u00a0]100.*117.*1[\s\u00a0]988/);
   await page.locator('[data-toggle=meals]').click();assert.equal(await page.locator('.data-table thead').getByText('Завтрак',{exact:true}).count(),0);
-  await page.locator('[data-training-cell][data-row="2"]').hover();await page.locator('[data-training-popover]').waitFor({state:'visible'});assert.match(await page.locator('[data-training-popover]').innerText(),/Из приложения силовых.*15.*Дневник \/ вручную.*Велосипед.*100/s);if(out)await page.screenshot({path:path.join(out,'training-sources.png')});await page.locator('[data-training-popover] textarea').fill('Силовая и велосипед');await page.locator('[data-training-form] button[type=submit]').click();await page.waitForFunction(()=>document.querySelector('[data-training-popover]').hidden);assert.equal(diary.training_corrections.some(e=>e.key==='diaryTraining'),false,'Description-only change does not freeze imported calories');await page.locator('[data-training-cell][data-row="2"]').click();await page.locator('[data-training-history]').click();assert.match(await page.locator('[data-diary-detail] .dialog-body').innerText(),/(?=.*Силовая и велосипед)(?=.*Тренер)/s);await page.keyboard.press('Escape');
+  await page.locator('[data-training-cell][data-row="2"]').hover({position:{x:1,y:1}});await page.locator('[data-training-popover]').waitFor({state:'visible'});assert.match(await page.locator('[data-training-popover]').innerText(),/Из приложения силовых.*15.*Дневник \/ вручную.*Велосипед.*100/s);if(out)await page.screenshot({path:path.join(out,'training-sources.png')});await page.locator('[data-training-popover] textarea').fill('Силовая и велосипед');await page.locator('[data-training-form] button[type=submit]').click();await page.waitForFunction(()=>document.querySelector('[data-training-popover]').hidden);assert.equal(diary.training_corrections.some(e=>e.key==='diaryTraining'),false,'Description-only change does not freeze imported calories');await page.locator('[data-training-cell][data-row="2"]').click({position:{x:1,y:1}});await page.locator('[data-training-history]').click();assert.match(await page.locator('[data-diary-detail] .dialog-body').innerText(),/(?=.*Силовая и велосипед)(?=.*Тренер)/s);await page.keyboard.press('Escape');
   const blocksSummary=page.locator('[data-blocks-menu]>summary');
   await page.locator('[data-hide-block=quality]').click();assert.equal(await page.locator('[data-diary-section=quality]').isVisible(),false);
   await blocksSummary.click();await page.locator('[data-block-visibility=quality]').check();assert.equal(await page.locator('[data-diary-section=quality]').isVisible(),true);await page.keyboard.press('Escape');
@@ -143,7 +144,7 @@ try{
 
   assert.equal(await page.locator('.data-table [data-row="1"][data-col="7"]').textContent(),'');
   assert.equal(await page.getByRole('link',{name:/Исторический дневник/}).count(),0);
-  assert.equal(await page.getByRole('link',{name:'Ссылка для клиента'}).getAttribute('href'),'https://похудение-это-есть.рф/client-diary-share#'+'a'.repeat(43));
+  await page.locator('[data-client-share]').click();await page.getByRole('heading',{name:'Клиентская ссылка',exact:true}).waitFor();assert.ok(posted.some(p=>p.path.endsWith('/diary/share')&&!JSON.stringify(p.body).includes('Заметка консультации')));await page.getByRole('button',{name:'Закрыть',exact:true}).click();
   assert.match(await page.locator('#energy-summary-section tbody').innerText(),/500,0.*1[\s\u00a0]500,0.*2[\s\u00a0]000,0/s);
   assert.equal(await page.locator('[data-all]').count(),1);
   await page.locator('[data-range-toggle]').click();assert.equal(await page.locator('.header-days').isVisible(),false);
@@ -159,7 +160,7 @@ try{
   for(const name of ['bju','energy'])await page.locator('[data-toggle='+name+']').click();
   assert.equal(await page.locator('[data-training-cell][data-row="0"]').textContent(),'');
   assert.equal(await page.locator('[data-edit=training][data-row="0"]').evaluate(e=>e.childNodes[0]?.nodeType===Node.TEXT_NODE?e.childNodes[0].textContent:''),'');
-  assert.match(await page.locator('[data-training-cell][data-row="1"]').innerText(),/Swim/);
+  assert.match(await page.locator('[data-training-cell][data-row="1"]').innerText(),/Плавание/);
   assert.match(await page.locator('[data-edit=training][data-row="1"]').innerText(),/≈\s*531/);
   const tableBox=await page.locator('.data-table').boundingBox();assert.ok(tableBox.x+tableBox.width<1440,'All numeric columns fit on desktop');
   if(out)await page.locator('[data-diary-section=daily]').screenshot({path:path.join(out,'expanded-daily.png')});
@@ -183,7 +184,7 @@ try{
   await openTrainingHistory(0);
   assert.match(await page.locator('[data-diary-detail] .dialog-body').innerText(),/Coach.*240/s);
   await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('[data-diary-detail]').open);
-  await page.locator('[data-training-cell][data-row="0"]').click();
+  await page.locator('[data-training-cell][data-row="0"]').click({position:{x:1,y:1}});
   await page.locator('[data-training-popover] textarea').fill('Тренировка: Ходьба');
   await page.locator('[data-training-form] button[type=submit]').click();
   await page.waitForFunction(()=>document.querySelector('[data-training-popover]').hidden);
@@ -233,7 +234,7 @@ try{
     if(width<=1050){const heat=await page.locator('[data-diary-section=heat]').boundingBox(),quality=await page.locator('[data-diary-section=quality]').boundingBox();assert.ok(quality.y<heat.y,'Stacked quality comes before heatmap');}
     assert.equal(await page.locator('.admin-header-menu').count(),0,'No overflow menu hides actions');
     if(width>=1201){const quality=await page.locator('[data-diary-section=quality]').boundingBox(),summary=await page.locator('.summary').boundingBox();assert.ok(summary.x+summary.width<=quality.x+quality.width-8,'Summary recalculates width after switching to side-by-side');}
-    if([360,430,768].includes(width)){const cell=page.locator('[data-training-cell][data-row="2"]');if(width<=430)await cell.tap();else await cell.focus();await page.locator('[data-training-popover]').waitFor({state:'visible'});if(out)await page.screenshot({path:path.join(out,width+'-training.png')});await page.locator('[data-training-close]').click();await page.evaluate(()=>scrollTo(0,0));}
+    if([360,430,768,1440].includes(width)){const cell=page.locator('[data-training-cell][data-row="2"]');await cell.locator('[data-edit-workout-day]').click();await page.locator('[data-training-popover]').waitFor({state:'visible'});if(out)await page.screenshot({path:path.join(out,width+'-training.png')});if(process.env.TRAINING_EVIDENCE&&[360,1440].includes(width)){mkdirSync(process.env.TRAINING_EVIDENCE,{recursive:true});await page.screenshot({path:path.join(process.env.TRAINING_EVIDENCE,'training-editor-'+width+'.png')});}await page.locator('[data-training-close]').click();await page.evaluate(()=>scrollTo(0,0));}
     if(out){await page.locator('.metabolism-calculator-header').screenshot({path:path.join(out,width+'-metabolism-header.png')});await page.locator('#comparison').screenshot({path:path.join(out,width+'-comparison.png')});await page.locator('.nutrition-grid').screenshot({path:path.join(out,width+'-dqs-tables.png')});await page.evaluate(()=>scrollTo(0,0));}
     if(out)await page.screenshot({path:path.join(out,width+'.png'),fullPage:true});
     if([360,430,768,851,1051,1440].includes(width)){
@@ -299,14 +300,14 @@ try{
   await page.evaluate(()=>{window.EdabalansAppContext={canSwitchClient:()=>true};});
   assert.deepEqual(errors,[]);
   assert.equal((await sectionOrder()).at(-1),'chart','Closing notes keeps chart last');
-  await page.locator('[data-training-cell][data-row="1"]').click();
+  await page.locator('[data-training-cell][data-row="1"]').click({position:{x:1,y:1}});
   assert.equal(await page.locator('[data-training-popover] input[name=calories]').inputValue(),'530.5');
   assert.equal(await page.locator('[data-training-form]').evaluate(form=>form.checkValidity()),true,'Fractional import does not block editing');
   await page.locator('[data-training-popover] textarea').fill('Плавание — уточнение');await page.locator('[data-training-form] button[type=submit]').click();await page.waitForFunction(()=>document.querySelector('[data-training-popover]').hidden);
   assert.equal(diary.training_corrections.some(e=>e.date==='2026-11-10'&&e.key==='diaryTraining'),false);
   await page.locator('[data-edit=training][data-row="2"]').click();await page.locator('[data-edit=training][data-row="2"] input').fill('250');await page.keyboard.press('Enter');await page.waitForFunction(()=>!document.querySelector('[data-edit] input'));
-  await page.locator('[data-training-cell][data-row="2"]').click();await page.locator('[data-training-source-reset]').click();await page.waitForFunction(()=>document.querySelector('[data-training-popover]').hidden);
+  await page.locator('[data-training-cell][data-row="2"]').click({position:{x:1,y:1}});await page.locator('[data-training-source-reset]').click();await page.waitForFunction(()=>document.querySelector('[data-training-popover]').hidden);
   await openTrainingHistory(2);assert.match(await page.locator('[data-diary-detail] .dialog-body').innerText(),/250.*По источникам/s);await page.keyboard.press('Escape');
-  delete diary.share_token;await page.reload();await page.locator('.heat tbody tr').first().waitFor();assert.equal(await page.locator('[data-client-share]').isVisible(),false,'No client link without a valid prepared share token');
+  delete diary.share_token;await page.reload();await page.locator('.heat tbody tr').first().waitFor();assert.equal(await page.locator('[data-client-share]').isVisible(),true,'Snapshot creation is available even before first publication');
   console.log('PASS dashboard: inline corrections/history, shared CRM notes drawer, header toggles, compact tables and four widths');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

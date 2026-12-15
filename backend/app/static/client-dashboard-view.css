@@ -539,3 +539,17 @@
 .client-diary-view .chart-color-table label{display:flex;align-items:center;gap:7px;white-space:normal}
 .client-diary-view .chart-color-table input[type=color]{width:34px;height:28px;cursor:pointer}
 @media(max-width:680px){.client-diary-view .chart-color-grid{grid-template-columns:minmax(0,1fr);gap:8px}}
+
+.client-diary-view .workout-tag{display:inline-block;max-width:130px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;white-space:nowrap;margin-right:3px;padding:1px 5px;font-size:12px;line-height:20px;min-height:22px;border-radius:4px;background:#edf6fb}
+
+.client-diary-view .workout-tags{display:flex;width:100%;min-width:0;gap:3px;white-space:nowrap;overflow:hidden}
+.client-diary-view .workout-tags .workout-tag{flex:0 1 auto;min-width:0;margin-right:0}
+
+.client-diary-view [data-client-share-dialog]{width:min(480px,calc(100vw - 24px));max-width:calc(100vw - 24px)}
+.client-diary-view [data-client-share-dialog]>a{display:block;overflow-wrap:anywhere;margin:12px 0}
+.client-diary-view [data-client-share-dialog]>button{margin:6px 6px 0 0}
+
+.client-diary-view .workout-cell{display:flex;width:100%;min-width:0;align-items:center;gap:3px}
+.client-diary-view .workout-cell .workout-tags{flex:1;min-width:0}
+.client-diary-view .workout-day-edit{flex:none;width:22px;height:22px;min-height:22px;padding:2px;display:grid;place-items:center}
+.client-diary-view .workout-day-edit svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.75}

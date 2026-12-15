@@ -174,3 +174,15 @@ test('legacy name corrections still control presence and preserve baseline when 
   assert.equal(result.records[0].trainingFact,want,activity+' → '+value);
  }
 });
+
+
+test('session tags preserve manual additions, distinct identity and safe text', async()=>{
+ const {workoutItems,workoutTags}=await import('../app/static/client-dashboard-workout-tags.mjs');
+ const r={trainingFact:1,strengthDisplay:[{id:'s1',label:'Силовая',kcal:100,source:'strength'}],diaryDisplay:[],diaryTrainingName:'Плавание',diaryTraining:200,training:300};
+ const before=JSON.stringify(r),items=workoutItems(r);
+ assert.equal(items.length,2);assert.equal(items[1].kcal,200);assert.equal(items[0].id,'s1');assert.equal(JSON.stringify(r),before);
+ const restored=workoutItems({trainingFact:1,workouts:items});assert.deepEqual(restored,items);
+ const unsafe=workoutTags({trainingFact:1,workouts:[{id:'"onclick="bad',label:'<img src=x>',details:'<script>bad</script>'}]},0);
+ assert.ok(!unsafe.includes('<img'));assert.ok(!unsafe.includes('"onclick="bad'));
+ assert.equal(workoutTags({...r,trainingFact:0},0),'');
+});

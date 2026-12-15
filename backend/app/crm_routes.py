@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import os
+import secrets
 import re
 import uuid
 import time
@@ -66,6 +68,7 @@ from app.crm_service import (
 )
 from app.application_access_service import set_manual_application_start
 from app.account_onboarding_service import direct_credential_email_configuration_error, queue_admin_message_email
+from app.admin_client_diary_share import ClientShareData, client_snapshot
 from app.database import get_db
 from app.models import AdminAppEdit, ClientNote, User, UserEmail
 from app.app_service import normalize_email
@@ -100,6 +103,8 @@ class DiaryOldDqs(BaseModel):
 
 
 class DiaryTrainingSession(BaseModel):
+    id: str | None = Field(default=None, max_length=160)
+    details: str | None = Field(default=None, max_length=4000)
     strength_session_id: str | None = Field(default=None, max_length=100)
     start: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     type: str
@@ -285,7 +290,7 @@ async def public_diary_share_snapshot(request: Request, db: Session = Depends(ge
         media_type="text/html; charset=utf-8",
         headers={
             **_DIARY_SHARE_HEADERS,
-            "Content-Security-Policy": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+            "Content-Security-Policy": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
         },
     )
 
@@ -419,7 +424,7 @@ def admin_personal_page(
 @router.get("/admin/static/{asset_name}", include_in_schema=False)
 def admin_asset(
     request: Request,
-    asset_name: str = ApiPath(pattern="^((?:client-dashboard-view\\.(?:mjs|css)|client-dashboard(?:-data|-bootstrap)?\\.(css|js))|pricing-tutorial-overview\\.png|admin-favicon\\.svg|admin\\.css|admin\\.js|admin-(?:hub|workspaces)\\.(css|js)|admin-shell\\.css|admin-shell\\.js|finance-facts\\.css|finance-facts\\.js|admin-session\\.css|admin-login\\.css|admin-login\\.js|marketing\\.css|knowledge-base\\.css|knowledge-base\\.js|knowledge-library\\.css|knowledge-library\\.js|course-structure-editor\\.css|course-structure-editor\\.js|course-material-editor\\.css|course-material-editor\\.js|product-catalog-editor\\.css|product-catalog-editor\\.js|content-catalog\\.css|content-catalog\\.js)$"),
+    asset_name: str = ApiPath(pattern="^((?:client-dashboard-workout-tags\\.mjs|client-dashboard-view\\.(?:mjs|css)|client-dashboard(?:-data|-bootstrap)?\\.(css|js))|pricing-tutorial-overview\\.png|admin-favicon\\.svg|admin\\.css|admin\\.js|admin-(?:hub|workspaces)\\.(css|js)|admin-shell\\.css|admin-shell\\.js|finance-facts\\.css|finance-facts\\.js|admin-session\\.css|admin-login\\.css|admin-login\\.js|marketing\\.css|knowledge-base\\.css|knowledge-base\\.js|knowledge-library\\.css|knowledge-library\\.js|course-structure-editor\\.css|course-structure-editor\\.js|course-material-editor\\.css|course-material-editor\\.js|product-catalog-editor\\.css|product-catalog-editor\\.js|content-catalog\\.css|content-catalog\\.js)$"),
     credentials: HTTPBasicCredentials | None = Depends(security),
 ) -> FileResponse:
     is_public_asset = asset_name.startswith("admin-login") or asset_name == "admin-favicon.svg"
@@ -859,6 +864,43 @@ def _client_notes(db: Session, user_id: uuid.UUID, excluded: list[uuid.UUID] | N
         query = query.where(ClientNote.id.not_in(excluded))
     notes = db.scalars(query.order_by(ClientNote.created_at.desc(), ClientNote.id).limit(100))
     return [{"body": readable_note(note.body), "created_at": note.created_at} for note in notes]
+
+
+@router.post("/admin/api/users/{user_id}/diary/share")
+async def admin_publish_client_diary(user_id: uuid.UUID, request: Request,
+    _: str = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
+    user=db.scalar(select(User).where(User.id==user_id).with_for_update())
+    if user is None or user.merged_into_user_id is not None:
+        raise HTTPException(404, "user not found")
+    body=bytearray()
+    async for chunk in request.stream():
+        if len(body)+len(chunk)>2_000_000:
+            raise HTTPException(413, "snapshot too large")
+        body.extend(chunk)
+    try:
+        data=ClientShareData.model_validate_json(body)
+    except ValidationError:
+        raise HTTPException(422, "invalid client snapshot") from None
+    html=await run_in_threadpool(client_snapshot, data, STATIC_DIR)
+    token=_client_diary_share_token(user_id) or secrets.token_urlsafe(32)
+    target=_diary_share_html(token)
+    PRIVATE_DIARY_DIR.mkdir(parents=True,exist_ok=True)
+    def atomic(path, content):
+        temporary=path.with_name(path.name+"."+secrets.token_hex(8)+".tmp")
+        try:
+            fd=os.open(temporary,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+            with os.fdopen(fd,"w",encoding="utf-8") as output:
+                output.write(content)
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(temporary,path)
+        finally:
+            temporary.unlink(missing_ok=True)
+    atomic(target,html)
+    atomic(target.with_suffix(".owner"),str(user_id))
+    atomic(PRIVATE_DIARY_DIR/f"{user_id}.share",token)
+    db.commit()
+    return {"url":"/client-diary-share#"+token,"requires_login":not (PRIVATE_DIARY_DIR/f"{user_id}.public").is_file()}
 
 
 @router.get("/admin/api/users/{user_id}/diary")

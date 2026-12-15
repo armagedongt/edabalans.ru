@@ -167,6 +167,8 @@ try{
  await weightChoice('sma').uncheck();await weightChoice('points').check();
  assert.ok((await lastWeightHover()).some(text=>/Вес · взвешивания · 87,00/.test(text)),'Actual weighing points retain the recorded87');
  await page.evaluate(()=>window.a.destroy());
+ await page.evaluate(()=>{window.a=window.mountView(document.querySelector('#a'),{storageKey:'period-export',features:['daily','chart'],initialDays:15,data:{days:Array.from({length:15},(_,i)=>({date:'2026-12-'+String(i+1).padStart(2,'0'),weight:80+i,steps:100+i*100,note:'DO NOT SHARE',source:'PRIVATE SOURCE',trainingFact:i===14?1:0,strengthDisplay:i===14?[{id:'s1',label:'Силовая',details:'Жим',source:'strength',kcal:100}]:[],diaryDisplay:[],diaryTrainingName:i===14?'Плавание':'',diaryTraining:i===14?200:null,training:i===14?300:null}))}});window.a.setRange('2026-12-15','2026-12-15');});
+ const exported=await page.evaluate(()=>window.a.exportClientData());assert.equal(exported.startDate,'2026-12-15');assert.equal(exported.days.length,1);assert.equal(exported.days[0].weightSma,91);assert.equal(exported.days[0].weightDelta,7);assert.equal(exported.days[0].weeklySteps,1450);assert.equal(exported.days[0].weeklyCount,2);assert.equal(exported.days[0].workouts.length,2);assert.ok(!JSON.stringify(exported).includes('DO NOT SHARE'));assert.ok(!JSON.stringify(exported).includes('PRIVATE SOURCE'));await page.evaluate(()=>window.a.destroy());
  console.log('PASS shared view: file origin, isolated mounts, null scores, balance/deficit, update/range/destroy, CSS and readonly');
 }finally{await browser.close();await new Promise(r=>server.close(r));}
 

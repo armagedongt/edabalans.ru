@@ -22,7 +22,7 @@ window.ClientDashboardData = (() => {
         else if(!app.every(item=>linked.has(item.id)))conflict=true;
       }
       if(match){if(match.kcal===null&&finite(entry.kcal_active)!==null){match.kcal=entry.kcal_active;match.energySource='diary';}continue;}
-      diary.push({label:entry.type,kcal:finite(entry.kcal_active),details:entry.start||'',source:'diary'});
+      diary.push({id:entry.id||['diary',entry.source_url,entry.start,entry.type].join('|'),label:entry.type,kcal:finite(entry.kcal_active),details:[entry.start,entry.details].filter(Boolean).join(' · '),source:'diary',energySource:entry.active_estimated?'estimated':'diary'});
     }
     const extraName=r.diaryTrainingName??r.diaryActivity??'';
     const duplicateName=strengthType(extraName)&&app.length>0;

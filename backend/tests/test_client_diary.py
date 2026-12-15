@@ -242,7 +242,7 @@ def test_training_and_period_summaries_roundtrip_without_changing_dqs(diary):
         "energy_summaries": [summary]}, "prior_note_ids": []}), encoding="utf-8")
     login(client)
     result = client.get(f"/admin/api/users/{user_id}/diary").json()["imported"]
-    assert result["days"][0]["training_sessions"] == [{**session, "strength_session_id": None}]
+    assert result["days"][0]["training_sessions"] == [{**session, "id": None, "details": None, "strength_session_id": None}]
     assert result["energy_summaries"] == [summary]
     assert result["days"][0]["kcal"] is None
     with factory() as db:
@@ -300,3 +300,57 @@ def test_diary_training_corrections_preserve_sources_and_readable_history(diary)
     assert [(row["key"], row["value"]) for row in rows] == [("diaryTraining",125), ("diaryTrainingName","Танцы после силовой")]
     assert client.post(url, json={"date":"2026-11-09","key":"diaryTraining","value":-1}).status_code == 422
     assert client.post(url, json={"date":"2026-11-09","key":"diaryTrainingName","value":"x"*4001}).status_code == 422
+
+
+def share_payload():
+    return {"startDate":"2026-12-01","fromDate":"2026-12-01","toDate":"2026-12-08","categories":[],"days":[{"date":"2026-12-01","weight":80,"steps":4000,"trainingName":"</script><script>alert(1)</script>","computedEnergy":{"expense":2100}}]}
+
+
+def test_publish_canonical_readonly_snapshot_requires_admin_and_owner(diary):
+    client,factory,uid,path=diary
+    endpoint=f"/admin/api/users/{uid}/diary/share"
+    assert client.post(endpoint,json=share_payload()).status_code==401
+    login(client)
+    response=client.post(endpoint,json=share_payload())
+    assert response.status_code==200
+    result=response.json()
+    assert result["requires_login"] is True
+    token=result["url"].split("#")[1]
+    html=crm_routes._diary_share_html(token).read_text(encoding="utf-8")
+    assert 'clientView:true' in html
+    assert '</script><script>alert(1)</script>' not in html
+    assert '\\u003c/script>' in html
+    assert not (path.parent/f"{uid}.public").exists()
+    again=client.post(endpoint,json=share_payload())
+    assert again.json()["url"]==result["url"]
+    assert client.post('/client-diary-share',content='key='+token).status_code==401
+    assert not path.exists(), 'Publishing does not overwrite diary source'
+    with factory() as db:
+        assert db.scalar(select(DqsState).where(DqsState.user_id==uid)).days=={"1":{"p":[1],"d":[True]}}
+    out=os.environ.get('CLIENT_SHARE_EVIDENCE')
+    if out:
+        from pathlib import Path
+        Path(out).write_text(html,encoding='utf-8')
+
+
+def test_publish_rejects_private_fields_bad_shapes_and_unknown_users(diary):
+    client,factory,uid,path=diary
+    login(client)
+    endpoint=f"/admin/api/users/{uid}/diary/share"
+    data=share_payload();data['days'][0]['note']='secret CRM note'
+    assert client.post(endpoint,json=data).status_code==422
+    data=share_payload();data['days'][0]['p']=[1]
+    assert client.post(endpoint,json=data).status_code==422
+    data=share_payload();data['days'][0]['date']='2026-11-30'
+    assert client.post(endpoint,json=data).status_code==422
+    assert client.post(f"/admin/api/users/{uuid.uuid4()}/diary/share",json=share_payload()).status_code==404
+    assert client.post(endpoint,content=b'x'*2_000_001).status_code==413
+
+
+def test_workout_component_is_served_only_to_admin(diary):
+    client,_,_,_=diary
+    assert client.get('/admin/static/client-dashboard-workout-tags.mjs').status_code==401
+    login(client)
+    response=client.get('/admin/static/client-dashboard-workout-tags.mjs')
+    assert response.status_code==200
+    assert 'export function workoutItems' in response.text
