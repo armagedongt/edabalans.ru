@@ -126,6 +126,24 @@ def test_timer_round_trip_and_old_client_preservation():
 
 
 
+def test_initial_load_carries_ordered_exercises_for_a_template_without_workout_history():
+    client, factory, user_id, _ = setup_history()
+    with factory() as db:
+        state = db.scalar(select(StrengthState).where(StrengthState.user_id == UUID(user_id)))
+        state.workout_types = [{"workout_type": 1, "active": True}, {"workout_type": 2, "active": True}]
+        first, second = [item["code"] for item in BASE_STRENGTH_EXERCISES[:2]]
+        state.hidden_exercises = [
+            {"exercise_id": first, "workout_type": 2, "active": True, "sort_order": 2},
+            {"exercise_id": second, "workout_type": 2, "active": True, "sort_order": 1},
+        ]
+        db.commit()
+    response = client.get("/api/apps/strength", params={
+        "action": "getWorkout", "target_user_id": user_id, "initial": 1,
+    }).json()["workout"]
+    assert response["selected_type"] == 1
+    assert response["template_catalog_ids"]["2"] == [second, first]
+
+
 def test_guided_workout_timing_survives_reload_and_legacy_save():
     client, _, user_id, _ = setup_history()
     now = datetime.now(ZoneInfo("Europe/Moscow"))

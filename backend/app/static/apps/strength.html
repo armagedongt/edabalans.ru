@@ -1773,6 +1773,7 @@ var app = {
   scale:100,
   templates:[],
   accountCatalog:[],
+  templateCatalogIds:{},
   templateLoads:{},
   templateErrors:{},
   catalogEditEpoch:0,
@@ -2766,6 +2767,7 @@ function loadClient(user){
     if(generation!==clientLoadGeneration)return;
     app.templates=(first.workout_types.length?first.workout_types:[1,2,3].map(function(id){return {workout_type:id,title:'Шаблон '+id,active:true,sort_order:id};})).sort(function(a,b){return Number(a.sort_order)-Number(b.sort_order);});
     app.globalWorkout={sessions:first.sessions || []};app.version=first.version;app.accountCatalog=copyCatalog(first.catalog);
+    app.templateCatalogIds=first.templateCatalogIds;
     app.journalPendingIds=new Set(app.globalWorkout.sessions.filter(function(session){return !session.exercises.some(StrengthJournalModel.hasFact);}).map(function(session){return session.session_id;}));
     app.journalFocusSession=null;
     app.journalBlankEdit=null;
@@ -2858,6 +2860,7 @@ function getWorkoutType(
 
       var workout=buildWorkoutModel(result.workout);
       workout.initialType=Number(result.workout.selected_type || type || 1);
+      workout.templateCatalogIds=result.workout.template_catalog_ids||{};
       return workout;
 
     });
@@ -3399,7 +3402,12 @@ function newExerciseSets(id){
 }
 
 function sessionTemplateCatalog(type){
-  return (app.workouts[type]?.catalog||[]).filter(function(item){
+  const workout=app.workouts[type];
+  if(!workout){
+    const catalogue=new Map(app.accountCatalog.map(item=>[item.exercise_id,item]));
+    return (app.templateCatalogIds[type]||[]).map(id=>catalogue.get(id)).filter(Boolean);
+  }
+  return workout.catalog.filter(function(item){
     return item.active!==false && String(item.active)!=='false' && item.catalog_active!==false;
   }).sort(function(a,b){return Number(a.sort_order)-Number(b.sort_order);});
 }
@@ -4135,7 +4143,7 @@ function guidedMatchesTemplate(session,items){
 
 function guidedTemplateCatalog(type,date){
   const catalog=sessionTemplateCatalog(type);
-  if(catalog.length)return catalog;
+  if(catalog.length||app.workouts[type]||Object.hasOwn(app.templateCatalogIds,type))return catalog;
   const sessions=currentWorkout().sessions;
   const recent=templateSessionIndices(type).reverse().map(index=>sessions[index])
     .filter(day=>(!day.date||day.date<=date)&&day.exercises.length);
@@ -4177,10 +4185,11 @@ function guidedPlan(index,model,preservePlan){
   const sessions=currentWorkout().sessions;
   const day=sessions[index];
   const previous=sessions.filter(session=>
-    session!==day&&session.workoutType===day.workoutType&&(!session.date||session.date<=day.date)
+    session!==day&&(!session.date||session.date<=day.date)
   ).sort(StrengthJournalModel.compareTemplateSessions).reverse();
   day.exercises.forEach(exercise=>{
-    const settings=catalogItemById(exercise.id)?.training;
+    const item=catalogItemById(exercise.id)||app.accountCatalog.find(entry=>entry.exercise_id===exercise.id);
+    const settings=item?.training;
     let rows=[];
     if(model && settings){
       try{
@@ -4201,8 +4210,9 @@ function guidedPlan(index,model,preservePlan){
         const fact=sameSlot.find(old=>Number(old.factReps)>0)||sameRole.find(old=>Number(old.factReps)>0);
         const plan=sameSlot.find(old=>Number(old.planReps)>0)||sameRole.find(old=>Number(old.planReps)>0);
         if(fact)row={w:blank(fact.factWeight)?fact.planWeight:fact.factWeight,r:fact.factReps};
+        else if(Number(set.planReps)>0)return;
         else if(plan)row={w:plan.planWeight,r:plan.planReps};
-        else if(set.role!=='warmup'&&minimum>0&&Number.isFinite(minimum))row={w:'',r:minimum};
+        else if(set.role!=='warmup'&&minimum>0&&Number.isFinite(minimum))row={w:set.planWeight,r:minimum};
       }
       if(!row)return;
       if(!preservePlan||blank(set.planWeight))set.planWeight=row.w;
@@ -5969,8 +5979,7 @@ function renderWorkoutOverview(index,overview,covered){
     '<button type="button" class="st-guided-estimate" aria-label="Время и расход" aria-expanded="'+(overview.energyOpen===true)+'" onclick="ST.toggleOverviewEnergy()">'+
     '<span class="st-workout-summary" data-guided-estimate>'+workoutNumberSummary(day,true)+'</span></button>'+actual+'</div>'+
     (overview.energyOpen?renderWorkoutEnergy(day):'')+
-    (exercises?'<div class="st-overview-cards">'+exercises+'</div>':(guided?'<p>В этом шаблоне пока нет упражнений.</p>':'<p>Нет упражнений</p>')+
-      (guided?'<button type="button" class="st-modal-btn" onclick="ST.openSessionExercise('+index+')">Добавить упражнение</button>':''))+
+    (exercises?'<div class="st-overview-cards">'+exercises+'</div>':'<p>Нет упражнений</p>')+
     (!guided?'<div class="st-modal-actions">'+journalAddExercise(index)+'</div>':'')+
     (overview.calendarDate?'<div class="st-modal-actions"><button type="button" class="st-modal-btn" data-workout-id="'+esc(day.session_id)+'" onclick="ST.jumpToSession(this.dataset.workoutId)">Открыть в журнале</button></div>':'')+
     '</div>'+renderSessionSaveState()+renderFloatingRpe()+'</section></div>';
@@ -7596,14 +7605,21 @@ window.ST = {
     const generation=clientLoadGeneration;
     renderWithoutViewportJump();
     try{
-      await ensureTemplate(type).catch(()=>null);
+      if(!app.workouts[type]&&!Object.hasOwn(app.templateCatalogIds,type)){
+        await ensureTemplate(type).catch(()=>null);
+      }
+      if(generation!==clientLoadGeneration||app.modal!==modal)return;
+      const items=guidedTemplateCatalog(type,date);
+      if(!items.length){
+        ST.openTemplates();
+        return;
+      }
       let modelTimeout;
       const model=await Promise.race([
         import('/assets/strength-progression-model.mjs?v=20261121-repeat-facts').catch(()=>null),
         new Promise(resolve=>{modelTimeout=setTimeout(()=>resolve(null),2500);})
       ]).finally(()=>clearTimeout(modelTimeout));
       if(generation!==clientLoadGeneration||app.modal!==modal)return;
-      const items=guidedTemplateCatalog(type,date);
       if(date<todayKey()){
         modal.error='Выберите сегодня или более позднюю дату.';
         return;

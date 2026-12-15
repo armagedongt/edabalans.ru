@@ -1758,7 +1758,11 @@ def strength_example_restore_token(user_id: uuid.UUID, session_id: str, number: 
     return hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
 
 
-def strength_payload(db: Session, state: StrengthState, user_id: uuid.UUID, workout_type: int, *, catalog_only: bool = False) -> dict[str, Any]:
+def strength_payload(db: Session, state: StrengthState, user_id: uuid.UUID, workout_type: int, *,
+                     catalog_only: bool = False, include_templates: bool = False,
+                     account_catalog: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    if account_catalog is None:
+        account_catalog = strength_account_catalog(db, state)
     catalog = []
     settings = {
         (str(item.get("exercise_id")), int(item.get("workout_type", 0))): item
@@ -1788,7 +1792,7 @@ def strength_payload(db: Session, state: StrengthState, user_id: uuid.UUID, work
     # Explicit workout removal does not change inferred legacy template membership.
     for workout in template_workouts:
         template_ids.update(workout.get("removed_exercise_ids", []))
-    for default_order, exercise in enumerate(strength_account_catalog(db, state), 1):
+    for default_order, exercise in enumerate(account_catalog, 1):
         exercise_id = str(exercise["exercise_id"])
         own = settings.get((exercise_id, workout_type), {})
         catalog.append({
@@ -1852,7 +1856,7 @@ def strength_payload(db: Session, state: StrengthState, user_id: uuid.UUID, work
                     "source": item.get("source", "app"),
                 })
     types = [{"user_id": str(user_id), **item} for item in (state.workout_types or [])]
-    return {
+    result = {
         "workout_types": types,
         "exercise_catalog": catalog,
         "sessions": sessions,
@@ -1860,6 +1864,19 @@ def strength_payload(db: Session, state: StrengthState, user_id: uuid.UUID, work
         "sets": sets,
         "version": state.version,
     }
+    if include_templates:
+        active_types = [int(item["workout_type"]) for item in types if item.get("active") is not False]
+        result["template_catalog_ids"] = {
+            str(kind): [
+                item["exercise_id"] for item in
+                (catalog if kind == workout_type else strength_payload(
+                    db, state, user_id, kind, catalog_only=True, account_catalog=account_catalog
+                )["exercise_catalog"])
+                if item["active"] and item.get("catalog_active") is not False
+            ]
+            for kind in active_types
+        }
+    return result
 
 
 @router.api_route("/api/apps/strength", methods=["GET", "POST"])
@@ -1924,7 +1941,9 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 active_types = [int(item["workout_type"]) for item in sorted(state.workout_types or [], key=lambda item: int(item.get("sort_order") or 0)) if item.get("active") is not False and item.get("hidden") is not True]
                 latest = max((item for item in state.workouts or [] if int(item.get("workout_type") or 0) in active_types), key=lambda item: int(item.get("session_number") or 0), default={})
                 workout_type = int(latest.get("workout_type") or (active_types[0] if active_types else 1))
-            workout = strength_payload(db, state, user.id, workout_type, catalog_only=str(body.get("catalog_only") or "") == "1")
+            workout = strength_payload(db, state, user.id, workout_type,
+                                       catalog_only=str(body.get("catalog_only") or "") == "1",
+                                       include_templates=str(body.get("initial") or "") == "1")
             workout["selected_type"] = workout_type
             payload = {"ok": True, "user": user_payload, "workout": workout}
         elif action == "getWorkoutEnergy":
