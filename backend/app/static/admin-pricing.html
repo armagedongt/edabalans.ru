@@ -231,7 +231,8 @@
     .pricing-scenario-status { margin: 0; color: #43576a; font-size: 12px }
     .pricing-matrix .pricing-matrix-group th { width: auto; max-width: none; background: #edf5f9; color: #43576a }
     .pricing-scenario-status:empty { display: none }
-    .pricing-open-customer { justify-self: start }
+    .pricing-open-customer { justify-self: start; background: var(--ed-work-soft, #edf8ff); color: var(--ed-work-hover, #086a9d) }
+    .pricing-open-customer:hover { background: var(--ed-work-selected, #d9effb) }
     @media (max-width: 420px) {
       .pricing-offer-rules { max-width: min(100%, calc(100vw - 36px)) }
     }
@@ -356,7 +357,7 @@
   <script src="/admin/static/admin-workspaces.js" defer></script>
   <script src="/admin/static/product-catalog-editor.js?v=20261215-side-by-side" defer></script>
   <script src="/assets/public-program-card.js" defer></script>
-  <script src="/assets/masterclass.js?v=20261215-preview-tariff" defer></script>
-  <script src="/admin/static/admin.js?v=20261215-preview-tariff" defer></script>
+  <script src="/assets/masterclass.js?v=20261215-preview-stages" defer></script>
+  <script src="/admin/static/admin.js?v=20261215-preview-stages" defer></script>
 </body>
 </html>

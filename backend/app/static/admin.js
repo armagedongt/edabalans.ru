@@ -926,16 +926,8 @@
         status.textContent = "Предпросмотр недоступен. Обновите страницу.";
         return;
       }
-      offerView.openPreview(openCustomerPreview, stageHeadings, async stage => (await requestPreview(stage)).offer, signal, {
-        current: pricingScenario.tariff,
-        tariffs: presets,
-        select(code) {
-          pricingScenario.tariff = code || null;
-          if (!code) pricingScenario.extras.clear();
-          syncChecks();
-          refresh();
-        },
-      });
+      const load = preset() ? async stage => (await requestPreview(stage)).offer : null;
+      offerView.openPreview(openCustomerPreview, stageHeadings, load, signal);
     }, {signal});
 
     let pending;
