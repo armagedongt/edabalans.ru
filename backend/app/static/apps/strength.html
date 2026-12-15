@@ -1693,7 +1693,7 @@
 }
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261215-play-date">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261215-guided-preview">
 <script src="/assets/strength-journal-model.js?v=20261215-stable-workout-order"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js?v=20261215-guided"></script>
@@ -2752,6 +2752,7 @@ function loadAdminUsers(){
 function loadClient(user){
   var generation=++clientLoadGeneration;
   guidedLoading=false;
+  app.guidedPreviewId=null;
   app.energySnapshot=null;app.energyError=false;app.energyLoad=null;
   Object.keys(app.saveTimers).forEach(function(key){clearTimeout(app.saveTimers[key]);});
   app.saveTimers={};app.sessionSaveQueues={};app.managerSavePending=null;app.templateSavePending=null;app.templateSaveRunning=false;app.saving=false;app.creatingSession=false;app.saveError='';
@@ -3055,7 +3056,7 @@ function sessionSaveBody(
         sessionIndex
       ];
 
-  if(!session){
+  if(!session||session.guidedPreview){
     return null;
   }
 
@@ -3615,6 +3616,7 @@ function applyJournalScale(){
 
 function render(){
 
+  if(app.mode==='client')discardClosedGuidedPreview();
   rememberModalFocus();
   applyJournalScale();
   if(app.boardDispose&&(app.mode!=='client'||!app.modal||app.modal.type!=='templates')){app.boardDispose();app.boardDispose=null;}
@@ -3712,6 +3714,9 @@ window.addEventListener('popstate',function(event){
   var infoReturn=previousView.modal?.type==='exerciseInfo'&&entry.view.modal?.type!=='exerciseInfo'?previousView.modal:null;
   screenHistory.position=state.position;screenHistory.pending=false;screenHistory.restoring=true;
   app.mainTab=entry.view.mainTab;app.statsTab=entry.view.statsTab||'statistics';app.modal=entry.view.modal?cloneValue(entry.view.modal):null;app.rpeMenu=null;
+  if(app.modal?.type==='guidedDate'&&app.modal.returnOverview&&!modalWorkout()){
+    app.modal=null;entry.view.modal=null;
+  }
   if(app.modal&&['sessionDate','deleteWorkout','sessionExercise','journalExerciseRemoval','workoutOverview'].includes(app.modal.type)){
     var day=modalWorkout();
     if(!day||(app.modal.type==='journalExerciseRemoval'&&!findExercise(day,app.modal.exerciseId))){
@@ -4172,7 +4177,7 @@ function guidedTemplateCatalog(type,date){
 
 function nextGuidedSession(type,date,items){
   const sessions=currentWorkout().sessions;
-  const indices=templateSessionIndices(type).filter(index=>sessions[index].source!=='model_example_at_owner_request');
+  const indices=templateSessionIndices(type).filter(index=>!sessions[index].guidedPreview&&sessions[index].source!=='model_example_at_owner_request');
   const pending=indices.filter(index=>{
     const day=sessions[index];
     return !day.dateUnknown&&(!day.date||day.date===date||(day.queuedPlan&&day.date<date))&&day.timerFinishedAt==null&&
@@ -4215,6 +4220,23 @@ function resetGuidedOpening(day){
   if(!day.date)day.number=null;
 }
 
+function discardGuidedPreview(){
+  if(!app.guidedPreviewId)return;
+  const sessions=currentWorkout().sessions;
+  const index=sessions.findIndex(day=>day.session_id===app.guidedPreviewId);
+  app.guidedPreviewId=null;
+  if(index<0)return;
+  app.journalPendingIds.delete(sessions[index].session_id);
+  sessions.splice(index,1);
+  if(app.selectedIndex===index)selectLatestTemplateSession();
+  else if(app.selectedIndex>index)app.selectedIndex--;
+}
+
+function discardClosedGuidedPreview(){
+  const overview=app.modal?.returnOverview||app.modal;
+  if(app.guidedPreviewId&&overview?.sessionId!==app.guidedPreviewId)discardGuidedPreview();
+}
+
 function guidedModal(){
   if(app.modal?.type==='guidedStart'){
     return analyticsDialog('Начать новую тренировку?', '<div class="st-modal-actions st-guided-choices">'+
@@ -4228,11 +4250,11 @@ function guidedModal(){
     '</div>'+(app.modal.error?'<p role="alert">'+esc(app.modal.error)+'</p>':''));
 }
 
-function guidedPlan(index,model,preservePlan){
+function guidedPlan(index,model,preservePlan,date){
   const sessions=currentWorkout().sessions;
   const day=sessions[index];
   const previous=sessions.filter(session=>
-    session!==day&&guidedPlanSource(session,day.date)
+    session!==day&&guidedPlanSource(session,date||day.date)
   ).sort(StrengthJournalModel.compareTemplateSessions).reverse();
   day.exercises.forEach(exercise=>{
     const item=catalogItemById(exercise.id)||app.accountCatalog.find(entry=>entry.exercise_id===exercise.id);
@@ -4437,12 +4459,24 @@ function buildJournalLayout(){
   var catalogues={};
   Object.keys(app.workouts).forEach(function(type){catalogues[type]=app.workouts[type].catalog;});
   var sessions=currentWorkout().sessions;
-  if(app.journalView==='workouts')return StrengthJournalModel.workoutLayout(sessions);
+  var previewIndex=app.guidedPreviewId?sessions.findIndex(day=>day.session_id===app.guidedPreviewId):-1;
+  if(previewIndex>=0)sessions=sessions.filter(day=>!day.guidedPreview);
+  const originalIndex=index=>previewIndex>=0&&index>=previewIndex?index+1:index;
+  if(app.journalView==='workouts'){
+    const layout=StrengthJournalModel.workoutLayout(sessions);
+    layout.indices=layout.indices.map(originalIndex);
+    return layout;
+  }
   var compact=app.journalView==='exercise';
   var layout=StrengthJournalModel.journalLayout({sessions:sessions,templates:app.templates,templateOnly:!compact,
     catalogue:templateBoardCatalog(),catalogues:catalogues,type:app.workoutType,all:app.allExercises,performedOnly:app.allExercises,compact:compact,
     focusId:compact?null:app.journalFocusSession,blankEdit:app.journalBlankEdit,pendingIds:app.journalPendingIds,selectedIndex:app.selectedIndex,today:todayKey()});
   if(compact)layout.rows=layout.rows.filter(row=>row.indices.some(index=>index>=0));
+  if(previewIndex>=0){
+    layout.indices=layout.indices.map(originalIndex);
+    layout.upcoming=layout.upcoming.map(originalIndex);
+    layout.rows.forEach(row=>{row.indices=row.indices.map(originalIndex);});
+  }
   return layout;
 }
 
@@ -4453,10 +4487,26 @@ function journalAddExercise(index){
 function renderWorkoutColumns(){
   var sessions=currentWorkout().sessions,indices=app.journalLayout.indices;
   if(!indices.length)return '<p class="st-empty">Добавьте тренировку, чтобы начать журнал.</p>';
+  const catalog=new Map();
+  for(const item of templateWorkout().catalog||[]){
+    const id=String(item.exercise_id);
+    if(!catalog.has(id))catalog.set(id,item);
+  }
+  const latestFact=new Map(),previousFacts=new Map();
+  for(const day of sessions){
+    for(const exercise of day.exercises){
+      previousFacts.set(exercise,latestFact.get(String(exercise.id))||null);
+    }
+    for(const exercise of day.exercises){
+      if(exercise.sets.some(set=>!blank(set.factWeight)||!blank(set.factReps))){
+        latestFact.set(String(exercise.id),exercise);
+      }
+    }
+  }
   var columns=indices.map(function(index){
     var day=sessions[index];
     return '<div class="st-workout-stack">'+day.exercises.map(function(exercise,order){
-      return renderHistoryExercise(index,catalogItemById(exercise.id)||{exercise_id:exercise.id},order,exercise.sets.length,false);
+      return renderHistoryExercise(index,catalog.get(String(exercise.id))||{exercise_id:exercise.id},order,exercise.sets.length,false,exercise,previousFacts.get(exercise));
     }).join('')+'</div>';
   }).join('');
   return '<div class="st-history-scroll" data-axis="workouts"><div class="st-workout-stacks">'+columns+'</div></div>';
@@ -4690,8 +4740,9 @@ function journalExerciseTone(order,workoutType=app.workoutType){
   return '--st-ex-bg:'+tone+';--st-ex-line:'+tone;
 }
 
-function renderHistoryExercise(index,item,order,maxSets,inOverview=false){
-  var session=currentWorkout().sessions[index],exercise=exerciseForDisplay(session,item.exercise_id);
+function renderHistoryExercise(index,item,order,maxSets,inOverview=false,exercise,previous){
+  var session=currentWorkout().sessions[index];
+  if(exercise===undefined)exercise=exerciseForDisplay(session,item.exercise_id);
   if(!exercise)return '<div class="st-history-column"></div>';
   var id=esc(exercise.id),data=' data-exercise-id="'+id+'"',args='this.dataset.exerciseId,'+index;
   var emptyPlan=!exercise.sets.some(function(set){return !blank(set.planWeight)||!blank(set.planReps);});
@@ -4708,7 +4759,7 @@ function renderHistoryExercise(index,item,order,maxSets,inOverview=false){
     '<section class="st-modern-editor"><div class="st-grid-labels">'+
     (inOverview?'':'<button type="button" class="st-clear-exercise-plan"'+data+' onclick="ST.clearExercisePlan('+args+')" aria-label="Очистить план упражнения" title="Очистить план упражнения" '+(emptyPlan?'disabled':'')+'>×</button>')+
     '<span class="st-plan-label">'+(inOverview?'':renderCopyButton(exercise.id,index,false,'',emptyPlan))+'<span>План</span></span><span class="st-fact-label">'+(inOverview?'':renderCopyButton(exercise.id,index,true,'',!exerciseHasFact(exercise)))+'<span>Факт</span></span><span>RPE</span></div>';
-  var previous=previousFactExercise(index,exercise.id);
+  if(previous===undefined)previous=previousFactExercise(index,exercise.id);
   exercise.sets.forEach(function(set,setIndex){html+=renderModernSet(index,exercise,setIndex,set,previous);});
   html+=(inOverview?'':'<div class="st-history-set-space" style="height:calc('+Math.max(0,(maxSets-exercise.sets.length)*33)+'px * var(--st-row-scale,1))"></div>')+
     '<div class="st-exercise-actions">'+(inOverview?'':renderProgressionControls(index,exercise,item))+
@@ -5263,7 +5314,9 @@ function renderModernSet(index,exercise,setIndex,set,previous){
   function input(field,placeholder,mode){
     const plan=field.startsWith('plan');
     const label=(plan?'План':'Факт')+' '+(field.includes('Weight')?'вес':'повторения');
-    return '<input style="--st-value-length:'+(String(set[field]??'').length||1)+'" oninput="ST.sizeSetField(this)" class="'+(plan?planFieldTone(index,exercise.id,setIndex,field,set[field],previous):'')+'"'+data+' data-field="'+field+'" inputmode="'+mode+'" aria-label="'+label+'" title="'+label+'" placeholder="'+placeholder+'" value="'+esc(set[field])+'" onclick="ST.numberClick(event,'+index+','+plan+')" onfocus="ST.numberClick(event,'+index+','+plan+')" onchange="ST.changeField('+arg+',\''+field+'\',this.value)">';
+    const preview=currentWorkout().sessions[index]?.guidedPreview;
+    const dateGate=preview?' readonly onkeydown="ST.guidedFieldKey(event,'+index+')"':'';
+    return '<input'+dateGate+' style="--st-value-length:'+(String(set[field]??'').length||1)+'" oninput="ST.sizeSetField(this)" class="'+(plan?planFieldTone(index,exercise.id,setIndex,field,set[field],previous):'')+'"'+data+' data-field="'+field+'" inputmode="'+mode+'" aria-label="'+label+'" title="'+label+'" placeholder="'+placeholder+'" value="'+esc(set[field])+'" onclick="ST.numberClick(event,'+index+','+plan+')" onfocus="ST.numberClick(event,'+index+','+plan+')" onchange="ST.changeField('+arg+',\''+field+'\',this.value)">';
   }
   var warmup=set.role==='warmup',roleLabel='Подход '+(setIndex+1)+': '+(warmup?'разминочный':'рабочий')+'. Изменить тип подхода';
   return '<div class="st-grid-set"><button class="st-modern-number '+(warmup?'st-warmup':'st-work')+'"'+data+' onclick="ST.toggleSetRole('+arg+')" aria-pressed="'+warmup+'" aria-label="'+roleLabel+'" title="'+roleLabel+'">'+(setIndex+1)+'</button>'+input('planWeight','кг','decimal')+input('planReps','раз','numeric')+
@@ -5697,6 +5750,7 @@ function calendarWorkoutStatus(session){
   });
   function performed(set){return Number.isFinite(Number(set.factReps))&&Number(set.factReps)>0;}
   var working=sets.filter(function(set){return set.role==='work';});
+  if((session.guidedFinishedAt||session.timerFinishedAt)&&sets.some(performed))return 'done';
   if(working.length&&working.every(function(set){return performed(set)&&!blank(set.factWeight)&&Number.isFinite(Number(set.factWeight))&&Number(set.factWeight)>=0;}))return 'done';
   return sets.some(performed)?'started':'planned';
 }
@@ -5731,9 +5785,10 @@ function renderCalendar(){
     }
     var labels=items.map(function(item){
       var name=templateTitle(item.type),number=workoutNumberSuffix(item.session);
-      return '<span class="st-cal-entry" data-calendar-status="'+calendarWorkoutStatus(item.session)+'" style="--st-calendar-tone:'+calendarTone(item.type)+'"><span class="st-cal-entry-name">'+esc(name)+number+'</span></span>';
+      const status=calendarWorkoutStatus(item.session);
+      return '<span class="st-cal-entry" data-calendar-status="'+status+'" style="--st-calendar-tone:'+calendarTone(item.type)+';--st-calendar-marker:'+calendarTone(item.type,true)+'"><span class="st-cal-entry-name">'+esc(name)+number+'</span></span>';
     }).join('');
-    var names=items.map(function(item){return esc(templateTitle(item.type))+workoutNumberSuffix(item.session);}).join(', ');
+    var names=items.map(function(item){return esc(templateTitle(item.type))+workoutNumberSuffix(item.session)+' · '+calendarStatusLabels[calendarWorkoutStatus(item.session)];}).join(', ');
     var button='type="button" data-calendar-date="'+date+'" aria-haspopup="dialog" onclick="ST.openCalendarDay(this.dataset.calendarDate,this)"';
     cells+='<button '+button+' class="st-calendar-day"'+todayAttr+' aria-label="'+formatDate(date)+': '+names+'">'+dayNumber+
       '<span class="st-cal-workout">'+labels+'</span></button>';
@@ -5994,21 +6049,33 @@ function sessionExerciseResults(query){
       '" onclick="ST.addJournalExercise(this.dataset.exerciseId)">'+(first(item)?'＋ Вернуть: ':'')+esc(exerciseDisplayName(item))+'</button>';
   }).join('')||'<p>Ничего не найдено</p>';
 }
+function renderCalendarMarker(marker){
+  return '<i class="st-calendar-marker" data-calendar-status="'+marker.status+'" style="--st-calendar-marker:'+calendarTone(marker.type,true)+'" title="'+esc(marker.label)+'" aria-hidden="true"></i>';
+}
+
 function renderDatePicker(modal){
-  const markerColor=type=>calendarTone(type,true);
   var today=todayKey(),selected=modal.dateDraft!==''&&StrengthJournalModel.parseRussianDate(modal.dateDraft);
-  var year=Math.floor(modal.dateMonth/12),month=modal.dateMonth%12,marked=new Set();
+  var year=Math.floor(modal.dateMonth/12),month=modal.dateMonth%12,marked=new Map();
   var first=(new Date(year,month,1).getDay()+6)%7,days=new Date(year,month+1,0).getDate();
   var html='<div class="st-date-nav"><button type="button" data-date-step="-1" onclick="ST.stepDateMonth(-1)" aria-label="Предыдущий месяц">‹</button><strong aria-live="polite">'+monthName(month)+' '+year+'</strong><button type="button" data-date-step="1" onclick="ST.stepDateMonth(1)" aria-label="Следующий месяц">›</button></div><div class="st-date-days">';
   ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].forEach(function(day){html+='<span class="st-date-weekday">'+day+'</span>';});
   html+='<span aria-hidden="true"></span>'.repeat(first);
   for(var day=1;day<=days;day++){
     var key=dateKey(year,month,day);
-    var types=['sessionDate','guidedDate','exerciseMove'].includes(modal.type)?Array.from(new Set(sessionsForDate(key,modal.type==='exerciseMove').map(function(item){return item.type;}))):[];
-    if(types.length)types.forEach(function(type){marked.add(type);});
-    html+='<button type="button" data-workout-date="'+key+'" onclick="ST.chooseWorkoutDate(this.dataset.workoutDate)" aria-label="'+formatDate(key)+'" aria-pressed="'+(key===selected)+'"'+(key===today?' aria-current="date"':'')+(modal.type==='guidedDate'&&key<today?' disabled':'')+'>'+day+(types.length?'<span class="st-editor-day-dots" title="'+esc(types.map(templateTitle).join(', '))+'">'+types.map(function(type){return '<i style="background:' + markerColor(type) + '"></i>';}).join('')+'</span>':'')+'</button>';
+    const markers=new Map();
+    if(['sessionDate','guidedDate','exerciseMove'].includes(modal.type)){
+      for(const item of sessionsForDate(key,modal.type==='exerciseMove')){
+        const status=calendarWorkoutStatus(item.session);
+        const marker={type:item.type,status,label:templateTitle(item.type)+' · '+calendarStatusLabels[status]};
+        markers.set(item.type+'|'+status,marker);
+        marked.set(item.type+'|'+status,marker);
+      }
+    }
+    const entries=[...markers.values()];
+    const label=formatDate(key)+(entries.length?' · '+entries.map(marker=>marker.label).join(', '):'');
+    html+='<button type="button" data-workout-date="'+key+'" onclick="ST.chooseWorkoutDate(this.dataset.workoutDate)" aria-label="'+esc(label)+'" aria-pressed="'+(key===selected)+'"'+(key===today?' aria-current="date"':'')+(modal.type==='guidedDate'&&key<today?' disabled':'')+'>'+day+(entries.length?'<span class="st-editor-day-dots" aria-hidden="true">'+entries.map(renderCalendarMarker).join('')+'</span>':'')+'</button>';
   }
-  return html+'</div>'+(marked.size?'<div class="st-calendar-legend">'+Array.from(marked).map(function(type){return '<span class="st-legend-item"><i class="st-legend-dot" style="background:' + markerColor(type) + '"></i>'+esc(templateTitle(type))+'</span>';}).join('')+'</div>':'');
+  return html+'</div>'+(marked.size?'<div class="st-calendar-legend">'+[...marked.values()].map(marker=>'<span class="st-legend-item">'+renderCalendarMarker(marker)+esc(marker.label)+'</span>').join('')+'</div>':'');
 }
 
 function overviewNeighbour(day,step){
@@ -6022,15 +6089,15 @@ function renderWorkoutOverview(index,overview,covered){
   var displayNumber=workoutDisplayNumber(day);
   var title=displayNumber||day.date?'Тренировка'+workoutNumberSuffix(day):'Черновик тренировки';
   var template=esc(templateTitle(day.workoutType));
-  var guided=guidedActive?.id===day.session_id;
+  var preview=day.guidedPreview===true,guided=preview||guidedActive?.id===day.session_id;
   var exercises=day.exercises.map(function(exercise,order){
     var item=catalogItemById(exercise.id)||{exercise_id:exercise.id};
     return renderHistoryExercise(index,item,order,exercise.sets.length,true);
   }).join('');
-  var closeLabel=guided?'Свернуть тренировку':'Закрыть';
+  var closeLabel=guided&&!preview?'Свернуть тренировку':'Закрыть';
   var templateChip='<span class="st-overview-template-caption" title="'+template+'">'+template+'</span>';
   var heading=guided
-    ? templateChip+'<button class="st-modal-btn st-guided-finish" onclick="ST.finishGuidedWorkout()">Завершить</button>'
+    ? templateChip+(preview?'<span></span>':'<button class="st-modal-btn st-guided-finish" onclick="ST.finishGuidedWorkout()">Завершить</button>')
     : '<div class="st-overview-identity"><h2 id="st-overview-title" class="st-modal-title" aria-label="'+esc(title)+'">'+
       (displayNumber?'№'+esc(displayNumber):'Тренировка')+'</h2>'+templateChip+'</div>'+
       '<div class="st-overview-navigation" role="group" aria-label="Листать тренировки">'+
@@ -6040,9 +6107,9 @@ function renderWorkoutOverview(index,overview,covered){
     (covered&&app.modal?.type==='workoutTime'&&app.modal.timeEditor.mode==='manual')+'" aria-haspopup="dialog" onclick="ST.openOverviewActualTime()">'+
     '<small>Факт</small><strong>'+esc(day.actualDuration??'—')+'</strong><small>мин</small></button>';
   return '<div class="st-modal-bg st-overview-screen"'+(covered?' inert':'')+'><section class="st-modal st-workout-overview st-unified-overview'+
-    (guided?' st-guided-workout':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'">'+
+    (guided?' st-guided-workout':'')+'"'+(preview?' data-guided-preview':'')+' role="dialog" aria-modal="true" aria-label="'+esc(title)+'">'+
     '<header class="st-overview-header st-modal-heading">'+heading+
-    '<button type="button" class="st-overview-icon st-modal-close" onclick="ST.closeModal()" aria-label="'+closeLabel+'" title="'+closeLabel+'">'+journalIcon(guided?'collapse':'close')+'</button></header>'+
+    '<button type="button" class="st-overview-icon st-modal-close" onclick="ST.closeModal()" aria-label="'+closeLabel+'" title="'+closeLabel+'">'+journalIcon(guided&&!preview?'collapse':'close')+'</button></header>'+
     '<div class="st-overview-body" data-workout-id="'+esc(day.session_id)+'"><div class="st-overview-content">'+
     '<div class="st-guided-date-strip">'+journalDateField(index,day)+
     '<button type="button" class="st-guided-estimate" aria-label="Время и расход" aria-expanded="'+(overview.energyOpen===true)+'" onclick="ST.toggleOverviewEnergy()">'+
@@ -6140,7 +6207,7 @@ function renderModal(){
   }
   if(['sessionDate','guidedDate'].includes(app.modal?.type)){
     var dateSession=app.modal.type==='sessionDate'?modalWorkout():null;
-    var dateHeading=app.modal.type==='guidedDate'?'Дата · '+templateTitle(app.modal.workoutType):'Дата тренировки'+(dateSession?workoutNumberSuffix(dateSession):'');
+    var dateHeading=app.modal.type==='guidedDate'?'Укажите дату тренировки':'Дата тренировки'+(dateSession?workoutNumberSuffix(dateSession):'');
     if(app.modal.type==='sessionDate'&&!dateSession)return '';
     return '<div class="st-modal-bg"><form novalidate class="st-modal st-date-modal" role="dialog" aria-modal="true" aria-label="Дата тренировки" onsubmit="ST.saveDate(event)"><header class="st-modal-heading"><div class="st-modal-title">'+esc(dateHeading)+'</div><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header><div class="st-date-entry"><input id="st-session-date-text" type="text" inputmode="numeric" autocomplete="off" maxlength="10" aria-label="Дата в формате дд.мм.гггг" placeholder="дд.мм.гггг" value="'+esc(app.modal.dateDraft)+'" oninput="ST.changeDateDraft(this.value)"><button type="button" class="st-modal-btn st-date-today" onclick="ST.chooseWorkoutDate()">Выбрать сегодня</button></div><p id="st-session-date-error" class="st-date-error" role="alert">'+esc(app.modal.error||'')+'</p>'+renderDatePicker(app.modal)+'</form></div>';
   }
@@ -6231,7 +6298,7 @@ function renderModal(){
   if(app.modal.type === 'tutorial'){
     return '<section class="st-tutorial-frame" role="dialog" aria-modal="true" aria-label="Как пользоваться тренировками">'+
       renderInternalHeader('Как пользоваться тренировками',{close:true,backLabel:'Закрыть справку',active:'tutorial'})+
-      '<iframe src="/assets/strength-tutorial/index.html?v=14" title="Справка по силовым тренировкам" onload="ST.alignTutorialHeader(this)"></iframe></section>';
+      '<iframe src="/assets/strength-tutorial/index.html?v=15" title="Справка по силовым тренировкам" onload="ST.alignTutorialHeader(this)"></iframe></section>';
   }
 
   if(app.modal.type === 'exerciseInfo'){
@@ -6618,6 +6685,7 @@ window.ST = {
     if(app.modal?.type!=='workoutOverview')return;
     if(hasSaveConflict())return;
     const day=modalWorkout();
+    if(day?.guidedPreview){ST.openDatePicker(currentWorkout().sessions.indexOf(day));return;}
     if(day)openWorkoutTimePopup('manual',day.actualDuration);
   },
   toggleOverviewEnergy:function(){
@@ -6828,6 +6896,15 @@ window.ST = {
     if(event)event.preventDefault();
     var day=currentWorkout().sessions[index];
     if(!day)return;
+    if(day.guidedPreview){
+      const date=todayKey(),[year,month]=date.split('-').map(Number);
+      app.rpeMenu=null;
+      app.modal={type:'guidedDate',workoutType:day.workoutType,sessionId:day.session_id,
+        dateDraft:formatDate(date),dateMonth:year*12+month-1,returnOverview:app.modal};
+      renderWithoutViewportJump();
+      root.querySelector('.st-date-days [aria-pressed="true"],.st-date-days [aria-current="date"]')?.focus({preventScroll:true});
+      return;
+    }
     var parts=(day.date||todayKey()).split('-');
     app.rpeMenu=null;
     app.modal={type:'sessionDate',sessionId:day.session_id,dateDraft:formatDate(day.date)||'',dateMonth:Number(parts[0])*12+Number(parts[1])-1,returnOverview:app.modal?.type==='workoutOverview'?app.modal:null};
@@ -7519,7 +7596,7 @@ window.ST = {
     app.selectedIndex=index;
     app.modal={type:'workoutOverview',sessionId:day.session_id,returnSessionId:day.session_id,exerciseId:trigger.dataset.overviewExercise};
     renderWithoutViewportJump();
-    refreshWorkoutEnergy();
+    if(!day.guidedPreview)refreshWorkoutEnergy();
     root.querySelector('.st-workout-overview .st-modal-close')?.focus({preventScroll:true});
   },
   selectSession:function(index){
@@ -7648,7 +7725,7 @@ window.ST = {
     renderWithoutViewportJump();
     root.querySelector('[data-guided-type]')?.focus({preventScroll:true});
   },
-  chooseGuidedTemplate:function(type){
+  chooseGuidedTemplate:async function(type){
     const modal=app.modal;
     if(guidedLoading||modal?.type!=='guidedTemplates'||hasSaveConflict())return;
     if(!app.templates.some(item=>Number(item.workout_type)===type&&item.active!==false&&!item.hidden))return;
@@ -7660,13 +7737,50 @@ window.ST = {
       renderWithoutViewportJump();
       return;
     }
-    const date=todayKey();
-    const [year,month]=date.split('-').map(Number);
-    app.modal={type:'guidedDate',workoutType:type,dateDraft:formatDate(date),dateMonth:year*12+month-1};
-    renderWithoutViewportJump();
-    root.querySelector('.st-date-days [aria-pressed="true"],.st-date-days [aria-current="date"]')?.focus({preventScroll:true});
+    const generation=clientLoadGeneration,date=todayKey();
+    guidedLoading=true;
+    try{
+      const catalogue=ensureTemplate(type).catch(()=>null);
+      if(!Object.hasOwn(app.templateCatalogIds,type))await catalogue;
+      if(generation!==clientLoadGeneration||app.modal!==modal)return;
+      const items=guidedTemplateCatalog(type,date);
+      const sessions=currentWorkout().sessions;
+      const next=nextGuidedSession(type,date,items);
+      if(!items.length&&next===undefined){ST.openTemplates();return;}
+      const source=sessions[next];
+      const hasPreparedPlan=source?.queuedPlan&&source.exercises.some(exercise=>exercise.sets.some(set=>
+        !blank(set.planReps)||!blank(set.planWeight)));
+      let model=null;
+      if(!hasPreparedPlan){
+        let timeout;
+        model=await Promise.race([
+          import('/assets/strength-progression-model.mjs?v=20261121-repeat-facts').catch(()=>null),
+          new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),2500);})
+        ]).finally(()=>clearTimeout(timeout));
+      }
+      if(generation!==clientLoadGeneration||app.modal!==modal)return;
+      const index=source?sessions.length:appendTemplateSession(type,items,true);
+      if(source)sessions.push({...cloneValue(source),session_id:newSessionId(),number:null,date:''});
+      const day=sessions[index];
+      day.guidedPreview=true;
+      day.guidedSourceId=source?.session_id;
+      app.guidedPreviewId=day.session_id;
+      if(!hasPreparedPlan){
+        day.date=date;
+        try{guidedPlan(index,model,!!source);}
+        finally{day.date='';}
+      }
+      ST.openWorkoutOverview(index,{dataset:{}});
+    }catch(error){
+      if(app.modal===modal){
+        modal.error='Не удалось открыть шаблон. Повторите попытку.';
+        renderWithoutViewportJump();
+      }
+    }finally{
+      if(generation===clientLoadGeneration)guidedLoading=false;
+    }
   },
-  confirmGuidedDate:async function(date){
+  confirmGuidedDate:function(date){
     const modal=app.modal;
     if(guidedLoading||app.creatingSession||modal?.type!=='guidedDate'||!date||hasSaveConflict())return;
     if(date<todayKey()){
@@ -7675,71 +7789,46 @@ window.ST = {
       root.querySelector('#st-session-date-text')?.focus({preventScroll:true});
       return;
     }
-    const type=modal.workoutType;
     const previous=activeGuidedDay();
     if(previous&&guidedSessionHasFact(previous))return;
-    delete modal.error;
-    modal.dateDraft=formatDate(date);
-    guidedLoading=true;
-    const generation=clientLoadGeneration;
-    renderWithoutViewportJump();
-    try{
-      const catalogue=ensureTemplate(type).catch(()=>null);
-      if(!Object.hasOwn(app.templateCatalogIds,type))await catalogue;
-      if(generation!==clientLoadGeneration||app.modal!==modal)return;
-      const items=guidedTemplateCatalog(type,date);
-      const sessions=currentWorkout().sessions;
-      const next=nextGuidedSession(type,date,items);
-      if(!items.length&&next===undefined){
-        ST.openTemplates();
-        return;
-      }
-      const hasPreparedPlan=day=>day?.queuedPlan&&day.exercises.some(exercise=>exercise.sets.some(set=>
-        !blank(set.planReps)||!blank(set.planWeight)));
-      let model=null;
-      if(!hasPreparedPlan(sessions[next])){
-        let modelTimeout;
-        model=await Promise.race([
-          import('/assets/strength-progression-model.mjs?v=20261121-repeat-facts').catch(()=>null),
-          new Promise(resolve=>{modelTimeout=setTimeout(()=>resolve(null),2500);})
-        ]).finally(()=>clearTimeout(modelTimeout));
-      }
-      if(generation!==clientLoadGeneration||app.modal!==modal)return;
-      if(date<todayKey()){
-        modal.error='Выберите сегодня или более позднюю дату.';
-        return;
-      }
-      let index=nextGuidedSession(type,date,items);
-      app.workoutType=type;
-      app.allExercises=false;
-      app.mainTab='training';
-      const reuse=index!==undefined;
-      rememberUndo();
-      if(!reuse){
-        index=appendTemplateSession(type,items,true);
-        app.creatingSession=sessions[index].session_id;
-      }
-      const day=sessions[index];
-      if(day.guidedOpenedAt==null||day.guidedOriginalDate===null)day.guidedOriginalDate=day.date;
-      day.date=date;
-      if(!hasPreparedPlan(day))guidedPlan(index,model,reuse);
-      day.guidedOpenedAt=Date.now();
-      day.guidedLastFactAt=null;
-      day.guidedFinishedAt=null;
-      guidedActive={id:day.session_id,lastFact:null};
-      saveSessionNow(index);
-      if(previous&&previous!==day&&!guidedSessionHasFact(previous)){
-        resetGuidedOpening(previous);
-        const previousIndex=currentWorkout().sessions.indexOf(previous);
-        if(previousIndex>=0)saveSessionNow(previousIndex);
-      }
-      ST.openWorkoutOverview(index,{dataset:{}});
-    }catch(error){
-      if(app.modal===modal)modal.error='Не удалось открыть шаблон. Повторите попытку.';
-    }finally{
-      if(generation===clientLoadGeneration)guidedLoading=false;
-      if(app.modal===modal)renderWithoutViewportJump();
+    const sessions=currentWorkout().sessions;
+    const preview=sessions.find(day=>day.session_id===app.guidedPreviewId);
+    if(!preview?.guidedPreview)return;
+    const source=sessions.find(day=>day.session_id===preview.guidedSourceId);
+    if(preview.guidedSourceId&&(!source||guidedSessionHasFact(source)||source.guidedFinishedAt!=null||source.timerFinishedAt!=null)){
+      modal.error='Этот план уже изменён. Откройте шаблон заново.';
+      renderWithoutViewportJump();
+      return;
     }
+    discardGuidedPreview();
+    rememberUndo();
+    const day=source||preview;
+    if(source){
+      day.exercises=preview.exercises;
+    }else{
+      delete day.guidedPreview;
+      delete day.guidedSourceId;
+      sessions.push(day);
+      app.journalPendingIds.add(day.session_id);
+      app.creatingSession=day.session_id;
+    }
+    if(day.guidedOpenedAt==null||day.guidedOriginalDate===null)day.guidedOriginalDate=day.date;
+    day.date=date;
+    day.guidedOpenedAt=Date.now();
+    day.guidedLastFactAt=null;
+    day.guidedFinishedAt=null;
+    app.workoutType=day.workoutType;
+    app.allExercises=false;
+    app.mainTab='training';
+    guidedActive={id:day.session_id,lastFact:null};
+    const index=sessions.indexOf(day);
+    saveSessionNow(index);
+    if(previous&&previous!==day&&!guidedSessionHasFact(previous)){
+      resetGuidedOpening(previous);
+      const previousIndex=sessions.indexOf(previous);
+      if(previousIndex>=0)saveSessionNow(previousIndex);
+    }
+    ST.openWorkoutOverview(index,{dataset:{}});
   },
   resumeGuidedWorkout:function(){
     const index=currentWorkout().sessions.findIndex(day=>day.session_id===guidedActive?.id);
@@ -7857,12 +7946,20 @@ window.ST = {
 
   sizeSetField:sizeSetField,
   numberClick:function(event,index,isPlan){
-  if(!isPlan && clientLocked(index)){event.preventDefault();event.target.blur();warnWorkoutDate(index);return false;}
+  const preview=currentWorkout().sessions[index]?.guidedPreview;
+  if(preview&&event.type==='focus')return true;
+  if((!isPlan||preview)&&clientLocked(index)){event.preventDefault();event.target.blur();warnWorkoutDate(index);return false;}
   var field=event.target,selectAll=event.pointerType==='mouse' || (!event.pointerType && window.matchMedia('(pointer:fine)').matches);
   function placeCursor(){if(field.isConnected){try{if(selectAll)field.select();else{var end=field.value.length;field.setSelectionRange(end,end);}}catch(e){}}}
   if(event.type==='focus'){if(selectAll)placeCursor();}else requestAnimationFrame(placeCursor);return true;
 },
 
+
+  guidedFieldKey:function(event,index){
+    if(event.ctrlKey||event.metaKey||event.altKey||!(event.key.length===1||event.key==='Enter'))return;
+    event.preventDefault();
+    warnWorkoutDate(index);
+  },
 
   changeField:function(
     index,
@@ -8707,6 +8804,14 @@ window.ST = {
    GLOBAL CLICK
 ========================================================= */
 
+root.addEventListener('click',function(event){
+  const control=event.target.closest('[data-guided-preview] .st-modern-editor button');
+  if(!control||app.modal?.type!=='workoutOverview')return;
+  event.preventDefault();
+  event.stopPropagation();
+  const index=currentWorkout().sessions.findIndex(day=>day.session_id===app.modal.sessionId);
+  if(index>=0)warnWorkoutDate(index);
+},true);
 document.addEventListener(
   'click',
   function(event){

@@ -29,8 +29,8 @@ const scenarios=[
     draft('old-active',3,today),draft('different-date',7,tomorrow),draft('earlier-blank',8,today,''),
     {...draft('next-plan',9,'',''),weight:42},draft('later-plan',10,today),draft('latest-plan',12),
   ]},
-  {label:'confirmed future date',width:430, expected:'next-day-plan', date:tomorrow, drafts:[
-    draft('today-plan',7,today),draft('next-day-plan',8,tomorrow),
+  {label:'confirming a future date preserves the opened plan',width:430, expected:'today-plan', date:tomorrow, drafts:[
+    {...draft('today-plan',7,today,12),queued_plan:true},draft('next-day-plan',8,tomorrow,15),
   ]},
   {label:'unnumbered plan with an extra exercise',width:350, expected:'fresh-undated', drafts:[
     {...draft('fresh-undated',null),created_at:today+'T11:00:00Z',exercises:[...catalogue[1],'press']},
@@ -151,15 +151,49 @@ try{
       await page.getByRole('button',{name:'Начать',exact:true}).click();
     }
     await template.waitFor();
+    if(scenario.legacy||type===4)await page.route('**/assets/strength-progression-model.mjs*',route=>route.abort());
+    if(type===3)await page.route('**/assets/strength-progression-model.mjs*',()=>{});
     await template.click();
+    const preview=page.locator('[data-guided-preview]');
+    await preview.waitFor();
+    assert.equal(writes.length,0);
+    assert.equal(await page.locator('.st-date-modal').count(),0);
+    if(scenario.legacy){
+      await preview.getByRole('button',{name:'Закрыть',exact:true}).click();
+      await preview.waitFor({state:'detached'});
+      assert.equal(writes.length,0);
+      await page.getByRole('button',{name:'Начать новую тренировку',exact:true}).click();
+      await template.click();
+      await preview.locator('input[data-field="factReps"]').first().click();
+      await page.locator('.st-date-modal').getByRole('button',{name:'Закрыть',exact:true}).click();
+      await preview.waitFor();
+      await page.locator('.st-date-modal').waitFor({state:'detached'});
+      assert.equal(writes.length,0);
+    }
+    const previewPlan=await preview.locator('input[data-field="planReps"]').evaluateAll(fields=>fields.map(field=>field.value));
+    const firstFact=preview.locator('input[data-field="factReps"]').first();
+    if(scenario.legacy){
+      await firstFact.focus();
+      assert.equal(await page.locator('.st-date-modal').count(),0);
+      await firstFact.press('1');
+    }else{
+      await firstFact.click();
+    }
     assert.equal(await page.locator('.st-date-days [aria-pressed=true]').getAttribute('data-workout-date'),today);
+    if(scenario.legacy){
+      const calendarDay=page.locator('.st-date-days [aria-current="date"]');
+      const planned=calendarDay.locator('.st-calendar-marker[data-calendar-status="planned"]');
+      const done=calendarDay.locator('.st-calendar-marker[data-calendar-status="done"]');
+      assert((await planned.first().getAttribute('title')).includes('Запланирована'));
+      assert((await done.first().getAttribute('title')).includes('Выполнена'));
+      assert.equal(await planned.first().evaluate(node=>getComputedStyle(node).backgroundColor),'rgba(0, 0, 0, 0)');
+      assert.notEqual(await done.first().evaluate(node=>getComputedStyle(node).backgroundColor),'rgba(0, 0, 0, 0)');
+    }
     assert(await page.locator('.st-date-days [data-workout-date="'+yesterday+'"]').isDisabled());
     await page.locator('#st-session-date-text').fill('14.12.2026');
     await page.locator('#st-session-date-text').press('Enter');
     await page.getByRole('alert').filter({hasText:'Выберите сегодня или более позднюю дату.'}).waitFor();
     assert.equal(writes.length,0);
-    if(scenario.legacy||type===4)await page.route('**/assets/strength-progression-model.mjs*',route=>route.abort());
-    if(type===3)await page.route('**/assets/strength-progression-model.mjs*',()=>{});
     const saved=page.waitForResponse(response=>response.request().method()==='POST',{timeout:6000});
     if(scenario.legacy){
       await page.evaluate(date=>{
@@ -175,6 +209,8 @@ try{
     await page.locator('.st-guided-workout').waitFor();
     assert.equal(await page.locator('.st-guided-workout .st-overview-template-caption').textContent(),templates[type-1].title);
     assert.equal(await page.locator('.st-guided-workout article').count(),exercises.length);
+    assert.deepEqual(await page.locator('.st-guided-workout input[data-field="planReps"]').evaluateAll(
+      fields=>fields.map(field=>field.value)),previewPlan);
     const start=writes[0];
     assert.equal(start.workout_type,type);
     assert.equal(start.session.date,scenario.date||today);
@@ -209,6 +245,7 @@ try{
       await page.clock.setFixedTime(new Date(tomorrow+'T12:00:00Z'));
       await page.getByRole('button',{name:'Продолжить тренировку',exact:true}).click();
       await template.click();
+      await preview.locator('input[data-field="factReps"]').first().click();
       assert.equal(await page.locator('.st-date-days [aria-pressed=true]').getAttribute('data-workout-date'),tomorrow);
       const restarted=page.waitForResponse(response=>response.request().method()==='POST'&&
         response.request().postDataJSON().session.date===tomorrow);
