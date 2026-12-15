@@ -4138,7 +4138,7 @@ function guidedSessionHasFact(session){
 }
 
 function guidedMatchesTemplate(session,items){
-  return session.exercises.length===items.length&&
+  return items.length>0&&
     items.every(item=>Boolean(findExercise(session,item.exercise_id)));
 }
 

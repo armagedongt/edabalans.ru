@@ -26,8 +26,8 @@ const scenarios=[
   {label:'confirmed future date',width:350, expected:'next-day-plan', date:tomorrow, drafts:[
     draft('today-plan',7,today),draft('next-day-plan',8,tomorrow),
   ]},
-  {label:'unnumbered plan created after the last recorded workout',width:350, expected:'fresh-undated', drafts:[
-    {...draft('fresh-undated',null),created_at:today+'T11:00:00Z'},
+  {label:'unnumbered plan with an extra exercise',width:350, expected:'fresh-undated', drafts:[
+    {...draft('fresh-undated',null),created_at:today+'T11:00:00Z',exercises:[...catalogue[1],'press']},
   ]},
   {label:'newest blank draft when no plan is scheduled',width:350, expected:'latest-blank', drafts:[
     draft('older-blank',7,today,''),draft('latest-blank',8,today,''),
@@ -90,7 +90,8 @@ try{
     });
     await page.goto(origin+'/training');
     const type=scenario.type||1;
-    const exercises=catalogue[type];
+    const savedDraft=scenario.drafts?.find(day=>day.session_id===scenario.expected);
+    const exercises=savedDraft?.exercises||catalogue[type];
     const template=page.locator('[data-guided-type="'+type+'"]');
     if(scenario.label==='switch'){
       await page.getByRole('button',{name:'Продолжить тренировку',exact:true}).click();
@@ -128,7 +129,6 @@ try{
     assert.deepEqual(start.session.exercises.map(item=>item.exercise_id),exercises);
     if(scenario.expected){
       assert.equal(start.session.session_id,scenario.expected);
-      const savedDraft=scenario.drafts.find(day=>day.session_id===scenario.expected);
       if(savedDraft.plan)assert(start.session.exercises.every(item=>item.sets[0].plan_reps===savedDraft.plan));
       if(savedDraft.weight)assert(start.session.exercises.every(item=>item.sets[0].plan_weight===savedDraft.weight));
     }
