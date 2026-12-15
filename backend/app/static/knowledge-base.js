@@ -4,7 +4,7 @@
   var knownPaths=new Set(),currentPath='',currentModule='',currentView='map',searchTimer=0,catalogData=null,projectMap=null;
   function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function hashValue(){try{return decodeURIComponent(location.hash.slice(1))}catch(e){return''}}
-  function requestedView(){var view=new URLSearchParams(location.search).get('view');return['map','documents','guide','plans','technical'].indexOf(view)>=0?view:'map'}
+  function requestedView(){var view=new URLSearchParams(location.search).get('view'),hash=hashValue();if(['map','documents','guide','plans','technical'].indexOf(view)>=0)return view;return hash&&!hash.endsWith('.md')?'map':'guide'}
   function closeMenu(){sidebar.classList.remove('open');overlay.hidden=true;menu.setAttribute('aria-expanded','false')}
   function showNotice(message){notice.innerHTML=esc(message)+' <button type="button">Открыть документы</button>';notice.hidden=false;notice.querySelector('button').onclick=function(){setView('documents')}}
   function clearNotice(){notice.hidden=true;notice.textContent=''}
@@ -56,7 +56,7 @@
   function openInitialDocument(){
     var requested=hashValue();if(requested&&knownPaths.has(requested)){loadDocument(requested);return}
     var preferred='';
-    if(currentView==='guide')preferred=Array.from(knownPaths).find(function(path){return path.endsWith('/OWNER_PROJECT_GUIDE.md')})||'docs/README.md';
+    if(currentView==='guide')preferred='docs/knowledge-base/README.md';
     if(currentView==='technical')preferred='docs/OPERATIONS.md';
     var sections=catalogData?filteredSections(catalogData):[],first=sections[0]&&sections[0].documents[0];
     loadDocument(knownPaths.has(preferred)?preferred:(first&&first.path));

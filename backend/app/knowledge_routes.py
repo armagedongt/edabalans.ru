@@ -218,8 +218,8 @@ def knowledge_document(
         raise HTTPException(status_code=404, detail="document not found")
     content = source.read_text(encoding="utf-8")
     meta = document_meta(source, source.parent)
-    # Markdown comes only from the private, version-controlled repository and is
-    # available only through the admin session. Raw HTML is therefore trusted here.
+    # Only reviewed, version-controlled project documents are allowed here.
+    # Do not use this renderer for uploaded files or external skill snapshots.
     html = markdown.markdown(content, extensions=["extra", "sane_lists", "toc"])
     return {
         "path": path,
