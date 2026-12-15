@@ -815,6 +815,7 @@ Production использует `TELEGRAM_API_BASE_URL` и `TELEGRAM_GATEWAY_TOK
 входит в рабочую цепочку Telegram: 09.09.2026 маршрут от российской VM к её IP
 одновременно терял TCP-соединения на `22` и `3128`, хотя сама европейская VM и её
 выход к Telegram оставались исправны. Relay устраняет эту сетевую границу.
+Для обновления Worker из Codex см. [вход Wrangler по коду устройства](../infra/monitoring/cloudflare-telegram-relay/README.md#вход-wrangler-через-codex).
 
 Проверки без вывода токена:
 
