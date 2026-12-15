@@ -8,13 +8,15 @@ const origin='http://127.0.0.1:8897';
 const today='2026-12-15', yesterday='2026-12-14';
 const opened=Date.parse(today+'T10:00:00Z');
 const user={user_id:'guided-fixture',email:'guided@example.test',can_coach:true,can_calculate_progression:true};
-const templates=['Верх','Ноги','Пустой'].map((title,i)=>({workout_type:i+1,title,active:true,sort_order:i+1}));
-const catalogue={1:['bench','pull'],2:['squat','press'],3:[]};
+const templates=['Верх','Ноги','Без каталога','Без истории'].map((title,i)=>({workout_type:i+1,title,active:true,sort_order:i+1}));
+const catalogue={1:['bench','pull'],2:['squat','press'],3:[],4:[]};
 const exercise=id=>({exercise_id:id,exercise_name:id,active:true,source:'base',energy_category:'light',energy_unit:'reps'});
 const scenarios=[
   {label:'incomplete',width:350, expected:null, active:'incomplete', legacy:true},
   {label:'reuse',width:1440, expected:'valid'},
   {label:'switch',width:350, expected:null, active:'other'},
+  {label:'catalogue unavailable',width:350,type:3,expected:null},
+  {label:'empty without history',width:350,type:4,expected:null},
 ];
 const browser=await chromium.launch();
 try{
@@ -23,7 +25,8 @@ try{
       {session_id:'historical',workout_type:1,session_number:1,date:yesterday,exercises:['bench','pull']},
       {session_id:'incomplete',workout_type:1,session_number:2,date:scenario.legacy?today:'',exercises:['bench']},
       {session_id:'other',workout_type:2,session_number:3,date:today,exercises:['squat','press']},
-      {session_id:'partial',workout_type:1,session_number:4,date:today,exercises:['bench','pull'],fact:true}
+      {session_id:'partial',workout_type:1,session_number:4,date:today,exercises:['bench','pull'],fact:true},
+      {session_id:'old-third',workout_type:3,session_number:5,date:yesterday,exercises:['first','second']}
     ];
     if(scenario.expected)rows.push({session_id:scenario.expected,workout_type:1,date:'',exercises:['bench','pull']});
     const page=await browser.newPage({viewport:{width:scenario.width,height:900},timezoneId:'Europe/Moscow'});
@@ -45,6 +48,7 @@ try{
         if(action==='openUser')return route.fulfill({json:{ok:true,user}});
         if(action==='getWorkoutEnergy')return route.fulfill({json:{ok:true}});
         const type=Number(url.searchParams.get('type'))||1;
+        if(scenario.type===3&&type===3)return route.fulfill({status:503,json:{ok:false,error:'Тестовый сбой каталога'}});
         const workout={selected_type:type,version:1,workout_types:templates,
           exercise_catalog:catalogue[type].map(exercise),
           sessions:rows.map(({exercises,fact,...day})=>({...day,source:'app',guided_opened_at:day.session_id===scenario.active?opened:null})),
@@ -63,21 +67,15 @@ try{
       }catch{return route.fulfill({status:404});}
     });
     await page.goto(origin+'/training');
-    const template=page.locator('[data-guided-type="1"]');
+    const type=scenario.type||1;
+    const exercises=type===4?[]:type===3?['first','second']:['bench','pull'];
+    const template=page.locator('[data-guided-type="'+type+'"]');
     if(scenario.label==='switch'){
       await page.getByRole('button',{name:'Продолжить тренировку',exact:true}).click();
     }else{
       await page.getByRole('button',{name:'Начать',exact:true}).click();
     }
     await template.waitFor();
-    if(scenario.legacy){
-      await page.locator('[data-guided-type="3"]').click();
-      await page.getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
-      await page.getByRole('alert').filter({hasText:'В этом шаблоне пока нет упражнений.'}).waitFor();
-      assert.equal(writes.length,0);
-      await page.keyboard.press('Escape');
-      await page.getByRole('button',{name:'Начать новую тренировку',exact:true}).click();
-    }
     await template.click();
     assert.equal(await page.locator('.st-date-days [aria-pressed=true]').getAttribute('data-workout-date'),today);
     assert(await page.locator('.st-date-days [data-workout-date="'+yesterday+'"]').isDisabled());
@@ -86,7 +84,8 @@ try{
     await page.getByRole('alert').filter({hasText:'Выберите сегодня или более позднюю дату.'}).waitFor();
     assert.equal(writes.length,0);
     if(scenario.legacy)await page.route('**/assets/strength-progression-model.mjs*',route=>route.abort());
-    const saved=page.waitForResponse(response=>response.request().method()==='POST');
+    if(type===3)await page.route('**/assets/strength-progression-model.mjs*',()=>{});
+    const saved=page.waitForResponse(response=>response.request().method()==='POST',{timeout:6000});
     if(scenario.legacy){
       await page.evaluate(date=>{
         ST.chooseWorkoutDate(date);
@@ -97,15 +96,16 @@ try{
     }
     assert((await saved).ok());
     await page.locator('.st-guided-workout').waitFor();
-    assert.equal(await page.locator('.st-guided-workout .st-overview-template-caption').textContent(),'Верх');
-    assert.equal(await page.locator('.st-guided-workout article').count(),2);
+    assert.equal(await page.locator('.st-guided-workout .st-overview-template-caption').textContent(),templates[type-1].title);
+    assert.equal(await page.locator('.st-guided-workout article').count(),exercises.length);
     const start=writes[0];
-    assert.equal(start.workout_type,1);
+    assert.equal(start.workout_type,type);
     assert.equal(start.session.date,today);
-    assert.deepEqual(start.session.exercises.map(item=>item.exercise_id),['bench','pull']);
+    assert.deepEqual(start.session.exercises.map(item=>item.exercise_id),exercises);
     if(scenario.expected)assert.equal(start.session.session_id,scenario.expected);
     else assert(!rows.some(day=>day.session_id===start.session.session_id));
-    if(scenario.legacy)assert(start.session.exercises.every(item=>item.sets.some(set=>set.plan_reps>0)));
+    if(scenario.legacy||type===3)assert(start.session.exercises.every(item=>item.sets.some(set=>set.plan_reps>0)));
+    if(type===4)assert(await page.getByRole('button',{name:'Добавить упражнение',exact:true}).isVisible());
     if(scenario.label==='switch'){
       await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
       const prior=writes.find(item=>item.session.session_id==='other');
@@ -117,5 +117,5 @@ try{
     assert.deepEqual(errors,[]);
     await page.close();
   }
-  console.log('Guided start rejects past dates, skips incomplete records, reuses complete drafts and honours the chosen template.');
+  console.log('Guided start rejects past dates, skips incomplete records, reuses complete drafts and falls back when templates or formulas are unavailable.');
 }finally{await browser.close();}
