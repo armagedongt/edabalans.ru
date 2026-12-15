@@ -2842,7 +2842,8 @@ def test_offer_simulator_is_generated_from_runtime_css_and_product_catalog():
     ).read_text(encoding="utf-8")
     assert runtime_css in rendered
     assert runtime_js in rendered
-    assert "class=\"mc-offer-card mc-offer-card--compact' + featured + '\"" in rendered
+    assert 'mc-offer-card mc-offer-card--compact' in runtime_js
+    assert 'mc-offer-card--bundle' in runtime_js
     assert "productPresentationMarkup" in rendered
     assert "headerMarkup:offerPageHeaderMarkup" in rendered
     assert "function saleDialog(" in rendered
