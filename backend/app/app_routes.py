@@ -993,6 +993,7 @@ def app_asset(asset_name: str) -> FileResponse:
         filename = asset_name.removeprefix("article-")
         return public_asset(STATIC_DIR.parents[2] / "content" / "article-components" / filename)
     if asset_name not in {
+        "admin-workspaces.css", "admin-workspaces.js",
         "dqs-favicon.svg", "strength-favicon.svg", "metabolism-favicon.svg",
         "strength-journal.css", "strength-journal-model.js", "strength-template-board.js", "strength-progression-model.mjs", "strength-energy.js", "strength-energy-guide.js", "metabolism-basal.js", "app-client-picker.mjs", "messenger-connection.mjs",
         "strength.webmanifest", "strength-pwa-180.png", "strength-pwa-192.png", "strength-pwa-512.png",

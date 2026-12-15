@@ -2,6 +2,7 @@ import json
 import os
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 os.environ.setdefault(
     "DATABASE_URL",
@@ -1488,3 +1489,26 @@ def test_account_install_covers_courses_and_apps_with_a_stable_private_entry():
         assert asset.headers['content-type'].startswith('image/png')
         assert 'x'.join(map(str, Image.open(io.BytesIO(asset.content)).size)) == icon['sizes']
     assert client.get('/assets/unknown.webmanifest').status_code == 404
+
+
+def test_brandbook_shared_admin_navigation_is_public_without_opening_admin_assets() -> None:
+    page = client.get("/preview/app-visual-catalog/brandbook")
+    assert page.status_code == 200
+    static_dir = Path(__file__).resolve().parents[1] / "app" / "static"
+    expected = {"admin-workspaces.css": "text/css", "admin-workspaces.js": "javascript"}
+    references = re.findall(r'<(?:link|script)\b[^>]*(?:href|src)="([^"]+)"', page.text)
+    urls = [url for url in references if urlsplit(url).path.rsplit("/", 1)[-1] in expected]
+    assert len(urls) == 2
+    assert {urlsplit(url).path for url in urls} == {"/assets/" + name for name in expected}
+    for url in urls:
+        parts = urlsplit(url)
+        assert not parts.netloc
+        name = parts.path.rsplit("/", 1)[-1]
+        asset = client.get(url)
+        assert asset.status_code == 200, url
+        assert expected[name] in asset.headers["content-type"]
+        assert asset.content == (static_dir / name).read_bytes()
+        assert client.get("/admin/static/" + name).status_code == 401
+    assert client.get("/assets/admin.js").status_code == 404
+    assert client.get("/assets/unknown.css").status_code == 404
+    assert client.get("/assets/client-dashboard.js").status_code == 404
