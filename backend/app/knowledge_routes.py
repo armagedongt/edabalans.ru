@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from functools import lru_cache
 from typing import Any
+from urllib.parse import quote
 
 import markdown
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -173,10 +174,22 @@ def read_project_map(path: Path | None = None) -> dict[str, Any]:
 @lru_cache(maxsize=1)
 def _navigation_snapshot(path: str, modified: int, size: int) -> dict[str, Any]:
     data = read_project_map(Path(path))
-    return {"modules": [
-        {"id": module["id"], "admin_catalog": module["admin_catalog"]}
-        for module in data["modules"] if module.get("admin_catalog")
-    ]}
+    modules = []
+    for module in data["modules"]:
+        catalog = []
+        for item in module.get("admin_catalog", ()):
+            entry = dict(item)
+            guide = entry.pop("guide", None)
+            if guide:
+                entry["wiki_url"] = "/admin/knowledge-base?view=documents#" + quote(guide, safe="")
+            elif entry.get("hub_section", "project") == "project" and entry["category"] not in {
+                "knowledge", "external", "external_projects",
+            }:
+                entry["wiki_url"] = "/admin/knowledge-base?view=documents#" + quote(module["card"], safe="")
+            catalog.append(entry)
+        if catalog:
+            modules.append({"id": module["id"], "admin_catalog": catalog})
+    return {"modules": modules}
 
 
 @router.get("/admin/api/navigation")

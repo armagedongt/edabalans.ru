@@ -210,6 +210,26 @@ def test_project_map_returns_checked_in_manifest(
     assert response.json()["modules"][0]["id"] == "project-knowledge-viewer"
 
 
+def test_admin_catalog_opens_the_section_guide_without_client_context(tmp_path, monkeypatch):
+    manifest = tmp_path / "module-inventory.json"
+    payload = project_map_payload()
+    payload["modules"][0]["admin_catalog"] = [
+        {"url": "/admin/client-diary?view=apps", "category": "clients", "guide": "docs/CLIENT_DASHBOARD.md"},
+        {"url": "/admin/strength", "category": "applications"},
+        {"url": "/admin/personal/health", "category": "external", "hub_section": "personal"},
+    ]
+    write_project_map(manifest, payload=payload)
+    monkeypatch.setattr(knowledge_routes, "PROJECT_MAP_PATH", manifest)
+    client = make_client()
+    assert client.get("/admin/api/navigation").status_code == 401
+    login(client)
+
+    dashboard, strength, personal = client.get("/admin/api/navigation?user=private").json()["modules"][0]["admin_catalog"]
+    assert dashboard["wiki_url"] == "/admin/knowledge-base?view=documents#docs%2FCLIENT_DASHBOARD.md"
+    assert strength["wiki_url"] == "/admin/knowledge-base?view=documents#docs%2Fknowledge-base%2FOWNER_PROJECT_GUIDE.md"
+    assert "wiki_url" not in personal
+
+
 def test_project_map_serves_generated_repository_inventory() -> None:
     client = make_client()
     login(client)

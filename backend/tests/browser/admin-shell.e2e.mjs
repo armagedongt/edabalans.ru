@@ -17,9 +17,10 @@ const projectMap = { modules: modulesToml.split(/\r?\n(?=\[\[modules\]\])/).map(
   const catalog = block.match(/^admin_catalog\s*=\s*\[([^\]]*)\]\s*$/m)?.[1] || "";
   const admin_catalog = [...catalog.matchAll(/\{([^{}]+)\}/g)].map((entry) => {
     const item = {};
-    for (const field of entry[1].matchAll(/(category|order|url|label|description|icon|hub_section|hub_label|hub_category|hub_url)\s*=\s*(?:"((?:\\.|[^"])*)"|(\d+))/g)) {
+    for (const field of entry[1].matchAll(/(category|order|url|label|description|icon|hub_section|hub_label|hub_category|hub_url|guide)\s*=\s*(?:"((?:\\.|[^"])*)"|(\d+))/g)) {
       item[field[1]] = field[3] == null ? JSON.parse(`"${field[2]}"`) : Number(field[3]);
     }
+    if (item.guide) item.wiki_url = "/admin/knowledge-base?view=documents#" + encodeURIComponent(item.guide);
     return item;
   });
   return { id, admin_catalog };
@@ -296,6 +297,9 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
 
   assert.equal(await favorites.getAttribute("aria-selected"), "true");
   await catalog.getByRole("link", { name: /^CRM / }).waitFor();
+  const crmGuide = catalog.getByRole("link", { name: "Документация: CRM", exact: true });
+  assert.equal(await crmGuide.getAttribute("href"), "/admin/knowledge-base?view=documents#docs%2FCRM_CLIENT_BOARD.md");
+  assert.ok(await crmGuide.isVisible());
   assert.deepEqual(await catalog.locator(".hub-card strong").allTextContents(),
     ["Силовые тренировки", "Баланс продуктовых категорий", "Личный кабинет", "CRM"]);
   if (width === 390) {

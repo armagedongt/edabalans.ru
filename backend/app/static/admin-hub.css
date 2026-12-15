@@ -142,6 +142,19 @@ button:not(:disabled) { cursor: pointer; }
 }
 .hub-card:hover { border-color: #9dc8e1; box-shadow: 0 2px 6px #203f5312; }
 .hub-card-item { position: relative; }
+.hub-card-with-guide .hub-card { padding-inline-end: 85px; }
+.hub-guide {
+  position: absolute;
+  inset: 5px 41px auto auto;
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  min-width: 40px;
+  border-radius: 8px;
+  color: var(--hub-blue);
+  font-size: 13px;
+}
+#hub-panel[data-layout="list"] .hub-guide { inset-block-start: 50%; transform: translateY(-50%); }
 .hub-favorite {
   position: absolute;
   inset: 5px 5px auto auto;

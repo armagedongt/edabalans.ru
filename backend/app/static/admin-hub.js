@@ -127,6 +127,13 @@
       } else updateStar();
     });
     item.append(anchor, favorite);
+    if (entry.wiki_url && !entry.url.startsWith("/admin/knowledge-base")) {
+      const guide = element("a", "hub-guide", "Wiki");
+      guide.href = entry.wiki_url;
+      guide.setAttribute("aria-label", `Документация: ${label}`);
+      item.classList.add("hub-card-with-guide");
+      item.append(guide);
+    }
     return item;
   }
 

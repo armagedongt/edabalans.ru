@@ -578,6 +578,16 @@ def validate_registry(repo: Path, registry: dict[str, Any]) -> tuple[list[dict[s
             if not url.startswith(("/", "https://")): errors.append(f"{module_id}: admin_catalog url must be an absolute path or https URL")
             if not label or not description or not icon or not isinstance(order, int): errors.append(f"{module_id}: admin_catalog needs label, description, icon and integer order")
             entry = {"category": category, "url": url, "label": label, "description": description, "icon": icon, "order": order}
+            if "guide" in item:
+                guide = item["guide"]
+                if (not isinstance(guide, str) or not guide.startswith("docs/")
+                        or ".." in Path(guide).parts or "\\" in guide
+                        or guide == "docs/README.md"
+                        or not guide.endswith(".md") or not (repo / guide).is_file()
+                        or (guide.count("/") > 1 and not guide.startswith("docs/knowledge-base/"))):
+                    errors.append(f"{module_id}: admin_catalog guide must name an existing Wiki document")
+                else:
+                    entry["guide"] = guide
             if "hub_section" in item:
                 hub_section = item["hub_section"]
                 if hub_section not in ("project", "personal", "technical"):

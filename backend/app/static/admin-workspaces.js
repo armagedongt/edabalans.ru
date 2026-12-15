@@ -41,7 +41,7 @@
       }
     });
   }
-  for (const header of document.querySelectorAll("[data-admin-header]")) {
+  for (const header of document.querySelectorAll("[data-admin-header]:not([data-admin-guide-only])")) {
     const row = header.querySelector("[data-admin-header-row]");
     const sections = header.querySelector("[data-admin-sections]");
     const compact = matchMedia(header.classList.contains("product-workspace") ? "(max-width: 1100px)" : "(max-width: 950px)");
@@ -89,5 +89,30 @@
 
     compact.addEventListener("change", adapt);
     adapt();
+  }
+
+  const tools = document.querySelector("[data-admin-header] [data-admin-tools]");
+  const route = location.pathname;
+  if (tools && (route.startsWith("/admin/") || route === "/finance")
+      && route !== "/admin/knowledge-base") {
+    const workspace = new URL(location.href);
+    fetch("/admin/api/navigation", {credentials: "same-origin"})
+      .then(reply => reply.ok ? reply.json() : null)
+      .then(data => {
+        const entry = data?.modules.flatMap(module => module.admin_catalog).find(item => {
+          if (!item.wiki_url) return false;
+          const target = new URL(item.url, location.origin);
+          return target.origin === location.origin && target.pathname === route
+            && [...target.searchParams].every(([key, value]) => workspace.searchParams.get(key) === value);
+        });
+        if (!entry) return;
+        const link = document.createElement("a");
+        link.className = "admin-workspace-guide";
+        link.href = entry.wiki_url;
+        link.textContent = "Wiki";
+        link.setAttribute("aria-label", `Документация: ${entry.label}`);
+        tools.append(link);
+      })
+      .catch(() => { /* The catalog still links to the guide. */ });
   }
 })();

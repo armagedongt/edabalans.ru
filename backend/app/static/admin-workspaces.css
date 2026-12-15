@@ -296,3 +296,15 @@ header.bar[data-admin-header] .bar-inner .add-person{background:#278442;border-c
   header.product-workspace[data-admin-header] [data-admin-identity] h1 { max-width: 98px; white-space: normal; font-size: 12px }
   header.product-workspace[data-admin-header] [data-admin-header-row] { gap: 2px }
 }
+.admin-workspace-guide {
+  display: inline-grid;
+  place-items: center;
+  min-width: 38px;
+  min-height: 36px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  color: inherit;
+  font-size: 13px;
+  text-decoration: none;
+}
+.admin-workspace-guide:hover { text-decoration: underline; }
