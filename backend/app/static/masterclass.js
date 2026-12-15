@@ -155,13 +155,13 @@
       var contents = bundle
         ? (offer.details || []).flatMap(function (item) { return [item.name].concat(includedApp(item.code)); })
         : includedApp(product);
-      return '<article class="mc-offer-card mc-offer-card--compact' + featured + '"><div class="mc-offer-name"><h2>' + esc(offer.title) + '</h2></div>' +
-        '<div class="mc-offer-price"><strong class="offer-price">' + money(offer.price) + '</strong></div>' +
+      return '<article class="mc-offer-card mc-offer-card--compact' + featured + '"><div class="mc-offer-name"><h2>' + esc(offer.title) + '</h2>' + info + '</div>' +
+        '<div class="mc-offer-pricing"><strong class="offer-price">' + money(offer.price) + '</strong>' +
         '<button type="button" class="mc-offer-buy" data-offer="' + esc(offer.code) + '" data-offer-title="' + esc(offer.title) +
         '" data-offer-amount="' + esc(offer.price) + '" data-staged="' + String(Boolean(data.staged_upsells)) +
         '" data-offer-price="' + esc(money(offer.price)) + '">Хочу</button>' +
-        '<div class="mc-offer-details">' + ((old || saving) ? '<div class="mc-offer-discount">' + old + saving + '</div>' : '') +
-        description + longText + offerChecklist(contents) + info + '</div></article>';
+        (saving ? '<div class="mc-offer-discount">' + old + saving + '</div>' : '') + '</div>' +
+        '<div class="mc-offer-details">' + description + longText + offerChecklist(contents) + '</div></article>';
     }
     function offerGroup(title, offers) {
       if (!offers.length) return '';
