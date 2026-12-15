@@ -81,6 +81,7 @@ owns_files = [
   "backend/app/checkout_reference.py",
   "backend/app/legal_service.py", "backend/app/pricing_routes.py", "backend/app/consultation_capacity.py",
   "backend/app/pricing_service.py", "backend/app/static/admin-pricing.html", "backend/app/product_identity.py",
+  "backend/app/static/pricing-tutorial-overview.png",
   "backend/app/payment_metrics.py",
   "backend/app/robokassa_routes.py", "backend/app/robokassa_service.py",
   "backend/app/robokassa_subscription_service.py",

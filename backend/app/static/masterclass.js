@@ -2,7 +2,7 @@
   'use strict';
   var ctx=window.EdabalansAppContext||{}, identity=window.EdabalansIdentity||{}, email=identity.email||'', sessionToken=identity.sessionToken||'', purchasePoll=null, activeProductClose=null, stopOfferTimer=null;
   var API=window.EdabalansAppHost||location.origin;
-  if(!document.getElementById('edabalans-masterclass-css')){var css=document.createElement('link');css.id='edabalans-masterclass-css';css.rel='stylesheet';css.href=API+'/assets/masterclass.css';document.head.appendChild(css);}
+  if(!document.getElementById('edabalans-masterclass-css')){var css=document.createElement('link');css.id='edabalans-masterclass-css';css.rel='stylesheet';css.href=API+'/assets/masterclass.css?v=20261215-shared-offer-dialog';document.head.appendChild(css);}
   function root(){return document.getElementById(ctx.app+'-app');}
   function esc(v){return String(v||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   async function api(path,options){options=options||{};options.headers=options.headers||{};if(sessionToken)options.headers.Authorization='Bearer '+sessionToken;var r=await fetch(API+path,options);var j=await r.json();if(r.status===401&&sessionToken){try{localStorage.removeItem('edabalans_identity_v1');}catch(e){}throw new Error('Сессия входа закончилась. Обновите страницу и подтвердите email ещё раз.');}if(!r.ok){var error=new Error(j.detail||j.error||'Ошибка сервера');error.status=r.status;throw error;}return j;}
@@ -52,8 +52,7 @@
     reopen.onclick = open;
     dialog.addEventListener('keydown', function(event) {
       if (event.key !== 'Escape' || event.defaultPrevented
-        || event.target.closest('dialog') !== dialog
-        || event.target.closest('.mc-product-overlay')) return;
+        || event.target.closest('dialog') !== dialog) return;
       event.preventDefault();
       event.stopPropagation();
       close();
@@ -169,49 +168,108 @@
     return '<section class="mc-offers"><div class="mc-offer-summary' + (timer ? ' has-timer' : '') + '">' + ownedSection + timer + '</div>' +
       (cards || '<section class="mc-card mc-offer-empty"><h2>Подходящих предложений сейчас нет</h2></section>') + note + '</section>';
   }
-  function productPresentationMarkup(data,productCode){var product=(data.product_presentations||{})[productCode],actions=(data.product_offer_actions||{})[productCode]||[];if(!product)return '';var features=(product.features||[]).map(function(item){return '<li><strong>'+esc(item.name)+'</strong><span>'+esc(item.description)+'</span></li>';}).join('');var program=(product.program||[]).map(function(item){return '<li><strong>'+esc(item.title)+'</strong><span>'+esc(item.description)+'</span></li>';}).join('');var canonical=product.canonical_html?'<div class="mc-product-section edb-program-card" data-program-card="'+esc(productCode)+'">'+product.canonical_html+'</div>':'<p class="mc-product-intro">'+esc(product.intro)+'</p><section class="mc-product-section"><h2>Что вы получите</h2><ul class="mc-product-features">'+features+'</ul></section><section class="mc-product-section"><h2>Программа</h2><ul class="mc-product-program">'+program+'</ul></section>';var buttons=actions.map(function(action){var note=action.composition==='single'?'Отдельно':'В составе «'+esc(action.title)+'»';var saving=action.saving>0?' <small>вместо '+money(action.standard_price)+' · выгода '+action.saving_percent+'%</small>':'';return '<div class="mc-product-action"><p>'+note+saving+'</p><button type="button" class="mc-product-buy '+(action.composition==='single'?'':'secondary')+'" data-product-buy="'+esc(action.offer_code)+'" data-offer-title="'+esc(action.title)+'" data-offer-amount="'+esc(action.price)+'" data-staged="'+String(Boolean(data.staged_upsells))+'" data-offer-price="'+esc(money(action.price))+'">Хочу · '+money(action.price)+'</button></div>';}).join('');var timer=data.expires_at?'<div class="mc-countdown mc-product-countdown" role="timer"></div>':'';return '<section class="mc-product-sheet '+(product.canonical_html?'has-canonical-program-card':'')+'"><span class="mc-offer-kind">Дополнение к мастер-классу</span><h1>'+esc(product.name)+'</h1>'+(product.canonical_html?'':'<p class="lead">'+esc(product.description)+'</p>')+canonical+timer+'<section class="mc-product-actions">'+buttons+'</section></section>';}
-  window.EdabalansMasterclassOfferView={markup:offerMarkup,productPresentationMarkup:productPresentationMarkup,headerMarkup:offerPageHeaderMarkup,showAccountProduct:showAccountProduct,openProduct:openOfferProduct,checkout:nativeCheckout};
+  function productPresentationMarkup(data,productCode,dialogHeading){var product=(data.product_presentations||{})[productCode],actions=(data.product_offer_actions||{})[productCode]||[];if(!product)return '';var features=(product.features||[]).map(function(item){return '<li><strong>'+esc(item.name)+'</strong><span>'+esc(item.description)+'</span></li>';}).join('');var program=(product.program||[]).map(function(item){return '<li><strong>'+esc(item.title)+'</strong><span>'+esc(item.description)+'</span></li>';}).join('');var canonical=product.canonical_html?'<div class="mc-product-section edb-program-card" data-program-card="'+esc(productCode)+'">'+product.canonical_html+'</div>':'<p class="mc-product-intro">'+esc(product.intro)+'</p><section class="mc-product-section"><h2>Что вы получите</h2><ul class="mc-product-features">'+features+'</ul></section><section class="mc-product-section"><h2>Программа</h2><ul class="mc-product-program">'+program+'</ul></section>';var buttons=actions.map(function(action){var note=action.composition==='single'?'Отдельно':'В составе «'+esc(action.title)+'»';var saving=action.saving>0?' <small>вместо '+money(action.standard_price)+' · выгода '+action.saving_percent+'%</small>':'';return '<div class="mc-product-action"><p>'+note+saving+'</p><button type="button" class="mc-product-buy '+(action.composition==='single'?'':'secondary')+'" data-product-buy="'+esc(action.offer_code)+'" data-offer-title="'+esc(action.title)+'" data-offer-amount="'+esc(action.price)+'" data-staged="'+String(Boolean(data.staged_upsells))+'" data-offer-price="'+esc(money(action.price))+'">Хочу · '+money(action.price)+'</button></div>';}).join('');var timer=data.expires_at?'<div class="mc-countdown mc-product-countdown" role="timer"></div>':'';return '<section class="mc-product-sheet '+(product.canonical_html?'has-canonical-program-card':'')+'"><span class="mc-offer-kind">Дополнение к мастер-классу</span>'+(dialogHeading?'':'<h1>'+esc(product.name)+'</h1>')+(product.canonical_html?'':'<p class="lead">'+esc(product.description)+'</p>')+canonical+timer+'<section class="mc-product-actions">'+buttons+'</section></section>';}
+  window.EdabalansMasterclassOfferView={markup:offerMarkup,productPresentationMarkup:productPresentationMarkup,headerMarkup:offerPageHeaderMarkup,showAccountProduct:showAccountProduct,openProduct:openOfferProduct,openPreview:openOfferPreview,checkout:nativeCheckout};
   function checkoutOffer(code,refresh,peek,button,offerContext){var checkoutContext=offerContext||ctx,account=Boolean(checkoutContext.accountOffer),path=account?'/api/masterclass/account-offers/checkout':'/api/masterclass/checkout',body=account?{email:email,offer_code:code,focus_product_code:checkoutContext.focusProductCode}:{email:email,placement:checkoutContext.placement||'offers-hub',placement_token:checkoutContext.placementToken||'',offer_code:code};if(identity.source==='native'){var endpoint=account?'/api/payments/robokassa/account-offers/checkout':'/api/payments/robokassa/course-offers/checkout',nativeBody=account?{offer_code:code,focus_product_code:checkoutContext.focusProductCode||null}:{offer_code:code,placement:body.placement,placement_token:body.placement_token};if(button&&button.dataset.offerAmount&&(button.dataset.staged==='true'||(account&&code.startsWith('upgrade:'))))nativeBody.expected_price=Number(button.dataset.offerAmount);return nativeCheckout(endpoint,nativeBody,button&&button.dataset.offerTitle||'Дополнение к программе',button&&button.dataset.offerPrice||'').then(function(result){if(result!==null)watchPurchase(code,refresh,peek,account,checkoutContext);});}return api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(result){openTildaCart(result.cart_command);watchPurchase(code,refresh,peek,account,checkoutContext);});}
-  function openOfferProduct(data,productCode,opener,options){
-    options=options||{};
-    if(activeProductClose)activeProductClose();
-    var markup=productPresentationMarkup(data,productCode);
-    if(!markup)return;
-    var overlay=document.createElement('div');
-    overlay.className='mc-product-overlay';
-    overlay.innerHTML='<button type="button" class="mc-product-overlay__backdrop" tabindex="-1" aria-label="Закрыть описание"></button><section class="mc-product-overlay__dialog" role="dialog" aria-modal="true" aria-label="'+esc(data.product_presentations[productCode].name)+'"><button type="button" class="mc-product-overlay__close" aria-label="Закрыть описание">×</button>'+markup+'</section>';
-    (options.container||root().querySelector('.mc')).appendChild(overlay);
-    document.documentElement.classList.add('mc-product-overlay-open');
-    var stopTimer=countdown(data.expires_at,overlay.querySelector('.mc-product-countdown'),options.refresh);
-    function close(){
-      if(stopTimer)stopTimer();
-      overlay.remove();
-      document.documentElement.classList.remove('mc-product-overlay-open');
-      document.removeEventListener('keydown',onKeydown);
-      window.removeEventListener('edabalans:app-dispose',close);
-      activeProductClose=null;
-      if(options.onClose)options.onClose();
-      if(opener&&opener.isConnected)opener.focus();
+  function openOfferProduct(data, productCode, opener, options) {
+    options = options || {};
+    const product = (data.product_presentations || {})[productCode];
+    if (!product) return;
+    if (activeProductClose) activeProductClose();
+
+    const host = document.createElement('div');
+    (options.container || root()).appendChild(host);
+    let purchaseButton;
+    let stopTimer;
+    function cleanup() {
+      if (!host.isConnected && activeProductClose !== close) return;
+      if (stopTimer) stopTimer();
+      window.removeEventListener('edabalans:app-dispose', close);
+      if (activeProductClose === close) activeProductClose = null;
+      host.remove();
+      if (options.onClose) options.onClose();
     }
-    function onKeydown(event){
-      if(event.key==='Escape'){event.preventDefault();close();}
-      if(event.key==='Tab'){
-        var items=Array.prototype.filter.call(overlay.querySelectorAll('.mc-product-overlay__dialog button:not([hidden]), .mc-product-overlay__dialog a[href]'),function(item){return item.getClientRects().length;});
-        if(!items.length)return;
-        if(event.shiftKey&&document.activeElement===items[0]){event.preventDefault();items[items.length-1].focus();}
-        else if(!event.shiftKey&&document.activeElement===items[items.length-1]){event.preventDefault();items[0].focus();}
+    const dialog = saleDialog(host, product.name, productPresentationMarkup(data, productCode, true), opener, {
+      modalOpener: true,
+      onClose: function() {
+        cleanup();
+        if (purchaseButton) queueMicrotask(function() {
+          options.buy(purchaseButton.dataset.productBuy, purchaseButton).catch(function(){});
+        });
+      },
+    });
+    function close() {
+      if (dialog.open) dialog.close();
+      cleanup();
+    }
+    dialog.classList.add('mc-sale-dialog--product');
+    activeProductClose = close;
+    window.addEventListener('edabalans:app-dispose', close);
+    stopTimer = countdown(data.expires_at, dialog.querySelector('.mc-product-countdown'), options.refresh);
+    const canonical = dialog.querySelector('.edb-program-card');
+    if (canonical && window.EdabalansProgramCard) window.EdabalansProgramCard.enhance(canonical, productCode);
+    dialog.querySelectorAll('[data-product-buy]').forEach(function(button) {
+      if (!options.buy) button.disabled = true;
+      else button.onclick = function() {
+        purchaseButton = button;
+        dialog.close();
+      };
+    });
+  }
+
+  function openOfferPreview(opener, stages, load, signal, scenario) {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const dialog = saleDialog(host, offerPageTitle(),
+      '<div class="mc-preview-controls"><label>Тариф <select data-preview-tariff></select></label><label>Этап <select data-preview-stage></select></label><span>Предпросмотр</span></div>'
+      + '<div data-preview-offers aria-live="polite"></div>', opener, {
+        modalOpener: true, onClose: function() {
+          if (activeProductClose && host.querySelector('.mc-sale-dialog--product')) activeProductClose();
+          if (signal) signal.removeEventListener('abort', close);
+          host.remove();
+        },
+      });
+    const tariff = dialog.querySelector('[data-preview-tariff]');
+    const picker = dialog.querySelector('[data-preview-stage]');
+    const content = dialog.querySelector('[data-preview-offers]');
+    tariff.add(new Option('Выберите тариф', ''));
+    for (const option of scenario.tariffs) tariff.add(new Option(option.label, option.code));
+    tariff.value = scenario.current || '';
+    for (const [value, label] of Object.entries(stages)) picker.add(new Option(label, value));
+    function close() { dialog.close(); }
+    if (signal) signal.addEventListener('abort', close, {once:true});
+    let lastRequest = 0;
+    async function render() {
+      const current = ++lastRequest;
+      picker.disabled = !tariff.value;
+      if (!tariff.value) {
+        content.textContent = 'Выберите входной тариф, чтобы увидеть предложения.';
+        return;
+      }
+      content.textContent = 'Загружаю предложения…';
+      try {
+        const data = await load(picker.value);
+        if (!dialog.open || current !== lastRequest) return;
+        content.innerHTML = offerMarkup(data);
+        content.querySelectorAll('[data-offer]').forEach(function(button) { button.disabled = true; });
+        content.querySelectorAll('[data-product-info]').forEach(function(button) {
+          button.onclick = function() {
+            openOfferProduct(data, button.dataset.productInfo, button, {container: host});
+          };
+        });
+      } catch (error) {
+        if (dialog.open && current === lastRequest) content.textContent = error.message;
       }
     }
-    activeProductClose=close;
-    document.addEventListener('keydown',onKeydown);
-    window.addEventListener('edabalans:app-dispose',close);
-    overlay.querySelector('.mc-product-overlay__close').onclick=close;
-    overlay.querySelector('.mc-product-overlay__backdrop').onclick=close;
-    overlay.querySelector('.mc-product-overlay__close').focus();
-    var canonical=overlay.querySelector('.edb-program-card');
-    if(canonical&&window.EdabalansProgramCard)window.EdabalansProgramCard.enhance(canonical,productCode);
-    Array.prototype.forEach.call(overlay.querySelectorAll('[data-product-buy]'),function(button){button.onclick=function(){var offerCode=button.dataset.productBuy;close();options.buy(offerCode,button).catch(function(){});};});
+    tariff.onchange = function() {
+      scenario.select(tariff.value);
+      render();
+    };
+    picker.onchange = render;
+    render();
+    if (!tariff.value) tariff.focus();
   }
+
 
   function showAccountProduct(productCode,opener){
     var accountContext={accountOffer:true,focusProductCode:productCode,accountUrl:'/lk',purchaseReturnUrl:location.href};
@@ -236,7 +294,7 @@
     }
     var host = root();
     var embeddedHomepage = Boolean(host.closest('#pricing'));
-    var page = host.querySelector('.mc-sale-dialog');
+    var page = host.querySelector('.mc-sale-dialog:not(.mc-sale-dialog--product)');
     if (embeddedHomepage) {
       layout(offerPageTitle(heading),'',offerMarkup(data));
       page = host.querySelector('.mc');

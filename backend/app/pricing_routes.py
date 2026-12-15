@@ -264,17 +264,31 @@ class PricingOfferPreview(BaseModel):
     tariff: Literal["MASTERCLASS_BASIC", "MASTERCLASS_RECIPES", "MASTERCLASS_CONSULT"] | None = None
     stage_offers: dict[str, dict[str, StageOfferEdit]] = Field(default_factory=dict, max_length=5)
     partial_bundles: StrictBool | None = Field(default=None, deprecated=True)
+    preview_stage: Literal["early", "second", "review", "last_week", "standard"] | None = None
+    product_prices: dict[str, Decimal] = Field(default_factory=dict, max_length=30)
+    tariff_prices: dict[str, Decimal] = Field(default_factory=dict, max_length=3)
 
 
 def pricing_preview_catalog(db: Session, body: PricingOfferPreview):
     if body.version is None:
-        if body.stage_offers:
+        if body.stage_offers or body.product_prices or body.tariff_prices:
             raise HTTPException(422, "Выберите версию цен")
         return None
     version = db.get(PricingVersion, body.version)
     if version is None:
         raise HTTPException(404, "Версия цен не найдена")
     rows = pricing_entry_map(db, version)
+    for section, prices in (("products", body.product_prices), ("site_tariffs", body.tariff_prices)):
+        for code, amount in prices.items():
+            row = rows.get(code)
+            minimum = MIN_CONSULTATION_PRICE if code == "product.consultation" else 0
+            if (row is None or row.section != section or not amount.is_finite()
+                    or not minimum <= amount <= 10_000_000 or amount != round(amount, 2)):
+                raise HTTPException(422, "Недопустимая цена для предпросмотра")
+            copied = PriceEntry(**{column.key: getattr(row, column.key) for column in PriceEntry.__table__.columns})
+            copied.sale_amount = amount
+            rows[code] = copied
+
     for stage, edits in body.stage_offers.items():
         if stage not in STAGED_UPSELL_STAGES or set(edits) - STAGED_OFFER_LABELS.keys():
             raise HTTPException(422, "Неизвестная позиция допродажи")
@@ -328,6 +342,8 @@ def admin_pricing_offer_preview(
         if tariff_entry is not None:
             resources.update(tariff_entry.resource_codes or ())
     if "ACCESS_MASTERCLASS" not in resources:
+        if body.preview_stage:
+            raise HTTPException(422, "Выберите входной тариф")
         return {"stages": [{"stage": stage, "offers": []} for stage in STAGED_UPSELL_STAGES]}
 
     course_placements = {
@@ -335,12 +351,16 @@ def admin_pricing_offer_preview(
         "last_week": "post-review", "standard": "day-21-offer",
     }
 
-    def calculate(stage, placement, focus=None):
+    def calculate(stage, placement, focus=None, *, include_content=False):
         return build_offers(
             db, None, placement, stage_override=stage, owned_resources_override=resources,
             use_pricing_catalog=settings.pricing_catalog_enabled or catalog is not None, readonly=True,
-            tariff_override=body.tariff, focus_product_code=focus, include_catalog_content=False, pricing_preview=catalog,
+            tariff_override=body.tariff, focus_product_code=focus, include_catalog_content=include_content, pricing_preview=catalog,
         )
+
+    if body.preview_stage:
+        placement = course_placements[body.preview_stage] if body.surface == "course" else "offers-hub"
+        return {"offer": calculate(body.preview_stage, placement, include_content=True)}
 
     stages = []
     for stage in STAGED_UPSELL_STAGES:

@@ -30,6 +30,8 @@
     .pricing-version-summary { margin: 4px 0 0; font-size: 12px; color: #526175 }
     .pricing-table { display: grid; gap: 0 }
     .pricing-base-group { margin: 14px 0 }
+    .pricing-other-base summary { width: fit-content; color: #0879b3; font-weight: 750; cursor: pointer }
+    .pricing-other-base .pricing-product-table { margin-block-start: 6px }
     .pricing-base-group h3 { margin: 0 0 4px; font-size: 15px }
     .pricing-cell label { display: grid; gap: 2px; color: #43576a; font-size: 12px; font-weight: 650 }
     .pricing-section { margin: 10px 0 0 }
@@ -144,14 +146,43 @@
       padding-inline-start: 14px; border-inline-start: 1px solid #d5e5ee;
     }
     .pricing-matrix-scenario-tools { display: grid; gap: 5px }
+    .pricing-help-button {
+      display: inline-flex; align-items: center; justify-self: start; gap: 7px;
+      color: #a52e28; border-color: #edb7b2; background: #fff2f0; margin-block-end: 3px;
+    }
+    .pricing-help-button span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #a52e28; color: #fff }
+    .pricing-help-button:hover { background: #fbe2df }
     .pricing-matrix-side .workspace-bottom { width: 100%; margin-top: 0 }
     .pricing-matrix-side .pricing-version { flex-basis: 100%; order: 0 }
     .pricing-matrix-side .pricing-version-name { flex-basis: 100%; display: grid; gap: 4px }
-    .pricing-live-matrix { table-layout: fixed; width: 100%; min-width: 805px; line-height: 1.25 }
+    .pricing-live-matrix { table-layout: fixed; width: 100%; min-width: 940px; line-height: 1.25 }
     .pricing-live-matrix th, .pricing-live-matrix td { padding: 3px 5px }
     .pricing-live-matrix thead th:first-child { width: clamp(196px, 17.5vw, 255px); max-width: none }
     .pricing-live-matrix [data-offer-stage] { border-inline-end: 1px solid #d5e5ee }
-    .pricing-live-matrix [data-offer-stage]:nth-child(2) { border-inline-start: 1px solid #d5e5ee }
+    .pricing-live-matrix [data-matrix-base], .pricing-live-matrix [data-offer-stage]:nth-child(3) { border-inline-start: 1px solid #d5e5ee }
+    .pricing-live-matrix [data-base-heading] { width: 140px }
+    .pricing-matrix-base-controls { display: grid; grid-template-columns: minmax(0, 1fr) 20px; align-items: center; gap: 5px }
+    .pricing-matrix-base-controls .pricing-input { min-height: 24px; padding: 2px 4px; appearance: textfield }
+    .pricing-matrix-base-controls input::-webkit-inner-spin-button { appearance: none }
+    .pricing-matrix-base-extra { position: relative; font-size: 12px }
+    .pricing-matrix-base-extra summary { display: grid; place-items: center; width: 20px; height: 24px; list-style: none; cursor: pointer; color: #0879b3 }
+    .pricing-matrix-base-extra summary::-webkit-details-marker { display: none }
+    .pricing-matrix-base-fields { display: grid; position: absolute; z-index: 4; width: 158px; inset-inline-end: 0; gap: 6px; padding: 8px; border: 1px solid #b9dff3; border-radius: 8px; background: #fff; box-shadow: 0 3px 8px #18394a25 }
+    .pricing-matrix-base-fields label { display: grid; gap: 2px }
+    .pricing-base-help { display: inline-flex; position: relative; vertical-align: middle }
+    .pricing-base-help button {
+      width: 20px; height: 20px; padding: 0; border: 1px solid #b9dff3; border-radius: 50%;
+      background: #fff; color: #0879b3; font: 750 12px var(--ed-font-body); cursor: help;
+    }
+    .pricing-base-help [role=tooltip] {
+      position: absolute; z-index: 4; width: 164px; inset-inline-end: 0; inset-block-start: 100%; padding: 7px;
+      border: 1px solid #b9dff3; border-radius: 8px; background: #fff; color: #43576a; font-size: 12px; font-weight: 500;
+      visibility: hidden; box-shadow: 0 3px 8px #18394a25;
+    }
+    .pricing-base-help:hover [role=tooltip], .pricing-base-help:focus-within [role=tooltip] { visibility: visible }
+    .pricing-live-matrix [data-linked-final] { background: #f3f5f7; }
+    .pricing-matrix-unconfigured { color: #657480; background: #f6f8fa }
+    .pricing-base-group:has(.pricing-tariffs) { max-width: calc(100vw - 42px) }
     .pricing-live-matrix [data-scenario-visible] {
       background: #fff0de; box-shadow: inset 0 0 0 1px #e3a469;
     }
@@ -170,8 +201,8 @@
     .pricing-scenario-amount[hidden] { display: none }
     .pricing-offer-name { display: flex; align-items: center; gap: 6px }
     .pricing-bundle-items { list-style: none; margin: 3px 0 0; padding: 0; color: #43576a; font-size: 12px; font-weight: 500 }
-    .pricing-offer-name input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: #0879b3 }
-    @media (max-width: 1129px) {
+    .pricing-offer-name input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: #6740a2 }
+    @media (max-width: 1329px) {
       .pricing-matrix-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tools" "editor" "version" }
       .pricing-matrix-side { display: contents }
       .pricing-matrix-scenario-tools { grid-area: tools }
@@ -200,6 +231,7 @@
     .pricing-scenario-status { margin: 0; color: #43576a; font-size: 12px }
     .pricing-matrix .pricing-matrix-group th { width: auto; max-width: none; background: #edf5f9; color: #43576a }
     .pricing-scenario-status:empty { display: none }
+    .pricing-open-customer { justify-self: start }
     @media (max-width: 420px) {
       .pricing-offer-rules { max-width: min(100%, calc(100vw - 36px)) }
     }
@@ -207,6 +239,53 @@
     .pricing-history-dialog::backdrop { background: #10253955 }
     .pricing-history-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-block-end: 8px }
     .pricing-history-head h2 { margin: 0; font-size: 17px }
+    .pricing-help-dialog {
+      --pricing-tour-accent: #b51b29;
+      width: min(1470px, calc(100% - 24px)); max-width: none;
+    }
+    .pricing-help-dialog .pricing-history-head {
+      position: sticky; inset-block-start: -14px; z-index: 5;
+      padding: 14px 0 8px; margin: -14px 0 0; background: #fff;
+    }
+    .pricing-tour-pane { position: relative }
+    .pricing-tour-viewport {
+      overflow: auto; overscroll-behavior-x: contain; border-radius: 8px; border: 1px solid var(--ed-work-border);
+    }
+    .pricing-tour-viewport:focus-visible { outline: 2px solid var(--ed-work-action); outline-offset: 2px }
+    .pricing-tour-overview { position: relative; margin: 0 }
+    .pricing-tour-overview img { display: block; width: 100%; height: auto }
+    .pricing-tour-arrows {
+      position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+      fill: none; stroke: var(--pricing-tour-accent); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round;
+    }
+    .pricing-tour-arrows path { vector-effect: non-scaling-stroke }
+    .pricing-tour-arrows marker path { fill: var(--pricing-tour-accent); stroke: none }
+    .pricing-tour-badge {
+      padding: 0; border: 0; font-family: inherit; cursor: pointer;
+      position: absolute; inset-inline-start: var(--badge-x); inset-block-start: var(--badge-y);
+      transform: translate(-50%,-50%); display: grid; place-items: center;
+      width: clamp(18px,2.1vw,28px); aspect-ratio: 1; border-radius: 50%;
+      background: var(--pricing-tour-accent); color: #fff; font-size: clamp(11px,1vw,14px); font-weight: 800;
+      outline: 2px solid #fff;
+    }
+    .pricing-tour-badge[aria-pressed="true"], .pricing-tour-badge:focus-visible {
+      outline: 3px solid #fff; box-shadow: 0 0 0 5px var(--pricing-tour-accent); z-index: 1;
+    }
+    .pricing-tour-prompt { margin: 8px 0 0; color: #43576a; font-size: 13px }
+    .pricing-tour-note {
+      position: relative; margin-top: 8px; padding: 10px 40px 10px 12px;
+      border: 1px solid #ecc3c7; border-radius: 8px; background: #fff;
+    }
+    .pricing-tour-note[data-anchored] {
+      position: absolute; z-index: 2; margin: 0; width: min(320px, 45%);
+      inset-inline-start: var(--note-left); inset-block-start: var(--note-top);
+      box-shadow: 0 3px 12px #17243326;
+    }
+    .pricing-tour-note h3 { margin: 0; font-size: 15px }
+    .pricing-tour-note p { margin: 4px 0 0 }
+    .pricing-tour-note-close {
+      position: absolute; inset: 5px 5px auto auto; min-height: 30px; width: 30px; padding: 0;
+    }
   </style>
 </head>
 <body class="pricing-workspace">
@@ -220,12 +299,11 @@
         <button type="button" id="workspace-undo" class="workspace-icon" aria-label="Отменить" title="Отменить" disabled><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#undo-2"/></svg></button>
         <button type="button" id="workspace-apply" class="workspace-icon" aria-label="Применить" title="Применить" disabled><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#check"/></svg></button>
       </div>
-      <details class="admin-header-sections" data-admin-sections open>
+      <details class="admin-header-sections" data-admin-sections data-fixed-label open>
         <summary>Раздел</summary>
         <nav id="pricing-tabs" class="hub-tabs" aria-label="Продукты и цены" role="tablist">
           <button type="button" id="pricing-tab-products" role="tab" data-section="products" aria-controls="pricing-products">Описания</button>
-          <button type="button" id="pricing-tab-base" role="tab" data-section="base" aria-controls="pricing-base">Цены</button>
-          <button type="button" id="pricing-tab-upsells" role="tab" data-section="upsells" aria-controls="pricing-upsells">Допродажи</button>
+          <button type="button" id="pricing-tab-upsells" role="tab" data-section="upsells" aria-controls="pricing-upsells">Цены и допродажи</button>
         </nav>
       </details>
     </div>
@@ -277,6 +355,8 @@
   </dialog>
   <script src="/admin/static/admin-workspaces.js" defer></script>
   <script src="/admin/static/product-catalog-editor.js?v=20261215-side-by-side" defer></script>
-  <script src="/admin/static/admin.js?v=20261215-bundle-policy" defer></script>
+  <script src="/assets/public-program-card.js" defer></script>
+  <script src="/assets/masterclass.js?v=20261215-preview-tariff" defer></script>
+  <script src="/admin/static/admin.js?v=20261215-preview-tariff" defer></script>
 </body>
 </html>

@@ -370,6 +370,22 @@ def test_unified_admin_assets_require_authentication() -> None:
         assert response.status_code == 401
 
 
+def test_pricing_tutorial_screenshot_uses_the_protected_asset_route() -> None:
+    client = make_client()
+    path = "/admin/static/pricing-tutorial-overview.png"
+    assert client.get(path).status_code == 401
+
+    assert client.post(
+        "/admin/api/login",
+        json={"username": "admin@example.com", "password": "test-admin-password"},
+    ).status_code == 200
+    image = client.get(path)
+    assert image.status_code == 200
+    assert image.headers["content-type"] == "image/png"
+    assert image.headers["cache-control"] == "no-store"
+    assert image.content.startswith(b"\x89PNG")
+
+
 def test_unified_shell_is_loaded_by_main_admin_surfaces() -> None:
     client = make_client()
     login = client.post(

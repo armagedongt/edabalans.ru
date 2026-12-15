@@ -708,7 +708,7 @@
   function pricingScreen() {
     const screen = new URLSearchParams(location.search).get("section");
     if (location.pathname === "/admin/products") return "products";
-    return screen === "constructor" ? "upsells" : ["products", "base", "upsells"].includes(screen) ? screen : "base";
+    return screen === "products" ? "products" : "upsells";
   }
 
   if (pricingTabs) {
@@ -725,15 +725,19 @@
     }
     showPricingScreen = () => {
       const screen = pricingScreen();
-      const showPrices = screen === "base" || screen === "upsells";
+      const showPrices = screen === "upsells";
       root.parentElement.dataset.screen = screen;
-      if (!showPrices) document.getElementById("pricing-history")?.close();
+      pricingTabs.previousElementSibling.textContent = showPrices ? "Цены" : "Описания";
+      if (!showPrices) {
+        document.getElementById("pricing-history")?.close();
+        document.getElementById("pricing-help")?.close();
+      }
       if (screen !== "products") document.getElementById("catalog-history-dialog")?.close();
       root.hidden = !showPrices;
       for (const panel of document.querySelectorAll("[data-pricing-panel]")) panel.hidden = panel.dataset.pricingPanel !== screen;
       for (const tab of pricingTabs.querySelectorAll("[data-section]")) tab.setAttribute("aria-selected", String(tab.dataset.section === screen));
       const versionTools = root.querySelector("#pricing-version-tools");
-      const side = screen === "upsells" && root.querySelector("#pricing-matrix-version");
+      const side = showPrices && root.querySelector("#pricing-matrix-version");
       const dock = side || root.querySelector("#pricing-history");
       if (versionTools && dock) {
         if (side && versionTools.parentElement !== side) side.append(versionTools);
@@ -755,9 +759,75 @@
     showPricingScreen();
   }
 
+  function bindPricingTutorial(dialog, opener) {
+    const viewport = dialog.querySelector("[data-tour-viewport]");
+    const pane = dialog.querySelector(".pricing-tour-pane");
+    const prompt = dialog.querySelector(".pricing-tour-prompt");
+    const note = dialog.querySelector("#pricing-tour-note");
+    const title = note.querySelector("h3");
+    const body = note.querySelector("p");
+    const points = [...dialog.querySelectorAll("[data-tour-title]")];
+    let selected = null;
+
+    function positionNote() {
+      note.removeAttribute("data-anchored");
+      if (!selected || viewport.clientWidth < 760) return;
+      note.dataset.anchored = "";
+      const bounds = pane.getBoundingClientRect();
+      const marker = selected.getBoundingClientRect();
+      const width = note.offsetWidth;
+      const height = note.offsetHeight;
+      const left = marker.left - bounds.left - width - 12;
+      const right = marker.right - bounds.left + 12;
+      const above = marker.top - bounds.top - height - 10;
+      const below = Math.max(marker.bottom - bounds.top + 10, viewport.clientHeight * 0.2);
+      const lastX = bounds.width - width - 8;
+      const lastY = viewport.clientHeight - height - 8;
+      const markers = points.map(point => point.getBoundingClientRect());
+      const gap = 6;
+      for (const [candidateX, candidateY] of [[left, below], [right, below], [left, above], [right, above]]) {
+        const x = Math.max(8, Math.min(candidateX, lastX));
+        const y = Math.max(8, Math.min(candidateY, lastY));
+        if (markers.some(rect => rect.left - gap < bounds.left + x + width &&
+          rect.right + gap > bounds.left + x && rect.top - gap < bounds.top + y + height &&
+          rect.bottom + gap > bounds.top + y)) continue;
+        note.style.setProperty("--note-left", `${x}px`);
+        note.style.setProperty("--note-top", `${y}px`);
+        return;
+      }
+      note.removeAttribute("data-anchored");
+    }
+
+    function showNote(point) {
+      selected?.setAttribute("aria-pressed", "false");
+      selected = point;
+      prompt.hidden = Boolean(selected);
+      note.hidden = !selected;
+      if (selected) {
+        selected.setAttribute("aria-pressed", "true");
+        title.textContent = `${selected.textContent}. ${selected.dataset.tourTitle}`;
+        body.textContent = selected.dataset.tourNote;
+      }
+      positionNote();
+    }
+
+    opener.onclick = () => {
+      showNote(null);
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    };
+    for (const point of points) point.onclick = () => showNote(selected === point ? null : point);
+    note.querySelector("button").onclick = () => {
+      const point = selected;
+      showNote(null);
+      point?.focus({preventScroll:true});
+    };
+    window.addEventListener("resize", positionNote, {signal: pricingBindings.signal});
+  }
+
   const pricingScenario = {tariff: null, extras: new Set()};
 
-  function bindPricingPreview(payload, selected, currentScenarioSettings) {
+  function bindPricingPreview(payload, selected, currentScenarioSettings, stageHeadings) {
     const host = document.getElementById("pricing-preview-content");
     if (!host) return;
     const products = payload.offer_preview_products || [];
@@ -772,21 +842,26 @@
     const presets = (selected.entries || [])
       .filter(entry => entry.section === "site_tariffs" && Object.hasOwn(tariffLabels, entry.product_code))
       .map(entry => ({
-        code: entry.product_code, name: payload.tariff_names?.[entry.product_code] || entry.name,
+        code: entry.product_code, entryCode: entry.code, name: payload.tariff_names?.[entry.product_code] || entry.name,
         label: tariffLabels[entry.product_code], amount: entry.sale_amount,
         owned: new Set([...(knownTariffs[entry.product_code] || []),
           ...products.filter(product => product.resource && (entry.resource_codes || []).includes(product.resource)).map(product => product.code)]),
       }));
-    host.innerHTML = `<div class="pricing-purchase-group" role="group" aria-label="Входные тарифы">
-      <strong>Входные тарифы</strong><div class="pricing-purchase-options">${presets.map(item =>
+    host.innerHTML = `<div class="pricing-purchase-group" role="group" aria-label="Тариф для проверки">
+      <strong>Тариф для проверки</strong><div class="pricing-purchase-options">${presets.map(item =>
         `<label title="${esc(item.name)}"><input type="checkbox" name="tariff" value="${esc(item.code)}"
-          aria-label="${esc(item.label)}"><span>${esc(item.label)}</span>${item.amount != null ? `<small>${money(item.amount)}</small>` : ""}</label>`
+          aria-label="${esc(item.label)}"><span>${esc(item.label)}</span>${item.amount != null ? `<small data-tariff-amount>${money(item.amount)}</small>` : ""}</label>`
       ).join("")}</div></div>`;
 
     const status = root.querySelector(".pricing-scenario-status");
+    const openCustomerPreview = root.querySelector("#pricing-open-customer");
     const cells = new Map([...root.querySelectorAll("[data-offer-stage]")]
       .map(cell => [`${cell.dataset.offerStage}:${cell.dataset.offerKey}`, cell]));
     const tariffInputs = [...host.querySelectorAll("[name=tariff]")];
+    const tariffAmounts = presets.map((item, index) => {
+      const field = root.querySelector(`[data-price-code="${CSS.escape(item.entryCode)}"] [data-field="sale_amount"]`);
+      return [item, field, tariffInputs[index].closest("label").querySelector("[data-tariff-amount]")];
+    });
     const ownershipInputs = [...root.querySelectorAll("[data-scenario-owned]")]
       .map(input => [input, input.dataset.scenarioOwned.split(" ")]);
     const preset = () => presets.find(item => item.code === pricingScenario.tariff);
@@ -837,12 +912,41 @@
       status.textContent = root.querySelector("[data-scenario-visible]") ? "" : "Для выбранных покупок допродаж нет.";
     }
 
+    const signal = pricingBindings.signal;
+    function requestPreview(stage) {
+      return api("/admin/api/pricing/offer-preview", {
+        method: "POST", headers: {"Content-Type": "application/json"}, signal,
+        body: JSON.stringify({owned: [...owned()], tariff: pricingScenario.tariff, version: selected.id,
+          surface: stage ? "account" : "both", preview_stage: stage, ...currentScenarioSettings()}),
+      });
+    }
+    openCustomerPreview.addEventListener("click", () => {
+      const offerView = window.EdabalansMasterclassOfferView;
+      if (!offerView) {
+        status.textContent = "Предпросмотр недоступен. Обновите страницу.";
+        return;
+      }
+      offerView.openPreview(openCustomerPreview, stageHeadings, async stage => (await requestPreview(stage)).offer, signal, {
+        current: pricingScenario.tariff,
+        tariffs: presets,
+        select(code) {
+          pricingScenario.tariff = code || null;
+          if (!code) pricingScenario.extras.clear();
+          syncChecks();
+          refresh();
+        },
+      });
+    }, {signal});
+
     let pending;
     let requestId = 0;
     async function refresh() {
       clearTimeout(pending);
       if (pricingScreen() !== "upsells") return;
       const current = ++requestId;
+      for (const [item, field, text] of tariffAmounts) {
+        if (text) text.textContent = money(field?.value && field.validity.valid ? Number(field.value) : item.amount);
+      }
       clearScenario();
       if (!preset()) {
         status.textContent = "";
@@ -850,11 +954,7 @@
       }
       status.textContent = "Считаю…";
       try {
-        const result = await api("/admin/api/pricing/offer-preview", {
-          method: "POST", headers: {"Content-Type": "application/json"}, signal: pricingBindings.signal,
-          body: JSON.stringify({owned: [...owned()], tariff: pricingScenario.tariff, version: selected.id, surface: "both",
-            ...currentScenarioSettings()}),
-        });
+        const result = await requestPreview();
         if (current === requestId && host.isConnected) drawScenario(result.stages);
       } catch (error) {
         if (current === requestId && host.isConnected) status.textContent = error.message;
@@ -868,7 +968,6 @@
       syncChecks();
       refresh();
     };
-    const signal = pricingBindings.signal;
     for (const [input, products] of ownershipInputs) {
       input.addEventListener("change", () => {
         for (const code of products) {
@@ -881,7 +980,7 @@
     }
     document.addEventListener("pricing-screen", refresh, {signal});
     root.addEventListener("input", (event) => {
-      if (!preset() || !event.target.matches("[data-stage-price]")) return;
+      if (!preset() || !event.target.matches('[data-stage-price], [data-field="sale_amount"]')) return;
       requestId++;
       clearTimeout(pending);
       pending = setTimeout(refresh, 150);
@@ -997,8 +1096,9 @@
       if (key === "consultation" || key === "discussion") return [`upsell.${stage}.${key}`, `single:${key}`];
       return [`upsell.${stage}.staged.${key}`, `upgrade:${key === "full" ? "consultation" : key}`];
     };
-    const stageOfferCell = (stage, key, label) => {
+    const stageOfferCell = (stage, key, label, baseEntry) => {
       const row = stageEditor[stage];
+      const linked = Boolean(baseEntry && stage === "standard" && editable);
       const saved = row.overrides[key] || {};
       const automatic = payload.stage_course_defaults[stage].includes(key);
       const fallback = row.prices[key];
@@ -1009,16 +1109,37 @@
             title="${esc(defaultText)}" ${(saved.show ?? automatic) ? "checked" : ""} ${editable ? "" : "disabled"}>
           <input class="pricing-input" data-stage-price type="number" min="${key === "consultation" || key === "full" ? (payload.stage_consultation_min || 1) : 1}" max="10000000" step="1"
             aria-label="${esc(label + ", " + stageNames[stage] + ", цена")}" placeholder="${esc(fallback ?? "—")}"
-            value="${esc(saved.price ?? "")}" title="Серая сумма — текущая цена. Введите новую только для этого этапа.">
+            value="${esc(linked ? baseEntry.sale_amount : saved.price ?? "")}" ${linked ? 'readonly data-linked-final' : ""}
+            title="${linked ? "Берётся из базовой цены в этой строке" : "Серая сумма — текущая цена. Введите новую только для этого этапа."}">
           <output class="pricing-count" data-stage-count aria-label="Подтверждённые покупки" title="Покупки с точной привязкой к позиции, этапу и цене"></output>
         </div>
         <span class="pricing-scenario-amount" data-scenario-amount hidden></span>
       </td>`;
     };
-    const scenarioGroups = [
-      {title: "Разовые", keys: ["recipes", "discussion", "calories", "consultation"]},
-      {title: "Наборы", keys: Object.keys(payload.stage_offer_labels || {}).filter(key => !["recipes", "discussion", "calories", "consultation"].includes(key))},
-    ];
+    const singleKeys = ["recipes", "discussion", "calories", "consultation"];
+    const productPrices = [...(grouped.products || []), ...(grouped.subscriptions || [])];
+    const byProductPrice = new Map(productPrices.map(entry => [entry.code, entry]));
+    const otherProducts = productPrices.filter(entry => !singleKeys.some(key => entry.code === "product." + key));
+    const bundleKeys = Object.keys(payload.stage_offer_labels || {}).filter(key => !singleKeys.includes(key));
+    const productName = (entry) => payload.product_names?.[entry.product_code] || entry.name;
+    const productFields = [["regular_amount", "Справочная цена"], ["compare_at_amount", "До скидки"]];
+    const basePriceField = (entry, field, label) => {
+      const linked = field === "sale_amount";
+      const min = entry.code === "product.consultation" ? (payload.stage_consultation_min || 1) : 1;
+      return `<input class="pricing-input" data-field="${field}" type="number"
+        ${linked ? `data-final-base-price min="${min}" max="10000000" step="1" required` : 'min="0" step="0.01"'}
+        aria-label="${esc(productName(entry) + ", " + label)}" value="${esc(pricingAmount(entry[field]))}">`;
+    };
+    const renderMatrixBase = (entry) => entry ? `<td data-matrix-base>
+      <div class="pricing-matrix-base-controls">
+        ${basePriceField(entry, "sale_amount", "базовая цена")}
+        <details class="pricing-matrix-base-extra">
+          <summary aria-label="${esc(productName(entry) + ", остальные цены")}">?</summary>
+          <div class="pricing-matrix-base-fields">${productFields.map(([field, label]) => `<label>${label}${basePriceField(entry, field, label)}</label>`).join("")}</div>
+        </details>
+      </div>
+    </td>` : '<td data-matrix-base class="pricing-matrix-unconfigured">—</td>';
+    const baseRowAttributes = (entry) => entry ? `data-price-code="${esc(entry.code)}" data-price-section="${esc(entry.section)}" data-matrix-product` : "";
     const offerName = (key) => {
       const label = payload.stage_offer_labels[key];
       const members = payload.bundle_products?.[`upsell.${stages[0]}.staged.${key === "full" ? "self" : key}`];
@@ -1032,54 +1153,19 @@
       return `<div class="pricing-offer-name"><input type="checkbox" data-scenario-owned="${esc(components.join(" "))}"
         aria-label="${esc(label + " · уже куплено")}" disabled><div>${esc(label)} ${help}${composition}</div></div>`;
     };
-    const renderOfferRows = () => scenarioGroups.map(group => `<tbody>
-      <tr class="pricing-matrix-group"><th scope="rowgroup" colspan="${stages.length + 1}">${group.title}</th></tr>
-      ${group.keys.map(key => `<tr><th scope="row">${offerName(key)}</th>
-        ${stages.map(stage => stageOfferCell(stage, key, payload.stage_offer_labels[key])).join("")}</tr>`).join("")}
-    </tbody>`).join("");
-    const customMatrix = stageEditor ? `
-      <div class="pricing-matrix-layout">
-        <aside class="pricing-matrix-side" aria-label="Предпросмотр и версии">
-          <div class="pricing-matrix-scenario-tools">
-            <div class="pricing-constructor" id="pricing-preview-content" aria-label="Покупки для предпросмотра"></div>
-            <p class="pricing-scenario-status" role="status"></p>
-          </div>
-          <div id="pricing-matrix-version"></div>
-        </aside>
-        <section class="pricing-matrix-editor" aria-label="Настройка допродаж">
-          <table class="pricing-matrix pricing-live-matrix" aria-label="Настройка допродаж"><thead><tr><th scope="col">Предложение</th>
-            ${stages.map(stage => `<th scope="col">${esc(stageHeadings[stage])}${stageGuides[stage] ? `
-              <details class="pricing-stage-help"><summary aria-label="Правила этапа «${esc(stageNames[stage])}»">?</summary>
-              <p>${esc(stageGuides[stage])}</p></details>` : ""}</th>`).join("")}</tr></thead>
-            ${renderOfferRows()}
-          </table>
-          ${counts.unknown ? `<p class="pricing-guide">Покупок без точной привязки к этапу: ${esc(counts.unknown)}.</p>` : ""}
-        </section>
-      </div>
-      <section class="pricing-offer-rules" aria-labelledby="pricing-rules-title">
-        <h2 id="pricing-rules-title">Как считаются допродажи</h2>
-        <dl>
-          <dt>Что увидит клиент</dt>
-          <dd>Курс и общий раздел допродаж ЛК показывают один список на текущем этапе. Галочка рядом с ценой управляет показом в обоих местах. Уже купленные продукты исключаются. Если два предложения дают одинаковый состав, остаётся более дешёвое. Прямая карточка продукта показывает предложения с этим продуктом.</dd>
-          <dt>Когда меняется этап</dt>
-          <dd>${stages.map(stage => `<strong>${esc(stageHeadings[stage])}.</strong> ${esc(stageGuides[stage] || "")}`).join(" ")}</dd>
-          <dt>Откуда берётся цена</dt>
-          <dd>Сумма, введённая в ячейку, действует на своём этапе после публикации. Пустое поле оставляет цену по правилам. У рецептов и «Калорийного» по умолчанию одна цена этапа, обсуждения берут базовую. Цена консультации в общем списке на разборе и последней неделе может отличаться от прямой покупки из карточки ЛК.</dd>
-          <dt>Наборы из двух продуктов</dt>
-          <dd>Пара доступна, когда у клиента нет ни одного продукта из неё. Если один уже куплен, второй можно купить отдельно по правилам этапа.</dd>
-          <dt>Все самостоятельные дополнения</dt>
-          <dd>Если часть тройки уже есть, предлагаются только недостающие продукты. Из цены тройки вычитается зачёт за купленное. Зачёт ограничен подтверждённой оплатой и текущей ценой купленной пары либо долями отдельных продуктов. Если подтверждённой суммы нет, используется расчётная доля. При нулевой доплате предложение не показывается.</dd>
-          <dt>Все дополнения с консультацией</dt>
-          <dd>Если цена перехода не задана в матрице, сервер рассчитывает её по тарифам и цене «Калорийного». При наличии подтверждённой оплаты минимального тарифа в этом расчёте используется фактически уплаченная сумма. Затем засчитываются уже купленные дополнения. Переход скрывается при купленной консультации. Для предложения с консультацией действует минимальная цена.</dd>
-          <dt>Что показывает конструктор</dt>
-          <dd>Тариф включает предпросмотр. Галочки слева от названий отмечают уже купленные позиции. Оранжевый означает показ в курсе и ЛК. «К оплате» появляется, если рассчитанная сумма отличается от цены в поле. Конструктор считает зачёт по установленному пределу, а сумма для конкретного клиента дополнительно зависит от подтверждённых оплат. Счётчик рядом с ценой показывает число подтверждённых оплат по предложению, этапу и сумме.</dd>
-        </dl>
-      </section>
-      <div hidden>${legacyMatrix}</div>${serviceRows}` : legacyMatrix + serviceRows;
-    const baseSections = [
-      ["site_tariffs", "Входные тарифы"],
-      ["products", "Продукты"],
-    ];
+    const renderOfferRow = (key, entry) => `<tr ${baseRowAttributes(entry)}><th scope="row">${offerName(key)}</th>
+      ${renderMatrixBase(entry)}
+      ${stages.map(stage => stageOfferCell(stage, key, payload.stage_offer_labels[key], entry)).join("")}</tr>`;
+    const matrixGroup = (title) => `<tr class="pricing-matrix-group"><th scope="rowgroup" colspan="${stages.length + 2}">${title}</th></tr>`;
+    const renderOfferRows = () => `<tbody>
+      ${matrixGroup("Разовые")}
+      ${singleKeys.map(key => renderOfferRow(key, byProductPrice.get("product." + key))).join("")}
+    </tbody><tbody>${matrixGroup("Наборы")}${bundleKeys.map(key => renderOfferRow(key)).join("")}</tbody>`;
+    const tariffEditor = grouped.site_tariffs?.length ? `<section id="pricing-base" class="pricing-base-group">
+      <h3>Входные тарифы</h3>
+      <div class="pricing-tariffs">${renderPricingRows(grouped.site_tariffs)}</div>
+      <p class="pricing-guide" role="status" data-tariff-status></p>
+    </section>` : '<div id="pricing-base"></div>';
     const productColumns = [
       ["regular_amount", "Базовая, ₽"],
       ["compare_at_amount", "До скидки, ₽"],
@@ -1098,24 +1184,106 @@
         </tr>`;
       }).join("")}</tbody>
     </table>`;
-    grouped.products = [...(grouped.products || []), ...(grouped.subscriptions || [])];
-    const baseTables = baseSections.filter(([key]) => grouped[key]).map(([key, title]) => `
-      <section class="pricing-base-group"><h3>${title}</h3>
-        ${key === "site_tariffs" ? `<div class="pricing-tariffs">${renderPricingRows(grouped[key])}</div>` : productTable(grouped[key])}
-      </section>`).join("");
+    const otherBasePrices = otherProducts.length ? `<details class="pricing-base-group pricing-other-base">
+      <summary>Другие базовые цены</summary>
+      ${productTable(otherProducts)}
+    </details>` : "";
+    const customMatrix = stageEditor ? `
+      <div class="pricing-matrix-layout">
+        <aside class="pricing-matrix-side" aria-label="Предпросмотр и версии">
+          <div class="pricing-matrix-scenario-tools">
+            <button type="button" class="admin-action pricing-help-button" id="pricing-open-help"><span aria-hidden="true">?</span> Как работает матрица</button>
+            <div class="pricing-constructor" id="pricing-preview-content" aria-label="Покупки для предпросмотра"></div>
+            <button type="button" class="admin-action pricing-open-customer" id="pricing-open-customer"
+              aria-haspopup="dialog">Как увидит клиент</button>
+            <p class="pricing-scenario-status" role="status"></p>
+          </div>
+          <div id="pricing-matrix-version"></div>
+        </aside>
+        <section class="pricing-matrix-editor" aria-label="Настройка допродаж">
+          <table class="pricing-matrix pricing-live-matrix" aria-label="Цены и допродажи"><thead><tr>
+            <th scope="col">Предложение <small title="Галочка используется только в конструкторе">· Куплено</small></th>
+            <th scope="col" data-base-heading>Базовая цена
+              <span class="pricing-base-help">
+                <button type="button" aria-label="Как работает базовая цена" aria-describedby="pricing-base-tooltip">?</button>
+                <span id="pricing-base-tooltip" role="tooltip">Цена разового продукта после окончания скидок. В черновике из этого поля заполняется колонка «Итог».</span>
+              </span>
+            </th>
+            ${stages.map(stage => `<th scope="col">${esc(stageHeadings[stage])}${stageGuides[stage] ? `
+              <details class="pricing-stage-help"><summary aria-label="Правила этапа «${esc(stageNames[stage])}»">?</summary>
+              <p>${esc(stageGuides[stage])}</p></details>` : ""}</th>`).join("")}</tr></thead>
+            ${renderOfferRows()}
+          </table>
+          ${counts.unknown ? `<p class="pricing-guide">Покупок без точной привязки к этапу: ${esc(counts.unknown)}.</p>` : ""}
+        </section>
+      </div>
+      ${tariffEditor}
+      ${otherBasePrices}
+      <dialog id="pricing-help" class="pricing-history-dialog pricing-help-dialog" aria-labelledby="pricing-help-title">
+        <div class="pricing-history-head"><h2 id="pricing-help-title">Как работает матрица</h2>
+          <form method="dialog"><button class="admin-action workspace-icon" aria-label="Закрыть инструкцию">×</button></form>
+        </div>
+        <div class="pricing-tour-pane">
+          <div class="pricing-tour-viewport" id="pricing-tour-viewport" data-tour-viewport role="region" aria-label="Скриншот матрицы с выносками" tabindex="-1">
+            <figure class="pricing-tour-overview">
+              <img src="/admin/static/pricing-tutorial-overview.png" width="1440" height="481" alt="Матрица допродаж и панель проверки. Красные номера от 1 до 8 открывают пояснения к отмеченным областям.">
+              <svg class="pricing-tour-arrows" aria-hidden="true" viewBox="0 55 1440 481">
+                <defs><marker id="pricing-tour-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 Z"/></marker></defs>
+                <path d="M 786 102 L 786 87 L 336 87 L 336 107" marker-end="url(#pricing-tour-arrowhead)"/>
+                <path d="M 786 87 L 1009 87 L 1009 107" marker-end="url(#pricing-tour-arrowhead)"/>
+                <path d="M 499 99 L 468 99 L 446 112" marker-end="url(#pricing-tour-arrowhead)"/>
+                <path d="M 315 241 L 87 241" marker-end="url(#pricing-tour-arrowhead)"/>
+                <path d="M 777 242 L 798 254 L 798 261" marker-end="url(#pricing-tour-arrowhead)"/>
+                <path d="M 1384 260 L 1405 224 L 1405 137 L 1396 137" marker-end="url(#pricing-tour-arrowhead)"/>
+                <path d="M 208 196 L 65 196 L 49 186" marker-end="url(#pricing-tour-arrowhead)"/>
+                <path d="M 644 344 L 684 344" marker-end="url(#pricing-tour-arrowhead)"/>
+                <path d="M 1384 352 L 1318 356" marker-end="url(#pricing-tour-arrowhead)"/>
+              </svg>
+              <button type="button" class="pricing-tour-badge" style="--badge-x:54.58%;--badge-y:9.77%" aria-label="1. Базовая цена и итог" aria-pressed="false" aria-controls="pricing-tour-note" data-tour-title="Базовая цена и «Итог»" data-tour-note="Меняете базовую цену разового продукта — «Итог» повторяет сумму. По «?» рядом открываются справочная и зачёркнутая цены.">1</button>
+              <button type="button" class="pricing-tour-badge" style="--badge-x:34.65%;--badge-y:9.15%" aria-label="2. Цена и показ на этапе" aria-pressed="false" aria-controls="pricing-tour-note" data-tour-title="Цена и показ на этапе" data-tour-note="Галочка рядом с суммой включает показ после публикации. Впишите цену для этапа или оставьте серую сумму по правилу. Срок этапа — под «?» в заголовке.">2</button>
+              <button type="button" class="pricing-tour-badge" style="--badge-x:21.88%;--badge-y:38.67%" aria-label="3. Наборы" aria-pressed="false" aria-controls="pricing-tour-note" data-tour-title="Наборы" data-tour-note="У наборов свои цены по этапам. Пары предлагаются целиком. В больших наборах уже купленное засчитывается в доплату.">3</button>
+              <button type="button" class="pricing-tour-badge" style="--badge-x:53.96%;--badge-y:38.88%" aria-label="4. Счётчик покупок" aria-pressed="false" aria-controls="pricing-tour-note" data-tour-title="Счётчик покупок" data-tour-note="Цифра справа показывает подтверждённые покупки этого предложения на этом этапе и по указанной цене.">4</button>
+              <button type="button" class="pricing-tour-badge" style="--badge-x:96.11%;--badge-y:42.62%" aria-label="5. Тариф для проверки" aria-pressed="false" aria-controls="pricing-tour-note" data-tour-title="Тариф для проверки" data-tour-note="Выберите входной тариф. Конструктор сам отметит продукты, которые уже входят в него.">5</button>
+              <button type="button" class="pricing-tour-badge" style="--badge-x:14.44%;--badge-y:29.31%" aria-label="6. Уже куплено" aria-pressed="false" aria-controls="pricing-tour-note" data-tour-title="Уже куплено" data-tour-note="Отметьте слева то, к чему у клиента уже есть доступ. Галочки меняют только предпросмотр.">6</button>
+              <button type="button" class="pricing-tour-badge" style="--badge-x:44.72%;--badge-y:60.08%" aria-label="7. Что увидит клиент" aria-pressed="false" aria-controls="pricing-tour-note" data-tour-title="Что увидит клиент" data-tour-note="Оранжевым выделены доступные предложения. «К оплате» показывает сумму после зачёта. В примере набор за 6&nbsp;500&nbsp;₽ обходится в 4&nbsp;100&nbsp;₽.">7</button>
+              <button type="button" class="pricing-tour-badge" style="--badge-x:96.11%;--badge-y:61.75%" aria-label="8. Сохранение и публикация" aria-pressed="false" aria-controls="pricing-tour-note" data-tour-title="Сохранение и публикация" data-tour-note="Сохраните правки в черновике галочкой в шапке. «Опубликовать» применит условия к новым покупкам. Прошлые версии доступны в «Истории цен».">8</button>
+            </figure>
+          </div>
+          <p class="pricing-tour-prompt">Нажмите на красный номер, чтобы открыть пояснение.</p>
+          <section class="pricing-tour-note" id="pricing-tour-note" aria-labelledby="pricing-tour-note-title" aria-live="polite" hidden>
+            <button type="button" class="admin-action pricing-tour-note-close" aria-label="Закрыть пояснение">×</button>
+            <h3 id="pricing-tour-note-title"></h3><p></p>
+          </section>
+        </div>
+      </dialog>
+      <section class="pricing-offer-rules" aria-labelledby="pricing-rules-title">
+        <h2 id="pricing-rules-title">Как считаются допродажи</h2>
+        <dl>
+          <dt>Что увидит клиент</dt>
+          <dd>Курс и общий раздел допродаж ЛК показывают один список на текущем этапе. Галочка рядом с ценой управляет показом в обоих местах. Уже купленные продукты исключаются. Если два предложения дают одинаковый состав, остаётся более дешёвое. Прямая карточка продукта показывает предложения с этим продуктом.</dd>
+          <dt>Когда меняется этап</dt>
+          <dd>${stages.map(stage => `<strong>${esc(stageHeadings[stage])}.</strong> ${esc(stageGuides[stage] || "")}`).join(" ")}</dd>
+          <dt>Откуда берётся цена</dt>
+          <dd>В «Итоге» разовые продукты берут базовую цену из той же строки черновика. Для остальных этапов сумма действует на своём этапе после публикации. Пустое поле оставляет цену по правилам. У рецептов и «Калорийного» по умолчанию одна цена этапа, обсуждения берут базовую. Цена консультации в общем списке на разборе и последней неделе может отличаться от прямой покупки из карточки ЛК.</dd>
+          <dt>Наборы из двух продуктов</dt>
+          <dd>Пара доступна, когда у клиента нет ни одного продукта из неё. Если один уже куплен, второй можно купить отдельно по правилам этапа.</dd>
+          <dt>Все самостоятельные дополнения</dt>
+          <dd>Если часть тройки уже есть, предлагаются только недостающие продукты. Из цены тройки вычитается зачёт за купленное. Зачёт ограничен подтверждённой оплатой и текущей ценой купленной пары либо долями отдельных продуктов. Если подтверждённой суммы нет, используется расчётная доля. При нулевой доплате предложение не показывается.</dd>
+          <dt>Все дополнения с консультацией</dt>
+          <dd>Если цена перехода не задана в матрице, сервер рассчитывает её по тарифам и цене «Калорийного». При наличии подтверждённой оплаты минимального тарифа в этом расчёте используется фактически уплаченная сумма. Затем засчитываются уже купленные дополнения. Переход скрывается при купленной консультации. Для предложения с консультацией действует минимальная цена.</dd>
+          <dt>Что показывает конструктор</dt>
+          <dd>Тариф включает предпросмотр. Галочки слева от названий отмечают уже купленные позиции. Оранжевый означает показ в курсе и ЛК. «К оплате» появляется, если рассчитанная сумма отличается от цены в поле. Конструктор считает зачёт по установленному пределу, а сумма для конкретного клиента дополнительно зависит от подтверждённых оплат. Счётчик рядом с ценой показывает число подтверждённых оплат по предложению, этапу и сумме.</dd>
+        </dl>
+      </section>
+      <div hidden>${legacyMatrix}</div>${serviceRows}` : legacyMatrix + serviceRows;
     const statusLabel = (version) => ({ draft: "Черновик", active: "На сайте", archived: "Архив" }[version.status] || version.status);
     const historyRows = versions.map(version => `<button type="button" class="admin-row" data-pricing-version="${esc(version.id)}">
       <span><b>№${version.version_number}</b> · ${esc(version.name)}</span>
       <span>${version.activated_at && version.status !== "draft" ? date(version.activated_at) + " · " : ""}${esc(statusLabel(version))}</span>
     </button>`).join("");
-    const sections = `
-      <section id="pricing-base" data-pricing-panel="base" class="pricing-section" role="tabpanel" aria-labelledby="pricing-tab-base" hidden>
-        ${baseTables}
-        <p class="pricing-guide">Названия тарифов обновляются на главной после сохранения. Цены вступают в силу после публикации версии.</p>
-        <p class="pricing-guide" role="status" data-tariff-status></p>
-      </section>
-      <section id="pricing-upsells" data-pricing-panel="upsells" class="pricing-section" role="tabpanel" aria-labelledby="pricing-tab-upsells" hidden>${customMatrix}</section>
-      `;
+    const sections = `<section id="pricing-upsells" data-pricing-panel="upsells" class="pricing-section" role="tabpanel" aria-labelledby="pricing-tab-upsells" hidden>
+      ${stageEditor ? customMatrix : (productPrices.length ? productTable(productPrices) : "") + customMatrix + tariffEditor}
+    </section>`;
     const previous = versions.filter(version => version.status !== "draft" && version.version_number < selected.version_number)
       .sort((left, right) => right.version_number - left.version_number)[0];
     const priorEntries = new Map((previous?.entries || []).map(entry => [entry.code, entry]));
@@ -1184,39 +1352,47 @@
       location.href = `/admin/pricing?version=${encodeURIComponent(button.dataset.pricingVersion)}&section=${pricingScreen()}`;
     });
 
-    const historyDialog = document.getElementById("pricing-history");
-    document.getElementById("pricing-open-history").onclick = () => historyDialog.showModal();
-    historyDialog.onclick = (event) => {
-      if (event.target !== historyDialog) return;
-      const rect = historyDialog.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) historyDialog.close();
-    };
-    if (new URLSearchParams(location.search).get("section") === "history") historyDialog.showModal();
+    for (const kind of ["history", "help"]) {
+      const dialog = document.getElementById(`pricing-${kind}`);
+      if (!dialog) continue;
+      const opener = document.getElementById(`pricing-open-${kind}`);
+      if (kind === "help") bindPricingTutorial(dialog, opener);
+      else opener.onclick = () => dialog.showModal();
+      dialog.onclick = (event) => {
+        if (event.target !== dialog) return;
+        const rect = dialog.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+      };
+      dialog.onclose = () => { if (!opener.closest("[hidden]")) opener.focus(); };
+      if (kind === "history" && new URLSearchParams(location.search).get("section") === "history") dialog.showModal();
+    }
+    const baseHelp = root.querySelector(".pricing-base-help button");
+    if (baseHelp) baseHelp.onclick = () => baseHelp.focus();
     let refreshPricingPreview = () => {};
     let restoreSelected;
     let selectedUndo;
     let selectedUndoLabel;
+    const baseInputs = () => root.querySelectorAll(
+      "#pricing-base input[data-field], [data-matrix-base] input[data-field], .pricing-product-table input[data-field], #pricing-name"
+    );
     const restoreBase = () => {
-      for (const input of root.querySelectorAll("#pricing-base input[data-field], #pricing-name")) {
+      for (const input of baseInputs()) {
         if (input.type === "checkbox") input.checked = input.defaultChecked;
         else input.value = input.defaultValue;
         input.dispatchEvent(new Event("input", {bubbles: true}));
         input.dispatchEvent(new Event("change", {bubbles: true}));
       }
     };
-    const baseChanged = () => [...root.querySelectorAll("#pricing-base input[data-field], #pricing-name")]
+    const baseChanged = () => [...baseInputs()]
       .some(input => input.type === "checkbox" ? input.checked !== input.defaultChecked : input.value !== input.defaultValue);
     let writesPending = false;
     let applyChanges = async () => {};
     priceTools = (screen) => {
-      if (writesPending || (screen !== "base" && screen !== "upsells")) return {};
-      if (screen === "upsells") {
-        return {
-          undo: editable && selectedUndo ? restoreSelected : null,
-          undoLabel: selectedUndoLabel || "Отменить правку допродаж", undoTitle: selectedUndo,
-          apply: editable && hasUnsavedPricing() ? applyChanges : null, applyLabel: "Сохранить цены",
-        };
-      }
+      if (writesPending || screen !== "upsells") return {};
+      if (editable && selectedUndo) return {
+        undo: restoreSelected, undoLabel: selectedUndoLabel, undoTitle: selectedUndo,
+        apply: hasUnsavedPricing() || hasUnsavedTariffCopy() ? applyChanges : null, applyLabel: "Сохранить цены и тарифы",
+      };
       return {
         undo: ((editable && baseChanged()) || hasUnsavedTariffCopy()) ? () => {
           tariff.undo();
@@ -1229,12 +1405,21 @@
       };
     };
     root.onchange = refreshPricingTools;
+    root.addEventListener("focusin", (event) => {
+      if (event.target.closest("[data-offer-stage]")) return;
+      selectedUndo = null;
+      refreshPricingTools();
+    }, {signal: pricingBindings.signal});
 
+    const linkedFinalPrices = new Map();
     for (const cell of root.querySelectorAll("[data-offer-stage]")) {
       const {offerStage: stage, offerKey: key} = cell.dataset;
       const saved = stageEditor[stage].overrides[key] || {};
       const show = cell.querySelector("[data-stage-show]");
       const price = cell.querySelector("[data-stage-price]");
+      const linkedBase = price.hasAttribute("data-linked-final")
+        ? cell.closest("[data-matrix-product]").querySelector("[data-final-base-price]") : null;
+      if (linkedBase) linkedFinalPrices.set(key, linkedBase);
       const count = cell.querySelector("[data-stage-count]");
       const [priceCode, offerCode] = countKey(stage, key);
       const automatic = payload.stage_course_defaults[stage].includes(key);
@@ -1245,7 +1430,10 @@
         show.title = current.show === undefined
           ? `По правилу этапа ${automatic ? "показывается" : "скрыто"} в курсе и ЛК`
           : current.show ? "Показывать после публикации" : "Скрыть после публикации";
-        const effectivePrice = current.price ?? stageEditor[stage].prices[key];
+        if (linkedBase) price.value = linkedBase.value;
+        const effectivePrice = linkedBase
+          ? (linkedBase.validity.valid ? linkedBase.valueAsNumber : null)
+          : current.price ?? stageEditor[stage].prices[key];
         count.textContent = effectivePrice == null ? "—" : counts.rows
           .filter(row => row.entry === priceCode && row.offer === offerCode && Number(row.amount) === effectivePrice)
           .reduce((total, row) => total + row.count, 0);
@@ -1267,27 +1455,51 @@
         refreshPricingTools();
       };
       show.addEventListener("focus", selectVisibility);
-      price.addEventListener("focus", selectPrice);
       show.addEventListener("change", () => { current.show = show.checked; refresh(); selectVisibility(); });
-      price.addEventListener("input", () => {
-        if (price.value === "") delete current.price;
-        else current.price = price.valueAsNumber;
-        refresh();
-        selectPrice();
-      });
+      if (linkedBase) {
+        linkedBase.addEventListener("input", refresh);
+        price.addEventListener("focus", () => { selectedUndo = null; refreshPricingTools(); });
+      } else {
+        price.addEventListener("focus", selectPrice);
+        price.addEventListener("input", () => {
+          if (price.value === "") delete current.price;
+          else current.price = price.valueAsNumber;
+          refresh();
+          selectPrice();
+        });
+      }
       refresh();
     }
+    const stageSettings = (stage, linkBasePrices) => Object.fromEntries(
+      Object.entries(offerSettings[stage]).map(([key, setting]) => {
+        const base = linkBasePrices && stage === "standard" && linkedFinalPrices.get(key);
+        if (!base || !base.validity.valid || base.valueAsNumber === (setting.price ?? stageEditor[stage].prices[key]))
+          return [key, setting];
+        return [key, {...setting, price: base.valueAsNumber}];
+      }).filter(([, setting]) => Object.keys(setting).length)
+    );
+    const entriesByCode = new Map((selected.entries || []).map(entry => [entry.code, entry]));
     refreshPricingPreview = bindPricingPreview(payload, selected, () => {
       if (!editable) return {};
+      const currentPrices = (section) => Object.fromEntries([...root.querySelectorAll(`[data-price-section="${section}"]`)]
+        .flatMap(row => {
+          const field = row.querySelector('[data-field="sale_amount"]');
+          const entry = entriesByCode.get(row.dataset.priceCode);
+          return field?.value && field.validity.valid && Number(field.value) !== Number(entry?.sale_amount)
+            ? [[row.dataset.priceCode, field.value]] : [];
+        }));
       return {
-        stage_offers: Object.fromEntries(Object.entries(offerSettings).map(([stage, settings]) => [
-          stage, Object.fromEntries(Object.entries(settings).map(([key, entry]) => [
+        product_prices: currentPrices("products"),
+        tariff_prices: currentPrices("site_tariffs"),
+        stage_offers: Object.fromEntries(Object.keys(offerSettings).map(stage => [
+          stage, Object.fromEntries(Object.entries(stageSettings(stage, true)).map(([key, entry]) => [
             key, {show: entry.show, price: Number.isInteger(entry.price) ? entry.price : undefined},
           ])),
         ])),
       };
-    }) || refreshPricingPreview;
+    }, stageHeadings) || refreshPricingPreview;
     const updatePurchaseCount = (row) => {
+      if (row.hasAttribute("data-matrix-product")) return;
       const output = row.querySelector(".pricing-count");
       if (!output) return;
       const price = row.querySelector('[data-field="sale_amount"]').value;
@@ -1326,13 +1538,13 @@
     if (!editable) root.querySelectorAll(".pricing-input:not([data-tariff-field]), .pricing-check input").forEach(input => { input.disabled = true; });
     applyChanges = async () => {
       if (writesPending) return;
-      const base = pricingScreen() === "base";
       const savePrices = editable && hasUnsavedPricing();
-      if (!base && hasUnsavedTariffCopy()) { alert("Сохраните тексты тарифов на вкладке «Цены»."); return; }
       if (savePrices) {
-        const invalid = [...root.querySelectorAll("[data-stage-price]")].find(input => !input.validity.valid);
+        const invalid = [...root.querySelectorAll("[data-stage-price], [data-matrix-base] input[type=number]")]
+          .find(input => !input.validity.valid);
         if (invalid) {
-          if (base) pricingTabs.querySelector('[data-section="upsells"]').click();
+          const disclosure = invalid.closest("details");
+          if (disclosure) disclosure.open = true;
           invalid.reportValidity();
           return;
         }
@@ -1340,7 +1552,7 @@
       writesPending = root.inert = true;
       refreshPricingTools();
       try {
-        const saveTariffCopy = base && hasUnsavedTariffCopy();
+        const saveTariffCopy = hasUnsavedTariffCopy();
         if (saveTariffCopy && !await tariff.save()) return;
         if (savePrices) await writePricing(`/admin/api/pricing/versions/${selected.id}`, "PUT", JSON.parse(currentForm()), saveTariffCopy);
       } finally {
@@ -1356,7 +1568,7 @@
         root.inert = true;
         try {
           const result = await api("/admin/api/pricing/drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expected_active: payload.active_revision, expected_draft: null }) });
-          location.href = `/admin/pricing?version=${result.version.id}&section=${pricingScreen() === "upsells" ? "upsells" : "base"}`;
+          location.href = `/admin/pricing?version=${result.version.id}&section=upsells`;
         } catch (error) {
           root.inert = false;
           alert(error.message);
@@ -1369,7 +1581,7 @@
       regular_amount: row.querySelector('[data-field="regular_amount"]').value === "" ? null : row.querySelector('[data-field="regular_amount"]').value,
       compare_at_amount: row.querySelector('[data-field="compare_at_amount"]').value === "" ? null : row.querySelector('[data-field="compare_at_amount"]').value,
       sale_amount: row.querySelector('[data-field="sale_amount"]').value,
-      enabled: row.querySelector('[data-field="enabled"]').checked,
+      enabled: row.querySelector('[data-field="enabled"]')?.checked ?? byProductPrice.get(row.dataset.priceCode).enabled,
       ...(row.dataset.priceCode === 'site.masterclass.recipes' ? {
         group_start_date: row.querySelector('[data-field="group_start_date"]').value || null
       } : {}),
@@ -1377,19 +1589,23 @@
         course_support_amount: row.querySelector('[data-field="course_support_amount"]').value || null
       } : {})
     }));
-    const collectOfferSettings = (entries) => {
+    const collectOfferSettings = (entries, linkBasePrices) => {
       if (!stageEditor) return entries;
       return entries.map(entry => {
         const stage = stages.find(key => entry.code === `upsell.${key}.single`);
         if (!stage) return entry;
-        const values = Object.fromEntries(Object.entries(offerSettings[stage]).filter(([, value]) => Object.keys(value).length));
+        const values = stageSettings(stage, linkBasePrices);
         const result = {...entry};
         if (Object.keys(values).length || Object.keys(stageEditor[stage].overrides).length) result.stage_offers = values;
         return result;
       });
     };
-    const currentForm = () => JSON.stringify({ name: document.getElementById("pricing-name").value, note: selected.note ?? null, entries: collectOfferSettings(collect()) });
-    const savedForm = currentForm();
+    const currentForm = (linkBasePrices = true) => JSON.stringify({
+      name: document.getElementById("pricing-name").value,
+      note: selected.note ?? null,
+      entries: collectOfferSettings(collect(), linkBasePrices),
+    });
+    const savedForm = currentForm(false);
     hasUnsavedPricing = () => currentForm() !== savedForm;
     refreshPricingTools();
     const writePricing = async (path, method, data, savedTariffCopy = false) => {

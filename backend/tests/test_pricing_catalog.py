@@ -1066,9 +1066,10 @@ def test_staged_catalog_uses_one_grid_and_credits_settled_products():
                 rows.update({f"upsell.{stage}.bundle.{n}": single * n for n in range(1, 5)})
             rows.update({"upsell.review.consultation": 7500,
                          "upsell.last_week.consultation": 8400, "upsell.standard.consultation": 8900})
+            section_by_prefix = {"site": "site_tariffs", "product": "products", "upsell": "offer_stages"}
             for code, amount in rows.items():
-                db.add(PriceEntry(version_id=version.id, code=code, section="offer_stages", name=code,
-                                  sale_amount=amount, enabled=True))
+                db.add(PriceEntry(version_id=version.id, code=code, section=section_by_prefix[code.split(".")[0]],
+                                  name=code, sale_amount=amount, enabled=True))
             db.commit()
             assert publish(db)["status"] == "published"
             assert publish(db)["status"] == "already_published"
@@ -1092,6 +1093,33 @@ def test_staged_catalog_uses_one_grid_and_credits_settled_products():
             assert recipe["amount"] == 5555
             assert set(recipe["surfaces"]) == {"course", "account"}
             assert client.get("/admin/api/pricing").json()["active_revision"] == published
+            preview_request = {
+                "version": published["id"], "tariff": "MASTERCLASS_BASIC", "preview_stage": "early",
+                "stage_offers": {"early": {"recipes": {"show": True, "price": 5555}}},
+            }
+            account_preview = client.post("/admin/api/pricing/offer-preview", json=preview_request)
+            course_preview = client.post("/admin/api/pricing/offer-preview", json={**preview_request, "surface": "course"})
+            assert account_preview.status_code == course_preview.status_code == 200
+            assert account_preview.json()["offer"]["offers"] == course_preview.json()["offer"]["offers"]
+            preview_card = next(card for card in account_preview.json()["offer"]["offers"] if card["code"] == "single:recipes")
+            assert preview_card["price"] == 5555
+            assert account_preview.json()["offer"]["product_presentations"]["recipes"]["name"]
+
+            draft = create_pricing_draft(client)
+            assert draft.status_code == 200
+            revision = client.get("/admin/api/pricing").json()["draft_revision"]
+            draft_preview = client.post("/admin/api/pricing/offer-preview", json={
+                "version": revision["id"], "tariff": "MASTERCLASS_BASIC", "preview_stage": "standard",
+                "tariff_prices": {"site.masterclass.consult": 17800},
+                "product_prices": {"product.calories": 4000},
+            })
+            assert draft_preview.status_code == 200
+            full_offer = next(card for card in draft_preview.json()["offer"]["offers"]
+                              if card["code"] == "upgrade:consultation")
+            assert full_offer["price"] == 14000
+            after_preview = client.get("/admin/api/pricing").json()
+            assert after_preview["draft_revision"] == revision
+            assert after_preview["active_revision"] == published
             with_legacy_flag = client.post("/admin/api/pricing/offer-preview", json={
                 "version": published["id"], "surface": "both", "tariff": "MASTERCLASS_BASIC",
                 "stage_offers": {"early": {"recipes": {"show": True, "price": 5555}}},
