@@ -106,7 +106,7 @@ body {margin:0;background:#f4f5f8}
 .client-diary-view .dashboard-block-plain{position:relative}
 .client-diary-view .dashboard-block-plain>.dashboard-block-close{position:absolute;right:5px;top:5px;z-index:2}
 .client-diary-view #metabolism-section.dashboard-block-plain{padding-top:30px}
-.client-diary-view [data-diary-section=chart] .chart-quick{padding-right:32px}
+.client-diary-view [data-diary-section=chart] .chart-toolbar{padding-right:32px}
 .client-diary-view #notes-dialog .dashboard-block-close{display:none}
 .client-diary-view .dashboard-block-menu{position:relative}
 .client-diary-view .dashboard-block-menu>summary{display:flex;align-items:center;gap:4px;padding:4px 8px;min-height:34px;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;color:var(--blue);background:#fff;cursor:pointer;list-style:none;font-size:13px;font-weight:700}
