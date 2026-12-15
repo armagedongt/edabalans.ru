@@ -27,7 +27,7 @@ try{
       {session_id:'incomplete',workout_type:1,session_number:2,date:scenario.legacy?today:'',exercises:['bench']},
       {session_id:'other',workout_type:2,session_number:3,date:today,exercises:['squat','press']},
       {session_id:'partial',workout_type:1,session_number:4,date:today,exercises:['bench','pull'],fact:true},
-      {session_id:'old-third',workout_type:3,session_number:5,date:yesterday,exercises:['first','second']},
+      {session_id:'old-third',workout_type:3,session_number:5,date:'',date_unknown:true,exercises:['first','second']},
       {session_id:'example',workout_type:1,session_number:6,date:today,exercises:['bench'],
         fact:true,source:'model_example_at_owner_request'}
     ];
@@ -113,6 +113,7 @@ try{
     else assert(!rows.some(day=>day.session_id===start.session.session_id));
     if(scenario.legacy||type===3)assert(start.session.exercises.every(item=>item.sets.some(set=>set.plan_reps>0)));
     if(scenario.legacy)assert.deepEqual(start.session.exercises.map(item=>item.sets[0].plan_reps),[9,8]);
+    if(type===3)assert.deepEqual(start.session.exercises.map(item=>item.sets[0].plan_reps),[8,8]);
     if(type===4)assert(start.session.exercises.every(item=>item.sets.every(set=>set.plan_reps===10&&!set.fact_reps)));
     if(scenario.label==='switch'){
       await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));

@@ -4142,8 +4142,7 @@ function guidedMatchesTemplate(session,items){
 }
 
 function guidedPlanSource(session,date){
-  return session.source!=='model_example_at_owner_request'&&!session.dateUnknown&&
-    (!session.date||session.date<=date);
+  return session.source!=='model_example_at_owner_request'&&(!session.date||session.date<=date);
 }
 
 function guidedTemplateCatalog(type,date){
