@@ -966,9 +966,10 @@ def ui_icon_sprite() -> FileResponse:
 
 
 @router.get("/footer-preview", include_in_schema=False)
-def footer_preview() -> FileResponse:
-    return FileResponse(
-        STATIC_DIR / "footer-preview.html",
+def footer_preview() -> RedirectResponse:
+    return RedirectResponse(
+        "/preview/app-visual-catalog/brandbook#footers",
+        status_code=307,
         headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-cache"},
     )
 

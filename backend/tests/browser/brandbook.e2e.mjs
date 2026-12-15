@@ -15,7 +15,7 @@ const run = path.join(evidenceRoot, new Date().toISOString().replaceAll(':','-')
 await mkdir(run, {recursive:true});
 // Baseline widths and both sides of the course layout (480) and owner's
 // full-screen documents dialog (600) breakpoints. No production services run.
-const widths = [360,430,479,480,481,599,600,601,768,1440];
+const widths = [360,430,479,480,481,599,600,601,720,721,768,1440];
 const baseline = new Set([360,430,768,1440]);
 const results = [];
 const brandbook = await readFile(path.join(staticRoot,'app-visual-catalog','brandbook.html'));
@@ -77,6 +77,39 @@ try {
         await page.waitForURL(url=>url.hash===hash);
         assert.ok(await target.isVisible(),'Navigation opens a ready group');
       }
+      const footerSection=page.locator('#footers');
+      const currentSamples=footerSection.locator('#footer-current [data-footer-sample]');
+      assert.equal(await currentSamples.count(),3);
+      assert.equal(await footerSection.locator('#footer-alternatives iframe').count(),0);
+      for(const sample of await currentSamples.all()){
+        const mode=await sample.getAttribute('data-footer-sample');
+        for(const size of [900,360]){
+          const preview=sample.locator('iframe[width="'+size+'"]');
+          const rendered=preview.contentFrame().locator('[data-edabalans-footer-mounted="'+mode+'"]');
+          await rendered.waitFor({state:'visible'});
+          await preview.evaluate(frame=>frame.contentDocument.fonts.ready.then(()=>true));
+          const geometry=await preview.evaluate(frame=>{
+            const viewport=frame.parentElement;
+            const footer=frame.contentDocument.querySelector('main');
+            return {shown:viewport.clientHeight,expected:footer.scrollHeight*Math.min(1,viewport.clientWidth/Number(frame.width))};
+          });
+          assert.ok(Math.abs(geometry.shown-geometry.expected)<=2,'Footer preview fits its frame');
+        }
+      }
+      const fullSize=currentSamples.first().locator('.footer-natural-size');
+      await fullSize.locator('summary').click();
+      await fullSize.getByRole('button',{name:'Контакты',exact:true}).click();
+      const sampleContacts=fullSize.locator('.eb-footer__contacts');
+      await sampleContacts.waitFor({state:'visible'});
+      await page.keyboard.press('Escape');
+      await waitClosed(sampleContacts);
+      if(baseline.has(width))await screenshot(page,width+'-footers',footerSection);
+      await fullSize.locator('summary').click();
+      await footerSection.locator('#footer-alternatives > summary').click();
+      await footerSection.locator('#footer-alternatives iframe').last().contentFrame().locator('[data-edabalans-footer-mounted="public-mobile-panel"]').waitFor({state:'visible'});
+      assert.equal(await footerSection.locator('#footer-alternatives iframe').count(),4);
+      if(baseline.has(width))await screenshot(page,width+'-footer-alternatives',footerSection);
+      await footerSection.locator('#footer-alternatives > summary').click();
       row.anchors=anchors;
       assert.equal(await page.locator('.runtime-details[open]').count(),0,'Private working screens stay closed');
       assert.equal(await page.locator('.runtime-details iframe').count(),0,'No complete working page mounts by default');

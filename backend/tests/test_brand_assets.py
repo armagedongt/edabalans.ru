@@ -49,3 +49,14 @@ def test_primary_html_pages_reference_versioned_brand_icons() -> None:
         assert response.status_code == 200
         for expected_link in expected_links:
             assert expected_link in response.text
+
+
+def test_old_footer_catalog_opens_the_brandbook_section() -> None:
+    response = client.get("/footer-preview?sample=private-app-inline", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/preview/app-visual-catalog/brandbook#footers"
+
+    brandbook = client.get(response.headers["location"])
+    assert brandbook.status_code == 200
+    assert 'id="footers"' in brandbook.text
+    assert 'data-footer-sample="private-app-inline"' in brandbook.text

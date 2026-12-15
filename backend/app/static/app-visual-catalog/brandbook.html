@@ -56,6 +56,14 @@
     .public-chip-hero{background:linear-gradient(135deg,#ff4745,#ff6940 52%,#f4bd36)}
     .public-chip-gold{background:linear-gradient(135deg,#ffd47d,#e8ae45);color:var(--ed-color-ink)}
     .public-chip-outline{background:#fff;color:var(--ed-work-action);border-color:var(--ed-work-border)}
+    .footer-examples{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px}
+    .footer-examples figure{min-width:0;margin:0}
+    .footer-examples figcaption{font-size:13px;color:var(--ed-color-text);margin-top:4px}
+    .footer-example-viewport{overflow:hidden;border:1px solid var(--ed-work-border);border-radius:8px;background:var(--ed-app-bg,#f3f5f7)}
+    .footer-natural-size{margin-top:4px}
+    .footer-natural-size summary{font-size:13px}
+    .footer-example-viewport iframe{display:block;border:0;transform-origin:top left;pointer-events:none}
+    @media(max-width:720px){.footer-examples{grid-template-columns:minmax(0,1fr)}}
     .runtime-links{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     .runtime-links a{text-decoration:none}
     .runtime-details{margin:8px 0 0}
@@ -285,7 +293,17 @@
       <h2>Подвалы</h2>
       <p>Приложения — одна строка на общем фоне страницы ниже интерфейса. Личный кабинет и курсы — две строки. Публичные страницы — расширенный вариант.</p>
       <p>Один шрифт, размер, обычный вес и базовый цвет. «Контакты» выделены синим, ссылки подчёркнуты. На узком экране размер уменьшается согласованно.</p>
-      <p><a href="/footer-preview">Каталог подвалов: действующие варианты и запасные образцы</a></p>
+      <div id="footer-current">
+        <article class="sample" data-footer-sample="private-app-inline"><h3>Приложения</h3></article>
+        <article class="sample" data-footer-sample="private-two-line"><h3>Личный кабинет и курсы</h3></article>
+        <article class="sample" data-footer-sample="public-adaptive"><h3>Публичные страницы</h3></article>
+      </div>
+      <details id="footer-alternatives" class="brandbook-dev">
+        <summary>Прежний и запасной варианты</summary>
+        <article class="sample" data-footer-sample="private-compact"><h3>Прежний подвал личного кабинета</h3></article>
+        <article class="sample" data-footer-sample="public-mobile-panel"><h3>Публичный подвал с плашками на телефоне</h3></article>
+      </details>
+      <p class="runtime-links"><a class="status-button" href="#dialogs">Проверить окна «Документы» и «Контакты»</a></p>
     </section>
     <section id="interactive">
       <h2>Рабочие компоненты</h2>
@@ -389,6 +407,63 @@
         trigger.click();
       });
     });
+    function renderFooterSamples(group) {
+      for (const sample of group.querySelectorAll('[data-footer-sample]')) {
+        const mode = sample.dataset.footerSample;
+        const title = sample.querySelector('h3').textContent;
+        const examples = document.createElement('div');
+        examples.className = 'footer-examples';
+        for (const [device, width] of [['ПК', 900], ['Телефон', 360]]) {
+          const figure = document.createElement('figure');
+          const viewport = document.createElement('div');
+          viewport.className = 'footer-example-viewport';
+          viewport.inert = true;
+          const frame = document.createElement('iframe');
+          frame.title = title + ' · ' + device;
+          frame.width = width;
+          frame.height = 220;
+          frame.srcdoc = '<!doctype html><html lang="ru"><head><meta charset="utf-8">' +
+            '<link rel="stylesheet" href="/assets/site-typography.css">' +
+            '<style>body{margin:0}</style></head><body>' +
+            '<main data-edabalans-footer="' + mode + '"></main>' +
+            '<script defer src="/site-footer.js"><\/script></body></html>';
+          const caption = document.createElement('figcaption');
+          caption.textContent = device + ' · ' + width + ' px';
+          viewport.append(frame);
+          figure.append(viewport, caption);
+          examples.append(figure);
+          frame.addEventListener('load', () => {
+            const footer = frame.contentDocument.querySelector('main');
+            function fit() {
+              const scale = Math.min(1, viewport.clientWidth / width);
+              frame.style.transform = 'scale(' + scale + ')';
+              viewport.style.height = Math.ceil(footer.scrollHeight * scale) + 2 + 'px';
+            }
+            const observer = new ResizeObserver(fit);
+            observer.observe(footer);
+            observer.observe(figure);
+            fit();
+          });
+        }
+        const fullSize = document.createElement('details');
+        fullSize.className = 'footer-natural-size';
+        const label = document.createElement('summary');
+        label.textContent = 'Показать в размере окна';
+        const footer = document.createElement('div');
+        footer.setAttribute('data-edabalans-footer', mode);
+        fullSize.append(label, footer);
+        sample.append(examples, fullSize);
+      }
+    }
+    renderFooterSamples(document.getElementById('footer-current'));
+    const footerAlternatives = document.getElementById('footer-alternatives');
+    function showFooterAlternatives() {
+      if (!footerAlternatives.open) return;
+      renderFooterSamples(footerAlternatives);
+      footerAlternatives.removeEventListener('toggle', showFooterAlternatives);
+    }
+    footerAlternatives.addEventListener('toggle', showFooterAlternatives);
+    showFooterAlternatives();
     const styles = getComputedStyle(document.documentElement);
     document.querySelectorAll('[data-value]').forEach(node => { node.textContent = styles.getPropertyValue(node.dataset.value).trim(); });
     const categories = [

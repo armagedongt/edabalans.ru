@@ -10,14 +10,13 @@ derived_outputs = [
 
 [[modules]]
 id = "platform"
-admin_catalog = [{ category = "knowledge", order = 46, url = "/footer-preview", label = "Каталог подвалов", icon = "▤", description = "Подвалы сайта, личного кабинета, курсов и приложений на ПК и телефоне." }]
 reads_from = ["platform.web_design", "platform.content"]
 card = "docs/knowledge-base/modules/catalog/platform.md"
 owns_files = [
   "README.md", "PROJECT_CONTEXT.md", "ARCHITECTURE.md",
   "docs/knowledge-base/COURSE_APPLICATION_STANDARD.md",
   "backend/app/brand_routes.py", "backend/app/static/brand/**",
-  "backend/app/static/site-cookie-notice.js", "backend/app/static/footer-preview.html",
+  "backend/app/static/site-cookie-notice.js",
   "backend/tests/browser/cookie-scope.e2e.mjs",
   "backend/tests/test_brand_assets.py", "backend/tests/embed-origin.test.cjs", "backend/tests/browser/footer-layout.e2e.mjs",
   "backend/app/site_links.py", "backend/tests/test_site_links.py",
@@ -367,7 +366,7 @@ reads_from = ["platform", "platform.web_design", "platform.content", "admin.proj
 
 [[modules]]
 id = "platform.web_design"
-admin_catalog = [{ category = "knowledge", order = 45, url = "/preview/app-visual-catalog/brandbook", label = "Брендбук", icon = "🎨", description = "Цвета, кнопки, иконки и правила интерфейсов." }]
+admin_catalog = [{ category = "knowledge", order = 45, url = "/preview/app-visual-catalog/brandbook", label = "Брендбук", icon = "🎨", description = "Цвета, кнопки, иконки, шапки и подвалы." }]
 reads_from = ["platform.content"]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.web_design.md"
