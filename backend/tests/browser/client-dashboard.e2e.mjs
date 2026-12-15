@@ -208,8 +208,9 @@ try{
   await page.locator('[data-chart-settings]').click();
   assert.equal((await page.request.get(origin+'/assets/ui-icons/lucide.svg')).status(),200);
   assert.equal(await page.locator('[data-metric-row=weight] [data-mode=line] use').getAttribute('href'),'/assets/ui-icons/lucide.svg#chart-no-axes-combined');
-  await page.locator('[data-metric-row=weight] [data-mode=bars]').click();
-  assert.equal(await page.locator('[data-metric-row=weight] [data-mode=bars]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('[data-metric-row=weight] [data-mode=bars]').isDisabled(),true,'Weight remains a graph');
+  assert.equal(await page.locator('[data-metric-row=steps] [data-mode=line]').isDisabled(),true,'Steps remain bars');
+  assert.equal(await page.locator('[data-metric-row=kcal] [data-mode=line]').isDisabled(),true,'Intake remains bars');
   await page.locator('[data-chart-settings]').click();
   diary.imported.table_from='2026-11-10';
   await page.reload();await page.locator('.heat tbody tr').first().waitFor();

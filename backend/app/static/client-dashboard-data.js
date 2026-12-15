@@ -35,7 +35,7 @@ window.ClientDashboardData = (() => {
     const total=conflict||r.strengthTotal===null||extraKnown===null?null:r.strengthTotal+extraKnown;
     r.training=finite(r.trainingOverride)!==null?r.trainingOverride:hasEntries?total:isRest(extraName)?0:null;
     r.trainingName=r.trainingNameOverride??[...app.map(item=>item.label),r.diaryTrainingName??(diary.length?diary.map(item=>item.label).join('; '):described?extraName:'')].filter(Boolean).join('; ');
-    r.trainingFact=r.training>0||app.length||diary.length||described?1:r.training===0?0:r.sourceTrainingFact??null;
+    r.trainingFact=r.training>0?1:r.trainingName?(isRest(r.trainingName)?0:1):r.training===0?0:app.length||diary.length?1:r.sourceTrainingFact??null;
   }
   function build(categories, source, diary, strength, energy={}) {
     const rules = categories.map((c,i) => [c.id,c.icon,c.label,grams[i],c.scores]);
@@ -92,7 +92,7 @@ window.ClientDashboardData = (() => {
     const index=d=>Math.round((Date.parse(d)-Date.parse(first))/86400000);
     const count=Math.max(50,dates.length?index(dates.at(-1))+1:0);
     const records=Array.from({length:count},(_,i)=>days.get(date(i).toISOString().slice(0,10))||empty());
-    records.forEach(r=>{r.sourceTrainingFact=r.trainingFact;r.strengthSessions??=[];refreshTrainingFact(r);});
+    records.forEach(r=>{r.strengthSessions??=[];refreshTrainingFact(r);r.sourceTrainingFact=r.trainingFact;});
     const original=records.map(r=>({training:r.training,trainingName:r.trainingName}));
     const history=[];
     for (const e of edits) {

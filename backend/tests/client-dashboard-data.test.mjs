@@ -166,3 +166,11 @@ test('newly extended empty days accept manual diary activity without an import',
  window.ClientDashboardData.refreshTrainingFact(row);
  assert.equal(row.training,150);assert.equal(row.trainingName,'Танцы');assert.equal(row.trainingFact,1);
 });
+
+
+test('legacy name corrections still control presence and preserve baseline when cleared',()=>{
+ for(const [activity,value,want] of [['','Танцы',1],['Walk','Тренировка: нет',0],['Walk','',1]]){
+  const result=build(null,{imported:{days:[{date:'2026-11-09',activity}]},training_corrections:[{date:'2026-11-09',key:'trainingName',value}]});
+  assert.equal(result.records[0].trainingFact,want,activity+' → '+value);
+ }
+});

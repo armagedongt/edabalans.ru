@@ -102,6 +102,11 @@ try{
  const scoreOut=process.env.DASHBOARD_EVIDENCE;if(scoreOut){mkdirSync(scoreOut,{recursive:true});await page.evaluate(()=>window.d.setRange('2026-12-09','2026-12-11'));for(const width of [360,430,768,1440]){await page.setViewportSize({width,height:1000});await page.locator('#d').screenshot({path:path.join(scoreOut,'supplied-dqs-'+width+'.png')});}}
  await page.evaluate(()=>window.d.destroy());
 
+ for(const key of ['protein','fat','carbs','tef','expense','deficit'])assert.equal(await page.locator('#b [data-chart-quick] [data-chart-key='+key+']').count(),0,'Advanced metric stays out of compact controls');
+ assert.equal(await page.locator('#b .chart-toolbar > [data-chart-settings]').count(),1,'Settings remain beside the compact controls');
+ const stamps=await page.evaluate(()=>{const root=document.querySelector('#b'),ctx=root.querySelector('canvas').getContext('2d'),original=ctx.fillText,log=[];ctx.fillText=function(text,x,y,...rest){log.push({text,x,y});return original.call(this,text,x,y,...rest);};const p=root.querySelector('[data-chart-quick] [data-chart-key=presence]');p.checked=false;p.dispatchEvent(new Event('change',{bubbles:true}));log.length=0;p.checked=true;p.dispatchEvent(new Event('change',{bubbles:true}));ctx.fillText=original;return log;});
+ const fires=stamps.filter(s=>s.text==='🔥');assert.equal(fires.length,1,'Only a confirmed training gets a flame; rest and unknown do not');assert.ok(fires[0].y>stamps.find(s=>s.text==='9 дек').y+10,'Flame is below the date on X axis');
+ const fixedCanvas=page.locator('#b [data-diary-chart]');await fixedCanvas.scrollIntoViewIfNeeded();const fixedBox=await fixedCanvas.boundingBox(),beforeDrag=await page.locator('#b [data-local-period]').allTextContents();await page.mouse.move(fixedBox.x+fixedBox.width*.25,fixedBox.y+100);await page.mouse.down();await page.mouse.move(fixedBox.x+fixedBox.width*.75,fixedBox.y+120,{steps:5});await page.mouse.up();assert.deepEqual(await page.locator('#b [data-local-period]').allTextContents(),beforeDrag,'Canvas dragging cannot change the shared date range');
  await page.locator('#b [data-chart-settings]').click();
  assert.equal(await page.locator('#b [data-metric-row=deficit] th').textContent(),'Сальдо ккал');
  await page.locator('#b [data-metric-row=deficit] [data-mode=bars]').click();
@@ -146,6 +151,8 @@ try{
  await page.evaluate(()=>window.a.destroy());
  assert.equal(requests.some(r=>r.path.includes('/api/')||r.method!=='GET'),false,'Renderer never calls data APIs or sends writes');
  assert.deepEqual(errors,[]);
+ await page.evaluate(()=>{const c=(mode,color)=>({enabled:true,mode,color,smooth:'#abcdef'});localStorage.setItem('legacy-chart:chart',JSON.stringify({weight:c('bars','#123456'),kcal:c('line','#654321'),deficit:c('bars','#aa1122')}));window.a=window.mountView(document.querySelector('#a'),{storageKey:'legacy-chart',features:['chart'],data:{days:[{date:'2026-12-09',weight:80,kcal:2000}]}});});
+ const migrated=await page.evaluate(()=>JSON.parse(localStorage.getItem('legacy-chart:chart')));assert.equal(migrated.weight.mode,'line');assert.equal(migrated.kcal.mode,'bars');assert.equal(migrated.deficit.enabled,false);assert.equal(migrated.weight.smooth,migrated.weight.color,'Compact preset starts with one color per metric');await page.evaluate(()=>window.a.destroy());
  console.log('PASS shared view: file origin, isolated mounts, null scores, balance/deficit, update/range/destroy, CSS and readonly');
 }finally{await browser.close();await new Promise(r=>server.close(r));}
 
