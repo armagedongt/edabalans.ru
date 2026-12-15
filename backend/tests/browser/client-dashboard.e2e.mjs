@@ -207,10 +207,11 @@ try{
   await page.waitForFunction(()=>!document.querySelector('#notes-dialog').open);
   await page.locator('[data-chart-settings]').click();
   assert.equal((await page.request.get(origin+'/assets/ui-icons/lucide.svg')).status(),200);
-  assert.equal(await page.locator('[data-metric-row=weight] [data-mode=line] use').getAttribute('href'),'/assets/ui-icons/lucide.svg#chart-no-axes-combined');
-  assert.equal(await page.locator('[data-metric-row=weight] [data-mode=bars]').isDisabled(),true,'Weight remains a graph');
-  assert.equal(await page.locator('[data-metric-row=steps] [data-mode=line]').isDisabled(),true,'Steps remain bars');
-  assert.equal(await page.locator('[data-metric-row=kcal] [data-mode=line]').isDisabled(),true,'Intake remains bars');
+  assert.equal(await page.locator('.chart-color-grid > table').count(),2);
+  if(process.env.CHART_SETTINGS_EVIDENCE){mkdirSync(process.env.CHART_SETTINGS_EVIDENCE,{recursive:true});for(const width of [1440,430]){await page.setViewportSize({width,height:1000});await page.locator('.chart-config').screenshot({path:path.join(process.env.CHART_SETTINGS_EVIDENCE,'settings-'+width+'.png')});}await page.setViewportSize({width:1440,height:1000});}
+
+  for(const view of ['points','rawLine','sma'])assert.equal(await page.locator('[data-metric-row=weight-'+view+'] input[type=color]').count(),1);
+  assert.equal(await page.locator('[data-metric-row=protein],[data-metric-row=tef],[data-metric-row=deficit]').count(),0);
   await page.locator('[data-chart-settings]').click();
   diary.imported.table_from='2026-11-10';
   await page.reload();await page.locator('.heat tbody tr').first().waitFor();
