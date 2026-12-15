@@ -168,16 +168,6 @@ body {margin:0;background:#f4f5f8}
 .client-diary-view .data-table :is(td,th){white-space:nowrap}
 .client-diary-view .data-table .training-note{overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .client-diary-view [data-diary-section=chart]{margin-bottom:48px}
-.client-diary-view .training-popover{position:fixed;z-index:90;width:380px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;box-shadow:0 6px 24px #172a4130;font-size:13px}
-.client-diary-view .training-popover[hidden]{display:none}
-.client-diary-view .training-popover-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.client-diary-view .training-popover-head svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75}
-.client-diary-view .training-popover section+section{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
-.client-diary-view .training-popover p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
-.client-diary-view .training-popover label{display:block;margin:8px 0}
-.client-diary-view .training-popover textarea{display:block;width:100%;min-height:70px;font:inherit}
-.client-diary-view .training-popover input[type=number]{width:100px}
-.client-diary-view .training-warning{color:#8f4312}
 
 /* Clear calculator heading; the moved controls keep their runtime handlers. */
 .client-diary-view .metabolism-calculator-header{display:flex;align-items:center;gap:12px;margin:0 0 8px;padding:0;flex-wrap:wrap}

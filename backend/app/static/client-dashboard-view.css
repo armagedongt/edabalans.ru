@@ -553,3 +553,15 @@
 .client-diary-view .workout-cell .workout-tags{flex:1;min-width:0}
 .client-diary-view .workout-day-edit{flex:none;width:22px;height:22px;min-height:22px;padding:2px;display:grid;place-items:center}
 .client-diary-view .workout-day-edit svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.75}
+
+/* Common workout detail popover: used by administrative and client hosts. */
+.client-diary-view .training-popover{position:fixed;z-index:90;width:380px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;box-shadow:0 6px 24px #172a4130;font-size:13px}
+.client-diary-view .training-popover[hidden]{display:none}
+.client-diary-view .training-popover-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.client-diary-view .training-popover-head svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75}
+.client-diary-view .training-popover section+section{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.client-diary-view .training-popover p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+.client-diary-view .training-popover label{display:block;margin:8px 0}
+.client-diary-view .training-popover textarea{display:block;width:100%;min-height:70px;font:inherit}
+.client-diary-view .training-popover input[type=number]{width:100px}
+.client-diary-view .training-warning{color:#8f4312}
