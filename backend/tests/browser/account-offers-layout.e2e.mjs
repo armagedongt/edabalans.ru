@@ -373,11 +373,14 @@ async function captureOffers() {
   await page.setContent(`<!doctype html><meta charset="utf-8"><style>${manropeFace}</style><style id="edabalans-masterclass-css">${masterclassCss}</style><style>${articleTypography}${articleNote}${programCardCss.replace(/^@import[^;]+;/gm, '')}</style><style>${accountThemeCss}</style><div id="masterclass-offers-app"></div>${setup}<script>${programCardJs}</script><script>${masterclassJs}</script>`, {waitUntil: 'domcontentloaded'});
   await page.locator('.mc-offer-card').first().waitFor();
   assert.deepEqual(await page.locator('[data-offer]').allTextContents(),offerData.offers.map(()=> 'Хочу'));
-  assert.equal(await page.getByRole('heading', {name: 'У вас уже куплено'}).locator('..').getByRole('listitem').textContent(), 'Мастер-класс');
-  assert.equal(await page.getByRole('heading', {name: 'Уже доступно'}).locator('..').getByRole('listitem').textContent(), 'Баланс категорий');
+  const tags = page.locator('.mc-owned-tags');
+  assert.deepEqual(await tags.getByRole('listitem').allTextContents(), ['Мастер-класс', 'Приложение: Баланс категорий']);
+  assert.equal(await tags.getByRole('listitem').first().getAttribute('title'), 'Куплено');
+  assert.equal(await tags.getByRole('listitem').first().evaluate(el => getComputedStyle(el, '::before').content), 'none');
+  assert.equal(await page.getByRole('heading', {name: 'Отдельно', exact: true}).count(), 0);
   const contact = page.locator('.mc-offer-contact');
-  assert.equal(await contact.getByRole('link', {name: 'в Telegram'}).getAttribute('href'), 'https://t.me/FitnessSergey');
-  assert.equal(await contact.getByRole('link', {name: 'в MAX'}).getAttribute('href'), 'https://max.ru/u/f9LHodD0cOJjmbADdxMaO0UzEfR_55NRvOSwSuS3C6mWE5T27DPcpczbvEw');
+  assert.equal(await contact.getByRole('link', {name: 'Telegram', exact: true}).getAttribute('href'), 'https://t.me/FitnessSergey');
+  assert.equal(await contact.getByRole('link', {name: 'MAX', exact: true}).getAttribute('href'), 'https://max.ru/u/f9LHodD0cOJjmbADdxMaO0UzEfR_55NRvOSwSuS3C6mWE5T27DPcpczbvEw');
   assert(await contact.evaluate(element => element === element.parentElement.lastElementChild));
   await page.evaluate(() => document.fonts.ready);
   assert(await page.evaluate(() => document.fonts.check('16px Manrope')), 'Manrope fixture font is unavailable');
@@ -411,8 +414,10 @@ async function captureOffers() {
 
   await page.setContent(`<!doctype html><meta charset="utf-8"><h1>Главная</h1><section id="pricing"><div id="masterclass-offers-app"></div></section>${setup}<script>${masterclassJs}</script>`, {waitUntil: 'domcontentloaded'});
   const pricing = page.locator('#pricing');
-  await pricing.getByRole('heading', {name: 'Дополнения к Мастер-классу', level: 2}).waitFor();
+  await pricing.getByText('У вас уже есть:', {exact: true}).waitFor();
   assert.equal(await pricing.getByRole('dialog').count(), 0);
+  assert.equal(await pricing.locator('.mc-owned').getByRole('link').count(), 0);
+  assert.equal(await pricing.getByRole('heading', {name: 'Вы можете приобрести дополнительно:'}).count(), 1);
   assert.equal(await pricing.locator('.mc-offer-contact').getByRole('link').count(), 2);
   await page.close();
 }

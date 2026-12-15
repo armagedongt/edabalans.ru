@@ -2964,6 +2964,8 @@ def test_admin_offer_preview_uses_production_offer_builder() -> None:
     assert payload["offers"][0]["code"] == "single:calories"
     assert payload["offers"][1]["code"] == "bundle:site-short-consultation"
     assert payload["expires_at"] is not None
+    assert payload["product_presentations"]["app:metabolism"]["full_description"]
+    assert "app:metabolism" not in payload["product_offer_actions"]
 
 
 def test_site_short_offer_presentation_has_the_approved_six_stage_grid():

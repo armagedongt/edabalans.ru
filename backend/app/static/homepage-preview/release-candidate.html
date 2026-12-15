@@ -1698,16 +1698,14 @@
       gap: clamp(22px, 3vw, 30px);
     }
 
-    #edb-pricing-neurozeh-v1 .edb-pricing-owned-intro {
-      width: 100%;
-      margin: 0 auto;
-      padding: clamp(22px, 4vw, 32px);
-      border: 1px solid rgba(38, 175, 255, .3);
-      border-radius: 24px;
-      background: rgba(255, 255, 255, .9);
-      box-shadow: 0 12px 28px -22px rgba(17, 112, 176, .45);
-      text-align: center;
+    #edb-pricing-neurozeh-v1 .edb-pricing-owner-note h3 {
+      margin: 0 0 6px;
+      color: #17191e;
+      font-size: clamp(20px, 3vw, 28px);
+      line-height: 1.2;
     }
+
+    #edb-pricing-neurozeh-v1 .edb-pricing-owner-note p { margin: 0; }
 
     #edb-pricing-neurozeh-v1 .edb-pricing-owned-offers .mc.mc-offer-page {
       width: 100%;
@@ -1719,25 +1717,6 @@
 
     #edb-pricing-neurozeh-v1 .edb-pricing-owned-offers .mc-offers {
       max-width: none;
-    }
-
-    #edb-pricing-neurozeh-v1 .edb-pricing-owned-intro h3 {
-      margin: 0;
-      color: #137bc0;
-      font-size: clamp(24px, 3.2vw, 34px);
-      line-height: 1.15;
-    }
-
-    #edb-pricing-neurozeh-v1 .edb-pricing-owned-intro p {
-      margin: 12px 0 0;
-      color: #3d4f60;
-      font-size: 16px;
-      line-height: 1.5;
-    }
-
-    #edb-pricing-neurozeh-v1 .edb-pricing-owned-intro a {
-      color: #137bc0;
-      font-weight: 800;
     }
 
     #edb-pricing-neurozeh-v1 .edb-pricing-kicker {
@@ -3162,9 +3141,9 @@
     <p class="edb-pricing-status" hidden>Тарифы временно недоступны. Обновите страницу чуть позже.</p>
 
     <section class="edb-pricing-owned-offers" hidden aria-live="polite">
-      <header class="edb-pricing-owned-intro">
-        <h3 id="pricing-owned-title">У вас уже есть доступ к Мастер-классу</h3>
-        <p>Дополнения также доступны в <a href="/lk" data-production-href="/lk">личном кабинете</a>.</p>
+      <header class="edb-pricing-owner-note">
+        <h3 data-pricing-owner-title>У вас уже есть доступ к Мастер-классу</h3>
+        <p>Вы можете открыть Мастер-класс в <a href="/lk" data-production-href="/lk">личном кабинете</a> и перейти к материалам.</p>
       </header>
       <div data-edabalans-app="masterclass-offers" data-edabalans-manual="true" data-edabalans-inline="true" data-edabalans-account-offer="true" data-edabalans-account-url="/lk"></div>
     </section>
@@ -3591,6 +3570,11 @@
           if (!response.ok) return false;
           const account = await response.json();
           if (!ownsMasterclass(account)) return false;
+          const purchased = (account.purchased_products || []).some((product) =>
+            String(product.product_code || '').startsWith('MASTERCLASS_'));
+          ownedOffers.querySelector('[data-pricing-owner-title]').textContent = purchased
+            ? 'У вас уже приобретён доступ к Мастер-классу'
+            : 'У вас уже есть доступ к Мастер-классу';
           window.EdabalansIdentity = { email: account.email, sessionToken: '', source: 'native' };
           await loadScript(`${publicAppHost}/embed.js`);
           await window.EdabalansEmbed.load(ownedOffersMount);

@@ -2770,6 +2770,20 @@ def build_offers(
     app_catalog_codes = {"dqs": "dqs_app", "strength": "strength_app", "recipes": "recipes_app", "metabolism": "metabolism_app"}
     names = {code: catalog_products[code] for code in {*products, "masterclass"} if code in catalog_products}
     names.update({f"app:{app}": catalog_products[code] for app, code in app_catalog_codes.items()})
+    if include_catalog_content:
+        companion_apps = {"calories": "metabolism", "training": "strength"}
+        shown_apps = {companion_apps[code] for code in visible_product_codes if code in companion_apps}
+        if shown_apps:
+            from app.access_routes import account_applications
+
+            summaries = {app["code"]: app["summary"] for app in account_applications(set(), False)}
+            for code in shown_apps:
+                app_key = f"app:{code}"
+                item = names[app_key]
+                product_presentations[app_key] = {
+                    "name": item["fullName"],
+                    "full_description": item["fullDescription"] or item["descriptor"] or summaries[code],
+                }
     public_names = {code: {"full": item["fullName"], "short": item["shortName"]} for code, item in names.items()}
     return {"ok": True, "product_names": public_names, "stage": stage.code, "stage_name": stage.name, "presentation": presentation["code"] if presentation else "canonical", "presentation_name": presentation["name"] if presentation else "Полный канонический каталог", "expires_at": visible_expiry, "owned_resources": sorted(owned), "owned_products": owned_products, "pricing_version_id": str(pricing_version.id) if pricing_version else None, "offers": visible_cards, "focus_product_code": focus_product_code, "focusable_product_codes": focusable_product_codes, "product_presentations": product_presentations, "product_offer_actions": product_offer_actions, "upgrade_ladder": bool(upgrade_costs), "staged_upsells": staged}
 

@@ -2,7 +2,7 @@
   'use strict';
   var ctx=window.EdabalansAppContext||{}, identity=window.EdabalansIdentity||{}, email=identity.email||'', sessionToken=identity.sessionToken||'', purchasePoll=null, activeProductClose=null, stopOfferTimer=null;
   var API=window.EdabalansAppHost||location.origin;
-  if(!document.getElementById('edabalans-masterclass-css')){var css=document.createElement('link');css.id='edabalans-masterclass-css';css.rel='stylesheet';css.href=API+'/assets/masterclass.css?v=20261215-offer-contacts';document.head.appendChild(css);}
+  if(!document.getElementById('edabalans-masterclass-css')){var css=document.createElement('link');css.id='edabalans-masterclass-css';css.rel='stylesheet';css.href=API+'/assets/masterclass.css?v=20261216-owner-offers';document.head.appendChild(css);}
   function root(){return document.getElementById(ctx.app+'-app');}
   function esc(v){return String(v||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   async function api(path,options){options=options||{};options.headers=options.headers||{};if(sessionToken)options.headers.Authorization='Bearer '+sessionToken;var r=await fetch(API+path,options);var j=await r.json();if(r.status===401&&sessionToken){try{localStorage.removeItem('edabalans_identity_v1');}catch(e){}throw new Error('Сессия входа закончилась. Обновите страницу и подтвердите email ещё раз.');}if(!r.ok){var error=new Error(j.detail||j.error||'Ошибка сервера');error.status=r.status;throw error;}return j;}
@@ -125,71 +125,99 @@
   function offerChecklist(items) {
     return items.length ? '<ul class="mc-offer-checklist" role="list">' +
       items.map(function (item) {
-        if (typeof item === 'string') return '<li>' + esc(item) + '</li>';
-        return '<li data-owned-product="' + esc(item.code) + '">' + esc(item.label) + '</li>';
+        const name = esc(item.name);
+        const label = item.code === 'consultation' ? '<strong>' + name + '</strong>' : '<span>' + name + '</span>';
+        const details = item.info ? '<button type="button" class="mc-offer-item-info" data-product-info="' + esc(item.code) +
+          '" aria-label="Подробнее: ' + name + '" aria-haspopup="dialog"><svg aria-hidden="true"><use href="' +
+          esc(API) + '/assets/ui-icons/lucide.svg#circle-help"/></svg></button>' : '';
+        return '<li>' + label + details + '</li>';
       }).join('') + '</ul>' : '';
   }
+  function offerDisplayTitle(offer, names) {
+    if (offer.composition !== 'bundle') return names[offer.items?.[0]]?.full || offer.title;
+    const codes = offer.items || [];
+    const includesConsultation = codes.includes('consultation');
+    if (codes.length === (includesConsultation ? 4 : 3) &&
+        ['recipes', 'discussion', 'calories'].every(function (code) { return codes.includes(code); })) {
+      return includesConsultation ? 'Все вместе с консультацией' : 'Все вместе без консультации';
+    }
+    const items = (offer.details || []).filter(function (item) { return item.code !== 'consultation'; });
+    const programs = items.map(function (item) { return names[item.code]?.short || item.name; }).join(' + ');
+    return includesConsultation && programs ? programs + ' + консультация' : programs || offer.title;
+  }
+  function offerAccessMarkup(owned, names) {
+    if (!owned.length) return '';
+    const tags = owned.map(function (product) {
+      const isApp = product.code?.startsWith('app:');
+      const name = names[product.code]?.short || product.name;
+      const label = isApp && !/^Приложение(?:\s|:|$)/i.test(name) ? 'Приложение: ' + name : name;
+      return '<li data-owned-product="' + esc(product.code) + '"' +
+        (product.purchased ? ' title="Куплено"' : '') + '>' + esc(label) + '</li>';
+    });
+    return '<section class="mc-owned"><ul class="mc-owned-tags" role="list" aria-label="У вас уже есть">' +
+      '<li class="mc-owned-title" aria-hidden="true">У вас уже есть:</li>' + tags.join('') + '</ul></section>';
+  }
   function offerContactMarkup() {
-    return '<p class="mc-offer-contact">Есть вопросы или сомневаетесь, что выбрать? Напишите мне лично ' +
-      '<a href="https://t.me/FitnessSergey" target="_blank" rel="noopener">в Telegram</a> или ' +
-      '<a href="https://max.ru/u/f9LHodD0cOJjmbADdxMaO0UzEfR_55NRvOSwSuS3C6mWE5T27DPcpczbvEw" target="_blank" rel="noopener">в MAX</a>. ' +
+    return '<p class="mc-offer-contact">Есть вопросы или сомневаетесь, что выбрать? Напишите мне лично в ' +
+      '<a href="https://t.me/FitnessSergey" target="_blank" rel="noopener">Telegram</a> или в ' +
+      '<a href="https://max.ru/u/f9LHodD0cOJjmbADdxMaO0UzEfR_55NRvOSwSuS3C6mWE5T27DPcpczbvEw" target="_blank" rel="noopener">MAX</a>. ' +
       'Расскажу, чем отличаются программы, и помогу понять, что подойдёт вам.</p>';
   }
   function offerMarkup(data) {
     var owned = data.owned_products || [];
     var ownedCodes = new Set(owned.map(function (product) { return product.code; }));
     var names = data.product_names || {};
-    function ownedGroup(title, products) {
-      if (!products.length) return '';
-      return '<div class="mc-owned-group"><h2>' + title + '</h2>' +
-        offerChecklist(products.map(function (product) {
-          return {code: product.code, label: names[product.code]?.short || product.name};
-        })) + '</div>';
-    }
-    var ownedSection = owned.length ? '<section class="mc-owned">' +
-      ownedGroup('У вас уже куплено', owned.filter(function (product) { return product.purchased; })) +
-      ownedGroup('Уже доступно', owned.filter(function (product) { return !product.purchased; })) + '</section>' : '';
+    var ownedSection = offerAccessMarkup(owned, names);
     var courseApps = {training: 'app:strength', calories: 'app:metabolism'};
+    var presentations = data.product_presentations || {};
+    function checklistItem(code, name) {
+      return {code: code, name: name, info: Boolean(presentations[code])};
+    }
     function includedApp(code) {
       var app = courseApps[code];
       var name = names[app]?.full;
-      return name && !ownedCodes.has(app) ? [name] : [];
+      return name && !ownedCodes.has(app) ? [checklistItem(app, name)] : [];
     }
     var timer = data.expires_at ? '<div class="mc-countdown" id="mc-timer" role="timer"></div>' : '';
     function renderCard(offer) {
       var bundle = offer.composition === 'bundle';
       var featured = offer.code === 'single:consultation' ? ' is-featured' : '';
       var product = !bundle && offer.items && offer.items[0];
-      var title = names[product]?.full || offer.title;
-      var hasPresentation = product && (data.product_presentations || {})[product];
+      var title = offerDisplayTitle(offer, names);
+      var hasPresentation = product && presentations[product];
       var info = hasPresentation ? '<button type="button" class="mc-offer-info" data-product-info="' + esc(product) +
-        '" aria-label="Подробное описание: ' + esc(title) + '" aria-haspopup="dialog"><span>Подробное описание</span>' +
-        '<svg aria-hidden="true"><use href="' + esc(API) + '/assets/ui-icons/lucide.svg#external-link"/></svg></button>' : '';
+        '" aria-haspopup="dialog"><span class="mc-offer-info-paren" aria-hidden="true">(</span>' +
+        '<span class="mc-offer-info-full">подробное описание</span><span class="mc-offer-info-short">подробнее</span>' +
+        '<svg aria-hidden="true"><use href="' + esc(API) + '/assets/ui-icons/lucide.svg#external-link"/></svg>' +
+        '<span class="mc-offer-info-paren" aria-hidden="true">)</span>' +
+        '<span class="mc-offer-info-context">: ' + esc(title) + '</span></button>' : '';
       var old = offer.saving > 0 ? '<span class="offer-old">' + money(offer.standard_price) + '</span>' : '';
       var saving = offer.saving > 0 ? '<span class="offer-saving">Выгода ' + offer.saving_percent + '%</span>' : '';
       var description = offer.description ? '<p>' + esc(offer.description) + '</p>' : '';
       var longText = offer.long_description && !hasPresentation ? '<p>' + esc(offer.long_description) + '</p>' : '';
       var contents = bundle
-        ? (offer.details || []).flatMap(function (item) { return [names[item.code]?.full || item.name].concat(includedApp(item.code)); })
+        ? (offer.details || []).flatMap(function (item) {
+          return [checklistItem(item.code, names[item.code]?.full || item.name)].concat(includedApp(item.code));
+        })
         : includedApp(product);
       return '<article class="mc-offer-card mc-offer-card--compact' + featured + (bundle ? ' mc-offer-card--bundle' : '') + '">'
-        + '<div class="mc-offer-name"><h2>' + esc(title) + '</h2>' + info + (bundle ? offerChecklist(contents) : '') + '</div>' +
+        + '<div class="mc-offer-name"><div class="mc-offer-heading"><h3>' + esc(title) + '</h3>' +
+        (bundle ? '<span class="mc-offer-bundle-label">' + (offer.saving > 0 ? 'Набором дешевле' : 'Набор') + '</span>' : info) + '</div>' +
+        (bundle ? offerChecklist(contents) : '') + '</div>' +
         '<div class="mc-offer-pricing"><strong class="offer-price">' + money(offer.price) + '</strong>' +
-        '<button type="button" class="mc-offer-buy" data-offer="' + esc(offer.code) + '" data-offer-title="' + esc(offer.title) +
+        '<button type="button" class="mc-offer-buy" data-offer="' + esc(offer.code) + '" data-offer-title="' + esc(title) +
         '" data-offer-amount="' + esc(offer.price) + '" data-staged="' + String(Boolean(data.staged_upsells)) +
         '" data-offer-price="' + esc(money(offer.price)) + '">Хочу</button>' +
         (saving ? '<div class="mc-offer-discount">' + old + saving + '</div>' : '') + '</div>' +
         '<div class="mc-offer-details">' + description + longText + (bundle ? '' : offerChecklist(contents)) + '</div></article>';
     }
-    function offerGroup(title, offers) {
-      if (!offers.length) return '';
-      return '<section class="mc-offer-group"><h2>' + title + '</h2><div class="offer-grid">' + offers.map(renderCard).join('') + '</div></section>';
-    }
     var singles = data.offers.filter(function (offer) { return offer.composition !== 'bundle'; });
     var bundles = data.offers.filter(function (offer) { return offer.composition === 'bundle'; });
-    var cards = offerGroup('Отдельно', singles) + offerGroup('Наборы', bundles);
+    var cards = singles.concat(bundles).map(renderCard).join('');
     return '<section class="mc-offers"><div class="mc-offer-summary' + (timer ? ' has-timer' : '') + '">' + ownedSection + timer + '</div>' +
-      (cards || '<section class="mc-card mc-offer-empty"><h2>Подходящих предложений сейчас нет</h2></section>') +
+      (cards ? '<h2 class="mc-offer-list-title">Вы можете приобрести дополнительно:</h2>' +
+        '<div class="offer-grid">' + cards + '</div>' :
+        '<section class="mc-card mc-offer-empty"><h2>Подходящих предложений сейчас нет</h2></section>') +
       offerContactMarkup() + '</section>';
   }
   function productPresentationMarkup(data, productCode, dialogHeading) {
@@ -202,13 +230,19 @@
     const program = (product.program || []).map(function(item) {
       return '<li><strong>' + esc(item.title) + '</strong><span>' + esc(item.description) + '</span></li>';
     }).join('');
-    const presentation = product.canonical_html
+    const plainDescription = (product.full_description || '').trim();
+    const publicContent = product.canonical_html
       ? '<div class="mc-product-section edb-program-card" data-program-card="' + esc(productCode) + '">' + product.canonical_html + '</div>'
+      : '';
+    const presentation = publicContent || (plainDescription ? '<div class="mc-product-section mc-product-plain">' +
+      plainDescription.split(/\n\s*\n/).map(function (paragraph) { return '<p>' + esc(paragraph) + '</p>'; }).join('') + '</div>'
       : '<p class="mc-product-intro">' + esc(product.intro) + '</p><section class="mc-product-section"><h2>Что вы получите</h2>'
         + '<ul class="mc-product-features">' + features + '</ul></section><section class="mc-product-section"><h2>Программа</h2>'
-        + '<ul class="mc-product-program">' + program + '</ul></section>';
+        + '<ul class="mc-product-program">' + program + '</ul></section>');
     const buttons = actions.map(function(action) {
-      const note = action.composition === 'single' ? 'Отдельно' : 'В составе «' + esc(action.title) + '»';
+      const card = data.offers?.find(function (offer) { return offer.code === action.offer_code; });
+      const title = card ? offerDisplayTitle(card, data.product_names || {}) : action.title;
+      const note = action.composition === 'single' ? 'Отдельно' : 'В составе «' + esc(title) + '»';
       const saving = action.saving > 0
         ? '<span class="mc-offer-discount"><span class="offer-old">' + money(action.standard_price)
           + '</span><span class="offer-saving">Выгода ' + action.saving_percent + '%</span></span>'
@@ -216,15 +250,15 @@
       const price = esc(money(action.price));
       return '<div class="mc-product-action"><p><span>' + note + '</span>' + saving + '</p>'
         + '<button type="button" class="mc-product-buy" data-product-buy="' + esc(action.offer_code)
-        + '" data-offer-title="' + esc(action.title) + '" data-offer-amount="' + esc(action.price)
+        + '" data-offer-title="' + esc(title) + '" data-offer-amount="' + esc(action.price)
         + '" data-staged="' + String(Boolean(data.staged_upsells)) + '" data-offer-price="' + price
         + '">Купить · ' + price + '</button></div>';
     }).join('');
     const timer = data.expires_at ? '<div class="mc-countdown mc-product-countdown" role="timer"></div>' : '';
     return '<section class="mc-product-sheet ' + (product.canonical_html ? 'has-canonical-program-card' : '') + '">'
       + (dialogHeading ? '' : '<h1>' + esc(product.name) + '</h1>')
-      + (product.canonical_html ? '' : '<p class="lead">' + esc(product.description) + '</p>')
-      + presentation + timer + '<section class="mc-product-actions">' + buttons + '</section>' +
+      + (product.canonical_html || plainDescription ? '' : '<p class="lead">' + esc(product.description) + '</p>')
+      + presentation + timer + (buttons ? '<section class="mc-product-actions">' + buttons + '</section>' : '') +
       offerContactMarkup() + '</section>';
   }
   window.EdabalansMasterclassOfferView={markup:offerMarkup,productPresentationMarkup:productPresentationMarkup,headerMarkup:offerPageHeaderMarkup,showAccountProduct:showAccountProduct,openProduct:openOfferProduct,openPreview:openOfferPreview,checkout:nativeCheckout};
@@ -354,8 +388,8 @@
     var embeddedHomepage = Boolean(host.closest('#pricing'));
     var page = host.querySelector('.mc-sale-dialog:not(.mc-sale-dialog--product)');
     if (embeddedHomepage) {
-      host.innerHTML = '<section class="mc mc-offer-page mc-offer-page--compact">' +
-        '<h2 class="mc-offer-inline-title">Дополнения к Мастер-классу</h2>' + offerMarkup(data) + '</section>';
+      host.innerHTML = '<section class="mc mc-offer-page mc-offer-page--compact mc-offer-page--inline">' +
+        offerMarkup(data) + '</section>';
     } else if (page) {
       page.querySelector('.mc-sale-body').innerHTML = offerMarkup(data);
     } else {
