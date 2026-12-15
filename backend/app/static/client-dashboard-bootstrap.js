@@ -90,7 +90,8 @@
     document.title=name+' · Дашборд';
     const crm=new URLSearchParams({user:id});
     if(new URLSearchParams(location.search).get('from')==='leads')crm.set('filter','leads');
-    root.querySelector('[data-crm-link]').href='/admin/client-board/?'+crm;
+    const crmLink=root.querySelector('[data-crm-link]');
+    crmLink.href='/admin/client-board/?'+crm;crmLink.removeAttribute('aria-disabled');
     const notes=root.querySelector('[data-notes]');
     function renderNotes(items){notes.replaceChildren();if(!items.length){const empty=document.createElement('p');empty.textContent='Заметок пока нет.';notes.append(empty);}for(const item of items){const details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('p');summary.textContent=new Date(item.created_at).toLocaleString('ru-RU')+(item.author?' · '+item.author:'');body.textContent=item.body;details.append(summary,body);notes.append(details);}}
     renderNotes(diary.notes||[]);

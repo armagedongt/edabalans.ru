@@ -1,14 +1,14 @@
 import secrets
 from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.responses import RedirectResponse, Response
 from fastapi.security import HTTPBasicCredentials
 from sqlalchemy.orm import Session
 
+from app.admin_assets import admin_file
 from app.auth import admin_identity, require_admin, security
 from app.config import get_settings
 from app.database import get_db
@@ -19,7 +19,6 @@ from sqlalchemy import select
 
 
 router = APIRouter()
-STATIC_DIR = Path(__file__).resolve().parent / "static"
 EARLIEST_REPORT_DATE = date(2025, 12, 1)
 
 
@@ -33,9 +32,7 @@ def marketing_page(
         if request.url.query:
             destination += "?" + request.url.query
         return RedirectResponse("/admin?" + urlencode({"next": destination}, safe="/"), status_code=303)
-    response = FileResponse(STATIC_DIR / "admin-marketing.html")
-    response.headers["Cache-Control"] = "no-store"
-    return response
+    return admin_file("admin-marketing.html")
 
 
 @router.get("/admin/api/marketing/overview")

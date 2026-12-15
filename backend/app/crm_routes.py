@@ -31,7 +31,7 @@ from app.auth import (
     valid_admin_credentials,
 )
 from app.config import Settings, get_settings
-from app.admin_assets import admin_file, version_admin_html
+from app.admin_assets import admin_file, render_admin_html
 from app.client_diary import PREFIX as TRAINING_NOTE_PREFIX, TrainingCorrection, correction_notes, readable_note
 from app.site_links import public_site_origin
 from app.crm_history import (
@@ -565,7 +565,7 @@ def admin_section(
         source = source.replace("<body>", f'<body data-public-site="{public_site_origin()}">', 1)
         if section != "client-diary":
             source = source.replace("/admin/static/admin-favicon.svg", f"/assets/{section}-favicon.svg", 1)
-        return HTMLResponse(version_admin_html(source), headers={"Cache-Control": "no-store"})
+        return HTMLResponse(render_admin_html(source), headers={"Cache-Control": "no-store"})
     return protected_file("admin.html")
 
 

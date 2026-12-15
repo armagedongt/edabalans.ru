@@ -22,9 +22,11 @@
  delete root.dashboardSource;root.dashboardCanLeave=view.canLeave;root.dashboardView=view;
  const abort=new AbortController(),on=(node,type,fn,options={})=>node.addEventListener(type,fn,{...options,signal:abort.signal});
  const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#'+name+'"></use></svg>';
- for(const button of root.querySelectorAll('[data-toolbar-icon]'))button.insertAdjacentHTML('afterbegin',icon(button.dataset.toolbarIcon));
- $('[data-range-toggle]').innerHTML=icon('eye');
- $('[data-header-toggle]').innerHTML=icon('chevron-down');
+ // A dashboard opened before deployment may request this script after its data arrives.
+ for(const button of root.querySelectorAll('[data-toolbar-icon]'))if(!button.querySelector('svg'))button.insertAdjacentHTML('afterbegin',icon(button.dataset.toolbarIcon));
+ for(const [selector,name] of [['[data-range-toggle]','eye'],['[data-header-toggle]','chevron-down']]){
+  const button=$(selector);if(!button.querySelector('svg'))button.innerHTML=icon(name);
+ }
 
  const blocksMenu=$('[data-blocks-menu]'),blockOptions=blocksMenu.querySelector('.dashboard-block-options');
  const blockDefinitions=[['heat','DQS по дням'],['quality','Качество питания'],['daily','Показатели по дням'],['meal-section','Приёмы пищи'],['energy-summary-section','Расход по Garmin'],['metabolism-section','Расчёт метаболизма'],['client-notes','Заметки'],['chart','Динамика']];
@@ -72,10 +74,12 @@
   $('[data-header-toggle]').focus({preventScroll:true});
  }
  on($('[data-header-toggle]'),'click',()=>setHeaderHidden(!headerHidden));
- on($('[data-range-toggle]'),'click',e=>{const hidden=!$('.header-range').hidden;$('.header-range').hidden=hidden;e.currentTarget.setAttribute('aria-expanded',String(!hidden));e.currentTarget.setAttribute('aria-label',hidden?'Показать шкалу дней':'Скрыть шкалу дней');e.currentTarget.title=hidden?'Показать шкалу дней':'Скрыть шкалу дней';e.currentTarget.innerHTML=icon('eye');});
+ on($('[data-range-toggle]'),'click',e=>{const hidden=!$('.header-range').hidden;$('.header-range').hidden=hidden;e.currentTarget.setAttribute('aria-expanded',String(!hidden));e.currentTarget.setAttribute('aria-label',hidden?'Показать шкалу дней':'Скрыть шкалу дней');e.currentTarget.title=hidden?'Показать шкалу дней':'Скрыть шкалу дней';});
  const notes=$('#client-notes'),notesAnchor=document.createComment('consultation-notes'),drawer=$('#notes-dialog');
  notes.before(notesAnchor);let notesWasHidden=true;
- on($('[data-notes-open]'),'click',()=>{notesWasHidden=notes.hidden;notes.hidden=false;drawer.append(notes);$('[data-notes-close]').hidden=false;drawer.showModal();});
+ const notesButton=$('[data-notes-open]');
+ on(notesButton,'click',()=>{notesWasHidden=notes.hidden;notes.hidden=false;drawer.append(notes);$('[data-notes-close]').hidden=false;drawer.showModal();});
+ notesButton.disabled=false;
  on($('[data-notes-close]'),'click',()=>drawer.close());
  on(drawer,'close',()=>{notesAnchor.after(notes);notes.hidden=notesWasHidden;$('[data-notes-close]').hidden=true;$('[data-notes-open]').focus({preventScroll:true});});
  on(drawer,'click',e=>{if(e.target===drawer){const r=drawer.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)drawer.close();}});

@@ -102,6 +102,35 @@ def test_code_versions_cache_and_authentication_boundaries():
     assert c.get(assets[0], headers={'If-None-Match': response.headers['etag']}).status_code == 401
 
 
+def test_admin_html_serves_stable_header_icons_before_data_or_sprite_requests():
+    c = client()
+    screens = {
+        '/admin': ('layout-grid', 'list-checks', 'arrow-right'),
+        '/admin/client-board/': ('external-link', 'chart-column', 'circle-help'),
+        '/admin/products': ('undo-2', 'check'),
+        '/admin/client-diary?view=apps': ('clipboard-list', 'database', 'calendar-days', 'eye'),
+    }
+    for route, names in screens.items():
+        response = c.get(route, follow_redirects=False)
+        assert response.status_code == 200, route
+        assert response.headers['cache-control'] == 'no-store'
+        html = response.text
+        header = re.search(r'<header\b[^>]*\bdata-admin-header\b.*?</header>', html, re.DOTALL)
+        assert header, route
+        for name in names:
+            local = f'admin-ui-{name}'
+            assert html.count(f'<symbol id="{local}"') == 1, (route, name)
+            assert f'<use href="#{local}"' in header[0], (route, name)
+            assert f'/assets/ui-icons/lucide.svg#{name}' not in html, (route, name)
+
+    dashboard = c.get('/admin/client-diary?view=apps').text
+    notes = re.search(r'(<button\b[^>]*\bdata-notes-open\b[^>]*>)(.*?)</button>', dashboard, re.DOTALL)
+    crm = re.search(r'(<a\b[^>]*\bdata-crm-link\b[^>]*>)(.*?)</a>', dashboard, re.DOTALL)
+    assert notes and ' disabled>' in notes[1] and '<use href="#admin-ui-clipboard-list"' in notes[2]
+    assert crm and 'aria-disabled="true"' in crm[1] and 'href=' not in crm[1]
+    assert '<use href="#admin-ui-database"' in crm[2]
+
+
 def test_personal_pages_link_back_and_require_an_admin_session():
     guest = TestClient(app, base_url='https://admin.xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai')
     admin = client()

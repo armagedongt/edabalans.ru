@@ -1,4 +1,4 @@
-"""Version administrative code assets without caching pages or personal data."""
+"""Render administrative HTML and version code without caching personal data."""
 
 import hashlib
 import re
@@ -13,6 +13,11 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 ASSET_LINK = re.compile(
     r'''((?:src|href)=["'])(/(?:admin/static/|crm/)([\w.-]+\.(?:js|css)))(?:\?[^"']*)?(["'])'''
 )
+SPRITE_USE = re.compile(
+    r'''(<use\b[^>]*?\s(?:xlink:)?href\s*=\s*(["']))/assets/ui-icons/lucide\.svg(?:\?[^#"'\s]+)?#([a-z0-9-]+)\2'''
+)
+SPRITE_SYMBOL = re.compile(r'<symbol id="([a-z0-9-]+)"[^>]*>.*?</symbol>', re.DOTALL)
+BODY_START = re.compile(r"<body(?:\s[^>]*)?>", re.IGNORECASE)
 
 
 @lru_cache(maxsize=128)
@@ -35,12 +40,42 @@ def version_admin_html(source: str) -> str:
     return ASSET_LINK.sub(replace, source)
 
 
-def admin_file(name: str, request: Request | None = None) -> Response:
+@lru_cache(maxsize=1)
+def _icon_symbols(path: Path, version: str) -> dict[str, str]:
+    return {match[1]: match[0] for match in SPRITE_SYMBOL.finditer(path.read_text(encoding="utf-8"))}
+
+
+def render_admin_html(source: str) -> str:
+    source = version_admin_html(source)
+    if not SPRITE_USE.search(source) or not BODY_START.search(source):
+        return source
+
+    path = STATIC_DIR / "ui-icons" / "lucide.svg"
+    symbols = _icon_symbols(path, asset_version(path))
+    used = {}
+
+    def replace(match: re.Match) -> str:
+        name = match[3]
+        if name not in symbols:
+            return match[0]
+        local_id = f"admin-ui-{name}"
+        used[name] = symbols[name].replace(f'id="{name}"', f'id="{local_id}"', 1)
+        return f"{match[1]}#{local_id}{match[2]}"
+
+    source = SPRITE_USE.sub(replace, source)
+    if not used:
+        return source
+    sprite = '<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>'
+    sprite += "".join(used.values()) + "</defs></svg>"
+    return BODY_START.sub(lambda match: match[0] + sprite, source, count=1)
+
+
+def admin_file(name: str, request: Request | None = None, *, headers: dict[str, str] | None = None) -> Response:
     path = STATIC_DIR / name
     if path.suffix == ".html":
         return HTMLResponse(
-            version_admin_html(path.read_text(encoding="utf-8")),
-            headers={"Cache-Control": "no-store"},
+            render_admin_html(path.read_text(encoding="utf-8")),
+            headers=headers if headers is not None else {"Cache-Control": "no-store"},
         )
     if request is not None and path.suffix in {".js", ".css"}:
         version = asset_version(path)

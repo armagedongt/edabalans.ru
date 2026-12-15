@@ -380,14 +380,14 @@ owns_files = [
   "docs/knowledge-base/SITE_TYPOGRAPHY.md",
 ]
 sources = [
-  { path = "backend/app/static/ui-icons/lucide.svg", role = "runtime", shared = true, consumers = ["platform.commerce", "products", "products.strength", "products.masterclass.course"] },
+  { path = "backend/app/static/ui-icons/lucide.svg", role = "runtime", shared = true, consumers = ["admin.control", "platform.commerce", "products", "products.strength", "products.masterclass.course"] },
   { path = "backend/app/static/site-typography.css", role = "runtime", shared = true, consumers = ["admin.control", "admin.project-knowledge", "marketing.analytics", "messaging.telegram.attribution", "platform", "platform.auth", "platform.blog", "platform.commerce", "platform.content", "platform.knowledge", "products", "products.calories", "products.catalog", "products.dqs", "products.intensive", "products.intensive.telegram-login", "products.masterclass.course", "products.masterclass.offers", "products.masterclass.questionnaires", "products.masterclass.runtime", "products.metabolism", "products.public-site", "products.recipes", "products.strength"] },
 ]
 owns_routes = ["*/preview/app-visual-catalog*"]
 
 [[modules]]
 id = "products"
-reads_from = ["platform", "platform.crm", "platform.web_design", "products.masterclass.course", "products.masterclass.runtime", "messaging.telegram.attribution"]
+reads_from = ["platform", "platform.crm", "platform.web_design", "products.masterclass.course", "products.masterclass.runtime", "messaging.telegram.attribution", "admin.control"]
 card = "docs/knowledge-base/modules/catalog/products.md"
 depends_on = ["platform.auth", "platform.commerce"]
 owns_files = [
@@ -1157,6 +1157,9 @@ owns_routes = [
   "*/admin/api/summary", "*/admin/api/tags*", "*/admin/api/audit/*", "*/client-diary-share",
 ]
 depends_on = ["platform.auth", "platform.crm"]
+sources = [
+  { path = "backend/app/admin_assets.py", role = "runtime", shared = true, consumers = ["platform.crm", "products", "marketing.analytics"] },
+]
 
 [[modules]]
 id = "admin.endurance"
@@ -1346,7 +1349,7 @@ owns_files = [
 owns_routes = ["*/admin/marketing", "*/admin/api/marketing/*", "*/api/internal/marketing/*"]
 owns_tables = ["marketing_daily_reports"]
 depends_on = ["platform.auth", "platform.crm", "messaging.telegram.attribution", "messaging.max", "products.intensive"]
-reads_from = ["platform.web_design", "messaging.telegram.attribution", "messaging.max", "platform.crm", "platform.commerce", "products.intensive"]
+reads_from = ["platform.web_design", "messaging.telegram.attribution", "messaging.max", "platform.crm", "platform.commerce", "products.intensive", "admin.control"]
 
 [[modules]]
 id = "planned.telegram-quiz"

@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, StrictBool, StrictInt, StringConstraints,
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.admin_assets import admin_file
 from app.auth import admin_identity, require_admin, security
 from app.access_service import course_start_is_open, review_blocks_access
 from app.access_routes import consultation_followup_status
@@ -112,7 +113,7 @@ def board_page(request: Request, credentials=Depends(security)):
         if query:
             target += "?" + urlencode(query)
         return RedirectResponse("/admin?" + urlencode({"next": target}), status_code=303, headers=HEADERS)
-    return FileResponse(STATIC / "client-board" / "index.html", headers=HEADERS)
+    return admin_file("client-board/index.html", headers=HEADERS)
 
 
 @router.get("/static/{name}")

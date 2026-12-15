@@ -33,6 +33,7 @@ from fastapi.responses import (
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from app.browser_journey_service import attach_personal_browser
+from app.admin_assets import admin_file
 
 from app.app_service import (
     AppAccessError,
@@ -369,10 +370,7 @@ def finance_model(
     """Owner-facing EDA Balance financial model. Plans use the private server store."""
     if not admin_identity(request, credentials):
         return RedirectResponse("/admin?next=/finance", status_code=303)
-    return FileResponse(
-        STATIC_DIR / "eda-finance.html",
-        headers={"Cache-Control": "no-store"},
-    )
+    return admin_file("eda-finance.html")
 
 
 @router.get("/site-header.js", include_in_schema=False)
