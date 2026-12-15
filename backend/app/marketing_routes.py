@@ -1,6 +1,7 @@
 import secrets
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -28,8 +29,11 @@ def marketing_page(
     credentials: HTTPBasicCredentials | None = Depends(security),
 ) -> Response:
     if not admin_identity(request, credentials):
-        return RedirectResponse("/admin?next=/admin/marketing", status_code=303)
-    response = FileResponse(STATIC_DIR / "admin.html")
+        destination = request.url.path
+        if request.url.query:
+            destination += "?" + request.url.query
+        return RedirectResponse("/admin?" + urlencode({"next": destination}, safe="/"), status_code=303)
+    response = FileResponse(STATIC_DIR / "admin-marketing.html")
     response.headers["Cache-Control"] = "no-store"
     return response
 

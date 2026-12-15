@@ -6,6 +6,7 @@
     ["clients", "CRM", "/admin/client-board/"],
     ["pricing", "Продукты и цены", "/admin/products"],
     ["finance", "Финансовая модель", "/finance"],
+    ["marketing", "Маркетинг", "/admin/marketing"],
     ["bots", "Боты", "/admin/messaging"],
     ["training", "Мои тренировки", "/admin/endurance/"],
     ["health", "Здоровье", "/admin/personal/health"],
@@ -13,6 +14,7 @@
 
   for (const heading of document.querySelectorAll("[data-admin-workspace]")) {
     const current = heading.dataset.adminWorkspace;
+    const client = current === "marketing" ? new URLSearchParams(location.search).get("user") : null;
     const switcher = document.createElement("details");
     switcher.className = "admin-workspaces";
     const summary = document.createElement("summary");
@@ -21,7 +23,8 @@
     for (const [id, label, href] of workspaces) {
       const link = document.createElement("a");
       link.textContent = label;
-      link.href = href;
+      link.href = id === "clients" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(client || "")
+        ? `${href}?user=${encodeURIComponent(client)}` : href;
       if (id === current) link.setAttribute("aria-current", "page");
       nav.append(link);
     }

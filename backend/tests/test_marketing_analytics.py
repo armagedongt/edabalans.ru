@@ -1,6 +1,7 @@
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
 os.environ.setdefault("ADMIN_USERNAME", "admin@example.com")
@@ -12,6 +13,7 @@ from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
+from app.channel_entry_routes import router as channel_entry_router  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app import marketing_service  # noqa: E402
@@ -29,6 +31,7 @@ from app.models import (  # noqa: E402
 get_settings.cache_clear()
 app = FastAPI()
 app.include_router(marketing_router)
+app.include_router(channel_entry_router)
 ADMIN_AUTH = ("admin@example.com", "test-admin-password")
 
 
@@ -683,6 +686,25 @@ def test_marketing_page_uses_protected_unified_admin_shell() -> None:
     assert response.status_code == 200
     assert 'id="admin-content"' in response.text
     assert "/admin/static/marketing.css" in response.text
+    assert "/admin/static/admin-workspaces.js" in response.text
+    assert 'id="marketing-tab-overview"' in response.text
+    assert 'id="marketing-tab-links"' in response.text
+
+    old_path = "/admin/channel-links?platform=pikabu&from=2026-10-19&view=overview"
+    destination = "/admin/marketing?view=links&platform=pikabu&from=2026-10-19"
+    response = client.get(old_path, follow_redirects=False)
+    assert response.status_code == 303
+    assert parse_qs(urlsplit(response.headers["location"]).query)["next"] == [destination]
+    response = client.get(destination, follow_redirects=False)
+    assert response.status_code == 303
+    assert parse_qs(urlsplit(response.headers["location"]).query)["next"] == [destination]
+
+    response = client.get(old_path, auth=ADMIN_AUTH, follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == destination
+    response = client.get(destination, auth=ADMIN_AUTH)
+    assert response.status_code == 200
+    assert 'id="marketing-tab-links"' in response.text
 
 
 def test_real_intensive_course_events_appear_in_lead_path() -> None:

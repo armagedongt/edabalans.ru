@@ -4,6 +4,7 @@
   const root = document.getElementById("admin-content");
   const title = document.getElementById("admin-title");
   const kicker = document.getElementById("admin-kicker");
+  const marketingTabs = document.getElementById("marketing-tabs");
   const labels = { dqs: "DQS", strength: "Силовые", metabolism: "Калькулятор метаболизма" };
   const clientApps = { "client-diary": "Дашборд", ...labels };
   const descriptions = {
@@ -61,6 +62,7 @@
   }
 
   function setHeading(name, sub) {
+    if (marketingTabs) return;
     title.textContent = name;
     if (kicker) kicker.textContent = sub || "Похудение — это есть!";
   }
@@ -1501,6 +1503,32 @@
     });
   }
 
+  function openMarketingWorkspace() {
+    const params = new URLSearchParams(location.search);
+    const current = params.get("view") === "links" ? "links" : "overview";
+    const client = params.get("user");
+    for (const tab of marketingTabs.querySelectorAll("[data-marketing-view]")) {
+      const active = tab.dataset.marketingView === current;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      if (active) root.setAttribute("aria-labelledby", tab.id);
+      tab.onclick = () => {
+        if (active) return;
+        const target = new URL("/admin/marketing", location.origin);
+        if (tab.dataset.marketingView === "links") target.searchParams.set("view", "links");
+        if (client) target.searchParams.set("user", client);
+        location.assign(target);
+      };
+      tab.onkeydown = event => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const target = event.key === "Home" ? "overview" : event.key === "End" ? "links" : current === "links" ? "overview" : "links";
+        marketingTabs.querySelector(`[data-marketing-view="${target}"]`).click();
+      };
+    }
+    return current === "links" ? channelLinks() : marketingDashboard();
+  }
+
   async function marketingDashboard() {
     setHeading("Аналитика", "МАРКЕТИНГ И ВОРОНКА");
     loading();
@@ -1626,7 +1654,7 @@
       <label>Куда в Telegram<input name="destination" type="url" required value="${esc(row.destination)}"></label>
       <label>Куда в MAX<input name="max_destination" type="url" required value="${esc(row.max_destination)}"></label>
     </div>`;
-    const linksTable = (links, label) => `<table class="marketing-table channel-links-table" aria-label="${esc(label)}">
+    const linksTable = (links, label) => `<div class="marketing-table-wrap"><table class="marketing-table channel-links-table" aria-label="${esc(label)}">
       <thead><tr><th>Площадка</th><th>Размещение</th><th>Код</th><th>Разрешение</th><th>Действия</th></tr></thead>
       <tbody>${links.map(row => `<tr>
         <td>${esc(data.platforms[row.platform])}</td><td><b>${esc(row.is_profile ? row.placement : row.name)}</b></td>
@@ -1639,7 +1667,7 @@
           <button type="button" class="admin-action alt" data-copy="${esc(row.max_url)}">MAX</button>
           <button type="button" class="admin-action alt" data-edit="${esc(row.id)}" aria-label="Настроить адреса: ${esc(row.name)}" title="Настроить адреса">⚙</button>
         </div></td>
-      </tr>`).join('') || '<tr><td colspan="5">Ссылок пока нет</td></tr>'}</tbody></table>`;
+      </tr>`).join('') || '<tr><td colspan="5">Ссылок пока нет</td></tr>'}</tbody></table></div>`;
     root.innerHTML = `
       <details class="channel-profile-links"><summary>Ссылки для шапок профилей</summary>
         ${linksTable(data.links.filter(row=>row.is_profile), 'Ссылки для шапок профилей')}
@@ -1767,7 +1795,14 @@
         button.disabled = false;
       }
     };
-    root.querySelector('#channel-report-form').onsubmit=event=>{event.preventDefault();location.href='/admin/channel-links?'+new URLSearchParams(new FormData(event.currentTarget));};
+    root.querySelector('#channel-report-form').onsubmit = event => {
+      event.preventDefault();
+      const filters = new URLSearchParams(new FormData(event.currentTarget));
+      filters.set("view", "links");
+      const client = query.get("user");
+      if (client) filters.set("user", client);
+      location.href = "/admin/marketing?" + filters;
+    };
   }
 
   function bindDiaryCellSelection() {
@@ -2158,6 +2193,7 @@
     if (active === "users") return users();
     if (active === "content") return contentCatalog();
     if (pricingTabs) return pricingCatalog();
+    if (marketingTabs) return openMarketingWorkspace();
     if (active === "marketing") return marketingDashboard();
     if (active === "channel-links") return channelLinks();
     return dashboard();

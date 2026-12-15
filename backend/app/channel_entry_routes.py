@@ -1,11 +1,11 @@
-"""The channel link constructor in the existing administrative shell."""
+"""Channel-link administration and reporting."""
 from datetime import date, datetime, time, timedelta, timezone
-from pathlib import Path
 from typing import Literal
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 from fastapi.security import HTTPBasicCredentials
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,9 +24,11 @@ router = APIRouter()
 
 @router.get('/admin/channel-links', include_in_schema=False)
 def constructor_page(request: Request, credentials: HTTPBasicCredentials | None = Depends(security)):
+    filters = [(key, value) for key, value in request.query_params.multi_items() if key != "view"]
+    target = "/admin/marketing?" + urlencode([("view", "links"), *filters])
     if not admin_identity(request, credentials):
-        return RedirectResponse('/admin?next=/admin/channel-links', status_code=303)
-    return FileResponse(Path(__file__).resolve().parent / 'static/admin.html', headers={'Cache-Control': 'no-store'})
+        return RedirectResponse("/admin?" + urlencode({"next": target}, safe="/"), status_code=303)
+    return RedirectResponse(target, status_code=307, headers={"Cache-Control": "no-store"})
 
 
 @router.get('/admin/api/channel-links')

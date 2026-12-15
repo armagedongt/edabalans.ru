@@ -102,6 +102,18 @@ const server = createServer((request, response) => {
     return response.end(readFileSync(path.join(staticRoot, "brand/favicon.png")));
   }
   if (url.pathname === "/admin/api/finance/plans") return json(response, { plans: [] });
+  if (url.pathname === "/admin/api/marketing/overview") return json(response, {
+    period: {from: "2025-12-01", to: "2026-12-15"},
+    filters: {sources: ["pikabu"], campaigns: [], creatives: [], selected: Object.fromEntries(url.searchParams)},
+    totals: {matching_rows: 0, rows: 0},
+  });
+  const channelDestinations = {destination:"https://t.me/fixture",max_destination:"https://max.ru/fixture"};
+  if (url.pathname === "/admin/api/channel-links") return json(response, {
+    platforms: {pikabu: "Пикабу"}, defaults: channelDestinations,
+    links: [{...channelDestinations,id:"post-link", name:"Тестовый пост", code:"post-test",
+      platform:"pikabu",permission_mode:"ab",url:"https://example.test/c?p=post-test",max_url:"https://example.test/c?p=post-test&m=max"}],
+  });
+  if (url.pathname === "/admin/api/channel-links/report") return json(response, {platforms:[], links:[], visits:[]});
   if (url.pathname === "/finance") {
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     return response.end(readFileSync(path.join(staticRoot, "eda-finance.html")));
@@ -109,6 +121,7 @@ const server = createServer((request, response) => {
   const pages = {
     "/crm": "crm.html",
     "/admin/pricing": "admin-pricing.html",
+    "/admin/marketing": "admin-marketing.html",
     "/admin/content": "content-catalog.html",
     "/admin/library": "knowledge-library.html",
     "/admin/knowledge-base": "knowledge-base.html",
@@ -386,7 +399,7 @@ for (const width of [360, 430, 759, 761, 768, 1440]) {
   assert.equal(await page.getByText("Служебное", { exact: true }).count(), 1);
   assert.equal(await page.getByText("База знаний", { exact: true }).count(), 1);
   for (const category of ["Клиенты", "Приложения", "Маркетинг", "Курсы", "Коммерция", "Служебное", "База знаний"]) {
-    assert.equal(await page.getByText(category, { exact: true }).count(), 1, category);
+    assert.equal(await page.locator(".admin-nav > span").filter({ hasText: new RegExp(`^${category}$`) }).count(), 1, category);
   }
   assert.equal(await page.locator('.admin-nav-disabled:has-text("Telegram-бот")').count(), 1);
   assert.equal(await page.locator('.admin-nav-disabled:has-text("Telegram-бот")').getAttribute("href"), null);
@@ -503,6 +516,43 @@ for (const [width, expectedParameterColumns] of [[360, 1], [430, 1], [760, 2], [
   await page.getByRole("heading", { name: "Параметры" }).waitFor();
   if (evidence) await page.screenshot({ path: path.join(evidence, `admin-finance-${width}.png`), fullPage: true });
   assert.ok(dimensions.scrollWidth <= dimensions.clientWidth, JSON.stringify({width,dimensions}));
+  await page.close();
+}
+
+for (const width of [360, 1440]) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  const client = "00000000-0000-4000-8000-000000000101";
+  await page.goto(`http://127.0.0.1:${port}/admin/marketing?source=pikabu&user=${client}`);
+  const header = page.locator("header[data-admin-header]");
+  const sections = header.locator("[data-admin-sections]");
+  await page.locator("#marketing-filters").waitFor();
+  assert.equal(await page.locator('#marketing-filters select[name="source"]').inputValue(), "pikabu");
+  assert.equal(await page.locator(".admin-sidebar").count(), 0);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.ok(await header.getByRole("button", { name: "Выйти" }).isVisible());
+  await header.locator(".admin-workspaces summary").click();
+  assert.equal(await header.getByRole("link", { name: "CRM", exact: true }).getAttribute("href"), `/admin/client-board/?user=${client}`);
+  await page.keyboard.press("Escape");
+  if (width <= 950) await sections.locator("summary").click();
+  await sections.getByRole("tab", { name: "Ссылки на канал" }).click();
+  await page.getByRole("button", { name: "Создать ссылку" }).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("view"), "links");
+  const edit = page.getByRole("button", { name: "Настроить адреса: Тестовый пост" });
+  await edit.click();
+  const dialog = page.getByRole("dialog", { name: "Куда ведёт ссылка" });
+  assert.equal(await dialog.getByLabel("Куда в Telegram").inputValue(), "https://t.me/fixture");
+  await dialog.getByRole("button", { name: "Закрыть" }).click();
+  await page.locator('#channel-report-form select[name="platform"]').selectOption("pikabu");
+  const filtered = page.waitForResponse(response => response.url().includes("/channel-links/report?") && new URL(response.url()).searchParams.get("platform") === "pikabu");
+  await page.locator("#channel-report-form").getByRole("button", { name: "Показать" }).click();
+  assert.equal((await filtered).status(), 200);
+  assert.equal(new URL(page.url()).searchParams.get("view"), "links");
+  assert.equal(new URL(page.url()).searchParams.get("user"), client);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (width <= 950) await sections.locator("summary").click();
+  await sections.getByRole("tab", { name: "Аналитика", exact: true }).click();
+  await page.locator("#marketing-filters").waitFor();
+  assert.equal(await page.locator("#marketing-filters [name=user]").inputValue(), client);
   await page.close();
 }
 

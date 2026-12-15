@@ -920,7 +920,6 @@ owns_tables = [
 id = "messaging.telegram.attribution"
 parent = "messaging.telegram"
 card = "docs/knowledge-base/modules/catalog/messaging.telegram.attribution.md"
-admin_catalog = [{ category = "marketing", order = 20, url = "/admin/channel-links", label = "Ссылки на канал", icon = "🔗", description = "Короткие ссылки по площадкам и постам, настройки перехода и статистика." }]
 depends_on = ["platform.crm", "messaging.telegram.engine", "products.intensive"]
 reads_from = ["platform", "platform.web_design", "platform.blog", "admin.control", "marketing.analytics", "messaging.max", "platform.auth", "products.public-site"]
 telegram_code = "start_attribution"
@@ -1328,12 +1327,12 @@ card = "docs/knowledge-base/modules/catalog/marketing.md"
 
 [[modules]]
 id = "marketing.analytics"
-admin_catalog = [{ category = "marketing", order = 10, url = "/admin/marketing", label = "Аналитика", icon = "📈", description = "Воронка, источники, действия и конверсии бесплатного интенсива." }]
+admin_catalog = [{ category = "marketing", order = 10, url = "/admin/marketing", label = "Маркетинг", icon = "📈", description = "Ссылки на канал, источники, воронка и конверсии бесплатного интенсива." }]
 parent = "marketing"
 card = "docs/knowledge-base/modules/catalog/marketing.analytics.md"
 owns_files = [
   "backend/app/marketing_routes.py", "backend/app/marketing_service.py",
-  "backend/app/static/marketing.css", "backend/tests/test_marketing_analytics.py",
+  "backend/app/static/marketing.css", "backend/app/static/admin-marketing.html", "backend/tests/test_marketing_analytics.py",
   ".codex/skills/yandex-direct-operations/SKILL.md",
   "docs/knowledge-base/modules/catalog/planned.marketing-catalog.md",
   "tools/yandex_direct_apply_safe_fixes.py", "tools/yandex_direct_audit.py",

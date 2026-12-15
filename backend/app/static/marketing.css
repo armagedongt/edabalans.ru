@@ -1,3 +1,14 @@
+.marketing-workspace{display:block;--marketing-header-height:45px}
+.marketing-workspace [data-admin-header]{position:sticky;top:0;z-index:60}
+.marketing-workspace [data-admin-header][data-compact] [data-admin-sections] .hub-tabs{inset-inline:auto 0}
+.marketing-workspace [data-admin-header][data-compact] [data-admin-sections]>summary{max-width:none;white-space:nowrap}
+.marketing-workspace #admin-content{padding:10px 14px}
+.marketing-workspace .marketing-sticky-head{top:calc(var(--marketing-header-height) + 4px)}
+@media(max-width:680px){
+  .marketing-workspace{--marketing-header-height:49px}
+  .marketing-workspace [data-admin-brand]{display:none}
+}
+@media(max-width:600px){.marketing-workspace #admin-content{padding:8px 10px}}
 .marketing-sticky-head{position:sticky;top:8px;z-index:18;margin:0 0 12px;border:1px solid rgba(17,142,216,.24);border-radius:9px;background:#fffffff2;box-shadow:0 11px 26px -23px rgba(12,91,136,.8);backdrop-filter:blur(10px)}
 .marketing-quick-nav{display:flex;align-items:center;gap:5px;padding:6px 8px 0;overflow-x:auto;scrollbar-width:none}.marketing-quick-nav::-webkit-scrollbar{display:none}.marketing-quick-nav a{flex:0 0 auto;padding:5px 8px;border-radius:6px;color:#176f9f;font-size:12px;font-weight:750;line-height:1.15}.marketing-quick-nav a:hover{background:#e6f6ff;color:#0c6090}
 .marketing-filters{display:grid;grid-template-columns:126px minmax(135px,.7fr) minmax(170px,1fr) minmax(170px,1fr) minmax(190px,1.05fr) 108px;align-items:end;gap:7px;padding:7px 8px 8px}
@@ -26,6 +37,7 @@
 .channel-links-table{min-width:650px;border:1px solid rgba(17,142,216,.22);border-radius:8px;background:#fff}
 .channel-links-table td{min-width:0;vertical-align:middle}
 .channel-links-table td:nth-child(2){position:sticky;left:var(--channel-table-left,0px);z-index:1;min-width:135px;background:#fff;overflow-wrap:break-word}
+.marketing-workspace .channel-links-table th:first-child{left:auto;z-index:2}
 .channel-links-table th:nth-child(2){left:var(--channel-table-left,0px);z-index:3}
 @media(min-width:761px){
   .ed-admin-shell{--channel-table-left:var(--admin-shell-width)}

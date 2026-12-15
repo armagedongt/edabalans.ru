@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Маркетинг</title>
+  <link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg">
+  <link rel="stylesheet" href="/assets/site-typography.css">
+  <link rel="stylesheet" href="/admin/static/admin.css">
+  <link rel="stylesheet" href="/admin/static/admin-workspaces.css">
+  <link rel="stylesheet" href="/admin/static/marketing.css?v=20261215-workspace">
+</head>
+<body class="marketing-workspace">
+  <header data-admin-header>
+    <div data-admin-header-row>
+      <div data-admin-identity>
+        <a href="/admin" aria-label="Админка" data-admin-brand><img src="/assets/brain-logo.png" alt=""><span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span></a>
+        <h1 id="admin-title" data-admin-workspace="marketing">Маркетинг</h1>
+      </div>
+      <details data-admin-sections open>
+        <summary>Аналитика</summary>
+        <div class="hub-tabs" id="marketing-tabs" role="tablist" aria-label="Раздел маркетинга">
+          <button type="button" id="marketing-tab-overview" data-marketing-view="overview" role="tab" aria-selected="true" aria-controls="admin-content">Аналитика</button>
+          <button type="button" id="marketing-tab-links" data-marketing-view="links" role="tab" aria-selected="false" aria-controls="admin-content" tabindex="-1">Ссылки на канал</button>
+        </div>
+      </details>
+      <div data-admin-tools><button type="button" id="admin-logout">Выйти</button></div>
+    </div>
+  </header>
+  <main>
+    <section id="admin-content" role="tabpanel" aria-labelledby="marketing-tab-overview"><div class="admin-empty">Загружаю…</div></section>
+  </main>
+  <script src="/admin/static/admin-workspaces.js?v=20261215-marketing" defer></script>
+  <script src="/admin/static/admin.js?v=20261215-marketing" defer></script>
+</body>
+</html>
