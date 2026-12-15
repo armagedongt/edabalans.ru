@@ -61,12 +61,12 @@
   }
 
   function itemMarkup(item, moduleId, icon) {
-    const disabled = moduleId === "messaging.telegram.engine";
+    const disabled = moduleId === "messaging.telegram.engine" && item.url === "/admin/messaging";
     const iconClass = moduleId === "platform.crm" ? " admin-nav-icon-crm" : "";
     const copy = `<span class="admin-nav-icon${iconClass}">${esc(icon)}</span><span class="admin-nav-copy"><b>${esc(item.label)}</b>${disabled ? '<small>редактируется через Codex</small>' : ""}</span>`;
     const category = esc(item.category || "service");
     if (disabled) return `<span class="admin-nav-disabled" data-admin-category="${category}" title="${esc(item.description)}" aria-label="${esc(item.label)}" aria-disabled="true">${copy}</span>`;
-    const url = withClientContext(item.url);
+    const url = item.url === "/admin/messaging/editor" ? item.url : withClientContext(item.url);
     const external = /^https:\/\//.test(url) && new URL(url).origin !== location.origin;
     return `<a href="${esc(url)}" data-admin-category="${category}" title="${esc(item.label)}" aria-label="${esc(item.label)}"${selected(item) ? ' class="active" aria-current="page"' : ""}${external ? ' target="_blank" rel="noopener"' : ""}>${copy}</a>`;
   }

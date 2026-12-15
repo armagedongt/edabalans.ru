@@ -333,6 +333,12 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
     ["Клиенты", "Курсы", "Приложения", "Продукты и оплата", "Контент и привлечение"]);
   const marketing = catalog.getByRole("heading", { name: "Контент и привлечение" }).locator("..");
   assert.equal(await marketing.getByRole("link", { name: /^Боты Telegram и MAX / }).count(), 1);
+  const postEditor = marketing.getByRole("link", { name: /^Посты для ботов / });
+  assert.equal(new URL(await postEditor.getAttribute("href")).pathname, "/admin/messaging/editor");
+  assert.equal(await marketing.getByRole("link", { name: "Документация: Посты для ботов" }).getAttribute("href"),
+    "/admin/knowledge-base?view=documents#docs%2Fknowledge-base%2Fmodules%2Ftelegram%2FMESSAGE_CONTENT_AUTHORING.md");
+  const mediaGuide = new URL(await marketing.getByRole("link", { name: /^Аудио и видео / }).getAttribute("href"));
+  assert.equal(decodeURIComponent(mediaGuide.hash), "#docs/knowledge-base/VOICE_TRANSCRIPTION_WORKFLOW.md");
   const workspaceSwitch = header.locator(".admin-workspaces");
   await workspaceSwitch.locator("summary").click();
   assert.equal(await workspaceSwitch.getByRole("link", { name: "CRM" }).getAttribute("href"), "/admin/client-board/");
@@ -348,7 +354,9 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   assert.equal(await catalog.locator(".hub-grid").first().evaluate(node => getComputedStyle(node).display), "block");
   const groupColumns = await catalog.locator(".hub-group").evaluateAll(groups =>
     new Set(groups.map(group => Math.round(group.getBoundingClientRect().left))).size);
-  assert.equal(groupColumns, listColumns);
+  assert.equal(await catalog.evaluate(panel => Number(getComputedStyle(panel).columnCount)), listColumns);
+  assert.ok(groupColumns >= Math.min(listColumns, 3) && groupColumns <= listColumns,
+    "Unbroken groups occupy the available columns without overflowing");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await selectCatalogSection("Личное");
   await catalog.getByRole("link", { name: /^Путешествие / }).waitFor();
@@ -358,6 +366,8 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   await selectCatalogSection("Техническое");
   await catalog.getByRole("link", { name: /^Перенос кабинетов — письма / }).waitFor();
   await catalog.getByRole("link", { name: /^Брендбук / }).waitFor();
+  const workAreas = new URL(await catalog.getByRole("link", { name: /^Рабочие направления / }).getAttribute("href"));
+  assert.equal(decodeURIComponent(workAreas.hash), "#docs/knowledge-base/WORK_AREAS.md");
   assert.equal(await catalog.getByRole("link", { name: /^Сайт Щербаковой / }).count(), 0);
   assert.equal(await listMode.getAttribute("aria-pressed"), "true");
   await page.reload();
@@ -801,6 +811,7 @@ for (const [name, route] of Object.entries(integratedPages)) {
   await page.goto(`http://127.0.0.1:${port}/crm?user=u1`);
   await page.locator(".admin-shell-nav").getByRole("link", { name: "DQS", exact: true }).waitFor();
   assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "Доска клиентов", exact: true }).getAttribute("href"), "/admin/client-board/?user=u1");
+  assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "Посты для ботов", exact: true }).getAttribute("href"), "/admin/messaging/editor");
   assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "DQS", exact: true }).getAttribute("href"), "/admin/dqs?user=u1");
   assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "Силовые", exact: true }).getAttribute("href"), "/admin/strength?user=u1");
   assert.equal(await page.locator(".admin-shell-nav").getByRole("link", { name: "Метаболизм", exact: true }).getAttribute("href"), "/admin/metabolism?user=u1");

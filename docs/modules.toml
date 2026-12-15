@@ -161,7 +161,10 @@ reads_from = ["platform.web_design", "platform.commerce", "platform.content", "p
 id = "platform.content"
 reads_from = ["platform", "platform.web_design", "products.masterclass.course", "platform.commerce", "platform.auth", "messaging.telegram.engine", "operations.health"]
 writes_to = ["platform.commerce", "platform.knowledge"]
-admin_catalog = [{ category = "marketing", order = 20, url = "/admin/content", label = "Каталог материалов", icon = "🗂️", description = "Материалы Telegram, Pikabu и рабочий каталог контента." }]
+admin_catalog = [
+  { category = "marketing", order = 20, url = "/admin/content", label = "Каталог материалов", icon = "🗂️", description = "Материалы Telegram, Pikabu и рабочий каталог контента." },
+  { category = "marketing", order = 25, url = "/admin/knowledge-base?view=documents#docs%2Fknowledge-base%2FVOICE_TRANSCRIPTION_WORKFLOW.md", label = "Аудио и видео", icon = "🎬", description = "Приём записей, расшифровка, версии и сжатие для передачи." },
+]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.content.md"
 owns_files = [
@@ -1054,7 +1057,10 @@ owns_routes = ["*/bot-api/*broadcast*", "*/bot-api/*manual-message*"]
 
 [[modules]]
 id = "messaging.telegram.engine"
-admin_catalog = [{ category = "service", hub_category = "marketing", order = 40, url = "/admin/messaging", label = "Telegram-бот", hub_label = "Боты Telegram и MAX", icon = "💬", description = "Воронки и материалы ботов." }]
+admin_catalog = [
+  { category = "service", hub_category = "marketing", order = 40, url = "/admin/messaging", label = "Telegram-бот", hub_label = "Боты Telegram и MAX", icon = "💬", description = "Воронки, события, аудитория и разовые отправки." },
+  { category = "service", hub_category = "marketing", order = 45, url = "/admin/messaging/editor", label = "Посты для ботов", icon = "✍️", description = "Черновики цепочек и предпросмотр постов для Telegram и MAX.", guide = "docs/knowledge-base/modules/telegram/MESSAGE_CONTENT_AUTHORING.md" },
+]
 parent = "messaging.telegram"
 reads_from = ["platform.content", "platform.commerce", "platform.crm", "products.catalog", "marketing.analytics"]
 card = "docs/knowledge-base/modules/catalog/messaging.telegram.engine.md"
@@ -1184,7 +1190,10 @@ owns_routes = ["*/admin/endurance*", "*/admin/api/endurance*"]
 [[modules]]
 id = "admin.project-knowledge"
 reads_from = ["platform.web_design"]
-admin_catalog = [{ category = "knowledge", order = 10, url = "/admin/knowledge-base?view=guide", label = "Wiki проекта", icon = "📘", description = "Руководства, карта модулей, рабочие правила и планы." }]
+admin_catalog = [
+  { category = "knowledge", order = 10, url = "/admin/knowledge-base?view=guide", label = "Wiki проекта", icon = "📘", description = "Руководства, карта модулей, рабочие правила и планы." },
+  { category = "knowledge", order = 20, url = "/admin/knowledge-base?view=documents#docs%2Fknowledge-base%2FWORK_AREAS.md", label = "Рабочие направления", icon = "🗂️", description = "Где работать, читать правила и находить закрытые материалы." },
+]
 parent = "admin"
 card = "docs/knowledge-base/modules/catalog/admin.project-knowledge.md"
 depends_on = ["platform.auth"]
@@ -1195,7 +1204,7 @@ owns_files = [
   "backend/app/knowledge_routes.py", "backend/app/static/knowledge-base.*",
   "backend/tests/test_knowledge_base.py", "tools/module_inventory.py",
   "tools/tests/test_module_inventory.py", "work/module-knowledge-system/**",
-  "docs/knowledge-base/OWNER_PROJECT_GUIDE.md",
+  "docs/knowledge-base/OWNER_PROJECT_GUIDE.md", "docs/knowledge-base/WORK_AREAS.md",
 ]
 owns_routes = ["*/admin/knowledge-base", "*/admin/api/knowledge-base*", "*/admin/api/project-map", "*/admin/api/navigation"]
 
@@ -1334,7 +1343,7 @@ card = "docs/knowledge-base/modules/catalog/marketing.md"
 
 [[modules]]
 id = "marketing.analytics"
-admin_catalog = [{ category = "marketing", order = 10, url = "/admin/marketing", label = "Маркетинг", icon = "📈", description = "Ссылки на канал, источники, воронка и конверсии бесплатного интенсива." }]
+admin_catalog = [{ category = "marketing", order = 10, url = "/admin/marketing", label = "Маркетинг", hub_label = "Реклама и аналитика", icon = "📈", description = "Статистика, источники и ссылки. В Wiki — кампании, креативы и результаты тестов." }]
 parent = "marketing"
 card = "docs/knowledge-base/modules/catalog/marketing.analytics.md"
 owns_files = [
