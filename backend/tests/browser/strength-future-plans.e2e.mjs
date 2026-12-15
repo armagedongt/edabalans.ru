@@ -281,7 +281,7 @@ try {
   await secondNumber.waitFor({state:'detached'});
   assert.equal(writes.at(-1).session.deleted,true);
   const controls=await page.locator('.st-journal-mode-buttons .st-mode-tool').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')));
-  assert.deepEqual(controls,['По тренировкам','По шаблону']);
+  assert.deepEqual(controls,['По тренировкам','По шаблону','Без пробелов']);
   assert.equal(await page.locator('.st-toolbar-add svg').count(),1);
   mixedStats=true;
   await page.reload();

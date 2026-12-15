@@ -21,8 +21,9 @@ async function assertEqualExerciseTools(page){
  assert.deepEqual(tools,[tools[0],tools[0]],'Exercise info and remove buttons have equal bounds');
 }
 const managedClient='00000000-0000-4000-8000-000000000001';
-const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[360,430,768,1440,1919].map(width=>[width,'prefetched','']),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure]),[390,'manager','']];
+const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[360,430,768,1440,1919].map(width=>[width,'prefetched','']),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure]),[390,'manager',''],[390,'own-manager','']];
 for(const [width,mode,failure] of cases){
+ const manager=mode==='manager'||mode==='own-manager';
  console.log('Strength entry case:',JSON.stringify({width,mode,failure}));
  const context=await browser.newContext({viewport:{width,height:900},hasTouch:width<=700,isMobile:width<=700,colorScheme:mode==='prefetched'&&width===360?'dark':'light'}),page=await context.newPage();let releaseInitial,releaseCatalog,timeoutIntercepted;
  let failedOnce=false,catalogFailures=2,mixedHistory=false;
@@ -37,13 +38,13 @@ for(const [width,mode,failure] of cases){
    return route.fulfill({contentType:'text/html',body});
   }
   if(u.pathname==='/api/account-auth/session'){if(failure==='session-timeout'&&!failedOnce){failedOnce=true;timeoutIntercepted();return;}return route.fulfill({json:{authenticated:true,email:'example@example.test'}});}
-  if(u.pathname==='/api/apps/manager/context'&&mode==='manager')return route.fulfill({json:{
-   ok:true,can_manage:true,selected:{user_id:managedClient,email:'client.long.address@example.test'},
+  if(u.pathname==='/api/apps/manager/context'&&manager)return route.fulfill({json:{
+   ok:true,can_manage:true,selected:mode==='manager'?{user_id:managedClient,email:'client.long.address@example.test'}:null,
    actor:{user_id:'owner',email:'owner@example.test'},applications:[],
   }});
   if(u.pathname==='/api/apps/strength'){
    assert.equal(route.request().method(),'GET','entry performs no writes');const action=u.searchParams.get('action');reads.push(Object.fromEntries(u.searchParams));
-   const user={user_id:'fixture',email:'example@example.test'};
+   const user={user_id:'fixture',email:'example@example.test',can_coach:manager};
    if(action==='openUser')return route.fulfill({json:{ok:true,user}});
    if(action==='getWorkoutEnergy')return route.fulfill({json:{ok:true,version:1,
     rules:{categories:{light:{seconds:2.5,rest:120,met_points:0}},setup:5,transition:120,preparation:60,finish:60,
@@ -107,7 +108,7 @@ for(const [width,mode,failure] of cases){
   await page.getByRole('button',{name:'Попозже',exact:true}).click();
   const toolbar=page.locator('.st-session-toolbar');
   assert.deepEqual(exerciseMedia,[],'opening the journal does not download exercise demonstrations');
-  if(mode==='manager'){
+  if(manager){
    const account=page.locator('.st-journal-account .ed-client-button');
    await account.waitFor();
    const client=await account.boundingBox(),navigation=await toolbar.boundingBox();

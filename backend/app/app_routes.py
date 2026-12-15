@@ -2112,7 +2112,8 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 ):
                     raise ValueError("INVALID_WORKOUT_TIMER")
                 if guided_open is not None and guided_open != (existing or {}).get("guided_opened_at"):
-                    item["guided_original_date"] = (existing or {}).get("date") or ""
+                    if not existing or existing.get("guided_opened_at") is None or existing.get("guided_original_date") is None:
+                        item["guided_original_date"] = (existing or {}).get("date") or ""
                     try:
                         guided_zone = ZoneInfo(body.get("guided_timezone") or "Europe/Moscow")
                     except (TypeError, ValueError, ZoneInfoNotFoundError) as exc:
@@ -2127,7 +2128,13 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                         for row in exercise.get("sets", [])
                     )):
                         raise ValueError("В этой тренировке уже есть фактические данные.")
-                    if not date_value or date_value < guided_today or (old_date and old_date != date_value):
+                    overdue_plan = bool(
+                        existing and existing.get("queued_plan") is True
+                        and old_date and date_value and old_date < date_value
+                        and existing.get("guided_finished_at") is None
+                        and existing.get("timer_finished_at") is None
+                    )
+                    if not date_value or date_value < guided_today or (old_date and old_date != date_value and not overdue_plan):
                         raise ValueError("Выберите сегодня или более позднюю дату для новой тренировки.")
                 previous_exercises = {
                     str(exercise.get("exercise_id")): exercise

@@ -1693,7 +1693,7 @@
 }
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261215-no-skipped-outline">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261215-play-date">
 <script src="/assets/strength-journal-model.js?v=20261215-all-workouts"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js?v=20261215-guided"></script>
@@ -4084,7 +4084,7 @@ var journalModes={
   exercise:{title:'Без пробелов',short:'Сжато',icon:'compact'}
 };
 function canUseCompactJournal(){
-  return APP_CONTEXT.mode==='admin'||APP_CONTEXT.nativeManager===true;
+  return app.canCoach||APP_CONTEXT.mode==='admin'||APP_CONTEXT.nativeManager===true;
 }
 function renderJournalModeControls(){
   function choices(mobile){
@@ -4180,7 +4180,7 @@ function nextGuidedSession(type,date,items){
   const indices=templateSessionIndices(type).filter(index=>sessions[index].source!=='model_example_at_owner_request');
   const pending=indices.filter(index=>{
     const day=sessions[index];
-    return !day.dateUnknown&&(!day.date||day.date===date)&&day.timerFinishedAt==null&&
+    return !day.dateUnknown&&(!day.date||day.date===date||(day.queuedPlan&&day.date<date))&&day.timerFinishedAt==null&&
       day.guidedFinishedAt==null&&!guidedSessionHasFact(day);
   });
   const queued=pending.filter(index=>sessions[index].queuedPlan&&sessions[index].exercises.length)
@@ -4209,6 +4209,15 @@ function isNextGuidedSession(day){
 
 function activeGuidedDay(){
   return currentWorkout().sessions.find(day=>day.session_id===guidedActive?.id);
+}
+
+function resetGuidedOpening(day){
+  day.guidedOpenedAt=null;
+  day.guidedLastFactAt=null;
+  day.guidedFinishedAt=null;
+  day.clearGuidedStart=true;
+  if(day.guidedOriginalDate!==null)day.date=day.guidedOriginalDate;
+  if(!day.date)day.number=null;
 }
 
 function guidedModal(){
@@ -6054,10 +6063,7 @@ function openWorkoutTimePopup(mode,minutes){
 function renderWorkoutTimePopup(draft){
   const finishing=draft.mode==='guidedFinish';
   if(draft.mode==='guidedCancel'){
-    const message=guidedSessionHasFact(modalWorkout())
-      ? 'Введённые результаты и фактическое время будут удалены. План тренировки сохранится.'
-      : 'План сохранится. Эту тренировку можно будет снова открыть через быстрый старт.';
-    return analyticsDialog('Отменить тренировку?', '<p>'+message+'</p>'+
+    return analyticsDialog('Отменить тренировку?', '<p>Введённые результаты и фактическое время будут удалены. План тренировки сохранится.</p>'+
       '<div class="st-modal-actions"><button type="button" class="st-modal-btn" onclick="ST.closeModal()">Вернуться к тренировке</button>'+
       '<button type="button" class="st-modal-btn" onclick="ST.cancelGuidedWorkout(true)">Отменить тренировку</button></div>');
   }
@@ -6065,7 +6071,7 @@ function renderWorkoutTimePopup(draft){
     '<form class="st-workout-time-form st-workout-time-popup" onsubmit="event.preventDefault();ST.saveWorkoutTime(this)">'+
     '<label>Минуты<input class="st-input" name="minutes" type="number" min="1" max="1440" step="1" inputmode="numeric"'+
     (finishing?' required':'')+' value="'+esc(draft.minutes??'')+'"></label>'+
-    '<div class="st-modal-actions"><button type="button" class="st-modal-btn" onclick="ST.closeModal()">Отмена</button>'+
+    '<div class="st-modal-actions"><button type="button" class="st-modal-btn" onclick="ST.closeModal()">'+(finishing?'Назад':'Отмена')+'</button>'+
     '<button type="submit" class="st-modal-btn st-modal-save">'+(finishing?'Завершить':'Сохранить')+'</button></div></form>'+
     (finishing?'<button type="button" class="st-modal-btn" onclick="ST.cancelGuidedWorkout(false)">Отменить тренировку</button>':''));
 }
@@ -7614,19 +7620,10 @@ window.ST = {
     renderWithoutViewportJump();
   },
 
-  activateGuidedEntry:async function(){
+  activateGuidedEntry:function(){
     if(guidedLoading)return;
     const active=activeGuidedDay();
-    if(!active){ST.openGuidedTemplates();return;}
-    if(guidedSessionHasFact(active)){ST.resumeGuidedWorkout();return;}
-    const generation=clientLoadGeneration;
-    guidedLoading=true;
-    try{
-      await ensureTemplate(active.workoutType).catch(()=>null);
-    }finally{if(generation===clientLoadGeneration)guidedLoading=false;}
-    if(generation!==clientLoadGeneration||active!==activeGuidedDay()||app.modal)return;
-    if(active.workoutType===app.workoutType&&active.date>=todayKey()&&
-        isNextGuidedSession(active)){
+    if(active&&(guidedSessionHasFact(active)||(active.workoutType===app.workoutType&&active.date>=todayKey()))){
       ST.resumeGuidedWorkout();
     }else ST.openGuidedTemplates();
   },
@@ -7641,8 +7638,9 @@ window.ST = {
     if(guidedLoading||modal?.type!=='guidedTemplates'||hasSaveConflict())return;
     if(!app.templates.some(item=>Number(item.workout_type)===type&&item.active!==false&&!item.hidden))return;
     const active=activeGuidedDay();
+    if(active&&Number(active.workoutType)===type&&
+        (active.date>=todayKey()||guidedSessionHasFact(active))){ST.resumeGuidedWorkout();return;}
     if(active&&guidedSessionHasFact(active)){
-      if(Number(active.workoutType)===type){ST.resumeGuidedWorkout();return;}
       modal.error='Сначала завершите текущую тренировку: '+templateTitle(active.workoutType)+'.';
       renderWithoutViewportJump();
       return;
@@ -7708,7 +7706,7 @@ window.ST = {
         app.creatingSession=sessions[index].session_id;
       }
       const day=sessions[index];
-      day.guidedOriginalDate=day.date;
+      if(day.guidedOpenedAt==null||day.guidedOriginalDate===null)day.guidedOriginalDate=day.date;
       day.date=date;
       if(!hasPreparedPlan(day))guidedPlan(index,model,reuse);
       day.guidedOpenedAt=Date.now();
@@ -7717,10 +7715,7 @@ window.ST = {
       guidedActive={id:day.session_id,lastFact:null};
       saveSessionNow(index);
       if(previous&&previous!==day&&!guidedSessionHasFact(previous)){
-        previous.guidedOpenedAt=null;
-        previous.guidedLastFactAt=null;
-        previous.guidedFinishedAt=null;
-        previous.clearGuidedStart=true;
+        resetGuidedOpening(previous);
         const previousIndex=currentWorkout().sessions.indexOf(previous);
         if(previousIndex>=0)saveSessionNow(previousIndex);
       }
@@ -7748,13 +7743,14 @@ window.ST = {
     if(app.modal?.type!=='workoutTime'||hasSaveConflict())return;
     const day=modalWorkout();
     if(!day||day.session_id!==guidedActive?.id)return;
-    if(!confirmed&&app.modal.timeEditor.mode==='guidedFinish'){
+    const mode=app.modal.timeEditor.mode;
+    if(!confirmed&&mode==='guidedFinish'&&guidedSessionHasFact(day)){
       app.modal.timeEditor.mode='guidedCancel';
       renderWithoutViewportJump();
       root.querySelector('.st-modal-actions button')?.focus({preventScroll:true});
       return;
     }
-    if(!confirmed||app.modal.timeEditor.mode!=='guidedCancel')return;
+    if(confirmed?mode!=='guidedCancel':mode!=='guidedFinish')return;
     rememberUndo();
     day.exercises.forEach(exercise=>exercise.sets.forEach(set=>{
       set.factWeight='';set.factReps='';set.rpe='';set.completed=false;
@@ -7762,12 +7758,7 @@ window.ST = {
     day.actualDuration=null;
     day.timerStartedAt=null;
     day.timerFinishedAt=null;
-    day.guidedOpenedAt=null;
-    day.guidedLastFactAt=null;
-    day.guidedFinishedAt=null;
-    day.clearGuidedStart=true;
-    if(day.guidedOriginalDate!==null)day.date=day.guidedOriginalDate;
-    if(!day.date)day.number=null;
+    resetGuidedOpening(day);
     guidedActive=null;
     app.modal=null;
     cancelPendingSaveForSession(day);

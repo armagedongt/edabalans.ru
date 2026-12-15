@@ -1,5 +1,6 @@
 from uuid import UUID
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import select
@@ -295,6 +296,57 @@ def test_draft_gets_a_number_at_date_and_takes_the_oldest_plan_per_exercise():
     assert dated["session"]["queued_plan"] is True
     assert dated["session"]["exercises"][0]["sets"][0]["plan_weight"] == 40
     assert next(row for row in dated["workout"]["sessions"] if row["session_id"] == "queued")["date"] == "2026-12-11"
+
+def test_guided_start_moves_one_overdue_plan_and_keeps_its_original_date():
+    client, factory = make_client()
+    now = datetime.now(timezone.utc)
+    today = now.date().isoformat()
+    yesterday = (now.date() - timedelta(days=1)).isoformat()
+    tomorrow = (now.date() + timedelta(days=1)).isoformat()
+    exercises = [{"exercise_id": "bench-press", "sets": [{"set_number": 1, "plan_reps": 8, "plan_weight": 30}]}]
+    with factory() as db:
+        user = add_user(db, "overdue-plan@example.test", "План")
+        uid = str(user.id)
+        db.add(StrengthState(user_id=user.id, version=1, workout_types=templates(), workouts=[
+            {"session_id": "overdue", "session_number": 10, "workout_type": 1, "date": yesterday, "queued_plan": True, "exercises": exercises},
+            {"session_id": "future", "session_number": 11, "workout_type": 1, "date": tomorrow, "queued_plan": True, "exercises": exercises},
+            {"session_id": "overnight", "session_number": 12, "workout_type": 1, "date": yesterday,
+             "queued_plan": True, "guided_original_date": "", "guided_opened_at": int((now - timedelta(days=1)).timestamp() * 1000),
+             "exercises": exercises},
+        ]))
+        db.commit()
+    login(client)
+
+    def save(version, session_id, date, opened):
+        return client.post("/api/apps/strength", json={
+            "action": "saveSession", "target_user_id": uid, "workout_type": 1,
+            "version": version, "guided_timezone": "UTC",
+            "session": {"session_id": session_id, "session_number": None, "date": date, "guided_opened_at": opened},
+        })
+
+    start = int(now.timestamp() * 1000)
+    blocked = save(1, "future", today, start).json()
+    assert blocked == {"ok": False, "error": "Выберите сегодня или более позднюю дату для новой тренировки."}
+    result = save(1, "overdue", today, start)
+    assert result.json()["ok"], result.json()
+    day = result.json()["session"]
+    assert (day["session_number"], day["date"], day["guided_original_date"]) == (10, today, yesterday)
+    assert day["exercises"] == exercises
+    cancelled = save(2, "overdue", yesterday, None)
+    assert cancelled.json()["ok"], cancelled.json()
+    resumed = save(3, "overnight", today, start).json()
+    assert resumed["ok"], resumed
+    assert resumed["session"]["guided_original_date"] == ""
+    blank_date = save(4, "overnight", "", None).json()
+    assert blank_date["ok"], blank_date
+    assert (blank_date["session"]["session_number"], blank_date["session"]["status"]) == (None, "planned")
+    assert blank_date["session"]["exercises"] == exercises
+    with factory() as db:
+        state = db.scalar(select(StrengthState).where(StrengthState.user_id == UUID(uid)))
+        assert {day["session_id"]: day["date"] for day in state.workouts} == {
+            "overdue": yesterday, "future": tomorrow, "overnight": "",
+        }
+
 
 def test_starting_a_blank_draft_from_the_queue_does_not_leave_an_extra_draft():
     exercise = {"exercise_id": "bench-press", "exercise_name": "Жим штанги"}

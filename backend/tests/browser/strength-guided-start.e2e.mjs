@@ -11,7 +11,7 @@ const origin='http://127.0.0.1:8897';
 const today='2026-12-15', yesterday='2026-12-14';
 const tomorrow='2026-12-16';
 const opened=Date.parse(today+'T10:00:00Z');
-const user={user_id:'guided-fixture',email:'guided@example.test',can_coach:true,can_calculate_progression:true};
+const user={user_id:'guided-fixture',email:'guided@example.test'};
 const templates=['Верх','Ноги','Старая версия','Без истории'].map((title,i)=>({workout_type:i+1,title,active:true,sort_order:i+1}));
 const catalogue={1:['bench','pull'],2:['squat','press'],3:['first','second'],4:['fresh-second','fresh-first']};
 const exercise=id=>({exercise_id:id,exercise_name:id,active:true,source:'base',energy_category:'light',
@@ -22,6 +22,9 @@ const draft=(session_id,session_number,date='',plan=12)=>({
 const scenarios=[
   {label:'incomplete',width:320, expected:null, active:'incomplete', legacy:true},
   {label:'reuse',width:1440, expected:'valid', drafts:[draft('valid',7)]},
+  {label:'an unfinished opening from yesterday uses today in the same tab',width:390, expected:'overnight', overnight:true, drafts:[
+    {...draft('overnight',null),queued_plan:true,created_at:today+'T10:00:00Z'},
+  ]},
   {label:'first plan after the last fact',width:844, expected:'next-plan', active:'old-active', drafts:[
     draft('old-active',3,today),draft('different-date',7,tomorrow),draft('earlier-blank',8,today,''),
     {...draft('next-plan',9,'',''),weight:42},draft('later-plan',10,today),draft('latest-plan',12),
@@ -34,6 +37,10 @@ const scenarios=[
   ]},
   {label:'old blank drafts do not start a workout',width:350, expected:null, drafts:[
     draft('older-blank',7,today,''),draft('latest-blank',8,today,''),
+  ]},
+  {label:'use an earlier queued workout instead of making a second one',width:390,expected:'prepared-yesterday',drafts:[
+    {...draft('prepared-yesterday',7,yesterday,14),queued_plan:true,created_at:yesterday+'T11:00:00Z'},
+    {...draft('prepared-today',8,today,15),queued_plan:true,created_at:today+'T10:00:00Z'},
   ]},
   {label:'prepared workouts keep their composition and order',width:390,manager:true,expected:'first-queued',drafts:[
     draft('old-manual',7,today),
@@ -67,8 +74,7 @@ try{
     await page.route(origin+'/**',async route=>{
       const url=new URL(route.request().url());
       if(url.pathname==='/training')return route.fulfill({contentType:'text/html; charset=utf-8',body:
-        '<meta name="viewport" content="width=device-width,initial-scale=1"><script>window.EdabalansIdentity={source:"native",email:"guided@example.test"};'+
-        (scenario.manager?'window.EdabalansAppContext={nativeManager:true};':'')+'</script>'+html});
+        '<meta name="viewport" content="width=device-width,initial-scale=1"><script>window.EdabalansIdentity={source:"native",email:"guided@example.test"};</script>'+html});
       if(url.pathname==='/api/apps/strength'){
         const request=route.request();
         if(request.method()==='POST'){
@@ -77,7 +83,7 @@ try{
           return route.fulfill({json:{ok:true,version:writes.length+1,session:body.session}});
         }
         const action=url.searchParams.get('action');
-        if(action==='openUser')return route.fulfill({json:{ok:true,user}});
+        if(action==='openUser')return route.fulfill({json:{ok:true,user:{...user,can_coach:!!scenario.manager}}});
         if(action==='getWorkoutEnergy')return route.fulfill({json:{ok:true}});
         const type=Number(url.searchParams.get('type'))||1;
         if(scenario.type===type)return route.fulfill({status:503,json:{ok:false,error:'Тестовый сбой каталога'}});
@@ -108,6 +114,10 @@ try{
     assert.equal(await toolbar.locator(':scope > .st-history-controls').isVisible(),!mobile);
     assert.equal(await toolbar.locator('.st-template-edit').isVisible(),!mobile);
     if(mobile){
+      assert.deepEqual(await page.locator('.st-date-viewport').evaluate(node=>{
+        const style=getComputedStyle(node);
+        return [style.borderTopLeftRadius,style.borderTopRightRadius,style.borderBottomLeftRadius,style.borderBottomRightRadius];
+      }),['0px','8px','0px','8px']);
       const tools=await toolbar.evaluate(node=>{
         const bounds=selector=>node.querySelector(selector).getBoundingClientRect();
         const plus=node.querySelector('.st-guided-empty'),play=node.querySelector('.st-guided-entry');
@@ -183,6 +193,39 @@ try{
       assert.deepEqual(prior.session.exercises.map(item=>item.exercise_id),['squat','press']);
     }
     assert.equal(writes.filter(item=>item.session.guided_opened_at!=null).length,1);
+    if(scenario.overnight){
+      await page.getByRole('button',{name:'Свернуть тренировку',exact:true}).click();
+      await page.clock.setFixedTime(new Date(tomorrow+'T12:00:00Z'));
+      await page.getByRole('button',{name:'Продолжить тренировку',exact:true}).click();
+      await template.click();
+      assert.equal(await page.locator('.st-date-days [aria-pressed=true]').getAttribute('data-workout-date'),tomorrow);
+      const restarted=page.waitForResponse(response=>response.request().method()==='POST'&&
+        response.request().postDataJSON().session.date===tomorrow);
+      await page.getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
+      assert.equal((await restarted).request().postDataJSON().session.session_id,start.session.session_id);
+      await page.getByRole('button',{name:'Завершить',exact:true}).click();
+      const cancellation=page.waitForResponse(response=>response.request().method()==='POST'&&
+        response.request().postDataJSON().session.guided_opened_at===null);
+      await page.getByRole('button',{name:'Отменить тренировку',exact:true}).click();
+      const cancelled=(await cancellation).request().postDataJSON().session;
+      assert.equal(cancelled.session_id,start.session.session_id);
+      assert.equal(cancelled.date,'');
+      assert.equal(cancelled.session_number,null);
+    }
+    if(scenario.expected==='prepared-yesterday'){
+      await page.getByRole('button',{name:'Свернуть тренировку',exact:true}).click();
+      await page.getByRole('button',{name:'Продолжить тренировку',exact:true}).click();
+      await page.locator('.st-guided-workout').waitFor();
+      assert.equal(writes.length,1);
+      await page.getByRole('button',{name:'Завершить',exact:true}).click();
+      const cancellation=page.waitForResponse(response=>response.request().method()==='POST'&&
+        response.request().postDataJSON().session.guided_opened_at===null);
+      await page.getByRole('button',{name:'Отменить тренировку',exact:true}).click();
+      const cancelled=(await cancellation).request().postDataJSON().session;
+      assert.equal(cancelled.session_id,'prepared-yesterday');
+      assert.equal(cancelled.date,yesterday);
+      assert.deepEqual(cancelled.exercises,start.session.exercises);
+    }
     if(scenario.manager){
       assert.deepEqual(start.session.removed_exercise_ids,['pull']);
       const reps=page.locator('.st-guided-workout input[data-field="factReps"]').first();
