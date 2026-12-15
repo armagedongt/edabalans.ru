@@ -135,6 +135,7 @@ def chain_state(session: Session, code: str, position: int) -> dict:
 
 
 def receive(session: Session, update: dict, channel_id: str, *, trusted: bool) -> dict | None:
+    """Consume matching editorial updates before the cross-messenger bridge."""
     post = update.get("edited_channel_post") or update.get("channel_post")
     if not channel_id or not post or str((post.get("chat") or {}).get("id")) != channel_id:
         return None

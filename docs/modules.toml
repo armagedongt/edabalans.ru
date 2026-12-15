@@ -1097,6 +1097,8 @@ owns_tables = [
   "tg_bot_instances", "tg_contacts", "tg_content_items", "tg_sequences",
   "tg_sequence_versions", "tg_sequence_steps", "tg_sequence_edges", "tg_bot_routes",
   "tg_sequence_runs", "tg_step_deliveries", "tg_update_receipts", "tg_user_variables",
+  "tg_editor_pilot_posts", "tg_editor_pilot_chains", "tg_editor_pilot_chain_steps",
+  "tg_editor_pilot_publication",
 ]
 owns_routes = ["*/bot", "*/bot/*", "*/bot-api/*"]
 depends_on = ["platform.crm", "platform.commerce"]

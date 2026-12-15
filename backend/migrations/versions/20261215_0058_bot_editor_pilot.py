@@ -1,4 +1,7 @@
-"""Store Telegram editorial source posts and review-only chain drafts."""
+"""Store editorial posts and drafts owned by messaging.telegram.engine.
+
+This revision leaves the live sequence and delivery tables untouched.
+"""
 from alembic import op
 import sqlalchemy as sa
 
