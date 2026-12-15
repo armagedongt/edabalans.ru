@@ -1049,9 +1049,11 @@ def test_release_candidate_mounts_the_existing_account_offers_module_for_buyers(
     assert 'data-edabalans-account-offer="true"' in response.text
     assert 'data-edabalans-manual="true"' in response.text
     assert 'data-production-href="/lk"' in response.text
-    assert "У вас уже есть доступ к мастер-классу" in response.text
-    assert 'напишите мне: <a href="https://t.me/FitnessSergey"' in response.text
-    assert 'https://max.ru/u/f9LHodD0cOJjmbADdxMaO0UzEfR_55NRvOSwSuS3C6mWE5T27DPcpczbvEw' in response.text
+    owner_intro = response.text.split('class="edb-pricing-owned-intro">', 1)[1].split("</header>", 1)[0]
+    assert "У вас уже есть доступ к Мастер-классу" in owner_intro
+    assert 'href="/lk"' in owner_intro
+    assert "https://t.me/" not in owner_intro
+    assert "https://max.ru/" not in owner_intro
     assert "function showOwnedOffers()" in response.text
     assert "function ownsMasterclass(account)" in response.text
     assert "function showPublicPricingLoading()" in response.text
