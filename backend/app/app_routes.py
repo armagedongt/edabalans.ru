@@ -10,6 +10,7 @@ import math
 import re
 import uuid
 from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from io import BytesIO
 from pathlib import Path
 from typing import Any, Literal
@@ -2068,6 +2069,23 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                     guided_open is None or guided_finish < (guided_last if guided_last is not None else guided_open)
                 ):
                     raise ValueError("INVALID_WORKOUT_TIMER")
+                if guided_open is not None and guided_open != (existing or {}).get("guided_opened_at"):
+                    try:
+                        guided_zone = ZoneInfo(body.get("guided_timezone") or "Europe/Moscow")
+                    except (TypeError, ValueError, ZoneInfoNotFoundError) as exc:
+                        raise ValueError("INVALID_WORKOUT_TIMEZONE") from exc
+                    guided_today = datetime.now(guided_zone).date().isoformat()
+                    old_date = (existing or {}).get("date") or ""
+                    if existing and (existing.get("date_unknown") or existing.get("timer_started_at") is not None
+                                     or existing.get("actual_duration_minutes") is not None or any(
+                        row.get("completed") is True
+                        or any(row.get(key) not in (None, "") for key in ("fact_weight", "fact_reps", "rpe"))
+                        for exercise in existing.get("exercises", [])
+                        for row in exercise.get("sets", [])
+                    )):
+                        raise ValueError("В этой тренировке уже есть фактические данные.")
+                    if not date_value or date_value < guided_today or (old_date and old_date != date_value):
+                        raise ValueError("Выберите сегодня или более позднюю дату для новой тренировки.")
                 previous_exercises = {
                     str(exercise.get("exercise_id")): exercise
                     for exercise in (existing or {}).get("exercises", [])

@@ -1,5 +1,7 @@
 from copy import deepcopy
+from datetime import datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
@@ -125,9 +127,12 @@ def test_timer_round_trip_and_old_client_preservation():
 
 
 def test_guided_workout_timing_survives_reload_and_legacy_save():
-    client, _, user_id, session = setup_history()
-    opened = 1790000000000
+    client, _, user_id, _ = setup_history()
+    now = datetime.now(ZoneInfo("Europe/Moscow"))
+    opened = int(now.timestamp() * 1000) - 25 * 60 * 1000
     last_fact = opened + 24 * 60 * 1000
+    session = {"session_id": "guided-draft", "date": now.date().isoformat(),
+               "exercises": [{"exercise_id": "bench_press", "sets": [{"set_number": 1, "plan_reps": 8}]}]}
     assert save(client, user_id, {**session, "guided_opened_at": opened}, 1)["ok"]
     assert save(client, user_id, {**session, "guided_last_fact_at": last_fact,
                                   "timer_started_at": last_fact}, 2)["ok"]
@@ -138,9 +143,32 @@ def test_guided_workout_timing_survives_reload_and_legacy_save():
     assert save(client, user_id, session, 4)["ok"]
 
     params = {"action": "getWorkout", "target_user_id": user_id}
-    stored = client.get("/api/apps/strength", params=params).json()["workout"]["sessions"][0]
+    stored = next(row for row in client.get("/api/apps/strength", params=params).json()["workout"]["sessions"]
+                  if row["session_id"] == "guided-draft")
     assert stored["guided_opened_at"] == opened
     assert stored["guided_last_fact_at"] == last_fact
     assert stored["guided_finished_at"] == last_fact + 1000
     assert stored["timer_finished_at"] == last_fact
     assert stored["actual_duration_minutes"] == 42
+
+
+def test_guided_start_rejects_backdating_or_reusing_a_dated_workout_with_fact():
+    client, _, user_id, saved = setup_history()
+    now = datetime.now(ZoneInfo("Europe/Moscow"))
+    opened = int(now.timestamp() * 1000)
+    today = now.date().isoformat()
+    workout = {"session_id": "new-draft", "guided_opened_at": opened, "exercises": []}
+    yesterday = (now.date() - timedelta(days=1)).isoformat()
+
+    assert save(client, user_id, {**workout, "date": yesterday}, 1)["ok"] is False
+    assert save(client, user_id, {**saved, "date": today, "guided_opened_at": opened}, 1)["ok"] is False
+    historical_draft = {"session_id": "historical-plan", "date": yesterday, "exercises": []}
+    assert save(client, user_id, historical_draft, 1)["ok"]
+    assert save(client, user_id, {**historical_draft, "date": today, "guided_opened_at": opened}, 2)["ok"] is False
+    assert save(client, user_id, {**workout, "date": today}, 2)["ok"]
+
+    params = {"action": "getWorkout", "target_user_id": user_id}
+    sessions = client.get("/api/apps/strength", params=params).json()["workout"]["sessions"]
+    assert {row["session_id"]: row["date"] for row in sessions} == {
+        "role-session": saved["date"], "historical-plan": yesterday, "new-draft": today,
+    }

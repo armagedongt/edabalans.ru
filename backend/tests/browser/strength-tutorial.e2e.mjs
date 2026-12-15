@@ -81,8 +81,12 @@ try {
       assert(metrics.minDpr >= 1);
       await page.screenshot({path:path.join(output, `${width}-${index + 1}.png`)});
       if (metrics.scrollHeight > metrics.height) {
+        const header = iframe.locator('.tutorial-header');
+        const before = await header.evaluate(el => el.getBoundingClientRect().top + scrollY);
         await iframe.locator('body').evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-        assert(await iframe.locator('.tutorial-header').evaluate(header => Math.abs(header.getBoundingClientRect().top) < 2), 'Lesson navigation stays at the top after scrolling');
+        assert(await header.evaluate((el, offset) =>
+          Math.abs(el.getBoundingClientRect().top - Math.max(0, offset - scrollY)) < 2, before),
+        'Lesson navigation reaches the top when content can scroll that far');
         await page.screenshot({path:path.join(output, `${width}-${index + 1}-bottom.png`)});
       }
       evidence.push({width, index:index + 1, ...metrics});
