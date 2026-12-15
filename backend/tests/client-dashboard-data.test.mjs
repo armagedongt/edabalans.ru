@@ -181,6 +181,7 @@ test('session tags preserve manual additions, distinct identity and safe text', 
  const r={trainingFact:1,strengthDisplay:[{id:'s1',label:'Силовая',kcal:100,source:'strength'}],diaryDisplay:[],diaryTrainingName:'Плавание',diaryTraining:200,training:300};
  const before=JSON.stringify(r),items=workoutItems(r);
  assert.equal(items.length,2);assert.equal(items[1].kcal,200);assert.equal(items[0].id,'s1');assert.equal(JSON.stringify(r),before);
+ const sameType=workoutItems({...r,diaryTrainingName:'Силовая'});assert.equal(sameType.length,2,'Explicit diary energy remains a separate activity even with the same type');assert.equal(sameType[1].kcal,200);
  const restored=workoutItems({trainingFact:1,workouts:items});assert.deepEqual(restored,items);
  const unsafe=workoutTags({trainingFact:1,workouts:[{id:'"onclick="bad',label:'<img src=x>',details:'<script>bad</script>'}]},0);
  assert.ok(!unsafe.includes('<img'));assert.ok(!unsafe.includes('"onclick="bad'));

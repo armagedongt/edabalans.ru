@@ -8,7 +8,7 @@ export function workoutItems(record){
  const manual=record.diaryTrainingName??record.diaryActivity??'';
  const name=manual||(!items.length?record.trainingName:'')||'';
  const rest=/^(?:тренировка:\s*)?(?:нет|отдых|без тренировки)[.!\s]*$/i.test(name);
- const duplicate=items.some(item=>item.label.toLowerCase()===shortLabel(name).toLowerCase())||(/силов|strength/i.test(name)&&items.some(item=>item.source==='strength'));
+ const duplicate=!Number.isFinite(record.diaryTraining)&&(items.some(item=>item.label.toLowerCase()===shortLabel(name).toLowerCase())||(/силов|strength/i.test(name)&&items.some(item=>item.source==='strength')));
  if(name&&!rest&&!duplicate&&(!items.length||!(record.diaryDisplay||[]).length))items.push({id:'day-description',label:shortLabel(name),details:name,kcal:items.length?(record.diaryTraining??record.diaryTotal??null):(record.training??null),source:'diary'});
  return items;
 }
