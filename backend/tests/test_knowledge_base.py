@@ -113,6 +113,27 @@ def test_knowledge_base_searches_content_and_rejects_unknown_paths() -> None:
     assert traversal.status_code == 404
 
 
+def test_skills_catalog_is_private_and_serves_only_the_prepared_snapshot(tmp_path, monkeypatch) -> None:
+    snapshot = tmp_path / "index.html"
+    monkeypatch.setattr(knowledge_routes, "SKILL_CATALOG_PATH", snapshot)
+    client = make_client()
+    url = "/admin/api/knowledge-base/skills-catalog"
+
+    assert client.get(url).status_code == 401
+    login(client)
+    assert client.get(url).status_code == 503
+
+    snapshot.write_text("<!doctype html><details><summary>Example skill</summary></details>", encoding="utf-8")
+    response = client.get(url, params={"path": "../../.env"})
+    assert response.status_code == 200
+    assert response.content == snapshot.read_bytes()
+    assert response.headers["cache-control"] == "no-store"
+    assert "sandbox allow-scripts;" in response.headers["content-security-policy"]
+    assert "allow-same-origin" not in response.headers["content-security-policy"]
+    assert url in client.get("/admin/knowledge-base").text
+    assert all("skill-catalog" not in path for path in client.get("/admin/api/knowledge-base").json()["all_paths"])
+
+
 def project_map_payload(*, schema_version: int = 1) -> dict:
     return {
         "schema_version": schema_version,

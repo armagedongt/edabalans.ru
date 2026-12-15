@@ -8,6 +8,7 @@ from typing import Any
 
 import markdown
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import FileResponse
 
 from app.auth import require_admin
 
@@ -16,6 +17,7 @@ router = APIRouter()
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DOCS_ROOT = PROJECT_ROOT / "docs"
 PROJECT_MAP_PATH = DOCS_ROOT / "generated" / "module-inventory.json"
+SKILL_CATALOG_PATH = Path("/var/lib/edabalans/skill-catalog/index.html")
 PROJECT_MAP_SCHEMA_VERSION = 1
 PROJECT_MAP_ARRAY_FIELDS = (
     "modules",
@@ -227,3 +229,19 @@ def knowledge_document(
         "status": str(meta["status"]),
         "html": html,
     }
+
+
+@router.get("/admin/api/knowledge-base/skills-catalog", include_in_schema=False)
+def knowledge_skills_catalog(_: str = Depends(require_admin)) -> Response:
+    headers = {
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": (
+            "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; "
+            "style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        ),
+        "X-Content-Type-Options": "nosniff",
+        "X-Robots-Tag": "noindex, nofollow",
+    }
+    if not SKILL_CATALOG_PATH.is_file():
+        return Response("Каталог навыков ещё не загружен.", status_code=503, media_type="text/plain", headers=headers)
+    return FileResponse(SKILL_CATALOG_PATH, media_type="text/html", headers=headers)
