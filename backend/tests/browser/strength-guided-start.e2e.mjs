@@ -6,15 +6,32 @@ const root=new URL('../../app/static/',import.meta.url);
 const html=await readFile(new URL('apps/strength.html',root),'utf8');
 const origin='http://127.0.0.1:8897';
 const today='2026-12-15', yesterday='2026-12-14';
+const tomorrow='2026-12-16';
 const opened=Date.parse(today+'T10:00:00Z');
 const user={user_id:'guided-fixture',email:'guided@example.test',can_coach:true,can_calculate_progression:true};
 const templates=['Верх','Ноги','Старая версия','Без истории'].map((title,i)=>({workout_type:i+1,title,active:true,sort_order:i+1}));
 const catalogue={1:['bench','pull'],2:['squat','press'],3:['first','second'],4:['fresh-second','fresh-first']};
 const exercise=id=>({exercise_id:id,exercise_name:id,active:true,source:'base',energy_category:'light',
   energy_unit:'reps',training:{rep_range:[10,12]}});
+const draft=(session_id,session_number,date='',plan=12)=>({
+  session_id,session_number,date,plan,workout_type:1,exercises:catalogue[1],
+});
 const scenarios=[
   {label:'incomplete',width:350, expected:null, active:'incomplete', legacy:true},
-  {label:'reuse',width:1440, expected:'valid'},
+  {label:'reuse',width:1440, expected:'valid', drafts:[draft('valid',7)]},
+  {label:'first plan after the last fact',width:350, expected:'next-plan', active:'old-active', drafts:[
+    draft('old-active',3,today),draft('different-date',7,tomorrow),draft('earlier-blank',8,today,''),
+    {...draft('next-plan',9,'',''),weight:42},draft('later-plan',10,today),draft('latest-plan',12),
+  ]},
+  {label:'confirmed future date',width:350, expected:'next-day-plan', date:tomorrow, drafts:[
+    draft('today-plan',7,today),draft('next-day-plan',8,tomorrow),
+  ]},
+  {label:'unnumbered plan created after the last recorded workout',width:350, expected:'fresh-undated', drafts:[
+    {...draft('fresh-undated',null),created_at:today+'T11:00:00Z'},
+  ]},
+  {label:'newest blank draft when no plan is scheduled',width:350, expected:'latest-blank', drafts:[
+    draft('older-blank',7,today,''),draft('latest-blank',8,today,''),
+  ]},
   {label:'switch',width:350, expected:null, active:'other'},
   {label:'legacy server and catalogue unavailable',width:350,type:3,expected:null},
   {label:'catalogue unavailable before first workout',width:350,type:4,expected:null},
@@ -23,15 +40,16 @@ const browser=await chromium.launch();
 try{
   for(const scenario of scenarios){
     const rows=[
-      {session_id:'historical',workout_type:1,session_number:1,date:yesterday,exercises:['bench','pull']},
+      draft('historical',1,'',8),
+      {...draft('historical-undated',null,'',8),created_at:yesterday+'T11:00:00Z'},
       {session_id:'incomplete',workout_type:1,session_number:2,date:scenario.legacy?today:'',exercises:['bench']},
-      {session_id:'other',workout_type:2,session_number:3,date:today,exercises:['squat','press']},
-      {session_id:'partial',workout_type:1,session_number:4,date:today,exercises:['bench','pull'],fact:true},
+      {session_id:'other',workout_type:2,session_number:11,date:today,exercises:['squat','press']},
+      {session_id:'partial',workout_type:1,session_number:4,date:today,created_at:today+'T09:00:00Z',exercises:['bench','pull'],fact:true},
       {session_id:'old-third',workout_type:3,session_number:5,date:'',date_unknown:true,exercises:['first','second']},
-      {session_id:'example',workout_type:1,session_number:6,date:today,exercises:['bench'],
-        fact:true,source:'model_example_at_owner_request'}
+      {session_id:'example',workout_type:1,session_number:99,date:today,exercises:['bench'],
+        fact:true,source:'model_example_at_owner_request'},
+      ...(scenario.drafts||[]),
     ];
-    if(scenario.expected)rows.push({session_id:scenario.expected,workout_type:1,date:'',exercises:['bench','pull']});
     const page=await browser.newPage({viewport:{width:scenario.width,height:900},timezoneId:'Europe/Moscow'});
     const writes=[],errors=[];
     page.on('pageerror',error=>errors.push(error.message));
@@ -55,10 +73,10 @@ try{
         const workout={selected_type:type,version:1,workout_types:templates,
           ...(url.searchParams.has('initial')&&scenario.type!==3?{template_catalog_ids:catalogue}:{}),
           exercise_catalog:Object.values(catalogue).flat().map(id=>({...exercise(id),active:catalogue[type].includes(id)})),
-          sessions:rows.map(({exercises,fact,...day})=>({source:'app',...day,guided_opened_at:day.session_id===scenario.active?opened:null})),
+          sessions:rows.map(({exercises,fact,plan,weight,...day})=>({source:'app',...day,guided_opened_at:day.session_id===scenario.active?opened:null})),
           session_exercises:rows.flatMap(day=>day.exercises.map((id,i)=>({...exercise(id),session_id:day.session_id,sort_order:i+1}))),
           sets:rows.flatMap(day=>day.exercises.map(id=>({session_id:day.session_id,exercise_id:id,set_number:1,
-            plan_weight:30,plan_reps:day.session_id===scenario.expected?12:8,fact_weight:day.fact&&id==='bench'?32:'',
+            plan_weight:day.weight??(day.plan===''?'':30),plan_reps:day.plan??8,fact_weight:day.fact&&id==='bench'?32:'',
             fact_reps:day.fact&&id==='bench'?(day.session_id==='example'?25:9):''})))};
         return route.fulfill({json:{ok:true,user,workout}});
       }
@@ -95,6 +113,8 @@ try{
         ST.chooseWorkoutDate(date);
         ST.chooseWorkoutDate(date);
       },today);
+    }else if(scenario.date){
+      await page.locator('.st-date-days [data-workout-date="'+scenario.date+'"]').click();
     }else{
       await page.getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
     }
@@ -104,11 +124,13 @@ try{
     assert.equal(await page.locator('.st-guided-workout article').count(),exercises.length);
     const start=writes[0];
     assert.equal(start.workout_type,type);
-    assert.equal(start.session.date,today);
+    assert.equal(start.session.date,scenario.date||today);
     assert.deepEqual(start.session.exercises.map(item=>item.exercise_id),exercises);
     if(scenario.expected){
       assert.equal(start.session.session_id,scenario.expected);
-      assert(start.session.exercises.every(item=>item.sets[0].plan_reps===12));
+      const savedDraft=scenario.drafts.find(day=>day.session_id===scenario.expected);
+      if(savedDraft.plan)assert(start.session.exercises.every(item=>item.sets[0].plan_reps===savedDraft.plan));
+      if(savedDraft.weight)assert(start.session.exercises.every(item=>item.sets[0].plan_weight===savedDraft.weight));
     }
     else assert(!rows.some(day=>day.session_id===start.session.session_id));
     if(scenario.legacy||type===3)assert(start.session.exercises.every(item=>item.sets.some(set=>set.plan_reps>0)));

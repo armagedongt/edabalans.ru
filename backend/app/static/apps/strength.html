@@ -4111,7 +4111,8 @@ function initializeGuidedStart(){
     session.guidedFinishedAt==null&&session.timerFinishedAt==null&&
     (session.guidedLastFactAt!=null||
       (!guidedSessionHasFact(session)&&session.date>=todayKey()&&
-        (!app.workouts[session.workoutType]||guidedMatchesTemplate(session,guidedTemplateCatalog(session.workoutType,session.date))))))
+        ((!app.workouts[session.workoutType]&&!Object.hasOwn(app.templateCatalogIds,session.workoutType))||
+          isNextGuidedSession(session)))))
     .sort((a,b)=>b.guidedOpenedAt-a.guidedOpenedAt)[0];
   if(day){
     guidedActive={id:day.session_id,lastFact:day.guidedLastFactAt};
@@ -4159,14 +4160,29 @@ function guidedTemplateCatalog(type,date){
   }))||[];
 }
 
-function firstGuidedSession(type,date,items){
+function nextGuidedSession(type,date,items){
   const sessions=currentWorkout().sessions;
-  return templateSessionIndices(type).find(index=>{
+  const indices=templateSessionIndices(type).filter(index=>sessions[index].source!=='model_example_at_owner_request');
+  const recorded=indices.map(index=>sessions[index]).filter(day=>
+    guidedSessionHasFact(day)||day.timerFinishedAt!=null||day.guidedFinishedAt!=null);
+  const lastNumbered=recorded.filter(day=>day.number).sort(StrengthJournalModel.compareSessions).at(-1);
+  const lastRecorded=lastNumbered||recorded.sort(StrengthJournalModel.compareSessions).at(-1);
+  const lastRecordedAt=Date.parse(lastRecorded?.createdAt||lastRecorded?.date);
+  const eligible=indices.filter(index=>{
     const day=sessions[index];
-    return !day.dateUnknown&&(!day.date||day.date===date)&&guidedMatchesTemplate(day,items)&&
-      day.source!=='model_example_at_owner_request'&&day.timerFinishedAt==null&&
+    const newer=day.number&&lastNumbered ? day.number>lastNumbered.number :
+      !lastRecorded||Date.parse(day.createdAt||day.date)>lastRecordedAt;
+    return newer&&!day.dateUnknown&&(!day.date||day.date===date)&&
+      guidedMatchesTemplate(day,items)&&day.timerFinishedAt==null&&
       day.guidedFinishedAt==null&&!guidedSessionHasFact(day);
-  });
+  }).sort((a,b)=>StrengthJournalModel.compareSessions(sessions[a],sessions[b]));
+  return eligible.find(index=>sessions[index].exercises.some(exercise=>
+    exercise.sets.some(set=>!blank(set.planWeight)||!blank(set.planReps))))??eligible.at(-1);
+}
+
+function isNextGuidedSession(day){
+  const items=guidedTemplateCatalog(day.workoutType,day.date);
+  return currentWorkout().sessions[nextGuidedSession(day.workoutType,day.date,items)]===day;
 }
 
 function activeGuidedDay(){
@@ -7565,7 +7581,7 @@ window.ST = {
     }finally{if(generation===clientLoadGeneration)guidedLoading=false;}
     if(generation!==clientLoadGeneration||active!==activeGuidedDay()||app.modal)return;
     if(active.workoutType===app.workoutType&&active.date>=todayKey()&&
-        guidedMatchesTemplate(active,guidedTemplateCatalog(active.workoutType,active.date))){
+        isNextGuidedSession(active)){
       ST.resumeGuidedWorkout();
     }else ST.openGuidedTemplates();
   },
@@ -7630,7 +7646,7 @@ window.ST = {
         return;
       }
       const sessions=currentWorkout().sessions;
-      let index=firstGuidedSession(type,date,items);
+      let index=nextGuidedSession(type,date,items);
       app.workoutType=type;
       app.allExercises=false;
       app.mainTab='training';
