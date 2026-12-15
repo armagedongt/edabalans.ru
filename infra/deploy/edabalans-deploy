@@ -3,6 +3,8 @@ set -Eeuo pipefail
 
 readonly APP_DIR="/opt/edabalans"
 readonly LOCK_FILE="/var/lock/edabalans-deploy.lock"
+readonly DEPLOY_STATE_DIR="/var/lib/edabalans-deploy"
+readonly MIGRATION_PENDING_FILE="${DEPLOY_STATE_DIR}/migration-pending"
 
 if (($# != 1)) || [[ ! "$1" =~ ^[0-9a-f]{40}$ ]]; then
     echo "A single full Git commit SHA is required" >&2
@@ -29,13 +31,35 @@ if [[ "${TARGET_SHA}" != "${REMOTE_SHA}" ]]; then
     exit 4
 fi
 
-readonly PREVIOUS_SHA="$(git rev-parse HEAD)"
+previous_sha="$(git rev-parse HEAD)"
+if [[ -e "${MIGRATION_PENDING_FILE}" ]]; then
+    if [[ "${ALLOW_DATABASE_MIGRATIONS:-0}" != "1" ]]; then
+        echo "Previous migration release is unconfirmed; manual recovery is required" >&2
+        exit 5
+    fi
+    if ! read -r previous_sha pending_target extra < "${MIGRATION_PENDING_FILE}" ||
+        [[ ! "${previous_sha}" =~ ^[0-9a-f]{40}$ || ! "${pending_target}" =~ ^[0-9a-f]{40}$ || -n "${extra}" ]] ||
+        ! git merge-base --is-ancestor "${previous_sha}" "${pending_target}" ||
+        ! git merge-base --is-ancestor "${pending_target}" "${TARGET_SHA}"; then
+        echo "Recovery must preserve the original and pending migration revisions" >&2
+        exit 5
+    fi
+    if ! git diff --quiet --diff-filter=DMRT "${pending_target}" "${TARGET_SHA}" -- backend/migrations/versions/; then
+        echo "Recovery target changes migration files from the pending release" >&2
+        exit 5
+    fi
+fi
+readonly PREVIOUS_SHA="${previous_sha}"
 deployment_started=false
 deployment_succeeded=false
 read -r migration_deploy startup_data_deploy backend_changed telegram_changed caddy_changed compose_changed < <(
     git show "${TARGET_SHA}:infra/deploy/classify-deploy-impact" \
         | bash -s -- "${APP_DIR}" "${PREVIOUS_SHA}" "${TARGET_SHA}"
 )
+if [[ -e "${MIGRATION_PENDING_FILE}" && "${migration_deploy}" != "true" ]]; then
+    echo "Recovery target does not contain the pending migration changes" >&2
+    exit 5
+fi
 
 build_changed_services() {
     local -a build_services=()
@@ -91,11 +115,11 @@ rollback() {
     trap - EXIT
 
     if [[ "${deployment_started}" == "true" && "${deployment_succeeded}" != "true" ]]; then
-        echo "Deployment failed; restoring ${PREVIOUS_SHA}"
         if [[ "${migration_deploy}" == "true" ]]; then
             echo "Migration deployment failed after it may have changed the database; automatic code rollback is unsafe" >&2
-            echo "Keeping ${TARGET_SHA} checked out for manual recovery with the matching migration files" >&2
+            echo "Keeping the current checkout for manual recovery of ${TARGET_SHA}" >&2
         else
+            echo "Deployment failed; restoring ${PREVIOUS_SHA}"
             git checkout --quiet --force "${PREVIOUS_SHA}"
             if ! python3 tools/module_inventory.py --tracked-only; then
                 echo "Inventory refresh failed during rollback; restoring the previous containers with its checked-in map" >&2
@@ -114,6 +138,11 @@ if [[ "${migration_deploy}" == "true" || "${startup_data_deploy}" == "true" ]]; 
     "${APP_DIR}/infra/scripts/backup-postgres.sh"
 fi
 
+install -d -m 0700 "${DEPLOY_STATE_DIR}"
+if [[ "${migration_deploy}" == "true" ]]; then
+    printf '%s %s\n' "${PREVIOUS_SHA}" "${TARGET_SHA}" > "${MIGRATION_PENDING_FILE}.tmp"
+    mv -f -- "${MIGRATION_PENDING_FILE}.tmp" "${MIGRATION_PENDING_FILE}"
+fi
 deployment_started=true
 git checkout --quiet --force "${TARGET_SHA}"
 # Generated module views are rebuilt from this exact checked-out commit. They are
@@ -305,5 +334,10 @@ if [[ "${site_recovery_first_install}" == true ]]; then
     systemctl start --no-block edabalans-site-recovery@{daily,weekly}.service
 fi
 
+printf '%s\n' "${TARGET_SHA}" > "${DEPLOY_STATE_DIR}/last-successful-sha.tmp"
+mv -f -- "${DEPLOY_STATE_DIR}/last-successful-sha.tmp" "${DEPLOY_STATE_DIR}/last-successful-sha"
+if [[ "${migration_deploy}" == "true" ]]; then
+    rm -f -- "${MIGRATION_PENDING_FILE}"
+fi
 deployment_succeeded=true
 echo "Production deployed successfully: ${TARGET_SHA}"

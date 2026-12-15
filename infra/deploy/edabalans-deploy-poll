@@ -3,6 +3,12 @@ set -Eeuo pipefail
 
 readonly APP_DIR="/opt/edabalans"
 readonly REPOSITORY="armagedongt/edabalans.ru"
+readonly MIGRATION_PENDING_FILE="/var/lib/edabalans-deploy/migration-pending"
+
+if [[ -e "${MIGRATION_PENDING_FILE}" ]]; then
+    echo "Previous migration release is unconfirmed; automatic deployment paused" >&2
+    exit 5
+fi
 
 cd "${APP_DIR}"
 # Keep polling independent of the host's Git config. GitHub smart HTTP is

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -74,6 +75,103 @@ class DeployPolicyTests(unittest.TestCase):
                 "git -c http.version=HTTP/1.1 fetch --quiet origin main",
                 source,
             )
+
+    @unittest.skipUnless(shutil.which("bash") and shutil.which("flock"), "deployment needs Bash and flock")
+    def test_pending_migration_blocks_automatic_release_and_reuses_original_base(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            state = repo / "state"
+            scripts = REPOSITORY_ROOT / "infra" / "deploy"
+            self.git(repo, "init", "-b", "main")
+            self.git(repo, "config", "user.email", "test@example.com")
+            self.git(repo, "config", "user.name", "Test")
+            self.git(repo, "remote", "add", "origin", ".")
+            deployment = repo / "infra" / "deploy"
+            deployment.mkdir(parents=True)
+            shutil.copyfile(CLASSIFIER, deployment / CLASSIFIER.name)
+            backup = repo / "infra" / "scripts" / "backup-postgres.sh"
+            backup.parent.mkdir()
+            backup.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            backup.chmod(0o700)
+            (repo / ".env").write_text("ROBOKASSA_TEST_MODE=false\n", encoding="utf-8")
+            previous = self.commit(repo, "previous release")
+            migration = repo / "backend" / "migrations" / "versions" / "migration.py"
+            migration.parent.mkdir(parents=True)
+            migration.write_text("# migration\n", encoding="utf-8")
+            target = self.commit(repo, "migration checkout")
+
+            poll = (scripts / "edabalans-deploy-poll").read_text(encoding="utf-8")
+            poll = poll.replace('"/opt/edabalans"', f'"{repo}"')
+            poll = poll.replace('"/var/lib/edabalans-deploy/migration-pending"', f'"{state / "migration-pending"}"')
+            deploy = (scripts / "edabalans-deploy").read_text(encoding="utf-8")
+            deploy = deploy.replace('"/opt/edabalans"', f'"{repo}"').replace('"/var/lib/edabalans-deploy"', f'"{state}"')
+            deploy = deploy.replace('"/var/lock/edabalans-deploy.lock"', f'"{repo / "deploy.lock"}"')
+            deploy = deploy.replace("    /usr/local/sbin/edabalans-telegram-watchdog\nsystemctl", "    true\nsystemctl")
+            stand_ins = """
+docker() { if [[ "${*}" == 'compose exec -T telegram-bot python '* ]]; then echo no; fi; return 0; }
+python3() { :; }
+systemctl() { :; }
+install() { if [[ "$1" == '-d' ]]; then command install "$@"; fi; }
+curl() {
+    if [[ "$*" == *'https://edabalans.ru/health'* && "$FAIL_HEALTH" == 1 ]]; then return 35; fi
+    if [[ "$*" == *'--write-out'* ]]; then printf 410; fi
+}
+"""
+            deploy = stand_ins + deploy
+
+            state.mkdir()
+            pending_record = f"{previous} {target}\n"
+            (state / "last-successful-sha").write_text(previous + "\n", encoding="utf-8")
+            environment = {**os.environ, "ALLOW_DATABASE_MIGRATIONS": "1", "FAIL_HEALTH": "1"}
+            self.git(repo, "checkout", "--detach", previous)
+            failed = subprocess.run(
+                ["bash", "-c", deploy, "test-deploy", target], capture_output=True, text=True, env=environment,
+            )
+            self.assertEqual(35, failed.returncode, failed.stderr)
+            self.assertEqual(target, self.git(repo, "rev-parse", "HEAD").strip())
+            self.assertEqual(pending_record, (state / "migration-pending").read_text())
+            self.assertEqual(previous, (state / "last-successful-sha").read_text().strip())
+
+            environment["ALLOW_DATABASE_MIGRATIONS"] = "0"
+            automatic = subprocess.run(["bash", "-c", poll], capture_output=True, text=True, env=environment)
+            self.assertEqual(5, automatic.returncode, automatic.stderr)
+            self.assertIn("automatic deployment paused", automatic.stderr)
+            manual = subprocess.run(
+                ["bash", "-c", deploy, "test-deploy", target], capture_output=True, text=True, env=environment,
+            )
+            self.assertEqual(5, manual.returncode, manual.stderr)
+            self.assertIn("manual recovery is required", manual.stderr)
+            environment["ALLOW_DATABASE_MIGRATIONS"] = "1"
+            self.git(repo, "checkout", "-B", "main", previous)
+            migration.parent.mkdir(parents=True, exist_ok=True)
+            migration.write_text("# replacement migration\n", encoding="utf-8")
+            self.git(repo, "add", "--", str(migration.relative_to(repo)))
+            self.git(repo, "commit", "-m", "rewritten migration history")
+            replacement = self.git(repo, "rev-parse", "HEAD").strip()
+            rewritten = subprocess.run(
+                ["bash", "-c", deploy, "test-deploy", replacement], capture_output=True, text=True, env=environment,
+            )
+            self.assertEqual(5, rewritten.returncode, rewritten.stderr)
+            self.assertIn("must preserve the original and pending migration revisions", rewritten.stderr)
+
+            self.git(repo, "checkout", "-B", "main", target)
+            self.git(repo, "rm", "--", str(migration.relative_to(repo)))
+            self.git(repo, "commit", "-m", "remove pending migration file")
+            unsafe_target = self.git(repo, "rev-parse", "HEAD").strip()
+            missing_migration = subprocess.run(
+                ["bash", "-c", deploy, "test-deploy", unsafe_target], capture_output=True, text=True, env=environment,
+            )
+            self.assertEqual(5, missing_migration.returncode, missing_migration.stderr)
+            self.assertIn("changes migration files from the pending release", missing_migration.stderr)
+
+            self.git(repo, "reset", "--hard", target)
+            environment["FAIL_HEALTH"] = "0"
+            resumed = subprocess.run(
+                ["bash", "-c", deploy, "test-deploy", target], capture_output=True, text=True, env=environment,
+            )
+            self.assertEqual(0, resumed.returncode, resumed.stderr)
+            self.assertFalse((state / "migration-pending").exists())
+            self.assertEqual(target, (state / "last-successful-sha").read_text().strip())
 
     def test_routine_deploy_reuses_cached_base_images(self) -> None:
         source = (REPOSITORY_ROOT / "infra/deploy/edabalans-deploy").read_text(encoding="utf-8")
