@@ -136,9 +136,9 @@ export function mountClientDiaryView(root,options={}){
   const range={from:iso(start),to:iso(end)},changed=lastRange!==null&&(lastRange.from!==range.from||lastRange.to!==range.to);lastRange=range;if(changed)options.onRangeChange?.(range);
  }
  function syncDialog(){const d=$('[data-diary-detail]');if(!d.open)return;d.classList.remove('is-long');if(innerWidth<=700&&d.scrollHeight>innerHeight-32)d.classList.add('is-long');}
- let detailOpener=null;
- function dialog(title,html,opener=document.activeElement){const d=$('[data-diary-detail]');detailOpener=opener;$('.dialog-head h3').textContent=title;d.setAttribute('aria-label',title);$('[data-diary-detail] .dialog-body').innerHTML=html;d.showModal();syncDialog();}
- on($('[data-diary-detail]'),'close',()=>{if(detailOpener?.isConnected)detailOpener.focus({preventScroll:true});detailOpener=null;});
+ let detailOpener=null,detailFocus=null;
+ function dialog(title,html,opener=document.activeElement){const d=$('[data-diary-detail]');detailOpener=opener;detailFocus=opener?.matches('[data-row][data-col]')?{row:opener.dataset.row,col:opener.dataset.col}:opener?.dataset?.cat?{category:opener.dataset.cat}:null;$('.dialog-head h3').textContent=title;d.setAttribute('aria-label',title);$('[data-diary-detail] .dialog-body').innerHTML=html;d.showModal();syncDialog();}
+ on($('[data-diary-detail]'),'close',()=>{const fallback=detailFocus?.row!==undefined?$('.data-table [data-row="'+CSS.escape(detailFocus.row)+'"][data-col="'+CSS.escape(detailFocus.col)+'"]'):detailFocus?.category?$('[data-cat="'+CSS.escape(detailFocus.category)+'"]'):null;(detailOpener?.isConnected?detailOpener:fallback)?.focus({preventScroll:true});detailOpener=null;detailFocus=null;});
  on($('[data-diary-detail] [data-close]'),'click',()=>$('[data-diary-detail]').close());on($('[data-diary-detail]'),'click',e=>{if(e.target===$('[data-diary-detail]')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.target.close();}});
  function syncSticky(){
   const days=control('days','.header-days'),rail=control('days','.header-days').parentElement,space=rail.clientWidth-16,gap=scale>70?0:1,width=Math.min(space,scale*22),cell=(width-gap*(scale-1))/scale;days.classList.remove('wrap-days');days.style.width=width+'px';days.style.setProperty('--day-gap',gap+'px');days.style.setProperty('--day-number-font',Math.min(11,cell/(String(scale).length*.7))+'px');

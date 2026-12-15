@@ -257,7 +257,8 @@ try{
       const detailBox=await detail.boundingBox();assert.ok(detailBox.width>=width-2);assert.ok(detailBox.height>=998);
       if(out)await page.screenshot({path:path.join(out,width+'-long-comment.png')});
       await detail.locator('.dialog-body').click();assert.equal(await detail.evaluate(e=>e.open),true);
-      await detail.locator('[data-close]').click();await page.waitForFunction(()=>!document.querySelector('[data-diary-detail]').open);assert.equal(await noteCell.evaluate(e=>e===document.activeElement),true);
+      await page.evaluate(()=>document.querySelector('[data-diary-metabolism]').dispatchEvent(new CustomEvent('edabalans:metabolism-change')));
+      await detail.locator('[data-close]').click();await page.waitForFunction(()=>!document.querySelector('[data-diary-detail]').open&&document.activeElement?.matches('[data-note-cell][data-row="0"]'));assert.equal(await noteCell.evaluate(e=>e===document.activeElement),true);
       await page.locator('[data-cat]').first().click();
       const shortBox=await detail.boundingBox();assert.ok(shortBox.height<500,'Short mobile dialog stays compact after a long dialog');assert.ok(shortBox.width<width);
       if(out)await page.screenshot({path:path.join(out,width+'-short-category.png')});
