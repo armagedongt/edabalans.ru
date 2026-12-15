@@ -27,7 +27,9 @@ try{
       {session_id:'incomplete',workout_type:1,session_number:2,date:scenario.legacy?today:'',exercises:['bench']},
       {session_id:'other',workout_type:2,session_number:3,date:today,exercises:['squat','press']},
       {session_id:'partial',workout_type:1,session_number:4,date:today,exercises:['bench','pull'],fact:true},
-      {session_id:'old-third',workout_type:3,session_number:5,date:yesterday,exercises:['first','second']}
+      {session_id:'old-third',workout_type:3,session_number:5,date:yesterday,exercises:['first','second']},
+      {session_id:'example',workout_type:1,session_number:6,date:today,exercises:['bench'],
+        fact:true,source:'model_example_at_owner_request'}
     ];
     if(scenario.expected)rows.push({session_id:scenario.expected,workout_type:1,date:'',exercises:['bench','pull']});
     const page=await browser.newPage({viewport:{width:scenario.width,height:900},timezoneId:'Europe/Moscow'});
@@ -53,11 +55,11 @@ try{
         const workout={selected_type:type,version:1,workout_types:templates,
           ...(url.searchParams.has('initial')&&scenario.type!==3?{template_catalog_ids:catalogue}:{}),
           exercise_catalog:Object.values(catalogue).flat().map(id=>({...exercise(id),active:catalogue[type].includes(id)})),
-          sessions:rows.map(({exercises,fact,...day})=>({...day,source:'app',guided_opened_at:day.session_id===scenario.active?opened:null})),
+          sessions:rows.map(({exercises,fact,...day})=>({source:'app',...day,guided_opened_at:day.session_id===scenario.active?opened:null})),
           session_exercises:rows.flatMap(day=>day.exercises.map((id,i)=>({...exercise(id),session_id:day.session_id,sort_order:i+1}))),
           sets:rows.flatMap(day=>day.exercises.map(id=>({session_id:day.session_id,exercise_id:id,set_number:1,
             plan_weight:30,plan_reps:day.session_id===scenario.expected?12:8,fact_weight:day.fact&&id==='bench'?32:'',
-            fact_reps:day.fact&&id==='bench'?9:''})))};
+            fact_reps:day.fact&&id==='bench'?(day.session_id==='example'?25:9):''})))};
         return route.fulfill({json:{ok:true,user,workout}});
       }
       if(!url.pathname.startsWith('/assets/'))return route.fulfill({status:404});

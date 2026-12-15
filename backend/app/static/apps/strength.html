@@ -4141,12 +4141,17 @@ function guidedMatchesTemplate(session,items){
     items.every(item=>Boolean(findExercise(session,item.exercise_id)));
 }
 
+function guidedPlanSource(session,date){
+  return session.source!=='model_example_at_owner_request'&&!session.dateUnknown&&
+    (!session.date||session.date<=date);
+}
+
 function guidedTemplateCatalog(type,date){
   const catalog=sessionTemplateCatalog(type);
   if(catalog.length||app.workouts[type]||Object.hasOwn(app.templateCatalogIds,type))return catalog;
   const sessions=currentWorkout().sessions;
   const recent=templateSessionIndices(type).reverse().map(index=>sessions[index])
-    .filter(day=>(!day.date||day.date<=date)&&day.exercises.length);
+    .filter(day=>guidedPlanSource(day,date)&&day.exercises.length);
   const source=recent.find(day=>day.exercises.some(StrengthJournalModel.exercisePerformed))||
     recent.find(StrengthJournalModel.sessionHasRecord)||recent[0];
   return source?.exercises.map(exercise=>({
@@ -4160,7 +4165,8 @@ function firstGuidedSession(type,date,items){
   return templateSessionIndices(type).find(index=>{
     const day=sessions[index];
     return !day.dateUnknown&&(!day.date||day.date===date)&&guidedMatchesTemplate(day,items)&&
-      day.timerFinishedAt==null&&day.guidedFinishedAt==null&&!guidedSessionHasFact(day);
+      day.source!=='model_example_at_owner_request'&&day.timerFinishedAt==null&&
+      day.guidedFinishedAt==null&&!guidedSessionHasFact(day);
   });
 }
 
@@ -4185,7 +4191,7 @@ function guidedPlan(index,model,preservePlan){
   const sessions=currentWorkout().sessions;
   const day=sessions[index];
   const previous=sessions.filter(session=>
-    session!==day&&(!session.date||session.date<=day.date)
+    session!==day&&guidedPlanSource(session,day.date)
   ).sort(StrengthJournalModel.compareTemplateSessions).reverse();
   day.exercises.forEach(exercise=>{
     const item=catalogItemById(exercise.id)||app.accountCatalog.find(entry=>entry.exercise_id===exercise.id);
