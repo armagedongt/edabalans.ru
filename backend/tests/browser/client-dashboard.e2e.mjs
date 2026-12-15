@@ -22,6 +22,10 @@ const posted=[];let oldRulesServed=false,holdTraining=false,releaseTraining;
 const server=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
   const json=data=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data));};
+  if(url.pathname==='/admin/api/navigation')return json({modules:[{admin_catalog:[{
+    url:'/admin/client-diary?view=apps',label:'Дашборд клиента',
+    wiki_url:'/admin/knowledge-base?view=documents#docs%2FCLIENT_DASHBOARD.md'
+  }]}]});
   if(url.pathname==='/api/apps/strength'){assert.equal(url.searchParams.get('target_user_id'),id);return json(url.searchParams.get('action')==='getWorkoutEnergy'?{ok:true,version:1,rules:strengthRules,basal_profile:{gender:'Женщина',age:40,height:170,weight:70,fat_percent:25}}:{ok:true,workout:{exercise_catalog:[{exercise_id:'bench',energy_category:'medium',energy_unit:'reps'}]}});}
   if(url.pathname==='/fixture/old-dqs-rules'){res.setHeader('Content-Type','text/html');return res.end('<script src="/apps/dqs-category-rules.js"></script>');}
   if(url.pathname===`/admin/api/apps/metabolism/users/${id}/runtime`)return json({ok:true,version:1,activeVariant:1,variants:{'1':{gender:'Женщина',age:40,height:170,weight:70,fat_percent:25,protein:100,steps:5000,active_steps_percent:0,train_week:700,basal_adjustment:0,_name:'Исходный'},'2':{_name:'Больше шагов'},'3':{_name:'С тренировками'}}});
@@ -60,7 +64,11 @@ try{
   await page.goto(origin+'/fixture/old-dqs-rules');
   await page.waitForFunction(()=>window.EdabalansDqsCategoryRows?.length===17);
   assert.equal(await page.evaluate(()=>window.EdabalansDqsCategoryRows[0].diversity),undefined,'Old public rules are cached before updating the dashboard');
+  await page.goto(origin+'/admin/client-diary?user='+id);
+  const wiki=page.getByRole('link',{name:'Документация: Дашборд клиента'});
+  assert.equal(await wiki.getAttribute('href'),'/admin/knowledge-base?view=documents#docs%2FCLIENT_DASHBOARD.md');
   await page.goto(origin+'/admin/client-diary?view=apps&from=leads&user='+id);
+  assert.equal(await wiki.getAttribute('href'),'/admin/knowledge-base?view=documents#docs%2FCLIENT_DASHBOARD.md');
   await page.locator('.heat tbody tr').first().waitFor();
   const crmLink=new URL(await page.locator('[data-crm-link]').getAttribute('href'),origin);
   assert.equal(crmLink.pathname,'/admin/client-board/');

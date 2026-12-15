@@ -96,6 +96,9 @@
   if (tools && (route.startsWith("/admin/") || route === "/finance")
       && route !== "/admin/knowledge-base") {
     const workspace = new URL(location.href);
+    if (route === "/admin/client-diary" && !workspace.searchParams.has("view")) {
+      workspace.searchParams.set("view", "apps");
+    }
     fetch("/admin/api/navigation", {credentials: "same-origin"})
       .then(reply => reply.ok ? reply.json() : null)
       .then(data => {
