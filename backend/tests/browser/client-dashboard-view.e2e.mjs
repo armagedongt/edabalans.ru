@@ -73,6 +73,12 @@ try{
  assert.equal(await energyCell('#b','Сальдо'),'-200');
  assert.equal(await energyCell('#c','Дефицит'),'200');
  assert.equal(await energyCell('#b','Сальдо',2),'','Open/unknown day energy stays blank');
+ for(const flag of ['dayClosed','foodComplete','workoutsComplete']){
+  await page.evaluate(flag=>window.c.update({days:[{date:'2026-12-09',kcal:1800,steps:5000,training:300,base:1500,fixed:0,stepRate:.04,[flag]:false}]}),flag);
+  assert.equal(await energyCell('#c','Расход'),'','Explicit incomplete '+flag+' cannot yield a complete expense');
+  assert.equal(await energyCell('#c','Дефицит'),'','Explicit incomplete '+flag+' cannot yield a complete deficit');
+  assert.equal(await page.evaluate(()=>window.c.exportClientData().days[0].computedEnergy.expense),null);
+ }
  await page.evaluate(()=>{
   const host=document.createElement('div');host.id='d';document.body.append(host);
   const scoreA=Array(17).fill(0),scoreB=Array(17).fill(0);scoreA[0]=2;scoreA[2]=-1.5;scoreB[0]=4;scoreB[2]=-2;
