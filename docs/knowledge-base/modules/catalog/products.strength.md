@@ -37,8 +37,11 @@ implementation_status: implemented
 Общие роли шапок и компонентов описаны в [брендбуке](../../SITE_TYPOGRAPHY.md#компактная-шапка-и-полезная-площадь).
 Предметная панель использует [разметку журнала](../../../../backend/app/static/apps/strength.html)
 и [стили журнала](../../../../backend/app/static/strength-journal.css).
-`npm --prefix backend/tests/browser run test:strength-entry` включает
-[браузерный сценарий быстрого старта](../../../../backend/tests/browser/strength-guided-start.e2e.mjs).
+Перед первым push в публикующий `main` изменений поведения журнала, шаблонов или
+быстрого старта выполнить весь набор `npm --prefix backend/tests/browser run test:strength-entry`.
+Перед запуском задать каталог результатов в `QA_OUT`, например
+`$env:QA_OUT = 'D:/Codex/evidence/strength-entry'` в PowerShell. Набор покрывает
+загрузку журнала, будущие планы и быстрый старт. Состав определён в [package.json](../../../../backend/tests/browser/package.json).
 Для шапки внутри админки есть [проверка встроенного журнала](../../../../backend/tests/browser/strength-admin-mobile.e2e.mjs).
 Порядок сверки с принятым образцом и рабочим экраном — в
 [правилах приёмки](../../../AI_DEVELOPMENT_WORKFLOW.md#приёмка-согласованной-шапки-и-иконок).
