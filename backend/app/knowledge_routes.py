@@ -172,7 +172,7 @@ def read_project_map(path: Path | None = None) -> dict[str, Any]:
 
 
 @lru_cache(maxsize=1)
-def _navigation_snapshot(path: str, modified: int, size: int) -> dict[str, Any]:
+def _navigation_snapshot(path: str, modified: int, size: int, include_unlisted: bool) -> dict[str, Any]:
     data = read_project_map(Path(path))
     modules = []
     without_workspace = []
@@ -190,7 +190,7 @@ def _navigation_snapshot(path: str, modified: int, size: int) -> dict[str, Any]:
             catalog.append(entry)
         if catalog:
             modules.append({"id": module["id"], "admin_catalog": catalog})
-        else:
+        elif include_unlisted:
             module_id = module["id"]
             group = module_id.split(".", 1)[0]
             if module["implementation_status"] == "planned" and module.get("parent"):
@@ -216,17 +216,22 @@ def _navigation_snapshot(path: str, modified: int, size: int) -> dict[str, Any]:
                 "summary": module["summary"],
                 "reason": reason,
             })
-    return {"modules": modules, "without_workspace": without_workspace}
+    result = {"modules": modules}
+    if include_unlisted:
+        result["without_workspace"] = without_workspace
+    return result
 
 
 @router.get("/admin/api/navigation")
-def admin_navigation(response: Response, _: str = Depends(require_admin)) -> dict[str, Any]:
+def admin_navigation(
+    response: Response, include_unlisted: bool = False, _: str = Depends(require_admin),
+) -> dict[str, Any]:
     response.headers["Cache-Control"] = "no-store"
     try:
         stat = PROJECT_MAP_PATH.stat()
     except OSError as exc:
         raise HTTPException(status_code=503, detail="navigation is temporarily unavailable") from exc
-    return _navigation_snapshot(str(PROJECT_MAP_PATH), stat.st_mtime_ns, stat.st_size)
+    return _navigation_snapshot(str(PROJECT_MAP_PATH), stat.st_mtime_ns, stat.st_size, include_unlisted)
 
 
 @router.get("/admin/api/knowledge-base")

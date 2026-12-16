@@ -251,7 +251,10 @@
     recovery.hidden = true;
     status.textContent = "Загружаю каталог…";
     try {
-      const reply = await fetch("/admin/api/navigation", {credentials: "same-origin", cache: "no-store"});
+      const endpoint = pageParams.get("view") === "modules"
+        ? "/admin/api/navigation?include_unlisted=true"
+        : "/admin/api/navigation";
+      const reply = await fetch(endpoint, {credentials: "same-origin", cache: "no-store"});
       if (reply.status === 401) {
         location.replace("/admin");
         return;
