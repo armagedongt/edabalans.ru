@@ -63,6 +63,23 @@ def test_public_article_archive_and_assets():
         app.dependency_overrides.clear()
 
 
+def test_homepage_approach_shows_three_offers_without_renumbering_article():
+    client, _ = make_client()
+    try:
+        regular = client.get("/intensive").text
+        offer = client.get("/intensive?utm_content=homepage_approach").text
+        regular_tags = Elements(regular).tags
+        offer_tags = Elements(offer).tags
+        headings = lambda tags: [(tag, attrs.get("id")) for tag, attrs in tags if tag in {"h2", "h3"}]
+        assert headings(regular_tags) == headings(offer_tags)
+        assert 'class="intensive-masterclass-offer"' not in regular
+        assert offer.count('class="intensive-masterclass-offer"') == 3
+        for anchor in ("masterclass-title", "reviews-featured-title", "pricing"):
+            assert offer.count(f'href="/#{anchor}"') == 3
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_personal_entry_strips_both_code_aliases_before_analytics_and_retains_attribution():
     client, factory = make_client()
     user = create_user(factory)

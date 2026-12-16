@@ -865,7 +865,11 @@ def test_release_candidate_gives_a_hero_route_to_pricing_and_opens_mobile_outlin
 
     assert response.status_code == 200
     assert 'class="hero-pricing-cta" href="#pricing" data-analytics-cta="pricing_hero">Выбрать тариф — начать прямо сейчас!</a>' in response.text
-    assert "или читайте подробнее о моём подходе 👇" in response.text
+    assert '<a href="#approach-title">или читайте подробнее о моём подходе ниже</a>' in response.text
+    assert "<strong>100% возврат</strong>" in response.text
+    assert "<strong>Старт сразу после оплаты</strong>" in response.text
+    assert 'class="chain-block chain-block--pricing" id="pricing"' in response.text
+    assert 'utm_content=homepage_approach' in response.text
     assert '<h1 id="faq-title" data-analytics-section="faq">Важные вопросы</h1>' in response.text
     assert "Полную программу по дням читайте после описания тарифов" in response.text
     assert 'data-site-menu-contents aria-controls="mobile-toc-panel"' in response.text

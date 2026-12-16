@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.site_links import relative_site_html
+from app.site_links import HOMEPAGE_OFFER_SOURCE, relative_site_html
 
 import hashlib
 import json
@@ -218,6 +218,11 @@ def render_homepage(db: Session, template: str) -> str:
     fragments = dict(document.payload["fragments"])
     for slot, value in missing_release_slots(slots, fragments):
         fragments[slot["key"]] = compile_inline(value, slot)
+    approach_slot = "approach-article-link.aside-01"
+    fragments[approach_slot] = fragments[approach_slot].replace(
+        'href="https://похудение-это-есть.рф/intensive"',
+        f'href="/intensive?utm_source=homepage&amp;utm_medium=internal&amp;utm_content={HOMEPAGE_OFFER_SOURCE}"',
+    )
     template = TEMPLATE_SLOT.sub(lambda match: fragments[match.group(1)], template)
     if "{{READER_HOMEPAGE}}" in template:
         card = (Path(__file__).resolve().parent / "static/blog/reader-subscription.html").read_text(encoding="utf-8")

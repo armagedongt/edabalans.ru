@@ -496,6 +496,7 @@
     .floating-vsl-slot{width:min(var(--content-video-frame),calc(100% - 24px));aspect-ratio:3/4;margin:25px auto 0}
     .floating-vsl{position:relative;width:100%;height:100%;transition:opacity .2s ease,transform .28s cubic-bezier(.2,.85,.2,1)}
     .floating-vsl .site-player{width:100%;height:100%;margin:0}
+    .floating-vsl .site-player iframe{width:100%;height:100%;margin:0}
     .floating-vsl__close{display:none;position:absolute;z-index:3;top:6px;right:6px;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:rgba(15,46,67,.58);color:#fff;font:700 19px/1 var(--ed-font-body, Manrope, Arial, sans-serif);cursor:pointer}
     .floating-vsl__close:focus-visible{outline:3px solid var(--site-orange);outline-offset:3px}
     .floating-vsl.is-visible{position:fixed;z-index:70;left:max(13px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:clamp(142px,36vw,218px);height:auto;aspect-ratio:9/16;filter:drop-shadow(0 20px 26px rgba(16,74,111,.38))}
@@ -514,13 +515,12 @@
     .site-outro { width:var(--content-frame);max-width:100%;margin:22px auto 0;color:var(--site-text);font-size:var(--type-body);font-weight:var(--ed-public-body-weight,500);line-height:1.6;text-align:left }
     .site-outro p{margin:0}
     .site-outro p+p{margin-top:14px}
-    .hero-guarantee{position:relative;overflow:hidden;margin:22px 0 0;padding:17px 19px 17px 22px;border:1px solid rgba(243,154,47,.24);border-radius:clamp(12px,2vw,16px);background:rgba(255,255,255,.82);box-shadow:0 9px 17px -11px rgba(166,99,20,.5);color:var(--site-text);font:inherit;font-style:italic}
-    .hero-guarantee p+p{margin-top:10px}
-    .hero-guarantee::before{position:absolute;top:0;bottom:0;left:0;width:5px;background:#f39a2f;content:""}
+    .hero-guarantee{margin:18px 0 0}
+    .hero-guarantee p+p{margin-top:4px}
     .hero-pricing-cta{display:flex;width:max-content;max-width:100%;min-height:54px;align-items:center;justify-content:center;margin:28px auto 0;padding:0 22px;border-radius:16px;background:linear-gradient(135deg,#ff4745 0%,#ff6940 52%,#f4bd36 100%);box-shadow:0 10px 18px -9px rgba(221,82,45,.68);color:#fff;font:800 16px/1.2 var(--ed-font-body, Manrope, Arial, sans-serif);text-align:center;text-decoration:none;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;animation:none}
     .hero-pricing-cta:hover,.hero-pricing-cta:focus-visible{background:linear-gradient(135deg,#ff4745 0%,#ff6940 52%,#f4bd36 100%);box-shadow:0 12px 20px -9px rgba(221,82,45,.78);filter:saturate(1.05) brightness(1.03);transform:translateY(-2px)}
-    .site-outro .hero-pricing-note{display:block;width:max-content;max-width:100%;margin:18px auto 0;color:#63717a;font-size:13px;font-style:italic;font-weight:var(--ed-public-body-weight,500);line-height:1.4;text-align:center;text-decoration:none;white-space:nowrap}
-    a.hero-pricing-note:hover,a.hero-pricing-note:focus-visible{color:var(--site-blue);text-decoration:underline;text-underline-offset:3px}
+    .site-outro .hero-pricing-note{margin:12px auto 0;text-align:center}
+    .site-outro .hero-pricing-note a{color:var(--site-blue);text-underline-offset:3px}
 
     .argument-intro { padding: 42px var(--page-gutter) 46px; background: #fff; }
     .argument-intro__inner, .method-transition__inner { width: min(100%,var(--content-frame)); margin: 0 auto; }
@@ -941,7 +941,7 @@
     .free-intensive__cta{display:flex;width:fit-content;min-height:54px;align-items:center;justify-content:center;margin:28px auto 0;padding:0 22px;border-radius:16px;background:linear-gradient(135deg,#ff4745 0%,#ff6940 52%,#f4bd36 100%);box-shadow:0 16px 30px -17px rgba(221,82,45,.68);color:#fff;font-size:16px;font-weight:800;text-decoration:none;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
     .free-intensive__cta:hover,.free-intensive__cta:focus-visible{box-shadow:0 20px 32px -17px rgba(17,142,216,.72);transform:translateY(-2px)}
     .reviews-featured-heading{padding-top:var(--space-section);padding-bottom:0}
-    .experience-proof + .approach-article-note{margin-top:var(--space-section)}
+    .experience-proof + .approach-article-note{margin-top:var(--space-related)}
     .approach-article-note + .reviews-featured-heading{padding-top:var(--space-related)}
     .reviews-featured__more-note{width:var(--content-frame);max-width:100%;margin:30px auto 0;color:#657785;font-size:15px;font-style:italic;font-weight:var(--ed-public-body-weight,500);line-height:1.45;text-align:center}
     .reviews-voice .voice-widget + .voice-widget{margin-top:var(--space-element)}
@@ -963,7 +963,10 @@
     @media(max-width:560px){.reviews-wall-cta__actions{display:grid;grid-template-columns:1fr}.reviews-wall-cta__button{width:100%}}
 
     html{scroll-behavior:smooth;background:#e7f7ff}
-    #top,#hero-video,#homepage-program-title,#reviews-featured-title,#method-proof-title,#pricing,#pricing-program-title,#anya-story-title,#author-title,#faq,#reviews-more-title{scroll-margin-top:104px}
+    #masterclass-title,#familiar-advice-title,#approach-title,#homepage-program-title,
+    #reviews-featured-title,#method-proof-title,#pricing,#homepage-consultation-title,
+    #anya-story-title,#author-title,#faq-title,#final-title,#reviews-more-title,#free-intensive-title,
+    #hero-video,#pricing-program-title,#faq{scroll-margin-top:72px}
     body{
       overflow-x:hidden;
       background:
@@ -1080,7 +1083,7 @@
     .anya-story__side-arrow:disabled{opacity:0;pointer-events:none;transform:translateY(-50%)}
     @media(max-width:719px){.anya-story__side-arrow{width:40px;height:40px}.anya-story__side-arrow--prev{left:8px}.anya-story__side-arrow--next{right:8px}}
     @media(max-width:380px){.anya-story__side-arrow{width:34px;height:34px}.anya-story__side-arrow--prev{left:7px}.anya-story__side-arrow--next{right:7px}}
-    .chain-block--pricing{padding:var(--space-section) 0 0;background:transparent}
+    .chain-block--pricing{margin-top:var(--space-section);padding:0;background:transparent}
     .chain-block--faq{padding:0;background:transparent}
     .chain-block--final{background:transparent;color:#fff}
     .site-hero,.argument-intro,.argument,.method-transition,.recognition__scene{background:transparent}
@@ -1151,7 +1154,6 @@
     .homepage-consultation .homepage-program__copy{margin-top:var(--space-element)}
     .homepage-consultation .homepage-program__copy p+p{margin-top:14px}
     .homepage-consultation .homepage-program__copy strong{color:var(--site-ink);font-weight:850}
-    #homepage-consultation-title{scroll-margin-top:104px}
     @media(min-width:900px){
       .homepage-program__list .homepage-program__body{display:flow-root}
       .homepage-program__list .homepage-program__media{float:right;width:50%;margin:0 0 14px 26px}
@@ -1239,17 +1241,19 @@
     @media(max-width:719px){
       .desktop-header{display:none!important}
       .hero-pricing-cta{width:100%}
-      .hero-pricing-note{font-size:clamp(10px,3.35vw,13px)}
       .chain-block--before-after{padding:0}
       .chain-block--before-after .wl-masterclass-story{padding-bottom:18px}
       .chain-block--anya{padding-top:var(--space-section);padding-bottom:0}
-      .chain-block--pricing{padding-top:var(--space-section);padding-bottom:0}
+      .chain-block--pricing{margin-top:var(--space-section);padding:0}
       .chain-block--faq{padding-bottom:0}
     }
   </style>
   <link rel="stylesheet" href="/assets/public-program-card.css?v=20261008-unified">
   <script src="/assets/public-program-card.js?v=20261008-unified"></script>
-  <link rel="stylesheet" href="/public-site-assets/site-menu.css?v=20261018-brand-hero">
+  <link rel="stylesheet" href="/public-site-assets/site-menu.css?v=20261216">
+  <style>
+    @media(min-width:900px){.site-menu-toggle:not(.site-menu-toggle--article) .site-menu-toggle__label{font-size:16px}}
+  </style>
 </head>
 <body data-page-theme="blue-mist">
   <script>
@@ -1340,8 +1344,8 @@
         <p class="site-eyebrow" data-homepage-block="hero-label" data-homepage-field="text" data-block-width="intrinsic"><!-- homepage-slot:hero-label.p-01 --></p>
         <h1 class="site-title" id="masterclass-title" data-homepage-block="hero-title" data-block-width="hero" data-analytics-section="hero_intro"><!-- homepage-slot:hero-title.h1-01 --></h1>
         <p class="site-lead" data-homepage-block="hero-intro" data-homepage-field="text" data-block-width="content"><!-- homepage-slot:hero-intro.p-01 --></p>
-      <div class="floating-vsl-slot"><aside class="floating-vsl" data-floating-vsl aria-label="Видео о Мастер-классе"><button class="floating-vsl__close" type="button" data-floating-vsl-close aria-label="Скрыть видео">×</button><div class="site-player" id="hero-video" data-homepage-block="hero-video" data-block-width="video-main" data-analytics-section="hero_video"><div class="site-player__mask"><iframe src="/preview/homepage-mobile/vsl-player.html?v=9" loading="eager" data-media-player data-media-context="homepage-vsl" title="Видео о Мастер-классе" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div></div></aside></div>
-        <div class="site-outro" data-homepage-block="hero-outro" data-block-width="content"><p data-homepage-field="paragraph-1"><!-- homepage-slot:hero-outro.p-01 --></p><p data-homepage-field="paragraph-2"><!-- homepage-slot:hero-outro.p-02 --></p><blockquote class="hero-guarantee"><p><!-- homepage-slot:hero-outro.p-03 --></p><p><!-- homepage-slot:hero-outro.p-04 --></p></blockquote><a class="hero-pricing-cta" href="#pricing" data-analytics-cta="pricing_hero"><!-- homepage-slot:hero-outro.a-05 --></a><p class="hero-pricing-note"><!-- homepage-slot:hero-outro.p-06 --></p></div>
+      <div class="floating-vsl-slot"><aside class="floating-vsl" data-floating-vsl aria-label="Видео о Мастер-классе"><button class="floating-vsl__close" type="button" data-floating-vsl-close aria-label="Скрыть видео">×</button><div class="site-player" id="hero-video" data-homepage-block="hero-video" data-block-width="video-main" data-analytics-section="hero_video"><div class="site-player__mask"><iframe src="/preview/homepage-mobile/vsl-player.html?v=10" loading="eager" data-media-player data-media-context="homepage-vsl" title="Видео о Мастер-классе" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div></div></aside></div>
+        <div class="site-outro" data-homepage-block="hero-outro" data-block-width="content"><p data-homepage-field="paragraph-1"><!-- homepage-slot:hero-outro.p-01 --></p><p data-homepage-field="paragraph-2"><!-- homepage-slot:hero-outro.p-02 --></p><div class="hero-guarantee"><p><!-- homepage-slot:hero-outro.p-03 --></p><p><!-- homepage-slot:hero-outro.p-04 --></p></div><a class="hero-pricing-cta" href="#pricing" data-analytics-cta="pricing_hero"><!-- homepage-slot:hero-outro.a-05 --></a><p class="hero-pricing-note"><a href="#approach-title"><!-- homepage-slot:hero-outro.p-06 --></a></p></div>
       </div>
     </section>
 
@@ -4213,6 +4217,64 @@
     </script>
     <script src="/public-site-assets/site-menu.js?v=20261018" defer></script>
     <script src="/cookie-notice.js" defer></script>
+  <script>
+    (() => {
+      const destinations = new Set(
+        Array.from(document.querySelectorAll('#mobile-toc-panel a, .hero-pricing-cta, .hero-pricing-note a'))
+          .map(link => link.hash)
+      );
+      const scrollingKeys = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ']);
+      let stop = () => {};
+
+      function followAnchor(hash) {
+        stop();
+        if (!destinations.has(hash)) return;
+        const target = document.getElementById(hash.slice(1));
+        if (!target) return;
+
+        let frame = 0;
+        function align() {
+          if (frame) return;
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            const margin = parseFloat(getComputedStyle(target).scrollMarginTop);
+            if (Math.abs(target.getBoundingClientRect().top - margin) > 2) {
+              target.scrollIntoView({block: 'start', behavior: 'instant'});
+            }
+          });
+        }
+
+        // Fonts, images and the recognition scene can change the height above a deep link.
+        const observer = new ResizeObserver(align);
+        const guard = new AbortController();
+        const timeout = setTimeout(() => stop(), 5000);
+        stop = () => {
+          clearTimeout(timeout);
+          cancelAnimationFrame(frame);
+          observer.disconnect();
+          guard.abort();
+          stop = () => {};
+        };
+        observer.observe(document.body);
+        const options = {passive: true, signal: guard.signal};
+        for (const event of ['wheel', 'touchmove', 'pointerdown']) {
+          window.addEventListener(event, () => stop(), options);
+        }
+        window.addEventListener('keydown', event => {
+          if (scrollingKeys.has(event.key)) stop();
+        }, options);
+        window.addEventListener('load', align, {once: true, signal: guard.signal});
+        align();
+      }
+
+      window.addEventListener('hashchange', () => followAnchor(location.hash));
+      document.addEventListener('click', event => {
+        const link = event.target.closest('a[href^="#"]');
+        if (link && !event.defaultPrevented && link.hash === location.hash) followAnchor(link.hash);
+      });
+      followAnchor(location.hash);
+    })();
+  </script>
   <!-- library:recognition-script:start -->
   <script>
 

@@ -9,6 +9,9 @@ import re
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
 
+HOMEPAGE_OFFER_SOURCE = "homepage_approach"
+
+
 def public_site_origin() -> str:
     value = urlsplit(os.getenv("ACCOUNT_PUBLIC_URL", "https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/lk"))
     host = (value.hostname or "").encode("idna").decode("ascii")

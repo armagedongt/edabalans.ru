@@ -73,3 +73,46 @@ body{--eb-footer-width:700px;--eb-footer-gutter:40px}
 #article>:last-child{margin-bottom:0}
 
 @media(min-width:900px){body:has([data-cookie-notice][data-cookie-ready=true]:not([hidden])) .eb-footer__inner{padding-bottom:calc(120px + env(safe-area-inset-bottom))}}
+
+/* Match the blog subscription card's compact panel and button rhythm. */
+#article .intensive-masterclass-offer {
+  margin: 28px 0;
+  padding: clamp(16px, 3vw, 20px);
+  border: 1px solid #d5e8f4;
+  border-radius: 14px;
+  background: #f2faff;
+  color: #23394d;
+  font-size: var(--ed-article-body-size, 17px);
+  line-height: 1.55;
+}
+.intensive-masterclass-offer__actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+#article .intensive-masterclass-offer__actions a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid #b5d8ed;
+  border-radius: 10px;
+  background: #fff;
+  color: #16658f;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+}
+#article .intensive-masterclass-offer__actions a:last-child {
+  border-color: #b64321;
+  background: #b64321;
+  color: #fff;
+}
+#article .intensive-masterclass-offer__actions a:hover { box-shadow: 0 4px 12px #163a5524; }
+@media (max-width: 470px) {
+  .intensive-masterclass-offer__actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .intensive-masterclass-offer__actions a:last-child { grid-column: 1 / -1; }
+}

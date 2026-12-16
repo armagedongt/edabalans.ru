@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from app.site_menu import render_homepage_menu
-from app.site_links import public_site_origin
+from app.site_links import HOMEPAGE_OFFER_SOURCE, public_site_origin
 
 import hashlib
 import hmac
@@ -1142,7 +1142,9 @@ def intensive_onepage(
             reader = db.get(User, identity[0])
         reading_account = hashlib.sha256(reader.id.bytes).hexdigest() if reader else ""
         response = HTMLResponse(render_intensive_onepage(
-            identified=identified, reading_account=reading_account,
+            identified=identified,
+            reading_account=reading_account,
+            homepage_offer=request.query_params.get("utm_content") == HOMEPAGE_OFFER_SOURCE,
         ))
     response.headers["Cache-Control"] = "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"

@@ -8,6 +8,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 import re
 
+from app.site_links import HOMEPAGE_OFFER_SOURCE
 from app.site_menu import render_site_menu
 from app.article_markup import markdown_to_article_html, safe_href, sanitize_article_html
 
@@ -67,8 +68,23 @@ MARKERS = {
     'intensive:comparison-unbalanced:end': '</div>',
     'intensive:comparison-balanced:start': '<div class="comparison comparison-balanced">',
     'intensive:comparison-balanced:end': '</div>',
+    'intensive:block-3:lead': '',
     'intensive:reading:end': '<span id="reading-end" data-intensive-end></span>',
 }
+
+
+HOMEPAGE_OFFER_BOUNDARIES = {
+    'intensive:block-2:start',
+    'intensive:block-3:lead',
+    'intensive:actions:start',
+}
+HOMEPAGE_OFFER = '''<aside class="intensive-masterclass-offer" aria-label="Мастер-класс">
+<div>Присоединяйтесь к моему Мастер-классу по изменению питания и пищевых привычек, чтобы уже сейчас сделать первые шаги к комфортному похудению.</div>
+<div class="intensive-masterclass-offer__actions">
+<a href="/#masterclass-title">Читать описание</a>
+<a href="/#reviews-featured-title">Смотреть отзывы</a>
+<a href="/#pricing">Выбрать тариф</a>
+</div></aside>'''
 
 
 class ArticleLinks(HTMLParser):
@@ -119,7 +135,7 @@ class ArticleLinks(HTMLParser):
         self.parts.append('&#' + name + ';')
 
 
-def render_article(source: str):
+def render_article(source: str, *, homepage_offer: bool = False):
     # Parse structural comments before the shared renderer removes editorial comments.
     contents = {key: [] for key, _, _ in GROUPS}
     current = None
@@ -147,6 +163,8 @@ def render_article(source: str):
         if token in source:
             raise ValueError('Reserved preview marker in source')
         source = source.replace(comment, '\n\n' + token + '\n\n')
+        if homepage_offer and marker in HOMEPAGE_OFFER_BOUNDARIES:
+            html = HOMEPAGE_OFFER + html
         placeholders[token] = html
     title, body, _ = render_source(source)
     for token, html in placeholders.items():
@@ -188,10 +206,10 @@ def hero_title(title: str) -> str:
     return escape(title)
 
 
-def page(*, identified: bool = False, reading_account: str = ""):
+def page(*, identified: bool = False, reading_account: str = "", homepage_offer: bool = False):
     source = SOURCE.read_text(encoding='utf-8')
     revision = hashlib.sha256(source.encode('utf-8')).hexdigest()[:12]
-    title, body, toc = render_article(source)
+    title, body, toc = render_article(source, homepage_offer=homepage_offer)
     tabs = ''.join(
         f'<a href="#{key}" data-section="{key}"><span>{escape(label).replace(" ", "<br class=\"reading-label-break\"> ", 1)}</span></a>'
         for key, label, _ in GROUPS
@@ -209,8 +227,8 @@ def page(*, identified: bool = False, reading_account: str = ""):
 <link rel="preload" href="/assets/fonts/unbounded-800-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site-typography.css?v=20261018-brand-hero">
 <link rel="stylesheet" href="/assets/article-typography.css?v=20261018-typography">
-<link rel="stylesheet" href="/intensive/onepage.css?v=20261018-brand-hero">
-<link rel="stylesheet" href="/public-site-assets/site-menu.css?v=20261018-brand-hero"><script defer src="/public-site-assets/site-menu.js?v=20261018"></script><link rel="stylesheet" href="/assets/reading-position.css?v=1"><script defer src="/assets/reading-position.js?v=1"></script><script defer src="/intensive/onepage.js?v=20261126"></script>
+<link rel="stylesheet" href="/intensive/onepage.css?v=20261216">
+<link rel="stylesheet" href="/public-site-assets/site-menu.css?v=20261216"><script defer src="/public-site-assets/site-menu.js?v=20261018"></script><link rel="stylesheet" href="/assets/reading-position.css?v=20261216"><script defer src="/assets/reading-position.js?v=1"></script><script defer src="/intensive/onepage.js?v=20261126"></script>
 <script defer src="/intensive/onepage-tracking.js?v=20261126"></script></head><body>
 <header class="reading-header"><nav aria-label="Разделы интенсива">{tabs}</nav>
 <div class="reading-track" role="progressbar" aria-label="Прогресс чтения" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="reading-fill"></div></div></header>
