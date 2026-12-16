@@ -73,17 +73,47 @@ MARKERS = {
 }
 
 
-HOMEPAGE_OFFER_BOUNDARIES = {
-    'intensive:block-2:start',
-    'intensive:block-3:lead',
-    'intensive:actions:start',
+HOMEPAGE_OFFER_MEDIA = {
+    'intensive:block-2:start': (
+        ('/preview/homepage-mobile/anya-before-after.webp?v=1', '', ''),
+        ('/media/reviews/site-images-v1/c38a4edda1291814042880b5c97721968dcf02915a2caa8f6b6a455628baadc5.webp', '', ''),
+        ('/media/reviews/site-images-v1/fb9036e4f2320f749b34c1ddcdbedef219d9fa8f0acf6557db141e1ed7dcbc7c.webp', '', ''),
+    ),
+    'intensive:actions:start': (
+        ('/media/reviews/v1/r024-lyubov-minus-4.webp', '/#review-lyubov', 'Читать отзыв Любови'),
+        ('/media/reviews/v1/r028-dasha-better-marathons.webp', '/#review-dasha', 'Читать отзыв Даши'),
+        ('/media/reviews/v1/r029-syeta-photo-diary.webp', '/#review-sveta', 'Читать отзыв Светы'),
+    ),
+    'intensive:block-3:lead': (
+        ('/media/reviews/site-images-v1/cb2aeab968bf828e177273ab5ae97858474e62b2ce579818b09ff35e9dcf2c98.jpg', '', 'Омлет и салат'),
+        ('/media/reviews/site-images-v1/d3424609bc7017822620f35fe100608e041d85f12b5023ead74309696b41ce2c.jpg', '', 'Обед с супом и салатом'),
+        ('/media/reviews/site-images-v1/1e0e61e8681b19f9c0475a537aa758a87849fa9199baaf42ded84f8305090c3a.jpg', '', 'Тарелка с овощами и мясом'),
+    ),
 }
-HOMEPAGE_OFFER = '''<aside class="intensive-masterclass-offer" aria-label="Мастер-класс">
-<div>Присоединяйтесь к моему Мастер-классу по изменению питания и пищевых привычек, чтобы уже сейчас сделать первые шаги к комфортному похудению.</div>
+
+
+def render_homepage_offer(marker: str) -> str:
+    media = []
+    for src, url, label in HOMEPAGE_OFFER_MEDIA[marker]:
+        alt = "" if url else escape(label)
+        thumbnail = f'<img src="{escape(src)}" alt="{alt}" loading="lazy" decoding="async">'
+        if url:
+            thumbnail = f'<a href="{escape(url)}" aria-label="{escape(label)}">{thumbnail}</a>'
+        elif label:
+            thumbnail = f'<span>{thumbnail}</span>'
+        else:
+            thumbnail = f'<span aria-hidden="true">{thumbnail}</span>'
+        media.append(thumbnail)
+    media_classes = 'intensive-masterclass-offer__media'
+    if marker == 'intensive:block-3:lead':
+        media_classes += ' intensive-masterclass-offer__media--diary'
+    return f'''<aside class="intensive-masterclass-offer" aria-label="Мастер-класс">
+<p class="intensive-masterclass-offer__copy">Присоединяйтесь к моему Мастер-классу по изменению питания и пищевых привычек, чтобы уже сейчас сделать первые шаги к комфортному похудению.</p>
+<div class="{media_classes}">{''.join(media)}</div>
 <div class="intensive-masterclass-offer__actions">
-<a href="/#masterclass-title">Читать описание</a>
-<a href="/#reviews-featured-title">Смотреть отзывы</a>
-<a href="/#pricing">Выбрать тариф</a>
+<a class="ed-public-action" href="/#homepage-program-title">Читать описание</a>
+<a class="ed-public-action ed-public-action--review" href="/#reviews-featured">Отзывы</a>
+<a class="ed-public-action ed-public-action--purchase" href="/#pricing">Выбрать тариф</a>
 </div></aside>'''
 
 
@@ -163,8 +193,8 @@ def render_article(source: str, *, homepage_offer: bool = False):
         if token in source:
             raise ValueError('Reserved preview marker in source')
         source = source.replace(comment, '\n\n' + token + '\n\n')
-        if homepage_offer and marker in HOMEPAGE_OFFER_BOUNDARIES:
-            html = HOMEPAGE_OFFER + html
+        if homepage_offer and marker in HOMEPAGE_OFFER_MEDIA:
+            html = render_homepage_offer(marker) + html
         placeholders[token] = html
     title, body, _ = render_source(source)
     for token, html in placeholders.items():
@@ -225,9 +255,9 @@ def page(*, identified: bool = False, reading_account: str = "", homepage_offer:
 <link rel="preload" href="/assets/fonts/manrope-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/unbounded-800-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/unbounded-800-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site-typography.css?v=20261018-brand-hero">
+<link rel="stylesheet" href="/assets/site-typography.css?v=20261217-offers">
 <link rel="stylesheet" href="/assets/article-typography.css?v=20261018-typography">
-<link rel="stylesheet" href="/intensive/onepage.css?v=20261216">
+<link rel="stylesheet" href="/intensive/onepage.css?v=20261217-offers">
 <link rel="stylesheet" href="/public-site-assets/site-menu.css?v=20261216"><script defer src="/public-site-assets/site-menu.js?v=20261018"></script><link rel="stylesheet" href="/assets/reading-position.css?v=20261216"><script defer src="/assets/reading-position.js?v=1"></script><script defer src="/intensive/onepage.js?v=20261126"></script>
 <script defer src="/intensive/onepage-tracking.js?v=20261126"></script></head><body>
 <header class="reading-header"><nav aria-label="Разделы интенсива">{tabs}</nav>

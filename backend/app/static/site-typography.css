@@ -203,3 +203,32 @@ code,kbd,samp,pre{font-family:var(--ed-font-code)}
 }
 .ed-favorite-star[aria-pressed="true"] svg {fill:var(--ed-star-fill)}
 .ed-favorite-star[aria-pressed]:is(:hover,:focus-visible) {box-shadow:inset 0 0 0 1px currentColor}
+
+:root {
+  --ed-public-inline-radius: var(--ed-compact-action-radius);
+  --ed-public-action-font: var(--ed-control-weight) var(--ed-cta-size)/1.2 var(--ed-font-body);
+  --ed-public-purchase-fill: linear-gradient(135deg,#ff4745 0%,#ff6940 52%,#f4bd36 100%);
+  --ed-public-soft-fill: #f3fbff;
+  --ed-public-soft-line: #b6dff5;
+}
+.ed-public-action {
+  display: inline-flex;
+  box-sizing: border-box;
+  min-height: var(--ed-cta-height);
+  align-items: center;
+  justify-content: center;
+  padding: 8px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--ed-public-inline-radius);
+  background: var(--ed-account-primary-action);
+  color: #fff;
+  font: var(--ed-public-action-font);
+  text-align: center;
+  text-decoration: none;
+}
+.ed-public-action--purchase {
+  background: var(--ed-public-purchase-fill);
+  color: #fff;
+}
+.ed-public-action:hover { filter: brightness(.96); }
+.ed-public-action:focus-visible { outline: 2px solid var(--ed-color-action-hover); outline-offset: 3px; }

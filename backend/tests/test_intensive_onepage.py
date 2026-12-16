@@ -74,7 +74,7 @@ def test_homepage_approach_shows_three_offers_without_renumbering_article():
         assert headings(regular_tags) == headings(offer_tags)
         assert 'class="intensive-masterclass-offer"' not in regular
         assert offer.count('class="intensive-masterclass-offer"') == 3
-        for anchor in ("masterclass-title", "reviews-featured-title", "pricing"):
+        for anchor in ("homepage-program-title", "reviews-featured", "pricing"):
             assert offer.count(f'href="/#{anchor}"') == 3
     finally:
         app.dependency_overrides.clear()
