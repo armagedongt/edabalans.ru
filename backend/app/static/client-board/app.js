@@ -1081,7 +1081,7 @@ async function prepareClientLoginMessage(button){
    const courses=access.courses.filter(course=>course.entitled).map(course=>
      '• '+course.name+' — '+(!course.start_open?'начало по условиям программы':
        course.all_lessons_open?'материалы открыты сразу':'можно начать, материалы открываются последовательно'));
-   const applications=[['dqs','Баланс продуктовых категорий'],['strength','Силовые тренировки'],['metabolism','Метаболизм и калории']]
+   const applications=[['dqs','DQS'],['strength','Силовые тренировки'],['metabolism','Метаболизм и калории']]
      .filter(([code])=>apps.modules[code]?.has_access).map(([code,label])=>
        '• '+label+' — '+(apps.modules[code].start_open?'доступно':'откроется по условиям программы'));
    q('#dialog-form').elements.text.value=[

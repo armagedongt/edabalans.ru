@@ -509,7 +509,7 @@ owns_routes = ["*/admin/products", "*/admin/api/product-catalog*"]
 
 [[modules]]
 id = "products.dqs"
-admin_catalog = [{ category = "applications", order = 10, url = "/admin/dqs", label = "DQS", hub_url = "https://похудение-это-есть.рф/dqs", hub_label = "Баланс продуктовых категорий", icon = "🥑", description = "Дневник баланса продуктовых категорий." }]
+admin_catalog = [{ category = "applications", order = 10, url = "/admin/dqs", label = "DQS", hub_url = "https://похудение-это-есть.рф/dqs", hub_label = "DQS", icon = "🥑", description = "Учёт порций по продуктовым категориям и оценка качества питания." }]
 parent = "products"
 card = "docs/knowledge-base/modules/catalog/products.dqs.md"
 depends_on = ["platform.auth", "platform.commerce", "products.masterclass.runtime"]

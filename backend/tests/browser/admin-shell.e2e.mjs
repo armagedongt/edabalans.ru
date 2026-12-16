@@ -301,7 +301,7 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   assert.equal(await crmGuide.getAttribute("href"), "/admin/knowledge-base?view=documents#docs%2FCRM_CLIENT_BOARD.md");
   assert.ok(await crmGuide.isVisible());
   assert.deepEqual(await catalog.locator(".hub-card strong").allTextContents(),
-    ["Силовые тренировки", "Баланс продуктовых категорий", "Личный кабинет", "CRM"]);
+    ["Силовые тренировки", "DQS", "Личный кабинет", "CRM"]);
   if (width === 390) {
     await catalog.getByRole("button", { name: "Избранное: CRM" }).click();
     assert.equal(await catalog.getByRole("link", { name: /^CRM / }).count(), 0);
@@ -324,7 +324,7 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
     cards.map(card => [card.querySelector("strong").textContent, new URL(card.href).pathname, card.target]));
   assert.deepEqual(apps, [
     ["Личный кабинет", "/lk", "_blank"],
-    ["Баланс продуктовых категорий", "/dqs", "_blank"],
+    ["DQS", "/dqs", "_blank"],
     ["Силовые тренировки", "/training", "_blank"],
     ["Метаболизм и калории", "/metabolism", "_blank"],
     ["Система рецептов", "/recipes", "_blank"],
@@ -399,7 +399,7 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   assert.equal(await catalog.locator('a[href*="/lk"][href*="user="]').count(), 0);
   await page.goto(`http://127.0.0.1:${port}/admin?section=project&user=invalid-client`);
   await catalog.waitFor();
-  const dqs = catalog.getByRole("link", {name: /^Баланс продуктовых категорий/});
+  const dqs = catalog.getByRole("link", {name: /^DQS/});
   assert.equal(await dqs.getAttribute("href"), new URL("https://похудение-это-есть.рф/dqs").href);
   assert.equal(await catalog.locator('a[href*="user=invalid-client"]').count(), 0);
   await page.close();
