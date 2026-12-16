@@ -90,7 +90,7 @@ window.ClientDashboardData = (() => {
     }
     const edits=diary.training_corrections||[];
     const dates=[...days.keys(),...edits.map(e=>e.date)].filter(validDate).sort();
-    const first=dates[0]||new Date().toISOString().slice(0,10);
+    const first=validDate(diary.imported?.period_from)?diary.imported.period_from:dates[0]||new Date().toISOString().slice(0,10);
     const date=i=>new Date(Date.parse(first)+i*86400000);
     const index=d=>Math.round((Date.parse(d)-Date.parse(first))/86400000);
     const count=Math.max(50,dates.length?index(dates.at(-1))+1:0);

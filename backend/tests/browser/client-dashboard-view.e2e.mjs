@@ -44,6 +44,7 @@ try{
   days[0].div='<img src=x onerror="window.__injected=true">';days[0].p[1]=null;
   const activity=[{date:'2026-12-09',weight:80,kcal:1800,protein:110.4,fat:70,carbs:190,steps:5000,training:300,trainingName:'Плавание',base:1500,fixed:0,stepRate:.04},{date:'2026-12-10',weight:81,kcal:2000,protein:120,steps:0,training:0,trainingName:'Отдых',base:1500,fixed:0,stepRate:.04},{date:'2026-12-11',weight:82,kcal:2100,protein:130,steps:null,training:null,base:null,fixed:null,stepRate:null}];
   window.inputData={days,categories};window.inputBefore=JSON.stringify(window.inputData);
+  window.activityData=activity;
   window.rangeEvents=[];window.observers=[];
   const NativeObserver=window.ResizeObserver;
   window.ResizeObserver=class extends NativeObserver{constructor(fn){super(fn);window.observers.push(this);}disconnect(){this.wasDisconnected=true;super.disconnect();}};
@@ -79,6 +80,14 @@ try{
   assert.equal(await energyCell('#c','Дефицит'),'','Explicit incomplete '+flag+' cannot yield a complete deficit');
   assert.equal(await page.evaluate(()=>window.c.exportClientData().days[0].computedEnergy.expense),null);
  }
+ await page.evaluate(()=>window.c.update({days:[{date:'2026-12-09',trainingFact:1,training:100,trainingName:'Плавание',trainingSessions:[{id:'unknown',type:'Плавание',start:null,moving_seconds:null,elapsed_seconds:null,kcal_total:null,kcal_active:100},{id:'zero',type:'Контроль',start:null,moving_seconds:0,elapsed_seconds:0,kcal_total:0,kcal_active:0}]}]}));
+ await page.locator('#c [data-training-cell]').first().focus();await page.locator('#c [data-training-history]').click();
+ const sessionHistory=await page.locator('#c [data-diary-detail] .dialog-body').textContent();
+ assert.match(sessionHistory,/Чистое: — мин; общее: — мин/,'Unknown durations do not become zero in history');
+ assert.match(sessionHistory,/Чистое: 0 мин; общее: 0 мин/,'Known zero durations remain zero');
+ assert.match(sessionHistory,/Калории: — общие; 100,0 активные/);
+ await page.locator('#c [data-diary-detail] [data-close]').click();
+ await page.evaluate(()=>{window.c.destroy();window.c=window.mountView(document.querySelector('#c'),{storageKey:'admin-check',features:['daily'],initialDays:3,initialToggles:{energy:true},iconHref:name=>'#fixture-'+name,data:{days:window.activityData}});});
  await page.evaluate(()=>{
   const host=document.createElement('div');host.id='d';document.body.append(host);
   const scoreA=Array(17).fill(0),scoreB=Array(17).fill(0);scoreA[0]=2;scoreA[2]=-1.5;scoreB[0]=4;scoreB[2]=-2;
@@ -122,7 +131,7 @@ try{
  await page.evaluate(()=>window.b.update({days:[{date:'2026-12-09',weight:90,kcal:1500}]}));
  assert.equal(await page.locator('#b .data-table [data-row="0"]').first().textContent(),'90,00');
  assert.equal(await page.locator('#a .heat tbody tr').count(),3,'Other mounted instance keeps its data');
- assert.equal(await page.locator('#b [data-notes],[data-client],[data-apps],form').count(),0);
+ assert.equal(await page.locator('#b [data-notes],#b [data-client],#b [data-apps],#b form button[type=submit]').count(),0,'Readonly training history may open, but has no save action or admin controls');
  assert.deepEqual(await page.locator('.host-journal').evaluate(e=>({font:getComputedStyle(e).fontFamily,color:getComputedStyle(e).color,bodyMargin:getComputedStyle(document.body).margin})),outside,'Scoped CSS preserves the existing journal');
  const out=process.env.DASHBOARD_EVIDENCE;if(out)mkdirSync(out,{recursive:true});
  for(const width of [360,430,768,1440]){
