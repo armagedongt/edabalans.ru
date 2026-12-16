@@ -84,7 +84,7 @@ export function mountClientDiaryView(root,options={}){
  const selected=i=>i>=start&&i<=end;
  function sma(key,i,n){if(i<n-1)return null;return avg(records.slice(i-n+1,i+1).map(r=>r[key]).filter(Number.isFinite));}
  function energy(r){const spent=expense(r);return spent!==null&&Number.isFinite(r.kcal)?(spent-r.kcal)*(balanceMode==='intake-minus-expense'?-1:1):null;}
- function dayEnergy(r){return options.calculateDayEnergy?options.calculateDayEnergy(r):{base:r.base,tef:null,stepKcal:Number.isFinite(r.stepRate)&&Number.isFinite(r.steps)?r.stepRate*r.steps:null,expense:[r.base,r.fixed,r.stepRate,r.steps,r.training].every(Number.isFinite)?r.base+r.fixed+r.steps*r.stepRate+r.training:null};}
+ function dayEnergy(r){const result=options.calculateDayEnergy?options.calculateDayEnergy(r):{base:r.base,tef:null,stepKcal:Number.isFinite(r.stepRate)&&Number.isFinite(r.steps)?r.stepRate*r.steps:null,expense:[r.base,r.fixed,r.stepRate,r.steps,r.training].every(Number.isFinite)?r.base+r.fixed+r.steps*r.stepRate+r.training:null};return r.dayClosed===false||r.foodComplete===false||r.workoutsComplete===false?{...result,expense:null}:result;}
  function expense(r){return dayEnergy(r)?.expense??null;}
  function setRange(a,b){if(!Number.isFinite(a)||!Number.isFinite(b))return;const lo=Math.max(0,Math.min(records.length-1,Math.min(a,b))),hi=Math.max(0,Math.min(records.length-1,Math.max(a,b)));if(start===lo&&end===hi)return;start=lo;end=hi;render();}
  function localControls(){const txt=dayLabel(start)+' — '+dayLabel(end);$$('[data-local-period]').forEach(e=>{e.textContent=txt;});}

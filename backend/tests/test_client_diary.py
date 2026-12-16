@@ -354,3 +354,50 @@ def test_workout_component_is_served_only_to_admin(diary):
     response=client.get('/admin/static/client-dashboard-workout-tags.mjs')
     assert response.status_code==200
     assert 'export function workoutItems' in response.text
+
+
+@pytest.mark.parametrize("metadata", [{}, {"start": None, "moving_seconds": None,
+    "elapsed_seconds": None, "kcal_total": None, "source_url": None}])
+def test_training_unknown_metadata_roundtrip(diary, metadata):
+    client, _, user_id, path = diary
+    session = {"id": "synthetic-session-1", "type": "dance", "details": "Reported activity",
+               "kcal_active": 0, **metadata}
+    day = {"date": "2026-11-09", "closed": False, "food_complete": None,
+           "workouts_complete": True, "note": "Partial food record", "training_sessions": [session]}
+    path.write_text(json.dumps({"data": {"categories": [], "days": [day]}, "prior_note_ids": []}), encoding="utf-8")
+    login(client)
+    result = client.get(f"/admin/api/users/{user_id}/diary").json()["imported"]["days"][0]
+    for key in ("closed", "food_complete", "workouts_complete", "note"):
+        assert result[key] == day[key]
+    stored = result["training_sessions"][0]
+    assert stored["id"] == session["id"] and stored["kcal_active"] == 0
+    for key in ("start", "moving_seconds", "elapsed_seconds", "kcal_total", "source_url"):
+        assert stored[key] is None
+
+
+@pytest.mark.parametrize("change", [
+    {"id": None}, {"id": ""}, {"id": "   "}, {"start": "24:00"},
+    {"moving_seconds": -1}, {"elapsed_seconds": -1}, {"elapsed_seconds": 1.5},
+    {"kcal_total": -1}, {"kcal_active": -1}, {"kcal_total": float("inf")},
+    {"kcal_active": float("nan")}, {"kcal_total": 0, "kcal_active": 1},
+    {"source_url": "invalid"}, {"active_estimated": True},
+])
+def test_training_unknown_metadata_preserves_validation(change):
+    with pytest.raises(ValidationError):
+        crm_routes.DiaryTrainingSession.model_validate({"id": "synthetic-session-1", "type": "dance", **change})
+
+
+def test_training_known_zero_and_estimate_with_unknown_total():
+    row = crm_routes.DiaryTrainingSession.model_validate({"id": "synthetic-session-1", "type": "dance",
+        "start": "00:00", "moving_seconds": 0, "elapsed_seconds": 0, "kcal_total": 0, "kcal_active": 0})
+    assert row.moving_seconds == row.elapsed_seconds == row.kcal_total == row.kcal_active == 0
+    estimate = crm_routes.DiaryTrainingSession.model_validate({"id": "synthetic-session-2", "type": "dance",
+        "active_estimated": True, "kcal_active": 30, "basal_kcal_day": 1500})
+    assert estimate.kcal_total is None and estimate.kcal_active == 30
+
+
+def test_imported_day_legacy_completeness_defaults_and_note_limit():
+    day = crm_routes.ImportedDiaryDay(date="2026-11-09")
+    assert day.closed is day.food_complete is day.workouts_complete is day.note is None
+    with pytest.raises(ValidationError):
+        crm_routes.ImportedDiaryDay(date="2026-11-09", note="x" * 10001)

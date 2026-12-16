@@ -71,6 +71,9 @@ window.ClientDashboardData = (() => {
       if (!validDate(row.date)) continue;
       const r=day(row.date);
       for (const key of ['weight','steps','kcal','protein','fat','carbs']) r[key]=finite(row[key]);
+      r.dayClosed=row.closed??null;r.foodComplete=row.food_complete??null;r.workoutsComplete=row.workouts_complete??null;
+      // Partial food totals are source context, not complete daily measurements.
+      if(r.foodComplete===false)for(const key of ['kcal','protein','fat','carbs'])r[key]=null;
       if(row.meals&&typeof row.meals==='object'){
         r.meals=Object.fromEntries(['breakfast','lunch','dinner','snacks','reported_total'].map(key=>[key,finite(row.meals[key])!==null&&row.meals[key]>=0?row.meals[key]:null]));
         r.meals.count=Number.isInteger(row.meals.count)&&row.meals.count>=0?row.meals.count:null;
@@ -79,7 +82,7 @@ window.ClientDashboardData = (() => {
       r.diaryActivity=row.activity||'';
       if(row.training_sessions?.length){r.diarySessions=row.training_sessions;r.trainingSessions=row.training_sessions;r.trainingEstimated=row.training_sessions.some(item=>item.active_estimated);}
       r.source=row.source||'';
-      r.note=row.alcohol&&!/^нет[.!\s]*$/i.test(row.alcohol)?'Алкоголь: '+row.alcohol:'';
+      r.note=[row.note||'',row.alcohol&&!/^нет[.!\s]*$/i.test(row.alcohol)?'Алкоголь: '+row.alcohol:''].filter(Boolean).join('\n');
     }
     for (const note of [...(diary.notes||[])].reverse()) {
       const match=note.body?.match(/^(\d{4}-\d{2}-\d{2})(?:\s*[:—-]?\s*\n|\s*[:—]\s*)([\s\S]*)$/);
