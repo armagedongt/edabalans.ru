@@ -38,6 +38,11 @@ def normalize_templates(incoming: Any, previous: list[dict], workouts: list[dict
         result.append({"workout_type": raw_id, "title": title or f"Шаблон {raw_id}", "active": active, "sort_order": index})
         if hidden:
             result[-1]["hidden"] = True
+        color_index = item.get("color_index", (old or {}).get("color_index"))
+        if color_index is not None:
+            if type(color_index) is not int or not 0 <= color_index < 10:
+                raise ValueError("INVALID_WORKOUT_TEMPLATE_COLOR")
+            result[-1]["color_index"] = color_index
     # Retain tombstones so deleted IDs cannot be silently reused by a later template.
     for template_id, item in previous_by_id.items():
         if template_id not in seen:
