@@ -130,7 +130,7 @@ try{
         return {
           play:play.getBoundingClientRect().right,toolbar:node.getBoundingClientRect().right,
           playColor:getComputedStyle(play).backgroundColor,
-          indicator:getComputedStyle(play,'::after').backgroundColor,
+          active:play.hasAttribute('data-workout-active'),
           squares:['.st-help','.ed-app-account-link','.st-journal-mode-mobile > summary','.st-guided-entry']
             .map(selector=>[bounds(selector).width,bounds(selector).height]),
           numberLabelsFit:[...node.parentElement.querySelectorAll('.st-workout-number-label')].every(label=>label.scrollWidth<=label.clientWidth+1),
@@ -138,8 +138,8 @@ try{
       });
       assert(tools.play<=tools.toolbar+1&&tools.play>=tools.toolbar-8,JSON.stringify(tools));
       assert.equal(await toolbar.locator('.st-toolbar-add').count(),0);
-      assert.equal(tools.playColor,'rgb(49, 166, 94)');
-      assert.equal(tools.indicator,scenario.label==='switch'?'rgb(210, 37, 62)':'rgba(0, 0, 0, 0)');
+      assert.equal(tools.active,scenario.label==='switch');
+      assert.equal(tools.playColor,tools.active?'rgb(186, 49, 70)':'rgb(49, 166, 94)');
       assert.deepEqual(tools.squares,Array.from({length:4},()=>[44,44]));
       assert(tools.numberLabelsFit);
       const dateGap=await page.locator('.st-date-track > .st-date-cell').evaluateAll(cells=>
@@ -367,8 +367,8 @@ try{
         console.log('Journal tutorial geometry',JSON.stringify(geometry));
       }
       await toolbar.locator('.st-template-select > summary').click();
-      assert.equal(await toolbar.locator('.st-template-select').getAttribute('open'),null,'the first outside tap only closes settings');
-      await toolbar.locator('.st-template-select > summary').click();
+      assert.equal(await toolbar.locator('.st-journal-mode-mobile').getAttribute('open'),null,'outside tap closes settings');
+      assert.notEqual(await toolbar.locator('.st-template-select').getAttribute('open'),null,'the same tap opens the template selector');
       await toolbar.getByRole('button',{name:'Редактировать',exact:true}).waitFor();
       if(evidence)await page.screenshot({path:path.join(evidence,'mobile-templates.png')});
     }

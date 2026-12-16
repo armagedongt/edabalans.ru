@@ -79,6 +79,9 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 .st-history-row,.st-history-actions{display:flex;justify-content:flex-end;gap:var(--st-history-gap);width:100%;margin-bottom:8px}
 .st-history-content{width:calc(var(--st-journal-columns) * (var(--st-history-width) + var(--st-history-gap)) - var(--st-history-gap))}
 .st-history-column{flex:0 0 var(--st-history-width);width:var(--st-history-width)}
+.st-journal-slot{min-height:calc(118px + 33px * var(--st-reserve-sets))}
+#strength-app[data-compact="true"] .st-journal-slot{min-height:calc(151px + 33px * var(--st-reserve-sets))}
+
 #strength-app .st-modern-exercise{background:#fff;border:1px solid var(--st-ex-line,#d4dcf2);border-radius:12px;overflow:hidden;min-width:0;margin:0}
 .st-history-column.ex0{--st-ex-bg:var(--ex1);--st-ex-line:#cdd9ef}.st-history-column.ex1{--st-ex-bg:var(--ex2);--st-ex-line:#d8cdef}.st-history-column.ex2{--st-ex-bg:var(--ex3);--st-ex-line:#c7dfce}.st-history-column.ex3{--st-ex-bg:var(--ex4);--st-ex-line:#ead6b8}.st-history-column.ex4{--st-ex-bg:var(--ex5);--st-ex-line:#e8cad7}.st-history-column.ex5{--st-ex-bg:var(--ex6);--st-ex-line:#c5e0dc}
 #strength-app .st-modern-head{min-height:35px;padding:4px 5px;gap:4px;background:var(--st-ex-bg,#eff2ff);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--st-ex-line,#d4dcf2)}
@@ -709,8 +712,6 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 @media(max-width:420px){
  #strength-app .st-overview-header{gap:3px;padding-inline:4px}
  #strength-app .st-overview-header .st-overview-icon{width:24px}
- #strength-app .st-overview-header .st-overview-navigation{gap:0}
- #strength-app .st-overview-header .st-overview-navigation button{border-color:transparent}
  #strength-app .st-overview-header .st-date-field{width:86px}
  #strength-app .st-overview-header .st-journal-date-text{font-size:11px}
 }
@@ -1213,7 +1214,7 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
   flex:0 0 24px;width:24px;min-width:24px;justify-items:start;
 }
 #strength-app .st-modern-title{gap:2px}
-#strength-app .st-modern-title :is(strong,h3){font-size:17px;font-weight:650;line-height:1.2}
+#strength-app .st-modern-title :is(strong,h3){font-size:16px;font-weight:650;line-height:1.2}
 #strength-app .st-grid-labels :is(.st-plan-label,.st-fact-label){font-size:14px;font-weight:800}
 #strength-app .st-grid-labels > span:last-child{font-size:12px;font-weight:800;color:#4b5563}
 #strength-app .st-grid-labels .st-clear-exercise-plan{font-size:23px;font-weight:750;line-height:1}
@@ -1380,4 +1381,74 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 #strength-app .st-history-date[data-workout-header] .st-session-number{padding:0}
 #strength-app .st-history-date[data-workout-header] .st-workout-number-label{
   flex:1;border:0;border-radius:inherit;padding-inline:6px;min-width:0;
+}
+
+#strength-app[data-journal-header="desktop"] .st-modern-title :is(strong,h3){
+  font-size:11px;font-weight:750;line-height:1.15;
+}
+#strength-app .st-unified-overview .st-overview-header{
+  padding-block:5px 2px;
+}
+#strength-app .st-unified-overview .st-overview-header button:is(.st-overview-icon,.st-modal-close){
+  box-sizing:border-box;min-width:var(--st-tool-size);width:var(--st-tool-size);height:var(--st-tool-size);min-height:var(--st-tool-size);
+}
+#strength-app .st-unified-overview .st-overview-header .st-overview-navigation{gap:6px}
+#strength-app .st-unified-overview > .st-guided-date-strip{padding-block:3px 5px}
+#strength-app .st-unified-overview .st-guided-date-strip .st-date-field{
+  flex:0 1 101px;min-width:80px;
+}
+#strength-app .st-unified-overview .st-guided-estimate{flex:1 1 108px;min-width:92px}
+#strength-app .st-unified-overview .st-guided-estimate .st-workout-summary{gap:8px}
+#strength-app .st-unified-overview .st-overview-identity .st-modal-title,
+#strength-app .st-unified-overview .st-guided-workout-identity strong{
+  font-size:clamp(17px,3.8vw,22px);
+}
+#strength-app .st-unified-overview .st-overview-template-caption{
+  font-size:clamp(16px,3.8vw,20px);
+}
+#strength-app [data-workout-header] .st-date-field .st-date-picker{
+  width:26px;right:3px;
+}
+#strength-app [data-workout-header] .st-date-picker svg{
+  width:20px;height:20px;
+}
+#strength-app [data-workout-header] .st-date-field .st-journal-date-text{
+  padding-inline-end:30px;
+}
+#strength-app[data-journal-header="desktop"] [data-workout-header] .st-date-picker svg{
+  width:22px;height:22px;
+}
+#strength-app .st-session-number .st-workout-summary:has(.st-estimate-caption){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 5px;text-align:center;
+}
+#strength-app .st-session-number .st-workout-summary .st-estimate-caption{
+  grid-column:1/-1;font-size:9px;
+}
+
+#strength-app .st-template-colors{
+  display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;
+  padding:6px 8px;
+}
+#strength-app .st-template-colors button{
+  display:grid;place-items:center;min-height:30px;padding:0;border-radius:6px;
+  border:1px solid color-mix(in srgb,var(--st-template-ink) 35%,transparent);
+  background:var(--st-template-fill);color:var(--st-template-ink);font-weight:900;
+}
+#strength-app .st-template-colors button[aria-pressed=true]{border:2px solid currentColor}
+#strength-app .st-workout-time-popup .st-modal-actions{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+}
+#strength-app .st-workout-time-popup .st-modal-actions button{
+  min-height:42px;width:100%;margin:0;justify-content:center;text-align:center;
+  border:1px solid var(--st-accent-line);border-radius:8px;
+}
+#strength-app .st-workout-time-finish .st-modal-save{
+  background:var(--ed-account-primary-action,#0879b3);
+  border-color:var(--ed-account-primary-action,#0879b3);color:#fff;
+}
+#strength-app .st-workout-time-finish .st-time-skip{
+  background:#fff;border-color:#82bada;color:#075985;
+}
+#strength-app .st-workout-time-finish .st-time-cancel{
+  grid-column:1/-1;background:#fff2f3;border-color:#e4a6ae;color:#952c3b;
 }

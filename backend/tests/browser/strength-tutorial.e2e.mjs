@@ -9,7 +9,7 @@ const staticRoot = new URL('../../app/static/', import.meta.url);
 const appHtml = await readFile(new URL('apps/strength.html', staticRoot), 'utf8');
 const guide = JSON.parse(await readFile(new URL('../../app/strength_exercise_guides.json', import.meta.url), 'utf8'))[0];
 const content = JSON.parse(await readFile(new URL('strength-tutorial/content.json', staticRoot), 'utf8'));
-const expectedImageCounts = [1,2,1,1,2,1];
+const expectedImageCounts = [1,2,1,2,2,1];
 const output = process.env.QA_OUT;
 assert(output, 'Set QA_OUT for browser evidence');
 await mkdir(output, {recursive:true});
