@@ -84,7 +84,12 @@ jobs:
 
       - name: Build backend
         if: steps.impact.outputs.backend == 'true'
-        run: docker build --file ./backend/Dockerfile --tag edabalans-backend-test .
+        # Docker Hub rejected hosted runner token requests. Use the exact base
+        # manifest already on production until the normal registry path works.
+        run: >-
+          docker build --file ./backend/Dockerfile --tag edabalans-backend-test
+          --build-arg PYTHON_BASE_IMAGE=mirror.gcr.io/library/python@sha256:ffb752e139c0a19692a43af8d8523b274222dd68eebad5d583b45c2201c6e30a
+          .
 
       - name: Run backend tests
         if: steps.impact.outputs.backend == 'true'
