@@ -426,6 +426,17 @@ async function captureOffers() {
     const tags = pricing.locator('.mc-owned-tags [data-owned-product]');
     assert.deepEqual(await tags.evaluateAll(items => items.map(item => getComputedStyle(item).display)), ['block', 'block']);
     assert.equal(await tags.first().evaluate(item => item.getBoundingClientRect().height < 40), true);
+    const layout = await tags.evaluateAll(items => items.map(item => ({
+      left: item.getBoundingClientRect().left,
+      top: item.getBoundingClientRect().top,
+      width: item.getBoundingClientRect().width,
+      listWidth: item.parentElement.getBoundingClientRect().width,
+    })));
+    assert(layout[0].width < layout[0].listWidth, `Owned tag stretches across its row at ${width}px`);
+    if (width === 950) {
+      assert.equal(layout[0].top, layout[1].top, 'Two owned tags should fit in the same row');
+      assert(layout[0].left < layout[1].left);
+    }
   }
   assert.equal(await pricing.getByRole('heading', {name: 'Вы можете приобрести дополнительно:'}).count(), 1);
   assert.equal(await pricing.locator('.mc-offer-contact').getByRole('link').count(), 2);
