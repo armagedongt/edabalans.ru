@@ -140,17 +140,17 @@ try {
 
   await page.getByRole('button',{name:'По шаблону',exact:true}).click();
   await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
-  await page.getByRole('button',{name:'Скрыта',exact:true}).click();
+  await page.getByRole('button',{name:'Добавить в список',exact:true}).click();
   await page.getByRole('button',{name:'Вернуться к тренировкам',exact:true}).click();
   await page.getByRole('button',{name:'Низ',exact:true}).click();
   assert.equal(await page.locator('.st-date-cell [data-workout-id="not-in-current-template"]').count(),0);
   assert.equal(await page.locator('.st-date-cell [data-workout-id="done"] .st-workout-number-label').textContent(),'№2','numbering includes sessions outside the selected template');
   const emptyNumber=page.locator('.st-date-cell [data-workout-id="dated-empty"]');
-  assert.equal(await emptyNumber.locator('.st-workout-number-label').textContent(),'','a blank dated workout has no number');
+  assert.equal(await emptyNumber.locator('.st-workout-number-label').textContent(),'———','a blank dated workout has no number');
   const emptyCard=page.locator('article[data-session-index="1"][data-exercise-id="bench-press"]');
   const emptyWeight=emptyCard.getByRole('textbox',{name:'План вес',exact:true});
   const emptyReps=emptyCard.getByRole('textbox',{name:'План повторения',exact:true});
-  for(const [value,label] of [['0','№2'],['','']]){
+  for(const [value,label] of [['0','№2'],['','———']]){
     await emptyWeight.fill(value);
     await emptyWeight.press('Tab');
     await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
@@ -171,8 +171,8 @@ try {
   assert.deepEqual(await snapshots(),['','60','0','20']);
   const drafts=page.getByRole('button',{name:'Выбрать черновик',exact:true});
   assert.equal(await drafts.count(),2);
-  assert.deepEqual(await drafts.locator('.st-workout-number-label').allTextContents(),['','']);
-  await page.getByRole('button',{name:'Новая тренировка',exact:true}).click();
+  assert.deepEqual(await drafts.locator('.st-workout-number-label').allTextContents(),['———','———']);
+  await page.getByRole('button',{name:'Добавить тренировку: Низ',exact:true}).click();
   await page.waitForFunction(()=>document.querySelectorAll('[aria-label="Выбрать черновик"]').length===3);
   assert(!writes.at(-1).start_from_queue);
   await drafts.nth(1).click();
@@ -256,6 +256,7 @@ try {
   await overview.waitFor({state:'hidden'});
   assert.equal(await drafts.count(),2);
   assert.deepEqual(await snapshots(),['','60','12','20','']);
+  await page.getByRole('button',{name:'По тренировкам',exact:true}).click();
   const secondNumber=page.locator('.st-date-cell [data-workout-id="second"]');
   await page.getByRole('button',{name:'Удалить тренировку №2',exact:true}).click();
   await page.getByRole('alertdialog',{name:'Удалить тренировку',exact:true}).getByRole('button',{name:'Удалить тренировку',exact:true}).click();
@@ -281,8 +282,8 @@ try {
   await secondNumber.waitFor({state:'detached'});
   assert.equal(writes.at(-1).session.deleted,true);
   const controls=await page.locator('.st-journal-mode-buttons .st-mode-tool').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')));
-  assert.deepEqual(controls,['По тренировкам','По шаблону','Без пробелов']);
-  assert.equal(await page.locator('.st-toolbar-add svg').count(),1);
+  assert.deepEqual(controls,['По шаблону','По тренировкам']);
+  assert.equal(await page.locator('.st-types:visible .st-template-add-plan svg').count(),2);
   mixedStats=true;
   await page.reload();
   await page.goto(origin+'/training?guided_start=0&view=calendar');
@@ -314,9 +315,12 @@ try {
   await page.getByRole('dialog',{name:'Тренировка №2'}).getByRole('button',{name:'Закрыть',exact:true}).click();
   await calendar.getByRole('button',{name:'Закрыть',exact:true}).click();
   await page.locator('.st-stats-range button').first().click();
-  await page.getByRole('dialog',{name:'Начало периода',exact:true}).getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
+  const period=page.getByRole('dialog',{name:'Период статистики',exact:true});
+  await period.locator('[aria-current="date"]').click();
+  await period.getByRole('button',{name:'Применить',exact:true}).click();
   assert.equal(await page.locator('.st-volume-stats tbody tr').count(),0);
   await page.getByRole('button',{name:'Вернуться к тренировкам',exact:true}).click();
+  await page.getByRole('button',{name:'По тренировкам',exact:true}).click();
   await page.locator('.st-date-cell [data-workout-id="done"]').click();
   const completedOverview=page.getByRole('dialog',{name:'Тренировка №2'});
   assert.equal(await completedOverview.getByRole('button',{name:/Изменить дату упражнения/}).count(),0);
@@ -334,11 +338,11 @@ try {
   await continued.locator('[data-exercise-id="bench-press"]').first().waitFor();
   assert.equal(writes.length,writeCount);
   await continued.getByRole('button',{name:'Закрыть',exact:true}).click();
-  await page.getByRole('button',{name:'Новая тренировка',exact:true}).click();
+  await page.getByRole('button',{name:'Добавить тренировку: Верх',exact:true}).click();
   await todayDialog.waitFor();
   await page.keyboard.press('Escape');
   await todayDialog.waitFor({state:'hidden'});
-  await page.getByRole('button',{name:'Новая тренировка',exact:true}).click();
+  await page.getByRole('button',{name:'Добавить тренировку: Верх',exact:true}).click();
   await todayDialog.getByRole('button',{name:'Новая тренировка',exact:true}).click();
   assert.equal(writes.at(-1).action,'saveSession');
   assert.equal(writes.at(-1).workout_type,1);

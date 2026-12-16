@@ -7934,7 +7934,7 @@ window.ST = {
       if(generation!==clientLoadGeneration||app.creatingSession||hasSaveConflict())return;
       app.workoutType=type;
       app.allExercises=false;
-      ST.createNextSession(true);
+      ST.createNextSession(guidedEnabled);
     }catch(error){
       if(generation===clientLoadGeneration)showDeliveryNotice(error.message,true);
     }finally{
