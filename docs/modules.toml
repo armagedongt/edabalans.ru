@@ -1254,6 +1254,7 @@ owns_routes = ["*/health", "*/ready"]
 id = "operations.health"
 parent = "operations"
 card = "docs/knowledge-base/modules/catalog/operations.health.md"
+admin_catalog = [{ category = "knowledge", order = 0, url = "/admin/knowledge-base?view=documents#docs%2Fknowledge-base%2Fmodules%2Fcatalog%2Foperations.health.md", label = "Состояние и резервные копии", icon = "🛟", description = "Проверка сайта и ботов, версия на сервере, резервные копии и восстановление." }]
 depends_on = ["operations.database", "operations.proxy", "messaging.telegram.engine", "messaging.max"]
 reads_from = ["messaging.telegram.engine", "messaging.max"]
 owns_files = [
