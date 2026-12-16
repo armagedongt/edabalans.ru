@@ -168,6 +168,10 @@ async function captureAccount() {
     const beforeFooter=(await footer.boundingBox()).y-cardBounds.y-cardBounds.height;
     assert(Math.abs(beforeFooter)<1,`content gap before footer at ${width}px: ${beforeFooter}px`);
     const upgrade = page.locator('[data-tier-upgrades]');
+    const sectionTitle = page.getByRole('heading', {name: 'Курсы и программы'});
+    const titleSize = await sectionTitle.evaluate(el => getComputedStyle(el).fontSize);
+    const upgradeSize = await upgrade.evaluate(el => getComputedStyle(el).fontSize);
+    assert.equal(upgradeSize, width >= 901 ? '19px' : titleSize);
     assert.equal(await upgrade.locator('svg:visible').count(),1);
     await page.mouse.move(1,1);
     const upgradeColor=await upgrade.evaluate(el=>getComputedStyle(el).backgroundColor);

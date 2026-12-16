@@ -678,6 +678,7 @@ html[data-account-theme="dark"] #account-app[data-account-layout="full"]{
 #account-app[data-account-layout="compact"] .account-grid>.account-card>.account-open{grid-column:2}
 @media(min-width:901px){
   #account-app[data-account-layout="compact"] .application-grid .application-icon{display:none}
+  #account-app[data-account-layout] .account-upgrade-action [data-tier-upgrades]{font-size:19px}
 }
 @media(max-width:900px){
   #account-app[data-account-layout="compact"] .application-grid>.application-card{grid-template-columns:29px minmax(0,1fr) auto}
