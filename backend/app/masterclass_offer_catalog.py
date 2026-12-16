@@ -305,7 +305,7 @@ def staged_masterclass_cards(db, user, stage, focus, owned, products, catalog, t
         return {
             "code": code, "title": products[missing[0]]["name"] if len(missing) == 1 else title,
             "composition": "bundle" if len(missing) > 1 else "single",
-            "description": products[missing[0]]["description"] if len(components) == 1 else "",
+            "description": products[missing[0]]["description"] if len(missing) == 1 else "",
             "details": [bundle_detail(item, products) for item in missing],
             "items": missing, "price": payable, "standard_price": sum(weights[item] for item in missing),
             "price_code": code, "price_entry_code": "product.discussion" if missing == ["discussion"] else None,

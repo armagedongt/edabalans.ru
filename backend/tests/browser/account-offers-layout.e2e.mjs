@@ -412,11 +412,21 @@ async function captureOffers() {
   assert.equal(await page.locator('.edb-program-card>blockquote p').evaluate(el => getComputedStyle(el).color), 'rgb(237, 241, 245)');
   await page.screenshot({path: `${out}/offer-recipes-dark-360.png`, fullPage: true});
 
-  await page.setContent(`<!doctype html><meta charset="utf-8"><h1>Главная</h1><section id="pricing"><div id="masterclass-offers-app"></div></section>${setup}<script>${masterclassJs}</script>`, {waitUntil: 'domcontentloaded'});
+  const homepage = await readFile(new URL('homepage-preview/release-candidate.html', staticRoot), 'utf8');
+  const homepageStyles = [...homepage.matchAll(/<style\b[^>]*>[\s\S]*?<\/style>/gi)].map(match => match[0]).join('');
+  await page.setContent(`<!doctype html><meta charset="utf-8">${homepageStyles}<style id="edabalans-masterclass-css">${masterclassCss}</style>
+    <section id="pricing"><div id="edb-pricing-neurozeh-v1"><section class="edb-pricing-owned-offers"><div id="masterclass-offers-app"></div></section></div></section>
+    ${setup}<script>${masterclassJs}</script>`, {waitUntil: 'domcontentloaded'});
   const pricing = page.locator('#pricing');
   await pricing.getByText('У вас уже есть:', {exact: true}).waitFor();
   assert.equal(await pricing.getByRole('dialog').count(), 0);
   assert.equal(await pricing.locator('.mc-owned').getByRole('link').count(), 0);
+  for (const width of [320, 390, 950]) {
+    await page.setViewportSize({width, height: 900});
+    const tags = pricing.locator('.mc-owned-tags [data-owned-product]');
+    assert.deepEqual(await tags.evaluateAll(items => items.map(item => getComputedStyle(item).display)), ['block', 'block']);
+    assert.equal(await tags.first().evaluate(item => item.getBoundingClientRect().height < 40), true);
+  }
   assert.equal(await pricing.getByRole('heading', {name: 'Вы можете приобрести дополнительно:'}).count(), 1);
   assert.equal(await pricing.locator('.mc-offer-contact').getByRole('link').count(), 2);
   await page.close();

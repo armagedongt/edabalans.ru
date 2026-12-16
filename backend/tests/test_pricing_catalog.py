@@ -134,6 +134,14 @@ def test_stage_overrides_keep_automatic_snapshot_and_allow_singles_and_bundles(m
     source.metadata_json = {"offer_partial_bundles": False, STAGED_OFFER_SETTINGS: {"self": {"price": 3000}}}
     # The owned share is larger than the new package price. Skip a remainder with nothing to pay.
     assert "upgrade:self" not in owned_recipes()
+    source.metadata_json = {STAGED_OFFER_SETTINGS: {"discussion": {"show": False}, "self": {"price": 12000}}}
+    products["discussion"]["description"] = "Короткое описание из каталога"
+    cards, _ = staged_masterclass_cards(None, None, "early", None, {"recipes", "calories"}, products, catalog, 18000)
+    remainder = next(card for card in cards if card["code"] == "upgrade:self")
+    assert remainder["composition"] == "single"
+    assert remainder["items"] == ["discussion"]
+    assert remainder["description"] == products["discussion"]["description"]
+
 
 
 def test_owner_approved_recordings_and_consultation_copy_is_exact() -> None:
