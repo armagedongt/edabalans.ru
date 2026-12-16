@@ -182,7 +182,10 @@ const server = createServer((request, response) => {
     response.writeHead(200, { "Content-Type": "text/javascript" });
     return response.end("");
   }
-  if (url.pathname === "/admin/api/navigation") return json(response, projectMap);
+  if (url.pathname === "/admin/api/navigation") return json(response, {
+    ...projectMap,
+    without_workspace: [{title: "Служебное резервирование", summary: "Копии и восстановление", reason: "Внутренняя эксплуатация"}],
+  });
   if (url.pathname === "/admin/api/pricing") return json(response, {
     live_consumption_enabled: true, staged_upsells: true, offer_stage_hours: { early: 72 },
     versions: [{ id: "active", version_number: 1, name: "Каталог цен", status: "active", entries: [
@@ -376,6 +379,12 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   await cardsMode.click();
   assert.equal(await catalog.getAttribute("data-layout"), "cards");
   assert.equal(await catalog.locator(".hub-grid").first().evaluate(node => getComputedStyle(node).display), "grid");
+  await catalog.getByRole("link", {name: "Без отдельного экрана"}).click();
+  await catalog.getByText("Служебное резервирование").waitFor();
+  assert.ok((await catalog.innerText()).includes("Внутренняя эксплуатация"));
+  assert.equal(await catalog.getByRole("link", {name: "Без отдельного экрана"}).getAttribute("aria-current"), "page");
+  await page.setViewportSize({width: 360, height: 740});
+  await page.waitForFunction(() => document.querySelector(".hub-header")?.hasAttribute("data-compact"));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.close();
 }

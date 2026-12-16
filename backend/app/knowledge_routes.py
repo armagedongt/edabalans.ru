@@ -175,6 +175,7 @@ def read_project_map(path: Path | None = None) -> dict[str, Any]:
 def _navigation_snapshot(path: str, modified: int, size: int) -> dict[str, Any]:
     data = read_project_map(Path(path))
     modules = []
+    without_workspace = []
     for module in data["modules"]:
         catalog = []
         for item in module.get("admin_catalog", ()):
@@ -189,7 +190,33 @@ def _navigation_snapshot(path: str, modified: int, size: int) -> dict[str, Any]:
             catalog.append(entry)
         if catalog:
             modules.append({"id": module["id"], "admin_catalog": catalog})
-    return {"modules": modules}
+        else:
+            module_id = module["id"]
+            group = module_id.split(".", 1)[0]
+            if module["implementation_status"] == "planned" and module.get("parent"):
+                reason = "Запланировано. Рабочий экран ещё не введён."
+            elif not module.get("parent"):
+                reason = "Объединяет связанные модули в карте системы."
+            elif module_id == "products.public-site":
+                reason = "Работает на публичном сайте."
+            elif module_id == "admin.nocodb":
+                reason = "Служебный интерфейс с отдельным доступом."
+            elif group == "messaging":
+                reason = "Работает внутри контура ботов Telegram и MAX."
+            elif group == "operations":
+                reason = "Внутренняя эксплуатация, данные или автоматизация."
+            elif module_id == "platform.auth":
+                reason = "Общий вход и доступ для кабинета и приложений."
+            elif group == "products":
+                reason = "Часть сайта, курса или приложения."
+            else:
+                reason = "В реестре пока нет отдельной ссылки в админке."
+            without_workspace.append({
+                "title": module["title"],
+                "summary": module["summary"],
+                "reason": reason,
+            })
+    return {"modules": modules, "without_workspace": without_workspace}
 
 
 @router.get("/admin/api/navigation")

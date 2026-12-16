@@ -28,6 +28,7 @@
   const clientPaths = new Set([...applicationPaths, "/admin/client-board/", "/admin/client-diary", "/admin/marketing"]);
   let selected = tabs.find(tab => tab.dataset.section === pageParams.get("section")) || tabs[0];
   let entries = null;
+  let registry = null;
 
   function readFavorites() {
     try {
@@ -137,10 +138,54 @@
     return item;
   }
 
+  function renderTechnicalNavigation() {
+    const nav = element("nav", "hub-technical-nav");
+    nav.setAttribute("aria-label", "Техническое");
+    const showModules = pageParams.get("view") === "modules";
+    for (const [label, url, current] of [
+      ["Рабочие ссылки", "/admin?section=technical", !showModules],
+      ["Без отдельного экрана", "/admin?section=technical&view=modules", showModules],
+    ]) {
+      const link = element("a", "hub-button", label);
+      link.href = url;
+      if (current) link.setAttribute("aria-current", "page");
+      nav.append(link);
+    }
+    panel.append(nav);
+  }
+
+  function renderModuleList() {
+    const {modules, without_workspace: items} = registry;
+    const linkCount = new Set(entries.map(entry => entry.url)).size;
+    const group = element("section", "hub-group hub-module-list");
+    group.append(
+      element("h2", "", "Без отдельного экрана"),
+      element("p", "hub-status", `В реестре ${modules.length + items.length} модулей. У ${modules.length} модулей есть рабочие ссылки, всего ${linkCount}. Ниже — остальные ${items.length}.`),
+    );
+    const list = element("ul", "hub-module-items");
+    for (const item of items) {
+      const row = element("li");
+      row.append(element("strong", "", item.title), element("small", "", item.reason));
+      if (item.summary) row.append(element("span", "", item.summary));
+      list.append(row);
+    }
+    group.append(list);
+    panel.append(group);
+  }
+
   function render() {
     panel.setAttribute("aria-labelledby", selected.id);
     if (!entries) return;
     panel.replaceChildren();
+    const isTechnical = selected.dataset.section === "technical";
+    const showModules = isTechnical && pageParams.get("view") === "modules";
+    panel.classList.toggle("hub-show-modules", showModules);
+    if (isTechnical) renderTechnicalNavigation();
+    if (showModules) {
+      renderModuleList();
+      panel.hidden = false;
+      return;
+    }
     if (selected.dataset.section === "favorites") {
       const list = element("ul", "hub-grid");
       for (const key of favorites) {
@@ -212,8 +257,8 @@
         return;
       }
       if (!reply.ok) throw new Error("navigation unavailable");
-      const {modules} = await reply.json();
-      entries = modules.flatMap(module => module.admin_catalog || []);
+      registry = await reply.json();
+      entries = registry.modules.flatMap(module => module.admin_catalog || []);
       favorites = readFavorites();
       status.textContent = "";
       render();
