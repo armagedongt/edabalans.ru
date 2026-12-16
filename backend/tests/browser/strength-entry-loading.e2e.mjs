@@ -28,7 +28,7 @@ async function assertEqualExerciseTools(page){
  assert.deepEqual(tools,[tools[0],tools[0]],'Exercise info and remove buttons have equal bounds');
 }
 const managedClient='00000000-0000-4000-8000-000000000001';
-const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[360,430,768,1440,1919].map(width=>[width,'prefetched','']),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure]),[390,'manager',''],[390,'own-manager','']];
+const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[360,430,768,1440,1919].map(width=>[width,'prefetched','']),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure]),[390,'manager',''],[390,'own-manager',''],[768,'window','']];
 for(const [width,mode,failure] of cases){
  const manager=mode==='manager'||mode==='own-manager';
  console.log('Strength entry case:',JSON.stringify({width,mode,failure}));
@@ -60,8 +60,8 @@ for(const [width,mode,failure] of cases){
    }});
    if(u.searchParams.has('catalog_only')){if(failure==='catalog-failure'&&catalogFailures>0){catalogFailures--;failedOnce=true;return route.fulfill({status:503,json:{ok:false,error:'Временно не удалось загрузить каталог'}});}await catalogGate;}else{if((failure==='initial-network'||failure==='initial-timeout')&&!failedOnce){failedOnce=true;if(failure==='initial-network')return route.abort('failed');timeoutIntercepted();return;}await initialGate;}
    const type=u.searchParams.has('initial')?2:Number(u.searchParams.get('type'));
-   if(mode==='prefetched'){
-    const history=Array.from({length:12},(_,i)=>({session_id:'scale-'+i,session_number:i+1,workout_type:2,date:'2026-10-'+String(i+1).padStart(2,'0')}));
+   if(mode==='prefetched'||mode==='window'){
+    const history=Array.from({length:mode==='window'?72:12},(_,i)=>({session_id:'scale-'+i,session_number:i+1,workout_type:2,date:mode==='window'?new Date(Date.UTC(2026,7,1+i)).toISOString().slice(0,10):'2026-10-'+String(i+1).padStart(2,'0')}));
     const workout={selected_type:type,version:1,workout_types:[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.full_name,source:'base',active:true,sort_order:1,energy_category:'light',energy_unit:'reps'}],sessions:u.searchParams.has('catalog_only')?[]:history,session_exercises:history.map(session=>({session_id:session.session_id,exercise_id:guide.code,exercise_name:guide.full_name,sort_order:1})),sets:history.flatMap((session,i)=>Array.from({length:4},(_,n)=>({session_id:session.session_id,exercise_id:guide.code,set_number:n+1,plan_weight:i===0?100.25:60,plan_reps:i===0?100:10,fact_weight:i<11?(i===0?100.25:60):'',fact_reps:i<11?(i===0?100:10):'',rpe:i<11?8:''})))};
     if(mixedHistory){
      history[0].date='2026-12-09';
@@ -80,7 +80,7 @@ for(const [width,mode,failure] of cases){
   }
   const pathname=u.pathname.replace(/^\/(assets\/)?/,'');const asset=new URL(pathname,root);if(!asset.href.startsWith(root.href))return route.abort();
   try{
-   const body=pathname==='apps/strength.html'&&mode==='prefetched'
+   const body=pathname==='apps/strength.html'&&(mode==='prefetched'||mode==='window')
     ? '<script>window.EdabalansAppContext.nativeManager=true;</script>'+fragment
     : await readFile(asset);
    return route.fulfill({contentType:({'.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.html':'text/html','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'})[path.extname(pathname)]||'application/octet-stream',body});
@@ -90,7 +90,7 @@ for(const [width,mode,failure] of cases){
  if(mode==='prefetched'&&width===360&&(process.env.QA_BROWSER||'chromium')==='chromium'){
   const dark=await context.newCDPSession(page);await dark.send('Emulation.setAutoDarkModeOverride',{enabled:true});
  }
- await page.goto('http://127.0.0.1:8823'+(mode==='cabinet'?'/lk':'/training')+(mode==='manager'?'?app_user='+managedClient:''));await page.waitForFunction(()=>document.querySelector('[aria-busy=true]'));
+ await page.goto('http://127.0.0.1:8823'+(mode==='cabinet'?'/lk':'/training')+(mode==='manager'?'?app_user='+managedClient:mode==='window'?'?journal_window=1':''));await page.waitForFunction(()=>document.querySelector('[aria-busy=true]'));
  if(failure&&failure!=='catalog-failure'){
   if(failure.includes('timeout')){
    // The visible loader can precede this request on a slow runner.
@@ -110,6 +110,33 @@ for(const [width,mode,failure] of cases){
  if(width===430&&!failure)await page.screenshot({path:`${out}/${mode}-shared-loader.png`});
  }
  releaseInitial();
+ if(mode==='window'){
+  releaseCatalog();
+  const axis=page.locator('[data-axis]');
+  const cards=axis.locator('article');
+  const dates=axis.locator('.st-date-track [data-workout-header]');
+  const oldest=axis.locator('article[data-session-index="0"] [data-field="planWeight"]').first();
+  const width=()=>axis.evaluate(node=>node.scrollWidth);
+  await cards.first().waitFor();
+  assert.equal(await dates.count(),72,'every date is available before its card mounts');
+  assert(await cards.count()<await dates.count(),'the full journal has not been built');
+  assert.equal(await oldest.count(),0,'distant exercise is deferred');
+  const initialWidth=await width();
+  const readsBeforeScroll=reads.length;
+  await page.locator('.st-history-bottom-bar').evaluate(node=>{node.scrollLeft=0;});
+  await oldest.waitFor();
+  assert.equal(Number((await oldest.inputValue()).replace(',','.')),100.25);
+  assert.equal(await width(),initialWidth,'loading old cards keeps the horizontal extent');
+  assert.equal(await axis.evaluate(node=>node.scrollLeft),0,'loading old cards keeps the scroll position');
+  assert.equal(reads.length,readsBeforeScroll,'scrolling does not request strength data');
+  await page.goto('http://127.0.0.1:8823/training?journal_window=0');
+  await cards.last().waitFor();
+  assert.equal(await cards.count(),72,'the explicit switch restores the full render');
+  assert.equal(await width(),initialWidth,'both modes reserve the same horizontal space');
+  assert.deepEqual(errors,[]);
+  await context.close();
+  continue;
+ }
  try{
   await page.locator('.st-session-toolbar :is(.st-mode-tool,.st-journal-mode-mobile summary):visible').first().waitFor();
   await page.locator('.st-journal-canvas').waitFor({state:'attached'});

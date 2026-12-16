@@ -14,6 +14,17 @@ def templates():
     return [{"workout_type": n, "title": f"Шаблон {n}", "active": True, "sort_order": n} for n in (1, 2, 3)]
 
 
+def test_template_color_is_validated_preserved_and_can_be_reset():
+    original = templates()
+    selected = normalize_templates([{**original[0], "color_index": 9}, *original[1:]], original, [])
+    assert selected[0]["color_index"] == 9
+    assert normalize_templates(original, selected, [])[0]["color_index"] == 9
+    reset = normalize_templates([{**original[0], "color_index": None}, *original[1:]], selected, [])
+    assert "color_index" not in reset[0]
+    with pytest.raises(ValueError, match="INVALID_WORKOUT_TEMPLATE_COLOR"):
+        normalize_templates([{**original[0], "color_index": 10}, *original[1:]], original, [])
+
+
 def test_moving_a_strength_exercise_preserves_facts_and_checks_the_destination():
     exercise = {"exercise_id": "reverse-fly", "note": "Сделано стоя", "coach_note": "Проверено",
                 "sets": [{"plan_weight": 7, "fact_weight": 8, "fact_reps": 12, "completed": True, "rpe": 9}]}
