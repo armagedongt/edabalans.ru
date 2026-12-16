@@ -415,12 +415,17 @@ async function captureOffers() {
   const homepage = await readFile(new URL('homepage-preview/release-candidate.html', staticRoot), 'utf8');
   const homepageStyles = [...homepage.matchAll(/<style\b[^>]*>[\s\S]*?<\/style>/gi)].map(match => match[0]).join('');
   await page.setContent(`<!doctype html><meta charset="utf-8">${homepageStyles}<style id="edabalans-masterclass-css">${masterclassCss}</style>
-    <section id="pricing"><div id="edb-pricing-neurozeh-v1"><section class="edb-pricing-owned-offers"><div id="masterclass-offers-app"></div></section></div></section>
+    <section id="pricing"><div id="edb-pricing-neurozeh-v1"><section class="edb-pricing-owned-offers"><header class="edb-pricing-owner-note"><p>Откройте Мастер-класс в личном кабинете.</p></header><div id="masterclass-offers-app"></div></section></div></section>
     ${setup}<script>${masterclassJs}</script>`, {waitUntil: 'domcontentloaded'});
   const pricing = page.locator('#pricing');
   await pricing.getByText('У вас уже есть:', {exact: true}).waitFor();
   assert.equal(await pricing.getByRole('dialog').count(), 0);
   assert.equal(await pricing.locator('.mc-owned').getByRole('link').count(), 0);
+  const ownedOffers = pricing.locator('.edb-pricing-owned-offers');
+  assert.equal(await ownedOffers.evaluate(node => getComputedStyle(node).rowGap), '12px');
+  const firstOffer = ownedOffers.locator('.mc-offer-card').first();
+  const offerDescription = firstOffer.locator('.mc-offer-name').getByText(offerData.offers[0].description, {exact: true});
+  assert(await offerDescription.isVisible(), 'The offer summary should be in the title column');
   for (const width of [320, 390, 950]) {
     await page.setViewportSize({width, height: 900});
     const tags = pricing.locator('.mc-owned-tags [data-owned-product]');

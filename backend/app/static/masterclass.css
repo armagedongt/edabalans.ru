@@ -249,7 +249,7 @@ html[data-account-theme="dark"] .mc.mc-offer-page .mc-offer-card--compact.is-fea
 .mc.mc-offer-page :is(.mc-offer-buy,.mc-product-buy):not(:disabled):hover{filter:brightness(.95)}
 .mc-offer-details{grid-column:1/-1;min-width:0}
 .mc-offer-details:empty{display:none}
-.mc-offer-card--compact .mc-offer-details p{max-width:none;line-height:1.4}
+.mc-offer-card--compact :is(.mc-offer-name,.mc-offer-details) p{max-width:none;line-height:1.4}
 .mc-offer-card--compact .mc-offer-checklist{margin:5px 0 0}
 .mc-offer-card--bundle .mc-offer-name .mc-offer-checklist{margin-top:3px}
 .mc-offer-card--bundle .mc-offer-checklist li::before{background:#e5f4e8;color:#287747}
