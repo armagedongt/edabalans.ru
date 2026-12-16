@@ -32,6 +32,7 @@
   /* Main actions in the full cabinet and the help banner in both layouts. */
   --ed-account-primary-action:#26afff;
   --ed-work-action:#0879b3;
+  --ed-dialog-close-ink:#ac3549;
   --ed-work-hover:#086a9d;
   --ed-work-soft:#edf8ff;
   --ed-app-header-space:6px;

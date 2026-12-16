@@ -45,6 +45,24 @@ def _icon_symbols(path: Path, version: str) -> dict[str, str]:
     return {match[1]: match[0] for match in SPRITE_SYMBOL.finditer(path.read_text(encoding="utf-8"))}
 
 
+def embedded_ui_icons(names: set[str], prefix: str, *, app_id: str = "") -> str:
+    path = STATIC_DIR / "ui-icons" / "lucide.svg"
+    symbols = _icon_symbols(path, asset_version(path))
+    used = [
+        symbols[name].replace(f'id="{name}"', f'id="{prefix}{name}"', 1)
+        for name in sorted(names)
+        if name in symbols
+    ]
+    if not used:
+        return ""
+    marker = f' id="ed-app-icon-definitions-{app_id}"' if app_id else ""
+    return (
+        f'<svg{marker} aria-hidden="true" width="0" height="0" style="position:absolute"><defs>'
+        + "".join(used)
+        + "</defs></svg>"
+    )
+
+
 def render_admin_html(source: str) -> str:
     source = version_admin_html(source)
     if not SPRITE_USE.search(source) or not BODY_START.search(source):
@@ -52,21 +70,20 @@ def render_admin_html(source: str) -> str:
 
     path = STATIC_DIR / "ui-icons" / "lucide.svg"
     symbols = _icon_symbols(path, asset_version(path))
-    used = {}
+    used = set()
 
     def replace(match: re.Match) -> str:
         name = match[3]
         if name not in symbols:
             return match[0]
         local_id = f"admin-ui-{name}"
-        used[name] = symbols[name].replace(f'id="{name}"', f'id="{local_id}"', 1)
+        used.add(name)
         return f"{match[1]}#{local_id}{match[2]}"
 
     source = SPRITE_USE.sub(replace, source)
     if not used:
         return source
-    sprite = '<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>'
-    sprite += "".join(used.values()) + "</defs></svg>"
+    sprite = embedded_ui_icons(used, "admin-ui-")
     return BODY_START.sub(lambda match: match[0] + sprite, source, count=1)
 
 

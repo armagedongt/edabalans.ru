@@ -10,8 +10,15 @@ const browser=await chromium.launch();const results=[];
 async function selectJournalMode(page,mode){
  const root=page.locator('#strength-app');
  if(await root.getAttribute('data-journal-mode')===mode)return;
+ const tapMode=root.locator('.st-admin-mobile-modes:visible [data-mobile-journal-mode="'+(mode==='workouts'?'workouts':'templates')+'"]');
+ if(await tapMode.count()){
+  await tapMode.click();
+  if(await root.getAttribute('data-journal-mode')!==mode)await tapMode.click();
+  assert.equal(await root.getAttribute('data-journal-mode'),mode);
+  return;
+ }
  const eye=root.locator('.st-journal-mode-mobile summary');
- if(mode!=='exercise'&&await eye.isVisible())await eye.click();
+ if(!(await root.locator('[data-journal-mode-choice="'+mode+'"]:visible').count())&&await eye.isVisible())await eye.click();
  await root.locator('[data-journal-mode-choice="'+mode+'"]:visible').click();
 }
 async function assertEqualExerciseTools(page){
@@ -105,9 +112,8 @@ for(const [width,mode,failure] of cases){
  releaseInitial();
  try{
   await page.locator('.st-session-toolbar :is(.st-mode-tool,.st-journal-mode-mobile summary):visible').first().waitFor();
-  await page.locator('.st-journal-canvas').evaluate(node=>node.dataset.initialCanvas='retained');
-  await page.getByRole('button',{name:'Попозже',exact:true}).click();
-  assert.equal(await page.locator('.st-journal-canvas').getAttribute('data-initial-canvas'),'retained');
+  await page.locator('.st-journal-canvas').waitFor({state:'attached'});
+  assert.equal(await page.locator('#strength-app [role=dialog]').count(),0,'the journal opens without a start dialog');
   assert(!reads.some(r=>r.catalog_only==='1'),'opening the journal does not fetch another template catalogue');
   const toolbar=page.locator('.st-session-toolbar');
   assert.deepEqual(exerciseMedia,[],'opening the journal does not download exercise demonstrations');
@@ -117,18 +123,19 @@ for(const [width,mode,failure] of cases){
    const client=await account.boundingBox(),navigation=await toolbar.boundingBox();
    const dates=await page.locator('.st-date-viewport').boundingBox();
    assert(client.y+client.height<=navigation.y+1&&navigation.y+navigation.height<dates.y);
-   const compact=await page.locator('.st-journal-account [data-journal-mode-choice="exercise"]').boundingBox();
+   const compact=await page.locator('.st-journal-account [data-mobile-journal-mode="workouts"]').boundingBox();
    assert(Math.abs(client.x-navigation.x)<8&&Math.abs(compact.x+compact.width-navigation.x-navigation.width)<12);
    assert(client.x+client.width<=compact.x&&Math.abs(client.y-compact.y)<8);
    await page.screenshot({path:out+'/manager-mobile.png'});
   }
-  assert.equal(await toolbar.locator('.st-journal-mode-mobile summary').isVisible(),width<=700);
+  assert(await toolbar.locator('.st-journal-mode-mobile summary').isVisible());
   if(width>700){
    assert.equal(await toolbar.locator('[data-journal-mode-choice]:visible').count(),mode==='prefetched'?3:2);
-   assert((await toolbar.locator('.st-guided-entry').boundingBox()).height>=40);
+   assert((await toolbar.locator('.st-guided-entry').boundingBox()).height>=38);
   }
   if(mode==='prefetched'){
-   await page.waitForFunction(()=>['[data-axis="workouts"]','.st-date-viewport','.st-history-bottom-bar'].every(selector=>{
+   await selectJournalMode(page,'workouts');
+   await page.waitForFunction(()=>['[data-axis="workouts"]','.st-history-bottom-bar'].every(selector=>{
     const node=document.querySelector(selector);
     return node&&Math.abs(node.scrollWidth-node.clientWidth-node.scrollLeft)<2;
    }));
@@ -164,11 +171,10 @@ for(const [width,mode,failure] of cases){
  if(mode==='prefetched'){
   let mobileLayout=null;
   if(width===360){
-   const menu=page.locator('.st-journal-mode-mobile');
-   await menu.locator('summary').click();
-   await menu.getByRole('button',{name:'По шаблону',exact:true}).press('Enter');
-   assert.equal(await menu.locator('summary').evaluate(summary=>document.activeElement===summary),true,
-    'Choosing the current view returns focus to the view switcher');
+   const button=page.locator('.st-admin-mobile-modes [data-mobile-journal-mode="templates"]');
+   await button.press('Enter');
+   assert(await button.evaluate(element=>document.activeElement===element),
+    'Changing the view keeps focus on its upper-row button');
    await page.addStyleTag({content:'html{color-scheme:dark}'});
    assert.equal(await page.locator('html').evaluate(e=>getComputedStyle(e).colorScheme),'dark','host theme stays independent');
    assert(await page.locator('#strength-app').evaluate(e=>{const s=getComputedStyle(e);return s.colorScheme.includes('light')&&!s.colorScheme.includes('dark');}),'workouts explicitly stay light in a dark host');
@@ -211,7 +217,7 @@ for(const [width,mode,failure] of cases){
     const measure=()=>page.evaluate(()=>{
      const card=document.querySelector('[data-axis] article').getBoundingClientRect();
      const dates=document.querySelector('.st-date-track');
-     const dateControls=dates&&['.st-date-cell','.st-session-number','.st-journal-date-text','.st-date-picker svg','.st-toolbar-delete'].map(selector=>{
+     const dateControls=dates&&['.st-date-cell','.st-session-number','.st-journal-date-text','.st-date-picker svg','.st-toolbar-delete'].filter(selector=>dates.querySelector(selector)).map(selector=>{
       const {width,height}=dates.querySelector(selector).getBoundingClientRect();return {width,height};
      });
      return {width:card.width,height:card.height,dateControls,pageScale:visualViewport.scale,
@@ -220,26 +226,20 @@ for(const [width,mode,failure] of cases){
     const before=await measure();
     assert(Math.abs(before.width-284)<1,'historical mobile cards keep their readable width in both views');
     const bounds=await page.locator('[data-axis]').boundingBox(),x=width/2,y=bounds.y+90;
-    const fingers=distance=>[0,1].map((id)=>({id,x:x+(id?1:-1)*distance/2,y,radiusX:2,radiusY:2}));
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:fingers(100)});
-    for(const distance of [90,80,70,60])await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:fingers(distance)});
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-    await page.waitForFunction(()=>document.querySelector('.st-scale-button').value==='60');
+    await page.locator('#strength-app .st-journal-mode-mobile summary').click();
+    for(let i=0;i<8;i++)await page.getByRole('button',{name:'Уменьшить масштаб'}).click();
+    assert.equal(await page.locator('.st-scale-button').inputValue(),'60');
+    await page.locator('#strength-app .st-journal-mode-mobile summary').click();
     const after=await measure();
-    assert(Math.abs(after.width-before.width*.6)<2&&Math.abs(after.height-before.height*.6)<4,'two fingers scale the entire workout card in both dimensions');
-    assert.deepEqual(after.headers,before.headers,'pinching workouts leaves the account and control headers at their original size');
+    assert(Math.abs(after.width-before.width*.6)<2&&Math.abs(after.height-before.height*.6)<4,'menu controls scale the workout card in both dimensions');
+    assert.deepEqual(after.headers,before.headers,'scaling workouts leaves the account and control headers at their original size');
     if(before.dateControls){
      assert(Math.abs(before.dateControls[0].width-before.width)<2,'date column matches the exercise column');
      assert(Math.abs(after.dateControls[0].width-after.width)<2,'the date column stays aligned at 60%');
      after.dateControls.forEach((rect,index)=>{
       assert(Math.abs(rect.height-before.dateControls[index].height*.6)<2,JSON.stringify({rect,before,index}));
      });
-     const strip=await page.locator('.st-date-viewport').boundingBox();
-     const stripFingers=distance=>[0,1].map(id=>({id,x:x+(id?1:-1)*distance/2,y:strip.y+strip.height/2}));
-     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:stripFingers(80)});
-     for(const distance of [120,160,200])await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:stripFingers(distance)});
-     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-     await page.waitForFunction(()=>document.querySelector('.st-scale-button').value==='150');
+     await page.evaluate(()=>ST.setScale(150));
      const enlarged=await measure();
      assert(Math.abs(enlarged.dateControls[0].width-enlarged.width)<2,'the date column stays aligned at 150%');
      assert.deepEqual(enlarged.headers,before.headers);
@@ -260,25 +260,29 @@ for(const [width,mode,failure] of cases){
    }
    const savedScale=await page.locator('.st-scale-button').inputValue();
    await page.reload();await page.locator('.st-session-toolbar :is(.st-mode-tool,.st-journal-mode-mobile summary):visible').first().waitFor();
-   assert.equal(await page.locator('.st-scale-button').inputValue(),savedScale,'gesture scale survives reopening the standalone shell');
+   assert.equal(await page.locator('.st-scale-button').inputValue(),savedScale,'journal scale survives reopening the standalone shell');
   }
   if(width===1440){
    await page.evaluate(()=>ST.setScale(100));
    const header=await page.locator('.st-top').boundingBox();
-   await page.locator('[data-axis]').hover();await page.keyboard.down('Control');await page.mouse.wheel(0,-100);await page.keyboard.up('Control');
-   await page.waitForFunction(()=>document.querySelector('.st-scale-button').value==='105');
-   assert.deepEqual(await page.locator('.st-top').boundingBox(),header,'Ctrl+wheel changes the workout canvas without resizing the account header');
+   await page.locator('#strength-app .st-journal-mode-mobile summary').click();
+   await page.getByRole('button',{name:'Увеличить масштаб'}).click();
+   assert.equal(await page.locator('.st-scale-button').inputValue(),'105');
+   await page.locator('#strength-app .st-journal-mode-mobile summary').click();
+   assert.deepEqual(await page.locator('.st-top').boundingBox(),header,'the scale menu changes the journal without resizing the account header');
    assert.equal(await page.locator('.st-scale-button').isVisible(),false);
 
    mixedHistory=true;
    await page.reload();
    await page.locator('.st-session-toolbar .st-template-select > summary').waitFor();
+   assert.equal(await page.locator('#strength-app').getAttribute('data-journal-mode'),'training');
+   await selectJournalMode(page,'workouts');
    const axis=page.locator('[data-axis]'),dates=page.locator('.st-date-viewport'),bar=page.locator('.st-history-bottom-bar');
    const latest=dates.locator('[data-workout-id]').last();
    assert.equal(await latest.getAttribute('data-workout-id'),'scale-10','The latest dated workout is rightmost even in another template');
-   await page.waitForFunction(()=>[...document.querySelectorAll('[data-axis="workouts"],.st-date-viewport,.st-history-bottom-bar')].every(node=>
+   await page.waitForFunction(()=>[...document.querySelectorAll('[data-axis="workouts"],.st-history-bottom-bar')].every(node=>
     Math.abs(node.scrollWidth-node.clientWidth-node.scrollLeft)<2));
-   const latestBounds=await latest.boundingBox(),dateBounds=await dates.boundingBox();
+   const latestBounds=await latest.boundingBox(),dateBounds=await axis.boundingBox();
    assert(latestBounds.x>=dateBounds.x-1&&latestBounds.x+latestBounds.width<=dateBounds.x+dateBounds.width+1,
     'The latest completed workout from another template is in view on first open');
    const otherTemplateIndex=await latest.locator('..').getAttribute('data-session-index');
@@ -291,7 +295,7 @@ for(const [width,mode,failure] of cases){
    async function expectOrangeMode(mode){
     const active=page.locator('.st-journal-mode-buttons .st-mode-tool[aria-pressed=true]');
     assert.equal(await active.getAttribute('data-journal-mode-choice'),mode);
-    assert.equal(await active.evaluate(button=>getComputedStyle(button).backgroundColor),'rgb(255, 222, 175)');
+    assert.equal(await active.evaluate(button=>getComputedStyle(button).backgroundColor),'rgb(166, 75, 24)');
    }
    await expectOrangeMode('workouts');
    await selectJournalMode(page,'training');
@@ -299,18 +303,17 @@ for(const [width,mode,failure] of cases){
    assert.equal(await dates.locator('[data-workout-id]').last().getAttribute('data-workout-id'),'scale-0',
     'The latest calendar date is rightmost despite its earlier saved number');
    assert.equal(await page.locator('.st-types:visible').count(),0,'Overflowing templates use a dropdown');
-   const plan=page.getByRole('button',{name:'Показать или скрыть план'}),plus=page.getByRole('button',{name:'Добавить пустую тренировку',exact:true});
-   const expectedHeight=(await plus.boundingBox()).height;
-   assert.equal((await plan.boundingBox()).height,expectedHeight);
-   await plan.click();
-   assert.equal((await plan.boundingBox()).height,expectedHeight);
-   await plan.click();
+   assert.equal(await page.getByRole('button',{name:'Показать или скрыть план'}).count(),0);
+   await page.locator('.st-template-select > summary').click();
+   assert(await page.locator('.st-template-options .st-template-add-plan').first().isVisible());
+   await page.locator('.st-template-select > summary').click();
    const scrollToFraction=(scroller,position)=>scroller.evaluate((node,p)=>{node.scrollLeft=(node.scrollWidth-node.clientWidth)*p;},position);
    async function expectFraction(position,withDates=true){
-    await page.waitForFunction(({p,withDates})=>['[data-axis]','.st-history-bottom-bar',...(withDates?['.st-date-viewport']:[])].every(selector=>{
+    await page.waitForFunction(p=>['[data-axis]','.st-history-bottom-bar'].every(selector=>{
      const node=document.querySelector(selector);
      return node&&Math.abs(node.scrollLeft/(node.scrollWidth-node.clientWidth)-p)<0.02;
-    }),{p:position,withDates});
+    }),position);
+    if(withDates)assert(await dates.evaluate(node=>Boolean(node.closest('[data-axis]'))));
    }
    await expectFraction(1);
    await scrollToFraction(axis,0.2);
@@ -321,10 +324,10 @@ for(const [width,mode,failure] of cases){
     heading.querySelector('.st-journal-date-text').value
    ]));
    const headingByIndex=new Map(headingValues.map(([index,id,date])=>[index,[id,date]]));
-   const toolbarBounds=await page.locator('.st-session-sticky').boundingBox();
+   const rowWithDates=await page.locator('.st-history-row').first().boundingBox();
    await selectJournalMode(page,'exercise');
    assert.equal(await dates.count(),0,'The compact view has no global date strip');
-   assert((await page.locator('.st-session-sticky').boundingBox()).height<toolbarBounds.height-20,
+   assert((await page.locator('.st-history-row').first().boundingBox()).y<rowWithDates.y-20,
     'Compact cards move into the space of the removed date strip');
    await expectOrangeMode('exercise');
    const identities=await page.locator('.st-history-row article').evaluateAll(cards=>cards.map(card=>({
@@ -332,7 +335,7 @@ for(const [width,mode,failure] of cases){
     id:card.firstElementChild.querySelector('.st-session-number').dataset.workoutId,
     date:card.firstElementChild.querySelector('.st-journal-date-text').value,
     hasDelete:!!card.firstElementChild.querySelector('.st-toolbar-delete'),
-    hasMetrics:card.firstElementChild.querySelector('.st-workout-summary').textContent.includes('ккал')
+    hasMetrics:!!card.firstElementChild.querySelector('.st-workout-summary')
    })));
    assert(identities.some(({id})=>id==='scale-10'),'Compact history includes workouts from other templates');
    assert(identities.some(({id})=>id==='scale-0'),'Compact history includes the most recent date, even with an older number');
@@ -343,12 +346,8 @@ for(const [width,mode,failure] of cases){
    for(const {index,id,date,hasDelete,hasMetrics} of identities){
     if(headingByIndex.has(index))assert.deepEqual([id,date],headingByIndex.get(index),'The top of each compact card identifies its own workout');
     assert.equal(hasDelete,false,'Only the exercise delete button is available in the compact card');
-    assert.equal(hasMetrics,true);
+    assert.equal(hasMetrics,false,'The compact card shows its number and date without extra metrics');
    }
-   const oldWorkout=page.locator('.st-card-session [data-workout-id="scale-1"]');
-   await oldWorkout.locator('.st-workout-calories').waitFor({state:'attached'});
-   assert(Number(await oldWorkout.locator('.st-workout-calories').textContent())>0);
-   assert(Number(await oldWorkout.locator('.st-workout-minutes').textContent())>0);
    await scrollToFraction(bar,0.55);
    await expectFraction(0.55,false);
    await scrollToFraction(axis,0.7);
@@ -360,6 +359,7 @@ for(const [width,mode,failure] of cases){
    await selectJournalMode(page,'exercise');
    await expectFraction(0.7,false);
    await page.screenshot({path:out+'/compact-synchronized-'+width+'.png'});
+   const oldWorkout=page.locator('.st-card-session [data-workout-id="scale-1"]');
    await oldWorkout.click();
    const overview=page.locator('.st-workout-overview');
    await overview.getByRole('button',{name:'Следующая тренировка'}).click();

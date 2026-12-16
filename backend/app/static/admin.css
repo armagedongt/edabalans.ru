@@ -127,3 +127,13 @@ body.ed-admin-shell.client-diary-app-view{padding:0}
   .client-diary section{padding:9px}
 }
 @media(max-width:760px){body.ed-admin-shell:not(.admin-strength-managed){--admin-client-toolbar-top:52px}}
+
+body.admin-strength-managed:has(#strength-app .st-session-toolbar [data-strength-managed-app]),
+body.admin-strength-managed:has(#strength-app .st-analysis-header){--st-sticky-top:0px}
+body.admin-strength-managed:has(#strength-app .st-session-toolbar [data-strength-managed-app]) .admin-strength-toolbar,
+body.admin-strength-managed:has(#strength-app .st-analysis-header) .admin-strength-toolbar{display:none}
+body.admin-strength-managed #strength-app :is(.st-session-toolbar,.st-journal-account) .st-top-email:has([data-template-client]){display:flex}
+body.ed-admin-shell.admin-strength-managed:has(#strength-app[data-journal-header="mobile"] .st-session-toolbar [data-strength-managed-app]){
+  --st-sticky-top:0px;
+}
+body.ed-admin-shell.admin-strength-managed #strength-app[data-journal-header="mobile"] .st-journal-account:has([data-template-client]){padding-inline-start:44px}

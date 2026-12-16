@@ -207,44 +207,48 @@
     const appButton = toolbar.querySelector("#admin-managed-app");
     const button = toolbar.querySelector("#admin-managed-person");
     const appKey = code === "client-diary" ? "dashboard" : code;
+    let bindManagedApplicationMenu;
     let pickerRequest;
     function loadPicker() {
-      return pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261212-app-headers").then(({ mount, bindApplicationMenu }) => {
+      return pickerRequest ||= import("/assets/app-client-picker.mjs?v=20261216-dismiss-first").then(({ mount, bindApplicationMenu }) => {
         const picker = mount(toolbar, appKey, {
           can_manage: true, selected: { user_id: user.id }
         }, location.origin, {
           button, maySwitch, navigate: (id) => location.assign(applicationUserHref(code, id))
         });
-        bindApplicationMenu(appButton, appKey, appButton.textContent.trim(), close => {
-          const menu = menuTemplate.content.firstElementChild.cloneNode(true);
-          const status = menu.querySelector("[role=status]");
-          let opening = false;
-          menu.addEventListener("click", async event => {
-            const link = event.target.closest("a");
-            if (!link) return;
-            if (link.hasAttribute("aria-current")) { event.preventDefault(); close(); return; }
-            if (opening || !maySwitch()) {
-              event.preventDefault();
-              if (!opening) status.textContent = "Сначала сохраните текущие изменения.";
-              return;
-            }
-            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            opening = true;
-            status.textContent = "Открываю…";
-            try {
-              if (link.dataset.openApp) {
-                const path = `/admin/api/apps/${link.dataset.openApp}/users/${encodeURIComponent(user.id)}`;
-                const detail = await api(path, {cache: "no-store"});
-                if (!detail.has_state) await api(path + "/open", {method: "POST"});
+        bindManagedApplicationMenu = trigger => {
+          bindApplicationMenu(trigger, appKey, appButton.textContent.trim(), close => {
+            const menu = menuTemplate.content.firstElementChild.cloneNode(true);
+            const status = menu.querySelector("[role=status]");
+            let opening = false;
+            menu.addEventListener("click", async event => {
+              const link = event.target.closest("a");
+              if (!link) return;
+              if (link.hasAttribute("aria-current")) { event.preventDefault(); close(); return; }
+              if (opening || !maySwitch()) {
+                event.preventDefault();
+                if (!opening) status.textContent = "Сначала сохраните текущие изменения.";
+                return;
               }
-              await picker.finishFavoriteWrites();
-              if (menu.isConnected && maySwitch()) location.assign(link.href);
-            } catch (error) { status.textContent = error.message; }
-            finally { opening = false; }
+              if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              opening = true;
+              status.textContent = "Открываю…";
+              try {
+                if (link.dataset.openApp) {
+                  const path = `/admin/api/apps/${link.dataset.openApp}/users/${encodeURIComponent(user.id)}`;
+                  const detail = await api(path, {cache: "no-store"});
+                  if (!detail.has_state) await api(path + "/open", {method: "POST"});
+                }
+                await picker.finishFavoriteWrites();
+                if (menu.isConnected && maySwitch()) location.assign(link.href);
+              } catch (error) { status.textContent = error.message; }
+              finally { opening = false; }
+            });
+            return menu;
           });
-          return menu;
-        });
+        };
+        bindManagedApplicationMenu(appButton);
         return picker;
       }).catch(error => { pickerRequest = null; throw error; });
     }
@@ -277,6 +281,14 @@
       root.querySelector(".admin-managed-app")?.addEventListener("click", event => {
         const trigger = event.target.closest("[data-template-client]");
         if (trigger) openManagedClient(trigger);
+        const appTrigger = event.target.closest("[data-strength-managed-app]");
+        if (appTrigger && !appTrigger.onclick) {
+          loadPicker().then(() => {
+            if (!appTrigger.isConnected || appTrigger.onclick) return;
+            bindManagedApplicationMenu(appTrigger);
+            appTrigger.click();
+          }).catch(error => console.warn(error));
+        }
       });
     }
   }

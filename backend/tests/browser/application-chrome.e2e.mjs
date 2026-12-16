@@ -155,7 +155,7 @@ try{
     await templateEdit.waitFor({state:'hidden'});
     assert.deepEqual(await iconWidths(),wideIcons,'Narrowing the template control keeps the icon sizes');
     await root.locator('.st-template-select summary').click();
-    const editOption=root.locator('.st-template-options').getByRole('button',{name:'Изменить',exact:true});
+    const editOption=root.locator('.st-template-options').getByRole('button',{name:'Редактировать',exact:true});
     await editOption.click();
     await root.locator('.st-template-board').waitFor();
     await capture(app+'-'+mode+'-template-edit-360');

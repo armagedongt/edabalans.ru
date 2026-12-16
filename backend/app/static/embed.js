@@ -524,9 +524,12 @@
         console.warn('Выбор клиента:', error.message);
         return {};
       }).then(function (context) {
-        if (surface.isConnected) return import(APP_HOST + '/assets/app-client-picker.mjs?v=20261212-app-headers').then(function (picker) {
+        if (surface.isConnected) return import(APP_HOST + '/assets/app-client-picker.mjs?v=20261216-dismiss-first').then(function (picker) {
           if (!surface.isConnected) return;
-          if (context.can_manage) picker.mount(surface, app, context, APP_HOST);
+          if (context.can_manage) {
+            picker.mount(surface, app, context, APP_HOST);
+            surface.dispatchEvent(new Event('edabalans:client-picker-mounted'));
+          }
           else if (navigationContext) picker.mountPublicAppNavigation(surface, app, navigationContext, APP_HOST);
         });
       }).catch(function (error) { console.warn('Выбор клиента:', error.message); });
@@ -569,6 +572,11 @@
           window.EdabalansAppContext.previewEmptyMetabolism = true;
         }
         var doc = new DOMParser().parseFromString(html, 'text/html');
+        var iconDefinitionsId = "ed-app-icon-definitions-" + app;
+        var iconDefinitions = doc.getElementById(iconDefinitionsId);
+        if (iconDefinitions && !document.getElementById(iconDefinitionsId)) {
+          document.body.prepend(document.importNode(iconDefinitions, true));
+        }
         var sourceRoot = doc.getElementById(roots[app]);
         mount.id = roots[app];
         mount.classList.toggle('course-shell', Boolean(sourceRoot && sourceRoot.classList.contains('course-shell')));

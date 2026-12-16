@@ -33,7 +33,7 @@ from fastapi.responses import (
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from app.browser_journey_service import attach_personal_browser
-from app.admin_assets import admin_file
+from app.admin_assets import admin_file, embedded_ui_icons
 
 from app.app_service import (
     AppAccessError,
@@ -816,7 +816,20 @@ def app_fragment(app_code: str, request: Request, db: Session = Depends(get_db))
         return public_asset(
             STATIC_DIR / "video-player-development" / "player-standard-with-contents.html"
         )
-    return public_asset(STATIC_DIR / "apps" / f"{app_code}.html")
+    path = STATIC_DIR / "apps" / f"{app_code}.html"
+    if app_code == "strength":
+        template = path.read_text(encoding="utf-8")
+        names = {
+            "arrow-left", "arrow-right", "calculator", "calendar-days", "chart-column",
+            "chart-no-axes-combined", "check", "chevron-down", "circle-help", "clipboard-list",
+            "dumbbell", "eye", "layout-grid", "list-checks", "pencil", "plus", "redo-2",
+            "search", "settings", "star", "undo-2", "user-round", "x",
+        }
+        return HTMLResponse(
+            embedded_ui_icons(names, "app-ui-", app_id=app_code) + template,
+            headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300"},
+        )
+    return public_asset(path)
 
 
 @router.get("/lk/install", include_in_schema=False)

@@ -1,5 +1,9 @@
 const appEmoji = {strength:'💪',dqs:'🥑',metabolism:'🔥',recipes:'🍲'};
-const switchIcon = (name, className) => `<span class="${className}" aria-hidden="true"><svg viewBox="0 0 24 24">${name === 'chevron-down' ? '<path d="m6 9 6 6 6-6"/>' : `<use href="/assets/ui-icons/lucide.svg#${name}"></use>`}</svg></span>`;
+const switchIconHref = name => {
+  const local = 'app-ui-' + name;
+  return document.getElementById(local) ? '#' + local : '/assets/ui-icons/lucide.svg#' + name;
+};
+const switchIcon = (name, className) => `<span class="${className}" aria-hidden="true"><svg viewBox="0 0 24 24">${name === 'chevron-down' ? '<path d="m6 9 6 6 6-6"/>' : `<use href="${switchIconHref(name)}"></use>`}</svg></span>`;
 const supported = new Set(['account', 'strength', 'dqs', 'metabolism', 'recipes']);
 const appPaths = {account:'/lk', strength: '/training', dqs: '/dqs', metabolism: '/metabolism', recipes: '/recipes'};
 const appLabels = {account:'Личный кабинет', strength:'Силовые', dqs:'DQS', metabolism:'Авторский калькулятор метаболизма', recipes:'Рецепты'};
@@ -35,7 +39,15 @@ export function bindApplicationMenu(button, app, label, createPanel) {
     const correction = Math.max(0,12-bounds.left)-Math.max(0,bounds.right-innerWidth+12);
     if (correction) panel.style.translate = `${correction}px 0`;
   }
-  function outside(event) { if (!button.parentElement?.contains(event.target)) close(); }
+  const dismissBeforeAction = app === 'strength';
+  function outside(event) {
+    if (button.parentElement?.contains(event.target)) return;
+    if (dismissBeforeAction) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    close();
+  }
   function escape(event) { if (event.key === 'Escape') { event.preventDefault(); close(); button.focus(); } }
   function close() {
     if (!panel) return;
@@ -46,7 +58,7 @@ export function bindApplicationMenu(button, app, label, createPanel) {
     panel = null;
     button.setAttribute('aria-expanded','false');
     if (returnFocus) button.focus({preventScroll:true});
-    document.removeEventListener('click',outside);
+    document.removeEventListener('click',outside,dismissBeforeAction);
     document.removeEventListener('keydown',escape);
   }
   button.onclick = () => {
@@ -62,7 +74,7 @@ export function bindApplicationMenu(button, app, label, createPanel) {
     observer = new ResizeObserver(position);
     observer.observe(panel);
     window.addEventListener('resize',position);
-    document.addEventListener('click',outside);
+    document.addEventListener('click',outside,dismissBeforeAction);
     document.addEventListener('keydown',escape);
   };
   return close;
