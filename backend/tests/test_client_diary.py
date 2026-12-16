@@ -364,9 +364,11 @@ def test_training_unknown_metadata_roundtrip(diary, metadata):
                "kcal_active": 0, **metadata}
     day = {"date": "2026-11-09", "closed": False, "food_complete": None,
            "workouts_complete": True, "note": "Partial food record", "training_sessions": [session]}
-    path.write_text(json.dumps({"data": {"categories": [], "days": [day]}, "prior_note_ids": []}), encoding="utf-8")
+    path.write_text(json.dumps({"data": {"categories": [], "days": [day], "period_from": "2026-11-09"}, "prior_note_ids": []}), encoding="utf-8")
     login(client)
-    result = client.get(f"/admin/api/users/{user_id}/diary").json()["imported"]["days"][0]
+    imported = client.get(f"/admin/api/users/{user_id}/diary").json()["imported"]
+    assert imported["period_from"] == "2026-11-09"
+    result = imported["days"][0]
     for key in ("closed", "food_complete", "workouts_complete", "note"):
         assert result[key] == day[key]
     stored = result["training_sessions"][0]
