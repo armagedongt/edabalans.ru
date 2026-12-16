@@ -15,6 +15,7 @@ from sqlalchemy import case, delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.access_service import DISCUSSION_ACCESS
 from app.auth import require_admin
 from app.config import Settings, get_settings
 from app.checkout_reference import tilda_order_command
@@ -539,11 +540,11 @@ def site_tariff_benefits(tariff: dict) -> list[dict[str, str]]:
         benefits.append({"icon": "grid", "text": "Каталог приёмов пищи"})
 
     consultation = code == "site.masterclass.consult"
-    if tariff.get("discussion_description"):
-        benefits.append({
-            "icon": "chat",
-            "text": "Раздел «Обсуждения»" if consultation else tariff["discussion_description"],
-        })
+    if DISCUSSION_ACCESS in (tariff.get("resource_codes") or []):
+        text = "Раздел «Обсуждения»"
+        if not consultation:
+            text += ". Читайте ответы на чужие вопросы и задавайте свои."
+        benefits.append({"icon": "chat", "text": text})
     if consultation:
         if not tariff.get("course_support_amount"):
             benefits.append({"icon": "chat", "text": "Ответы на вопросы во время прохождения программы"})
@@ -592,7 +593,7 @@ def site_pricing_payload(
                 "products": catalog_tariff["products"] if catalog_tariff else [],
                 "discussion_description": (
                     product_public(db, "discussion")["description"]
-                    if "ACCESS_MASTERCLASS_DISCUSSION" in (entry.resource_codes or []) else None
+                    if DISCUSSION_ACCESS in (entry.resource_codes or []) else None
                 ),
             }
         )

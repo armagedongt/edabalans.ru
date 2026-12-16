@@ -948,7 +948,11 @@ def test_discussion_release_registers_product_without_rewriting_published_prices
         middle = next(row for row in public["tariffs"] if row["code"] == "site.masterclass.recipes")
         assert DISCUSSION_ACCESS in middle["resource_codes"]
         assert "group_start_date" not in middle
-        assert middle["benefits"][-1] == {"icon": "chat", "text": middle["discussion_description"]}
+        assert middle["benefits"][-1] == {
+            "icon": "chat",
+            "text": "Раздел «Обсуждения». Читайте ответы на чужие вопросы и задавайте свои.",
+        }
+        assert "30 дней" in middle["discussion_description"]
         with factory.begin() as db:
             active = db.scalar(select(PricingVersion).where(PricingVersion.status == "active"))
             price = db.scalar(select(PriceEntry).where(
