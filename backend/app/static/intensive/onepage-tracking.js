@@ -30,9 +30,10 @@
   const header = document.querySelector(".reading-header");
   const contents = document.querySelector("#contents");
   const blockSelector = "p,li,h1,h2,h3,blockquote";
-  // Leaf text blocks avoid counting nested lists/quotes twice. Images are not reading progress.
+  // Leaf text blocks avoid counting nested lists/quotes twice. Exclude promotional cards from article coverage.
   const blocks = Array.from(article.querySelectorAll(blockSelector))
-    .filter(node => !node.querySelector(blockSelector) && (node.compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING))
+    .filter(node => !node.closest(".intensive-masterclass-offer") &&
+      !node.querySelector(blockSelector) && (node.compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING))
     .map(node => ({node, length: node.textContent.trim().length, ranges: []}));
   const total = blocks.reduce((sum, block) => sum + block.length, 0);
   let activeMs = 0, coverage = 0, maxDepth = 0, frame = 0;

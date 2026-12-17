@@ -19,10 +19,14 @@ const fixture = '<style>body{margin:0}header{position:fixed;top:0;height:60px;ba
     const page=await context.newPage();
     const requests=[];
     const posts=[];
+    const offerMarkup = options.offer
+      ? '<aside class="intensive-masterclass-offer" id="offer" style="height:900px"><p style="height:900px">' +
+        "a".repeat(1000) + "</p></aside>"
+      : "";
     await page.route("**/*", route=>{
       requests.push(route.request().url());
       if(route.request().method()==="POST") posts.push({url:route.request().url(),body:route.request().postDataJSON()});
-      if(route.request().resourceType()==="document") return route.fulfill({contentType:"text/html",body:(options.calibrated ? '<style>body{margin:0}header{position:fixed;top:0;height:60px}main{margin:100px 0 0}p{height:500px;margin:0}</style><header class="reading-header">Header</header><main data-intensive-onepage data-intensive-revision="test-revision">' + '<p>'.concat("x".repeat(100),"</p>").repeat(10) + '<span data-intensive-end></span></main>' : fixture).replace("margin:120px auto", options.longLead ? "margin:1200px auto" : "margin:120px auto").replace('data-intensive-revision="test-revision"','data-intensive-revision="test-revision" data-intensive-identified="'+Boolean(options.identified)+'"') + (options.defer ? '<script defer src="/tracking.js"></script>' : "")});
+      if(route.request().resourceType()==="document") return route.fulfill({contentType:"text/html",body:(options.calibrated ? '<style>body{margin:0}header{position:fixed;top:0;height:60px}main{margin:100px 0 0}p{height:500px;margin:0}</style><header class="reading-header">Header</header><main data-intensive-onepage data-intensive-revision="test-revision">' + '<p>'.concat("x".repeat(100),"</p>").repeat(10) + '<span data-intensive-end></span></main>' : fixture).replace("</p>", "</p>" + offerMarkup).replace("margin:120px auto", options.longLead ? "margin:1200px auto" : "margin:120px auto").replace('data-intensive-revision="test-revision"','data-intensive-revision="test-revision" data-intensive-identified="'+Boolean(options.identified)+'"') + (options.defer ? '<script defer src="/tracking.js"></script>' : "")});
       if(route.request().url().endsWith("/tracking.js")) return route.fulfill({contentType:"application/javascript",body:'window.__trackerReadyState=document.readyState;'+tracker});
       return route.fulfill({contentType:"application/javascript",body:""});
     });
@@ -139,6 +143,19 @@ const fixture = '<style>body{margin:0}header{position:fixed;top:0;height:60px;ba
       const snapshot = (await events(page)).filter(e=>e.event_type===prefix+"session").at(-1);
       assert.equal(snapshot.viewed_percent,10,"Actual text coverage is not accelerated");
       assert.equal(snapshot.max_depth_percent,0,"Coverage is separate from scroll depth");
+      await context.close();passed++;
+    }
+    {
+      // The same ten article paragraphs must retain the same coverage with an offer between them.
+      const {page,context}=await setup("127.0.0.1",false,false,{calibrated:true,offer:true});
+      await page.clock.runFor(16000);
+      const initial=(await events(page)).filter(e=>e.event_type===prefix+"session").at(-1);
+      assert.equal(initial.viewed_percent,10,"Unseen offer copy must not dilute article coverage");
+      await page.evaluate(()=>document.querySelector("#offer").scrollIntoView());
+      await flush(page);
+      await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+      const snapshot=(await events(page)).filter(e=>e.event_type===prefix+"session").at(-1);
+      assert.equal(snapshot.viewed_percent,10,"Offer copy must neither dilute nor add to article text coverage");
       await context.close();passed++;
     }
     {
