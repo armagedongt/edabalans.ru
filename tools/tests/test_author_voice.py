@@ -936,6 +936,58 @@ class VoiceSearchIntegrationTests(unittest.TestCase):
             self.assertEqual(found_rhetoric["mechanism"], "Перенести внимание с гормона на поведение.")
             self.assertEqual(found_rhetoric["cluster_id"], "cluster:1")
 
+    def test_correction_acceptance_is_preserved_in_search_and_writer_pack(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            index = root / "voice.sqlite"
+            task_path = root / "task.json"
+            cases = [
+                {
+                    "correction_id": "correction:accepted", "title": "Арифметика",
+                    "full_case": "Арифметика: проверенная правка.", "candidate_rules": [],
+                    "status": "accepted", "context": {"scope": "публичный пост"},
+                },
+                {
+                    "correction_id": "correction:pending", "title": "Квиз",
+                    "full_case": "Квиз: предложенная редакция.", "candidate_rules": [],
+                    "status": "owner_feedback_recorded_awaiting_pitch_choice",
+                    "context": {"scope": "один оффер", "surface_context": "telegram_channel",
+                                "owner_final_copy_exists": False, "owner_review": "reviewed_with_changes",
+                                "approval_scope": "только направление", "scope_note": "без общего правила"},
+                    "owner_final": "Квиз: текст, пока не принятый владельцем.",
+                },
+                {
+                    "correction_id": "correction:legacy", "title": "Котлеты",
+                    "full_case": "Котлеты: невосстановленный статус.", "candidate_rules": [],
+                },
+            ]
+            materialize.build_index(index, [], [], [], cases)
+
+            ranked = author_search.search_index(
+                index, '"арифметика" OR "квиз" OR "котлеты"',
+                kind_filter="correction", raw_fts=True, limit=3,
+            )["results"]
+            self.assertEqual([row["item_id"] for row in ranked], [
+                "correction:accepted", "correction:legacy", "correction:pending",
+            ])
+
+            for case in cases:
+                with self.subTest(case=case["correction_id"]):
+                    expected_status = case.get("status", "unknown")
+                    expected_context = case.get("context", {})
+                    task_path.write_text(json.dumps({
+                        "note": case["title"], "surface_context": "telegram_channel",
+                    }, ensure_ascii=False), encoding="utf-8")
+                    pack = prepare.build_pack(task_path, index)
+                    results = pack["retrieval"]["corrections"]
+                    self.assertEqual([row["item_id"] for row in results], [case["correction_id"]])
+                    self.assertEqual(results[0]["full_case"], case["full_case"])
+                    self.assertEqual(results[0]["correction_status"], expected_status)
+                    self.assertEqual(results[0]["correction_context"], expected_context)
+                    exact = author_search.get_index_item(index, case["correction_id"])
+                    self.assertEqual(exact["correction_status"], expected_status)
+                    self.assertEqual(exact["correction_context"], expected_context)
+
     def test_search_softly_prioritizes_strength_and_surface(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             index = Path(folder) / "voice.sqlite"
