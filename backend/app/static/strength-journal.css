@@ -1292,6 +1292,23 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 
 
 #strength-app [data-axis].st-history-scroll{overflow:auto;touch-action:pan-x pan-y pinch-zoom}
+/* A standalone journal owns the viewport; its footer and scrollbar occupy real layout space. */
+html:root:has(body > #strength-app > .st-history-bottom-bar){scrollbar-gutter:auto}
+body > #strength-app:has(> .st-history-bottom-bar){
+  box-sizing:border-box;height:100dvh;display:flex;flex-direction:column;
+}
+body > #strength-app:has(> .st-history-bottom-bar) > .st-session-panel,
+body > #strength-app:has(> .st-history-bottom-bar) .st-journal-canvas{
+  display:flex;flex-direction:column;flex:1;min-height:0;
+}
+body > #strength-app:has(> .st-history-bottom-bar) .st-session-sticky{flex:none}
+body > #strength-app:has(> .st-history-bottom-bar) [data-axis].st-history-scroll{flex:1;min-height:0}
+body > #strength-app:has(> .st-history-bottom-bar) > [data-edabalans-footer="private"]{flex:none}
+@media(min-width:701px){
+  body > #strength-app:has(> .st-history-bottom-bar){padding-bottom:17px}
+  body > #strength-app:has(> .st-history-bottom-bar) > [data-edabalans-footer="private"][data-edabalans-footer-mounted="private-app-inline"]{padding-block-end:0}
+}
+#strength-app[data-journal-header="desktop"][data-journal-view="unified"] .st-session-sticky{margin-bottom:4px}
 #strength-app [data-axis] > .st-date-viewport{
   position:sticky;top:0;z-index:5;width:max-content;
   margin:0;padding:2px 0 6px;overflow:visible;

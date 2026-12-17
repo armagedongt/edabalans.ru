@@ -5145,6 +5145,10 @@ function bindJournalAxes(){
     if(bar){bar.scrollLeft=extent(bar)*position;barTarget=bar.scrollLeft;}
   }
   function setAxisHeight(){
+    if(root.parentElement===document.body){
+      axis.style.maxHeight='';
+      return;
+    }
     const available=Math.max(180,window.innerHeight-Math.max(0,axis.getBoundingClientRect().top)-(bar?.offsetHeight||0)-12);
     axis.style.maxHeight=available+'px';
   }
