@@ -92,7 +92,9 @@ async function assertDesktopGeometry(page, expectedOffset) {
   }
 }
 
-const server = createServer((request, response) => {
+let rejectLegacyManualWrite=false;
+const legacyManualWrites=[];
+const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://127.0.0.1");
   if (url.pathname === "/admin") {
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -223,12 +225,22 @@ const server = createServer((request, response) => {
   ]);
   if (url.pathname.startsWith("/admin/api/users/u1/app-accesses/") && request.method === "PUT") {
     const code = url.pathname.split("/").at(-1);
-    sampleModules[code].has_direct_access = true;
-    sampleModules[code].has_access = true;
-    sampleModules[code].entitled = true;
-    sampleModules[code].start_open = true;
-    sampleModules[code].manual_start_open = true;
-    return json(response, {start_open: true, entitled: true});
+    const chunks=[];for await(const chunk of request)chunks.push(chunk);
+    const body=JSON.parse(Buffer.concat(chunks).toString());
+    assert.deepEqual(Object.keys(body),["start_open"]);assert.equal(typeof body.start_open,"boolean");
+    legacyManualWrites.push({code,open:body.start_open});
+    if(rejectLegacyManualWrite){
+      rejectLegacyManualWrite=false;
+      response.writeHead(409,{"Content-Type":"application/json"});
+      return response.end(JSON.stringify({detail:"Не удалось сохранить настройку"}));
+    }
+    const state=sampleModules[code];
+    state.entitled=state.entitled||body.start_open;
+    state.has_direct_access=state.entitled;
+    state.has_access=state.entitled;
+    state.manual_start_open=body.start_open;
+    state.start_open=code==="dqs"||body.start_open;
+    return json(response, {start_open:state.start_open,entitled:state.entitled});
   }
   if (url.pathname === "/admin/api/users/u1/modules") return json(response, {modules:sampleModules});
   if (url.pathname === "/admin/api/users/u1/personal-access-links") return json(response, {links:[]});
@@ -696,7 +708,32 @@ for (const [name, route] of Object.entries(integratedPages)) {
       // Saving disables the old input; only the completed profile refresh
       // creates an enabled replacement. Attached alone can match the old DOM.
       await page.locator('[data-app-access="strength"]:not([disabled])').waitFor();
-      assert.equal(await page.getByRole("checkbox", { name:"Открыть сейчас: Дневник силовых тренировок" }).isChecked(), true);
+      const legacyStrength=page.getByRole("checkbox",{name:"Открыть сейчас: Дневник силовых тренировок"});
+      const legacyDqs=page.getByRole("checkbox",{name:"Открыть сейчас: DQS"});
+      assert.equal(await legacyStrength.isChecked(),true);
+      assert.deepEqual(legacyManualWrites.at(-1),{code:"strength",open:true});
+      const writes=legacyManualWrites.length;
+      await legacyStrength.check();assert.equal(legacyManualWrites.length,writes);
+      await legacyStrength.uncheck();
+      await page.locator('[data-app-access="strength"]:not([disabled])').waitFor();
+      assert.equal(await legacyStrength.isChecked(),false);
+      assert.equal(sampleModules.strength.entitled,true);assert.equal(sampleModules.strength.start_open,false);
+      rejectLegacyManualWrite=true;
+      let errorMessage="";
+      page.once("dialog",async dialog=>{errorMessage=dialog.message();await dialog.accept();});
+      await legacyStrength.check();
+      await page.locator('[data-app-access="strength"]:not([disabled])').waitFor();
+      assert.equal(errorMessage,"Не удалось сохранить настройку");assert.equal(await legacyStrength.isChecked(),false);
+      await legacyStrength.check();
+      await page.locator('[data-app-access="strength"]:not([disabled])').waitFor();
+      assert.equal(await legacyStrength.isChecked(),true);
+      await legacyDqs.check();
+      await page.locator('[data-app-access="dqs"]:not([disabled])').waitFor();
+      assert.equal(await legacyDqs.isChecked(),true);
+      assert.equal(sampleModules.dqs.start_open,true);
+      await legacyDqs.uncheck();
+      await page.locator('[data-app-access="dqs"]:not([disabled])').waitFor();
+      assert.equal(await legacyDqs.isChecked(),false);assert.equal(sampleModules.dqs.start_open,true);
       assert.equal(await page.locator(".crm-card-title", { hasText:"Этапы рассылки" }).count(), 1);
       assert.equal(await page.locator(".crm-avatar").count(), 0);
       assert.match(await page.locator(".crm-profile-summary").textContent(), /Первая оплата.*02\.08\.2026.*через 1 дн\. после старта бота/s);

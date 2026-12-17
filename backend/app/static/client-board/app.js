@@ -469,22 +469,26 @@ async function toggleAccess(key,level){
  accessWrites.add(id);
  const section=q('#course-access-board');
  section?.setAttribute('aria-busy','true');
+ let updated=false;
  try{
    accessDrafts.set(id,normalizeAccess(await request('/'+id+'/accesses',{code:key,level,enabled})));
+   updated=true;
    if(selected===id&&tab==='access'){replaceAccessPanel();focusAccess(key,level);}
    if(selected===id)say('Доступ обновлён');
    if(clients.some(person=>person.id===id)){
      details[id]=await request('/'+id);
      if(selected===id&&tab==='course')renderDetail();
    }
- }finally{accessWrites.delete(id);section?.removeAttribute('aria-busy');}
+ }finally{
+   accessWrites.delete(id);section?.removeAttribute('aria-busy');
+   if(updated&&selected===id&&tab==='access')mountManualApplications(q('#detail'),id);
+ }
 }
 function accessPanel(p){
   const draft=accessDrafts.get(p.id);
-  const manualAccess='<a class="control" href="/crm?user='+encodeURIComponent(p.id)+'#course-access">Ручное открытие приложений</a>';
   if(!draft){
     const status=accessLoadFailures.has(p.id)?'Матрица доступов Доски недоступна для этой карточки.':'Загружаю права…';
-    return section('Курсы и доступы','<p class="muted" role="status">'+status+'</p>',manualAccess,'course-access-board');
+    return section('Курсы и доступы','<p class="muted" role="status">'+status+'</p>','','course-access-board');
   }
   const aliases={'рецепты':'система рецептов','курс о калориях':'калорийный курс'};
   const accessName=title=>aliases[title.toLowerCase()]||title.toLowerCase();
@@ -502,11 +506,74 @@ function accessPanel(p){
     '<table class="client-access-grid"><colgroup><col><col><col><col></colgroup>'+
     '<thead><tr><th scope="col"><h3>Курсы и доступы</h3></th><th scope="col">Право</th><th scope="col">Старт</th><th scope="col" title="Все уроки курса или вход в приложение">Открыто</th></tr></thead>'+
     '<tbody>'+courses+'</tbody><tbody class="access-apps">'+apps+'</tbody></table>'+
-    previous+'<div class="board-history-actions">'+manualAccess+'</div></section>';
+    previous+'</section>';
 }
 function replaceAccessPanel(){
   const target=q('#course-access-board');
   if(target&&selected)target.outerHTML=accessPanel({...profile(selected),id:selected});
+}
+function manualApplicationPanel(p){
+  if(document.body.dataset.preview)return '';
+  const legacy='<a class="control" href="/crm?user='+encodeURIComponent(p.id)+'#course-access">Прежняя CRM</a>';
+  return section('Ручное открытие приложений','<div data-manual-applications><p class="muted" role="status">Загружаю настройки…</p></div>',legacy,'manual-application-access');
+}
+const manualApplicationRequests=new WeakMap();
+async function mountManualApplications(pane,id){
+  const host=pane.querySelector('[data-manual-applications]');
+  if(!host)return;
+  manualApplicationRequests.get(host)?.abort();
+  const controller=new AbortController();
+  manualApplicationRequests.set(host,controller);
+  host.innerHTML='<p class="muted" role="status">Загружаю настройки…</p>';
+  const userPath='/admin/api/users/'+encodeURIComponent(id);
+  try{
+    const result=await window.BoardReconciliation.fetchAdmin(userPath+'/modules','GET',null,controller.signal);
+    if(controller.signal.aborted||!host.isConnected||selected!==id)return;
+    host.innerHTML=Object.entries(appAccessNames).map(([code,title])=>{
+      const state=result.modules?.[code];
+      if(!state)return item(title,'Настройка недоступна');
+      const effective=state.start_open?'Доступно':'Закрыто';
+      const origin=state.manual_start_open?'Вручную':state.start_open?'По правилу':'По программе';
+      const label='<label class="control"><input type="checkbox" data-manual-app="'+code+'" aria-label="Открыть сейчас: '+escapeHTML(title)+'" '+(state.manual_start_open?'checked':'')+'> Открыть сейчас</label>';
+      return item(title,effective+' · '+origin,label);
+    }).join('')+'<p class="muted" data-manual-status role="status"></p>';
+  }catch(error){
+    if(controller.signal.aborted||!host.isConnected||selected!==id)return;
+    host.innerHTML='<p role="alert">'+escapeHTML(error.message)+'</p><button class="control" type="button" data-manual-retry>Повторить</button>';
+    host.querySelector('[data-manual-retry]').addEventListener('click',()=>mountManualApplications(pane,id),{once:true});
+    return;
+  }
+  host.querySelectorAll('[data-manual-app]').forEach(input=>input.addEventListener('change',async()=>{
+    const checked=input.checked;
+    const status=host.querySelector('[data-manual-status]');
+    if(!host.isConnected||selected!==id||accessWrites.has(id)||accessRequests.has(id)){
+      input.checked=!checked;
+      status.textContent='Дождитесь сохранения или загрузки доступов.';
+      return;
+    }
+    const controls=[...host.querySelectorAll('[data-manual-app]')];
+    controls.forEach(control=>{control.disabled=true;});
+    accessWrites.add(id);
+    let saved=false;
+    try{
+      await window.BoardReconciliation.fetchAdmin(userPath+'/app-accesses/'+input.dataset.manualApp,'PUT',{start_open:checked});
+      saved=true;
+    }catch(error){
+      input.checked=!checked;
+      status.textContent=error.message;
+    }finally{
+      accessWrites.delete(id);
+      controls.forEach(control=>{control.disabled=false;});
+    }
+    if(!saved)return;
+    const refreshMatrix=accessDrafts.has(id)||!accessLoadFailures.has(id);
+    accessDrafts.delete(id);
+    if(selected===id&&tab==='access'){
+      renderDetail();
+      if(refreshMatrix)attempt(()=>loadAccessDraft(id,true));
+      if(clients.some(person=>person.id===id))attempt(async()=>{details[id]=await request('/'+id);});
+    }
+  }));
 }
 function consultationPanel(p){
   const rows=p.consultations||[];
@@ -903,7 +970,7 @@ function renderGeneralDetail(pane,user,previous){
    overview:(buyer?sections.source+leadInfo+funnelPanel(pane,p.id,false):
      funnelPanel(pane,p.id,true)+leadInfo+sections.source)+clientTagPanel(user)+notesPanel(p.id)+supplementaryPanel(user,used),
    course:sections.courses,
-   access:accessPanel(p)+offerPanel(p)+contactsPanel(p,user),
+   access:accessPanel(p)+manualApplicationPanel(p)+offerPanel(p)+contactsPanel(p,user),
    payments:sections.payments,
    materials:section('Разборы и файлы','<p class="muted">Материалы в этой карточке пока не доступны.</p>'),
    chat:chatSection,
@@ -911,6 +978,7 @@ function renderGeneralDetail(pane,user,previous){
  pane.innerHTML=personHeader(p,false)+groups[tab];
  if(tab==='course')window.BoardCourseProgress?.mount(pane,p.id,previous);
  mountChat(pane,p.id);
+ mountManualApplications(pane,p.id);
  mountCurrentOffers(pane,p.id);
  bindFunnelPanel(pane,p.id);
 }
@@ -943,7 +1011,7 @@ function renderDetail(){
    overview:()=>finance+closeout+tasksPanel(p)+funnelPanel(pane,p.id,false)+notesPanel(p.id)+consultationPanel(p)+
      clientTagPanel(user)+supplementaryPanel(user)+(p.archived||closeout?'':'<div class="archive-action">'+archive+'</div>'),
    course:()=>coursesPanel(p),
-   access:()=>accessPanel(p)+offerPanel(p)+contactsPanel(p,user),
+   access:()=>accessPanel(p)+manualApplicationPanel(p)+offerPanel(p)+contactsPanel(p,user),
    payments:()=>paid+(p.historicalSources?.length && window.BoardReconciliation
        ? section('История из источников',window.BoardReconciliation.records(p.historicalSources)) : ''),
    materials:()=>materialPanel(p),
@@ -955,6 +1023,7 @@ function renderDetail(){
    window.BoardCourseProgress?.mount(pane,p.id,previous);
  }
  mountChat(pane,p.id);
+ mountManualApplications(pane,p.id);
  mountCurrentOffers(pane,p.id);
  bindFunnelPanel(pane,p.id);
 }

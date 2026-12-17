@@ -10,6 +10,14 @@ const lead='00000000-0000-4000-8000-000000000102';
 const today='2026-12-12';
 const registryPerson='00000000-0000-4000-8000-000000000104';
 const registrySearches=[];
+const manualWrites=[];
+let rejectManualWrite=false;
+const manualInitial=()=>({
+ dqs:{entitled:true,start_open:true,manual_start_open:false},
+ strength:{entitled:false,start_open:false,manual_start_open:false},
+ metabolism:{entitled:true,start_open:false,manual_start_open:false},
+});
+const manualState=new Map();
 const people={
  [buyer]:{id:buyer,display_name:'Анна, пример клиента',email:'anna@example.test',purchase_count:1},
  [lead]:{id:lead,display_name:'Иван, пример лида',email:'lead@example.test',purchase_count:0},
@@ -31,6 +39,21 @@ const server=createServer(async(req,res)=>{
   res.end(type==='application/json'?JSON.stringify(body):body);
  };
  if(req.method==='POST'&&url.pathname===board+'api/'+buyer+'/personal-loyalty'){assert.equal(req.headers['x-client-board-request'],'1');const parts=[];for await(const part of req)parts.push(part);loyaltyLifetime=JSON.parse(Buffer.concat(parts).toString()).discussion_lifetime;assert.equal(typeof loyaltyLifetime,'boolean');loyaltyAssigned=true;return reply({personal_loyalty:{status:'pending',expires_at:null,discussion_lifetime:loyaltyLifetime}})}
+ const manualMatch=url.pathname.match(/^\/admin\/api\/users\/([^/]+)\/app-accesses\/(dqs|strength|metabolism)$/);
+ if(req.method==='PUT'&&manualMatch){
+  const [,id,code]=manualMatch;
+  assert(manualState.has(id));
+  const chunks=[];for await(const chunk of req)chunks.push(chunk);
+  const body=JSON.parse(Buffer.concat(chunks).toString());
+  assert.deepEqual(Object.keys(body),['start_open']);assert.equal(typeof body.start_open,'boolean');
+  manualWrites.push({id,code,open:body.start_open});
+  if(rejectManualWrite){rejectManualWrite=false;return reply({detail:'Не удалось сохранить настройку'},'application/json',409);}
+  const state=manualState.get(id)[code];
+  state.entitled=state.entitled||body.start_open;
+  state.manual_start_open=body.start_open;
+  state.start_open=code==='dqs'||body.start_open;
+  return reply({entitled:state.entitled,start_open:state.start_open});
+ }
  if(req.method!=='GET')return reply({detail:'Просмотр без записи'},'application/json',405);
  if(url.pathname===board+'api')return reply({clients:[roster],leadCount:1,today,paymentNotifications:[]});
  if(url.pathname===board+'api/leads')return reply([people[lead]]);
@@ -44,7 +67,12 @@ const server=createServer(async(req,res)=>{
  if(url.pathname===board+'api/'+buyer)return reply({payments:[],bought:[],days:courseDays,openCourseCodes:['ACCESS_MASTERCLASS'],support:true,offers:[],notes:[]});
  if(url.pathname.endsWith('/course-progress'))return reply({user_id:url.pathname.split('/').at(-2),courses:[]});
  if(url.pathname===board+'api/'+registryPerson+'/accesses')return reply({detail:'Матрица не найдена'},'application/json',404);
- if(url.pathname.endsWith('/accesses'))return reply(access);
+ if(url.pathname.endsWith('/accesses')){
+  const id=url.pathname.split('/').at(-2);
+  return reply({...access,apps:manualState.get(id)||{}});
+ }
+ const modulesMatch=url.pathname.match(/^\/admin\/api\/users\/([^/]+)\/modules$/);
+ if(modulesMatch)return reply({modules:manualState.get(modulesMatch[1])||{}});
  if(url.pathname.startsWith('/bot-api/users/'))return reply({user_id:url.pathname.split('/').at(-2),runs:[]});
  if(url.pathname.startsWith('/admin/api/crm/reconciliation'))return reply({items:[],state_counts:{open:9,deferred:0,closed:0},category_counts:{}});
  if(url.pathname===`/admin/api/users/${buyer}/tilda-transfer-letters/${archivedLetter}`){
@@ -87,6 +115,7 @@ try {
   try{
    for(const width of [320,390,768,981,1024,1440,1920]){
     loyaltyAssigned=false;loyaltyLifetime=false;
+    manualState.set(buyer,manualInitial());manualState.set(registryPerson,manualInitial());rejectManualWrite=false;
     const page=await browser.newPage({viewport:{width,height:900}});
     page.setDefaultTimeout(7500);
     const errors=[];
@@ -125,11 +154,46 @@ try {
      await page.waitForURL(target=>target.searchParams.get('user')===registryPerson);
      await page.locator('#detail').getByText(people[registryPerson].display_name,{exact:true}).waitFor();
      await nav.getByRole('button',{name:'Доступы',exact:true}).click();
-     const manualAccess=page.getByRole('link',{name:'Ручное открытие приложений'});
+     const manualAccess=page.getByRole('link',{name:'Прежняя CRM'});
      await manualAccess.waitFor();
      await page.getByText('Матрица доступов Доски недоступна для этой карточки.',{exact:true}).waitFor();
      assert.equal(await page.locator('#course-access-board table').count(),0);
      assert.equal(await manualAccess.getAttribute('href'),`/crm?user=${registryPerson}#course-access`);
+     await page.getByRole('checkbox',{name:'Открыть сейчас: DQS'}).waitFor();
+     await page.goto(url+'?user='+buyer);
+     await nav.waitFor();
+     await nav.getByRole('button',{name:'Доступы',exact:true}).click();
+     const native=page.locator('#manual-application-access');
+     const strength=native.getByRole('checkbox',{name:'Открыть сейчас: Дневник силовых тренировок'});
+     const dqs=native.getByRole('checkbox',{name:'Открыть сейчас: DQS'});
+     const strengthOpen=page.locator('#course-access-board [data-access-key="strength"][data-access-rank="2"]');
+     const strengthRight=page.locator('#course-access-board [data-access-key="strength"][data-access-rank="1"]');
+     const dqsOpen=page.locator('#course-access-board [data-access-key="dqs"][data-access-rank="2"]');
+     await strength.waitFor();await strengthOpen.waitFor();
+     assert.equal(await strength.isChecked(),false);assert.equal(await strengthRight.getAttribute('aria-pressed'),'false');
+     const countWrites=manualWrites.length;
+     await strength.check();
+     await page.waitForFunction(()=>document.querySelector('#course-access-board [data-access-key="strength"][data-access-rank="2"]')?.getAttribute('aria-pressed')==='true');
+     await strength.waitFor();assert.equal(await strength.isChecked(),true);
+     assert.equal(await strengthRight.getAttribute('aria-pressed'),'true');
+     assert.deepEqual(manualWrites.at(-1),{id:buyer,code:'strength',open:true});
+     await strength.check();assert.equal(manualWrites.length,countWrites+1);
+     await strength.uncheck();
+     await page.waitForFunction(()=>document.querySelector('#course-access-board [data-access-key="strength"][data-access-rank="2"]')?.getAttribute('aria-pressed')==='false');
+     await strength.waitFor();assert.equal(await strength.isChecked(),false);
+     assert.equal(await strengthRight.getAttribute('aria-pressed'),'true');
+     rejectManualWrite=true;
+     await strength.check();await native.getByText('Не удалось сохранить настройку',{exact:true}).waitFor();
+     assert.equal(await strength.isChecked(),false);assert.equal(await strengthOpen.getAttribute('aria-pressed'),'false');
+     await strength.check();
+     await page.waitForFunction(()=>document.querySelector('#course-access-board [data-access-key="strength"][data-access-rank="2"]')?.getAttribute('aria-pressed')==='true');
+     await dqs.waitFor();assert.equal(await dqs.isChecked(),false);assert.equal(await dqsOpen.getAttribute('aria-pressed'),'true');
+     await dqs.check();
+     await native.locator('.item',{hasText:'DQS'}).getByText('Доступно · Вручную',{exact:true}).waitFor();
+     await dqs.waitFor();assert.equal(await dqs.isChecked(),true);
+     await dqs.uncheck();
+     await native.getByText('Доступно · По правилу',{exact:true}).waitFor();
+     assert.equal(await dqs.isChecked(),false);assert.equal(await dqsOpen.getAttribute('aria-pressed'),'true');
      await page.goto(url+'?user='+buyer);
      await nav.waitFor();
      const additional=page.locator('[data-additional]');
@@ -164,6 +228,13 @@ try {
      await nav.waitFor();
     }
     if(width===390){
+     await nav.getByRole('button',{name:'Доступы',exact:true}).click();
+     const native=page.locator('#manual-application-access');
+     await native.getByRole('checkbox',{name:'Открыть сейчас: Дневник силовых тренировок'}).waitFor();
+     assert(await native.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+     assert(await native.getByRole('link',{name:'Прежняя CRM'}).isVisible());
+     await page.goto(url+'?user='+buyer);
+     await nav.waitFor();
      await head.getByRole('button',{name:'Персональная ссылка'}).click();
      await page.getByRole('dialog',{name:'Персональное предложение'}).getByRole('link',{name:'Все персональные предложения'}).click();
      await page.waitForURL(url+'?view=offers');
