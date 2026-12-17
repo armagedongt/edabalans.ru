@@ -1611,7 +1611,8 @@ def test_homepage_mobile_preview_assets_are_public_noindex_and_allowlisted() -> 
     for asset_name in assets:
         response = client.get(f"/preview/homepage-mobile/{asset_name}")
         assert response.status_code == 200, asset_name
-        assert response.headers["cache-control"] == "no-cache", asset_name
+        expected_cache = "public, max-age=300" if asset_name == "masterclass-inside-04.webp" else "no-cache"
+        assert response.headers["cache-control"] == expected_cache, asset_name
         assert response.headers["x-robots-tag"] == "noindex, nofollow", asset_name
         assert response.content, asset_name
 

@@ -705,9 +705,11 @@ def homepage_reviews_wall_preview() -> HTMLResponse:
 def homepage_mobile_preview_asset(asset_name: str) -> FileResponse:
     if asset_name not in HOMEPAGE_MOBILE_PREVIEW_ASSETS:
         raise HTTPException(status_code=404, detail="preview asset not found")
+    # Match the short cache lifetime of existing public assets.
+    cacheable_image = asset_name in {"favicon-no-outline.png", "masterclass-inside-04.webp"}
     response = public_asset(
         STATIC_DIR / "homepage-preview" / asset_name,
-        stable_loader=True,
+        stable_loader=not cacheable_image,
     )
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response

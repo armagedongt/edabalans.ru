@@ -756,6 +756,20 @@ def test_masterclass_fragments_and_shared_assets_are_public(monkeypatch) -> None
 
 
 
+def test_reused_public_homepage_images_have_short_browser_cache() -> None:
+    for name in ("favicon-no-outline.png", "masterclass-inside-04.webp"):
+        response = client.get("/preview/homepage-mobile/" + name)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "public, max-age=300"
+        expected = Path(__file__).resolve().parents[1] / "app" / "static" / "homepage-preview" / name
+        assert response.content == expected.read_bytes()
+        assert response.headers["x-robots-tag"] == "noindex, nofollow"
+    loader = client.get("/preview/homepage-mobile/media-coordinator.js")
+    assert loader.status_code == 200
+    assert loader.headers["cache-control"] == "no-cache"
+    assert client.get("/preview/homepage-mobile/unknown-image.webp").status_code == 404
+
+
 def test_shared_typography_fonts_are_public_cacheable_and_allowlisted() -> None:
     for family in ("manrope", "unbounded-800"):
         for subset in ("cyrillic", "latin"):
