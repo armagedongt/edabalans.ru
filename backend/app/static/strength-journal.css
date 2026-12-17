@@ -379,7 +379,15 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 .st-template-search-results button:hover,.st-template-search-results button:focus-visible{background:#eaf7ff}
 .st-template-search-results p{margin:0;padding:14px;font-size:13px;color:#657383}
 .st-template-board-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto}
-.st-template-board-actions>span{min-width:0;font-size:12px;color:#547466;overflow-wrap:anywhere}
+.st-template-board-actions>span{min-width:0;font-size:12px;color:#547466;overflow-wrap:break-word}
+.st-template-board-actions>span:not(.error){flex:none;white-space:nowrap}
+.st-template-board-actions>span:empty{display:none}
+@media(max-width:700px){
+ .st-template-board-actions>span:is([data-state="saved"],[data-state="saving"]){font-size:0;line-height:1}
+ .st-template-board-actions>span:is([data-state="saved"],[data-state="saving"])::before{display:inline-block;font-size:17px;font-weight:800}
+ .st-template-board-actions>span[data-state="saved"]::before{content:"✓"}
+ .st-template-board-actions>span[data-state="saving"]::before{content:"…"}
+}
 .st-template-board-actions>span.error{color:#bf3543}
 .st-template-board-actions>span button{padding:4px 6px;border:1px solid #e3a7ae;border-radius:6px;background:#fff;color:#a52a38;font:inherit}
 .st-template-board-loading{flex:1;padding:24px;font-size:14px}
@@ -657,7 +665,7 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 
 #strength-app .st-analysis-header{display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
 #strength-app .st-analysis-header .st-types{width:min(60%,460px);min-width:0;box-sizing:border-box;overflow:visible}
-#strength-app .st-analysis-header .st-type{flex:1;min-width:0;padding-inline:3px}
+#strength-app .st-analysis-header .st-type{flex:1;min-width:0;padding-inline:3px;font-size:clamp(12px,3vw,13px)}
 #strength-app .st-template-options .st-type{font-size:13px;font-weight:700}
 @media(max-width:450px){
   #strength-app .st-session-toolbar{--st-tool-size:34px}
@@ -767,7 +775,6 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 .st-delivery-title{font-size:clamp(14px,2vw,18px);font-weight:700}
 @media(max-width:700px){
  #strength-app .st-analysis-header .st-types{width:auto;flex:1}
- #strength-app .st-analysis-header .st-type{font-size:clamp(9px,2.4vw,13px)}
  #strength-app .st-volume-stats table{min-width:575px}
  .st-volume-stats thead th:first-child{min-width:130px}
  #strength-app .st-overview-header .st-overview-template{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -919,10 +926,33 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 #strength-app .st-standard-modal .st-modal-heading .st-modal-close{width:34px;height:34px}
 @media(max-width:700px){#strength-app .st-long-overlay{padding:0}#strength-app .st-standard-modal.st-long-modal{width:100%;max-width:none;min-height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0}}
 
-.st-action-dialog .st-modal-heading .st-modal-close{flex:none;width:34px;height:34px;padding:0;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:white;color:var(--ed-work-action,#0879b3);font-size:22px;cursor:pointer}
+.st-action-dialog .st-modal-heading .st-modal-close{flex:none;width:34px;height:34px;padding:0;border:1px solid var(--ed-work-border,#b9dff3);border-radius:8px;background:white;color:var(--ed-dialog-close-ink,#ac3549);font-size:22px;cursor:pointer}
 
 .st-action-dialog{border-radius:12px;max-height:calc(100dvh - 24px);overscroll-behavior:contain}
 .st-action-dialog::backdrop{background:#17314930}
+
+/* Shared actions in ordinary task dialogs; the guided template and workout
+   time groups retain their approved specialised profiles. */
+.st-modal:not(.st-workout-overview,.st-workout-time-popup) .st-modal-actions:not(.st-guided-templates),
+.st-template-create-actions{align-items:stretch;flex-wrap:wrap}
+:is(.st-modal:not(.st-workout-overview,.st-workout-time-popup) .st-modal-actions:not(.st-guided-templates),.st-template-create-actions)>.st-modal-btn{
+  box-sizing:border-box;min-height:43px;padding:8px 12px;line-height:1.2;
+  border:1px solid var(--ed-work-border,#b9dff3);border-radius:var(--ed-header-control-radius,8px);
+  font:800 14px/1.2 var(--ed-font-body,Manrope,Arial,sans-serif);
+}
+:is(.st-modal:not(.st-workout-overview,.st-workout-time-popup) .st-modal-actions:not(.st-guided-templates),.st-template-create-actions)>.st-modal-btn:not(.ed-primary-action,.st-remove-danger){
+  background:#fff;color:var(--ed-work-action,#0879b3);
+}
+:is(.st-modal:not(.st-workout-overview,.st-workout-time-popup) .st-modal-actions:not(.st-guided-templates),.st-template-create-actions)>.st-modal-btn.ed-primary-action{
+  background:var(--ed-account-primary-action,#26afff);border-color:var(--ed-account-primary-action,#26afff);color:#fff;
+}
+:is(.st-modal:not(.st-workout-overview,.st-workout-time-popup) .st-modal-actions:not(.st-guided-templates),.st-template-create-actions)>.st-modal-btn.ed-primary-action:not(:disabled):hover{
+  background:#1e9fe5;border-color:#1e9fe5;
+}
+:is(.st-modal:not(.st-workout-overview,.st-workout-time-popup) .st-modal-actions:not(.st-guided-templates),.st-template-create-actions)>.st-modal-btn.st-remove-danger{
+  background:#ffefef;color:#a03136;border-color:#e6a9ac;
+}
+
 
 #strength-app .st-top-email[hidden]{display:none!important}
 #strength-app .st-toolbar-add{color:var(--ed-create-text,#215e42);background:var(--ed-create-surface,#e8f4ec);border-color:var(--ed-create-border,#c7dfce)}
