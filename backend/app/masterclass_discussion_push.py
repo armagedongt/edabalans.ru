@@ -22,7 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.account_auth_routes import ACCOUNT_MANAGER_EMAIL, primary_email
-from app.access_service import course_start_is_open, discussion_access_window
+from app.access_service import DISCUSSION_ACCESS, course_start_is_open
 from app.app_service import AppAccessError, require_user_resource
 from app.course_access_service import active_resource_codes
 from app.legacy_course_access import course_resource
@@ -119,18 +119,14 @@ def can_receive_day(db: Session, user_id: UUID, day_number: int) -> bool:
         return True
 
     now = datetime.now(UTC)
-    expires_at = discussion_access_window(db, user_id)
-    if expires_at is None:
-        return False
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=UTC)
-    if expires_at <= now:
+    owned = active_resource_codes(db, user_id)
+    if DISCUSSION_ACCESS not in owned:
         return False
     try:
         require_user_resource(db, user, ("ACCESS_MASTERCLASS", "ACCESS_MASTERCLASS_LEGACY"))
     except AppAccessError:
         return False
-    resource = course_resource(active_resource_codes(db, user_id), "ACCESS_MASTERCLASS")
+    resource = course_resource(owned, "ACCESS_MASTERCLASS")
     if not course_start_is_open(db, user_id, resource):
         return False
     starts = purchased_group_start(db, user_id, now)

@@ -1356,7 +1356,8 @@ def test_personal_loyalty_assignment_starts_on_own_account_entry_and_credits_pur
             assert prevented.value.status_code == 409
             policy.start_mode="open"
             db.commit()
-            assign(db, historical, discussion_lifetime=True)
+            result=client.post(f"/admin/client-board/api/{historical.id}/personal-loyalty",json={"discussion_lifetime":True},headers={"X-Client-Board-Request":"1"})
+            assert result.status_code==200 and result.json()["personal_loyalty"]["discussion_lifetime"] is True
             start(db, historical)
             personal_second = build_offers(db, historical, "offers-hub", use_pricing_catalog=True, readonly=True, include_catalog_content=False)
             assert {tuple(card["items"]): card["price"] for card in personal_second["offers"]} == {

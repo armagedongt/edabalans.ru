@@ -82,11 +82,9 @@ def participant(request: Request, db: Session, day_number: int) -> tuple[User | 
     if actor is None:
         return None, "locked"
     now = datetime.now(UTC)
-    expires_at = discussion_access_window(db, actor.id)
-    if expires_at is None:
-        return None, "locked"
-    if as_utc(expires_at) <= now:
-        return None, "expired"
+    if DISCUSSION_ACCESS not in active_resource_codes(db, actor.id):
+        expires_at = discussion_access_window(db, actor.id)
+        return None, "expired" if expires_at is not None and as_utc(expires_at) <= now else "locked"
     from app.masterclass_routes import course_context_for_member, course_day_can_open, resolve_masterclass_user
 
     try:

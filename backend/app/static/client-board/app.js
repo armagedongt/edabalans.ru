@@ -811,7 +811,7 @@ async function mountCurrentOffers(pane,id){
    }).join('');
    const loyalty=data.personal_loyalty;
    const status=loyalty?.status==='pending'?'Акция назначена · ожидает первого входа':loyalty?.status==='active'?'Персональная акция до '+stamp(loyalty.expires_at):loyalty?'Персональная акция завершена':'';
-   panel.innerHTML=[data.stage,data.reason,status,loyalty?.discussion_lifetime?'Обсуждения при покупке — бессрочно':''].filter(Boolean).map(text=>'<p class="muted">'+escapeHTML(text)+'</p>').join('')+cards+(data.can_assign_loyalty?'<div class="board-offer-heading-actions board-loyalty-actions"><button type="button" class="control" data-assign-loyalty>Акция для прежнего покупателя · 72 часа</button><label><input type="checkbox" data-loyalty-discussion-lifetime> Бессрочные Обсуждения при покупке</label></div>':'');
+   panel.innerHTML=[data.stage,data.reason,status,loyalty?.discussion_lifetime&&loyalty.status!=='expired'?'Обсуждения при покупке — бессрочно':''].filter(Boolean).map(text=>'<p class="muted">'+escapeHTML(text)+'</p>').join('')+cards+(data.can_assign_loyalty?'<div class="board-offer-heading-actions board-loyalty-actions"><button type="button" class="control" data-assign-loyalty>Акция для прежнего покупателя · 72 часа</button><label><input type="checkbox" data-loyalty-discussion-lifetime> Бессрочные Обсуждения при покупке</label></div>':'');
    const assign=panel.querySelector('[data-assign-loyalty]');
    if(assign)assign.onclick=async()=>{
      const discussionLifetime=panel.querySelector('[data-loyalty-discussion-lifetime]').checked;

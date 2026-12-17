@@ -119,6 +119,25 @@ def give_discussion_access(factory):
         assert access.expires_at - access.granted_at == timedelta(days=30)
 
 
+def test_lifetime_discussion_right_opens_discussions_and_push_until_revoked(pilot):
+    client, factory, _ = pilot
+    give_discussion_access(factory)
+    with factory.begin() as db:
+        right = db.scalar(select(UserAccess).join(Resource).where(Resource.code == DISCUSSION_ACCESS))
+        member_id = right.user_id
+        right.expires_at = None
+    participant = client("member")
+    assert participant.get(BASE + "/status").json()["mode"] == "member"
+    assert participant.get(BASE + "/thread").status_code == 200
+    with factory.begin() as db:
+        assert push.can_receive_day(db, member_id, 4)
+        right = db.scalar(select(UserAccess).join(Resource).where(Resource.code == DISCUSSION_ACCESS))
+        right.revoked_at = datetime.now(UTC)
+    assert participant.get(BASE + "/thread").status_code == 403
+    with factory() as db:
+        assert not push.can_receive_day(db, member_id, 4)
+
+
 def test_discussion_access_expires_without_exposing_thread_or_attachments(pilot):
     client, factory, _ = pilot
     give_discussion_access(factory)
