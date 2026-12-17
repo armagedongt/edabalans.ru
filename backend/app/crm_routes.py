@@ -72,9 +72,11 @@ from app.admin_client_diary_share import ClientShareData, client_snapshot
 from app.database import get_db
 from app.models import AdminAppEdit, ClientNote, User, UserEmail
 from app.app_service import normalize_email
+from app.client_diary_share_store import share_store_lock
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 PRIVATE_DIARY_DIR = Path("/var/lib/edabalans/client-diaries")
+PRIVATE_DIARY_SHARE_DIR = Path("/var/lib/edabalans/client-diary-shares")
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
@@ -202,26 +204,45 @@ _DIARY_SHARE_HEADERS = {
 }
 
 
-def _diary_share_html(token: str) -> Path:
+def _diary_share_html(token: str, root: Path | None = None) -> Path:
     digest = sha256(token.encode("ascii")).hexdigest()
-    return PRIVATE_DIARY_DIR / f"shared-{digest}.html"
+    return (PRIVATE_DIARY_SHARE_DIR if root is None else root) / f"shared-{digest}.html"
 
 
-def _diary_share_owner(token: str) -> uuid.UUID | None:
-    try:
-        return uuid.UUID(_diary_share_html(token).with_suffix(".owner").read_text(encoding="ascii").strip())
-    except (OSError, UnicodeError, ValueError):
+def _diary_share_at(token: str, root: Path) -> tuple[uuid.UUID, Path] | None:
+    """Resolve one complete token/owner/snapshot set; never mix storage roots."""
+    if not _DIARY_SHARE_TOKEN.fullmatch(token):
         return None
+    target = _diary_share_html(token, root)
+    try:
+        owner = uuid.UUID(target.with_suffix(".owner").read_text(encoding="ascii").strip())
+        if ((root / f"{owner}.share").read_text(encoding="ascii").strip() == token
+            and target.is_file()):
+            return owner, target
+    except (OSError, UnicodeError, ValueError):
+        pass
+    return None
+
+
+def _resolve_diary_share(token: str) -> tuple[uuid.UUID, Path] | None:
+    if not _DIARY_SHARE_TOKEN.fullmatch(token):
+        return None
+    # The new owner sidecar is also the migration/revocation authority. A
+    # removed pointer must not resurrect the immutable legacy publication.
+    if _diary_share_html(token).with_suffix(".owner").exists():
+        return _diary_share_at(token, PRIVATE_DIARY_SHARE_DIR)
+    return _diary_share_at(token, PRIVATE_DIARY_DIR)
 
 
 def _client_diary_share_token(user_id: uuid.UUID) -> str | None:
-    try:
-        token = (PRIVATE_DIARY_DIR / f"{user_id}.share").read_text(encoding="ascii").strip()
-        if (_DIARY_SHARE_TOKEN.fullmatch(token) and _diary_share_owner(token) == user_id
-            and _diary_share_html(token).is_file()):
-            return token
-    except (OSError, UnicodeError):
-        pass
+    for root in (PRIVATE_DIARY_SHARE_DIR, PRIVATE_DIARY_DIR):
+        try:
+            token = (root / f"{user_id}.share").read_text(encoding="ascii").strip()
+            resolved = _resolve_diary_share(token)
+            if resolved is not None and resolved[0] == user_id:
+                return token
+        except (OSError, UnicodeError):
+            pass
     return None
 
 
@@ -275,9 +296,10 @@ async def public_diary_share_snapshot(request: Request, db: Session = Depends(ge
     if not re.fullmatch(rb"key=[A-Za-z0-9_-]{43}", body):
         return HTMLResponse("Ссылка недоступна", 404, headers=_DIARY_SHARE_HEADERS)
     token = body[4:].decode("ascii")
-    owner = _diary_share_owner(token)
-    if owner is None or _client_diary_share_token(owner) != token:
+    resolved = _resolve_diary_share(token)
+    if resolved is None:
         return HTMLResponse("Ссылка недоступна", 404, headers=_DIARY_SHARE_HEADERS)
+    owner, target = resolved
     if not (PRIVATE_DIARY_DIR / f"{owner}.public").is_file():
         actor = await run_in_threadpool(native_session_actor, request, db)
         if actor is None:
@@ -293,7 +315,7 @@ async def public_diary_share_snapshot(request: Request, db: Session = Depends(ge
         if actor.id != owner:
             return HTMLResponse("Ссылка недоступна", 404, headers=_DIARY_SHARE_HEADERS)
     return FileResponse(
-        _diary_share_html(token),
+        target,
         media_type="text/html; charset=utf-8",
         headers={
             **_DIARY_SHARE_HEADERS,
@@ -873,6 +895,30 @@ def _client_notes(db: Session, user_id: uuid.UUID, excluded: list[uuid.UUID] | N
     return [{"body": readable_note(note.body), "created_at": note.created_at} for note in notes]
 
 
+def _publish_diary_share(user_id: uuid.UUID, html: str) -> str:
+    PRIVATE_DIARY_SHARE_DIR.mkdir(parents=True, exist_ok=True)
+    def atomic(path, content):
+        temporary=path.with_name(path.name+"."+secrets.token_hex(8)+".tmp")
+        try:
+            fd=os.open(temporary,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+            with os.fdopen(fd,"w",encoding="utf-8") as output:
+                output.write(content)
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(temporary,path)
+        finally:
+            temporary.unlink(missing_ok=True)
+    with share_store_lock(PRIVATE_DIARY_SHARE_DIR):
+        token = _client_diary_share_token(user_id) or secrets.token_urlsafe(32)
+        target = _diary_share_html(token)
+        # Install authority last: an interrupted migration must leave the
+        # complete legacy snapshot usable under its original stable token.
+        atomic(target, html)
+        atomic(PRIVATE_DIARY_SHARE_DIR / f"{user_id}.share", token)
+        atomic(target.with_suffix(".owner"), str(user_id))
+    return token
+
+
 @router.post("/admin/api/users/{user_id}/diary/share")
 async def admin_publish_client_diary(user_id: uuid.UUID, request: Request,
     _: str = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
@@ -889,23 +935,7 @@ async def admin_publish_client_diary(user_id: uuid.UUID, request: Request,
     except ValidationError:
         raise HTTPException(422, "invalid client snapshot") from None
     html=await run_in_threadpool(client_snapshot, data, STATIC_DIR)
-    token=_client_diary_share_token(user_id) or secrets.token_urlsafe(32)
-    target=_diary_share_html(token)
-    PRIVATE_DIARY_DIR.mkdir(parents=True,exist_ok=True)
-    def atomic(path, content):
-        temporary=path.with_name(path.name+"."+secrets.token_hex(8)+".tmp")
-        try:
-            fd=os.open(temporary,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-            with os.fdopen(fd,"w",encoding="utf-8") as output:
-                output.write(content)
-                output.flush()
-                os.fsync(output.fileno())
-            os.replace(temporary,path)
-        finally:
-            temporary.unlink(missing_ok=True)
-    atomic(target,html)
-    atomic(target.with_suffix(".owner"),str(user_id))
-    atomic(PRIVATE_DIARY_DIR/f"{user_id}.share",token)
+    token = await run_in_threadpool(_publish_diary_share, user_id, html)
     db.commit()
     return {"url":"/client-diary-share#"+token,"requires_login":not (PRIVATE_DIARY_DIR/f"{user_id}.public").is_file()}
 

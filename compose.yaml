@@ -121,6 +121,7 @@ services:
       - timeboard_data:/var/lib/timeboard
       - masterclass_discussion_data:/var/lib/masterclass-discussion
       - /var/lib/edabalans/client-diaries:/var/lib/edabalans/client-diaries:ro
+      - client_diary_shares_data:/var/lib/edabalans/client-diary-shares
       - /var/lib/edabalans/skill-catalog:/var/lib/edabalans/skill-catalog:ro
       - /srv/sergey-health/endurance/app:/srv/private-endurance/app:ro
       - /srv/sergey-health/endurance/store:/srv/private-endurance/store
@@ -282,3 +283,4 @@ volumes:
   nocodb_data:
   timeboard_data:
   masterclass_discussion_data:
+  client_diary_shares_data:

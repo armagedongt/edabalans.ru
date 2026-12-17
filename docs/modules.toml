@@ -1140,6 +1140,8 @@ owns_files = [
   "docs/CLIENT_DASHBOARD.md",
   "backend/app/crm_routes.py",
   "backend/app/static/client-dashboard*", "backend/app/admin_client_diary_share.py",
+    "backend/app/client_diary_share_store.py", "backend/tests/test_client_diary_share_store.py",
+    "backend/tests/client_diary_storage_smoke.py",
   "backend/tests/client-dashboard-data.test.mjs",
   "backend/tests/browser/client-dashboard.e2e.mjs",
   "backend/tests/browser/client-dashboard-view.e2e.mjs", "backend/tests/browser/client-dashboard-share.e2e.mjs",
@@ -1286,6 +1288,7 @@ owns_files = [
 
 [[modules]]
 id = "operations.backup"
+reads_from = ["admin.control"]
 parent = "operations"
 card = "docs/knowledge-base/modules/catalog/operations.backup.md"
 owns_files = [

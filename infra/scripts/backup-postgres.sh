@@ -77,3 +77,15 @@ if [[ "${backend_snapshot}" == yes ]]; then
         upload_backup postgres/timeboard "${backup_name}"
     fi
 fi
+
+# Only derived client-share snapshots. The original diary bind remains read-only
+# and is intentionally outside this backup route. The app CLI locks publishers.
+backend_shares="$(docker compose exec -T backend sh -c 'if test -f /app/backend/app/client_diary_share_store.py; then echo yes; fi')"
+if [[ "${backend_shares}" == yes ]]; then
+    backup_name="client-diary-shares-${timestamp}.tar"
+    backup_path="${BACKUP_DIR}/${backup_name}"
+    created_files+=("${backup_path}" "${backup_path}.sha256")
+    docker compose exec -T backend python -m app.client_diary_share_store backup > "${backup_path}"
+    test -s "${backup_path}"
+    upload_backup client-diary-shares "${backup_name}"
+fi

@@ -23,6 +23,7 @@ from test_admin_apps import login, make_client
 @pytest.fixture
 def diary(tmp_path, monkeypatch):
     monkeypatch.setattr(crm_routes, "PRIVATE_DIARY_DIR", tmp_path)
+    monkeypatch.setattr(crm_routes, "PRIVATE_DIARY_SHARE_DIR", tmp_path / "derived-shares")
     client, factory = make_client()
     with factory() as db:
         user = User(display_name="Diary test")
@@ -403,3 +404,206 @@ def test_imported_day_legacy_completeness_defaults_and_note_limit():
     assert day.closed is day.food_complete is day.workouts_complete is day.note is None
     with pytest.raises(ValidationError):
         crm_routes.ImportedDiaryDay(date="2026-11-09", note="x" * 10001)
+
+
+def _write_share(root, owner, token, html):
+    root.mkdir(parents=True, exist_ok=True)
+    target = crm_routes._diary_share_html(token, root)
+    target.write_text(html, encoding="utf-8")
+    target.with_suffix(".owner").write_text(str(owner), encoding="ascii")
+    (root / f"{owner}.share").write_text(token, encoding="ascii")
+    return target
+
+
+def test_publish_migrates_legacy_token_without_modifying_sources(diary):
+    client, _, uid, path = diary
+    token = "L" * 43
+    old = _write_share(path.parent, uid, token, "legacy snapshot")
+    path.write_text("source bytes", encoding="utf-8")
+    path.with_suffix(".public").touch()
+    before = {p.name: p.read_bytes() for p in path.parent.iterdir() if p.is_file()}
+    assert client.post("/client-diary-share", content="key=" + token).text == "legacy snapshot"
+    login(client)
+    endpoint = f"/admin/api/users/{uid}/diary/share"
+    result = client.post(endpoint, json=share_payload())
+    assert result.status_code == 200 and result.json() == {
+        "url": "/client-diary-share#" + token, "requires_login": False}
+    new = crm_routes._diary_share_html(token)
+    assert new.parent != old.parent and new.is_file()
+    assert not (new.parent / f"{uid}.public").exists()
+    first_html = new.read_text(encoding="utf-8")
+    updated = share_payload()
+    updated["days"][0]["weight"] = 81
+    assert client.post(endpoint, json=updated).json()["url"] == result.json()["url"]
+    assert new.read_text(encoding="utf-8") != first_html
+    assert client.post("/client-diary-share", content="key=" + token).content == new.read_bytes()
+    assert {p.name: p.read_bytes() for p in path.parent.iterdir() if p.is_file()} == before
+    path.with_suffix(".public").unlink()
+    assert client.post("/client-diary-share", content="key=" + token).status_code == 401
+
+
+def test_share_resolution_never_combines_roots_or_grants_public_flag(diary):
+    client, _, uid, path = diary
+    token = "R" * 43
+    root = crm_routes.PRIVATE_DIARY_SHARE_DIR
+    new = _write_share(root, uid, token, "new snapshot")
+    # A flag in derivative storage cannot grant anonymous access.
+    (root / f"{uid}.public").touch()
+    assert client.post("/client-diary-share", content="key=" + token).status_code == 401
+    # A legacy token pointer cannot complete an incomplete new snapshot.
+    (root / f"{uid}.share").unlink()
+    path.with_suffix(".share").write_text(token, encoding="ascii")
+    assert client.post("/client-diary-share", content="key=" + token).status_code == 404
+    # A legacy owner and token cannot complete an HTML file in the new root.
+    old = crm_routes._diary_share_html(token, path.parent)
+    old.with_suffix(".owner").write_text(str(uid), encoding="ascii")
+    new.with_suffix(".owner").unlink()
+    assert client.post("/client-diary-share", content="key=" + token).status_code == 404
+    # A complete valid legacy snapshot survives a partial/invalid new candidate.
+    old.write_text("valid legacy", encoding="utf-8")
+    path.with_suffix(".public").touch()
+    assert client.post("/client-diary-share", content="key=" + token).text == "valid legacy"
+    # An owner mismatch within a set is denied, even with a public flag.
+    old.with_suffix(".owner").write_text(str(uuid.uuid4()), encoding="ascii")
+    assert client.post("/client-diary-share", content="key=" + token).status_code == 404
+
+
+def test_migrated_share_revocation_cannot_resurrect_legacy_token(diary):
+    client, _, uid, path = diary
+    token = "V" * 43
+    _write_share(path.parent, uid, token, "legacy snapshot")
+    path.with_suffix(".public").touch()
+    before = {p.name: p.read_bytes() for p in path.parent.iterdir() if p.is_file()}
+    login(client)
+    endpoint = f"/admin/api/users/{uid}/diary/share"
+    assert client.post(endpoint, json=share_payload()).json()["url"].endswith("#" + token)
+    root = crm_routes.PRIVATE_DIARY_SHARE_DIR
+    (root / f"{uid}.share").unlink()
+    assert client.post("/client-diary-share", content="key=" + token).status_code == 404
+    assert crm_routes._client_diary_share_token(uid) is None
+    result = client.post(endpoint, json=share_payload())
+    assert result.status_code == 200
+    new_token = result.json()["url"].split("#")[1]
+    assert new_token != token
+    assert client.post("/client-diary-share", content="key=" + token).status_code == 404
+    assert client.post("/client-diary-share", content="key=" + new_token).status_code == 200
+    assert {p.name: p.read_bytes() for p in path.parent.iterdir() if p.is_file()} == before
+
+
+@pytest.mark.parametrize("fail_suffix", [".owner", ".html", ".share"])
+def test_interrupted_first_share_is_backup_safe_and_retryable(diary, monkeypatch, tmp_path, fail_suffix):
+    import io
+    from app.client_diary_share_store import backup, restore
+
+    _, _, uid, _ = diary
+    root = crm_routes.PRIVATE_DIARY_SHARE_DIR
+    replace = os.replace
+    writes = []
+
+    def fail_at_boundary(source, destination):
+        writes.append(destination.suffix)
+        if destination.suffix == fail_suffix:
+            raise OSError("synthetic interrupted publication")
+        replace(source, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(crm_routes.os, "replace", fail_at_boundary)
+        with pytest.raises(OSError, match="synthetic interrupted"):
+            crm_routes._publish_diary_share(uid, "first snapshot")
+    expected = [".html", ".share", ".owner"]
+    assert writes == expected[:expected.index(fail_suffix) + 1]
+    assert crm_routes._client_diary_share_token(uid) is None
+    assert not list(root.glob("*.tmp"))
+    # Backup omits an unpublished prefix until its owner authority commits.
+    archive = io.BytesIO()
+    backup(root, archive)
+    restored = tmp_path / "restored-share-store"
+    archive.seek(0)
+    restore(archive, restored)
+    assert not [p for p in restored.iterdir() if p.name != ".share-store.lock"]
+    token = crm_routes._publish_diary_share(uid, "retry snapshot")
+    assert crm_routes._client_diary_share_token(uid) == token
+    assert crm_routes._resolve_diary_share(token) == (uid, crm_routes._diary_share_html(token))
+    assert crm_routes._diary_share_html(token).read_text(encoding="utf-8") == "retry snapshot"
+    backup(root, io.BytesIO())
+
+
+@pytest.mark.parametrize("fail_suffix", [".html", ".share", ".owner"])
+def test_interrupted_legacy_migration_preserves_stable_link(diary, monkeypatch, fail_suffix):
+    import io
+    from app.client_diary_share_store import backup
+
+    client, _, uid, path = diary
+    token = "M" * 43
+    _write_share(path.parent, uid, token, "legacy snapshot")
+    path.with_suffix(".public").touch()
+    before = {p.name: p.read_bytes() for p in path.parent.iterdir() if p.is_file()}
+    replace = os.replace
+
+    def fail_at_boundary(source, destination):
+        if destination.suffix == fail_suffix:
+            raise OSError("synthetic migration interruption")
+        replace(source, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(crm_routes.os, "replace", fail_at_boundary)
+        with pytest.raises(OSError, match="synthetic migration"):
+            crm_routes._publish_diary_share(uid, "replacement snapshot")
+    assert client.post("/client-diary-share", content="key=" + token).text == "legacy snapshot"
+    assert crm_routes._client_diary_share_token(uid) == token
+    backup(crm_routes.PRIVATE_DIARY_SHARE_DIR, io.BytesIO())
+    assert crm_routes._publish_diary_share(uid, "retry snapshot") == token
+    assert client.post("/client-diary-share", content="key=" + token).text == "retry snapshot"
+    assert {p.name: p.read_bytes() for p in path.parent.iterdir() if p.is_file()} == before
+
+
+def test_real_publish_holds_backup_lock_until_authority_commits(diary, monkeypatch):
+    import io
+    import tarfile
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from app.client_diary_share_store import backup
+
+    client, _, uid, _ = diary
+    login(client)
+    entered = threading.Event()
+    release = threading.Event()
+    backup_started = threading.Event()
+    backup_done = threading.Event()
+    replace = os.replace
+    root = crm_routes.PRIVATE_DIARY_SHARE_DIR
+
+    def pause_html(source, destination):
+        if destination.suffix == ".html":
+            entered.set()
+            if not release.wait(5):
+                raise TimeoutError("test release not received")
+        replace(source, destination)
+
+    def take_backup():
+        output = io.BytesIO()
+        backup_started.set()
+        try:
+            backup(root, output)
+            return output.getvalue()
+        finally:
+            backup_done.set()
+
+    monkeypatch.setattr(crm_routes.os, "replace", pause_html)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        publishing = pool.submit(client.post, f"/admin/api/users/{uid}/diary/share", json=share_payload())
+        try:
+            assert entered.wait(5), "real publisher did not reach HTML replace"
+            archiving = pool.submit(take_backup)
+            assert backup_started.wait(5)
+            assert not backup_done.wait(.2), "backup bypassed the real publisher lock"
+        finally:
+            release.set()
+        result = publishing.result(timeout=10)
+        assert result.status_code == 200
+        archive = archiving.result(timeout=10)
+    token = result.json()["url"].split("#")[1]
+    target = crm_routes._diary_share_html(token)
+    with tarfile.open(fileobj=io.BytesIO(archive)) as saved:
+        assert set(saved.getnames()) == {target.name, target.with_suffix(".owner").name, f"{uid}.share"}
+        assert saved.extractfile(f"{uid}.share").read().decode("ascii") == token
