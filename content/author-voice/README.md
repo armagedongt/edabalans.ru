@@ -72,7 +72,7 @@ python tools/install_edabalans_writer_skill.py --check
 | Новый пост Telegram, личный, познавательный, продающий | `new_material / draft`, обычно `original_composition` | [Оформление, CTA и перелинковка](editorial-linking-v1.md); при продукте — [факты](product-fact-router.md) | `author_workflow.py`; готовый пост не означает отправку в канал |
 | Подводка к статье, продолжение, серия, CTA | Профиль по наличию исходника | Перелинковка + адресный поиск прошлых постов; `platform.content` | `search_author_voice.py`, `author_workflow.py`; сохранить смысловую связь, не придумывать URL |
 | Pikabu: самостоятельный пост, ответ, проверка старого прогноза | Профиль по исходнику, поверхность `pikabu_article` | Единый Писарь; дополнительный `edabalans-pikabu` — только по явному вызову владельца | Существующий [структурный адаптер](pikabu-structure-adapter-v1.md); обычное письмо для Pikabu не требует ручного вызова адаптера |
-| Статья блога, перенос из Tilda / Pikabu / Telegraph | `develop_existing` с узким разрешением для переноса либо `new_material` | [Блоговый маршрут](../../docs/knowledge-base/BLOG_EDITORIAL_WORKFLOW.md), `platform.blog`; общий стандарт статьи | Чистое тело MD, manifest и локальные медиа; текущий выпуск — Git + deploy, не course API |
+| Статья блога, перенос из Tilda / Pikabu / Telegraph | `develop_existing` с узким разрешением для переноса либо `new_material` | [Блоговый маршрут](../../docs/knowledge-base/BLOG_EDITORIAL_WORKFLOW.md), `platform.blog`; общий стандарт статьи | Новая статья — чистое тело MD, manifest и локальные медиа, Git + deploy; редактура зарегистрированной статьи — [серверный черновик и отдельная публикация версии](../../docs/knowledge-base/EDITORIAL_VAULT.md). Manifest владеет названиями, рубриками, CTA и перечнем разрешённых картинок. |
 | Обычная статья МК | Профиль по исходнику, `masterclass_material` | [Редакционный вход МК](../masterclass/editorial/README.md), контекст дня; `products.masterclass.course` | Отдельная статья: `publish_course_material.py list/get/publish`; стабильный `step_id`, pass и версия |
 | Дни МК, названия, порядок, подводки, время, задания | Профиль по исходнику, контекст всего набора | [program.md](../masterclass/editorial/program.md), редакционный вход МК; `products.masterclass.course` | Существующий `scripts.publish_masterclass_editorial` из backend; проверка, затем явная публикация набора. Старые `days/` и `source-current/` не редактируются вместо программы |
 | Анкета МК, саморевью, предложение, DQS / приложение | Режим по назначенному текстовому слою | Редакционный вход МК, существующие коды вопросов / EMBED; профильный продукт владеет логикой | Поддержанные поля — публикатор редакционного набора, не CLI обычной статьи. Новая логика формы, покупок или приложения — отдельная разработка |
@@ -366,5 +366,6 @@ SQLite-индекса, semantic report, analysis state и установленн
 `tools/install_edabalans_writer_skill.py --install`; `--check` только проверяет
 управляемую runtime-копию, package version и SHA-256 всего комплекта. Установщик
 не создаёт hard link на рабочий checkout: незакоммиченная правка одного чата не
-должна менять правила другого. Эти действия относятся к
-обслуживанию модуля и не выполняются внутри обычной писательской задачи.
+должна менять правила другого. Перед первой содержательной работой с текстом или
+источниками в новом чате выполнить `--check` для Писаря и Библиотекаря по AGENTS.md.
+`--install` нужен при устаревшем пакете или после принятого изменения канона.

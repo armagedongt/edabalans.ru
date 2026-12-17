@@ -41,19 +41,23 @@ python -c "from tools.editorial_vault import API; print(API().request('GET', '/a
 включая случаи, когда в среде заданы Basic credentials. Без флага сохраняется
 обычный порядок подключения. Пароли и ключи не экспортируются.
 
-Для обычной SSH-команды или публичного HTTPS GET:
+При временном тайм-ауте SSH banner сначала один раз повторить штатный alias,
+сохраняя Happ. Если не помогло, применить тот же helper из корня актуального
+проекта. Пример для разрешённой SSH-проверки и публичного HTTPS GET:
 
 ```powershell
-$directProxy = 'python "' + (Resolve-Path tools/edabalans_direct_ssh.py).Path + '" %h %p'
-ssh -o "ProxyCommand=$directProxy" -o BatchMode=yes edabalans-prod "hostname"
+$directProxy = ((Get-Command python).Source -replace '\\','/') + ' -I ' + ((Resolve-Path tools/edabalans_direct_ssh.py).Path -replace '\\','/') + ' %h %p'
+ssh -o "ProxyCommand=$directProxy" -o BatchMode=yes -o ConnectTimeout=14 edabalans-prod "hostname"
 python tools/edabalans_direct_ssh.py --https https://похудение-это-есть.рф/health
 ```
 
 OpenSSH сохраняет проверку host key и существующий ключ. HTTPS проверяет сертификат
 и имя сервера; редиректы автоматически не выполняются. При неуспехе прямого
 соединения продолжить обычную диагностику; не отключать проверки доверия, не менять
-DNS/защиту и не включать новые сервисы ради обхода. Утилита предназначена для Windows,
-облачный оператор использует свой действующий маршрут из `OPERATIONS.md`.
+DNS/защиту и не включать новые сервисы ради обхода. Если общий технический сбой
+остаётся, передать его по [маршруту МЕНЕДЖЕРА](../CHAT_WORKSTREAMS.md#карта-ответственности-чатов).
+Утилита предназначена для Windows, облачный оператор использует свой действующий
+маршрут из `OPERATIONS.md`.
 
 - Внешний наблюдатель в Cloudflare проверяет сервер, Telegram и MAX каждые 30 секунд.
 - Три последовательные ошибки одной границы подтверждают аварию; единичная ошибка
