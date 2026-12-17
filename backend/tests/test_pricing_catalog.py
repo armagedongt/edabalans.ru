@@ -1356,10 +1356,13 @@ def test_personal_loyalty_assignment_starts_on_own_account_entry_and_credits_pur
             assert prevented.value.status_code == 409
             policy.start_mode="open"
             db.commit()
-            assign(db, historical)
+            assign(db, historical, discussion_lifetime=True)
             start(db, historical)
             personal_second = build_offers(db, historical, "offers-hub", use_pricing_catalog=True, readonly=True, include_catalog_content=False)
             assert {tuple(card["items"]): card["price"] for card in personal_second["offers"]} == {
                 ("calories",): 1499, ("discussion",): 1499, ("calories", "discussion"): 2499, ("consultation",): 8900}
+            assert personal_second["personal_loyalty"]["discussion_lifetime"] is True
+            assert all(bool(card.get("access_note")) == ("discussion" in card["items"]) for card in personal_second["offers"])
+            assert personal_second["product_presentations"]["discussion"]["access_note"]
     finally:
         app.dependency_overrides.clear()

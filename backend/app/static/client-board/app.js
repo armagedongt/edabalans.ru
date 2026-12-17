@@ -811,12 +811,13 @@ async function mountCurrentOffers(pane,id){
    }).join('');
    const loyalty=data.personal_loyalty;
    const status=loyalty?.status==='pending'?'Акция назначена · ожидает первого входа':loyalty?.status==='active'?'Персональная акция до '+stamp(loyalty.expires_at):loyalty?'Персональная акция завершена':'';
-   panel.innerHTML=[data.stage,data.reason,status].filter(Boolean).map(text=>'<p class="muted">'+escapeHTML(text)+'</p>').join('')+cards+(data.can_assign_loyalty?'<button type="button" class="control" data-assign-loyalty>Акция для прежнего покупателя · 72 часа</button>':'');
+   panel.innerHTML=[data.stage,data.reason,status,loyalty?.discussion_lifetime?'Обсуждения при покупке — бессрочно':''].filter(Boolean).map(text=>'<p class="muted">'+escapeHTML(text)+'</p>').join('')+cards+(data.can_assign_loyalty?'<div class="board-offer-heading-actions board-loyalty-actions"><button type="button" class="control" data-assign-loyalty>Акция для прежнего покупателя · 72 часа</button><label><input type="checkbox" data-loyalty-discussion-lifetime> Бессрочные Обсуждения при покупке</label></div>':'');
    const assign=panel.querySelector('[data-assign-loyalty]');
    if(assign)assign.onclick=async()=>{
-     if(!window.confirm('Назначить персональные цены на 72 часа с первого входа клиента в ЛК?'))return;
+     const discussionLifetime=panel.querySelector('[data-loyalty-discussion-lifetime]').checked;
+     if(!window.confirm('Назначить персональные цены на 72 часа с первого входа клиента в ЛК?'+(discussionLifetime?' Обсуждения при покупке будут бессрочными.':'')))return;
      assign.disabled=true;
-     try{await window.BoardReconciliation.fetchAdmin(base+'/api/'+encodeURIComponent(id)+'/personal-loyalty','POST',{});await mountCurrentOffers(pane,id)}
+     try{await window.BoardReconciliation.fetchAdmin(base+'/api/'+encodeURIComponent(id)+'/personal-loyalty','POST',{discussion_lifetime:discussionLifetime});await mountCurrentOffers(pane,id)}
      catch(error){assign.disabled=false;window.alert(error.message)}
    };
  }catch{

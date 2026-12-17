@@ -452,6 +452,14 @@ async function captureOffers() {
   }
   assert.equal(await pricing.getByRole('heading', {name: 'Вы можете приобрести дополнительно:'}).count(), 1);
   assert.equal(await pricing.locator('.mc-offer-contact').getByRole('link').count(), 2);
+  const lifetimeNote='Доступ к разделу «Обсуждения» по этому предложению — бессрочный.';
+  await page.evaluate(({source,note})=>{
+    const offer={...source.offers[0],code:'loyalty:test:discussion',items:['discussion'],title:'Раздел «Обсуждения»',access_note:note};
+    const data={...source,offers:[offer],product_presentations:{discussion:{name:offer.title,canonical_html:'<p>Обычный срок — 30 дней.</p>',access_note:note}},product_offer_actions:{discussion:[{offer_code:offer.code,composition:'single',price:1499,saving:1401,standard_price:2900,saving_percent:48,title:offer.title}]}};
+    const view=window.EdabalansMasterclassOfferView, container=document.createElement('div');container.id='lifetime-check';
+    container.innerHTML=view.markup(data)+view.productPresentationMarkup(data,'discussion',false);document.body.appendChild(container);
+  },{source:offerData,note:lifetimeNote});
+  assert.equal(await page.locator('#lifetime-check').getByText(lifetimeNote,{exact:true}).count(),2);
   await page.close();
 }
 

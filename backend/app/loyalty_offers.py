@@ -15,6 +15,7 @@ from app.payment_metrics import CONFIRMED_PAYMENT_STATUSES
 STAGE = "personal_loyalty"
 PREFIX = "loyalty:"
 DURATION = timedelta(hours=72)
+LIFETIME_DISCUSSION_NOTE = "Доступ к разделу «Обсуждения» по этому предложению — бессрочный."
 SELF_PRODUCTS = (*DIGITAL_OFFER_PRODUCT_CODES, "discussion")
 
 
@@ -48,7 +49,7 @@ def window_for(db: Session, user: User, *, include_pending=False):
     return None
 
 
-def assign(db: Session, user: User):
+def assign(db: Session, user: User, *, discussion_lifetime: bool = False):
     from fastapi import HTTPException
 
     db.scalar(select(User).where(User.id == user.id).with_for_update())
@@ -57,7 +58,8 @@ def assign(db: Session, user: User):
     row = stored_window(db, user.id)
     if row is None:
         row = UserOffer(user_id=user.id, stage_code=STAGE, status="pending",
-                        started_at=datetime.now(timezone.utc), snapshot={"prices": [total_price(n) for n in range(1, 6)]})
+                        started_at=datetime.now(timezone.utc), snapshot={"prices": [total_price(n) for n in range(1, 6)],
+                                                                         "discussion_lifetime": discussion_lifetime})
         db.add(row)
         db.flush()
     return row
@@ -80,11 +82,23 @@ def status_payload(row):
         return None
     active = row.expires_at is not None and utc(row.expires_at) > datetime.now(timezone.utc)
     return {"status": "pending" if row.status == "pending" else "active" if active else "expired",
-            "expires_at": utc(row.expires_at).isoformat() if row.expires_at else None}
+            "expires_at": utc(row.expires_at).isoformat() if row.expires_at else None,
+            "discussion_lifetime": has_lifetime_discussion(row)}
 
 
 def campaign_code(row):
     return f"{PREFIX}{row.id}:"
+
+
+def has_lifetime_discussion(row):
+    return bool(row and row.snapshot.get("discussion_lifetime") is True)
+
+
+def lifetime_discussion_for_checkout(db: Session, checkout: OfferCheckout | None) -> bool:
+    if checkout is None or "discussion" not in checkout.items or not checkout.offer_code.startswith(PREFIX):
+        return False
+    row = stored_window(db, checkout.user_id)
+    return has_lifetime_discussion(row) and checkout.offer_code.startswith(campaign_code(row))
 
 
 def cards_for(db, user, row, owned, products, catalog, focus, consultation_allowed, ordinary_consultation):
@@ -125,6 +139,7 @@ def cards_for(db, user, row, owned, products, catalog, focus, consultation_allow
                           "description": products[code]["description"] if single else "",
                           "details": [bundle_detail(item, products) for item in combination],
                           "items": list(combination), "price": price,
+                          **({"access_note": LIFETIME_DISCUSSION_NOTE} if "discussion" in combination and has_lifetime_discussion(row) else {}),
                           "standard_price": sum(int(catalog[f"product.{item}"].sale_amount) for item in combination),
                           "price_entry_code": f"product.{code}" if single else None})
     focusable = list(missing)

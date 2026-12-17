@@ -203,7 +203,7 @@
       return '<article class="mc-offer-card mc-offer-card--compact' + featured + (bundle ? ' mc-offer-card--bundle' : '') + '">'
         + '<div class="mc-offer-name"><div class="mc-offer-heading"><h3>' + esc(title) + '</h3>' +
         (bundle ? '<span class="mc-offer-bundle-label">' + (offer.saving > 0 ? 'Набором дешевле' : 'Набор') + '</span>' : info) + '</div>' +
-        (bundle ? offerChecklist(contents) : '') + description + '</div>' +
+        (bundle ? offerChecklist(contents) : '') + description + (offer.access_note ? '<p>'+esc(offer.access_note)+'</p>' : '') + '</div>' +
         '<div class="mc-offer-pricing"><strong class="offer-price">' + money(offer.price) + '</strong>' +
         '<button type="button" class="mc-offer-buy" data-offer="' + esc(offer.code) + '" data-offer-title="' + esc(title) +
         '" data-offer-amount="' + esc(offer.price) + '" data-staged="' + String(Boolean(data.staged_upsells)) +
@@ -248,7 +248,7 @@
           + '</span><span class="offer-saving">Выгода ' + action.saving_percent + '%</span></span>'
         : '';
       const price = esc(money(action.price));
-      return '<div class="mc-product-action"><p><span>' + note + '</span>' + saving + '</p>'
+      return '<div class="mc-product-action"><p><span>' + note + '</span>' + saving + (card?.access_note && !product.access_note ? '<span class="mc-loyalty-access-note">'+esc(card.access_note)+'</span>' : '') + '</p>'
         + '<button type="button" class="mc-product-buy" data-product-buy="' + esc(action.offer_code)
         + '" data-offer-title="' + esc(title) + '" data-offer-amount="' + esc(action.price)
         + '" data-staged="' + String(Boolean(data.staged_upsells)) + '" data-offer-price="' + price
@@ -258,7 +258,7 @@
     return '<section class="mc-product-sheet ' + (product.canonical_html ? 'has-canonical-program-card' : '') + '">'
       + (dialogHeading ? '' : '<h1>' + esc(product.name) + '</h1>')
       + (product.canonical_html || plainDescription ? '' : '<p class="lead">' + esc(product.description) + '</p>')
-      + presentation + timer + (buttons ? '<section class="mc-product-actions">' + buttons + '</section>' : '') +
+      + (product.access_note ? '<p><strong>'+esc(product.access_note)+'</strong></p>' : '') + presentation + timer + (buttons ? '<section class="mc-product-actions">' + buttons + '</section>' : '') +
       offerContactMarkup() + '</section>';
   }
   window.EdabalansMasterclassOfferView={markup:offerMarkup,productPresentationMarkup:productPresentationMarkup,headerMarkup:offerPageHeaderMarkup,showAccountProduct:showAccountProduct,openProduct:openOfferProduct,openPreview:openOfferPreview,checkout:nativeCheckout};

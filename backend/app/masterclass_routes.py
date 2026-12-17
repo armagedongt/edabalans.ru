@@ -2273,7 +2273,8 @@ def build_offers(
     pricing_preview: tuple[PricingVersion, dict[str, PriceEntry]] | None = None,
     loyalty_preview: bool = False,
 ) -> dict:
-    from app.loyalty_offers import STAGE as LOYALTY_STAGE, cards_for, status_payload, window_for
+    from app.loyalty_offers import (STAGE as LOYALTY_STAGE, LIFETIME_DISCUSSION_NOTE, cards_for,
+                                   has_lifetime_discussion, status_payload, window_for)
 
     loyalty = (window_for(db, user, include_pending=loyalty_preview) if user is not None
                and stage_override is None and owned_resources_override is None and pricing_preview is None
@@ -2771,6 +2772,8 @@ def build_offers(
         html, version = read_public_site_article(db, product_code)
         product_presentations[product_code]["canonical_html"] = html
         product_presentations[product_code]["canonical_version"] = version
+    if has_lifetime_discussion(loyalty) and "discussion" in product_presentations:
+        product_presentations["discussion"]["access_note"] = LIFETIME_DISCUSSION_NOTE
     product_offer_actions: dict[str, list[dict]] = {code: [] for code in visible_product_codes}
     for card in visible_cards:
         for product_code in card["items"]:

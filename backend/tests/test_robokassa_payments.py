@@ -2875,3 +2875,52 @@ def test_personal_loyalty_checkout_preserves_amount_and_grants_right_once(monkey
             assert db.scalar(select(MasterclassNotification)).status == "skipped"
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("lifetime, ordinary", [(False, False), (True, False), (True, True)])
+def test_loyalty_discussion_duration_is_bound_to_confirmed_checkout(monkeypatch, lifetime, ordinary):
+    from app.loyalty_offers import assign, campaign_code, start, stored_window, STAGE
+
+    client, factory, key = make_client(test_mode=False)
+    seed_catalog(factory)
+    try:
+        with factory() as db:
+            discussion = Resource(code="ACCESS_MASTERCLASS_DISCUSSION", name="Обсуждения")
+            user=User(data_origin="native",first_seen_at=datetime.now(timezone.utc))
+            db.add_all([discussion,user])
+            db.flush()
+            user_id, discussion_id=user.id, discussion.id
+            resource=db.scalar(select(Resource).where(Resource.code=="ACCESS_MASTERCLASS"))
+            db.add_all([UserEmail(user_id=user.id,email_original="loyal-d@example.test",email_normalized="loyal-d@example.test",source="test",verification_status="verified"),
+                        UserAccess(user_id=user.id,resource_id=resource.id,source="manual",granted_at=datetime.now(timezone.utc)),
+                        AccountCredential(user_id=user.id,password_hash="unused",password_version=1,issued_via="test"),
+                        AccountSession(user_id=user.id,token_hash=token_hash("loyal-d-session"),password_version=1,expires_at=datetime.now(timezone.utc)+timedelta(days=1))])
+            db.commit()
+            row=assign(db,user,discussion_lifetime=lifetime)
+            row=start(db,user)
+            code="single:discussion" if ordinary else campaign_code(row)+"discussion"
+            expiry=row.expires_at.isoformat()
+        client.cookies.set(COOKIE_NAME,"loyal-d-session")
+        def current_offer(db,user,placement,**kwargs):
+            return {"staged_upsells":True,"stage":STAGE,"expires_at":expiry,"pricing_version_id":None,
+                    "offers":[{"code":code,"title":"Обсуждения","items":["discussion"],"price":1499}]}
+        monkeypatch.setattr("app.robokassa_routes.build_offers",current_offer)
+        result=client.post("/api/payments/robokassa/account-offers/checkout",json={"offer_code":code,"expected_price":1499,"accept_offer":True,"data_consent":True},headers={"Origin":"https://app.edabalans.ru"})
+        assert result.status_code==200,result.text
+        if lifetime and not ordinary:
+            with factory() as db:
+                stored_window(db,user_id).expires_at=datetime.now(timezone.utc)-timedelta(seconds=1)
+                db.commit()
+        callback=signed_result(key,result.json()["invoice_id"],"1499.00")
+        for _ in range(2):
+            assert client.post("/integrations/robokassa/result2",content=callback).status_code==200
+        with factory() as db:
+            rights=db.scalars(select(UserAccess).where(UserAccess.user_id==user_id,UserAccess.resource_id==discussion_id)).all()
+            assert len(rights)==1
+            right=rights[0]
+            if lifetime and not ordinary:
+                assert right.expires_at is None
+            else:
+                assert right.expires_at-right.granted_at==timedelta(days=30)
+    finally:
+        app.dependency_overrides.clear()

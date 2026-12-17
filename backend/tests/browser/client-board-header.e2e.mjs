@@ -19,6 +19,7 @@ const salesRequests=[];
 let loyaltyAssigned=false;
 const lettersRequested=[];
 const archivedLetter='00000000-0000-4000-8000-000000000103';
+let loyaltyLifetime=false;
 const preview=process.env.CRM_BOARD_PREVIEW_PORT;
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost'), board='/admin/client-board/';
@@ -26,12 +27,12 @@ const server=createServer(async(req,res)=>{
   res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});
   res.end(type==='application/json'?JSON.stringify(body):body);
  };
- if(req.method==='POST'&&url.pathname===board+'api/'+buyer+'/personal-loyalty'){assert.equal(req.headers['x-client-board-request'],'1');loyaltyAssigned=true;return reply({personal_loyalty:{status:'pending',expires_at:null}})}
+ if(req.method==='POST'&&url.pathname===board+'api/'+buyer+'/personal-loyalty'){assert.equal(req.headers['x-client-board-request'],'1');const parts=[];for await(const part of req)parts.push(part);loyaltyLifetime=JSON.parse(Buffer.concat(parts).toString()).discussion_lifetime;assert.equal(typeof loyaltyLifetime,'boolean');loyaltyAssigned=true;return reply({personal_loyalty:{status:'pending',expires_at:null,discussion_lifetime:loyaltyLifetime}})}
  if(req.method!=='GET')return reply({detail:'Просмотр без записи'},'application/json',405);
  if(url.pathname===board+'api')return reply({clients:[roster],leadCount:1,today,paymentNotifications:[]});
  if(url.pathname===board+'api/leads')return reply([people[lead]]);
  if(url.pathname===board+'api/'+buyer+'/current-offers')return reply({
-  stage:loyaltyAssigned?'Персональное предложение':'Итоговые цены',final:!loyaltyAssigned,can_assign_loyalty:!loyaltyAssigned,personal_loyalty:loyaltyAssigned?{status:'pending',expires_at:null}:null,offers:[{title:'Пакет рецептов',amount:loyaltyAssigned?2499:4000,items:['Система рецептов','Обсуждения'],package:true,expires:null}],
+  stage:loyaltyAssigned?'Персональное предложение':'Итоговые цены',final:!loyaltyAssigned,can_assign_loyalty:!loyaltyAssigned,personal_loyalty:loyaltyAssigned?{status:'pending',expires_at:null,discussion_lifetime:loyaltyLifetime}:null,offers:[{title:'Пакет рецептов',amount:loyaltyAssigned?2499:4000,items:['Система рецептов','Обсуждения'],package:true,expires:null}],
  });
  if(url.pathname===board+'api/'+buyer)return reply({payments:[],bought:[],days:courseDays,openCourseCodes:['ACCESS_MASTERCLASS'],support:true,offers:[],notes:[]});
  if(url.pathname.endsWith('/course-progress'))return reply({user_id:url.pathname.split('/').at(-2),courses:[]});
@@ -74,7 +75,7 @@ try {
   const browser=await engine.launch();
   try{
    for(const width of [320,390,768,981,1024,1440,1920]){
-    loyaltyAssigned=false;
+    loyaltyAssigned=false;loyaltyLifetime=false;
     const page=await browser.newPage({viewport:{width,height:900}});
     page.setDefaultTimeout(7500);
     const errors=[];
@@ -153,9 +154,12 @@ try {
      await current.getByText('Пакет рецептов',{exact:true}).waitFor();
      assert.match(await current.textContent(), /Пакет .*Система рецептов.*Обсуждения.*Финальная цена.*4\s000/);
      assert.equal(await page.getByRole('button',{name:'Персональное предложение'}).getAttribute('data-action'),'offer-client');
+     if(width===390)await current.getByRole('checkbox',{name:'Бессрочные Обсуждения при покупке'}).check();
      page.once('dialog',dialog=>dialog.accept());
      await current.getByRole('button',{name:'Акция для прежнего покупателя · 72 часа'}).click();
      await current.getByText('Акция назначена · ожидает первого входа',{exact:true}).waitFor();
+     assert.equal(loyaltyLifetime,width===390);
+     assert.equal(await current.getByText('Обсуждения при покупке — бессрочно',{exact:true}).count(),width===390?1:0);
      assert.equal(await current.getByRole('button',{name:'Акция для прежнего покупателя · 72 часа'}).count(),0);
      if(output)await page.screenshot({path:output+'/'+engine.name()+'-offers-'+width+'.png'});
     }

@@ -648,6 +648,9 @@ def grant_payment_access(
             for rule in active_access_rules(db, payment.product_id, occurred_at)
         ]
 
+    from app.loyalty_offers import lifetime_discussion_for_checkout
+
+    lifetime_discussion = lifetime_discussion_for_checkout(db, checkout)
     access_granted = False
     for resource_id, source in resource_sources:
         resource_code = db.scalar(select(Resource.code).where(Resource.id == resource_id))
@@ -694,7 +697,7 @@ def grant_payment_access(
                 source_payment_id=payment.id,
                 source=source,
                 granted_at=access_starts_at,
-                expires_at=access_starts_at + DISCUSSION_ACCESS_DURATION if resource_code == DISCUSSION_ACCESS else None,
+                expires_at=access_starts_at + DISCUSSION_ACCESS_DURATION if resource_code == DISCUSSION_ACCESS and not lifetime_discussion else None,
             )
         )
         access_granted = True

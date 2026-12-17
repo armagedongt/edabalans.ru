@@ -552,6 +552,8 @@ button.access-toggle:active:not(:disabled){transform:translateY(0) scale(.97)}
 .notification-block .item > .task-actions{grid-column:1;justify-self:end}
 .board-offer-heading-actions,.contact-actions{display:flex;align-items:center;gap:5px}
 .board-offer-heading-actions .control{font:700 12px/1.2 Manrope,sans-serif;min-height:34px}
+.board-loyalty-actions{flex-wrap:wrap;gap:8px}
+.board-loyalty-actions label{display:flex;align-items:center;gap:6px;max-width:100%;font-size:13px}
 .contact-grid{grid-template-columns:minmax(0,1fr)}
 .contact-line{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:7px}
 .contact-line > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

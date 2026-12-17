@@ -724,8 +724,13 @@ def require_board_write(request):
         raise HTTPException(403, "Требуется заголовок X-Client-Board-Request", headers=HEADERS)
 
 
+class LoyaltyAssignmentIn(BaseModel):
+    discussion_lifetime: StrictBool = False
+
+
 @router.post("/api/{user_id}/personal-loyalty")
-def board_assign_loyalty(user_id: UUID, request: Request, _: str = Depends(require_admin), db: Session = Depends(get_db)):
+def board_assign_loyalty(user_id: UUID, request: Request, body: LoyaltyAssignmentIn | None = None,
+                         _: str = Depends(require_admin), db: Session = Depends(get_db)):
     from app.loyalty_offers import assign, status_payload
 
     require_board_write(request)
@@ -734,7 +739,7 @@ def board_assign_loyalty(user_id: UUID, request: Request, _: str = Depends(requi
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(404, "Карточка не найдена")
-    row = assign(db, user)
+    row = assign(db, user, discussion_lifetime=body.discussion_lifetime if body else False)
     db.commit()
     return reply({"personal_loyalty": status_payload(row)})
 
