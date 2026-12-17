@@ -5,7 +5,7 @@
 используется закрытой страницей `/mk1`, Tilda checkout и прямым тестовым checkout
 Robokassa
 Владелец содержания: Сергей Воронцов
-Проверено: 12.09.2026
+Проверено: 17.12.2026
 Источники: `PRODUCTS.md`, `ACCESS_RULES.md`, `../TILDA_PAYMENTS.md`,
 `../ROBOKASSA_PAYMENTS.md`,
 `../../backend/app/pricing_routes.py`, `../../backend/app/pricing_service.py`
