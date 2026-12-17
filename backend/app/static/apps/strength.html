@@ -1691,7 +1691,7 @@
 }
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261217-journal-window">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261217-dialog-consistency">
 <script src="/assets/strength-journal-model.js?v=20261215-stable-workout-order"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js?v=20261215-guided"></script>
@@ -5232,7 +5232,7 @@ function renderTemplateManager(){
       html+='<div class="st-template-exercises" data-board-list="'+id+'" aria-label="Упражнения · '+esc(t.title)+'">';
       items.forEach(function(item){var ex=esc(item.exercise_id);html+='<div class="st-template-exercise" data-board-exercise="'+ex+'"><button type="button" class="st-template-drag" data-board-handle aria-grabbed="false" aria-label="Переместить '+esc(exerciseDisplayName(item,item.exercise_name))+'" title="Перетащите или используйте стрелки">⋮⋮</button><button type="button" class="st-template-copy" data-exercise-id="'+ex+'" onclick="ST.boardCopy(this.dataset.exerciseId)" aria-label="Скопировать упражнение" title="Скопировать упражнение">⧉</button><span>'+exerciseNameHtml(item,item.exercise_name)+'</span><button type="button" class="st-exercise-info st-template-info" data-exercise-id="'+ex+'" onclick="ST.openExerciseInfo(this.dataset.exerciseId,'+id+')" aria-label="Информация об упражнении '+esc(exerciseDisplayName(item,item.exercise_name))+'">i</button><button class="st-template-remove" data-exercise-id="'+ex+'" onclick="ST.boardRemove('+id+',this.dataset.exerciseId)" aria-label="Убрать из шаблона">×</button></div>';});
       if(app.boardClipboard)html+='<button type="button" class="st-template-exercise st-template-paste" onclick="ST.boardPaste('+id+')" '+(items.some(function(item){return item.exercise_id===app.boardClipboard;})?'disabled':'')+'><span class="st-template-paste-icon" aria-hidden="true">⧉</span><span>Вставить: '+esc(exerciseDisplayName(catalogItemById(app.boardClipboard)||{exercise_name:app.boardClipboard}))+'</span></button>';
-      html+='</div><div class="st-template-add">'+(app.boardCustomType===id?'<form onsubmit="event.preventDefault();ST.boardCreate('+id+',this)"><label>Своё упражнение<input class="st-template-search" data-board-custom="'+id+'" required maxlength="120" placeholder="Полное название упражнения" value="'+esc(app.boardCustomName||'')+'" oninput="ST.boardCustomName(this.value)"></label><div class="st-energy-fields">'+energyFields()+'</div><div class="st-template-create-actions"><button class="st-modal-btn st-modal-save" type="submit">Добавить</button><button class="st-modal-btn" type="button" onclick="ST.boardCloseSearch()">Отмена</button></div></form>':app.boardSearchType===id?'<input class="st-template-search" data-board-search="'+id+'" aria-label="Найти упражнение для '+esc(t.title)+'" placeholder="Название упражнения" value="'+esc(app.boardSearchQuery)+'" oninput="ST.boardSearch(this)" onkeydown="if(event.key===\'ArrowDown\'){event.preventDefault();var first=this.parentNode.querySelector(\'[data-board-option]\');if(first)first.focus();}else if(event.key===\'Escape\'){event.stopPropagation();ST.boardCloseSearch();}"><div class="st-template-search-results" data-board-results="'+id+'">'+templateBoardResults(id,app.boardSearchQuery)+'</div>':'<button class="st-template-add-button" onclick="ST.boardOpenSearch('+id+')">＋ Добавить упражнение</button>')+'</div></section>';
+      html+='</div><div class="st-template-add">'+(app.boardCustomType===id?'<form onsubmit="event.preventDefault();ST.boardCreate('+id+',this)"><label>Своё упражнение<input class="st-template-search" data-board-custom="'+id+'" required maxlength="120" placeholder="Полное название упражнения" value="'+esc(app.boardCustomName||'')+'" oninput="ST.boardCustomName(this.value)"></label><div class="st-energy-fields">'+energyFields()+'</div><div class="st-template-create-actions"><button class="st-modal-btn st-modal-save ed-primary-action" type="submit">Добавить</button><button class="st-modal-btn" type="button" onclick="ST.boardCloseSearch()">Отмена</button></div></form>':app.boardSearchType===id?'<input class="st-template-search" data-board-search="'+id+'" aria-label="Найти упражнение для '+esc(t.title)+'" placeholder="Название упражнения" value="'+esc(app.boardSearchQuery)+'" oninput="ST.boardSearch(this)" onkeydown="if(event.key===\'ArrowDown\'){event.preventDefault();var first=this.parentNode.querySelector(\'[data-board-option]\');if(first)first.focus();}else if(event.key===\'Escape\'){event.stopPropagation();ST.boardCloseSearch();}"><div class="st-template-search-results" data-board-results="'+id+'">'+templateBoardResults(id,app.boardSearchQuery)+'</div>':'<button class="st-template-add-button" onclick="ST.boardOpenSearch('+id+')">＋ Добавить упражнение</button>')+'</div></section>';
 
     });
     html+='</div>';
@@ -5351,9 +5351,12 @@ function mountTemplateBoard(){
 }
 function renderTemplateBoardStatus(){
   var el=root.querySelector('#st-template-board-status');if(!el)return;
-  if(typeof StrengthTemplateBoard==='undefined'||!templateBoardReady()){el.className=app.boardError?'error':'';el.textContent=app.boardError?'Редактор не загружен':'Загружаю…';return;}
+  if(typeof StrengthTemplateBoard==='undefined'||!templateBoardReady()){el.className=app.boardError?'error':'';el.dataset.state='';el.title='';el.textContent=app.boardError?'Редактор не загружен':'Загружаю…';return;}
   el.className=app.saveError?'error':'';
-  el.innerHTML=app.saveError?'Изменения не сохранены · '+esc(saveErrorText())+(hasSaveConflict()?' <button onclick="ST.reloadCurrent()">Загрузить актуальное</button>':' <button onclick="ST.retrySave()">Повторить</button>'):(app.templateSavePending||app.templateSaveRunning||app.managerSaveRunning||app.managerSavePending?'Сохраняю…':Date.now()<app.savedUntil?'Сохранено':'');
+  var status=app.saveError?'':(app.templateSavePending||app.templateSaveRunning||app.managerSaveRunning||app.managerSavePending?'Сохраняю…':Date.now()<app.savedUntil?'Сохранено':'');
+  el.dataset.state=status==='Сохранено'?'saved':status?'saving':'';
+  el.title=status;
+  el.innerHTML=app.saveError?'Изменения не сохранены · '+esc(saveErrorText())+(hasSaveConflict()?' <button onclick="ST.reloadCurrent()">Загрузить актуальное</button>':' <button onclick="ST.retrySave()">Повторить</button>'):status;
 }
 
 function queueTemplateSave(changes){
@@ -6149,7 +6152,7 @@ function showEditorDialog(title,message,action,onSubmit,initialName){
     (message?'<p class="st-removal-note" id="st-action-description">'+esc(message)+'</p>':'')+
     (editingName?'<input class="st-modal-input" aria-label="Новое название упражнения" aria-describedby="st-action-error" value="'+esc(initialName)+'" required maxlength="120" autofocus><p class="st-date-error" id="st-action-error" role="alert"></p>':'')+
     '<div class="st-modal-actions"><button type="button" class="st-modal-btn st-modal-close" '+(editingName?'':'autofocus')+'>Отмена</button>'+
-    '<button type="submit" class="st-modal-btn '+(editingName?'st-modal-save':'st-remove-danger')+'">'+esc(action)+'</button></div></form>';
+    '<button type="submit" class="st-modal-btn '+(editingName?'st-modal-save ed-primary-action':'st-remove-danger')+'">'+esc(action)+'</button></div></form>';
   var nameField=dialog.querySelector('input');
   if(nameField)nameField.oninput=function(){nameField.removeAttribute('aria-invalid');nameField.nextElementSibling.textContent='';};
   var closeDialog=function(){dialog.close();};
@@ -6288,11 +6291,11 @@ function renderWorkoutTimePopup(draft){
     '<label>Сколько минут тренировались?<input class="st-input" name="minutes" type="number" min="1" max="1440" step="1" inputmode="numeric"'+
     (finishing?' required':'')+' value="'+esc(draft.minutes??'')+'"></label>'+
     '<div class="st-modal-actions">'+(finishing
-      ? '<button type="submit" class="st-modal-btn st-modal-save">Сохранить</button>'+
+      ? '<button type="submit" class="st-modal-btn st-modal-save ed-primary-action">Сохранить</button>'+
         '<button type="button" class="st-modal-btn st-time-skip" onclick="ST.finishGuidedWithoutDuration()">Без времени</button>'+
         '<button type="button" class="st-modal-btn st-time-cancel" onclick="ST.cancelGuidedWorkout(false)">Отменить тренировку</button>'
       : '<button type="button" class="st-modal-btn" onclick="ST.closeModal()">Отмена</button>'+
-        '<button type="submit" class="st-modal-btn st-modal-save">Сохранить</button>')+'</div></form>');
+        '<button type="submit" class="st-modal-btn st-modal-save ed-primary-action">Сохранить</button>')+'</div></form>');
 }
 
 function renderModal(){
@@ -6319,7 +6322,7 @@ function renderModal(){
       '<label data-active="'+(modal.bound===key)+'">'+label+'<input name="'+key+'" inputmode="numeric" placeholder="дд.мм.гггг" maxlength="10" value="'+esc(modal.range[key])+'" onfocus="ST.focusStatsBound(this)" oninput="ST.draftStatsBound(this)"></label>').join('');
     return analyticsDialog('Период статистики',
       '<form class="st-stats-range-editor" onsubmit="ST.applyStatsDate(event)"><div class="st-date-range-entry">'+fields+'</div>'+renderDatePicker(modal)+
-      '<p class="st-date-error" role="alert"></p><div class="st-modal-actions"><button type="submit" class="st-modal-btn st-modal-save">Применить</button></div></form>');
+      '<p class="st-date-error" role="alert"></p><div class="st-modal-actions"><button type="submit" class="st-modal-btn st-modal-save ed-primary-action">Применить</button></div></form>');
   }
   if(app.modal?.type==='exerciseMove'){
     var move=app.modal,source=modalWorkout();
@@ -6371,7 +6374,7 @@ function renderModal(){
 
   if(app.modal && app.modal.type==='confirmDelivery'){
     var delivery=app.modal,heading=delivery.exerciseId?'Отправить план упражнения':'Отправить план тренировки';
-    return analyticsDialog(heading,'<p class="st-delivery-title">'+esc(delivery.title)+'</p><div id="st-delivery-messenger"></div><div class="st-modal-actions"><button class="st-modal-btn st-modal-save" data-confirm-delivery disabled onclick="ST.confirmPlanDelivery()">Отправить</button></div>');
+    return analyticsDialog(heading,'<p class="st-delivery-title">'+esc(delivery.title)+'</p><div id="st-delivery-messenger"></div><div class="st-modal-actions"><button class="st-modal-btn st-modal-save ed-primary-action" data-confirm-delivery disabled onclick="ST.confirmPlanDelivery()">Отправить</button></div>');
 
   }
   if(app.modal && app.modal.type==='templates')return renderTemplateManager();
@@ -6395,7 +6398,7 @@ function renderModal(){
           '<p id="st-add-user-error" class="st-date-error" role="alert"></p>'+
           '<div class="st-modal-actions">'+
             '<button class="st-modal-btn st-modal-close" onclick="ST.closeModal()">Отмена</button>'+
-            '<button class="st-modal-btn st-modal-save" onclick="ST.addUser()">Добавить</button>'+
+            '<button class="st-modal-btn st-modal-save ed-primary-action" onclick="ST.addUser()">Добавить</button>'+
           '</div>'+
         '</div>'+
       '</div>'
@@ -6430,7 +6433,7 @@ function renderModal(){
           '</div>'+
           '<div class="st-modal-actions">'+
             '<button type="button" class="st-modal-btn st-modal-close" onclick="ST.closeModal()">Закрыть</button>'+
-            '<button type="button" class="st-modal-btn st-modal-save" onclick="ST.saveNote()">Сохранить</button>'+
+            '<button type="button" class="st-modal-btn st-modal-save ed-primary-action" onclick="ST.saveNote()">Сохранить</button>'+
           '</div>'+
         '</section>'+
       '</div>'
@@ -6450,7 +6453,7 @@ function renderModal(){
   if(app.modal.type === 'tutorial'){
     return '<section class="st-tutorial-frame" role="dialog" aria-modal="true" aria-label="Как пользоваться тренировками">'+
       renderInternalHeader('Как пользоваться тренировками',{close:true,backLabel:'Закрыть справку',active:'tutorial'})+
-      '<iframe src="/assets/strength-tutorial/index.html?v=18" title="Справка по силовым тренировкам" onload="ST.alignTutorialHeader(this)"></iframe></section>';
+      '<iframe src="/assets/strength-tutorial/index.html?v=19" title="Справка по силовым тренировкам" onload="ST.alignTutorialHeader(this)"></iframe></section>';
   }
 
   if(app.modal.type === 'exerciseInfo'){
@@ -6514,7 +6517,7 @@ function renderModal(){
   }
 
   if(app.modal.type === 'removeExercise'){
-    return '<div class="st-modal-bg"><div class="st-modal"><div class="st-modal-title">Убрать упражнение?</div><div class="st-modal-sub">Точно убрать упражнение из шаблона '+app.workoutType+'? Общая история упражнения сохранится.</div><div class="st-modal-actions"><button class="st-modal-btn st-modal-close" onclick="ST.closeModal()">Оставить</button><button class="st-modal-btn st-modal-save" onclick="ST.confirmRemoveExercise()">Убрать</button></div></div></div>';
+    return '<div class="st-modal-bg"><div class="st-modal"><div class="st-modal-title">Убрать упражнение?</div><div class="st-modal-sub">Точно убрать упражнение из шаблона '+app.workoutType+'? Общая история упражнения сохранится.</div><div class="st-modal-actions"><button class="st-modal-btn st-modal-close" onclick="ST.closeModal()">Оставить</button><button class="st-modal-btn st-remove-danger" onclick="ST.confirmRemoveExercise()">Убрать</button></div></div></div>';
   }
 
   if(
@@ -6539,7 +6542,7 @@ function renderModal(){
           '<div class="st-modal-title">Сначала укажите дату тренировки</div>'+
           '<div class="st-modal-sub">После выбора даты можно вводить факт и RPE, отмечать выполненные подходы. План можно редактировать без даты.</div>'+
           '<div class="st-modal-actions">'+
-            '<button class="st-modal-btn st-modal-save" onclick="ST.closeModal()">Понятно</button>'+
+            '<button class="st-modal-btn st-modal-save ed-primary-action" onclick="ST.closeModal()">Понятно</button>'+
           '</div>'+
         '</div>'+
       '</div>'

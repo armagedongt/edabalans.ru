@@ -61,6 +61,8 @@ try {
     await iframe.locator('#lesson-title').filter({hasText:content.screens[0].title}).waitFor();
     assert.equal(await iframe.locator('select').count(), 0);
     assert(await iframe.locator('#close-tutorial').isVisible());
+    assert.equal(await iframe.locator('#close-tutorial').evaluate(el => getComputedStyle(el).color),
+      'rgb(172, 53, 73)', 'Tutorial close uses the standard dialog close color');
     for (let index = 0; index < content.screens.length; index++) {
       assert.equal(await iframe.locator('#counter').textContent(), `${index + 1} / ${content.screens.length}`);
       assert.equal(await iframe.locator('h1').textContent(), content.screens[index].title);
