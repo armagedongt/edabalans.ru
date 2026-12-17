@@ -6,11 +6,13 @@ const assets=new URL('../../app/static/',import.meta.url);
 const html=await readFile(new URL('apps/strength.html',assets),'utf8');
 const origin='http://127.0.0.1:8823';
 const workoutTypes=[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}];
-const exercise={exercise_id:'bench-press',exercise_name:'Жим штанги',source:'base',active:true,sort_order:1};
+const exercise={exercise_id:'bench-press',exercise_name:'Жим штанги',source:'base',active:true,sort_order:1,energy_category:'medium',energy_unit:'reps'};
 const otherExercise={exercise_id:'reverse-fly',exercise_name:'Разведение рук',source:'base',sort_order:2};
 const user={user_id:'fixture',email:'future@example.test',can_coach:true,can_calculate_progression:true};
 const clientId='11111111-2222-4333-8444-555555555555';
-let version=1,writes=[],mixedStats=false;
+let version=1,writes=[],mixedStats=false,energyAvailable=true;
+const energyRules={categories:{medium:{seconds:3,rest:120,met_points:1}},setup:5,transition:120,preparation:60,finish:60,
+  warmup_rest:60,warmup_weight:.5,warmup_work_rpe:8,slowdown:{},met_base:5,recovery_percent:10,rounding_kcal:5};
 let sessions=[
   {session_id:'not-in-current-template',workout_type:1,session_number:73,date:'2026-12-01',source:'app',weight:15},
   {session_id:'dated-empty',workout_type:2,session_number:74,date:'2026-12-02',source:'app',weight:''},
@@ -57,6 +59,7 @@ try {
       ]}});
     }
     if(url.pathname==='/api/apps/strength'){
+      if(request.method()==='GET'&&url.searchParams.get('action')==='getWorkoutEnergy')return energyAvailable?route.fulfill({json:{ok:true,version:1,rules:energyRules,basal_profile:{gender:'Мужчина',weight:75,height:180,age:40,fat_percent:20}}}):route.fulfill({status:503,json:{detail:'Rules unavailable'}});
       if(request.method()==='GET')return route.fulfill({json:{ok:true,user,workout:workout(Number(url.searchParams.get('type'))||1,url.searchParams.has('catalog_only'))}});
       const body=request.postDataJSON();
       writes.push(body);
@@ -349,7 +352,12 @@ try {
   assert.notEqual(writes.at(-1).session.session_id,'done');
   assert.equal(writes.at(-1).session.date,'');
   await page.getByRole('button',{name:'По тренировкам',exact:true}).click();
-  await page.locator('.st-date-cell [data-workout-id="done"]').click();
+  const doneHeader=page.locator('.st-date-cell [data-workout-id="done"]');
+  await doneHeader.locator('.st-workout-minutes').waitFor();
+  const estimatedMinutes=await doneHeader.locator('.st-workout-minutes').textContent();
+  const estimatedCalories=await doneHeader.locator('.st-workout-calories').textContent();
+  assert.notEqual(estimatedMinutes,'50');
+  await doneHeader.click();
   await page.getByRole('button',{name:'Время и расход',exact:true}).click();
   const timePanel=page.locator('.st-workout-timer');
   await timePanel.getByRole('button',{name:'Начать тренировку'}).click();
@@ -368,6 +376,26 @@ try {
   await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
   assert.equal(writes.at(-1).session.actual_duration_minutes,50);
   assert.equal(writes.at(-1).session.timer_finished_at,Date.parse('2026-12-03T12:46:00Z'));
+  await page.locator('.st-workout-overview').getByRole('button',{name:'Закрыть',exact:true}).click();
+  const assertActualSummary=async()=>{
+    await doneHeader.locator('.st-workout-calories').waitFor();
+    assert.equal(await doneHeader.locator('.st-workout-minutes').textContent(),'50');
+    assert.equal(await doneHeader.locator('.st-workout-calories').textContent(),estimatedCalories);
+  };
+  await assertActualSummary();
+  await page.reload();
+  await assertActualSummary();
+  await page.getByRole('button',{name:'По шаблону',exact:true}).click();
+  await page.locator('.st-template-row > .st-types').getByRole('button',{name:'Верх',exact:true}).click();
+  await assertActualSummary();
+  energyAvailable=false;
+  await Promise.all([
+    page.waitForResponse(response=>new URL(response.url()).searchParams.get('action')==='getWorkoutEnergy'&&response.status()===503),
+    page.reload(),
+  ]);
+  await doneHeader.locator('.st-workout-minutes').waitFor();
+  assert.equal(await doneHeader.locator('.st-workout-minutes').textContent(),'50');
+  assert.equal(await doneHeader.locator('.st-workout-calories').count(),0);
   assert.deepEqual(errors,[]);
   console.log('Undated drafts and per-exercise plan queue PASS');
 }finally{await browser.close();}
