@@ -8,9 +8,12 @@ const staticRoot=fileURLToPath(new URL('../../app/static/',import.meta.url));
 const buyer='00000000-0000-4000-8000-000000000101';
 const lead='00000000-0000-4000-8000-000000000102';
 const today='2026-12-12';
+const registryPerson='00000000-0000-4000-8000-000000000104';
+const registrySearches=[];
 const people={
  [buyer]:{id:buyer,display_name:'Анна, пример клиента',email:'anna@example.test',purchase_count:1},
- [lead]:{id:lead,display_name:'Иван, пример лида',email:'lead@example.test',purchase_count:0}
+ [lead]:{id:lead,display_name:'Иван, пример лида',email:'lead@example.test',purchase_count:0},
+ [registryPerson]:{id:registryPerson,display_name:'Общий реестр, пример',email:'registry@example.test',purchase_count:0}
 };
 const courseDays=Array.from({length:20},(_,i)=>({number:i+1,title:'Проверка прогресса',unlocked:i<7,opened:i<6,done:i<5,items:[]}));
 const roster={...people[buyer],name:people[buyer].display_name,day:7,done:5,state:'Сопровождение',coaching:true,total:1500,archived:false,contacts:{},tasks:[{id:'sample-task',label:'Проверка уведомления',date:today}],milestones:[],consultations:[],signals:[]};
@@ -31,11 +34,16 @@ const server=createServer(async(req,res)=>{
  if(req.method!=='GET')return reply({detail:'Просмотр без записи'},'application/json',405);
  if(url.pathname===board+'api')return reply({clients:[roster],leadCount:1,today,paymentNotifications:[]});
  if(url.pathname===board+'api/leads')return reply([people[lead]]);
+ if(url.pathname==='/admin/api/users'){
+  registrySearches.push(Object.fromEntries(url.searchParams));
+  return reply(url.searchParams.get('offset')==='0' ? Array.from({length:26},(_,index)=>({id:`synthetic-${index}`,display_name:`Запись ${index+1}`})) : [people[registryPerson]]);
+ }
  if(url.pathname===board+'api/'+buyer+'/current-offers')return reply({
   stage:loyaltyAssigned?'Персональное предложение':'Итоговые цены',final:!loyaltyAssigned,can_assign_loyalty:!loyaltyAssigned,personal_loyalty:loyaltyAssigned?{status:'pending',expires_at:null,discussion_lifetime:loyaltyLifetime}:null,offers:[{title:'Пакет рецептов',amount:loyaltyAssigned?2499:4000,items:['Система рецептов','Обсуждения'],package:true,expires:null}],
  });
  if(url.pathname===board+'api/'+buyer)return reply({payments:[],bought:[],days:courseDays,openCourseCodes:['ACCESS_MASTERCLASS'],support:true,offers:[],notes:[]});
  if(url.pathname.endsWith('/course-progress'))return reply({user_id:url.pathname.split('/').at(-2),courses:[]});
+ if(url.pathname===board+'api/'+registryPerson+'/accesses')return reply({detail:'Матрица не найдена'},'application/json',404);
  if(url.pathname.endsWith('/accesses'))return reply(access);
  if(url.pathname.startsWith('/bot-api/users/'))return reply({user_id:url.pathname.split('/').at(-2),runs:[]});
  if(url.pathname.startsWith('/admin/api/crm/reconciliation'))return reply({items:[],state_counts:{open:9,deferred:0,closed:0},category_counts:{}});
@@ -95,6 +103,35 @@ try {
     await nav.waitFor();
     if(width===1440){
      const count=lettersRequested.length;
+     const leadCount=await page.locator('#lead-count').textContent();
+     const searches=registrySearches.length;
+     await page.getByRole('button',{name:'Расширенный поиск'}).click();
+     const search=page.getByRole('dialog',{name:'Расширенный поиск'});
+     await search.getByRole('button',{name:'Найти'}).click();
+     await search.getByText(people[lead].display_name,{exact:false}).waitFor();
+     assert.equal(registrySearches.length,searches);
+     await search.getByLabel('Область поиска').selectOption('registry');
+     await search.getByLabel('Имя, почта, телефон или мессенджер').fill('Общий реестр');
+     await search.getByRole('button',{name:'Найти'}).click();
+     await search.getByRole('button',{name:'Показать ещё'}).click();
+     await search.getByText(people[registryPerson].display_name,{exact:false}).click();
+     assert.equal(registrySearches.length,searches+2);
+     assert.equal(registrySearches.at(-2).offset,'0');
+     assert.equal(registrySearches.at(-1).offset,'25');
+     assert.equal(registrySearches.at(-1).include_historical,'true');
+     assert.equal(registrySearches.at(-1).compact,'true');
+     assert.equal(registrySearches.at(-1).q,'Общий реестр');
+     assert.equal(await page.locator('#lead-count').textContent(),leadCount);
+     await page.waitForURL(target=>target.searchParams.get('user')===registryPerson);
+     await page.locator('#detail').getByText(people[registryPerson].display_name,{exact:true}).waitFor();
+     await nav.getByRole('button',{name:'Доступы',exact:true}).click();
+     const manualAccess=page.getByRole('link',{name:'Ручное открытие приложений'});
+     await manualAccess.waitFor();
+     await page.getByText('Матрица доступов Доски недоступна для этой карточки.',{exact:true}).waitFor();
+     assert.equal(await page.locator('#course-access-board table').count(),0);
+     assert.equal(await manualAccess.getAttribute('href'),`/crm?user=${registryPerson}#course-access`);
+     await page.goto(url+'?user='+buyer);
+     await nav.waitFor();
      const additional=page.locator('[data-additional]');
      await additional.getByText('Дополнительно',{exact:true}).click();
      const history=additional.locator('[data-transfer-letter]');
