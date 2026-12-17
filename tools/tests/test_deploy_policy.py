@@ -1,17 +1,25 @@
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 CLASSIFIER = REPOSITORY_ROOT / "infra" / "deploy" / "classify-deploy-impact"
 PUBLIC_SITE_PUBLISHER = REPOSITORY_ROOT / "tools" / "publish_public_site_content.ps1"
+
+CI_VERIFIER = REPOSITORY_ROOT / "infra" / "deploy" / "verify_ci.py"
+ci_spec = importlib.util.spec_from_file_location("verify_ci", CI_VERIFIER)
+assert ci_spec is not None and ci_spec.loader is not None
+verify_ci = importlib.util.module_from_spec(ci_spec)
+ci_spec.loader.exec_module(verify_ci)
 
 
 class DeployPolicyTests(unittest.TestCase):
@@ -124,6 +132,15 @@ curl() {
             (state / "last-successful-sha").write_text(previous + "\n", encoding="utf-8")
             environment = {**os.environ, "ALLOW_DATABASE_MIGRATIONS": "1", "FAIL_HEALTH": "1"}
             self.git(repo, "checkout", "--detach", previous)
+            stale_baseline = subprocess.run(
+                ["bash", "-c", deploy, "test-deploy", target, "a" * 40],
+                capture_output=True, text=True, env=environment,
+            )
+            self.assertEqual(4, stale_baseline.returncode, stale_baseline.stderr)
+            self.assertIn("poll must recheck coverage", stale_baseline.stderr)
+            self.assertEqual(previous, self.git(repo, "rev-parse", "HEAD").strip())
+            self.assertFalse((state / "migration-pending").exists())
+
             failed = subprocess.run(
                 ["bash", "-c", deploy, "test-deploy", target], capture_output=True, text=True, env=environment,
             )
@@ -357,6 +374,112 @@ docker() {
             source,
         )
         self.assertIn("Base.metadata.create_all(engine)", source)
+
+    def test_ci_requires_exact_target_success_for_every_affected_service(self) -> None:
+        repository = "example/project"
+        previous, target = "a" * 40, "c" * 40
+
+        def step(name, conclusion="success"):
+            return {"name": name, "status": "completed", "conclusion": conclusion}
+
+        backend_steps = [step(name) for name in verify_ci.BACKEND_STEPS]
+        bot_steps = [step(name) for name in verify_ci.TELEGRAM_STEPS]
+        check = {
+            "id": 12, "name": "Test", "head_sha": target,
+            "app": {"slug": "github-actions"}, "status": "completed",
+            "conclusion": "success", "started_at": "2026-12-18T12:00:00Z",
+            "details_url": f"https://github.com/{repository}/actions/runs/123/job/456",
+        }
+        job = {
+            "id": 456, "run_id": 123, "run_attempt": 1, "name": "Test",
+            "head_sha": target, "status": "completed", "conclusion": "success",
+            "steps": backend_steps + [step(name, "skipped") for name in verify_ci.TELEGRAM_STEPS],
+        }
+        calls = []
+
+        def verify(impact_flags, checks=None, job_data=None):
+            calls.clear()
+
+            def fetch(repo, path):
+                self.assertEqual(repository, repo)
+                calls.append(path)
+                if path == f"commits/{target}/check-runs":
+                    return {"check_runs": [check] if checks is None else checks}
+                self.assertEqual("actions/jobs/456", path)
+                return job if job_data is None else job_data
+
+            def impact(base, head):
+                self.assertEqual((previous, target), (base, head))
+                return impact_flags
+
+            return verify_ci.verify(repository, previous, target, fetch=fetch, impact=impact)
+
+        self.assertIsNone(verify((True, False)))
+        self.assertIsNone(verify((False, False)))
+        self.assertIn("deployed_base=" + previous, verify((True, True)))
+        self.assertIn("Build Telegram service", verify((False, True)))
+        self.assertIsNone(verify((True, True), job_data={**job, "steps": backend_steps + bot_steps}))
+        self.assertIn("Run backend tests", verify((True, False), job_data={**job, "steps": backend_steps[:1]}))
+        self.assertIn("Run backend browser", verify((True, False), job_data={**job, "steps": backend_steps[:2] + [step(verify_ci.BACKEND_STEPS[2], "failure")]}))
+        self.assertIn("Build backend", verify((True, False), job_data={**job, "steps": backend_steps + backend_steps[:1]}))
+        self.assertIn("identity", verify((True, False), job_data={**job, "head_sha": previous}))
+        self.assertIn("identity", verify((True, False), job_data={**job, "run_id": 999}))
+        self.assertIn("identity", verify((True, False), job_data={**job, "id": 999}))
+        self.assertIn("identity", verify((True, False), checks=[{**check, "details_url": "https://invalid.example/job/456"}]))
+        self.assertEqual([f"commits/{target}/check-runs"], calls)
+        self.assertIn("target revision", verify((True, False), checks=[{**check, "head_sha": previous}]))
+        self.assertIn("Latest Test", verify((True, False), checks=[check, {**check, "id": 13, "status": "queued", "started_at": None}]))
+        self.assertEqual([f"commits/{target}/check-runs"], calls)
+        self.assertIn("missing", verify((False, False), checks=[]))
+
+    def test_ci_classifier_uses_target_policy_and_rejects_bad_flags(self) -> None:
+        previous, target = "a" * 40, "c" * 40
+        with patch.object(verify_ci.subprocess, "check_output", side_effect=[b"classifier", b"false false true true false false\n"]) as run:
+            self.assertEqual((True, True), verify_ci.classify(previous, target))
+            self.assertEqual([
+                ((["git", "show", f"{target}:infra/deploy/classify-deploy-impact"],), {}),
+                ((["bash", "-s", "--", ".", previous, target],), {"input": b"classifier"}),
+            ], [(call.args, call.kwargs) for call in run.call_args_list])
+        with patch.object(verify_ci.subprocess, "check_output", side_effect=[b"classifier", b"false false false unknown false false"]):
+            with self.assertRaises(ValueError):
+                verify_ci.classify(previous, target)
+
+    @unittest.skipUnless(shutil.which("bash"), "deploy classifier requires bash")
+    def test_ci_range_includes_uninstalled_earlier_push(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            self.git(repo, "init")
+            self.git(repo, "config", "user.email", "test@example.com")
+            self.git(repo, "config", "user.name", "Test")
+            (repo / "README.md").write_text("installed\n", encoding="utf-8")
+            installed = self.commit(repo, "installed")
+            bot = repo / "telegram-bot" / "service" / "app" / "logic.py"
+            bot.parent.mkdir(parents=True)
+            bot.write_text("VALUE = 2\n", encoding="utf-8")
+            uninstalled = self.commit(repo, "bot change")
+            fixture = repo / "backend" / "tests" / "test_pricing.py"
+            fixture.parent.mkdir(parents=True)
+            fixture.write_text("# fixture\n", encoding="utf-8")
+            target = self.commit(repo, "fixture update")
+            self.assertEqual((False, False, True, False, False, False), self.classify(repo, uninstalled, target))
+            self.assertEqual((False, False, True, True, False, False), self.classify(repo, installed, target))
+            self.git(repo, "rm", str(bot.relative_to(repo)))
+            reverted = self.commit(repo, "revert bot change")
+            self.assertEqual((False, False, True, False, False, False), self.classify(repo, installed, reverted))
+
+    def test_poll_passes_verified_base_and_deploy_rechecks_after_lock(self) -> None:
+        poll = (REPOSITORY_ROOT / "infra/deploy/edabalans-deploy-poll").read_text(encoding="utf-8")
+        deploy = (REPOSITORY_ROOT / "infra/deploy/edabalans-deploy").read_text(encoding="utf-8")
+        workflow = (REPOSITORY_ROOT / ".github/workflows/production.yml").read_text(encoding="utf-8")
+        self.assertIn('$(cat "${LAST_SUCCESSFUL_FILE}")', poll)
+        self.assertIn('git show "${CURRENT_SHA}:infra/deploy/verify_ci.py"', poll)
+        self.assertIn('python3 - "${REPOSITORY}" "${CURRENT_SHA}" "${TARGET_SHA}"', poll)
+        self.assertIn('edabalans-deploy "${TARGET_SHA}" "${CURRENT_SHA}"', poll)
+        self.assertLess(deploy.index('flock --nonblock 9'), deploy.index('"${previous_sha}" != "${VERIFIED_PREVIOUS_SHA}"'))
+        self.assertLess(deploy.index('"${previous_sha}" != "${VERIFIED_PREVIOUS_SHA}"'), deploy.index('deployment_started=true'))
+        self.assertIn('workflow_dispatch:', workflow)
+        self.assertIn('git merge-base --is-ancestor "$before" "$GITHUB_SHA"', workflow)
+        self.assertIn('--base "$IMPACT_BASE" --head "$GITHUB_SHA"', workflow)
 
     @unittest.skipUnless(shutil.which("bash"), "deploy classifier requires bash")
     def test_backup_impact_classification_uses_real_git_diffs(self) -> None:

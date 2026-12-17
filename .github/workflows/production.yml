@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      deployed_base:
+        description: Installed production commit (full SHA) for a coverage retry
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -30,17 +36,25 @@ jobs:
       - name: Classify change impact
         id: impact
         shell: bash
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+          DEPLOYED_BASE: ${{ inputs.deployed_base }}
         run: |
-          before="${{ github.event.before }}"
-          if [[ -z "$before" || "$before" =~ ^0+$ ]]; then
-            before="HEAD^"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            before="$DEPLOYED_BASE"
+            if [[ "$GITHUB_REF" != refs/heads/main || ! "$before" =~ ^[0-9a-f]{40}$ ]] ||
+               ! git merge-base --is-ancestor "$before" "$GITHUB_SHA"; then
+              echo "A full installed ancestor SHA of main is required" >&2
+              exit 1
+            fi
+          else
+            before="$PUSH_BEFORE"
+            if [[ -z "$before" || "$before" =~ ^0+$ ]] ||
+               ! git cat-file -e "${before}^{commit}" 2>/dev/null; then
+              before="HEAD^"
+            fi
           fi
-          # A force-push can make the webhook's previous SHA unreachable by the
-          # time checkout completes.  Classify the current commit in that case
-          # instead of failing before the test suite has a chance to run.
-          if ! git cat-file -e "${before}^{commit}" 2>/dev/null; then
-            before="HEAD^"
-          fi
+          echo "base=$before" >> "$GITHUB_OUTPUT"
 
           read -r migration startup_data backend telegram caddy compose < <(
             bash infra/deploy/classify-deploy-impact "$PWD" "$before" "$GITHUB_SHA"
@@ -66,18 +80,13 @@ jobs:
 
       - name: Build module inventory for tests
         shell: bash
+        env:
+          IMPACT_BASE: ${{ steps.impact.outputs.base }}
         run: |
-          before="${{ github.event.before }}"
-          if [[ -z "$before" || "$before" =~ ^0+$ ]]; then
-            before="HEAD^"
-          fi
-          if ! git cat-file -e "${before}^{commit}" 2>/dev/null; then
-            before="HEAD^"
-          fi
           # The map is a build output, not a second source of truth. Recreate it from
           # this exact commit before tests and the Docker build instead of rejecting a
           # normal feature only because a parallel commit changed generated files.
-          python3 tools/module_inventory.py --tracked-only --base "$before" --head "$GITHUB_SHA"
+          python3 tools/module_inventory.py --tracked-only --base "$IMPACT_BASE" --head "$GITHUB_SHA"
 
       - name: Validate Docker Compose
         run: docker compose --env-file .env.example config --quiet
