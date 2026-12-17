@@ -6426,7 +6426,7 @@ function renderModal(){
     return (
       '<div class="st-modal-bg st-note-overlay">'+
         '<section class="st-modal st-note-modal" role="dialog" aria-modal="true" aria-labelledby="st-note-title">'+
-          '<h2 class="st-modal-title" id="st-note-title" tabindex="-1">'+esc(exerciseDisplayName(catalogItemById(ex.id), ex.name))+'</h2>'+
+          '<header class="st-modal-heading"><h2 class="st-modal-title" id="st-note-title" tabindex="-1">'+esc(exerciseDisplayName(catalogItemById(ex.id), ex.name))+'</h2><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть окно примечания">×</button></header>'+
           '<div class="st-note-body">'+
             '<label class="st-note-field st-coach-note">Комментарий тренера<textarea id="st-coach-note-text" class="st-modal-textarea" rows="3" '+(app.canCoach?'':'readonly')+' maxlength="20000" aria-label="Комментарий тренера">'+esc(ex.coachNote || '')+'</textarea></label>'+
             '<label class="st-note-field st-user-note">Ваш комментарий<textarea id="st-note-text" class="st-modal-textarea" rows="5" aria-label="Ваш комментарий">'+esc(ex.note || '')+'</textarea></label>'+
