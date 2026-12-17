@@ -1228,6 +1228,7 @@ def test_personal_loyalty_assignment_starts_on_own_account_entry_and_credits_pur
     from test_robokassa_payments import certificate_pair
 
     _, factory = make_client(enabled=True)
+    monkeypatch.setattr("app.pricing_routes._preview_checkout_rate_state", {})
     monkeypatch.setattr("app.main.SessionLocal", factory)
     _, certificate = certificate_pair()
     settings = app.dependency_overrides[get_settings]().model_copy(update={"robokassa_receipt_tax":"none", "robokassa_jws_certificate_base64":certificate,"robokassa_checkout_enabled":True, "robokassa_test_mode":True, "robokassa_merchant_login":"test", "robokassa_password_1":"pass-one", "robokassa_password_2":"pass-two", "robokassa_test_password_1":"test-pass", "allowed_origins":"https://edabalans.ru"})
