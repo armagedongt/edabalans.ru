@@ -392,6 +392,31 @@ for(const [width,mode,failure] of cases){
    await overview.getByRole('button',{name:'Следующая тренировка'}).click();
    await overview.getByRole('button',{name:'Закрыть',exact:true}).click();
    await page.waitForFunction(()=>document.activeElement?.dataset.workoutId==='scale-2');
+   await page.setViewportSize({width:1440,height:380});
+   await page.evaluate(()=>ST.setScale(120));
+   for(const view of ['training','workouts','exercise']){
+    await selectJournalMode(page,view);
+    await page.locator('[data-edabalans-footer-mounted="private-app-inline"]').waitFor();
+    const dimensions=await axis.evaluate(node=>{
+     const footer=document.querySelector('[data-edabalans-footer="private"]');
+     const bottomBar=document.querySelector('.st-history-bottom-bar');
+     return {outerHeight:document.documentElement.scrollHeight,viewport:innerHeight,bodyWidth:document.body.clientWidth,windowWidth:innerWidth,
+      axisHeight:node.clientHeight,axisContent:node.scrollHeight,footerBottom:footer.getBoundingClientRect().bottom,barTop:bottomBar.getBoundingClientRect().top};
+    });
+    assert(dimensions.outerHeight<=dimensions.viewport+1,'the journal does not scroll the outer page: '+JSON.stringify(dimensions));
+    assert.equal(dimensions.bodyWidth,dimensions.windowWidth,'the journal uses the full viewport width');
+    assert(dimensions.axisContent>dimensions.axisHeight,'the journal fixture has vertical content to scroll');
+    assert(dimensions.footerBottom<=dimensions.barTop+1,'footer and horizontal scrollbar stay in the viewport');
+    await axis.evaluate(node=>{node.scrollTop=0;});
+    await axis.hover({position:{x:20,y:90}});
+    await page.mouse.wheel(0,200);
+    await page.waitForFunction(()=>document.querySelector('[data-axis]').scrollTop>0);
+    assert.equal(await page.evaluate(()=>window.scrollY),0,'wheel scrolls the journal, not the page');
+    if(view!=='exercise'){
+     assert(await axis.evaluate(node=>Math.abs(node.querySelector('.st-date-viewport').getBoundingClientRect().top-node.getBoundingClientRect().top)<1),'dates remain fixed while the journal scrolls');
+     assert(await axis.evaluate(node=>Math.abs(node.getBoundingClientRect().top-document.querySelector('.st-session-sticky').getBoundingClientRect().bottom-4)<1),'desktop gap between navigation and dates stays compact');
+    }
+   }
   }
  }
  if(failure==='catalog-failure')assert.equal(reads.filter(r=>r.catalog_only==='1'&&r.type==='1').length,2);
