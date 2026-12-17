@@ -58,7 +58,7 @@ const peopleForm=peopleFilters.querySelector('[data-people-form]');
 const peopleStatus=peopleFilters.querySelector('[data-people-status]');
 const peopleResults=peopleFilters.querySelector('[data-people-results]');
 const peopleMore=peopleFilters.querySelector('[data-people-more]');
-let peopleRequest, peopleQuery, peopleOffset=0;
+let peopleRequest, peopleQuery, peopleOffset=0, peopleRegistry=false;
 
 function loadPeopleChoices(){
  if(peopleFilters.dataset.loaded)return;
@@ -86,7 +86,9 @@ async function searchPeople(offset=0){
  query.set('offset',offset);
  query.set('limit',leadPageSize+1);
  try{
-   const rows=await window.BoardReconciliation.fetchAdmin(base+'/api/leads?'+query,'GET',null,request.signal);
+   const url=peopleRegistry?'/admin/api/users':base+'/api/leads';
+   if(peopleRegistry){query.set('compact','true');query.set('include_historical','true');}
+   const rows=await window.BoardReconciliation.fetchAdmin(url+'?'+query,'GET',null,request.signal);
    if(request.signal.aborted)return;
    for(const person of rows.slice(0,leadPageSize)){
      const button=document.createElement('button');
@@ -117,6 +119,8 @@ q('#board-people-search').addEventListener('click',()=>{
 peopleForm.addEventListener('submit',event=>{
  event.preventDefault();
  peopleQuery=new URLSearchParams(new FormData(peopleForm));
+ peopleRegistry=peopleQuery.get('scope')==='registry';
+ peopleQuery.delete('scope');
  for(const [key,value] of [...peopleQuery])if(!value.trim())peopleQuery.delete(key);
  attempt(searchPeople);
 });
@@ -405,6 +409,7 @@ function materialPanel(p){
 
 const accessDrafts=new Map();
 const accessRequests=new Map();
+const accessLoadFailures=new Set();
 const accessWrites=new Set();
 const appAccessNames={dqs:'DQS',strength:'Дневник силовых тренировок',metabolism:'Авторский калькулятор метаболизма'};
 const accessColumns={right:'Право',start:'Открыт для старта',all:'Все уроки открыты',open:'Приложение открыто'};
@@ -422,7 +427,14 @@ async function loadAccessDraft(id,force=false){
  if((accessDrafts.has(id)&&!force)||accessRequests.has(id)||accessWrites.has(id))return;
  const inflight=request('/'+id+'/accesses');
  accessRequests.set(id,inflight);
- try{accessDrafts.set(id,normalizeAccess(await inflight));}finally{accessRequests.delete(id);}
+ try{
+   accessDrafts.set(id,normalizeAccess(await inflight));
+   accessLoadFailures.delete(id);
+ }catch(error){
+   accessLoadFailures.add(id);
+   if(selected===id&&tab==='access')replaceAccessPanel();
+   throw error;
+ }finally{accessRequests.delete(id);}
  if(selected===id&&tab==='course')renderDetail();
  if(selected===id&&tab==='access'){
    replaceAccessPanel();
@@ -469,7 +481,11 @@ async function toggleAccess(key,level){
 }
 function accessPanel(p){
   const draft=accessDrafts.get(p.id);
-  if(!draft)return section('Курсы и доступы','<p class="muted">Загружаю права…</p>','','course-access-board');
+  const manualAccess='<a class="control" href="/crm?user='+encodeURIComponent(p.id)+'#course-access">Ручное открытие приложений</a>';
+  if(!draft){
+    const status=accessLoadFailures.has(p.id)?'Матрица доступов Доски недоступна для этой карточки.':'Загружаю права…';
+    return section('Курсы и доступы','<p class="muted" role="status">'+status+'</p>',manualAccess,'course-access-board');
+  }
   const aliases={'рецепты':'система рецептов','курс о калориях':'калорийный курс'};
   const accessName=title=>aliases[title.toLowerCase()]||title.toLowerCase();
   const bought=p.bought||[];
@@ -486,7 +502,7 @@ function accessPanel(p){
     '<table class="client-access-grid"><colgroup><col><col><col><col></colgroup>'+
     '<thead><tr><th scope="col"><h3>Курсы и доступы</h3></th><th scope="col">Право</th><th scope="col">Старт</th><th scope="col" title="Все уроки курса или вход в приложение">Открыто</th></tr></thead>'+
     '<tbody>'+courses+'</tbody><tbody class="access-apps">'+apps+'</tbody></table>'+
-    previous+'</section>';
+    previous+'<div class="board-history-actions">'+manualAccess+'</div></section>';
 }
 function replaceAccessPanel(){
   const target=q('#course-access-board');
