@@ -339,6 +339,34 @@
     return footerRendererPromise;
   }
 
+  var discussionSettingsScript;
+
+  function loadDiscussionSettingsAssets() {
+    var style = loadStylesheet('/assets/masterclass-discussion.css?v=20261205-account-cards');
+    if (!window.EdabalansMasterclassDiscussion && !discussionSettingsScript) {
+      discussionSettingsScript = new Promise(function (resolve, reject) {
+        var script = document.createElement('script');
+        function failed() {
+          script.remove();
+          reject(new Error('Не удалось загрузить настройки уведомлений'));
+        }
+        script.src = APP_HOST + '/assets/masterclass-discussion.js?v=20261208-settings';
+        script.onload = function () {
+          if (window.EdabalansMasterclassDiscussion) resolve();
+          else failed();
+        };
+        script.onerror = failed;
+        document.head.appendChild(script);
+      }).catch(function (error) {
+        discussionSettingsScript = null;
+        throw error;
+      });
+    }
+    return Promise.all([style, discussionSettingsScript]).then(function () {
+      return window.EdabalansMasterclassDiscussion;
+    });
+  }
+
   var courseFooterApps = 'masterclass-course,calories-course,recipes-course'.split(',');
   var inlineFooterApps = 'dqs,strength,metabolism,recipes,metabolism-old'.split(',');
   var accountChildSelector = courseFooterApps.concat(inlineFooterApps, ['masterclass-offers'])
@@ -688,7 +716,7 @@
       }).catch(function (error) { failLoading(mounts[0], error, boot); });
   }
 
-  window.EdabalansEmbed = {load: load, boot: boot, prefetch: prefetchAppHtml, beginLoading: beginLoading, finishLoading: finishLoading, failLoading: failLoading, loadingHtml: loadingHtml, waitUntilReady: waitUntilReady, ensureFooterRenderer: ensureFooterRenderer};
+  window.EdabalansEmbed = {load: load, boot: boot, prefetch: prefetchAppHtml, beginLoading: beginLoading, finishLoading: finishLoading, failLoading: failLoading, loadingHtml: loadingHtml, waitUntilReady: waitUntilReady, ensureFooterRenderer: ensureFooterRenderer, loadDiscussionSettingsAssets: loadDiscussionSettingsAssets};
 
   if (!loaderOnly) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

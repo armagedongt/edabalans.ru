@@ -13,6 +13,7 @@ const tariffTemplate = await readFile(new URL('../../app/static/homepage-preview
 const tariffCardsHtml = tariffTemplate.split('<!-- library:tariff-card-markup:start -->')[1].split('<!-- library:tariff-card-markup:end -->')[0]
   + tariffTemplate.split('<!-- library:tariff-card-icons:start -->')[1].split('<!-- library:tariff-card-icons:end -->')[0]
 const discussionJs = await readFile(new URL('../../app/static/masterclass-discussion.js', import.meta.url), 'utf8')
+const discussionCss = await readFile(new URL('../../app/static/masterclass-discussion.css', import.meta.url), 'utf8')
 const footerJs = await readFile(new URL('../../app/static/site-footer.js', import.meta.url), 'utf8')
 const personJs = await readFile(new URL('../../app/static/questionnaire-person.js', import.meta.url), 'utf8')
 const personCss = await readFile(new URL('../../app/static/questionnaire-person.css', import.meta.url), 'utf8')
@@ -274,6 +275,8 @@ try {
     const native = await browser.newPage({viewport:{width:delays.width||1440,height:1000},reducedMotion:'reduce'})
     const requests = {account:0,session:0,step:0,corpus:0,answers:[],submitted:0,completed:0}
     const checkoutRequests=[]
+    const discussionAssetRequests=[]
+    let discussionPushStatusRequests=0
     let discussionStatusRequests=0
     const accountSelections=[]
     const completedSteps=new Set((delays.progress||progress).days[0].completed_steps)
@@ -317,6 +320,16 @@ try {
       if(path==='/assets/homepage-tariff-cards.js')return route.fulfill({contentType:'application/javascript',body:tariffCardsJs})
       if(path==='/assets/homepage-tariff-cards.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:tariffCardsHtml})
       if(path==='/api/pricing/site')return route.fulfill({json:{tariffs:[{code:'site.masterclass.basic',name:'Минимальный',sale_amount:7800,benefits:[{icon:'book',text:'Основная программа Мастер-класса'}]}]}})
+      if(delays.discussionAssets&&['/assets/masterclass-discussion.js','/assets/masterclass-discussion.css'].includes(path)){
+        discussionAssetRequests.push(path)
+        const gate=path.endsWith('.css')&&delays.discussionCssAssets?delays.discussionCssAssets:delays.discussionAssets
+        await gate.promise
+        if(delays.failDiscussionAsset===path&&discussionAssetRequests.filter(item=>item===path).length===1)return route.abort()
+        const script=path.endsWith('.js')
+        return route.fulfill({contentType:script?'application/javascript':'text/css',body:script?discussionJs:discussionCss})
+      }
+      if(delays.discussionAssets&&path==='/api/masterclass/discussion/day-01/push/status'){discussionPushStatusRequests++;return route.fulfill({json:{ok:true}})}
+      if(delays.discussionAssets&&path==='/api/masterclass/discussion/day-01/thread')return route.fulfill({json:{profile:{name:'Тестовый профиль',about:'',avatar:null}}})
       if((delays.discussionOffer||delays.discussionExpired)&&path==='/assets/masterclass-discussion.js')return route.fulfill({contentType:'application/javascript',body:discussionJs})
       if(delays.discussionExpired&&path==='/site-footer.js'){
         if(delays.discussionFooter)await delays.discussionFooter.promise
@@ -419,8 +432,70 @@ try {
       return route.fulfill({contentType:'application/javascript',body:''})
     })
     await native.goto(origin+(delays.path||'/lk')+query,{waitUntil:'domcontentloaded'})
-    return {native,requests,faults,checkoutRequests,accountSelections}
+    return {native,requests,faults,checkoutRequests,accountSelections,discussionAssetRequests,discussionPushStatusRequests:()=>discussionPushStatusRequests}
   }
+  // Discussion assets belong to Settings, so they cannot delay the cabinet dashboard.
+  for(const width of [390,1440]){
+    const discussionAssets=barrier(),discussionCssAssets=barrier(),started=Date.now()
+    const cabinet=await nativePage('',{discussionAssets,discussionCssAssets,width})
+    await waitForReveal(cabinet.native)
+    console.log(`Discussion critical path ${width}: ${Date.now()-started} ms; ${cabinet.discussionAssetRequests.length} requests before dashboard`)
+    assert.equal(cabinet.discussionAssetRequests.length,0,'Dashboard must not prefetch discussion assets')
+    assert(await cabinet.native.locator('[data-app="masterclass-course"]').isEnabled())
+    await cabinet.native.getByRole('button',{name:'Настройки',exact:true}).click()
+    await waitUntil(()=>cabinet.discussionAssetRequests.length===2)
+    discussionAssets.release()
+    const settings=cabinet.native.getByRole('dialog',{name:'Настройки',exact:true})
+    await cabinet.native.waitForFunction(()=>window.EdabalansMasterclassDiscussion)
+    assert.equal(await settings.getByRole('switch',{name:'Уведомления на этом устройстве'}).count(),0,'Notification controls must wait for their stylesheet')
+    discussionCssAssets.release()
+    await settings.getByRole('switch',{name:'Уведомления на этом устройстве'}).waitFor()
+    assert.equal(cabinet.discussionPushStatusRequests(),1)
+    await settings.getByRole('button',{name:'Закрыть',exact:true}).click()
+    await settings.waitFor({state:'hidden'})
+    await cabinet.native.getByRole('button',{name:'Настройки',exact:true}).click()
+    await settings.getByRole('switch',{name:'Уведомления на этом устройстве'}).waitFor()
+    assert.equal(cabinet.discussionAssetRequests.length,2)
+    assert.equal(cabinet.discussionPushStatusRequests(),1)
+    assert.deepEqual(cabinet.faults,[])
+    await cabinet.native.close()
+  }
+
+  // A direct settings deep link can retry the failed assets without reloading the account.
+  for(const failDiscussionAsset of ['/assets/masterclass-discussion.css','/assets/masterclass-discussion.js']){
+    const failedDiscussionAssets=barrier()
+    failedDiscussionAssets.release()
+    const directSettings=await nativePage('?account_settings=profile',{discussionAssets:failedDiscussionAssets,failDiscussionAsset})
+    await waitForReveal(directSettings.native)
+    const directDialog=directSettings.native.getByRole('dialog',{name:'Настройки',exact:true})
+    await directDialog.getByRole('button',{name:'Повторить',exact:true}).waitFor()
+    await directDialog.locator('[name="name"]').waitFor()
+    assert.equal(await directDialog.locator('[name="name"]').inputValue(),'Тестовый профиль')
+    const initialDocument=await directSettings.native.evaluate(()=>performance.timeOrigin)
+    await directDialog.getByRole('button',{name:'Повторить',exact:true}).click()
+    await directDialog.getByRole('switch',{name:'Уведомления на этом устройстве'}).waitFor()
+    assert.equal(directSettings.discussionAssetRequests.length,3,'Only the failed asset must be requested again')
+    assert.equal(directSettings.discussionPushStatusRequests(),1)
+    assert.equal(await directSettings.native.evaluate(()=>performance.timeOrigin),initialDocument,'Retry must retain the current document')
+    assert.equal(await directSettings.native.locator('.ed-loading-screen').count(),0)
+    assert.deepEqual(directSettings.faults,[])
+    await directSettings.native.close()
+  }
+
+  const unusedDiscussionAssets=barrier()
+  for(const [query,options,ready] of [
+    ['',{loginRequired:true},'#login-form'],
+    ['',{account:{...account,legal:{required:true,documents:[{code:'disclaimer',title:'Документ',accepted:false}]}}},'#accept-legal'],
+    ['?account_settings=install',{},'.account-settings-dialog[open] iframe:not([hidden])'],
+  ]){
+    const cabinet=await nativePage(query,{...options,discussionAssets:unusedDiscussionAssets})
+    await waitForReveal(cabinet.native)
+    await cabinet.native.locator(ready).waitFor()
+    assert.equal(cabinet.discussionAssetRequests.length,0)
+    await cabinet.native.close()
+  }
+  unusedDiscussionAssets.release()
+
   // Density is presentation only: preserve cards/actions, the existing theme and messenger editor.
   const compact=await nativePage('?layout=rows',{})
   await waitForReveal(compact.native)

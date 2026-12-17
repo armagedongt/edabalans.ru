@@ -4,8 +4,6 @@
 <link rel="stylesheet" href="/assets/account-visual.css?v=20261216-help-type">
 <link rel="stylesheet" href="/assets/account-theme.css?v=20261209-cabinet-app-icons">
 <script src="/assets/account-theme.js?v=20261205-account-cards"></script>
-<link rel="stylesheet" href="/assets/masterclass-discussion.css?v=20261205-account-cards">
-<script src="/assets/masterclass-discussion.js?v=20261208-settings"></script>
 <link rel="stylesheet" href="/assets/course-product-popup.css?v=20261208-final-offers">
 <script src="/assets/course-product-popup.js?v=20261208-final-offers"></script>
 <script src="/assets/account-legacy-offer.js?v=20261208-final-offers"></script>
@@ -69,6 +67,22 @@
   function accountHeader(){
     return '<header class="account-head"><div class="account-head-brand"><p class="account-kicker">Похудение — это есть!</p><div class="account-title-row"><h1>Личный кабинет</h1></div></div><div class="account-head-tools"><button type="button" class="account-settings-toggle" data-account-settings aria-label="Настройки" title="Настройки">'+settingsIcon+'</button>'+layoutControl()+'</div><div class="account-identity-row"><div class="account-session"><button type="button" class="account-profile-toggle" data-account-profile aria-expanded="false" title="'+esc(identity.email)+'"><strong class="account-session-email">'+esc(identity.email)+'</strong><span class="account-profile-chevron" aria-hidden="true">'+accountIcon('<path d="m6 9 6 6 6-6"/>')+'</span></button><div class="account-profile-menu" hidden><a class="account-logout" href="/lk">Выйти</a></div></div></div></header>';
   }
+  function mountAccountNotifications(notices){
+    notices.setAttribute('aria-busy','true');
+    notices.textContent='Загружаю уведомления…';
+    window.EdabalansEmbed.loadDiscussionSettingsAssets().then(function(renderer){
+      if(notices.isConnected)renderer.mountNotifications(notices,{showHeading:false});
+    }).catch(function(){
+      if(!notices.isConnected)return;
+      notices.removeAttribute('aria-busy');
+      var error=document.createElement('p');
+      error.textContent='Не удалось загрузить настройки уведомлений.';
+      var retry=document.createElement('button');
+      retry.type='button';retry.textContent='Повторить';
+      retry.onclick=function(){mountAccountNotifications(notices)};
+      notices.replaceChildren(error,retry);
+    });
+  }
   function settingsFromUrl(){return new URL(location.href).searchParams.get('account_settings')}
   function showSettings(view,push){
     var dialog=root.querySelector('.account-settings-dialog');
@@ -96,7 +110,7 @@
     if(!installing&&!dialog.dataset.loaded){
       dialog.dataset.loaded='true';
       var notices=dialog.querySelector('[data-account-notifications]');
-      if(window.EdabalansMasterclassDiscussion)window.EdabalansMasterclassDiscussion.mountNotifications(notices,{showHeading:false});
+      mountAccountNotifications(notices);
       mountAccountDiscussionProfile(dialog.querySelector('[data-account-discussion-profile]'));
     }
     if(view==='profile')dialog.querySelector('#account-discussion-profile-title').focus();

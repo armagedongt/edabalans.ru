@@ -97,7 +97,7 @@ async function captureAccount() {
     window.EdabalansIdentity={email:'sergey@example.test',source:'native'};
     window.EdabalansAccountPayload=${JSON.stringify(accountData)};
     window.EdabalansAppHost='http://fixture.test';
-    window.EdabalansEmbed={waitUntilReady:function(){},load:function(){return Promise.resolve();}};
+    window.EdabalansEmbed={waitUntilReady:function(){},load:function(){return Promise.resolve();},loadDiscussionSettingsAssets:function(){return Promise.resolve(window.EdabalansMasterclassDiscussion);}};
     window.fetch=function(url,options){
       var path=String(url), body=options&&options.body?(options.body instanceof FormData?Object.fromEntries(options.body):JSON.parse(options.body)):{};
       var payload={};
@@ -112,7 +112,7 @@ async function captureAccount() {
       return Promise.resolve(new Response(JSON.stringify(payload),{status:200,headers:{'Content-Type':'application/json'}}));
     };
   </script>`;
-  const renderAccount=fixture=>page.setContent(`<!doctype html><meta charset="utf-8"><style>${siteTokens}${manropeFace}${accountCss}</style><style>${accountThemeCss}</style><style>${discussionCss}</style>${fixture}<script>${accountThemeJs}</script>${accountFragment.replace(/<link\b[^>]*>/g, '').replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, tag => tag.includes('/assets/masterclass-discussion.js') ? '<script>'+discussionJs+'</script>' : '')}<div data-edabalans-footer="private"></div><script>${footerJs}</script>`, {waitUntil: 'domcontentloaded'});
+  const renderAccount=fixture=>page.setContent(`<!doctype html><meta charset="utf-8"><style>${siteTokens}${manropeFace}${accountCss}</style><style>${accountThemeCss}</style><style>${discussionCss}</style>${fixture}<script>${accountThemeJs}</script><script>${discussionJs}</script>${accountFragment.replace(/<link\b[^>]*>/g, '').replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, '')}<div data-edabalans-footer="private"></div><script>${footerJs}</script>`, {waitUntil: 'domcontentloaded'});
   await renderAccount(setup);
   await page.getByRole('heading',{name:'Личный кабинет'}).waitFor();
   await page.locator('[data-application-code="recipes"] .purchase').waitFor();
