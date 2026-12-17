@@ -2814,3 +2814,64 @@ def test_group_checkout_keeps_purchased_start_when_catalog_switches_back():
             assert "ACCESS_RECIPES" in checkout.items
     finally:
         app.dependency_overrides.clear()
+
+
+def test_personal_loyalty_checkout_preserves_amount_and_grants_right_once(monkeypatch):
+    from app.loyalty_offers import assign, campaign_code, start, STAGE
+    from app.models import MasterclassEvent, MasterclassNotification, UserOffer
+
+    client, factory, key = make_client(test_mode=False)
+    seed_catalog(factory)
+    try:
+        with factory() as db:
+            recipe = Resource(code="ACCESS_RECIPES", name="Система рецептов")
+            user = User(data_origin="native", first_seen_at=datetime.now(timezone.utc))
+            db.add_all([recipe, user])
+            db.flush()
+            user_id = user.id
+            recipe_id = recipe.id
+            resource = db.scalar(select(Resource).where(Resource.code == "ACCESS_MASTERCLASS"))
+            db.add_all([
+                UserEmail(user_id=user.id, email_original="loyal@example.test", email_normalized="loyal@example.test", source="test", verification_status="verified"),
+                UserAccess(user_id=user.id, resource_id=resource.id, source="manual", granted_at=datetime.now(timezone.utc)),
+                AccountCredential(user_id=user.id, password_hash="unused", password_version=1, issued_via="test"),
+                AccountSession(user_id=user.id, token_hash=token_hash("loyal-session"), password_version=1, expires_at=datetime.now(timezone.utc) + timedelta(days=1)),
+            ])
+            db.commit()
+            now = datetime.now(timezone.utc) - timedelta(minutes=5)
+            ordinary_event = MasterclassEvent(user_id=user.id,event_type="offer_started",event_key="ordinary-window",placement="day-1-offer",occurred_at=now)
+            db.add(ordinary_event)
+            db.flush()
+            db.add_all([UserOffer(user_id=user.id,stage_code="early",status="active",started_at=now,expires_at=now+timedelta(days=3),trigger_event_id=ordinary_event.id),
+                        MasterclassNotification(user_id=user.id,event_id=ordinary_event.id,notification_kind="sales_last_chance_due",deduplication_key="ordinary-reminder",due_at=now+timedelta(days=1),expires_at=now+timedelta(days=3))])
+            row = assign(db, user)
+            row = start(db, user)
+            code = campaign_code(row)+"recipes"
+            expiry = row.expires_at.isoformat()
+        client.cookies.set(COOKIE_NAME, "loyal-session")
+        def current_offer(db, user, placement, **kwargs):
+            return {"staged_upsells": True, "stage": STAGE, "personal_loyalty": {"status": "active"},
+                    "expires_at": expiry, "pricing_version_id": None,
+                    "offers": [{"code": code, "title": "Система рецептов", "items": ["recipes"], "price": 1499}]}
+        monkeypatch.setattr("app.robokassa_routes.build_offers", current_offer)
+        endpoint = "/api/payments/robokassa/account-offers/checkout"
+        headers = {"Origin": "https://app.edabalans.ru"}
+        body = {"offer_code": code, "expected_price": 1499, "accept_offer": True, "data_consent": True}
+        assert client.post(endpoint, json={**body, "expected_price": 1000}, headers=headers).status_code == 409
+        checkout = client.post(endpoint, json=body, headers=headers)
+        assert checkout.status_code == 200, checkout.text
+        invoice = checkout.json()["invoice_id"]
+        assert checkout.json()["amount"] == 1499
+        retry = client.post(endpoint, json=body, headers=headers)
+        assert retry.json()["invoice_id"] == invoice
+        callback = signed_result(key, invoice, "1499.00")
+        for _ in range(2):
+            assert client.post("/integrations/robokassa/result2", content=callback).status_code == 200
+        with factory() as db:
+            assert db.scalar(select(func.count(UserAccess.id)).where(UserAccess.user_id == user_id, UserAccess.resource_id == recipe_id)) == 1
+            assert db.scalar(select(Payment)).payment_status == "paid"
+            assert db.scalar(select(OfferCheckout)).offer_code == code
+            assert db.scalar(select(func.count(MasterclassEvent.id)).where(MasterclassEvent.event_type == "offer_purchase_confirmed")) == 1
+            assert db.scalar(select(MasterclassNotification)).status == "skipped"
+    finally:
+        app.dependency_overrides.clear()

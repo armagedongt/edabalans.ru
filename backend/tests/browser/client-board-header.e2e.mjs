@@ -16,6 +16,7 @@ const courseDays=Array.from({length:20},(_,i)=>({number:i+1,title:'Провер�
 const roster={...people[buyer],name:people[buyer].display_name,day:7,done:5,state:'Сопровождение',coaching:true,total:1500,archived:false,contacts:{},tasks:[{id:'sample-task',label:'Проверка уведомления',date:today}],milestones:[],consultations:[],signals:[]};
 const access={courses:[{resource_code:'ACCESS_MASTERCLASS',name:'Мастер-класс',entitled:true,start_open:true}],apps:{}};
 const salesRequests=[];
+let loyaltyAssigned=false;
 const preview=process.env.CRM_BOARD_PREVIEW_PORT;
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost'), board='/admin/client-board/';
@@ -23,11 +24,12 @@ const server=createServer(async(req,res)=>{
   res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});
   res.end(type==='application/json'?JSON.stringify(body):body);
  };
+ if(req.method==='POST'&&url.pathname===board+'api/'+buyer+'/personal-loyalty'){assert.equal(req.headers['x-client-board-request'],'1');loyaltyAssigned=true;return reply({personal_loyalty:{status:'pending',expires_at:null}})}
  if(req.method!=='GET')return reply({detail:'Просмотр без записи'},'application/json',405);
  if(url.pathname===board+'api')return reply({clients:[roster],leadCount:1,today,paymentNotifications:[]});
  if(url.pathname===board+'api/leads')return reply([people[lead]]);
  if(url.pathname===board+'api/'+buyer+'/current-offers')return reply({
-  stage:'Итоговые цены',final:true,offers:[{title:'Пакет рецептов',amount:4000,items:['Система рецептов','Обсуждения'],package:true,expires:null}],
+  stage:loyaltyAssigned?'Персональное предложение':'Итоговые цены',final:!loyaltyAssigned,can_assign_loyalty:!loyaltyAssigned,personal_loyalty:loyaltyAssigned?{status:'pending',expires_at:null}:null,offers:[{title:'Пакет рецептов',amount:loyaltyAssigned?2499:4000,items:['Система рецептов','Обсуждения'],package:true,expires:null}],
  });
  if(url.pathname===board+'api/'+buyer)return reply({payments:[],bought:[],days:courseDays,openCourseCodes:['ACCESS_MASTERCLASS'],support:true,offers:[],notes:[]});
  if(url.pathname.endsWith('/course-progress'))return reply({user_id:url.pathname.split('/').at(-2),courses:[]});
@@ -66,6 +68,7 @@ try {
   const browser=await engine.launch();
   try{
    for(const width of [320,390,768,981,1024,1440,1920]){
+    loyaltyAssigned=false;
     const page=await browser.newPage({viewport:{width,height:900}});
     page.setDefaultTimeout(7500);
     const errors=[];
@@ -130,6 +133,10 @@ try {
      await current.getByText('Пакет рецептов',{exact:true}).waitFor();
      assert.match(await current.textContent(), /Пакет .*Система рецептов.*Обсуждения.*Финальная цена.*4\s000/);
      assert.equal(await page.getByRole('button',{name:'Персональное предложение'}).getAttribute('data-action'),'offer-client');
+     page.once('dialog',dialog=>dialog.accept());
+     await current.getByRole('button',{name:'Акция для прежнего покупателя · 72 часа'}).click();
+     await current.getByText('Акция назначена · ожидает первого входа',{exact:true}).waitFor();
+     assert.equal(await current.getByRole('button',{name:'Акция для прежнего покупателя · 72 часа'}).count(),0);
      if(output)await page.screenshot({path:output+'/'+engine.name()+'-offers-'+width+'.png'});
     }
     await nav.getByRole('button',{name:'Курсы',exact:true}).click();

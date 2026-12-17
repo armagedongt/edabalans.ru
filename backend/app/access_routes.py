@@ -625,6 +625,9 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
     from app.pricing_service import has_minimal_masterclass_purchase, paid_minimal_masterclass_amount
 
     purchases = purchased_products(db, user.id)
+    from app.loyalty_offers import status_payload, window_for
+
+    loyalty = status_payload(window_for(db, user, include_pending=True)) if progress_user_id == user.id else None
     personal = confirmed_offer_payload(db, user, owned) if progress_user_id == user.id else None
     confirmed = (confirmed_window(db, user.id)
                  if personal is None and progress_user_id == user.id and "ACCESS_MASTERCLASS" in owned else None)
@@ -688,7 +691,9 @@ def account_payload(email: str, db: Session, *, progress_user_id: uuid.UUID | No
         "email": email.strip().lower(),
         "legal": legal,
         "purchased_products": purchases,
+        "personal_loyalty": loyalty,
         "masterclass_upgrade_available": (
+            bool(loyalty and loyalty["status"] == "active") or
             personal is None and "ACCESS_MASTERCLASS" in owned
             and (confirmed_follow_up or has_minimal_masterclass_purchase(purchases)
                  or paid_minimal_masterclass_amount(db, user.id) is not None)

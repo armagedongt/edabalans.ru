@@ -72,6 +72,10 @@ def confirmed_buyer_uses_staged_offers(db: Session, user_id, catalog: dict | Non
 
 
 def confirmed_offer_payload(db: Session, user: User, owned: set[str] | None = None) -> dict | None:
+    from app.loyalty_offers import window_for
+
+    if window_for(db, user) is not None:
+        return None
     if user.status != "active" or user.merged_into_user_id is not None or review_blocks_access(user):
         return None
     offer = confirmed_window(db, user.id)
@@ -124,6 +128,10 @@ def aware(value):
 
 
 def eligible(db: Session, user: User) -> bool:
+    from app.loyalty_offers import window_for
+
+    if window_for(db, user) is not None:
+        return False
     owned = active_resource_codes(db, user.id)
     if not owned.intersection({"ACCESS_MASTERCLASS_LEGACY", "ACCESS_CALORIES_LEGACY"}):
         return False

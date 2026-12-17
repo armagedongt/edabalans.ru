@@ -364,6 +364,9 @@ async function captureAccount() {
   await renderAccount(setup.replace("offers:[{code:'single:recipes'}]", "offers:[]"));
   await page.waitForFunction(() => window.__accountOfferContext?.staged_upsells && window.__accountOfferContext.offers.length === 0);
   assert.equal(await page.locator('[data-tier-upgrades]').isVisible(), false);
+  const activeLoyalty = {...accountData,personal_loyalty:{status:'active',expires_at:new Date(Date.now()+72*3600000).toISOString()}};
+  await renderAccount(setup.replace(JSON.stringify(accountData),JSON.stringify(activeLoyalty)));
+  await page.getByRole('button',{name:'Ваши персональные предложения'}).waitFor();
   await page.close();
 }
 
@@ -485,6 +488,37 @@ async function checkCourseOfferCheckout() {
   await page.close();
 }
 
+async function checkLoyaltyPortalEntry() {
+  const page = await context.newPage();
+  const portal = await readFile(new URL('account-portal.html', staticRoot), 'utf8');
+  let starts = 0;
+  const pending = {...accountData, personal_loyalty:{status:'pending',expires_at:null}};
+  const active = {...accountData, personal_loyalty:{status:'active',expires_at:new Date(Date.now()+72*3600000).toISOString()}};
+  await page.route('http://fixture.test/**', async route => {
+    const request = route.request(), path = new URL(request.url()).pathname;
+    if(path==='/lk')return route.fulfill({contentType:'text/html',body:portal});
+    if(path==='/embed.js')return route.fulfill({contentType:'text/javascript',body:`window.EdabalansEmbed={beginLoading(){},prefetch(){},finishLoading(){},failLoading(){},load(el){el.textContent=window.EdabalansAccountPayload.personal_loyalty.status;return Promise.resolve()}}`});
+    if(path==='/api/account-auth/account')return route.fulfill({json:pending});
+    if(path==='/api/account-auth/account-entry'){
+      assert.equal(request.method(),'POST');
+      assert.equal(request.headers()['x-account-entry'],'1');
+      starts++;
+      return route.fulfill({json:active});
+    }
+    if(path==='/destination')return route.fulfill({contentType:'text/html',body:'Destination'});
+    return route.fulfill({body:''});
+  });
+  await page.goto('http://fixture.test/lk?next=/destination');
+  await page.waitForURL('**/destination');
+  await page.getByText('Destination').waitFor();
+  assert.equal(starts,0);
+  await page.goto('http://fixture.test/lk');
+  try { await page.getByText('active',{exact:true}).waitFor({timeout:5000}); } catch(error) { console.log('loyalty portal diagnostic',page.url(),starts,await page.evaluate(()=>({status:window.EdabalansAccountPayload?.personal_loyalty,html:document.querySelector('#portal')?.innerHTML}))); throw error; }
+  assert.equal(starts,1);
+  await page.close();
+}
+
+await checkLoyaltyPortalEntry();
 await captureAccount();
 await captureOffers();
 await checkCourseOfferCheckout();

@@ -239,11 +239,14 @@ def record_offer_purchase_event_and_cancel_reminder(
     occurred_at: datetime,
 ) -> None:
     """Record one paid upsell and permanently close this window's sales due."""
+    from app.loyalty_offers import STAGE
+
     current_window = db.scalar(
         select(UserOffer)
         .where(
             UserOffer.user_id == payment.user_id,
             UserOffer.status == "active",
+            UserOffer.stage_code != STAGE,
             UserOffer.started_at <= occurred_at,
             UserOffer.expires_at.is_not(None),
             UserOffer.expires_at > occurred_at,

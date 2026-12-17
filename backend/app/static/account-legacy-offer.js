@@ -3,7 +3,7 @@
   function esc(value) { return String(value || '').replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function money(value) { return Number(value).toLocaleString('ru-RU') + ' ₽'; }
   window.EdabalansLegacyOffer = function (root, data, host) {
-    if (data.state !== 'ready' || !data.legacy_portal || !data.legacy_portal.available) return;
+    if (data.state !== 'ready' || data.personal_loyalty?.status === 'active' || !data.legacy_portal || !data.legacy_portal.available) return;
     var holder = root.querySelector('[data-legacy-offer]');
     if (!holder) return;
     var timer;

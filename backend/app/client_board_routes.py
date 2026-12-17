@@ -644,24 +644,28 @@ def board_current_offers(user_id: UUID, _: str = Depends(require_admin), db: Ses
         raise HTTPException(404, "Карточка не найдена")
     if review_blocks_access(user):
         return reply({"offers": [], "reason": "Доступы клиента на сверке. Предложения в ЛК скрыты."})
+    from app.loyalty_offers import eligible as loyalty_eligible, status_payload, stored_window, window_for
+
     owned = active_resource_codes(db, user_id)
-    offer = confirmed_offer_payload(db, user, owned)
-    reason = None
+    loyalty = window_for(db, user, include_pending=True)
+    loyalty_state = status_payload(stored_window(db, user.id))
+    offer = None if loyalty else confirmed_offer_payload(db, user, owned)
+    reason = "Срок начнётся при первом входе клиента в ЛК." if loyalty and loyalty.status == "pending" else None
     if offer is None:
         access = course_resource(owned, "ACCESS_MASTERCLASS")
         if access not in owned:
             return reply({"offers": [], "reason": "Нет действующего доступа к Мастер-классу."})
-        if not course_start_is_open(db, user_id, access):
+        if not loyalty and not course_start_is_open(db, user_id, access):
             return reply({"offers": [], "reason": "Условия для открытия Мастер-класса ещё не выполнены."})
         first_day = db.scalar(select(MasterclassDayProgress.id).where(
             MasterclassDayProgress.user_id == user_id, MasterclassDayProgress.day_number == 1,
         ))
-        if first_day is None:
+        if first_day is None and not loyalty:
             reason = "Первый день ещё не открыт. Стартовая скидка по первому дню не запущена."
         try:
             offer = build_offers(
                 db, user, "offers-hub", use_pricing_catalog=get_settings().pricing_catalog_enabled,
-                readonly=True, include_catalog_content=False,
+                readonly=True, include_catalog_content=False, loyalty_preview=True,
             )
         except HTTPException as error:
             if error.status_code not in (403, 409, 503):
@@ -681,7 +685,7 @@ def board_current_offers(user_id: UUID, _: str = Depends(require_admin), db: Ses
         try:
             sources.append(build_offers(
                 db, user, "offers-hub", focus_product_code=focus,
-                use_pricing_catalog=get_settings().pricing_catalog_enabled, readonly=True, include_catalog_content=False,
+                use_pricing_catalog=get_settings().pricing_catalog_enabled, readonly=True, include_catalog_content=False, loyalty_preview=True,
             ))
         except HTTPException as error:
             if error.status_code not in (403, 409):
@@ -704,18 +708,35 @@ def board_current_offers(user_id: UUID, _: str = Depends(require_admin), db: Ses
             cards.append({
                 "title": item["title"], "amount": item["price"], "items": components,
                 "package": item.get("composition") == "bundle" or len(components) > 1,
-                "expires": source.get("expires_at"),
+                "expires": None if loyalty and item.get("code") == "single:consultation" else source.get("expires_at"),
+                **({"final": True} if loyalty and item.get("code") == "single:consultation" else {}),
             })
     return reply({
         "offers": cards, "reason": reason if cards else reason or "Сейчас нет подходящих предложений.",
         "stage": offer.get("stage_name"), "final": reason is None and offer.get("stage") == "standard",
         "confirmed": bool(offer.get("confirmed_upgrade")),
+        "personal_loyalty": loyalty_state, "can_assign_loyalty": loyalty_state is None and loyalty_eligible(db, user),
     })
 
 
 def require_board_write(request):
     if request.headers.get("X-Client-Board-Request") != "1" or request.headers.get("Sec-Fetch-Site") == "cross-site":
         raise HTTPException(403, "Требуется заголовок X-Client-Board-Request", headers=HEADERS)
+
+
+@router.post("/api/{user_id}/personal-loyalty")
+def board_assign_loyalty(user_id: UUID, request: Request, _: str = Depends(require_admin), db: Session = Depends(get_db)):
+    from app.loyalty_offers import assign, status_payload
+
+    require_board_write(request)
+    if not get_settings().pricing_catalog_enabled:
+        raise HTTPException(503, "Каталог цен недоступен")
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(404, "Карточка не найдена")
+    row = assign(db, user)
+    db.commit()
+    return reply({"personal_loyalty": status_payload(row)})
 
 
 @router.get("/api/{user_id}/course-progress")

@@ -804,10 +804,19 @@ async function mountCurrentOffers(pane,id){
      const duration = minutes >= 1440 ? Math.floor(minutes / 1440)+' д. '+Math.floor(minutes % 1440 / 60)+' ч.'
        : minutes >= 60 ? Math.floor(minutes / 60)+' ч. '+minutes % 60+' мин.' : minutes+' мин.';
      const term = offer.expires ? (minutes > 0 ? 'Осталось '+duration+' · до '+stamp(offer.expires) : 'Срок истёк')
-       : data.final ? 'Финальная цена' : data.confirmed ? 'Без срока окончания' : 'Срок пока не задан';
+       : (offer.final || data.final) ? 'Финальная цена' : data.confirmed ? 'Без срока окончания' : 'Срок пока не задан';
      return item(offer.title,composition+' · '+term,'<strong class="row-total">'+money(offer.amount)+'</strong>');
    }).join('');
-   panel.innerHTML=[data.stage,data.reason].filter(Boolean).map(text=>'<p class="muted">'+escapeHTML(text)+'</p>').join('')+cards;
+   const loyalty=data.personal_loyalty;
+   const status=loyalty?.status==='pending'?'Акция назначена · ожидает первого входа':loyalty?.status==='active'?'Персональная акция до '+stamp(loyalty.expires_at):loyalty?'Персональная акция завершена':'';
+   panel.innerHTML=[data.stage,data.reason,status].filter(Boolean).map(text=>'<p class="muted">'+escapeHTML(text)+'</p>').join('')+cards+(data.can_assign_loyalty?'<button type="button" class="control" data-assign-loyalty>Акция для прежнего покупателя · 72 часа</button>':'');
+   const assign=panel.querySelector('[data-assign-loyalty]');
+   if(assign)assign.onclick=async()=>{
+     if(!window.confirm('Назначить персональные цены на 72 часа с первого входа клиента в ЛК?'))return;
+     assign.disabled=true;
+     try{await window.BoardReconciliation.fetchAdmin(base+'/api/'+encodeURIComponent(id)+'/personal-loyalty','POST',{});await mountCurrentOffers(pane,id)}
+     catch(error){assign.disabled=false;window.alert(error.message)}
+   };
  }catch{
    panel.textContent='Не удалось загрузить предложения. Обновите карточку.';
  }

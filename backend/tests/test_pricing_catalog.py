@@ -1215,3 +1215,150 @@ def test_staged_catalog_uses_one_grid_and_credits_settled_products():
             assert prices("offers-hub", "standard", owned, user=user) == {("consultation",): 7000}
     finally:
         app.dependency_overrides.clear()
+
+
+def test_personal_loyalty_assignment_starts_on_own_account_entry_and_credits_purchases(monkeypatch):
+    from app.account_security import password_hash
+    from app.account_auth_routes import ACCOUNT_MANAGER_EMAIL, ACCOUNT_VIEW_HEADER
+    from app.loyalty_offers import campaign_code, stored_window
+    from app.masterclass_routes import build_offers
+    from app.models import AccountCredential, OfferStage, UserCoursePolicy
+    from fastapi import HTTPException
+    from scripts.publish_staged_masterclass_prices import publish
+    from test_robokassa_payments import certificate_pair
+
+    _, factory = make_client(enabled=True)
+    monkeypatch.setattr("app.main.SessionLocal", factory)
+    _, certificate = certificate_pair()
+    settings = app.dependency_overrides[get_settings]().model_copy(update={"robokassa_receipt_tax":"none", "robokassa_jws_certificate_base64":certificate,"robokassa_checkout_enabled":True, "robokassa_test_mode":True, "robokassa_merchant_login":"test", "robokassa_password_1":"pass-one", "robokassa_password_2":"pass-two", "robokassa_test_password_1":"test-pass", "allowed_origins":"https://edabalans.ru"})
+    app.dependency_overrides[get_settings] = lambda: settings
+    monkeypatch.setattr("app.client_board_routes.get_settings", lambda: settings)
+    client = TestClient(app, base_url="https://edabalans.ru")
+    try:
+        with factory() as db:
+            version = PricingVersion(version_number=1, name="Existing catalog", status="active", created_by="test")
+            user = User(status="active")
+            db.add_all([version, user])
+            db.flush()
+            user_id = user.id
+            manager = User(status="active")
+            db.add(manager)
+            db.flush()
+            db.add_all([UserEmail(user_id=manager.id, email_normalized=ACCOUNT_MANAGER_EMAIL, email_original=ACCOUNT_MANAGER_EMAIL, is_primary=True, source="test"),
+                        AccountCredential(user_id=manager.id, password_hash=password_hash("Test-Password-9", settings.app_auth_secret), password_version=1, issued_via="test")])
+            db.add_all([UserEmail(user_id=user.id, email_normalized="member@example.test", email_original="member@example.test", is_primary=True, source="test"),
+                        AccountCredential(user_id=user.id, password_hash=password_hash("Test-Password-9", settings.app_auth_secret), password_version=1, issued_via="test")])
+            resources = {code: Resource(code=code, name=code, status="active") for code in
+                         ("ACCESS_MASTERCLASS", "ACCESS_RECIPES", "ACCESS_CALORIES", "ACCESS_MASTERCLASS_DISCUSSION", "ACCESS_CONSULTATION")}
+            db.add_all(resources.values())
+            db.flush()
+            db.add(UserAccess(user_id=user.id, resource_id=resources["ACCESS_MASTERCLASS"].id,
+                              source="manual", granted_at=datetime.now(timezone.utc)))
+            rows = {"site.masterclass.basic": 7800, "site.masterclass.recipes": 10800,
+                    "site.masterclass.consult": 16800, "product.recipes": 3900,
+                    "product.calories": 3900, "product.discussion": 2900, "product.consultation": 8900}
+            for stage, amount in zip(("early", "second", "review", "last_week", "standard"), (2900, 3300, 3500, 3800, 3900), strict=True):
+                db.add(OfferStage(code=stage, name=stage, status="active", duration_hours=72, pricing={"site_short": {"consultation_addon": 7000}}))
+                rows[f"upsell.{stage}.single"] = amount
+                rows.update({f"upsell.{stage}.bundle.{n}": amount*n for n in range(1, 5)})
+            rows.update({"upsell.review.consultation": 7500, "upsell.last_week.consultation": 8400, "upsell.standard.consultation": 8900})
+            for code, amount in rows.items():
+                db.add(PriceEntry(version_id=version.id, code=code, section={"site": "site_tariffs", "product": "products", "upsell": "offer_stages"}[code.split(".")[0]], name=code, sale_amount=amount, enabled=True))
+            db.commit()
+            publish(db)
+        path = f"/admin/client-board/api/{user_id}"
+        assert client.post(path+"/personal-loyalty").status_code == 403
+        result = client.post(path+"/personal-loyalty", headers={"X-Client-Board-Request": "1"})
+        assert result.status_code == 200 and result.json()["personal_loyalty"]["status"] == "pending"
+        preview = client.get(path+"/current-offers").json()
+        assert preview["personal_loyalty"]["expires_at"] is None
+        assert sorted(card["amount"] for card in preview["offers"]) == [1499]*3+[2499]*3+[3499,8900]
+        manager_client = TestClient(app, base_url="https://edabalans.ru")
+        assert manager_client.post("/api/account-auth/login", json={"email":ACCOUNT_MANAGER_EMAIL,"password":"Test-Password-9"}).status_code == 200
+        managed_headers={ACCOUNT_VIEW_HEADER:str(user_id), "X-Account-Entry":"1"}
+        assert manager_client.get("/api/account-auth/account",headers=managed_headers).json()["personal_loyalty"]["status"] == "pending"
+        assert manager_client.post("/api/account-auth/account-entry",headers=managed_headers).status_code == 403
+        assert client.post("/api/account-auth/login", json={"email": "member@example.test", "password": "Test-Password-9"}).status_code == 200
+        assert client.get("/api/account-auth/account").json()["personal_loyalty"]["status"] == "pending"
+        assert client.post("/api/account-auth/account-entry", headers={"X-Account-Entry": "1", "Sec-Fetch-Site": "cross-site"}).status_code == 403
+        activated = client.post("/api/account-auth/account-entry", headers={"X-Account-Entry": "1"}).json()
+        assert activated["personal_loyalty"]["status"] == "active"
+        assert client.post("/api/account-auth/account-entry", headers={"X-Account-Entry": "1"}).json()["personal_loyalty"] == activated["personal_loyalty"]
+        offers = client.get("/api/masterclass/account-offers",params={"email":"member@example.test"}).json()
+        recipes = next(card for card in offers["offers"] if card["items"] == ["recipes"])
+        endpoint = "/api/payments/robokassa/account-offers/checkout"
+        checkout_body = {"offer_code":recipes["code"], "expected_price":1499, "accept_offer":True, "data_consent":True}
+        headers = {"Origin":"https://edabalans.ru"}
+        assert client.post(endpoint,json={**checkout_body,"expected_price":1000},headers=headers).status_code == 409
+        invoice = client.post(endpoint,json=checkout_body,headers=headers)
+        assert invoice.status_code == 200, invoice.text
+        assert invoice.json()["amount"] == 1499
+        calories = next(card for card in offers["offers"] if card["items"] == ["calories"])
+        independent_invoice = client.post(endpoint,json={**checkout_body,"offer_code":calories["code"]},headers=headers)
+        assert independent_invoice.status_code == 200 and independent_invoice.json()["amount"] == 1499
+        with factory() as db:
+            user = db.get(User, user_id)
+            row = stored_window(db, user_id)
+            assert row.expires_at-row.started_at == timedelta(hours=72)
+            payload = build_offers(db, user, "offers-hub", use_pricing_catalog=True, readonly=True, include_catalog_content=False)
+            cards = {tuple(card["items"]): card for card in payload["offers"]}
+            assert set(cards) == {("recipes",), ("calories",), ("discussion",), ("recipes", "calories"), ("recipes", "discussion"), ("calories", "discussion"), ("recipes", "calories", "discussion"), ("consultation",)}
+            checkout = db.scalar(select(OfferCheckout).where(OfferCheckout.offer_code == recipes["code"]))
+            assert checkout.offer_code.startswith(campaign_code(row)) and checkout.amount == 1499
+            assert checkout.pricing_version_id is not None
+            payment = db.get(Payment, checkout.payment_id)
+            payment.payment_status = "paid"
+            checkout.status = "paid"
+            resource_id = db.scalar(select(Resource.id).where(Resource.code=="ACCESS_RECIPES"))
+            db.add(UserAccess(user_id=user.id, resource_id=resource_id, source="manual", granted_at=datetime.now(timezone.utc)))
+            db.commit()
+            result = build_offers(db, user, "offers-hub", use_pricing_catalog=True, readonly=True, include_catalog_content=False)
+            prices = {tuple(card["items"]): card["price"] for card in result["offers"]}
+            assert prices == {("calories",): 1000, ("discussion",): 1000, ("calories", "discussion"): 2000, ("consultation",): 8900}
+            duplicate = Payment(user_id=user.id, source="robokassa", product_name_raw="Duplicate", amount=1499, payment_status="paid", amount_is_estimated=False, currency="RUB")
+            db.add(duplicate)
+            db.flush()
+            db.add(OfferCheckout(user_id=user.id, offer_code=checkout.offer_code, title=checkout.title,
+                                 items=checkout.items, amount=1499, expires_at=checkout.expires_at,
+                                 status="paid", payment_id=duplicate.id))
+            db.commit()
+            duplicate_prices = build_offers(db, user, "offers-hub", use_pricing_catalog=True, readonly=True, include_catalog_content=False)
+            assert {tuple(card["items"]): card["price"] for card in duplicate_prices["offers"]} == prices
+            recipe_entry = db.scalar(select(PriceEntry).where(PriceEntry.version_id==checkout.pricing_version_id, PriceEntry.code=="product.recipes"))
+            recipe_entry.enabled = False
+            db.commit()
+            disabled_after_purchase = build_offers(db,user,"offers-hub",use_pricing_catalog=True,readonly=True,include_catalog_content=False)
+            assert {tuple(card["items"]):card["price"] for card in disabled_after_purchase["offers"]} == prices
+            recipe_entry.enabled = True
+            row.expires_at = datetime.now(timezone.utc)-timedelta(seconds=1)
+            db.commit()
+            ordinary = build_offers(db, user, "offers-hub", use_pricing_catalog=True, readonly=True, include_catalog_content=False)
+            assert ordinary["personal_loyalty"] is None
+            expired_code = next(card["code"] for card in result["offers"] if card["items"]==["calories"])
+            assert client.post(endpoint,json={**checkout_body,"offer_code":expired_code,"expected_price":1000},headers=headers).status_code==409
+            historical = User(status="active")
+            db.add(historical)
+            db.flush()
+            for code in ("ACCESS_MASTERCLASS", "ACCESS_RECIPES"):
+                right = db.scalar(select(Resource.id).where(Resource.code==code))
+                db.add(UserAccess(user_id=historical.id, resource_id=right, source="manual", granted_at=datetime.now(timezone.utc)))
+            db.commit()
+            ordinary_second = build_offers(db, historical, "offers-hub", use_pricing_catalog=True, readonly=True, include_catalog_content=False)
+            assert ordinary_second["personal_loyalty"] is None
+            from app.loyalty_offers import assign, start
+            mc_id = db.scalar(select(Resource.id).where(Resource.code=="ACCESS_MASTERCLASS"))
+            policy = UserCoursePolicy(user_id=historical.id,resource_id=mc_id,source="test",start_mode="blocked")
+            db.add(policy)
+            db.commit()
+            with pytest.raises(HTTPException) as prevented:
+                assign(db,historical)
+            assert prevented.value.status_code == 409
+            policy.start_mode="open"
+            db.commit()
+            assign(db, historical)
+            start(db, historical)
+            personal_second = build_offers(db, historical, "offers-hub", use_pricing_catalog=True, readonly=True, include_catalog_content=False)
+            assert {tuple(card["items"]): card["price"] for card in personal_second["offers"]} == {
+                ("calories",): 1499, ("discussion",): 1499, ("calories", "discussion"): 2499, ("consultation",): 8900}
+    finally:
+        app.dependency_overrides.clear()

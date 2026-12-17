@@ -487,6 +487,18 @@ def native_account(request: Request, db: Session = Depends(get_db)) -> dict:
     return JSONResponse(jsonable_encoder(payload), headers={"Cache-Control": "no-store"})
 
 
+@router.post("/api/account-auth/account-entry")
+def native_account_entry(request: Request, db: Session = Depends(get_db)) -> dict:
+    from app.loyalty_offers import start
+
+    user = require_native_user(request, db)
+    if (request.headers.get(ACCOUNT_VIEW_HEADER) or request.headers.get("X-Account-Entry") != "1"
+            or request.headers.get("Sec-Fetch-Site") == "cross-site"):
+        raise HTTPException(403, "Запуск предложения доступен при входе в собственный кабинет")
+    start(db, user)
+    return native_account(request, db)
+
+
 @router.post("/api/account-auth/legal-acceptances")
 def native_legal_acceptances(
     body: NativeLegalIn,

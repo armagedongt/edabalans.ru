@@ -2271,8 +2271,14 @@ def build_offers(
     readonly: bool = False,
     include_catalog_content: bool = True,
     pricing_preview: tuple[PricingVersion, dict[str, PriceEntry]] | None = None,
+    loyalty_preview: bool = False,
 ) -> dict:
-    if user is not None and stage_override is None and owned_resources_override is None:
+    from app.loyalty_offers import STAGE as LOYALTY_STAGE, cards_for, status_payload, window_for
+
+    loyalty = (window_for(db, user, include_pending=loyalty_preview) if user is not None
+               and stage_override is None and owned_resources_override is None and pricing_preview is None
+               and use_pricing_catalog else None)
+    if loyalty is None and user is not None and stage_override is None and owned_resources_override is None:
         from app.legacy_upgrade_service import eligible, offer_payload
         if eligible(db, user):
             return offer_payload(db, user, start=False)
@@ -2285,7 +2291,9 @@ def build_offers(
             raise HTTPException(503, "active pricing version is not configured")
         catalog = pricing_entry_map(db, pricing_version) if pricing_version else {}
     staged = staged_upsell_enabled(catalog)
-    if stage_override is None:
+    if loyalty is not None:
+        stage, own = configured_offer_stage(db, "standard"), loyalty
+    elif stage_override is None:
         if user is None:
             raise ValueError("user is required without a preview stage")
         stage, own = offer_stage(db, user, placement, readonly=readonly, staged=staged)
@@ -2682,7 +2690,17 @@ def build_offers(
         focusable_product_codes.append("discussion")
     if consultation_missing:
         focusable_product_codes.append("consultation")
-    if staged:
+    if loyalty is not None:
+        from app.access_routes import consultation_followup_status
+
+        consultation_allowed = consultation_missing and not consultation_followup_status(user.id, purchases)
+        cards, focusable_product_codes = cards_for(
+            db, user, loyalty, owned, products, catalog, focus_product_code, consultation_allowed, consultation_card)
+        if focus_product_code and focus_product_code not in focusable_product_codes:
+            raise HTTPException(409, "Этот продукт сейчас недоступен для покупки")
+        visible_expiry = None if focus_product_code == "consultation" else status_payload(loyalty)["expires_at"]
+        upgrade_costs = {}
+    elif staged:
         if "ACCESS_MASTERCLASS" not in owned:
             raise HTTPException(403, "Дополнения доступны после покупки Мастер-класса")
         paid_basic = paid_minimal_masterclass_amount(db, user.id) if user is not None else None
@@ -2725,7 +2743,7 @@ def build_offers(
             existing_bundles = [card for card in focused_bundles if "discussion" not in card["items"]]
             discussion_bundles = [card for card in focused_bundles if "discussion" in card["items"]]
             cards = [focused_single, *existing_bundles[:2], *discussion_bundles]
-    if focus_product_code is None and not staged:
+    if loyalty is None and focus_product_code is None and not staged:
         cards = upgrade_cards if upgrade_costs else [*cards[:3], *discussion_cards]
     for card in cards:
         card["saving"] = card["standard_price"] - card["price"]
@@ -2785,7 +2803,7 @@ def build_offers(
                     "full_description": item["fullDescription"] or item["descriptor"] or summaries[code],
                 }
     public_names = {code: {"full": item["fullName"], "short": item["shortName"]} for code, item in names.items()}
-    return {"ok": True, "product_names": public_names, "stage": stage.code, "stage_name": stage.name, "presentation": presentation["code"] if presentation else "canonical", "presentation_name": presentation["name"] if presentation else "Полный канонический каталог", "expires_at": visible_expiry, "owned_resources": sorted(owned), "owned_products": owned_products, "pricing_version_id": str(pricing_version.id) if pricing_version else None, "offers": visible_cards, "focus_product_code": focus_product_code, "focusable_product_codes": focusable_product_codes, "product_presentations": product_presentations, "product_offer_actions": product_offer_actions, "upgrade_ladder": bool(upgrade_costs), "staged_upsells": staged}
+    return {"ok": True, "product_names": public_names, "stage": LOYALTY_STAGE if loyalty else stage.code, "stage_name": "Персональное предложение" if loyalty else stage.name, "personal_loyalty": status_payload(loyalty), "presentation": presentation["code"] if presentation else "canonical", "presentation_name": presentation["name"] if presentation else "Полный канонический каталог", "expires_at": visible_expiry, "owned_resources": sorted(owned), "owned_products": owned_products, "pricing_version_id": str(pricing_version.id) if pricing_version else None, "offers": visible_cards, "focus_product_code": focus_product_code, "focusable_product_codes": focusable_product_codes, "product_presentations": product_presentations, "product_offer_actions": product_offer_actions, "upgrade_ladder": bool(upgrade_costs), "staged_upsells": staged or loyalty is not None}
 
 
 @router.get("/offers")
@@ -2913,6 +2931,8 @@ def create_offer_checkout_record(
     if card["code"] != OFFER_CODE and rights.intersection(active_resource_codes(db, user.id)):
         raise HTTPException(409, "Состав предложения изменился. Обновите страницу.")
     stage_expires = aware_utc(datetime.fromisoformat(payload["expires_at"])) if payload["expires_at"] else None
+    if payload.get("personal_loyalty") and card["code"] == "single:consultation":
+        stage_expires = None
     checkout_expires = min(stage_expires, now + timedelta(hours=2)) if stage_expires else now + timedelta(hours=2)
     existing = db.scalar(
         select(OfferCheckout)

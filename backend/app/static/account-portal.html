@@ -60,6 +60,9 @@
     function openAccount(account){
       var target=returnTarget();
       if(target){location.replace(target);return}
+      if(account.personal_loyalty?.status==='pending'){
+        return fetch('/api/account-auth/account-entry',{method:'POST',credentials:'same-origin',headers:{'X-Account-Entry':'1'}}).then(function(response){if(!response.ok)throw new Error('Не удалось открыть персональное предложение');return response.json()}).then(openAccount);
+      }
       authFooter.remove();
       window.EdabalansIdentity={email:account.email,source:'native'};
       window.EdabalansAppHost=location.origin;

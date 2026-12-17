@@ -179,7 +179,11 @@ def pricing_purchase_counts(db: Session) -> dict:
     )
     rows = []
     unknown = 0
+    from app.loyalty_offers import PREFIX
+
     for entry, offer, amount, count in counted:
+        if offer.startswith(PREFIX):
+            continue
         if entry and entry.startswith(("upsell.", "legacy.upgrade.")):
             rows.append({"entry": entry, "offer": offer, "amount": amount_value(amount), "count": count})
         else:
