@@ -5,7 +5,7 @@
 Назначение: единая точка входа для владельца, сотрудника и нового ИИ-чата.
 
 **SSH/HTTPS зависают при включённом VPN на Windows:** сначала проверить
-[прямое соединение через физический адаптер](runtime-health/README.md#windows-vpn-direct).
+[прямое соединение через физический адаптер](https://github.com/armagedongt/edabalans.ru/blob/main/docs/runtime-health/README.md#windows-vpn-direct).
 04.11.2026 VPN-маршрут давал тайм-ауты, а прямые SSH и HTTPS `/health` работали.
 Для штатных API доступен `EDABALANS_SSH_DIRECT=1`; VPN и общие маршруты не менять.
 

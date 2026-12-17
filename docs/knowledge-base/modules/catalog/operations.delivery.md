@@ -25,8 +25,8 @@ implementation_status: implemented
 
 Production smoke-check проверяет единый `/favicon.ico` на всех управляемых
 доменах. Пока временные сравнительные страницы ещё существуют, он также проверяет
-`/favicon-tests/{black|blue|face}` и три их статических ресурса через настоящую
-публичную границу блог-домена.
+`/blog/favicon-tests/{black|blue|face}` и три ресурса `/blog/assets/...` на
+основном домене. Прежний блог-поддомен должен возвращать HTTP 410.
 
 ## Граница
 
@@ -38,7 +38,7 @@ Production smoke-check проверяет единый `/favicon.ico` на вс�
 
 Push, CI и deploy — разные технические этапы одного маршрута.
 Наблюдение, incident и аварийное восстановление принадлежат `operations.health`:
-[единый README](../../../runtime-health/README.md).
+[единый README](https://github.com/armagedongt/edabalans.ru/blob/main/docs/runtime-health/README.md).
 
 ## Источники истины
 

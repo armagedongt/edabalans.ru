@@ -40,7 +40,7 @@ implementation_status: implemented
 
 ## Источник истины
 
-[Единый README и порядок работы](../../../runtime-health/README.md).
+[Единый README и порядок работы](https://github.com/armagedongt/edabalans.ru/blob/main/docs/runtime-health/README.md).
 Исходники и конфигурация указаны там; технический inventory строится автоматически.
 
 
