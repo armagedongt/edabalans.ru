@@ -83,7 +83,7 @@ email не становится паролем и не открывает мат
 
 `backend/app/auth.py`, `backend/app/app_auth.py`,
 `backend/app/account_auth_routes.py`, `backend/app/account_security.py`,
-`docs/ADMIN_ARCHITECTURE.md` и правило переходного входа в `AGENTS.md`.
+[административный вход](../../../ADMIN_ARCHITECTURE.md), [действующий личный кабинет и совместимость прежнего входа](../../../APPLICATION_PLATFORM.md#общие-принципы).
 
 Технические файлы, routes, таблицы, migrations и программные символы не
 перечисляются вручную в карточке: они подставляются из generated inventory.
