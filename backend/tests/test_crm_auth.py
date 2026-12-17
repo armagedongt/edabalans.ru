@@ -18,9 +18,9 @@ from sqlalchemy.orm import Session  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
 from app.database import Base  # noqa: E402
-from app.application_access_service import application_access_state, set_manual_application_start  # noqa: E402
+from app.application_access_service import application_access_state, application_matrix_state, set_manual_application_start  # noqa: E402
 from app.crm_service import user_detail  # noqa: E402
-from app.models import AccountCredential, ImportBatch, LegacyImportRecord, Payment, Resource, User, UserAccess, UserEmail  # noqa: E402
+from app.models import AccountCredential, AdminAppEdit, ImportBatch, LegacyImportRecord, Payment, Resource, User, UserAccess, UserEmail  # noqa: E402
 
 get_settings.cache_clear()
 
@@ -170,6 +170,9 @@ def test_standalone_app_checkbox_does_not_change_course_rights() -> None:
 
         state = set_manual_application_start(db, user.id, "dqs", start_open=True, admin="test")
         assert state == {"entitled": True, "start_open": True, "manual_start_open": True}
+        assert set_manual_application_start(db, user.id, "dqs", start_open=True, admin="test") == state
+        assert application_matrix_state(db, user.id, "dqs")["start_open"] is True
+        assert len(db.scalars(select(UserAccess).where(UserAccess.user_id == user.id, UserAccess.resource_id == dqs.id)).all()) == 1
         active_codes = set(db.scalars(
             select(Resource.code).join(UserAccess).where(
                 UserAccess.user_id == user.id,
@@ -190,6 +193,30 @@ def test_standalone_app_checkbox_does_not_change_course_rights() -> None:
         ))
         assert active_codes == {"dqs", "ACCESS_CALORIES"}
         assert application_access_state(db, user.id, "dqs")["start_open"] is False
+        assert application_matrix_state(db, user.id, "dqs")["start_open"] is False
+        audits = db.scalars(select(AdminAppEdit).where(AdminAppEdit.target_user_id == user.id, AdminAppEdit.action == "set_application_start")).all()
+        assert sorted(row.details["start_open"] for row in audits) == [False, True, True]
+        assert all(row.admin_username == "test" and row.details["app_code"] == "dqs" for row in audits)
+
+
+def test_manual_exception_preserves_automatic_application_opening() -> None:
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        user = User(display_name="Existing application right")
+        strength = Resource(code="strength", name="Силовые")
+        db.add_all([user, strength])
+        db.flush()
+        db.add(UserAccess(user_id=user.id, resource_id=strength.id, source="manual_admin", granted_at=datetime.now(timezone.utc)))
+        db.commit()
+        expected = {"entitled": True, "start_open": True, "manual_start_open": False}
+        assert application_access_state(db, user.id, "strength") == expected
+        opened = set_manual_application_start(db, user.id, "strength", start_open=True, admin="test")
+        assert opened == {**expected, "manual_start_open": True}
+        assert application_matrix_state(db, user.id, "strength")["start_open"] is True
+        assert set_manual_application_start(db, user.id, "strength", start_open=False, admin="test") == expected
+        assert application_matrix_state(db, user.id, "strength")["start_open"] is True
+        assert len(db.scalars(select(UserAccess).where(UserAccess.user_id == user.id)).all()) == 1
 
 
 def test_legacy_control_and_people_redirect_to_single_admin_surfaces() -> None:
