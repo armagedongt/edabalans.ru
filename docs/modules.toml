@@ -842,7 +842,7 @@ id = "products.masterclass.offers"
 parent = "products.masterclass"
 card = "docs/knowledge-base/modules/catalog/products.masterclass.offers.md"
 owns_files = [
-  "backend/app/masterclass_offer_catalog.py", "backend/app/masterclass_offer_rules.py",
+  "backend/app/masterclass_offer_catalog.py", "backend/app/masterclass_offer_rules.py", "backend/app/loyalty_offers.py",
   "backend/app/static/apps/masterclass-offers*.html", "backend/app/static/apps/masterclass-sales.html",
   "backend/scripts/generate_masterclass_offer_simulator.py",
   "docs/knowledge-base/modules/masterclass/OFFERS_MODULE.md",
@@ -857,6 +857,7 @@ reads_from = ["platform.web_design", "products.catalog", "products.public-site"]
 sources = [
   { path = "backend/app/masterclass_offer_rules.py", role = "rule", shared = true, consumers = ["messaging.telegram.postpurchase"] },
   { path = "backend/app/masterclass_offer_catalog.py", role = "copy", shared = false, consumers = [] },
+  { path = "backend/app/loyalty_offers.py", role = "runtime", shared = true, consumers = ["platform.auth", "platform.crm", "platform.commerce"] },
 ]
 
 [[modules]]
