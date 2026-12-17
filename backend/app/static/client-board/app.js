@@ -140,7 +140,12 @@ async function request(path,body){
  if(body instanceof File)headers['X-Client-Board-Filename']=encodeURIComponent(body.name);
  const response=await fetch(base+'/api'+path,body?{method:'POST',headers,body:body instanceof File?body:JSON.stringify(body)}:{cache:'no-store'});
  if(response.status===401){location.href='/admin?'+new URLSearchParams({next:base+'/'+location.search}); throw Error('Требуется вход администратора');}
- if(!response.ok){const data=await response.json().catch(()=>({})); throw Error(typeof data.detail==='string'?data.detail:'Доска недоступна');}
+ if(!response.ok){
+   const data=await response.json().catch(()=>({}));
+   const error=Error(typeof data.detail==='string'?data.detail:'Доска недоступна');
+   error.status=response.status;
+   throw error;
+ }
  return response.json();
 }
 async function loadRoster(){
@@ -409,7 +414,7 @@ function materialPanel(p){
 
 const accessDrafts=new Map();
 const accessRequests=new Map();
-const accessLoadFailures=new Set();
+const accessLoadFailures=new Map();
 const accessWrites=new Set();
 const appAccessNames={dqs:'DQS',strength:'Дневник силовых тренировок',metabolism:'Авторский калькулятор метаболизма'};
 const accessColumns={right:'Право',start:'Открыт для старта',all:'Все уроки открыты',open:'Приложение открыто'};
@@ -431,7 +436,7 @@ async function loadAccessDraft(id,force=false){
    accessDrafts.set(id,normalizeAccess(await inflight));
    accessLoadFailures.delete(id);
  }catch(error){
-   accessLoadFailures.add(id);
+   accessLoadFailures.set(id,error.status??null);
    if(selected===id&&tab==='access')replaceAccessPanel();
    throw error;
  }finally{accessRequests.delete(id);}
@@ -488,7 +493,14 @@ function accessPanel(p){
   const draft=accessDrafts.get(p.id);
   if(!draft){
     const status=accessLoadFailures.has(p.id)?'Матрица доступов Доски недоступна для этой карточки.':'Загружаю права…';
-    return section('Курсы и доступы','<p class="muted" role="status">'+status+'</p>','','course-access-board');
+    let action='';
+    if(accessLoadFailures.get(p.id)===404&&generalProfiles.has(p.id)){
+      const back=new URLSearchParams(location.search);
+      back.set('view','leads');back.set('filter',filter);back.set('user',p.id);back.set('tab','access');
+      const target=base+'/?'+new URLSearchParams({view:'history',user:p.id,tab:'access',from:'leads',back:back.toString()});
+      action='<a class="control" href="'+escapeHTML(target)+'">Настроить курсы</a>';
+    }
+    return section('Курсы и доступы','<p class="muted" role="status">'+status+'</p>',action,'course-access-board');
   }
   const aliases={'рецепты':'система рецептов','курс о калориях':'калорийный курс'};
   const accessName=title=>aliases[title.toLowerCase()]||title.toLowerCase();

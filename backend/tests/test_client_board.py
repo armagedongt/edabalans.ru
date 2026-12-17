@@ -370,6 +370,7 @@ def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
             Payment(user_id=estimated.id, source="robokassa", product_name_raw="Example", payment_status="paid",
                     amount=900, amount_is_estimated=True, paid_at=START - timedelta(days=1)),
         ))
+        owner_id = str(owner.id)
         recent_id, earlier_id, unknown_id, confirmed_id = map(str, (recent.id, earlier.id, unknown.id, confirmed.id))
         db.commit()
 
@@ -400,6 +401,10 @@ def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
         assert second[-1]["first_bot_start"] is None
         owner_matches = client.get(api + "/leads", params={"buyer_kind": "all", "q": "Owner"}).json()
         assert [row["id"] for row in owner_matches] == [unknown_id]
+        # The general administrator's course editor remains a separate existing workflow.
+        assert client.get(api + "/" + owner_id + "/accesses").status_code == 404
+        course_access = client.get(f"/admin/api/users/{owner_id}/course-accesses")
+        assert course_access.status_code == 200 and isinstance(course_access.json()["courses"], list)
         estimate = client.get(api + "/leads", params={"buyer_kind": "all", "q": "Estimated only"}).json()[0]
         assert estimate["buyer"] is True and estimate["total"] is None
     finally:

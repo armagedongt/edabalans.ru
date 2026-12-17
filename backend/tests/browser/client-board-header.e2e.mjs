@@ -18,6 +18,9 @@ const manualInitial=()=>({
  metabolism:{entitled:true,start_open:false,manual_start_open:false},
 });
 const manualState=new Map();
+const courseReads=[];
+const courseWrites=[];
+let registryCourse;
 const people={
  [buyer]:{id:buyer,display_name:'Анна, пример клиента',email:'anna@example.test',purchase_count:1},
  [lead]:{id:lead,display_name:'Иван, пример лида',email:'lead@example.test',purchase_count:0},
@@ -54,7 +57,15 @@ const server=createServer(async(req,res)=>{
   state.start_open=code==='dqs'||body.start_open;
   return reply({entitled:state.entitled,start_open:state.start_open});
  }
+ if(url.pathname===`/admin/api/users/${registryPerson}/course-accesses/ACCESS_MASTERCLASS`&&req.method==='PUT'){
+  const chunks=[];for await(const chunk of req)chunks.push(chunk);
+  const body=JSON.parse(Buffer.concat(chunks).toString());
+  courseWrites.push({id:registryPerson,body});
+  registryCourse={...registryCourse,...body};
+  return reply({courses:[registryCourse]});
+ }
  if(req.method!=='GET')return reply({detail:'Просмотр без записи'},'application/json',405);
+ if(url.pathname===`/admin/api/users/${registryPerson}/course-accesses`){courseReads.push(registryPerson);return reply({courses:[registryCourse]});}
  if(url.pathname===board+'api')return reply({clients:[roster],leadCount:1,today,paymentNotifications:[]});
  if(url.pathname===board+'api/leads')return reply([people[lead]]);
  if(url.pathname==='/admin/api/users'){
@@ -116,6 +127,7 @@ try {
    for(const width of [320,390,768,981,1024,1440,1920]){
     loyaltyAssigned=false;loyaltyLifetime=false;
     manualState.set(buyer,manualInitial());manualState.set(registryPerson,manualInitial());rejectManualWrite=false;
+    registryCourse={resource_code:'ACCESS_MASTERCLASS',name:'Мастер-класс',entitled:true,start_open:false,all_lessons_open:false,available:true};
     const page=await browser.newPage({viewport:{width,height:900}});
     page.setDefaultTimeout(7500);
     const errors=[];
@@ -160,6 +172,25 @@ try {
      assert.equal(await page.locator('#course-access-board table').count(),0);
      assert.equal(await manualAccess.getAttribute('href'),`/crm?user=${registryPerson}#course-access`);
      await page.getByRole('checkbox',{name:'Открыть сейчас: DQS'}).waitFor();
+     const nativeCourses=page.getByRole('link',{name:'Настроить курсы'});
+     const readsBefore=courseReads.length,writesBefore=courseWrites.length;
+     await nativeCourses.click();
+     await page.waitForURL(target=>target.searchParams.get('view')==='history'&&target.searchParams.get('user')===registryPerson&&target.searchParams.get('tab')==='access');
+     const editor=page.locator('[data-profile-courses]');
+     const course=editor.locator('[data-course="ACCESS_MASTERCLASS"]');
+     await course.waitFor();assert.equal(await editor.getAttribute('open'),'');
+     assert.equal(courseReads.length,readsBefore+1);assert.equal(courseReads.at(-1),registryPerson);
+     assert.equal(await course.getByLabel('Право на курс').isChecked(),true);
+     assert.equal(await course.getByLabel('Открыть старт').isChecked(),false);
+     await course.getByLabel('Открыть старт').check();
+     await course.getByRole('button',{name:'Сохранить'}).click();
+     await course.getByRole('status').getByText('Сохранено').waitFor();
+     assert.equal(courseWrites.length,writesBefore+1);
+     assert.deepEqual(courseWrites.at(-1),{id:registryPerson,body:{entitled:true,start_open:true,all_lessons_open:false}});
+     await page.getByRole('link',{name:'Назад',exact:true}).click();
+     await page.waitForURL(target=>target.searchParams.get('user')===registryPerson&&target.searchParams.get('tab')==='access'&&target.searchParams.get('view')!=='history');
+     await page.getByRole('checkbox',{name:'Открыть сейчас: DQS'}).waitFor();
+     assert.equal(await page.locator('[data-filter=active]').getAttribute('aria-pressed'),'true');
      await page.goto(url+'?user='+buyer);
      await nav.waitFor();
      await nav.getByRole('button',{name:'Доступы',exact:true}).click();
@@ -183,7 +214,7 @@ try {
      await strength.waitFor();assert.equal(await strength.isChecked(),false);
      assert.equal(await strengthRight.getAttribute('aria-pressed'),'true');
      rejectManualWrite=true;
-     await strength.check();await native.getByText('Не удалось сохранить настройку',{exact:true}).waitFor();
+     await strength.click();await native.getByText('Не удалось сохранить настройку',{exact:true}).waitFor();
      assert.equal(await strength.isChecked(),false);assert.equal(await strengthOpen.getAttribute('aria-pressed'),'false');
      await strength.check();
      await page.waitForFunction(()=>document.querySelector('#course-access-board [data-access-key="strength"][data-access-rank="2"]')?.getAttribute('aria-pressed')==='true');
