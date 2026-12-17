@@ -638,30 +638,50 @@ def crm_index(
     request: Request,
     credentials: HTTPBasicCredentials | None = Depends(security),
 ) -> Response:
-    view = request.query_params.get("view")
-    if view in {"tags", "access"}:
-        return RedirectResponse(
-            "/admin/client-board/?" + urlencode({"view": "tags" if view == "tags" else "access-review"}),
-            status_code=303,
-        )
-    if view == "reconciliation":
+    params = request.query_params
+    view = params.get("view")
+    target = {}
+    fields = ()
+    if view == "tags":
+        target = {"view": "tags"}
+        fields = ("q", "category", "status")
+    elif view == "access":
+        target = {"view": "access-review"}
+    elif view == "reconciliation":
         target = {"view": view}
-        if candidate := request.query_params.get("user"):
+        if candidate := params.get("user"):
             try:
                 target = {"view": "history", "user": str(uuid.UUID(candidate)), "from": "reconciliation"}
             except ValueError:
                 pass
-        return RedirectResponse("/admin/client-board/?" + urlencode(target), status_code=303)
-    if request.query_params.get("people") == "leads":
+        fields = ("status", "category")
+    elif params.get("people") == "leads":
         target = {"view": "leads"}
-        if query := request.query_params.get("q"):
+        if query := params.get("q"):
             target["q"] = query[:255]
+    elif view == "payments":
+        target = {"view": "sales"}
+        fields = ("q", "product_code", "date_from", "date_to", "amount_kind", "offset", "snapshot_at")
+    elif params.get("create") == "1":
+        target = {"view": "create"}
+    if target:
+        for field in fields:
+            value = params.get(field)
+            if value is not None and len(value) <= 255 and (value or (view == "tags" and field == "status")):
+                target[field] = value
         return RedirectResponse("/admin/client-board/?" + urlencode(target), status_code=303)
-    if view == "payments":
-        return RedirectResponse("/admin/client-board/?view=sales", status_code=303)
-    if request.query_params.get("create") == "1":
-        return RedirectResponse("/admin/client-board/?view=create", status_code=303)
     if not admin_identity(request, credentials):
+        # The remaining legacy list/card are still needed until full parity is proven.
+        legacy = {}
+        if candidate := params.get("user"):
+            try:
+                legacy["user"] = str(uuid.UUID(candidate))
+            except ValueError:
+                pass
+        if query := params.get("q"):
+            legacy["q"] = query[:255]
+        if legacy:
+            return RedirectResponse("/admin?" + urlencode({"next": "/crm?" + urlencode(legacy)}), status_code=303)
         return RedirectResponse("/admin?next=/crm", status_code=303)
     return protected_file("crm.html")
 

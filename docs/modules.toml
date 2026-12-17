@@ -145,6 +145,7 @@ owns_files = [
   "backend/app/app_auth.py", "backend/app/auth.py", "backend/app/static/admin-login.*",
   "backend/app/static/admin-session.css", "backend/tests/test_app_auth.py",
   "backend/tests/test_account_password_auth.py", "backend/tests/test_crm_auth.py",
+  "backend/tests/admin-login.test.cjs",
   "backend/migrations/versions/20260905_0035_account_credentials.py",
   "backend/migrations/versions/20260919_0044_admin_password_ciphertext.py",
 ]

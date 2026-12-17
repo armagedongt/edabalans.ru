@@ -32,7 +32,13 @@
       const destination = requested && requested.startsWith("/") && !requested.startsWith("//")
         ? requested
         : location.pathname + location.search;
-      location.replace(destination);
+      // The server does not receive URL fragments; retain the legacy CRM access anchor after login.
+      const returnToAccess = location.hash === "#course-access"
+        && destination.startsWith("/crm?") && !destination.includes("#")
+        && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
+          new URLSearchParams(destination.slice("/crm?".length)).get("user") || ""
+        );
+      location.replace(returnToAccess ? destination + location.hash : destination);
     } catch (error) {
       errorBox.textContent = error.message;
       submit.disabled = false;

@@ -85,7 +85,14 @@ try {
   await expired.goto(origin + "/crm?q=preserve");
   await expired.waitForURL(url => url.pathname === "/admin" && url.searchParams.get("next") === "/crm?q=preserve");
   await expired.waitForSelector("#test-login");
-  console.log("PASS: clients and direct profile skip unused summary; menu recovers independently; no full map requested");
+  const expiredCard = await browser.newPage(); pages.push(expiredCard);
+  const user = "12345678-9abc-4def-8123-456789abcdef";
+  const card = `/crm?user=${user}&q=preserve#course-access`;
+  await expiredCard.route(`**/admin/api/users/${user}`, route => route.fulfill({status: 401, json: {detail: "expired"}}));
+  await expiredCard.goto(origin + card);
+  await expiredCard.waitForURL(url => url.pathname === "/admin" && url.searchParams.get("next") === card);
+  await expiredCard.waitForSelector("#test-login");
+  console.log("PASS: CRM loading and session renewal preserve working context");
 } finally {
   for (const page of pages) await page.close();
   await browser.close();

@@ -56,7 +56,8 @@
       ...options
     });
     if (response.status === 401) {
-      location.replace(`/admin?next=${encodeURIComponent(location.pathname + location.search)}`);
+      const anchor = location.hash === "#course-access" ? location.hash : "";
+      location.replace(`/admin?next=${encodeURIComponent(location.pathname + location.search + anchor)}`);
       throw new Error("Сессия завершена");
     }
     if (!response.ok) {
