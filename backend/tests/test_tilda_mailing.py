@@ -66,6 +66,12 @@ def test_retired_campaign_history_and_rights_remain_in_crm(monkeypatch):
                for entry in module["admin_catalog"])
     assert client.get("/admin/tilda-mailing").status_code == 404
     assert client.get("/admin/api/tilda-mailing").status_code == 404
+    retired_detail = f"/admin/api/tilda-mailing/{letter_id}"
+    assert client.get(retired_detail).status_code == 404
+    assert client.put(retired_detail, json={
+        "subject": "Retired", "text": "No changes", "included": True,
+    }).status_code == 404
+    assert client.get("/admin/tilda-mailing/tilda-mailing.js").status_code == 404
     assert client.post("/admin/api/tilda-mailing/launch", json={"expected_count": 1, "confirm_send": True}).status_code == 404
     with factory() as db:
         original = db.get(AccountOnboarding, letter_id)
