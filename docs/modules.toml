@@ -336,7 +336,7 @@ owns_routes = ["*/blog", "*/blog/*", "*/robots.txt", "*/sitemap.xml", "*/admin/a
 
 [[modules]]
 id = "platform.knowledge"
-admin_catalog = [{ category = "knowledge", order = 50, url = "/admin/library", label = "Библиотекарь", icon = "🔎", description = "Единый поиск по источникам, продуктам, публикациям и документам; очередь смысловых решений." }]
+admin_catalog = [{ category = "knowledge", order = 50, url = "/admin/library", label = "Библиотекарь", icon = "🔎", description = "Единый поиск по источникам, продуктам, публикациям и документам; очередь смысловых решений.", guide = "docs/KNOWLEDGE_LIBRARY.md" }]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.knowledge.md"
 depends_on = ["platform.content", "admin.project-knowledge"]
@@ -367,7 +367,7 @@ reads_from = ["platform", "platform.web_design", "platform.content", "admin.proj
 
 [[modules]]
 id = "platform.web_design"
-admin_catalog = [{ category = "knowledge", order = 45, url = "/preview/app-visual-catalog/brandbook", label = "Брендбук", icon = "🎨", description = "Цвета, кнопки, иконки, шапки и подвалы." }]
+admin_catalog = [{ category = "knowledge", order = 45, url = "/preview/app-visual-catalog/brandbook", label = "Брендбук", icon = "🎨", description = "Цвета, кнопки, иконки, шапки и подвалы.", guide = "docs/knowledge-base/SITE_TYPOGRAPHY.md" }]
 reads_from = ["platform.content"]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.web_design.md"
@@ -1123,13 +1123,13 @@ reads_from = ["platform.web_design", "admin.project-knowledge", "products", "pro
 admin_catalog = [
   { category = "clients", order = 12, url = "/admin/client-diary?view=apps", label = "Дашборд клиента", icon = "📈", description = "Дневник, таблицы и графики по выбранному человеку.", guide = "docs/CLIENT_DASHBOARD.md" },
   { category = "applications", order = 5, url = "https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/lk", label = "Личный кабинет", icon = "👤", description = "Курсы, приложения и доступы пользователя." },
-  { category = "external", order = 5, url = "/timeboard/", label = "Тайм-доска", hub_section = "personal", icon = "◷", description = "Дела, календарь и напоминания." },
-  { category = "external", order = 10, url = "/weather/", label = "Погода", hub_section = "personal", icon = "🌦️", description = "Личный погодный экран и карта." },
-  { category = "external", order = 20, url = "/game/", label = "Игра для Серёжи и Сонечки", hub_section = "personal", icon = "💗", description = "Отдельная личная игра для двоих." },
-  { category = "external", order = 22, url = "/admin/personal/health", label = "Здоровье и спорт", hub_section = "personal", icon = "🩺", description = "Обзор, история и материалы." },
-  { category = "external", order = 24, url = "/admin/personal/equipment", label = "Каптёрка", hub_section = "personal", icon = "🎒", description = "Вещи, снаряжение и сборы." },
-  { category = "external", order = 26, url = "/admin/personal/films", label = "Фильмотека", hub_section = "personal", icon = "🎬", description = "Просмотренное, планы и подборки." },
-  { category = "external_projects", order = 30, url = "https://app.edabalans.ru/sherbakova/", label = "Сайт Щербаковой", hub_section = "personal", icon = "🌿", description = "Изолированный предпросмотр отдельного сайта." },
+  { category = "external", order = 5, url = "/timeboard/", label = "Тайм-доска", hub_section = "personal", icon = "◷", description = "Дела, календарь и напоминания.", guide = "docs/TIMEBOARD_IMPORT.md" },
+  { category = "external", order = 10, url = "/weather/", label = "Погода", hub_section = "personal", icon = "🌦️", description = "Личный погодный экран и карта.", guide = "docs/knowledge-base/modules/catalog/admin.control.md" },
+  { category = "external", order = 20, url = "/game/", label = "Игра для Серёжи и Сонечки", hub_section = "personal", icon = "💗", description = "Отдельная личная игра для двоих.", guide = "docs/knowledge-base/modules/catalog/admin.control.md" },
+  { category = "external", order = 22, url = "/admin/personal/health", label = "Здоровье и спорт", hub_section = "personal", icon = "🩺", description = "Обзор, история и материалы.", guide = "docs/ADMIN_ARCHITECTURE.md" },
+  { category = "external", order = 24, url = "/admin/personal/equipment", label = "Каптёрка", hub_section = "personal", icon = "🎒", description = "Вещи, снаряжение и сборы.", guide = "docs/ADMIN_ARCHITECTURE.md" },
+  { category = "external", order = 26, url = "/admin/personal/films", label = "Фильмотека", hub_section = "personal", icon = "🎬", description = "Просмотренное, планы и подборки.", guide = "docs/ADMIN_ARCHITECTURE.md" },
+  { category = "external_projects", order = 30, url = "https://app.edabalans.ru/sherbakova/", label = "Сайт Щербаковой", hub_section = "personal", icon = "🌿", description = "Изолированный предпросмотр отдельного сайта.", guide = "docs/knowledge-base/WORK_AREAS.md" },
 ]
 parent = "admin"
 card = "docs/knowledge-base/modules/catalog/admin.control.md"
@@ -1178,7 +1178,7 @@ card = "docs/knowledge-base/modules/catalog/admin.endurance.md"
 depends_on = ["platform.auth", "admin.control", "operations.delivery", "products.dqs", "products.strength"]
 reads_from = ["platform.web_design", "products.dqs", "products.strength"]
 admin_catalog = [
-  { category = "external", order = 23, url = "/admin/endurance/", label = "Мои тренировки", hub_section = "personal", icon = "🚴", description = "Проект Триатлон: журнал, планы и показатели мощности." },
+  { category = "external", order = 23, url = "/admin/endurance/", label = "Мои тренировки", hub_section = "personal", icon = "🚴", description = "Проект Триатлон: журнал, планы и показатели мощности.", guide = "docs/ENDURANCE_ADMIN.md" },
 ]
 owns_files = [
   "backend/app/endurance_routes.py", "backend/app/endurance_store.py",
@@ -1380,7 +1380,7 @@ telegram_order = 90
 id = "admin.travel"
 parent = "admin"
 card = "docs/knowledge-base/modules/catalog/admin.travel.md"
-admin_catalog = [{ category = "applications", order = 80, url = "/travel", label = "Путешествие", hub_section = "personal", icon = "✈️", description = "Личный маршрут, программа и калькулятор расходов." }]
+admin_catalog = [{ category = "applications", order = 80, url = "/travel", label = "Путешествие", hub_section = "personal", icon = "✈️", description = "Личный маршрут, программа и калькулятор расходов.", guide = "docs/knowledge-base/modules/catalog/admin.travel.md" }]
 owns_files = ["backend/app/travel_service.py", "backend/app/travel_routes.py", "backend/app/static/travel/**", "backend/scripts/publish_travel_plan.py", "backend/tests/test_travel.py", "backend/tests/travel-calc.test.mjs"]
 owns_routes = ["*/travel", "*/travel/*", "*/travel/assets/*", "*/api/travel/*", "*/admin/travel", "*/admin/travel/*", "*/admin/api/travel/*"]
 depends_on = ["platform.auth", "admin.control", "operations.delivery"]
