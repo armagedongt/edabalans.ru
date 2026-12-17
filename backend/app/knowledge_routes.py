@@ -62,8 +62,13 @@ def grouped_paths() -> list[tuple[str, str, Path, list[Path]]]:
         PROJECT_ROOT / "ARCHITECTURE.md",
         DOCS_ROOT / "README.md",
     ]
+    runtime_health_files = [
+        DOCS_ROOT / "runtime-health" / "README.md",
+        DOCS_ROOT / "runtime-health" / "BROWSER_ERRORS.md",
+    ]
     working_files = sorted(
-        path for path in DOCS_ROOT.glob("*.md") if path.name != "README.md"
+        [path for path in DOCS_ROOT.glob("*.md") if path.name != "README.md"]
+        + [path for path in runtime_health_files if path.is_file()]
     )
     return [
         ("start", "С чего начать", PROJECT_ROOT, [path for path in start_files if path.is_file()]),

@@ -98,6 +98,53 @@ def test_knowledge_base_lists_and_renders_documents() -> None:
     assert "Постоянные публичные адреса" in document.json()["html"]
 
 
+def test_runtime_health_documents_are_listed_and_rendered_only_for_admin() -> None:
+    client = make_client()
+    endpoint = "/admin/api/knowledge-base/document"
+    expected = {
+        "docs/runtime-health/README.md": "Работоспособность и восстановление edabalans",
+        "docs/runtime-health/BROWSER_ERRORS.md": "Ошибки браузера в CRM",
+    }
+    for path in expected:
+        assert client.get(endpoint, params={"path": path}).status_code == 401
+
+    login(client)
+    catalog = client.get("/admin/api/knowledge-base").json()
+    working = next(section for section in catalog["sections"] if section["code"] == "working")
+    documents = {item["path"] for item in working["documents"]}
+    assert expected.keys() <= documents
+    assert expected.keys() <= set(catalog["all_paths"])
+    for path, title in expected.items():
+        document = client.get(endpoint, params={"path": path})
+        assert document.status_code == 200
+        assert document.json()["title"] == title
+        assert "<h1" in document.json()["html"]
+
+
+def test_runtime_health_allowlist_does_not_include_other_files(tmp_path, monkeypatch) -> None:
+    docs = tmp_path / "docs"
+    runtime_health = docs / "runtime-health"
+    runtime_health.mkdir(parents=True)
+    (runtime_health / "README.md").write_text("# Overview", encoding="utf-8")
+    (runtime_health / "BROWSER_ERRORS.md").write_text("# Browser errors", encoding="utf-8")
+    (runtime_health / "OTHER.md").write_text("# Outside the allowlist", encoding="utf-8")
+    monkeypatch.setattr(knowledge_routes, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(knowledge_routes, "DOCS_ROOT", docs)
+
+    client = make_client()
+    login(client)
+    response = client.get("/admin/api/knowledge-base")
+    assert response.status_code == 200
+    assert set(response.json()["all_paths"]) == {
+        "docs/runtime-health/README.md",
+        "docs/runtime-health/BROWSER_ERRORS.md",
+    }
+    assert client.get(
+        "/admin/api/knowledge-base/document",
+        params={"path": "docs/runtime-health/OTHER.md"},
+    ).status_code == 404
+
+
 def test_knowledge_base_searches_content_and_rejects_unknown_paths() -> None:
     client = make_client()
     login(client)

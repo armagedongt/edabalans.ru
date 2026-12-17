@@ -29,7 +29,9 @@ implementation_status: implemented
 
 ## Граница
 
-Нет отдельной Wiki-БД и ручного редактора карты; ошибка map не ломает documents view.
+Нет отдельной Wiki-БД и ручного редактора карты; ошибка map не ломает documents view. В разделе «Проект и эксплуатация»
+открываются также два канонических документа `docs/runtime-health/README.md` и
+`docs/runtime-health/BROWSER_ERRORS.md`; другие файлы этого подкаталога не входят в Wiki.
 
 ## Источники истины
 

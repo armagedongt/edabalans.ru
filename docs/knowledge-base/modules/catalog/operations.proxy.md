@@ -68,7 +68,7 @@ HTTP-заголовком `X-Robots-Tag: noindex` на уровне Caddy. Эт�
 
 Не владеет авторизацией приложений или содержанием страниц.
 Исходящий DNS и правила мониторинга/восстановления принадлежат `operations.health`:
-[единый README](https://github.com/armagedongt/edabalans.ru/blob/main/docs/runtime-health/README.md).
+[единый README](../../../runtime-health/README.md).
 
 ## Источники истины
 

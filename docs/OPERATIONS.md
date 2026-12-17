@@ -432,7 +432,7 @@ Restore проверяется отдельно от PostgreSQL. Скачать 
 
 Доступность сервера, Telegram и MAX, уведомления, остановка/возврат рекламы,
 локальные перезапуски, DNS, проверки и откат описаны в едином
-[`docs/runtime-health/README.md`](https://github.com/armagedongt/edabalans.ru/blob/main/docs/runtime-health/README.md).
+[`docs/runtime-health/README.md`](runtime-health/README.md).
 Внешний watchdog выпускается отдельно от серверного deploy; порядок указан там.
 
 ## Статический preview Щербаковой

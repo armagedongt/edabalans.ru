@@ -38,7 +38,7 @@ Production smoke-check проверяет единый `/favicon.ico` на вс�
 
 Push, CI и deploy — разные технические этапы одного маршрута.
 Наблюдение, incident и аварийное восстановление принадлежат `operations.health`:
-[единый README](https://github.com/armagedongt/edabalans.ru/blob/main/docs/runtime-health/README.md).
+[единый README](../../../runtime-health/README.md).
 
 ## Источники истины
 
