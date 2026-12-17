@@ -9,6 +9,9 @@ implementation_status: implemented
 
 Проверяет commit и доставляет успешную main-ревизию на production-сервер.
 
+[Временные отключения и защищённые точки восстановления](../../PROTECTED_RECOVERY_POINTS.md) —
+единый реестр согласованных случаев и их способов восстановления.
+
 ## Функции
 
 - классифицировать влияние commit на данные, backend, Telegram, Caddy и Compose;
