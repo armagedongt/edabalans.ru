@@ -374,6 +374,11 @@
       if (link) link.hidden = false;
     }).catch(() => {});
     bindProfileEditors(panel, user, () => showProfile(panel, id, embedded));
+    if (!embedded && params.get("tab") === "access") {
+      const courses = panel.querySelector("[data-profile-courses]");
+      courses.open = true;
+      courses.scrollIntoView({block:"start"});
+    }
   }
 
   function profileEditors(user, tab) {
