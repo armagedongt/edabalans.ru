@@ -240,6 +240,37 @@
     return fetchAdmin("/admin/api/users/" + encodeURIComponent(id), "GET", null, signal);
   }
 
+  function transferLetters(user) {
+    const letters = user.tilda_transfer_letters || [];
+    if (!letters.length) return "";
+    const status = {sent: "Отправлено", excluded: "Исключено", failed: "Ошибка", draft: "Черновик", pending: "Ожидало отправки", retry: "Ожидало повтора", superseded: "Устарело"};
+    return `<section class="board-additional-history"><h4>Письма переноса кабинета</h4>${letters.map(letter => `
+      <details class="board-history-record" data-transfer-letter data-letter-url="${esc("/admin/api/users/" + encodeURIComponent(user.id) + "/tilda-transfer-letters/" + encodeURIComponent(letter.id))}">
+        <summary>${esc(status[letter.status] || letter.status)} · ${esc(date(letter.sent_at || letter.created_at))}</summary>
+        <button type="button" class="control" data-letter-read>Показать сохранённое письмо</button>
+        <pre data-letter-text></pre>
+      </details>`).join("")}</section>`;
+  }
+
+  document.addEventListener("click", async event => {
+    const button = event.target.closest("[data-letter-read]");
+    if (!button) return;
+    const record = button.closest("[data-transfer-letter]");
+    const output = record.querySelector("[data-letter-text]");
+    button.disabled = true;
+    try {
+      const letter = await fetchAdmin(record.dataset.letterUrl);
+      const labels = {prepare_tilda_letter: "Подготовлено", refresh_tilda_letter: "Обновлено", edit_tilda_letter: "Изменено", launch_tilda_letter: "Запущено", view_tilda_letter: "Просмотрено"};
+      const audit = (letter.audit || []).map(event => date(event.at) + " · " + (labels[event.action] || event.action) + " · " + event.actor);
+      output.textContent = ["Кому: " + letter.recipient, "Тема: " + letter.subject, "", letter.text,
+        ...(audit.length ? ["", "История действий", ...audit] : [])].join("\n");
+    } catch (error) {
+      output.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   function additionalFields(user, used = []) {
     const standard = new Set(used);
     const rows = Object.entries(supplementaryLabels).flatMap(([key, title]) => {
@@ -259,9 +290,11 @@
       return [`<dt>${esc(title)}</dt><dd>${typeof value === "object" ? `<pre>${json(value)}</pre>` : esc(value)}</dd>`];
     });
     const history = records(user.historical_sources || []);
+    const letters = transferLetters(user);
     return `${rows.length ? `<dl class="board-additional-fields">${rows.join("")}</dl>` : ""}
       ${history ? `<section class="board-additional-history"><h4>Исторические источники</h4>${history}</section>` : ""}
-      ${rows.length || history ? "" : '<p class="muted">Дополнительных сведений пока нет</p>'}`;
+      ${letters}
+      ${rows.length || history || letters ? "" : '<p class="muted">Дополнительных сведений пока нет</p>'}`;
   }
 
   function profileRows(user, row, group) {
@@ -322,6 +355,7 @@
       ${profileEditors(user, "overview")}
       </section>
       ${entries.join("")}
+      ${transferLetters(user)}
       <section class="card board-history-card"><details data-profile-courses><summary>Управление доступом к курсам</summary>
         <div data-course-editor><p>Загружаю права…</p></div></details></section>
       <section class="card board-history-card"><h3>История из источников</h3>

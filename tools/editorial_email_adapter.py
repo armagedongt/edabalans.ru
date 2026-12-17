@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 
+RETIRED_TRANSFER_EMAIL = "email:tilda-transfer"
+
 TITLES = {
-    "tilda-transfer": "Перенос личного кабинета",
     "account-onboarding": "Темы и вступления писем с доступом",
     "account-direct": "Доступ с логином и паролем",
     "account-messenger": "Получение доступа через мессенджер",
@@ -17,6 +18,8 @@ def discover(api):
     result = {}
     for row in rows:
         code = row["code"]
+        if "email:" + code == RETIRED_TRANSFER_EMAIL:
+            continue
         if code not in TITLES or row["path"] != f"content/service-messages/email/{code}.md":
             raise ValueError("API вернул неизвестный оригинал письма")
         result["email:" + code] = {

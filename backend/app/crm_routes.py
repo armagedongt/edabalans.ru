@@ -67,10 +67,10 @@ from app.crm_service import (
     set_manual_course_policy,
 )
 from app.application_access_service import set_manual_application_start
-from app.account_onboarding_service import direct_credential_email_configuration_error, queue_admin_message_email
+from app.account_onboarding_service import _decrypt_bundle, direct_credential_email_configuration_error, queue_admin_message_email
 from app.admin_client_diary_share import ClientShareData, client_snapshot
 from app.database import get_db
-from app.models import AdminAppEdit, ClientNote, User, UserEmail
+from app.models import AccountOnboarding, AdminAppEdit, ClientNote, User, UserEmail
 from app.app_service import normalize_email
 from app.client_diary_share_store import share_store_lock
 
@@ -727,7 +727,73 @@ def admin_user(
     result["historical_purchase"] = any(
         evidence.get("state") in PAID_EVIDENCE_STATES for evidence in result["historical_sources"]
     )
+    letters = db.scalars(
+        select(AccountOnboarding)
+        .where(
+            AccountOnboarding.user_id == user_id,
+            AccountOnboarding.delivery_mode == "tilda_transfer",
+        )
+        .order_by(AccountOnboarding.created_at)
+    )
+    result["tilda_transfer_letters"] = [
+        {"id": str(row.id), "status": row.email_status,
+         "created_at": row.created_at, "sent_at": row.email_sent_at}
+        for row in letters
+    ]
     return result
+
+
+@router.get("/admin/api/users/{user_id}/tilda-transfer-letters/{delivery_id}")
+def archived_tilda_transfer_letter(
+    user_id: uuid.UUID,
+    delivery_id: uuid.UUID,
+    admin: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> JSONResponse:
+    row = db.scalar(
+        select(AccountOnboarding)
+        .join(User, User.id == AccountOnboarding.user_id)
+        .where(
+            AccountOnboarding.id == delivery_id,
+            AccountOnboarding.user_id == user_id,
+            AccountOnboarding.delivery_mode == "tilda_transfer",
+            User.merged_into_user_id.is_(None),
+        )
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Письмо не найдено")
+    try:
+        bundle = _decrypt_bundle(row.claim_bundle_encrypted, settings)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail="Архив письма недоступен") from exc
+    events = db.scalars(
+        select(AdminAppEdit)
+        .where(
+            AdminAppEdit.target_user_id == user_id,
+            AdminAppEdit.action.in_(("prepare_tilda_letter", "refresh_tilda_letter",
+                                    "edit_tilda_letter", "launch_tilda_letter", "view_tilda_letter")),
+        )
+        .order_by(AdminAppEdit.created_at)
+    )
+    audit = [
+        {"action": event.action, "at": event.created_at.isoformat(), "actor": event.admin_username}
+        for event in events
+        if (event.details.get("delivery_id") == str(row.id)
+            or (event.action == "prepare_tilda_letter" and event.details.get("batch") == "tilda-transfer-20261010"))
+    ]
+    # The original contains the credentials as sent at the time. Reading it is
+    # an explicit action, with the same audit as the retired campaign screen.
+    db.add(AdminAppEdit(
+        admin_username=admin, target_user_id=user_id, app_code="crm",
+        action="view_tilda_letter", details={"delivery_id": str(row.id)},
+    ))
+    db.commit()
+    return JSONResponse(
+        {"recipient": bundle["email"], "subject": bundle["subject"],
+         "text": bundle["message_text"], "audit": audit},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 class ReconciliationQuestionCreate(BaseModel):

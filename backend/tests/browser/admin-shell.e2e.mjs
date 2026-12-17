@@ -367,14 +367,15 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   await externalProjects.getByRole("link", { name: /^Сайт Щербаковой / }).waitFor();
   assert.equal(await crm.count(), 0);
   await selectCatalogSection("Техническое");
-  await catalog.getByRole("link", { name: /^Перенос кабинетов — письма / }).waitFor();
   await catalog.getByRole("link", { name: /^Брендбук / }).waitFor();
+  assert.equal(await catalog.getByRole("link", { name: /^Перенос кабинетов — письма / }).count(), 0);
   const workAreas = new URL(await catalog.getByRole("link", { name: /^Рабочие направления / }).getAttribute("href"));
   assert.equal(decodeURIComponent(workAreas.hash), "#docs/knowledge-base/WORK_AREAS.md");
   assert.equal(await catalog.getByRole("link", { name: /^Сайт Щербаковой / }).count(), 0);
   assert.equal(await listMode.getAttribute("aria-pressed"), "true");
   await page.reload();
-  await catalog.getByRole("link", { name: /^Перенос кабинетов — письма / }).waitFor();
+  await catalog.getByRole("link", { name: /^Брендбук / }).waitFor();
+  assert.equal(await catalog.getByRole("link", { name: /^Перенос кабинетов — письма / }).count(), 0);
   assert.equal(await catalog.getAttribute("data-layout"), "list");
   await cardsMode.click();
   assert.equal(await catalog.getAttribute("data-layout"), "cards");

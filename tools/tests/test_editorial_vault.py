@@ -534,3 +534,18 @@ def test_owner_publication_preserves_the_same_server_conflict_checks(tmp_path):
     api.version = 2
     assert vault.publish(["one"], owner_edited=True)[0]["status"] == "error"
     assert not any(call[0] == "PUT" for call in api.calls)
+
+
+def test_retired_transfer_original_is_preserved_without_active_publishing(tmp_path):
+    vault, api, file = vault_fixture(tmp_path)
+    state = vault.load()
+    state["items"]["email:tilda-transfer"] = state["items"].pop("one")
+    atomic_json(vault.state_path, state)
+    original = file.read_bytes()
+    assert vault.status() == []
+    vault.catalog(state)
+    assert "email:tilda-transfer" not in (tmp_path / "Каталог.md").read_text(encoding="utf-8")
+    assert vault.publish(["email:tilda-transfer"])[0]["status"] == "error"
+    assert api.calls == []
+    assert file.read_bytes() == original
+    assert "email:tilda-transfer" in vault.load()["items"]

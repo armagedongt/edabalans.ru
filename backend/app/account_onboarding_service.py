@@ -21,7 +21,7 @@ from app.app_service import EMAIL_RE, normalize_email
 from app.config import Settings
 from app.service_email_templates import render_section
 from app.database import SessionLocal
-from app.models import AccountCredential, AccountOnboarding, AccountSession, AdminAppEdit, MessengerLinkToken, Payment, User, UserEmail
+from app.models import AccountCredential, AccountOnboarding, AdminAppEdit, MessengerLinkToken, Payment, User, UserEmail
 
 
 logger = logging.getLogger(__name__)
@@ -221,7 +221,7 @@ def ensure_free_account_onboarding(
         .where(
             AccountOnboarding.user_id == user.id,
             AccountOnboarding.status == "ready",
-            AccountOnboarding.delivery_mode != "admin_message",
+            AccountOnboarding.delivery_mode.notin_(("admin_message", "tilda_transfer")),
             AccountOnboarding.expires_at > now,
         )
         .order_by(AccountOnboarding.created_at.desc())
@@ -399,10 +399,6 @@ def _send_message(message: EmailMessage, settings: Settings) -> None:
         smtp.send_message(message)
 
 
-def has_account_login(db: Session, user_id) -> bool:
-    return db.scalar(select(AccountSession.id).where(AccountSession.user_id == user_id).limit(1)) is not None
-
-
 def process_due_account_email(settings: Settings) -> bool:
     now = datetime.now(UTC)
     with SessionLocal() as db:
@@ -410,6 +406,7 @@ def process_due_account_email(settings: Settings) -> bool:
             select(AccountOnboarding)
             .where(
                 AccountOnboarding.email_status.in_(("pending", "retry")),
+                AccountOnboarding.delivery_mode != "tilda_transfer",
                 or_(
                     AccountOnboarding.next_email_attempt_at.is_(None),
                     AccountOnboarding.next_email_attempt_at <= now,
@@ -435,25 +432,9 @@ def process_due_account_email(settings: Settings) -> bool:
             bundle = _decrypt_bundle(row.claim_bundle_encrypted, settings)
             direct_password = None
             message_text = None
-            message_subject = None
-            if row.delivery_mode in {"admin_message", "tilda_transfer"}:
+            if row.delivery_mode == "admin_message":
                 message_text = bundle["message_text"]
                 email = bundle["email"]
-            if row.delivery_mode == "tilda_transfer":
-                if has_account_login(db, row.user_id):
-                    row.email_status = "excluded"
-                    row.email_error = "Участник уже входил в личный кабинет"
-                    db.commit()
-                    return True
-                credential = db.get(AccountCredential, row.user_id)
-                user = db.get(User, row.user_id)
-                linked = db.scalar(select(UserEmail.id).where(UserEmail.user_id == row.user_id, UserEmail.email_normalized == email))
-                if not user or user.status != "active" or user.merged_into_user_id or not linked or not credential or credential.password_version != bundle.get("password_version"):
-                    row.email_status = "superseded"
-                    row.email_error = "Аккаунт, почта или пароль изменились после подготовки письма"
-                    db.commit()
-                    return True
-                message_subject = bundle["subject"]
             if row.delivery_mode == "direct_password":
                 credential = db.get(AccountCredential, row.user_id)
                 if (
@@ -478,7 +459,6 @@ def process_due_account_email(settings: Settings) -> bool:
                 payment_completed=row.payment_id is not None,
                 password=direct_password,
                 message_text=message_text,
-                message_subject=message_subject,
             )
             _send_message(message, settings)
             row.email_status = "sent"

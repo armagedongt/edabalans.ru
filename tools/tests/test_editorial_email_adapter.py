@@ -26,8 +26,7 @@ def test_catalog_accepts_all_current_server_templates():
         for code, sections in SCHEMAS.items()]}
     items = email.discover(api)
     assert set(items) == {"email:" + code for code in SCHEMAS}
-    assert items["email:tilda-transfer"]["source_path"] == "content/service-messages/email/tilda-transfer.md"
-    assert items["email:tilda-transfer"]["sections"]["text"] == sorted(SCHEMAS["tilda-transfer"]["text"])
+    assert "email:tilda-transfer" not in items
 
 
 @pytest.mark.parametrize("code,path", [("unknown", "content/service-messages/email/unknown.md"),
@@ -49,3 +48,10 @@ def test_email_git_read_verifies_actual_runtime_not_just_github_acceptance():
     assert git.runtime_matches(remote)
     api.request.return_value["runtime_source"]["sha256"] = "old-runtime-hash"
     assert not git.runtime_matches(git.read(api, item))
+
+
+def test_retired_transfer_does_not_reappear_from_old_server_catalog():
+    api = Mock()
+    api.request.return_value = {"templates": [{"code": "tilda-transfer",
+        "path": "content/service-messages/email/tilda-transfer.md", "sections": {}}]}
+    assert email.discover(api) == {}

@@ -16,6 +16,8 @@ from urllib.error import HTTPError
 DEFAULT_ROOT = Path("D:/Codex/work/edabalans-materials")
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools.editorial_email_adapter import RETIRED_TRANSFER_EMAIL
+
 POPUPS = ("program", "recipes", "consultation", "calories", "training")
 COURSES = ("masterclass-21", "calories")
 
@@ -208,6 +210,8 @@ class Vault:
     def status(self) -> list[dict]:
         rows = []
         for ident, item in self.load()["items"].items():
+            if ident == RETIRED_TRANSFER_EMAIL:
+                continue
             path = self.file(item)
             text = path.read_text(encoding="utf-8") if path.exists() else ""
             error = None
@@ -386,6 +390,8 @@ class Vault:
                 lines.append(f"- [{label}](<{path}>)")
         lines.append("")
         for ident, item in state["items"].items():
+            if ident == RETIRED_TRANSFER_EMAIL:
+                continue
             title = item["title"].replace("[", "\\[").replace("]", "\\]")
             lines.append(f"- [{title}](<{item['path']}>) — {item['group']} · `{ident}`")
         (self.root / "Каталог.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -415,6 +421,8 @@ class Vault:
             state = self.load()
             for ident in dict.fromkeys(ids):
                 try:
+                    if ident == RETIRED_TRANSFER_EMAIL:
+                        raise VaultError("Кампания завершена. Письмо сохранено как исторический материал")
                     item = state["items"][ident]
                     if item.get("pending_conversion"):
                         raise VaultError("Сначала завершите convert-markdown --apply для этого материала")

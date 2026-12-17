@@ -198,6 +198,8 @@ async function loadGeneralProfile(id){
    }else if(tab==='overview'){
      const tags=q('#board-client-tags');
      if(tags)tags.outerHTML=clientTagPanel(user);
+     const fields=q('[data-additional-fields]');
+     if(fields)fields.innerHTML=window.BoardReconciliation.additionalFields(user);
    }
    return user;
  }catch(error){
@@ -1108,9 +1110,7 @@ q('#detail').addEventListener('toggle',event=>{
  if(!block.matches('details[data-additional]')||!block.open||generalProfiles.has(selected))return;
  const id=selected;
  const fields=block.querySelector('[data-additional-fields]');
- loadGeneralProfile(id).then(user=>{
-   if(user&&fields.isConnected)fields.innerHTML=window.BoardReconciliation.additionalFields(user);
- }).catch(error=>{
+ loadGeneralProfile(id).catch(error=>{
    if(fields.isConnected)fields.textContent=error.message;
  });
 },true);

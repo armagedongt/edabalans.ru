@@ -17,6 +17,8 @@ const roster={...people[buyer],name:people[buyer].display_name,day:7,done:5,stat
 const access={courses:[{resource_code:'ACCESS_MASTERCLASS',name:'Мастер-класс',entitled:true,start_open:true}],apps:{}};
 const salesRequests=[];
 let loyaltyAssigned=false;
+const lettersRequested=[];
+const archivedLetter='00000000-0000-4000-8000-000000000103';
 const preview=process.env.CRM_BOARD_PREVIEW_PORT;
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost'), board='/admin/client-board/';
@@ -36,9 +38,13 @@ const server=createServer(async(req,res)=>{
  if(url.pathname.endsWith('/accesses'))return reply(access);
  if(url.pathname.startsWith('/bot-api/users/'))return reply({user_id:url.pathname.split('/').at(-2),runs:[]});
  if(url.pathname.startsWith('/admin/api/crm/reconciliation'))return reply({items:[],state_counts:{open:9,deferred:0,closed:0},category_counts:{}});
+ if(url.pathname===`/admin/api/users/${buyer}/tilda-transfer-letters/${archivedLetter}`){
+  lettersRequested.push(archivedLetter);
+  return reply({recipient:'anna@example.test',subject:'Перенос кабинета',text:'Исходный <b>текст</b> письма',audit:[{action:'launch_tilda_letter',at:'2026-10-21T09:00:00Z',actor:'fixture-owner'}]});
+ }
  if(url.pathname.startsWith('/admin/api/users/')){
   const id=url.pathname.split('/')[4];
-  return reply({...people[id],emails:[{email:people[id]?.email,primary:true}],messengers:[],phones:[],notes:[],accesses:[],payments:[]});
+  return reply({...people[id],emails:[{email:people[id]?.email,primary:true}],messengers:[],phones:[],notes:[],accesses:[],payments:[],tilda_transfer_letters:id===buyer?[{id:archivedLetter,status:'sent',sent_at:'2026-10-21T10:00:00Z'}]:[]});
  }
  if(url.pathname==='/admin/api/payments'){
   salesRequests.push(Object.fromEntries(url.searchParams));
@@ -83,6 +89,20 @@ try {
     await head.getByRole('button',{name:'Обновить'}).waitFor();
     const nav=page.getByRole('navigation',{name:'Разделы карточки'});
     await nav.waitFor();
+    if(width===1440){
+     const count=lettersRequested.length;
+     const additional=page.locator('[data-additional]');
+     await additional.getByText('Дополнительно',{exact:true}).click();
+     const history=additional.locator('[data-transfer-letter]');
+     await history.getByText(/Отправлено/).click();
+     assert.equal(lettersRequested.length,count,'Archived body requires a separate click');
+     await history.getByRole('button',{name:'Показать сохранённое письмо'}).click();
+     await history.getByText(/Исходный <b>текст<\/b> письма/).waitFor();
+     assert.equal(await history.locator('[data-letter-text] b').count(),0);
+     assert.match(await history.locator('[data-letter-text]').textContent(),/Запущено · fixture-owner/);
+     assert.equal(lettersRequested.length,count+1);
+     await additional.getByText('Дополнительно',{exact:true}).click();
+    }
     const headerFits=await head.evaluate(el=>{
      const box=el.getBoundingClientRect();
      return [...el.querySelectorAll('button,a,summary')].filter(e=>e.getClientRects().length)
@@ -195,9 +215,16 @@ try {
      await notifications.getByRole('button',{name:'Карточка',exact:true}).click();
      await page.waitForURL(url+'?user='+buyer);
      await page.getByRole('navigation',{name:'Разделы карточки'}).waitFor();
+     await page.locator('[data-additional] [data-transfer-letter]').waitFor({state:'attached'});
      await page.goto(url+'?view=sales');
      await page.getByRole('link',{name:'К клиентам'}).click();
      await page.waitForURL(url);
+     await page.locator('[data-additional] [data-transfer-letter]').waitFor({state:'attached'});
+     await page.goto(url+'?view=history&user='+buyer+'&from=sales');
+     const archive=page.locator('#board-reconciliation [data-transfer-letter]');
+     await archive.getByText(/Отправлено/).click();
+     await archive.getByRole('button',{name:'Показать сохранённое письмо'}).click();
+     await archive.getByText(/Запущено · fixture-owner/).waitFor();
     }
     assert.deepEqual(errors,[]);
     await page.close();
@@ -205,4 +232,4 @@ try {
    }
   }finally{await browser.close();}
  }
-}finally{await new Promise(resolve=>server.close(resolve));}
+}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
