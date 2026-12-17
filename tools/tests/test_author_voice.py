@@ -463,13 +463,17 @@ class ProjectVoiceManifestTests(unittest.TestCase):
         librarian_skill = (
             project_root / "content/knowledge/skill/edabalans-librarian/SKILL.md"
         ).read_text(encoding="utf-8")
+        workflow = (project_root / "docs/AI_DEVELOPMENT_WORKFLOW.md").read_text(encoding="utf-8")
 
         self.assertIn("выполнять только через skill `edabalans-writer`", agents)
         self.assertIn("Единый писательский канон принадлежит только модулю `platform.content`", agents)
         self.assertIn("skill `edabalans-librarian`", agents)
         self.assertIn("install_edabalans_writer_skill.py --check", agents)
         self.assertIn("install_edabalans_librarian_skill.py --check", agents)
-        self.assertIn("Просьба продолжать самостоятельно включает автономный режим и предстартовый аудит", agents)
+        self.assertIn("дополняет единый общий `AGENTS.md`", agents)
+        self.assertIn("docs/AI_DEVELOPMENT_WORKFLOW.md", agents)
+        self.assertIn("impact-аудит", workflow)
+        self.assertIn("references/autonomous-work.md", workflow)
         self.assertIn("Для ясной задачи ничего не спрашивать", writer_skill)
         self.assertIn("ближайшую принятую авторскую основу", librarian_skill)
         self.assertIn("каждый раз читать всю", librarian_skill)
