@@ -2773,8 +2773,7 @@ def build_offers(
         product_presentations[product_code]["canonical_html"] = html
         product_presentations[product_code]["canonical_version"] = version
     if has_lifetime_discussion(loyalty) and "discussion" in product_presentations:
-        product_presentations["discussion"]["access_note"] = (LIFETIME_DISCUSSION_NOTE
-            + " Стандартное описание ниже относится к обычной покупке с доступом на 30 дней.")
+        product_presentations["discussion"]["access_note"] = LIFETIME_DISCUSSION_NOTE
     product_offer_actions: dict[str, list[dict]] = {code: [] for code in visible_product_codes}
     for card in visible_cards:
         for product_code in card["items"]:

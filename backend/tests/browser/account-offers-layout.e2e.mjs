@@ -452,17 +452,16 @@ async function captureOffers() {
   }
   assert.equal(await pricing.getByRole('heading', {name: 'Вы можете приобрести дополнительно:'}).count(), 1);
   assert.equal(await pricing.locator('.mc-offer-contact').getByRole('link').count(), 2);
-  const lifetimeNote='Доступ к разделу «Обсуждения» по этому предложению — бессрочный.';
+  const lifetimeNote='Доступ к разделу «Обсуждения» по этому предложению — бессрочный (обычный срок — 30 дней).';
   await page.evaluate(({source,note})=>{
     const offer={...source.offers[0],code:'loyalty:test:discussion',items:['discussion'],title:'Раздел «Обсуждения»',access_note:note};
     const bundle={...offer,code:'loyalty:test:recipes+discussion',composition:'bundle',items:['recipes','discussion'],title:'Набор',details:[{code:'recipes',name:'Система рецептов'},{code:'discussion',name:offer.title}],price:2499};
     const action={offer_code:bundle.code,composition:'bundle',price:2499,saving:4301,standard_price:6800,saving_percent:63,title:bundle.title};
-    const data={...source,offers:[offer,bundle],product_presentations:{...source.product_presentations,discussion:{name:offer.title,canonical_html:'<p>С подключения у вас будет 30 дней, чтобы читать обсуждения и задавать вопросы.</p>',access_note:note+' Стандартное описание ниже относится к обычной покупке с доступом на 30 дней.'}},product_offer_actions:{discussion:[{offer_code:offer.code,composition:'single',price:1499,saving:1401,standard_price:2900,saving_percent:48,title:offer.title}],recipes:[action]}};
+    const data={...source,offers:[offer,bundle],product_presentations:{...source.product_presentations,discussion:{name:offer.title,canonical_html:'<p>С подключения у вас будет 30 дней, чтобы читать обсуждения и задавать вопросы.</p>',access_note:note}},product_offer_actions:{discussion:[{offer_code:offer.code,composition:'single',price:1499,saving:1401,standard_price:2900,saving_percent:48,title:offer.title}],recipes:[action]}};
     const view=window.EdabalansMasterclassOfferView, container=document.createElement('div');container.id='lifetime-check';
     container.innerHTML=view.markup(data)+view.productPresentationMarkup(data,'discussion',false)+view.productPresentationMarkup(data,'recipes',false);document.body.appendChild(container);
   },{source:offerData,note:lifetimeNote});
-  assert.equal(await page.locator('#lifetime-check').getByText(lifetimeNote,{exact:true}).count(),3);
-  assert.equal(await page.locator('#lifetime-check').getByText(/Стандартное описание ниже относится к обычной покупке/).count(),1);
+  assert.equal(await page.locator('#lifetime-check').getByText(lifetimeNote,{exact:true}).count(),4);
   await page.close();
 }
 

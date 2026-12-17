@@ -15,7 +15,7 @@ from app.payment_metrics import CONFIRMED_PAYMENT_STATUSES
 STAGE = "personal_loyalty"
 PREFIX = "loyalty:"
 DURATION = timedelta(hours=72)
-LIFETIME_DISCUSSION_NOTE = "Доступ к разделу «Обсуждения» по этому предложению — бессрочный."
+LIFETIME_DISCUSSION_NOTE = "Доступ к разделу «Обсуждения» по этому предложению — бессрочный (обычный срок — 30 дней)."
 SELF_PRODUCTS = (*DIGITAL_OFFER_PRODUCT_CODES, "discussion")
 
 
