@@ -32,7 +32,9 @@ from fastapi.responses import (
 )
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
-from app.browser_journey_service import attach_personal_browser
+from app.browser_journey_service import (
+    COOKIE_NAME as VISITOR_COOKIE_NAME, attach_personal_browser, context_id, state_row,
+)
 from app.admin_assets import admin_file, embedded_ui_icons
 
 from app.app_service import (
@@ -44,6 +46,9 @@ from app.app_service import (
     utc_iso,
 )
 from app.access_service import course_start_is_open
+from app.course_access_service import active_resource_codes
+from app.legacy_course_access import has_course
+from app.product_identity import purchased_products
 from app.application_access_service import application_access_state
 from app.dqs_access_service import require_dqs_revealed
 from app.auth import admin_identity, require_admin, security, session_admin
@@ -1154,10 +1159,26 @@ def intensive_onepage(
         if reader is None and identified:
             reader = db.get(User, identity[0])
         reading_account = hashlib.sha256(reader.id.bytes).hexdigest() if reader else ""
+        homepage_offer = request.query_params.get("utm_content") == HOMEPAGE_OFFER_SOURCE
+        if homepage_offer:
+            # Browser attribution may identify a buyer without granting cabinet access.
+            offer_reader = reader
+            if offer_reader is None:
+                browser_id = context_id(settings.app_auth_secret, request.cookies.get(VISITOR_COOKIE_NAME))
+                browser = state_row(db, browser_id) if browser_id else None
+                if browser and browser.user_id:
+                    offer_reader = db.get(User, browser.user_id)
+            if offer_reader and offer_reader.status == "active" and not offer_reader.merged_into_user_id:
+                owns_masterclass = has_course(active_resource_codes(db, offer_reader.id), "ACCESS_MASTERCLASS")
+                has_paid_masterclass = not owns_masterclass and any(
+                    str(purchase.get("product_code") or "").startswith("MASTERCLASS_")
+                    for purchase in purchased_products(db, offer_reader.id)
+                )
+                homepage_offer = not (owns_masterclass or has_paid_masterclass)
         response = HTMLResponse(render_intensive_onepage(
             identified=identified,
             reading_account=reading_account,
-            homepage_offer=request.query_params.get("utm_content") == HOMEPAGE_OFFER_SOURCE,
+            homepage_offer=homepage_offer,
         ))
     response.headers["Cache-Control"] = "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"

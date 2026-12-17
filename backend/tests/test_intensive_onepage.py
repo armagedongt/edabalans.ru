@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 import os
@@ -13,8 +14,11 @@ from app.browser_errors import SCRIPT as BROWSER_ERROR_SCRIPT
 from app.intensive_onepage import GROUPS, SOURCE, reading_outline, render_article, render_source
 from app.intensive_web_access import issue_access_token
 from app.main import app
-from app.models import CourseEvent, CourseStageProgress, UserOffer
-from test_intensive_web_access import make_client, create_user
+from app.models import (
+    AccountCredential, AccountSession, CourseEvent, CourseStageProgress, Payment,
+    Product, Resource, TelegramTrackingEvent, UserAccess, UserOffer,
+)
+from test_intensive_web_access import SECRET, make_client, create_user
 
 
 class Elements(HTMLParser):
@@ -76,6 +80,73 @@ def test_homepage_approach_shows_three_offers_without_renumbering_article():
         assert offer.count('class="intensive-masterclass-offer"') == 3
         for anchor in ("homepage-program-title", "reviews-featured", "pricing"):
             assert offer.count(f'href="/#{anchor}"') == 3
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize(
+    ("identity", "resource", "payment_status", "expected_offers"),
+    [
+        ("personal", "ACCESS_MASTERCLASS", None, 0),
+        ("personal", "ACCESS_MASTERCLASS_LEGACY", None, 0),
+        ("cabinet", "ACCESS_MASTERCLASS", None, 0),
+        ("browser", None, "paid", 0),
+        ("browser", None, "confirmed", 0),
+        ("browser", None, "pending", 3),
+        ("browser", "ACCESS_CALORIES", None, 3),
+        ("personal", None, None, 3),
+    ],
+)
+def test_homepage_approach_excludes_known_masterclass_buyers(identity, resource, payment_status, expected_offers):
+    from app.account_auth_routes import COOKIE_NAME as ACCOUNT_COOKIE
+    from app.account_security import token_hash
+    from app.browser_journey_service import COOKIE_NAME as VISITOR_COOKIE, issue_context
+
+    client, factory = make_client()
+    user = create_user(factory)
+    now = datetime.now(timezone.utc)
+    try:
+        with factory() as db:
+            if resource:
+                right = Resource(code=resource, name=resource)
+                db.add(right)
+                db.flush()
+                db.add(UserAccess(user_id=user.id, resource_id=right.id, source="test", granted_at=now))
+            if payment_status:
+                product = Product(code="MASTERCLASS_BASIC", name="Masterclass")
+                db.add(product)
+                db.flush()
+                db.add(Payment(user_id=user.id, product_id=product.id, source="test",
+                               product_name_raw="Masterclass", payment_status=payment_status))
+            token = None
+            if identity == "personal":
+                token, _ = issue_access_token(db, user.id, "telegram")
+            elif identity == "cabinet":
+                raw_token = "test-cabinet-session"
+                db.add(AccountCredential(user_id=user.id, password_hash="test", issued_via="test"))
+                db.add(AccountSession(user_id=user.id, token_hash=token_hash(raw_token),
+                                      password_version=1, expires_at=now + timedelta(days=1)))
+                client.cookies.set(ACCOUNT_COOKIE, raw_token)
+            else:
+                browser_id = str(uuid.uuid4())
+                db.add(TelegramTrackingEvent(user_id=user.id, event_type="visitor_state",
+                                             deduplication_key=f"visitor:{browser_id}",
+                                             metadata_json={"browser_id": browser_id}, occurred_at=now))
+                client.cookies.set(VISITOR_COOKIE, issue_context(SECRET, browser_id))
+            db.commit()
+        path = "/intensive?utm_content=homepage_approach"
+        if token:
+            path += f"&i={token}"
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.text.count('class="intensive-masterclass-offer"') == expected_offers
+        assert response.headers["cache-control"] == "no-store"
+        if identity == "browser":
+            assert 'data-intensive-identified="false"' in response.text
+        client.cookies.clear()
+        assert client.get("/intensive?utm_content=homepage_approach").text.count(
+            'class="intensive-masterclass-offer"'
+        ) == 3
     finally:
         app.dependency_overrides.clear()
 
