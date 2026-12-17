@@ -126,7 +126,7 @@ alias, закрытый порт PostgreSQL, Telegram `getMe` через proxy �
 
 ```text
 Telegram Bot API
-  -> getUpdates через исходящий proxy
+  -> getUpdates через действующий relay в production
   -> polling_loop()
   -> process_update()
 ```
@@ -136,8 +136,9 @@ Telegram Bot API
   `TelegramClient` из `telegram-bot/service/app/telegram.py`.
 - `allowed_updates` включает `message`, `callback_query`, `chat_member` и
   `chat_join_request`.
-- Адрес proxy берётся из настройки `telegram_proxy_url`, описанной в
-  `telegram-bot/service/app/config.py`.
+- Действующий production-транспорт — relay; прежняя настройка `telegram_proxy_url`
+  сохранена для совместимости. Текущий маршрут и эксплуатационная проверка
+  принадлежат [OPERATIONS](OPERATIONS.md#тестовый-telegram-бот) и `operations.health`.
 - Полученный `update_id` записывается в `tg_update_receipts`. Повторный update с
   тем же ID не исполняется второй раз.
 - При сетевой ошибке polling ждёт две секунды и повторяет запрос, не подтверждая
@@ -532,9 +533,11 @@ owner-test → подтверждение точного числа → неме
 - отдельная рассылка после полного завершения мастер-класса: существует только
   отключённый пустой каркас;
 - единая атрибуция `ссылка -> пользователь -> покупка -> выручка` в CRM;
-- отдельный MAX-адаптер.
 - интеграция Tilda/сайта с cookie и покупкой из
   `plans/WEBSITE_CLICK_PURCHASE_ATTRIBUTION.md`.
+
+MAX-адаптер реализован как второй канал общей системы сообщений. Его текущие
+границы и владельцы описаны в [карточке MAX](knowledge-base/modules/catalog/messaging.max.md).
 
 При изменении фактической логики бота этот файл должен обновляться в том же
 коммите, что и код/миграция, изменившие поведение.
