@@ -1,3 +1,4 @@
+import json
 import os
 from datetime import datetime, timezone
 
@@ -18,7 +19,13 @@ from app.models import (
     UserEmail,
     UserLegalAcceptance,
 )
-from test_masterclass_journey import setup
+from test_masterclass_journey import setup as setup_journey
+
+
+def setup():
+    client, factory = setup_journey()
+    client.headers["Sec-Fetch-Site"] = "same-origin"
+    return client, factory
 
 
 def test_day_four_dqs_step_waits_for_completed_tutorial():
@@ -92,6 +99,19 @@ def test_day_four_dqs_step_waits_for_completed_tutorial():
     assert not_completed.status_code == 200
     assert 1 not in not_completed.json()["days"][3]["completed_steps"]
 
+    # A browser request without a trusted application origin cannot update progress.
+    rejected = client.get(
+        "/api/apps/dqs",
+        params={"action": "completeTutorial", "email": email},
+        headers={"Sec-Fetch-Site": "none"},
+    )
+    assert rejected.status_code == 403
+    unchanged = client.get(
+        "/api/apps/dqs", params={"action": "openUser", "email": email}
+    )
+    assert unchanged.json()["tutorialCompleted"] is False
+    assert unchanged.json()["days"] == opened.json()["days"]
+
     tutorial = client.get(
         "/api/apps/dqs",
         params={
@@ -119,6 +139,46 @@ def test_day_four_dqs_step_waits_for_completed_tutorial():
             MasterclassEvent.event_key == "dqs_tutorial_completed",
         )))
         assert len(events) == 1
+
+    # The normal application still saves and reopens the participant's own day.
+    day_data = {"p": [0.5] + [0] * 16, "d": [None] * 17}
+    saved = client.get(
+        "/api/apps/dqs",
+        params={"action": "saveDay", "day": 1, "data": json.dumps(day_data)},
+    )
+    assert saved.status_code == 200
+    assert saved.json()["ok"] is True
+    saved_version = saved.json()["version"]
+    with factory() as db:
+        state = db.scalar(select(DqsState).where(DqsState.user_id == user_id))
+        assert state.days["1"]["p"] == day_data["p"]
+        assert state.days["1"]["d"] == day_data["d"]
+
+    del client.headers["Sec-Fetch-Site"]
+    blocked = client.get(
+        "/api/apps/dqs",
+        params={"action": "saveDay", "day": 1, "data": json.dumps(day_data)},
+    )
+    assert blocked.status_code == 403
+    blocked_source = client.get(
+        "/api/apps/dqs",
+        params={"action": "saveDay", "day": 1, "data": json.dumps(day_data)},
+        headers={"Referer": "https://unrelated.invalid/"},
+    )
+    assert blocked_source.status_code == 403
+    with factory() as db:
+        state = db.scalar(select(DqsState).where(DqsState.user_id == user_id))
+        assert state.version == saved_version
+        assert state.days["1"]["p"] == day_data["p"]
+
+    reopened = client.get(
+        "/api/apps/dqs",
+        params={"action": "openUser"},
+        headers={"Referer": str(client.base_url)},
+    )
+    assert reopened.status_code == 200
+    assert reopened.json()["days"][0]["p"] == day_data["p"]
+    assert reopened.json()["version"] == saved_version
 
     completed = client.post(
         "/api/masterclass/course/days/4/steps/1/complete",

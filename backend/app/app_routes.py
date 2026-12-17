@@ -1617,9 +1617,16 @@ def dqs_legacy_get(
             return jsonp({"ok": True, "service": "DQS", "dayCount": 30, "categoryCount": 17}, callback)
         user = require_user_resource(db, require_native_user(request, db), "dqs")
         require_dqs_revealed(db, user.id)
+        # The native DQS transport is same-origin, including its legacy JSONP requests.
+        fetch_site = request.headers.get("sec-fetch-site")
+        source = request.headers.get("origin") or request.headers.get("referer")
+        if fetch_site not in (None, "same-origin") or (fetch_site is None and not source):
+            raise HTTPException(403, "Недопустимый источник запроса")
+        if source and (urlsplit(source).scheme, urlsplit(source).netloc) != (request.url.scheme, request.url.netloc):
+            raise HTTPException(403, "Недопустимый источник запроса")
         payload = apply_dqs_action(db, user, action, startDate, day, data)
         from app.account_auth_routes import ACCOUNT_VIEW_HEADER
-        if action == "saveDay" and not request.headers.get(ACCOUNT_VIEW_HEADER) and request.headers.get("sec-fetch-site") != "cross-site":
+        if action == "saveDay" and not request.headers.get(ACCOUNT_VIEW_HEADER):
             record_application_open(db, user.id, "dqs")
         db.commit()
         return jsonp(payload, callback)

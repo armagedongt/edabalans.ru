@@ -33,6 +33,16 @@ ITEM_TABLES = {
 }
 
 
+def correction_review_context(row: dict) -> dict:
+    context = row.get("context")
+    if not isinstance(context, dict):
+        context = {}
+    return {
+        "correction_status": row.get("status") or "unknown",
+        "correction_context": context,
+    }
+
+
 def get_index_item(index: Path, item_id: str, *, include_full_text: bool = False) -> dict:
     """Fetch one exact indexed item after a compact search selected its ID."""
     index = private(index)
@@ -60,6 +70,8 @@ def get_index_item(index: Path, item_id: str, *, include_full_text: bool = False
         "source_url": row.get("source_url"),
         "headline": row.get("headline"),
     }
+    if kind == "correction":
+        result.update(correction_review_context(row))
     if include_full_text:
         result["full_text"] = (
             row.get("full_case") if kind == "correction" else row.get("text")
@@ -209,6 +221,8 @@ def search_index(
                 "_strength_bonus": strength_bonus,
                 "_surface_bonus": surface_bonus,
             }
+            if kind == "correction":
+                result.update(correction_review_context(row))
             if include_full_text:
                 if kind in {"exemplar", "corpus"}:
                     result["full_text"] = row.get("text")
