@@ -4,6 +4,7 @@ import {createRequire} from "node:module";
 import {readFileSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {runInNewContext} from "node:vm";
 
 const require = createRequire(import.meta.url);
 const {chromium, webkit} = process.env.CODEX_NODE_MODULES
@@ -14,23 +15,35 @@ const session = {start:"08:10", type:"Swim", moving_seconds:3600, elapsed_second
   kcal_total:600, kcal_active:530, active_estimated:true, basal_kcal_day:1344,
   duration_basis:"elapsed", source_url:"https://www.strava.com/activities/123"};
 const imported = {categories:[], days:[
-  {date:"2026-11-09",weight:60,kcal:1800,protein:100,steps:1000,training_sessions:[session, {...session,start:"18:00"}]},
-  {date:"2026-11-10",weight:62,steps:0},
+  {date:"2026-11-09",weight:60,kcal:1800,protein:100,fat:0,carbs:0,food_complete:true,steps:1000,training_sessions:[session, {...session,start:"18:00"}]},
+  {date:"2026-11-10",weight:62,steps:0,kcal:500,protein:20,fat:10,carbs:80,food_complete:false,training_sessions:[
+    {...session,start:"09:00",moving_seconds:null,elapsed_seconds:null,kcal_total:null,kcal_active:null,active_estimated:false},
+    {...session,start:"10:00",moving_seconds:0,elapsed_seconds:0,kcal_total:0,kcal_active:0,active_estimated:false}
+  ]},
   {date:"2026-11-11",kcal:2000,protein:120,steps:3000},
   {date:"2026-11-12",weight:64,kcal:2200,steps:4000,steps_qualifier:">"}
 ], energy_summaries:[{start:"2026-11-01",end:"2026-11-07",active:500,resting:1500,total:2000}]};
 const user = {id,display_name:"Synthetic client",email:"test@example.test"};
+// Compare the active history route with the accepted projection of the same fixture.
+const adapterWindow={};
+for(const name of ["apps/dqs-category-rules.js","apps/dqs-scoring.js","client-dashboard-data.js"])
+  runInNewContext(readFileSync(path.join(staticRoot,name),"utf8"),{window:adapterWindow});
+const native=adapterWindow.ClientDashboardData.build(adapterWindow.EdabalansDqsCategoryRows,null,{imported},{}).records;
+assert.equal(native[1].foodComplete,false);
+for(const key of ["kcal","protein","fat","carbs"])assert.equal(native[1][key],null);
+assert.equal(native[0].fat,0);assert.equal(native[2].kcal,2000);
 const server = createServer((req,res) => {
   const url = new URL(req.url,"http://localhost");
   if (url.pathname.includes("/admin/api/")) {
-    const data = url.pathname.endsWith("/diary") ? {imported,notes:[],history_available:false}
+    if(url.pathname.endsWith("/diary"))assert.equal(url.searchParams.get("history"),"true");
+    const data = url.pathname.endsWith("/diary") ? {imported,notes:[],history_available:true}
       : {user,has_state:false,state:null,users:[]};
     res.setHeader("Content-Type","application/json");return res.end(JSON.stringify(data));
   }
   if (url.pathname === "/embed.js" || url.pathname.endsWith("/admin-shell.js")) {
     res.setHeader("Content-Type","application/javascript");return res.end("");
   }
-  const name = url.pathname === "/admin/client-diary" ? "admin.html" : path.basename(url.pathname);
+  const name = url.pathname === "/admin/client-diary/history" ? "admin.html" : path.basename(url.pathname);
   try {
     const file = readFileSync(path.join(staticRoot,name));
     res.setHeader("Content-Type",name.endsWith(".js")?"application/javascript":name.endsWith(".css")?"text/css":"text/html");
@@ -46,7 +59,7 @@ try {
       for (const width of [390,1365]) {
         const page = await browser.newPage({viewport:{width,height:1000},hasTouch:true});
         const errors=[];page.on("pageerror",e=>errors.push(e.message));
-        await page.goto(`${origin}/admin/client-diary?user=${id}&view=apps`);
+        await page.goto(`${origin}/admin/client-diary/history?user=${id}`);
         await page.addStyleTag({content:"*{scroll-behavior:auto!important}"});
         await page.locator(".diary-daily-grid tbody tr").first().waitFor();
         await page.locator("[data-diary-categories]").click();
@@ -55,6 +68,17 @@ try {
         const headers=await table.locator("thead th").allTextContents();
         const rows=table.locator("tbody tr");
         const cell=(row,label)=>rows.nth(row).locator("td,th").nth(headers.indexOf(label));
+        for(const label of ["Ккал","Белки","Жиры","Углеводы"])assert.equal(await cell(1,label).innerText(),"",`Partial ${label} is not a daily total`);
+        assert.match(await cell(0,"Жиры").innerText(),/^0/);
+        assert.match(await cell(2,"Ккал").innerText(),/2\s*000/);
+        const caloriesChart=page.locator('[data-diary-chart="kcal"]');
+        assert.equal(await caloriesChart.locator("circle").count(),3);
+        await caloriesChart.locator("select").selectOption("3");
+        assert.match(await caloriesChart.locator(".diary-chart-caption").first().innerText(),/SMA 3: 2\s*000/);
+        await cell(1,"Тренировка").locator("summary").click();
+        assert.match(await cell(1,"Тренировка").innerText(),/Чистое: —; общее: —/);
+        assert.match(await cell(1,"Тренировка").innerText(),/Чистое: 0 ч 0 мин; общее: 0 ч 0 мин/);
+        await cell(1,"Тренировка").locator("summary").click();
         assert.match(await cell(0,"Ккал трен. актив.").innerText(),/≈.*1\s*060/);
         assert.equal(await cell(0,"Тренировок").innerText(),"2");
         await cell(0,"Тренировка").locator("summary").click();

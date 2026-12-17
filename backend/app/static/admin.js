@@ -2168,8 +2168,11 @@
       if (session?.status === "filled" && dqsEntryDate(session.date, 1) === session.date && session.date) day(session.date).workouts++;
     }
     for (const record of imported?.days ?? []) {
-      Object.assign(day(record.date), record);
-      if (record.training_sessions) day(record.date).workouts = record.training_sessions.length;
+      const item = day(record.date);
+      Object.assign(item, record);
+      // Same daily-measurement rule as the current dashboard adapter.
+      if (record.food_complete === false) for (const key of ["kcal", "protein", "fat", "carbs"]) item[key] = null;
+      if (record.training_sessions) item.workouts = record.training_sessions.length;
     }
     const showNativeDqs = !oldCategories.length || [...rows.values()].some(item => item.dqs);
     function addDailyNote(note) {
@@ -2253,6 +2256,7 @@
         const activeKcal = activeKnown ? sessions.reduce((sum, s) => sum + s.kcal_active, 0) : null;
         const estimated = sessions?.some(s => s.active_estimated);
         const duration = seconds => {
+          if (!Number.isFinite(seconds)) return "—";
           const minutes = Math.round(seconds / 60);
           return `${Math.floor(minutes / 60)} ч ${minutes % 60} мин`;
         };
