@@ -43,9 +43,12 @@ const server=createServer(async(req,res)=>{
   lettersRequested.push(archivedLetter);
   return reply({recipient:'anna@example.test',subject:'Перенос кабинета',text:'Исходный <b>текст</b> письма',audit:[{action:'launch_tilda_letter',at:'2026-10-21T09:00:00Z',actor:'fixture-owner'}]});
  }
+ if(url.pathname==='/admin/api/personal-access-links')return reply({links:[{id:'global-fixture',email:'offer@example.test',mode:'paid',status:'active',final_amount:100,expires_at:'2026-12-30'}]});
  if(url.pathname.startsWith('/admin/api/users/')){
   const id=url.pathname.split('/')[4];
-  return reply({...people[id],emails:[{email:people[id]?.email,primary:true}],messengers:[],phones:[],notes:[],accesses:[],payments:[],tilda_transfer_letters:id===buyer?[{id:archivedLetter,status:'sent',sent_at:'2026-10-21T10:00:00Z'}]:[]});
+  return reply({...people[id],emails:[{email:people[id]?.email,primary:true}],messengers:[],phones:[],notes:[],accesses:[],payments:[],tilda_transfer_letters:id===buyer?[{id:archivedLetter,status:'sent',sent_at:'2026-10-21T10:00:00Z'}]:[],
+   observed_contacts:id===buyer?[{user_id:lead,platform:'telegram',username:'related_fixture'},{user_id:'unknown-fixture',platform:'max',username:'unlinked_fixture'}]:[],
+   browser_journey:id===buyer?[{event_type:'page_view',page_url:'https://example.test/fixture?other=hidden-fixture#fragment',raw_query:{utm_source:'fixture'}}]:[]});
  }
  if(url.pathname==='/admin/api/payments'){
   salesRequests.push(Object.fromEntries(url.searchParams));
@@ -102,7 +105,34 @@ try {
      assert.equal(await history.locator('[data-letter-text] b').count(),0);
      assert.match(await history.locator('[data-letter-text]').textContent(),/Запущено · fixture-owner/);
      assert.equal(lettersRequested.length,count+1);
-     await additional.getByText('Дополнительно',{exact:true}).click();
+     const contactLink=additional.getByRole('link',{name:'Карточка контакта и его путь',exact:true});
+     assert.equal(await contactLink.count(),1);
+     assert.match(await additional.textContent(), /related_fixture/);
+     assert.match(await additional.textContent(), /unlinked_fixture/);
+     assert.match(await additional.textContent(), /https:\/\/example\.test\/fixture/);
+     assert.doesNotMatch(await additional.textContent(), /hidden-fixture|#fragment/);
+     await contactLink.click();
+     await page.waitForURL(target=>target.searchParams.get('user')===lead);
+     await page.locator('#detail').getByText(people[lead].display_name,{exact:true}).waitFor();
+     await page.goto(url+'?user='+buyer);
+     await nav.waitFor();
+     await head.getByRole('button',{name:'Персональная ссылка'}).click();
+     const offerDialog=page.getByRole('dialog',{name:'Персональное предложение'});
+     await offerDialog.getByRole('link',{name:'Все персональные предложения'}).click();
+     await page.waitForURL(url+'?view=offers');
+     await page.getByRole('heading',{name:'Персональные предложения'}).waitFor();
+     await page.getByText('offer@example.test',{exact:true}).waitFor();
+     await page.getByRole('link',{name:'К клиентам'}).click();
+     await page.waitForURL(url);
+     await nav.waitFor();
+    }
+    if(width===390){
+     await head.getByRole('button',{name:'Персональная ссылка'}).click();
+     await page.getByRole('dialog',{name:'Персональное предложение'}).getByRole('link',{name:'Все персональные предложения'}).click();
+     await page.waitForURL(url+'?view=offers');
+     await page.getByText('offer@example.test',{exact:true}).waitFor();
+     await page.goto(url+'?user='+buyer);
+     await nav.waitFor();
     }
     const headerFits=await head.evaluate(el=>{
      const box=el.getBoundingClientRect();

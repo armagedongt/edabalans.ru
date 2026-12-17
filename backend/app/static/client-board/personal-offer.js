@@ -294,6 +294,7 @@
     dialog.setAttribute('aria-labelledby', 'board-offer-title');
     dialog.innerHTML = '<div class="board-offer-header"><h2 id="board-offer-title">Персональное предложение</h2>' +
       '<button type="button" class="control" data-offer-close aria-label="Закрыть">×</button></div>' +
+      (demoPage ? '' : '<p><a class="control" href="/admin/client-board/?view=offers" data-offer-list>Все персональные предложения</a></p>') +
       '<form data-offer-form>' +
       '<label>Почта получателя <span class="board-offer-email-hint"></span><input name="email" type="email" maxlength="320" placeholder="name@example.com"></label>' +
       '<p class="board-offer-mode"></p>' +
@@ -322,6 +323,7 @@
     });
     dialog.addEventListener('click', async (event) => {
       if (!(event.target instanceof HTMLElement)) return;
+      if (event.target.closest('[data-offer-list]') && dialog.dataset.busy) event.preventDefault();
       const button = event.target.closest('button');
       if (!button) return;
       if (button.hasAttribute('data-offer-close') && !dialog.dataset.busy) dialog.close();

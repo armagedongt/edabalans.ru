@@ -287,6 +287,15 @@
         }));
       }
       if (value == null || value === "" || (Array.isArray(value) && !value.length)) return [];
+      if (key === "observed_contacts" && Array.isArray(value)) {
+        const contacts = value.map(contact => {
+          const id = contact?.user_id;
+          const card = typeof id === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)
+            ? `<a href="${esc(linkTo({filter: "leads", buyer_kind: "all", user: id}))}">Карточка контакта и его путь</a>` : "";
+          return `<div><pre>${json(contact)}</pre>${card}</div>`;
+        }).join("");
+        return [`<dt>${esc(title)}</dt><dd>${contacts}</dd>`];
+      }
       return [`<dt>${esc(title)}</dt><dd>${typeof value === "object" ? `<pre>${json(value)}</pre>` : esc(value)}</dd>`];
     });
     const history = records(user.historical_sources || []);
