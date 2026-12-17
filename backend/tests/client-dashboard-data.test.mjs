@@ -11,6 +11,19 @@ const build=(source,diary={},strength={})=>window.ClientDashboardData.build(wind
 const portions=values=>Array.from({length:17},(_,i)=>values[i]??0);
 const diversity=indices=>Array.from({length:17},(_,i)=>indices.includes(i));
 
+test('explicit current period anchors all dashboard dates without shifting native inputs',()=>{
+ const r=build({start_date:'2026-12-09',days:{1:{p:portions([1]),d:diversity([])}}},{imported:{period_from:'2026-12-09',days:[{date:'2026-12-09',steps:5000}]}},{workouts:[{session_id:'earlier',date:'2026-09-01',status:'filled',exercises:[]},{session_id:'current',date:'2026-12-09',status:'filled',exercises:[]}]});
+ assert.equal(r.date(0).toISOString().slice(0,10),'2026-12-09');assert.equal(r.records[0].p[0],1);assert.equal(r.records[0].steps,5000);assert.equal(r.records[0].strengthDisplay.length,1);assert.equal(r.records[0].strengthDisplay[0].id,'current');
+});
+
+test('incomplete food preserves source context without becoming a daily total',()=>{
+ const r=build(null,{imported:{days:[{date:'2026-11-09',steps:0,kcal:500,protein:20,fat:10,carbs:80,food_complete:false,workouts_complete:false,closed:false,note:'Предварительная запись'}]}}).records[0];
+ assert.equal(r.steps,0);assert.equal(r.kcal,null);assert.equal(r.protein,null);assert.equal(r.fat,null);assert.equal(r.carbs,null);
+ assert.equal(r.training,null);assert.equal(r.dayClosed,false);assert.equal(r.foodComplete,false);assert.equal(r.workoutsComplete,false);assert.equal(r.note,'Предварительная запись');
+ const complete=build(null,{imported:{days:[{date:'2026-11-09',kcal:0,protein:0,fat:0,carbs:0,food_complete:true,closed:true,activity:'Нет'}]}}).records[0];
+ assert.equal(complete.kcal,0);assert.equal(complete.protein,0);assert.equal(complete.training,0);
+});
+
 test('native DQS uses canonical scores and ignores untouched zero rows',()=>{
   const result=build({start_date:'2026-09-17',days:{
     1:{p:portions([1.5]),d:diversity([0]),updated:123},2:{p:portions([]),d:diversity([]),updated:123},

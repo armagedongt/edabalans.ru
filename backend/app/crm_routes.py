@@ -106,20 +106,22 @@ class DiaryTrainingSession(BaseModel):
     id: str | None = Field(default=None, max_length=160)
     details: str | None = Field(default=None, max_length=4000)
     strength_session_id: str | None = Field(default=None, max_length=100)
-    start: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    start: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     type: str
-    moving_seconds: int = Field(ge=0)
-    elapsed_seconds: int = Field(ge=0)
-    kcal_total: float = Field(ge=0, allow_inf_nan=False)
+    moving_seconds: int | None = Field(default=None, ge=0)
+    elapsed_seconds: int | None = Field(default=None, ge=0)
+    kcal_total: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     kcal_active: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     active_estimated: bool = False
     basal_kcal_day: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     duration_basis: Literal["elapsed", "moving"] = "elapsed"
-    source_url: HttpUrl
+    source_url: HttpUrl | None = None
 
     @model_validator(mode="after")
     def check_active_calories(self):
-        if self.kcal_active is not None and self.kcal_active > self.kcal_total:
+        if self.source_url is None and (self.id is None or not self.id.strip()):
+            raise ValueError("sessions without a source URL require a stable id")
+        if self.kcal_active is not None and self.kcal_total is not None and self.kcal_active > self.kcal_total:
             raise ValueError("active calories exceed total")
         if self.active_estimated and (self.kcal_active is None or self.basal_kcal_day is None):
             raise ValueError("estimated active calories require a value and basal rate")
@@ -146,6 +148,10 @@ class DiaryMealBreakdown(BaseModel):
 
 class ImportedDiaryDay(BaseModel):
     date: date
+    closed: bool | None = None
+    food_complete: bool | None = None
+    workouts_complete: bool | None = None
+    note: str | None = Field(default=None, max_length=10_000)
     weight: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     steps: int | None = Field(default=None, ge=0)
     steps_qualifier: Literal["", ">", "≥"] = ""
@@ -165,6 +171,7 @@ class ImportedDiary(BaseModel):
     categories: list[str]
     days: list[ImportedDiaryDay]
     table_from: date | None = None
+    period_from: date | None = None
     energy_summaries: list[DiaryEnergySummary] = Field(default_factory=list)
 
     @model_validator(mode="after")
