@@ -518,6 +518,41 @@ def test_participant_flow_uses_account_defaults_and_queues_owner_notice(pilot, m
     assert not push.deliver_one()
 
 
+def test_member_push_rechecks_active_day_access_at_delivery(pilot, monkeypatch):
+    client, factory, _ = pilot
+    give_discussion_access(factory)
+    owner, participant, other = client("owner"), client("member"), client("manager")
+    day = discussion.day_path(5)
+    key = owner.post(day + "/push/key").json()["key"]
+    keys = {"p256dh": key, "auth": base64.urlsafe_b64encode(b"1" * 16).decode().rstrip("=")}
+    for browser, label in ((participant, "participant"), (other, "other")):
+        body = {"endpoint": f"https://fcm.googleapis.com/fcm/send/{label}", "keys": keys,
+                "replies": True, "new_posts": True}
+        assert browser.put(day + "/push/subscription", json=body).status_code == 200
+    question = participant.post(day + "/posts", data={"text": "Вопрос", "nonce": str(uuid.uuid4())})
+    assert question.status_code == 200
+    post_id = question.json()["posts"][0]["id"]
+    reply = {"text": "Ответ", "reply_to": post_id, "nonce": str(uuid.uuid4())}
+    assert owner.post(day + "/posts", data=reply).status_code == 200
+    sent = []
+    monkeypatch.setattr(push, "webpush", lambda **kwargs: sent.append(kwargs))
+    assert push.deliver_one()
+    assert len(sent) == 1
+    assert sent[0]["subscription_info"]["endpoint"].endswith("/participant")
+    assert '"kind": "reply"' in sent[0]["data"]
+    assert not push.deliver_one()
+
+    assert owner.post(day + "/posts", data=dict(reply, nonce=str(uuid.uuid4()))).status_code == 200
+    with factory.begin() as db:
+        access = db.scalar(select(UserAccess).join(Resource).where(Resource.code == DISCUSSION_ACCESS))
+        access.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    assert push.deliver_one()
+    assert len(sent) == 1
+    assert not push.deliver_one()
+    assert owner.post(day + "/posts", data=dict(reply, nonce=str(uuid.uuid4()))).status_code == 200
+    assert not push.deliver_one()
+
+
 def test_webpush_checks_provider_and_delivers_synchronously_in_test_queue(pilot, monkeypatch):
     client, _, _ = pilot
     owner = client("owner")

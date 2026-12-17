@@ -10,7 +10,7 @@ import json
 import logging
 import os
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 from cryptography.hazmat.primitives import serialization
@@ -22,6 +22,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.account_auth_routes import ACCOUNT_MANAGER_EMAIL, primary_email
+from app.access_service import course_start_is_open, discussion_access_window
+from app.app_service import AppAccessError, require_user_resource
+from app.course_access_service import active_resource_codes
+from app.legacy_course_access import course_resource
+from app.models import User
 from app.config import get_settings
 from app.database import SessionLocal
 from app.models import MasterclassDiscussionPost as Post
@@ -101,13 +106,46 @@ def enqueue_test(db: Session, subscription: Subscription, kind: str, nonce: UUID
         add_delivery(db, subscription, kind, day, post_id, dedupe, probe=True)
 
 
+def can_receive_day(db: Session, user_id: UUID, day_number: int) -> bool:
+    from app.masterclass_discussion import DAYS_WITHOUT_DISCUSSION
+    from app.masterclass_routes import course_context_for_member, course_day_can_open, purchased_group_start
+
+    user = db.get(User, user_id)
+    if user is None or user.status != "active" or user.merged_into_user_id is not None:
+        return False
+    if day_number < 1 or day_number > 21 or day_number in DAYS_WITHOUT_DISCUSSION:
+        return False
+    if primary_email(db, user_id) == ACCOUNT_MANAGER_EMAIL:
+        return True
+
+    now = datetime.now(UTC)
+    expires_at = discussion_access_window(db, user_id)
+    if expires_at is None:
+        return False
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    if expires_at <= now:
+        return False
+    try:
+        require_user_resource(db, user, ("ACCESS_MASTERCLASS", "ACCESS_MASTERCLASS_LEGACY"))
+    except AppAccessError:
+        return False
+    resource = course_resource(active_resource_codes(db, user_id), "ACCESS_MASTERCLASS")
+    if not course_start_is_open(db, user_id, resource):
+        return False
+    starts = purchased_group_start(db, user_id, now)
+    if starts is not None and now < starts:
+        return False
+    day = course_context_for_member(db, user_id).days.get(day_number)
+    return bool(day and not day.get("accessDenied") and course_day_can_open(db, user_id, day_number, now)[0])
+
+
 def enqueue_post(db: Session, post: Post, question: Post | None, *, is_author: bool) -> None:
     if not get_settings().masterclass_discussion_push_enabled:
         return
     subscriptions = db.scalars(select(Subscription).where(Subscription.user_id != post.author_id))
     for subscription in subscriptions:
-        # Match the current owner-only access gate, including delivery of existing subscriptions.
-        if primary_email(db, subscription.user_id) != ACCOUNT_MANAGER_EMAIL:
+        if not can_receive_day(db, subscription.user_id, post.day_number):
             continue
         reply_to_subscriber = is_author and question is not None and question.author_id == subscription.user_id
         if reply_to_subscriber and subscription.replies:
@@ -138,8 +176,12 @@ def deliver_one() -> bool:
             return False
         subscriber = db.get(Subscription, item.subscription_id)
         kind = item.payload["kind"]
+        try:
+            day_number = int(parse_qs(urlsplit(item.payload["url"]).query)["course_day"][0])
+        except (KeyError, ValueError, TypeError, IndexError):
+            day_number = 0
         if (
-            not subscriber or primary_email(db, subscriber.user_id) != ACCOUNT_MANAGER_EMAIL
+            not subscriber or not can_receive_day(db, subscriber.user_id, day_number)
             or not permitted_endpoint(subscriber.subscription["endpoint"])
             or (kind == "reply" and not subscriber.replies)
             or (kind == "day" and not subscriber.new_posts)
