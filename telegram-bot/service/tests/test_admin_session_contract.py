@@ -1,7 +1,23 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 import app.main as main
+
+
+@pytest.mark.parametrize("username,password", [("", ""), ("owner@example.test", ""), ("", "test-password")])
+def test_bot_admin_requires_complete_configuration(monkeypatch, username, password):
+    monkeypatch.setattr(main.settings, "admin_username", "owner@example.test")
+    monkeypatch.setattr(main.settings, "admin_password", "test-password")
+    client = TestClient(app, base_url="https://testserver")
+    assert client.post("/bot-api/login", json={"username": "owner@example.test", "password": "test-password"}).status_code == 200
+    assert 'id="login-form"' not in client.get("/bot").text
+    monkeypatch.setattr(main.settings, "admin_username", username)
+    monkeypatch.setattr(main.settings, "admin_password", password)
+    assert 'id="login-form"' in client.get("/bot").text
+    assert client.get("/bot-api/content").status_code == 401
+    assert client.get("/bot-api/content", auth=("owner@example.test", "test-password")).status_code == 401
+    assert client.get("/health").status_code == 200
 
 
 def test_bot_shared_cookie_survives_29_days_and_logout_clears_it(monkeypatch):

@@ -12,6 +12,7 @@ import app.main as main_module
 from app.models import BotInstance, Broadcast, Contact, ContentItem, CrmMessengerAccount, CrmUser, MessengerLinkToken, SequenceRun, StepDelivery, TrackingEvent, UpdateReceipt
 from app.seed import seed_defaults
 from app.telegram import TelegramError
+from admin_test_client import authenticated_admin_client
 
 
 class FakeTelegram:
@@ -78,7 +79,7 @@ def test_admin_can_upload_media(tmp_path, monkeypatch):
     monkeypatch.setattr(main_module.settings, "admin_username", "")
     monkeypatch.setattr(main_module.settings, "admin_password", "")
     monkeypatch.setattr(main_module.settings, "media_root", str(tmp_path))
-    client = TestClient(app)
+    client = authenticated_admin_client(monkeypatch)
     response = client.post("/bot-api/media", files={"file": ("photo.jpg", b"jpeg-data", "image/jpeg")})
     assert response.status_code == 200
     assert response.json()["media_kind"] == "photo"
@@ -198,7 +199,7 @@ def test_webhook_start_is_idempotent_and_admin_can_inspect(tmp_path, monkeypatch
     monkeypatch.setattr(main_module.settings, "telegram_webhook_secret", "")
     monkeypatch.setattr(main_module.settings, "admin_username", "")
     monkeypatch.setattr(main_module.settings, "admin_password", "")
-    client = TestClient(app)
+    client = authenticated_admin_client(monkeypatch)
     update = {"update_id": 100, "message": {"from": {"id": 42, "first_name": "Sergey", "username": "tester"}, "chat": {"id": 42}, "text": "/start"}}
     assert client.post("/telegram/webhook", json=update).json() == {"ok": True}
     assert client.post("/telegram/webhook", json=update).json()["duplicate"] is True
@@ -387,7 +388,8 @@ def test_maintenance_mode_waitlists_outsider_and_allows_owner(tmp_path, monkeypa
         assert session.scalar(select(func.count(SequenceRun.id)).where(SequenceRun.contact_id == waiting.id)) == 0
         assert session.scalar(select(Contact).where(Contact.telegram_user_id == "42")).status == "active"
 
-    assert client.post(f"/bot-api/contacts/{waiting.id}/messages", json={"text": "Нельзя отправлять"}).status_code == 409
+    admin_client = authenticated_admin_client(monkeypatch)
+    assert admin_client.post(f"/bot-api/contacts/{waiting.id}/messages", json={"text": "Нельзя отправлять"}).status_code == 409
     app.dependency_overrides.clear()
 
 
@@ -497,7 +499,7 @@ def test_inbox_timeline_and_safe_broadcast_workflow(tmp_path, monkeypatch):
     monkeypatch.setattr(main_module.settings, "telegram_maintenance_allowed_user_ids", "42")
     monkeypatch.setattr(main_module.settings, "admin_username", "")
     monkeypatch.setattr(main_module.settings, "admin_password", "")
-    client = TestClient(app)
+    client = authenticated_admin_client(monkeypatch)
 
     start = {"update_id": 300, "message": {"message_id": 1, "from": {"id": 42, "first_name": "Owner"}, "chat": {"id": 42}, "text": "/start"}}
     assert client.post("/telegram/webhook", json=start).status_code == 200
@@ -599,7 +601,7 @@ def test_broadcast_personal_links_are_per_recipient_and_survive_retry(tmp_path, 
     monkeypatch.setattr(main_module.settings, "admin_password", "")
     app.dependency_overrides[get_db] = db_override
     try:
-        client = TestClient(app)
+        client = authenticated_admin_client(monkeypatch)
         template = '<a href="{{ personal_masterclass_url }}">Мастер-класс</a>'
         for invalid_url in ("{{unknown_url}}", "{{personal_intensive_current_day_url}}", "javascript:alert(1)"):
             rejected = client.post("/bot-api/broadcasts", json={"title": "Fixture", "text": template, "buttons": [{"text": "Открыть", "url": invalid_url}]})

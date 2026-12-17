@@ -28,6 +28,8 @@ def admin_session_token(username: str, expires_at: int) -> str:
 
 def session_admin(request: Request) -> str | None:
     settings = get_settings()
+    if not settings.admin_username or not settings.admin_password:
+        return None
     token = request.cookies.get(ADMIN_COOKIE, "")
     try:
         payload, signature = token.rsplit(".", 1)

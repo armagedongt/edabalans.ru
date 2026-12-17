@@ -1,5 +1,8 @@
 import os
 from datetime import datetime, timezone
+from unittest.mock import patch
+
+import pytest
 
 os.environ.setdefault(
     "DATABASE_URL",
@@ -481,6 +484,24 @@ def test_admin_session_last_30_days_and_password_rotation_revokes_it(monkeypatch
     assert client.post("/admin/api/login", json={
         "username": "admin@example.com", "password": "test-admin-password",
     }).status_code == 401
+
+
+@pytest.mark.parametrize("missing_field", ["admin_username", "admin_password"])
+def test_admin_session_requires_complete_configuration(monkeypatch, missing_field) -> None:
+    import app.auth as auth
+    from fastapi import Request
+
+    client = make_client()
+    assert client.post("/admin/api/login", json={
+        "username": "admin@example.com", "password": "test-admin-password",
+    }).status_code == 200
+    token = client.cookies.get(auth.ADMIN_COOKIE)
+    monkeypatch.setattr(get_settings(), missing_field, "")
+    request = Request({"type": "http", "headers": [(b"cookie", f"{auth.ADMIN_COOKIE}={token}".encode())]})
+    with patch.object(auth.hmac, "new") as sign:
+        assert auth.session_admin(request) is None
+        sign.assert_not_called()
+    assert client.get("/admin/api/summary").status_code == 401
 
 
 def test_admin_cookie_cross_subdomain_and_logout() -> None:

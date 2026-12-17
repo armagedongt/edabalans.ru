@@ -3,7 +3,7 @@ from __future__ import annotations
 import httpx
 import json
 import pytest
-from fastapi.testclient import TestClient
+from admin_test_client import authenticated_admin_client
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -119,7 +119,7 @@ def test_confirmed_publish_is_versioned_and_skipped_by_writer(tmp_path, monkeypa
             yield session
 
     app.dependency_overrides[get_db] = db_override
-    client = TestClient(app)
+    client = authenticated_admin_client(monkeypatch)
     response = client.put(
         "/bot-api/content/tpl_day1/publish",
         json={
@@ -150,7 +150,7 @@ def test_confirmed_publish_is_versioned_and_skipped_by_writer(tmp_path, monkeypa
     app.dependency_overrides.clear()
 
 
-def test_admin_cannot_mark_placeholder_as_approved(tmp_path):
+def test_admin_cannot_mark_placeholder_as_approved(tmp_path, monkeypatch):
     engine = make_engine(f"sqlite:///{tmp_path / 'approve.sqlite'}")
     Base.metadata.create_all(engine)
     with Session(engine) as session:
@@ -163,14 +163,14 @@ def test_admin_cannot_mark_placeholder_as_approved(tmp_path):
             yield session
 
     app.dependency_overrides[get_db] = db_override
-    response = TestClient(app).patch(
+    response = authenticated_admin_client(monkeypatch).patch(
         f"/bot-api/content/{item_id}", json={"editorial_status": "approved"}
     )
     assert response.status_code == 422
     app.dependency_overrides.clear()
 
 
-def test_admin_approved_edit_becomes_runtime_published(tmp_path):
+def test_admin_approved_edit_becomes_runtime_published(tmp_path, monkeypatch):
     engine = make_engine(f"sqlite:///{tmp_path / 'admin-publish.sqlite'}")
     Base.metadata.create_all(engine)
     with Session(engine) as session:
@@ -183,7 +183,7 @@ def test_admin_approved_edit_becomes_runtime_published(tmp_path):
             yield session
 
     app.dependency_overrides[get_db] = db_override
-    response = TestClient(app).patch(
+    response = authenticated_admin_client(monkeypatch).patch(
         f"/bot-api/content/{item_id}",
         json={
             "expected_version": version,
@@ -218,7 +218,7 @@ def test_telegram_html_validator_rejects_unsupported_html(source):
         validate_telegram_html(source)
 
 
-def test_publish_rejects_unknown_variable_and_oversized_text(tmp_path):
+def test_publish_rejects_unknown_variable_and_oversized_text(tmp_path, monkeypatch):
     engine = make_engine(f"sqlite:///{tmp_path / 'validation.sqlite'}")
     Base.metadata.create_all(engine)
     with Session(engine) as session:
@@ -231,7 +231,7 @@ def test_publish_rejects_unknown_variable_and_oversized_text(tmp_path):
             yield session
 
     app.dependency_overrides[get_db] = db_override
-    client = TestClient(app)
+    client = authenticated_admin_client(monkeypatch)
     common = {
         "expected_version": version,
         "purpose": "Цель",
@@ -261,7 +261,7 @@ def test_publish_rejects_unknown_variable_and_oversized_text(tmp_path):
     app.dependency_overrides.clear()
 
 
-def test_validate_endpoint_runs_publish_checks_without_writing(tmp_path):
+def test_validate_endpoint_runs_publish_checks_without_writing(tmp_path, monkeypatch):
     engine = make_engine(f"sqlite:///{tmp_path / 'check.sqlite'}")
     Base.metadata.create_all(engine)
     with Session(engine) as session:
@@ -274,7 +274,7 @@ def test_validate_endpoint_runs_publish_checks_without_writing(tmp_path):
             yield session
 
     app.dependency_overrides[get_db] = db_override
-    client = TestClient(app)
+    client = authenticated_admin_client(monkeypatch)
     payload = {"expected_version": version, "body_source": "Текст {{unknown}}", "purpose": "Цель", "writer_brief": "ТЗ"}
     assert client.post("/bot-api/content/tpl_day3/validate", json=payload).status_code == 422
     payload["body_source"] = "<b>Готовый</b> текст"
@@ -285,7 +285,7 @@ def test_validate_endpoint_runs_publish_checks_without_writing(tmp_path):
     app.dependency_overrides.clear()
 
 
-def test_status_only_approval_revalidates_saved_html(tmp_path):
+def test_status_only_approval_revalidates_saved_html(tmp_path, monkeypatch):
     engine = make_engine(f"sqlite:///{tmp_path / 'status-only.sqlite'}")
     Base.metadata.create_all(engine)
     with Session(engine) as session:
@@ -304,7 +304,7 @@ def test_status_only_approval_revalidates_saved_html(tmp_path):
             yield session
 
     app.dependency_overrides[get_db] = db_override
-    response = TestClient(app).patch(
+    response = authenticated_admin_client(monkeypatch).patch(
         f"/bot-api/content/{item_id}",
         json={"editorial_status": "approved"},
     )

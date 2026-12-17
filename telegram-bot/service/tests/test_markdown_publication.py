@@ -1,5 +1,5 @@
 import pytest
-from fastapi.testclient import TestClient
+from admin_test_client import authenticated_admin_client
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
@@ -10,7 +10,7 @@ from app.content_formatting import content_body_for_telegram, content_is_runtime
 
 
 @pytest.fixture
-def publication(tmp_path):
+def publication(tmp_path, monkeypatch):
     engine = make_engine(f"sqlite:///{tmp_path / 'publication.db'}")
     Base.metadata.create_all(engine)
     with Session(engine) as session:
@@ -23,7 +23,7 @@ def publication(tmp_path):
             yield session
     app.dependency_overrides[get_db] = override
     try:
-        yield TestClient(app), engine
+        yield authenticated_admin_client(monkeypatch), engine
     finally:
         app.dependency_overrides.pop(get_db, None)
         engine.dispose()

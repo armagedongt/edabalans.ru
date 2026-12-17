@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from urllib.parse import parse_qs, urlparse
 
+from admin_test_client import authenticated_admin_client
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -45,11 +46,9 @@ def make_client(tmp_path, monkeypatch):
 
     app.dependency_overrides[get_db] = db_override
     monkeypatch.setattr(main_module, "client", lambda: FakeTelegram())
-    monkeypatch.setattr(main_module.settings, "admin_username", "")
-    monkeypatch.setattr(main_module.settings, "admin_password", "")
     monkeypatch.setattr(main_module.settings, "telegram_test_bot_username", "TetrisgfgfgfBot")
     monkeypatch.setattr(main_module.settings, "telegram_public_base_url", "https://go.example.test")
-    return TestClient(app), engine
+    return TestClient(app), authenticated_admin_client(monkeypatch), engine
 
 
 def start_update(update_id: int, telegram_id: int, payload: str = "") -> dict:
@@ -58,10 +57,10 @@ def start_update(update_id: int, telegram_id: int, payload: str = "") -> dict:
 
 
 def test_first_touch_assigns_tags_once_and_unknown_code_is_safe(tmp_path, monkeypatch):
-    client, engine = make_client(tmp_path, monkeypatch)
-    tags = client.get("/bot-api/tags").json()
+    client, admin, engine = make_client(tmp_path, monkeypatch)
+    tags = admin.get("/bot-api/tags").json()
     pikabu = next(tag for tag in tags if tag["name"] == "Пикабу")
-    created = client.post("/bot-api/link-rules", json={"name": "Главная Пикабу", "tag_ids": [pikabu["id"]]}).json()
+    created = admin.post("/bot-api/link-rules", json={"name": "Главная Пикабу", "tag_ids": [pikabu["id"]]}).json()
     token = created["aliases"][0]["token"]
     assert created["url"] == f"https://t.me/TetrisgfgfgfBot?start={token}"
     assert created["aliases"][0]["go_url"] == f"https://go.example.test/{token}"
@@ -89,11 +88,11 @@ def test_first_touch_assigns_tags_once_and_unknown_code_is_safe(tmp_path, monkey
 
 
 def test_maintenance_preserves_first_touch_without_marking_welcome_seen(tmp_path, monkeypatch):
-    client, engine = make_client(tmp_path, monkeypatch)
+    client, admin, engine = make_client(tmp_path, monkeypatch)
     monkeypatch.setattr(main_module.settings, "telegram_maintenance_mode", True)
     monkeypatch.setattr(main_module.settings, "telegram_maintenance_allowed_user_ids", "42")
-    pikabu = next(tag for tag in client.get("/bot-api/tags").json() if tag["name"] == "Пикабу")
-    created = client.post("/bot-api/link-rules", json={"name": "Пикабу во время ремонта", "tag_ids": [pikabu["id"]]}).json()
+    pikabu = next(tag for tag in admin.get("/bot-api/tags").json() if tag["name"] == "Пикабу")
+    created = admin.post("/bot-api/link-rules", json={"name": "Пикабу во время ремонта", "tag_ids": [pikabu["id"]]}).json()
     token = created["aliases"][0]["token"]
 
     assert client.post("/telegram/webhook", json=start_update(4, 503, token)).json() == {"ok": True, "maintenance": True}
@@ -138,7 +137,7 @@ def test_maintenance_preserves_first_touch_without_marking_welcome_seen(tmp_path
         assert session.scalar(select(func.count(CrmUserTag.id)).where(CrmUserTag.user_id == account.user_id)) == 1
         assert session.scalar(select(func.count(SequenceRun.id)).where(SequenceRun.contact_id == contact.id)) == 1
 
-    graph = client.get("/bot-api/map?module_code=start_attribution").json()
+    graph = admin.get("/bot-api/map?module_code=start_attribution").json()
     positions = {node["id"]: node["position"] for node in graph["nodes"]}
     assert positions["attribution"] < positions["purchase_fact"] < positions["maintenance_gate"] < positions["has_masterclass"]
     complete = next(node for node in graph["nodes"] if node["id"] == "send_complete")
@@ -147,12 +146,12 @@ def test_maintenance_preserves_first_touch_without_marking_welcome_seen(tmp_path
 
 
 def test_go_utm_session_uses_only_saved_exact_mapping_and_v_is_web_only(tmp_path, monkeypatch):
-    client, engine = make_client(tmp_path, monkeypatch)
-    tags = client.get("/bot-api/tags").json()
+    client, admin, engine = make_client(tmp_path, monkeypatch)
+    tags = admin.get("/bot-api/tags").json()
     post_tag = next(tag for tag in tags if tag["name"] == "Пост - Скорость похудения")
-    created = client.post("/bot-api/link-rules", json={"name": "Статья про скорость"}).json()
+    created = admin.post("/bot-api/link-rules", json={"name": "Статья про скорость"}).json()
     token = created["aliases"][0]["token"]
-    client.post("/bot-api/utm/rules", json={"parameter_name": "utm_content", "raw_value": "speed", "tag_id": post_tag["id"]})
+    admin.post("/bot-api/utm/rules", json={"parameter_name": "utm_content", "raw_value": "speed", "tag_id": post_tag["id"]})
 
     redirect = client.get(
         f"/go/{token}?utm_content=speed&utm_source=raw-source&YCLID=123456789&gclid=discard-me",
@@ -183,8 +182,8 @@ def test_go_utm_session_uses_only_saved_exact_mapping_and_v_is_web_only(tmp_path
 
 
 def test_go_preserves_yclid_without_utm_parameters(tmp_path, monkeypatch):
-    client, engine = make_client(tmp_path, monkeypatch)
-    created = client.post("/bot-api/link-rules", json={"name": "Яндекс без UTM"}).json()
+    client, admin, engine = make_client(tmp_path, monkeypatch)
+    created = admin.post("/bot-api/link-rules", json={"name": "Яндекс без UTM"}).json()
     token = created["aliases"][0]["token"]
 
     redirect = client.get(f"/go/{token}?yclid=987654321", follow_redirects=False)
@@ -210,9 +209,9 @@ def test_go_preserves_yclid_without_utm_parameters(tmp_path, monkeypatch):
 
 
 def test_go_can_open_max_with_same_one_time_attribution_payload(tmp_path, monkeypatch):
-    client, engine = make_client(tmp_path, monkeypatch)
+    client, admin, engine = make_client(tmp_path, monkeypatch)
     monkeypatch.setattr(main_module.settings, "max_bot_username", "id230409966750_bot")
-    created = client.post("/bot-api/link-rules", json={"name": "Яндекс → MAX"}).json()
+    created = admin.post("/bot-api/link-rules", json={"name": "Яндекс → MAX"}).json()
     token = created["aliases"][0]["token"]
 
     redirect = client.get(
@@ -236,8 +235,8 @@ def test_go_can_open_max_with_same_one_time_attribution_payload(tmp_path, monkey
 
 
 def test_public_start_link_returns_direct_telegram_u_payload_and_static_b_fallback(tmp_path, monkeypatch):
-    client, engine = make_client(tmp_path, monkeypatch)
-    created = client.post("/bot-api/link-rules", json={"name": "Яндекс → Telegram"}).json()
+    client, admin, engine = make_client(tmp_path, monkeypatch)
+    created = admin.post("/bot-api/link-rules", json={"name": "Яндекс → Telegram"}).json()
     alias = created["aliases"][0]["token"]
 
     response = client.post(
@@ -314,8 +313,8 @@ def test_public_start_link_returns_direct_telegram_u_payload_and_static_b_fallba
 
 
 def test_public_qr_scan_is_counted_and_linked_to_real_start(tmp_path, monkeypatch):
-    client, engine = make_client(tmp_path, monkeypatch)
-    created = client.post("/bot-api/link-rules", json={"name": "Яндекс → Telegram QR"}).json()
+    client, admin, engine = make_client(tmp_path, monkeypatch)
+    created = admin.post("/bot-api/link-rules", json={"name": "Яндекс → Telegram QR"}).json()
     alias = created["aliases"][0]["token"]
 
     result = client.post(
@@ -352,9 +351,9 @@ def test_public_qr_scan_is_counted_and_linked_to_real_start(tmp_path, monkeypatc
 
 
 def test_public_start_link_supports_rule_id_max_and_rejects_unlisted_input(tmp_path, monkeypatch):
-    client, _ = make_client(tmp_path, monkeypatch)
+    client, admin, _ = make_client(tmp_path, monkeypatch)
     monkeypatch.setattr(main_module.settings, "max_bot_username", "id230409966750_bot")
-    created = client.post("/bot-api/link-rules", json={"name": "Яндекс → MAX"}).json()
+    created = admin.post("/bot-api/link-rules", json={"name": "Яндекс → MAX"}).json()
     alias = created["aliases"][0]["token"]
 
     response = client.post(
@@ -382,9 +381,9 @@ def test_public_start_link_supports_rule_id_max_and_rejects_unlisted_input(tmp_p
 
 
 def test_channel_invite_touch_is_claimed_on_first_bot_start(tmp_path, monkeypatch):
-    client, engine = make_client(tmp_path, monkeypatch)
-    pikabu = next(tag for tag in client.get("/bot-api/tags").json() if tag["name"] == "Пикабу")
-    created = client.post("/bot-api/link-rules", json={"name": "Пикабу → канал", "target_kind": "channel_invite", "tag_ids": [pikabu["id"]]}).json()
+    client, admin, engine = make_client(tmp_path, monkeypatch)
+    pikabu = next(tag for tag in admin.get("/bot-api/tags").json() if tag["name"] == "Пикабу")
+    created = admin.post("/bot-api/link-rules", json={"name": "Пикабу → канал", "target_kind": "channel_invite", "tag_ids": [pikabu["id"]]}).json()
     alias_id = created["aliases"][0]["id"]
     invite_url = "https://t.me/+testInvite"
     with Session(engine) as session:
@@ -408,8 +407,8 @@ def test_channel_invite_touch_is_claimed_on_first_bot_start(tmp_path, monkeypatc
 
 
 def test_prepared_bot_start_carries_browser_context(tmp_path, monkeypatch):
-    client,engine=make_client(tmp_path,monkeypatch)
-    alias=client.post("/bot-api/link-rules",json={"name":"Browser journey"}).json()["aliases"][0]["token"]
+    client,admin,engine=make_client(tmp_path,monkeypatch)
+    alias=admin.post("/bot-api/link-rules",json={"name":"Browser journey"}).json()["aliases"][0]["token"]
     result=client.post("/bot/public/start-link",json={"messenger":"tg","alias":alias,"browser_context":"encrypted-browser-fixture"})
     assert result.status_code==200, result.text
     from app.tracking import tracking_session_by_payload, tracking_session_context
@@ -422,8 +421,8 @@ def test_prepared_bot_start_carries_browser_context(tmp_path, monkeypatch):
 
 
 def test_generic_go_persists_unique_prepared_journey_with_autoflush_disabled(tmp_path,monkeypatch):
-    client,engine=make_client(tmp_path,monkeypatch)
-    alias=client.post("/bot-api/link-rules",json={"name":"Generic journey"}).json()["aliases"][0]["token"]
+    client,admin,engine=make_client(tmp_path,monkeypatch)
+    alias=admin.post("/bot-api/link-rules",json={"name":"Generic journey"}).json()["aliases"][0]["token"]
     def production_db():
         with Session(engine,autoflush=False) as session:
             yield session
@@ -443,7 +442,7 @@ def test_generic_go_persists_unique_prepared_journey_with_autoflush_disabled(tmp
 
 def test_channel_entry_landing_keeps_u_journey_and_qr_but_opens_miniapp(tmp_path,monkeypatch):
     from app.models import TrackingLink,TrackingSession
-    client,engine=make_client(tmp_path,monkeypatch)
+    client,_,engine=make_client(tmp_path,monkeypatch)
     try:
         with Session(engine) as session:
             link=TrackingLink(token='pk1234',name='Пост',platform='pikabu',placement='Пост',target_kind='channel_entry')

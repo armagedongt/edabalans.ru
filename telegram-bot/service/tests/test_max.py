@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
+from admin_test_client import authenticated_admin_client
 import httpx
 import pytest
 from sqlalchemy import func, select, text
@@ -1239,9 +1240,10 @@ def test_max_assignment_does_not_retry_after_terminal_client_response(tmp_path, 
 def test_max_start_uses_existing_link_catalog_once(tmp_path, monkeypatch):
     client, engine, fake = make_client(tmp_path, monkeypatch)
     admin_headers = {"X-Max-Bot-Api-Secret": "test-secret"}
-    tags = client.get("/bot-api/tags").json()
+    admin = authenticated_admin_client(monkeypatch)
+    tags = admin.get("/bot-api/tags").json()
     pikabu = next(tag for tag in tags if tag["name"] == "Пикабу")
-    created = client.post("/bot-api/link-rules", json={"name": "MAX Пикабу", "tag_ids": [pikabu["id"]]}).json()
+    created = admin.post("/bot-api/link-rules", json={"name": "MAX Пикабу", "tag_ids": [pikabu["id"]]}).json()
     alias_token = created["aliases"][0]["token"]
     issued = client.post(
         "/bot/public/start-link",

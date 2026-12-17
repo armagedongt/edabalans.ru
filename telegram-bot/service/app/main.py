@@ -220,8 +220,8 @@ def _session_username(request: Request) -> str | None:
 
 
 def _admin_identity(request: Request, credentials: HTTPBasicCredentials | None = None) -> str | None:
-    if not settings.admin_username and not settings.admin_password:
-        return "local-admin"
+    if not settings.admin_username or not settings.admin_password:
+        return None
     cookie_username = _session_username(request)
     if cookie_username:
         return cookie_username
