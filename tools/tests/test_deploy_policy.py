@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-import importlib.util
+import json
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import types
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -15,11 +16,11 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 CLASSIFIER = REPOSITORY_ROOT / "infra" / "deploy" / "classify-deploy-impact"
 PUBLIC_SITE_PUBLISHER = REPOSITORY_ROOT / "tools" / "publish_public_site_content.ps1"
 
-CI_VERIFIER = REPOSITORY_ROOT / "infra" / "deploy" / "verify_ci.py"
-ci_spec = importlib.util.spec_from_file_location("verify_ci", CI_VERIFIER)
-assert ci_spec is not None and ci_spec.loader is not None
-verify_ci = importlib.util.module_from_spec(ci_spec)
-ci_spec.loader.exec_module(verify_ci)
+POLL = REPOSITORY_ROOT / "infra" / "deploy" / "edabalans-deploy-poll"
+# Test the installed verifier itself, including on hosts without Bash.
+verifier_source = POLL.read_text(encoding="utf-8").split("<<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
+verify_ci = types.ModuleType("verify_ci")
+exec(compile(verifier_source, str(POLL), "exec"), verify_ci.__dict__)
 
 
 class DeployPolicyTests(unittest.TestCase):
@@ -188,6 +189,124 @@ curl() {
             )
             self.assertEqual(0, resumed.returncode, resumed.stderr)
             self.assertFalse((state / "migration-pending").exists())
+            self.assertEqual(target, (state / "last-successful-sha").read_text().strip())
+
+    @unittest.skipUnless(shutil.which("bash") and shutil.which("flock"), "deployment needs Bash and flock")
+    def test_installed_poll_survives_first_release_rollback_and_rechecks_coverage(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo, state, installed, bin_dir = [root / name for name in ("repo", "state", "installed", "bin")]
+            for path in (repo, state, installed, bin_dir):
+                path.mkdir()
+            self.git(repo, "init", "-b", "main")
+            self.git(repo, "config", "user.email", "test@example.com")
+            self.git(repo, "config", "user.name", "Test")
+            self.git(repo, "remote", "add", "origin", ".")
+            (repo / ".env").write_text("ROBOKASSA_TEST_MODE=false\n", encoding="utf-8")
+            previous = self.commit(repo, "installed revision predates verifier")
+            (state / "last-successful-sha").write_text(previous + "\n", encoding="utf-8")
+
+            deployment = repo / "infra" / "deploy"
+            deployment.mkdir(parents=True)
+            shutil.copyfile(CLASSIFIER, deployment / CLASSIFIER.name)
+            for relative in ("backend/code.py", "telegram-bot/service/code.py"):
+                path = repo / relative
+                path.parent.mkdir(parents=True)
+                path.write_text("# new application code\n", encoding="utf-8")
+
+            # Use the actual installed control scripts and real Git checkouts.
+            # External service operations are local stand-ins, including a failure
+            # after both new control scripts have already been installed.
+            deploy = (REPOSITORY_ROOT / "infra/deploy/edabalans-deploy").read_text(encoding="utf-8")
+            deploy = deploy.replace('"/opt/edabalans"', f'"{repo}"').replace('"/var/lib/edabalans-deploy"', f'"{state}"')
+            deploy = deploy.replace('"/var/lock/edabalans-deploy.lock"', f'"{root / "deploy.lock"}"')
+            deploy = deploy.replace("/usr/local/sbin/edabalans-deploy-poll", str(installed / "edabalans-deploy-poll"))
+            deploy = deploy.replace("/usr/local/sbin/edabalans-deploy", str(installed / "edabalans-deploy"))
+            deploy = deploy.replace("    /usr/local/sbin/edabalans-telegram-watchdog\nsystemctl", "    true\nsystemctl")
+            stand_ins = """
+if [[ "$#" == 2 ]]; then printf '%s\\n' "$2" > "$ARG_LOG"; fi
+docker() { if [[ "${*}" == 'compose exec -T telegram-bot python '* ]]; then echo no; fi; return 0; }
+python3() { :; }
+systemctl() { if [[ "$*" == 'daemon-reload' && "$FAIL_AFTER_INSTALL" == 1 ]]; then return 67; fi; return 0; }
+install() {
+    if [[ "$1" == '-d' || "${!#}" == "$INSTALLED_DIR/edabalans-deploy" || "${!#}" == "$INSTALLED_DIR/edabalans-deploy-poll" ]]; then
+        command install "$@"
+    fi
+}
+curl() { if [[ "$*" == *'--write-out'* ]]; then printf 410; fi; return 0; }
+"""
+            deploy = "#!/usr/bin/env bash\n" + stand_ins + deploy
+            (deployment / "edabalans-deploy").write_text(deploy, encoding="utf-8")
+            poll = POLL.read_text(encoding="utf-8")
+            poll = poll.replace('"/opt/edabalans"', f'"{repo}"').replace('/var/lib/edabalans-deploy/', str(state) + '/')
+            poll = poll.replace('/usr/local/sbin/edabalans-deploy', str(installed / "edabalans-deploy"))
+            (deployment / "edabalans-deploy-poll").write_text(poll, encoding="utf-8")
+            target = self.commit(repo, "introduce verifier and application changes")
+
+            check = {
+                "id": 12, "name": "Test", "head_sha": target, "app": {"slug": "github-actions"},
+                "status": "completed", "conclusion": "success",
+                "details_url": "https://github.com/armagedongt/edabalans.ru/actions/runs/123/job/456",
+            }
+            job = {
+                "id": 456, "run_id": 123, "run_attempt": 1, "name": "Test", "head_sha": target,
+                "status": "completed", "conclusion": "success",
+                "steps": [
+                    {"name": name, "status": "completed", "conclusion": "success"}
+                    for name in verify_ci.BACKEND_STEPS
+                ],
+            }
+            payload = root / "responses.json"
+            payload.write_text(json.dumps({"checks": {"check_runs": [check]}, "job": job}), encoding="utf-8")
+            curl = bin_dir / "curl"
+            curl.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json, os, sys\n"
+                "with open(os.environ['CI_RESPONSES'], encoding='utf-8') as file: data = json.load(file)\n"
+                "print(json.dumps(data['checks' if sys.argv[-1].endswith('/check-runs') else 'job']))\n",
+                encoding="utf-8",
+            )
+            curl.chmod(0o700)
+            arg_log = root / "verified-base"
+            env = {
+                **os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"],
+                "ALLOW_DATABASE_MIGRATIONS": "0", "FAIL_AFTER_INSTALL": "1",
+                "INSTALLED_DIR": str(installed), "CI_RESPONSES": str(payload), "ARG_LOG": str(arg_log),
+            }
+            self.git(repo, "checkout", "--detach", previous)
+            failure = subprocess.run(
+                ["bash", "-c", deploy, "initial-deploy", target], capture_output=True, text=True, env=env,
+            )
+            self.assertEqual(67, failure.returncode, failure.stdout + failure.stderr)
+            self.assertIn("Deployment failed; restoring", failure.stdout)
+            self.assertEqual(previous, self.git(repo, "rev-parse", "HEAD").strip())
+            self.assertEqual(previous, (state / "last-successful-sha").read_text().strip())
+            self.assertTrue((installed / "edabalans-deploy-poll").is_file())
+            self.assertTrue((installed / "edabalans-deploy").is_file())
+            self.assertFalse((repo / "infra/deploy/edabalans-deploy-poll").exists())
+
+            # The newly installed poll remains operational from the old checkout,
+            # but a green aggregate check with missing Telegram evidence cannot deploy.
+            env["FAIL_AFTER_INSTALL"] = "0"
+            command = ["bash", str(installed / "edabalans-deploy-poll")]
+            held = subprocess.run(command, capture_output=True, text=True, env=env)
+            self.assertEqual(0, held.returncode, held.stdout + held.stderr)
+            self.assertIn("Missing successful Build Telegram service", held.stdout)
+            self.assertEqual(previous, self.git(repo, "rev-parse", "HEAD").strip())
+            self.assertFalse(arg_log.exists())
+
+            # A subsequent exact successful job allows the installed deploy copy to
+            # receive the verified previous SHA and complete under the existing lock.
+            job["steps"].extend(
+                {"name": name, "status": "completed", "conclusion": "success"}
+                for name in verify_ci.TELEGRAM_STEPS
+            )
+            payload.write_text(json.dumps({"checks": {"check_runs": [check]}, "job": job}), encoding="utf-8")
+            resumed = subprocess.run(command, capture_output=True, text=True, env=env)
+            self.assertEqual(0, resumed.returncode, resumed.stdout + resumed.stderr)
+            self.assertIn("Production deployed successfully", resumed.stdout)
+            self.assertEqual(previous, arg_log.read_text().strip())
+            self.assertEqual(target, self.git(repo, "rev-parse", "HEAD").strip())
             self.assertEqual(target, (state / "last-successful-sha").read_text().strip())
 
     def test_routine_deploy_reuses_cached_base_images(self) -> None:
@@ -472,7 +591,6 @@ docker() {
         deploy = (REPOSITORY_ROOT / "infra/deploy/edabalans-deploy").read_text(encoding="utf-8")
         workflow = (REPOSITORY_ROOT / ".github/workflows/production.yml").read_text(encoding="utf-8")
         self.assertIn('$(cat "${LAST_SUCCESSFUL_FILE}")', poll)
-        self.assertIn('git show "${CURRENT_SHA}:infra/deploy/verify_ci.py"', poll)
         self.assertIn('python3 - "${REPOSITORY}" "${CURRENT_SHA}" "${TARGET_SHA}"', poll)
         self.assertIn('edabalans-deploy "${TARGET_SHA}" "${CURRENT_SHA}"', poll)
         self.assertLess(deploy.index('flock --nonblock 9'), deploy.index('"${previous_sha}" != "${VERIFIED_PREVIOUS_SHA}"'))
