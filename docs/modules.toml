@@ -58,7 +58,7 @@ owns_routes = ["*/admin/client-board*", "*/admin/api/crm/reconciliation*"]
 
 [[modules]]
 id = "platform.commerce"
-reads_from = ["platform", "platform.web_design", "messaging.telegram.attribution", "platform.content", "products.masterclass.runtime"]
+reads_from = ["platform", "platform.web_design", "messaging.telegram.attribution", "platform.content", "products.masterclass.runtime", "products.masterclass.offers"]
 admin_catalog = [
   { category = "commerce", order = 40, url = "/finance", label = "Финансовая модель", icon = "📊", description = "Расчёт потока, выручки, рекламы, нагрузки и маржи." },
   { category = "commerce", order = 50, url = "/admin/tilda-mailing", label = "Перенос кабинетов — письма", hub_section = "technical", icon = "✉️", description = "Шаблоны писем, исключения и управление отправкой." },
@@ -155,7 +155,7 @@ owns_files = [
 owns_tables = ["account_credentials", "account_sessions"]
 owns_routes = ["*/account-auth/*", "*/app-auth/*", "*/lk", "*/admin/api/login", "*/admin/api/logout", "*/admin/api/session"]
 depends_on = ["platform.crm"]
-reads_from = ["platform.web_design", "platform.commerce", "platform.content", "products"]
+reads_from = ["platform.web_design", "platform.commerce", "platform.content", "products", "products.masterclass.offers"]
 
 [[modules]]
 id = "platform.content"
