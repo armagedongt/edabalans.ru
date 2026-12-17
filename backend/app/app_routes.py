@@ -1949,6 +1949,15 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
         action = str(body.get("action") or "ping")
         if action == "ping":
             return JSONResponse({"ok": True, "service": "strength-training"})
+        read_actions = {"openUser", "getWorkout", "getWorkoutEnergy", "getStats", "messengerState"}
+        if action not in read_actions:
+            if request.method != "POST":
+                raise HTTPException(405, "Изменения принимаются только через POST", headers={"Allow": "POST"})
+            origin = request.headers.get("origin")
+            if request.headers.get("sec-fetch-site") not in (None, "same-origin") or (
+                origin and (urlsplit(origin).scheme, urlsplit(origin).netloc) != (request.url.scheme, request.url.netloc)
+            ):
+                raise HTTPException(403, "Недопустимый источник запроса")
         admin_username = None
         target_user_id = body.get("target_user_id")
         if target_user_id:

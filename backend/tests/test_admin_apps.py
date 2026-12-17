@@ -276,8 +276,16 @@ def test_strength_managed_runtime_uses_admin_session_and_writes_audit():
     ))
     assert saved.status_code == 200
     assert saved.json()["ok"] is True
+    version = saved.json()["version"]
+    assert client.get("/api/apps/strength", params={"action": "saveExerciseSettings", "target_user_id": str(user_id)}).status_code == 405
+    rejected = client.post("/api/apps/strength", json={"action": "saveExerciseSettings", "target_user_id": str(user_id),
+                           "workout_type": 1, "version": version, "exercises": []},
+                           headers={"Origin": "https://unrelated.invalid"})
+    assert rejected.status_code == 403
     with factory() as db:
-        edit = db.scalar(select(AdminAppEdit).where(AdminAppEdit.target_user_id == user_id))
+        state = db.scalar(select(StrengthState).where(StrengthState.user_id == user_id))
+        assert state.version == version
+        edit = db.scalars(select(AdminAppEdit).where(AdminAppEdit.target_user_id == user_id)).one()
         assert edit.app_code == "strength"
         assert edit.action == "saveExerciseSettings"
 

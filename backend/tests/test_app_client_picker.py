@@ -431,6 +431,37 @@ def test_native_owner_cannot_mutate_strength_by_cross_site_get(setup):
         assert db.scalar(select(AdminAppEdit.id)) is None
 
 
+def test_native_client_strength_writes_require_post_and_trusted_browser_context(setup):
+    from app.legal_service import accept_current_legal_documents, current_legal_versions
+
+    client, factory, ids, sign_in = setup
+    sign_in(1)
+    with factory() as db:
+        resource = Resource(code="strength", name="Силовые", status="active")
+        db.add(resource)
+        db.flush()
+        db.add(UserAccess(user_id=ids[1], resource_id=resource.id, source="test", granted_at=datetime.now(timezone.utc)))
+        accept_current_legal_documents(db, ids[1], list(current_legal_versions()), source="test")
+        db.commit()
+
+    endpoint = "/api/apps/strength"
+    assert client.get(endpoint, params={"action": "openUser"}).json()["user"]["user_id"] == str(ids[1])
+    body = {"action": "saveExerciseSettings", "workout_type": 1, "version": 1,
+            "exercises": [{"exercise_id": "fixture-exercise", "active": True}]}
+    good_headers = {"Sec-Fetch-Site": "same-origin", "Origin": str(client.base_url)}
+    saved = client.post(endpoint, json=body, headers=good_headers)
+    assert saved.status_code == 200 and saved.json()["ok"]
+    saved_version = saved.json()["version"]
+    body["version"] = saved_version
+    assert client.get(endpoint, params={"action": body["action"]}).status_code == 405
+    assert client.post(endpoint, json=body, headers={"Sec-Fetch-Site": "none"}).status_code == 403
+    assert client.post(endpoint, json=body, headers={"Origin": "https://unrelated.invalid"}).status_code == 403
+    with factory() as db:
+        state = db.scalar(select(StrengthState).where(StrengthState.user_id == ids[1]))
+        assert state.version == saved_version
+        assert state.hidden_exercises == [{"exercise_id": "fixture-exercise", "active": True, "workout_type": 1}]
+
+
 def test_account_selection_is_request_scoped_and_retains_the_real_owner(setup):
     client, factory, ids, sign_in = setup; sign_in(0)
     with factory() as db:
