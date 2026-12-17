@@ -4866,15 +4866,15 @@ function workoutEnergyEstimate(day,includePlannedCalories=false){
 }
 function journalWorkoutMetrics(day){
   const result=workoutEnergyEstimate(day,true);
-  return (result&&!result.fact&&result.seconds!=null?'<span class="st-estimate-caption">Оценка</span>':'')+workoutMetrics(result);
+  return (day.actualDuration==null&&result&&!result.fact&&result.seconds!=null?'<span class="st-estimate-caption">Оценка</span>':'')+workoutMetrics(result,day.actualDuration);
 }
 function workoutNumberSummary(day,includePlannedCalories=false){
   return workoutMetrics(workoutEnergyEstimate(day,includePlannedCalories));
 }
-function workoutMetrics(result){
-  var minutes=result?.seconds==null?'—':Math.round(result.seconds/60);
+function workoutMetrics(result,actualDuration=null){
+  var minutes=actualDuration??(result?.seconds==null?'—':Math.round(result.seconds/60));
   var kcal=result?.kcal?.total??'—';
-  return '<span><strong'+(minutes==='—'?'':' class="st-workout-minutes"')+'>'+minutes+'</strong><small>мин</small></span>'+
+  return '<span'+(actualDuration==null?'':' title="Фактическое время"')+'><strong'+(minutes==='—'?'':' class="st-workout-minutes"')+'>'+esc(minutes)+'</strong><small>мин</small></span>'+
     '<span><strong'+(kcal==='—'?'':' class="st-workout-calories"')+'>'+kcal+'</strong><small>ккал</small></span>';
 }
 function updateWorkoutNumberMetrics(sessionId){
