@@ -36,6 +36,7 @@ if python3 - "${REPOSITORY}" "${CURRENT_SHA}" "${TARGET_SHA}" <<'PY'
 """Check CI coverage of the actual installed-to-target production range."""
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -46,6 +47,7 @@ BACKEND_STEPS = (
     "Run backend tests",
     "Run backend browser and frontend regression tests",
 )
+WIKI_STEPS = ("Build backend", "Run Wiki documentation tests")
 TELEGRAM_STEPS = ("Build Telegram service", "Run Telegram service tests")
 
 
@@ -69,10 +71,16 @@ def classify(previous, target):
     )
     flags = subprocess.check_output(
         ["bash", "-s", "--", ".", previous, target], input=script,
+        env={**os.environ, "EDABALANS_INCLUDE_WIKI_PROFILE": "1"},
     ).decode("ascii").split()
-    if len(flags) != 6 or any(flag not in {"true", "false"} for flag in flags):
+    if len(flags) not in {6, 7} or any(flag not in {"true", "false"} for flag in flags):
         raise ValueError("Invalid deploy classifier output")
-    return flags[2] == "true", flags[3] == "true"
+    backend, telegram = flags[2] == "true", flags[3] == "true"
+    # Old candidate classifiers return six fields. Preserve full coverage then.
+    wiki_only = len(flags) == 7 and flags[6] == "true"
+    if wiki_only and (not backend or any(flags[index] == "true" for index in (0, 1, 3, 4, 5))):
+        raise ValueError("Invalid Wiki-only classifier profile")
+    return backend, telegram, wiki_only
 
 
 def verify(repository, previous, target, *, fetch=github_get, impact=classify):
@@ -106,14 +114,20 @@ def verify(repository, previous, target, *, fetch=github_get, impact=classify):
     ):
         return "Test job identity or result does not match the successful check"
 
-    backend, telegram = impact(previous, target)
-    required = (BACKEND_STEPS if backend else ()) + (TELEGRAM_STEPS if telegram else ())
-    for name in required:
+    def succeeded(name):
         matching = [step for step in job["steps"] if step.get("name") == name]
-        if (
-            len(matching) != 1 or matching[0].get("status") != "completed" or
-            matching[0].get("conclusion") != "success"
-        ):
+        return (
+            len(matching) == 1 and matching[0].get("status") == "completed" and
+            matching[0].get("conclusion") == "success"
+        )
+
+    backend, telegram, wiki_only = impact(previous, target)
+    backend_steps = BACKEND_STEPS if backend else ()
+    if wiki_only and not all(succeeded(name) for name in BACKEND_STEPS):
+        backend_steps = WIKI_STEPS
+    required = backend_steps + (TELEGRAM_STEPS if telegram else ())
+    for name in required:
+        if not succeeded(name):
             return f"Missing successful {name}; dispatch Test on main with deployed_base={previous}"
     return None
 
