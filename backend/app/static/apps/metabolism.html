@@ -1336,6 +1336,7 @@ for (const dialog of $$(':scope > dialog')) {
 
 let serverVersion=null,saveTimer,saving=false,dirty=false,blocked=false,editRevision=0;
 let resetPending=false;
+let saveFailureReported=false;
 let savedVariants={};
 const status=$('[data-status]'),retry=$('[data-retry-save]'),reloadCurrent=$('[data-reload-current]');
 function saveStatus(message=''){
@@ -1347,8 +1348,19 @@ async function request(options){
   const url=apiUrl+(context.previewEmptyMetabolism&&!options?'?preview_empty=true':'');
   const response=await fetch(url,{credentials:'same-origin',...options}).catch(error=>{error.noResponse=true;throw error});
   const data=await response.json().catch(()=>null);
-  if(!response.ok||!data?.ok){const error=new Error(data?.error||data?.detail||'Не удалось загрузить данные');error.status=response.status;throw error;}
+  if(!response.ok||!data?.ok){
+    const error=new Error(data?.error||data?.detail||'Не удалось загрузить данные');
+    // Native GET encodes a refused application right as HTTP 200 with ok:false.
+    error.status=response.ok&&!adminMode&&!options?.method&&data?.ok===false?403:response.status;
+    throw error;
+  }
   return data;
+}
+function reportMetabolismError(action,error){
+  if(error.name==='AbortError'||[400,401,403,409,413,415,422,429].includes(error.status))return false;
+  if(error.status===404&&['user not found','application state not found','Клиент не найден'].includes(error.message))return false;
+  window.EdabalansBrowserErrors?.report(action,error,{surface:'metabolism'});
+  return true;
 }
 function metabolismSaveError(error){
   const retry=' Если VPN включён, попробуйте выключить его. Нажмите «Повторить сохранение».';
@@ -1378,10 +1390,13 @@ async function saveNow(){
   try{
     const payload=snapshot();
     const data=await request({method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({variants:payload,activeVariant:active+1,version:serverVersion})});
-    serverVersion=data.version;savedVariants=payload;dirty=revision!==editRevision;
+    serverVersion=data.version;savedVariants=payload;dirty=revision!==editRevision;saveFailureReported=false;
     if(!dirty){resetPending=false;saveStatus();}
   }catch(error){
     blocked=error.status===409;
+    if(!saveFailureReported&&reportMetabolismError('app-save',error)){
+      saveFailureReported=true;
+    }
     saveStatus(blocked?'Данные изменены в другом окне. Правки на этом экране не сохранены. Чтобы загрузить актуальные данные, нажмите «Загрузить актуальное».':metabolismSaveError(error));
     retry.hidden=blocked;
     reloadCurrent.hidden=!blocked;
@@ -1393,7 +1408,7 @@ function scheduleSave(announce=true){
   if(serverVersion===null||blocked)return;
   dirty=true;editRevision++;if(announce)saveStatus('Сохраняю…');clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,500);
 }
-retry.onclick=saveNow;
+retry.onclick=()=>{saveFailureReported=false;saveNow()};
 reloadCurrent.onclick=()=>{if(confirm('Несохранённые изменения пропадут. Загрузить актуальные данные?'))location.reload()};
 const resetDialog=$('#reset-dialog');
 resetButton.onclick=()=>resetDialog.showModal();
@@ -1462,7 +1477,7 @@ if(adminMode&&!context.previewEmptyMetabolism&&!context.nativeManager&&!context.
     $('.toolbar-cabinet').replaceWith(picker.appSwitchButton(true));
     button.hidden = false;
     ownerControls.append(toolbar);
-  }).catch(()=>{saveStatus('Не удалось открыть список клиентов. Обновите страницу.');});
+  }).catch(error=>{reportMetabolismError('app-load',error);saveStatus('Не удалось открыть список клиентов. Обновите страницу.');});
 }
 $('#personal-form').addEventListener('input',()=>{personalDraft=true;});
 $('#personal-form').addEventListener('keydown',event=>{
@@ -1480,7 +1495,7 @@ $('#personal').addEventListener('toggle',event=>{
 });
 const ready=request().then(hydrate);
 if(window.EdabalansEmbed)window.EdabalansEmbed.waitUntilReady(root,ready);
-else ready.catch(error=>{saveStatus(error.message);root.querySelectorAll('input,select,button').forEach(field=>field.disabled=true);});
+else ready.catch(error=>{reportMetabolismError('app-load',error);saveStatus(error.message);root.querySelectorAll('input,select,button').forEach(field=>field.disabled=true);});
 renderVariant();
 
 })();</script></div></body></html>

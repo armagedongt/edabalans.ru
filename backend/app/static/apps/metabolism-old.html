@@ -477,6 +477,7 @@ var saveRevision=0;
 var saving=false;
 var saveBlocked=false;
 var saveMessage='';
+var saveFailureReported=false;
 
 
 var activeVariant=1;
@@ -500,7 +501,8 @@ function requestServer(options){
       var data=await response.json().catch(function(){return null;});
       if(!response.ok||!data||!data.ok){
         var error=new Error(data&&(data.error||data.detail)||'Ошибка запроса');
-        error.status=response.status;
+        // Native GET encodes a refused application right as HTTP 200 with ok:false.
+        error.status=response.ok&&!adminMode&&!options.method&&data?.ok===false?403:response.status;
         throw error;
       }
       return data;
@@ -510,7 +512,7 @@ function requestServer(options){
 function loadServer(replaceLocal){
   if(!adminMode&&!memberEmail){
     location.replace('/lk');
-    return Promise.reject(new Error('Требуется вход в личный кабинет.'));
+    return Promise.reject(Object.assign(new Error('Требуется вход в личный кабинет.'),{status:401}));
   }
   return requestServer({credentials:'same-origin'})
     .then(function(data){
@@ -529,6 +531,12 @@ function loadServer(replaceLocal){
 }
 
 
+function reportMetabolismError(action,error){
+  if(error.name==='AbortError'||[400,401,403,409,413,415,422,429].includes(error.status))return false;
+  if(error.status===404&&['user not found','application state not found','Клиент не найден'].includes(error.message))return false;
+  window.EdabalansBrowserErrors?.report(action,error,{surface:'metabolism'});
+  return true;
+}
 function saveErrorText(error,action='Повторить сохранение'){
   var retry=' Если VPN включён, попробуйте выключить его. Нажмите «'+action+'».';
   if(error.status===408||error.status===504)return 'Сервер не ответил вовремя.'+retry;
@@ -559,9 +567,11 @@ function reloadFromConflict(){
   root.inert=true;
   loadServer(true).then(function(){
     saveBlocked=false;
+    saveFailureReported=false;
     saveMessage='';
     render();
   }).catch(function(error){
+    reportMetabolismError('app-load',error);
     saveMessage=saveErrorText(error,'Загрузить актуальное');
   }).finally(function(){
     saving=false;
@@ -596,10 +606,14 @@ function saveNow(){
   })
   .then(function(data){
     serverVersion=data.version;
+    saveFailureReported=false;
     saveMessage='';
   })
   .catch(function(error){
     saveBlocked=error.status===409;
+    if(!saveFailureReported&&reportMetabolismError('app-save',error)){
+      saveFailureReported=true;
+    }
     saveMessage=saveBlocked?'Данные изменены в другом окне. Правки на этом экране не сохранены. Чтобы загрузить актуальные данные, нажмите «Загрузить актуальное».':saveErrorText(error);
   })
   .finally(function(){
@@ -1775,7 +1789,7 @@ function escapeAttr(value){
 
 window.META={
 
-  retrySave:saveNow,
+  retrySave:function(){saveFailureReported=false;saveNow();},
   reloadCurrent:reloadFromConflict,
 
   variant:function(n){
@@ -1873,6 +1887,7 @@ window.META={
 
 root.innerHTML='<div style="padding:30px;text-align:center;font-family:var(--ed-font-body, Manrope, Arial, sans-serif)">Загрузка…</div>';
 loadServer().then(render).catch(function(error){
+  reportMetabolismError('app-load',error);
   root.innerHTML='<div style="max-width:520px;margin:30px auto;padding:24px;border-radius:18px;background:#fff;color:#b42318;font-family:var(--ed-font-body, Manrope, Arial, sans-serif)">'+escapeAttr(error.message||error)+'</div>';
 });
 
