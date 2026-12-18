@@ -412,6 +412,7 @@ try {
   assert.equal(await doneHeader.locator('.st-workout-calories').count(),0);
   await doneHeader.click();
   await page.clock.install({time:new Date('2026-12-03T12:46:00Z')});
+  await page.clock.pauseAt(new Date('2026-12-03T12:46:05Z'));
   const saveStatus=page.locator('#st-save-state');
   for(const [failure,minutes,expected] of [
     ['network','51','Если включён VPN, попробуйте выключить его и нажмите «Повторить».'],
@@ -431,15 +432,22 @@ try {
     await request;
     if(failure==='timeout')await page.clock.fastForward(20001);
     await saveStatus.getByRole('button',{name:'Повторить',exact:true}).waitFor();
+    if(failure==='network'){
+      const retryRequest=page.waitForRequest(r=>r.method()==='POST'&&r.url().endsWith('/api/apps/strength'));
+      await page.clock.fastForward(701);
+      await retryRequest;
+      await saveStatus.getByRole('button',{name:'Повторить',exact:true}).waitFor();
+    }
     const notice=await saveStatus.textContent();
     assert(notice.includes(expected),notice);
     assert(!notice.includes('SYNTHETIC_INTERNAL_ERROR')&&!notice.includes('INVALID_WORKOUT_TIMER'),notice);
     assert.equal(await page.locator('.st-overview-actual').textContent(),'Факт '+minutes+' мин');
     saveFailure=null;
     await saveStatus.getByRole('button',{name:'Повторить',exact:true}).click();
-    await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
+    await saveStatus.filter({hasText:'Сохранено'}).waitFor();
     assert.equal(sessions.find(row=>row.session_id==='done').actual_duration_minutes,Number(minutes));
   }
+  await page.clock.resume();
   await page.locator('.st-workout-overview').getByRole('button',{name:'Закрыть',exact:true}).click();
   await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
   const boardStatus=page.locator('#st-template-board-status');
