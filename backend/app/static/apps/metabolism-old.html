@@ -100,6 +100,17 @@ select{
 
 /* ACTIONS */
 
+.mc-save-feedback{
+  margin-top:6px;
+  padding:10px;
+  font-size:12px;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+.mc-save-feedback .mc-action{
+  font-size:12px;
+}
+
 .mc-actions{
   margin-top:6px;
   display:flex;
@@ -462,6 +473,11 @@ var API_URL=adminMode
 var memberEmail=String((window.EdabalansIdentity&&window.EdabalansIdentity.source==='native'&&window.EdabalansIdentity.email)||'').trim().toLowerCase();
 var serverVersion=null;
 var serverSaveTimer=null;
+var saveRevision=0;
+var saving=false;
+var saveBlocked=false;
+var saveMessage='';
+
 
 var activeVariant=1;
 var techOpen=false;
@@ -477,15 +493,31 @@ var variants={
 if(!adminMode){loadStorage();}
 
 
-function loadServer(){
+function requestServer(options){
+  return fetch(API_URL,options)
+    .catch(function(error){error.noResponse=true;throw error;})
+    .then(async function(response){
+      var data=await response.json().catch(function(){return null;});
+      if(!response.ok||!data||!data.ok){
+        var error=new Error(data&&(data.error||data.detail)||'Ошибка запроса');
+        error.status=response.status;
+        throw error;
+      }
+      return data;
+    });
+}
+
+function loadServer(replaceLocal){
   if(!adminMode&&!memberEmail){
     location.replace('/lk');
     return Promise.reject(new Error('Требуется вход в личный кабинет.'));
   }
-  return fetch(API_URL,{credentials:'same-origin'})
-    .then(function(response){return response.json();})
+  return requestServer({credentials:'same-origin'})
     .then(function(data){
-      if(!data.ok){throw new Error(data.error||'Нет доступа к калькулятору');}
+      if(replaceLocal){
+        variants={1:createEmptyVariant(),2:createEmptyVariant()};
+        activeVariant=1;
+      }
       if(data.variants&&Object.keys(data.variants).length){
         if(data.variants[1]||data.variants['1']){variants[1]=data.variants[1]||data.variants['1'];}
         if(data.variants[2]||data.variants['2']){variants[2]=data.variants[2]||data.variants['2'];}
@@ -497,28 +529,84 @@ function loadServer(){
 }
 
 
+function saveErrorText(error,action='Повторить сохранение'){
+  var retry=' Если VPN включён, попробуйте выключить его. Нажмите «'+action+'».';
+  if(error.status===408||error.status===504)return 'Сервер не ответил вовремя.'+retry;
+  if(error.noResponse||error.status===502||error.status===503)return 'Не удалось получить ответ от сервера.'+retry;
+  if(error.status===401)return 'Сессия входа закончилась. Войдите снова в личный кабинет.';
+  if(error.status===403||error.message==='Для этого email нет доступа к приложению')return 'Сохранение недоступно для этого профиля. Проверьте доступ в личном кабинете.';
+  if(error.status===429)return 'Слишком много запросов. Подождите немного, затем нажмите «'+action+'».';
+  if(error.message==='Калькулятор откроется после нужного этапа курса')return error.message+'.';
+  if(error.message==='Сначала примите дисклеймер и политику обработки данных в личном кабинете')return error.message+'.';
+  if(error.message==='INVALID_METABOLISM_PARAMETER')return 'Сервер отклонил параметры цели или поправки базового обмена. Проверьте значения.';
+  return 'Неизвестная ошибка. Напишите мне.';
+}
+
+function renderSaveFeedback(){
+  var panel=root.querySelector('.mc-save-feedback');
+  if(!panel)return;
+  panel.hidden=!saveMessage;
+  panel.querySelector('[role=status]').textContent=saveMessage;
+  panel.querySelector('[data-retry-save]').hidden=saving||saveBlocked;
+  panel.querySelector('[data-reload-current]').hidden=saving||!saveBlocked;
+}
+
+function reloadFromConflict(){
+  if(saving||!saveBlocked||!confirm('Несохранённые изменения пропадут. Загрузить актуальные данные?'))return;
+  saving=true;
+  saveMessage='Загружаю…';
+  renderSaveFeedback();
+  root.inert=true;
+  loadServer(true).then(function(){
+    saveBlocked=false;
+    saveMessage='';
+    render();
+  }).catch(function(error){
+    saveMessage=saveErrorText(error,'Загрузить актуальное');
+  }).finally(function(){
+    saving=false;
+    root.inert=false;
+    renderSaveFeedback();
+  });
+}
+
 function scheduleServerSave(){
-  if((!adminMode&&!memberEmail)||serverVersion===null){return;}
+  if((!adminMode&&!memberEmail)||serverVersion===null||saveBlocked)return;
+  saveRevision++;
   clearTimeout(serverSaveTimer);
-  serverSaveTimer=setTimeout(function(){
-    fetch(API_URL,{
-      method:'PUT',
-      headers:{'Content-Type':'application/json'},
-      credentials:'same-origin',
-      body:JSON.stringify({
-        variants:variants,
-        activeVariant:activeVariant,
-        version:serverVersion
-      })
+  if(!saving)serverSaveTimer=setTimeout(saveNow,700);
+}
+
+function saveNow(){
+  clearTimeout(serverSaveTimer);
+  if(saving||saveBlocked||serverVersion===null)return;
+  saving=true;
+  var revision=saveRevision;
+  saveMessage='Сохраняю…';
+  renderSaveFeedback();
+  requestServer({
+    method:'PUT',
+    headers:{'Content-Type':'application/json'},
+    credentials:'same-origin',
+    body:JSON.stringify({
+      variants:variants,
+      activeVariant:activeVariant,
+      version:serverVersion
     })
-    .then(function(response){return response.json().then(function(data){return {status:response.status,data:data};});})
-    .then(function(result){
-      if(result.status===409){return loadServer().then(render);}
-      if(!result.data.ok){throw new Error(result.data.error||'Ошибка сохранения');}
-      serverVersion=result.data.version;
-    })
-    .catch(function(error){console.error('Metabolism save:',error);});
-  },700);
+  })
+  .then(function(data){
+    serverVersion=data.version;
+    saveMessage='';
+  })
+  .catch(function(error){
+    saveBlocked=error.status===409;
+    saveMessage=saveBlocked?'Данные изменены в другом окне. Правки на этом экране не сохранены. Чтобы загрузить актуальные данные, нажмите «Загрузить актуальное».':saveErrorText(error);
+  })
+  .finally(function(){
+    saving=false;
+    renderSaveFeedback();
+    if(!saveBlocked&&revision!==saveRevision)serverSaveTimer=setTimeout(saveNow,700);
+  });
 }
 
 
@@ -817,6 +905,11 @@ function render(){
 
     '</div>'+
 
+    '<div class="mc-card mc-save-feedback" hidden>'+
+      '<span role="status"></span> '+
+      '<button class="mc-action mc-copy" data-retry-save type="button" onclick="META.retrySave()">Повторить сохранение</button> '+
+      '<button class="mc-action mc-copy" data-reload-current type="button" onclick="META.reloadCurrent()">Загрузить актуальное</button>'+
+    '</div>'+
     '<div class="mc-main">'+
 
       renderInputPanel(v)+
@@ -826,6 +919,7 @@ function render(){
     '</div>'+
 
     renderCompare();
+  renderSaveFeedback();
 
 }
 
@@ -1681,6 +1775,9 @@ function escapeAttr(value){
 
 window.META={
 
+  retrySave:saveNow,
+  reloadCurrent:reloadFromConflict,
+
   variant:function(n){
 
     activeVariant=n;
@@ -1776,7 +1873,7 @@ window.META={
 
 root.innerHTML='<div style="padding:30px;text-align:center;font-family:var(--ed-font-body, Manrope, Arial, sans-serif)">Загрузка…</div>';
 loadServer().then(render).catch(function(error){
-  root.innerHTML='<div style="max-width:520px;margin:30px auto;padding:24px;border-radius:18px;background:#fff;color:#b42318;font-family:var(--ed-font-body, Manrope, Arial, sans-serif)">'+String(error.message||error)+'</div>';
+  root.innerHTML='<div style="max-width:520px;margin:30px auto;padding:24px;border-radius:18px;background:#fff;color:#b42318;font-family:var(--ed-font-body, Manrope, Arial, sans-serif)">'+escapeAttr(error.message||error)+'</div>';
 });
 
 })();

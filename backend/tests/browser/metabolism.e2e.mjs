@@ -10,7 +10,7 @@ const html = await readFile(new URL('../../app/static/apps/metabolism.html', imp
 const oldHtml = await readFile(new URL('../../app/static/apps/metabolism-old.html', import.meta.url), 'utf8')
 const personJs = await readFile(new URL('../../app/static/questionnaire-person.js', import.meta.url), 'utf8')
 const seed = {gender:'Женщина',age:35,height:170,weight:80,fat_percent:30,protein:100,steps:6000,active_steps_percent:50,train_week:0,deficit:300}
-let state, coachState, puts, conflict = false, putDelay = 0, saveFailure = null
+let state, coachState, puts, conflict = false, putDelay = 0, saveFailure = null, archivedLoadFailure = false
 function reset(variants = {'1': {...seed}, '2': {...seed,steps:10000}, '3': {...seed,steps:10000,train_week:1400,_name:'Тренировки +'}}) {
   state = {ok:true,version:1,activeVariant:1,variants,name:'Тестовый аккаунт',email:'client@example.test',personParameters:{gender:'Мужчина',age:40,height:180,weight:90}}
   coachState=structuredClone(state);coachState.variants['1']={...coachState.variants['1'],steps:777}
@@ -21,7 +21,7 @@ const server = http.createServer(async (req,res) => {
   if (req.url === '/api/apps/metabolism' || req.url.startsWith('/admin/api/apps/metabolism/users/')) {
     res.setHeader('Content-Type','application/json')
     const coach=req.headers['x-test-coach']==='1'&&!req.url.startsWith('/admin/');const current=coach?coachState:state
-    if(req.method === 'GET') return res.end(JSON.stringify(current))
+    if(req.method === 'GET'){if(archivedLoadFailure){res.statusCode=503;return res.end('unavailable')}return res.end(JSON.stringify(current))}
     let raw = ''; for await (const chunk of req) raw += chunk
     const body = JSON.parse(raw); puts.push(body)
     await new Promise(resolve => setTimeout(resolve, putDelay))
@@ -130,6 +130,47 @@ try {
   while(state.variants['1'].deficit!==500){if(Date.now()>deadline)throw Error('Archived save did not arrive');await page.waitForTimeout(30)}
   assert.equal(state.variants['1']._unit,'kcal','actual archived editor resets saved percentage metadata')
   assert.ok(state.variants['3'],'archived save preserves third variant')
+  await archiveInFlight
+  const archivedDeficit=archived.locator('input[onchange*="deficit"]')
+  const archivedStatus=archived.locator('.mc-save-feedback [role=status]')
+  const archivedRetry=archived.getByRole('button',{name:'Повторить сохранение',exact:true})
+  const archivedReload=archived.getByRole('button',{name:'Загрузить актуальное',exact:true})
+  saveFailure={status:503,body:'service temporarily unavailable'}
+  await archived.evaluate(()=>window.META.setNumber('deficit','520'))
+  await archivedRetry.waitFor();assert.match(await archivedStatus.innerText(),/VPN.*Повторить сохранение/)
+  assert.equal(await archivedDeficit.inputValue(),'520');assert.equal(state.variants['1'].deficit,500)
+  saveFailure={status:500,body:JSON.stringify({error:'private internal detail'})}
+  await archivedRetry.click();await archivedStatus.filter({hasText:'Неизвестная ошибка. Напишите мне.'}).waitFor()
+  assert.doesNotMatch(await archivedStatus.innerText(),/private internal detail|VPN/)
+  saveFailure=null;await archivedRetry.click();await archived.locator('.mc-save-feedback').waitFor({state:'hidden'})
+  assert.equal(state.variants['1'].deficit,520,'archived retry persists the kept values')
+  putDelay=1000;const archiveWrites=puts.length
+  await archived.evaluate(()=>window.META.setNumber('deficit','522'))
+  const started=Date.now()+10000
+  while(puts.length===archiveWrites){if(Date.now()>started)throw Error('Archived pending save did not start');await archived.waitForTimeout(30)}
+  await archived.evaluate(()=>window.META.setNumber('deficit','524'))
+  const persisted=Date.now()+10000
+  while(state.variants['1'].deficit!==524){if(Date.now()>persisted)throw Error('Archived newer edit did not save');await archived.waitForTimeout(30)}
+  await archiveInFlight;putDelay=0
+  assert.equal(puts.length,archiveWrites+2);assert.equal(puts.at(-1).version,puts.at(-2).version+1,'newer edit uses confirmed server version')
+  state.version++;state.variants['1'].deficit=500;const previousSecond=state.variants['2'];delete state.variants['2']
+  await archived.evaluate(()=>window.META.setNumber('deficit','530'))
+  await archivedReload.waitFor();assert.equal(await archivedDeficit.inputValue(),'530')
+  assert.equal(state.variants['1'].deficit,500);assert.equal(await archivedRetry.isVisible(),false)
+  archived.once('dialog',dialog=>dialog.dismiss());await archivedReload.click()
+  assert.equal(await archivedDeficit.inputValue(),'530','cancel reload preserves legacy draft')
+  const blockedWrites=puts.length
+  await archived.evaluate(()=>window.META.setNumber('deficit','535'));await archived.waitForTimeout(800)
+  assert.equal(puts.length,blockedWrites,'stale archived version cannot retry')
+  archivedLoadFailure=true;archived.once('dialog',dialog=>dialog.accept());await archivedReload.click()
+  await archivedReload.waitFor();assert.match(await archivedStatus.innerText(),/VPN.*Загрузить актуальное/)
+  assert.equal(await archivedDeficit.inputValue(),'535','unsuccessful reload retains the draft')
+  archivedLoadFailure=false;archived.once('dialog',dialog=>dialog.accept());await archivedReload.click()
+  await archived.locator('.mc-save-feedback').waitFor({state:'hidden'});assert.equal(await archivedDeficit.inputValue(),'500','confirmed reload reads actual server data')
+  const restoredSecond=await archived.evaluate(()=>JSON.parse(localStorage.getItem('metabolism_calc_v3')).variants['2'])
+  assert.equal(restoredSecond.deficit,'','confirmed reload discards draft for missing legacy variant')
+  assert.equal(puts.length,blockedWrites,'refresh only reads authoritative data')
+  state.variants['2']=previousSecond
   await archiveInFlight;await archived.close();await load()
   assert.equal(await page.locator('#deficit').inputValue(),'500')
   await page.locator('#personal').evaluate(node=>node.open=true)
