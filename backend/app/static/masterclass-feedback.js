@@ -4,8 +4,9 @@
   root.className='mc-feedback';root.hidden=true;
   root.innerHTML='<section class="mc-feedback-card" role="dialog" aria-modal="true" aria-labelledby="mc-feedback-title" tabindex="-1"><form novalidate><h2 id="mc-feedback-title"></h2><p class="mc-feedback-intro"></p><div class="mc-feedback-questions"></div><div class="mc-feedback-question"><label for="mc-feedback-comment"></label><textarea id="mc-feedback-comment" maxlength="4000"></textarea></div><p class="mc-feedback-error" role="alert" hidden></p><button class="mc-feedback-submit" type="submit">Отправить и продолжить</button></form></section>';
   document.body.appendChild(root);
-  var active=null,submit=null,answers={},oldOverflow='';
-  var card=root.querySelector('.mc-feedback-card'),questions=root.querySelector('.mc-feedback-questions'),error=root.querySelector('.mc-feedback-error');
+  var active=null,submit=null,saveMessage=null,answers={},oldOverflow='';
+  var card=root.querySelector('.mc-feedback-card'),questions=root.querySelector('.mc-feedback-questions'),error=root.querySelector('.mc-feedback-error'),comment=root.querySelector('#mc-feedback-comment');
+  function lockAnswers(locked){questions.querySelectorAll('button,input').forEach(function(field){field.disabled=locked});comment.disabled=locked}
   function clearError(){error.hidden=true;questions.querySelectorAll('.is-missing').forEach(function(item){item.classList.remove('is-missing')})}
   function questionNode(question){
     var section=document.createElement('section');section.className='mc-feedback-question';section.dataset.code=question.code;
@@ -24,19 +25,19 @@
     return section;
   }
   function show(pulse){
-    active=pulse;answers={};clearError();questions.replaceChildren();root.querySelector('form').reset();
+    active=pulse;answers={};clearError();questions.replaceChildren();lockAnswers(false);root.querySelector('form').reset();
     root.querySelector('#mc-feedback-title').textContent=pulse.title;root.querySelector('.mc-feedback-intro').textContent=pulse.intro;
     pulse.questions.forEach(function(question){questions.appendChild(questionNode(question))});root.querySelector('label[for="mc-feedback-comment"]').textContent=pulse.comment;
     oldOverflow=document.body.style.overflow;document.body.style.overflow='hidden';root.hidden=false;card.scrollTop=0;card.focus();
   }
   function hide(){root.hidden=true;active=null;document.body.style.overflow=oldOverflow}
   root.querySelector('form').onsubmit=function(event){
-    event.preventDefault();if(!active||!submit)return;
+    event.preventDefault();var button=root.querySelector('.mc-feedback-submit');if(!active||!submit||button.disabled)return;
     var first=active.questions.find(function(question){return answers[question.code]===undefined});
     if(first){var section=questions.querySelector('[data-code="'+first.code+'"]');section.classList.add('is-missing');error.textContent='Ответьте на этот вопрос.';error.hidden=false;section.scrollIntoView({block:'center',behavior:'smooth'});section.querySelector('button,input').focus({preventScroll:true});return}
     answers.comment=root.querySelector('#mc-feedback-comment').value;
-    var button=root.querySelector('.mc-feedback-submit');button.disabled=true;clearError();
-    Promise.resolve(submit(active.day,answers)).then(function(){hide()}).catch(function(problem){error.textContent='Не удалось сохранить ответ. Попробуйте ещё раз.';error.hidden=false;console.warn('Feedback save failed',problem)}).finally(function(){button.disabled=false});
+    button.disabled=true;lockAnswers(true);clearError();
+    Promise.resolve(submit(active.day,answers)).then(function(){hide()}).catch(function(problem){error.textContent=saveMessage?saveMessage(problem,'Нажмите «'+button.textContent+'» ещё раз.'):'Неизвестная ошибка. Напишите мне.';error.hidden=false;lockAnswers(Boolean(problem?.feedbackUnconfirmed));console.warn('Feedback save failed',problem)}).finally(function(){button.disabled=false});
   };
-  window.MasterclassFeedback={configure:function(callback){submit=callback},sync:function(payload){if(payload&&payload.feedback_pulse){if(!active||active.day!==payload.feedback_pulse.day)show(payload.feedback_pulse)}else if(active)hide()},isOpen:function(){return !root.hidden}};
+  window.MasterclassFeedback={configure:function(callback,formatter){submit=callback;saveMessage=formatter},sync:function(payload){if(payload&&payload.feedback_pulse){if(!active||active.day!==payload.feedback_pulse.day)show(payload.feedback_pulse)}else if(active)hide()},isOpen:function(){return !root.hidden}};
 }());
