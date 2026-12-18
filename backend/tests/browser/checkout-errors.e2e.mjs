@@ -68,7 +68,7 @@ async function expectReports(expected) {
 try {
   for (const form of [manual,fixed]) {
     const isManual = form===manual;
-    outcomes = [result(422),result(503),result(504),{abort:true},
+    outcomes = [result(422),result(422,'Не настроен сертификат ResultUrl2'),result(503),result(504),{abort:true},
       {status:200,json:{payment_form:{method:'POST',action:origin+'/test-target',fields:{test:'ok'}}}}];
     await open(form.replace(/<!doctype html>/i,'')+'<script>HTMLFormElement.prototype.submit=function(){window.paymentSubmitted=true}</script>');
     await page.locator('#email').fill('qa@example.test');
@@ -76,21 +76,21 @@ try {
     if(isManual) await page.locator('#amount').fill('3500');
     await page.locator('[name=accept_offer]').check();
     await page.locator('[name=data_consent]').check();
-    for(let i=0;i<4;i++){
+    for(let i=0;i<5;i++){
       await page.locator('button[type=submit]').click();
       await page.locator('#payment-error').waitFor();
       await page.locator('button[type=submit]').and(page.locator(':enabled')).waitFor();
     }
     await page.locator('button[type=submit]').click();
     await page.waitForFunction(()=>window.paymentSubmitted);
-    await expectReports([['checkout','checkout-start','server'],['checkout','checkout-start','timeout'],['checkout','checkout-start','network']]);
-    assert.equal(requests.length,5);
+    await expectReports([['checkout','checkout-start','server'],['checkout','checkout-start','server'],['checkout','checkout-start','timeout'],['checkout','checkout-start','network']]);
+    assert.equal(requests.length,6);
     assert(requests.every(({body})=>body.email==='qa@example.test'&&body.comment===privateMarker));
   }
 
   const contextScript = '<script>window.EdabalansAppContext={};window.EdabalansIdentity={source:"native"};HTMLFormElement.prototype.submit=function(){window.paymentSubmitted=true}</script><script src="/masterclass.js"></script>';
   await open(contextScript);
-  outcomes = [result(409),{status:200,json:{amount:101,payment_form:{}}},result(503),{status:200,json:{amount:100,payment_form:{method:'POST',action:origin+'/test-target',fields:{test:'ok'}}}}];
+  outcomes = [result(409),{status:200,json:{amount:101,payment_form:{}}},result(422),result(422,'Не заполнены реквизиты магазина Robokassa'),result(503),{status:200,json:{amount:100,payment_form:{method:'POST',action:origin+'/test-target',fields:{test:'ok'}}}}];
   const openNative = () => page.evaluate(()=>{window.EdabalansMasterclassOfferView.checkout('/api/payments/robokassa/account-tariffs/checkout',{expected_price:100},'Test','100').catch(()=>{})});
   // Closing an untouched dialog performs no operation.
   await openNative();
@@ -102,14 +102,14 @@ try {
   assert.equal(requests.length,0);
   await page.locator('[name=accept_offer]').check();
   await page.locator('[name=data_consent]').check();
-  for(let i=0;i<3;i++){
+  for(let i=0;i<5;i++){
     await page.locator('.mc-native-checkout__submit').click();
     await page.waitForFunction(()=>!document.querySelector('.mc-native-checkout__submit').disabled);
   }
   await page.locator('.mc-native-checkout__submit').click();
   await page.waitForFunction(()=>window.paymentSubmitted);
-  await expectReports([['checkout','checkout-start','server']]);
-  assert.equal(requests.length,4);
+  await expectReports([['checkout','checkout-start','server'],['checkout','checkout-start','server']]);
+  assert.equal(requests.length,6);
 
   const offerRoot = '<div id="masterclass-offers-app"></div><script>window.EdabalansAppContext={app:"masterclass-offers",accountOffer:true}</script><script src="/masterclass.js"></script>';
   outcomes = [result(503),{status:200,json:{offers:[],owned_products:[]}}];

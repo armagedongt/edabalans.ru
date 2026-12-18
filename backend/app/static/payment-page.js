@@ -57,7 +57,16 @@
       document.body.append(target);
       target.submit();
     } catch (issue) {
-      const diagnostic = issue.status ? issue : (bodyIssue || issue);
+      let diagnostic = issue.status ? issue : (bodyIssue || issue);
+      // The payment API also returns 422 for internal configuration failures.
+      if (issue.status === 422 && [
+        'Не заполнены реквизиты магазина Robokassa',
+        'Не поддерживается алгоритм подписи Robokassa',
+        'Не заполнена ставка налога для чека Robokassa',
+        'Не настроен сертификат ResultUrl2',
+        'Сертификат ResultUrl2 не содержит RSA-ключ',
+        'Заказ Robokassa сформирован не полностью',
+      ].includes(issue.message)) diagnostic = {status: 500};
       if (!(diagnostic.status >= 400 && diagnostic.status < 500 && ![404, 408].includes(diagnostic.status))) {
         window.EdabalansBrowserErrors?.report('checkout-start', diagnostic, {surface: 'checkout'});
       }
