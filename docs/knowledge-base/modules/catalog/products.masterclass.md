@@ -21,8 +21,8 @@ implementation_status: implemented
 
 ## Источники истины
 
-`docs/knowledge-base/modules/masterclass/README.md`, дочерние карточки и
-`backend/app/masterclass_public_cta.py` для публичного CTA.
+[Вход и карта владельцев действующего курса](../masterclass/README.md), дочерние
+карточки и `backend/app/masterclass_public_cta.py` для публичного CTA.
 
 Технические файлы, routes, таблицы, migrations и программные символы не
 перечисляются вручную в карточке: они подставляются из generated inventory.
