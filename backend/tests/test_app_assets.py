@@ -939,7 +939,9 @@ def test_masterclass_first_day_article_and_image_layout_contract(monkeypatch) ->
     dqs_step = next(step for step in fourth_day["steps"] if step["kind"] == "dqs")
     assert dqs_step["completion"] == "tutorial_completed"
     assert "event.detail.completion!=='tutorial'" in course_html
-    assert "markStep(d,currentStep).catch(showActionError)" in course_html
+    assert "saveDqsTutorialCompletion(d,currentStep)" in course_html
+    assert "function saveDqsTutorialCompletion(d,step)" in course_html
+    assert "markStep(d,step).then(function()" in course_html
     assert "document.querySelectorAll('[data-dqs-tutorial-link]')" in course_html
     assert "openRequestedDqsTutorial(window)" in course_html
 
