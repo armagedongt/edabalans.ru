@@ -153,7 +153,7 @@ commit только ради производной карты.
 | Сделать текст, курс, страницу, лендинг или презентацию | `EDITORIAL_PRODUCT_SYSTEM.md` |
 | Проверить клиента и выдать доступ | `ACCESS_MANAGEMENT_GUIDE.md` |
 | Изменить цены и тарифы | `PRICING_MANAGEMENT_GUIDE.md` |
-| Навести порядок в группах Tilda | `TILDA_GROUP_CLEANUP_GUIDE.md` |
+| История переноса групп Tilda (архив) | `TILDA_GROUP_CLEANUP_GUIDE.md`; действующие права — `ACCESS_MANAGEMENT_GUIDE.md` |
 
 Рабочая инструкция обновляется вместе с фактическим процессом. Будущая идея
 находится только в `../plans/`, если владелец явно отложил её на потом.
