@@ -56,8 +56,8 @@ jobs:
           fi
           echo "base=$before" >> "$GITHUB_OUTPUT"
 
-          read -r migration startup_data backend telegram caddy compose < <(
-            bash infra/deploy/classify-deploy-impact "$PWD" "$before" "$GITHUB_SHA"
+          read -r migration startup_data backend telegram caddy compose wiki_only < <(
+            EDABALANS_INCLUDE_WIKI_PROFILE=1 bash infra/deploy/classify-deploy-impact "$PWD" "$before" "$GITHUB_SHA"
           )
           echo "migration=$migration" >> "$GITHUB_OUTPUT"
           echo "startup_data=$startup_data" >> "$GITHUB_OUTPUT"
@@ -65,7 +65,8 @@ jobs:
           echo "telegram=$telegram" >> "$GITHUB_OUTPUT"
           echo "caddy=$caddy" >> "$GITHUB_OUTPUT"
           echo "compose=$compose" >> "$GITHUB_OUTPUT"
-          echo "Impact: backend=$backend telegram=$telegram caddy=$caddy compose=$compose migration=$migration startup_data=$startup_data"
+          echo "wiki_only=$wiki_only" >> "$GITHUB_OUTPUT"
+          echo "Impact: backend=$backend telegram=$telegram caddy=$caddy compose=$compose migration=$migration startup_data=$startup_data wiki_only=$wiki_only"
 
       - name: Test module inventory
         run: python3 -m unittest discover -s tools/tests -v
@@ -100,8 +101,26 @@ jobs:
           --build-arg PYTHON_BASE_IMAGE=mirror.gcr.io/library/python@sha256:ffb752e139c0a19692a43af8d8523b274222dd68eebad5d583b45c2201c6e30a
           .
 
+      - name: Run Wiki documentation tests
+        if: steps.impact.outputs.wiki_only == 'true'
+        shell: bash
+        env:
+          IMPACT_BASE: ${{ steps.impact.outputs.base }}
+        run: |
+          git -c core.quotepath=false diff --name-only -z "$IMPACT_BASE" "$GITHUB_SHA" > "$RUNNER_TEMP/wiki-changed-paths"
+          docker run --rm \
+              --user root \
+              --env PYTHONPATH=/app \
+              --env DATABASE_URL=postgresql+psycopg://test:test@127.0.0.1:5432/test \
+              --env WIKI_CHANGED_PATHS_FILE=/tmp/wiki-changed-paths \
+              --volume "$RUNNER_TEMP/wiki-changed-paths:/tmp/wiki-changed-paths:ro" \
+              --volume "$PWD/backend/tests:/app/backend/tests:ro" \
+              --volume "$PWD/backend/requirements-dev.txt:/app/backend/requirements-dev.txt:ro" \
+              edabalans-backend-test \
+              sh -c "pip install --quiet -r requirements-dev.txt && python -m pytest -q tests/test_knowledge_base.py tests/test_knowledge_library.py"
+
       - name: Run backend tests
-        if: steps.impact.outputs.backend == 'true'
+        if: steps.impact.outputs.backend == 'true' && steps.impact.outputs.wiki_only != 'true'
         shell: bash
         run: |
           set -o pipefail
@@ -130,13 +149,13 @@ jobs:
           exit 1
 
       - name: Install browser test dependencies
-        if: steps.impact.outputs.backend == 'true'
+        if: steps.impact.outputs.backend == 'true' && steps.impact.outputs.wiki_only != 'true'
         run: |
           npm --prefix backend/tests/browser install --ignore-scripts
           npm --prefix backend/tests/browser exec -- playwright install --only-shell chromium
 
       - name: Run backend browser and frontend regression tests
-        if: steps.impact.outputs.backend == 'true'
+        if: steps.impact.outputs.backend == 'true' && steps.impact.outputs.wiki_only != 'true'
         shell: bash
         run: |
           docker run --detach --rm --name edabalans-browser-backend \
@@ -169,7 +188,7 @@ jobs:
           BLOG_QA_BASE_URL=http://127.0.0.1:8790 npm --prefix backend/tests/browser run test:blog-draft-authoring
 
       - name: Stop browser-test backend
-        if: always() && steps.impact.outputs.backend == 'true'
+        if: always() && steps.impact.outputs.backend == 'true' && steps.impact.outputs.wiki_only != 'true'
         run: docker stop edabalans-browser-backend || true
 
       - name: Build Telegram service

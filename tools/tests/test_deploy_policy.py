@@ -486,6 +486,9 @@ docker() {
         self.assertIn("id: impact", source)
         self.assertIn("bash infra/deploy/classify-deploy-impact", source)
         self.assertEqual(source.count("if: steps.impact.outputs.backend == 'true'"), 4)
+        self.assertIn("Run Wiki documentation tests", source)
+        self.assertIn("if: steps.impact.outputs.wiki_only == 'true'", source)
+        self.assertEqual(source.count("steps.impact.outputs.wiki_only != 'true'"), 4)
         self.assertEqual(source.count("if: steps.impact.outputs.telegram == 'true'"), 2)
         self.assertIn("if: steps.impact.outputs.migration == 'true'", source)
         self.assertIn(
@@ -533,35 +536,110 @@ docker() {
 
             return verify_ci.verify(repository, previous, target, fetch=fetch, impact=impact)
 
-        self.assertIsNone(verify((True, False)))
-        self.assertIsNone(verify((False, False)))
-        self.assertIn("deployed_base=" + previous, verify((True, True)))
-        self.assertIn("Build Telegram service", verify((False, True)))
-        self.assertIsNone(verify((True, True), job_data={**job, "steps": backend_steps + bot_steps}))
-        self.assertIn("Run backend tests", verify((True, False), job_data={**job, "steps": backend_steps[:1]}))
-        self.assertIn("Run backend browser", verify((True, False), job_data={**job, "steps": backend_steps[:2] + [step(verify_ci.BACKEND_STEPS[2], "failure")]}))
-        self.assertIn("Build backend", verify((True, False), job_data={**job, "steps": backend_steps + backend_steps[:1]}))
-        self.assertIn("identity", verify((True, False), job_data={**job, "head_sha": previous}))
-        self.assertIn("identity", verify((True, False), job_data={**job, "run_id": 999}))
-        self.assertIn("identity", verify((True, False), job_data={**job, "id": 999}))
-        self.assertIn("identity", verify((True, False), checks=[{**check, "details_url": "https://invalid.example/job/456"}]))
+        self.assertIsNone(verify((True, False, False)))
+        self.assertIsNone(verify((False, False, False)))
+        self.assertIn("deployed_base=" + previous, verify((True, True, False)))
+        self.assertIn("Build Telegram service", verify((False, True, False)))
+        self.assertIsNone(verify((True, True, False), job_data={**job, "steps": backend_steps + bot_steps}))
+        self.assertIn("Run backend tests", verify((True, False, False), job_data={**job, "steps": backend_steps[:1]}))
+        self.assertIn("Run backend browser", verify((True, False, False), job_data={**job, "steps": backend_steps[:2] + [step(verify_ci.BACKEND_STEPS[2], "failure")]}))
+        self.assertIn("Build backend", verify((True, False, False), job_data={**job, "steps": backend_steps + backend_steps[:1]}))
+        self.assertIn("identity", verify((True, False, False), job_data={**job, "head_sha": previous}))
+        self.assertIn("identity", verify((True, False, False), job_data={**job, "run_id": 999}))
+        self.assertIn("identity", verify((True, False, False), job_data={**job, "id": 999}))
+        self.assertIn("identity", verify((True, False, False), checks=[{**check, "details_url": "https://invalid.example/job/456"}]))
         self.assertEqual([f"commits/{target}/check-runs"], calls)
-        self.assertIn("target revision", verify((True, False), checks=[{**check, "head_sha": previous}]))
-        self.assertIn("Latest Test", verify((True, False), checks=[check, {**check, "id": 13, "status": "queued", "started_at": None}]))
+        self.assertIn("target revision", verify((True, False, False), checks=[{**check, "head_sha": previous}]))
+        self.assertIn("Latest Test", verify((True, False, False), checks=[check, {**check, "id": 13, "status": "queued", "started_at": None}]))
         self.assertEqual([f"commits/{target}/check-runs"], calls)
-        self.assertIn("missing", verify((False, False), checks=[]))
+        self.assertIn("missing", verify((False, False, False), checks=[]))
+        wiki_steps = [step(name) for name in verify_ci.WIKI_STEPS]
+        wiki_job = {**job, "steps": wiki_steps}
+        self.assertIsNone(verify((True, False, True), job_data=wiki_job))
+        self.assertIn("Run backend tests", verify((True, False, False), job_data=wiki_job))
+        self.assertIn("Run backend tests", verify((True, True, False), job_data=wiki_job))
+        self.assertIn("Run Wiki documentation tests", verify((True, False, True), job_data={**job, "steps": wiki_steps[:1]}))
+        self.assertIsNone(verify((True, False, True)))  # full checks also cover Wiki publication
 
     def test_ci_classifier_uses_target_policy_and_rejects_bad_flags(self) -> None:
         previous, target = "a" * 40, "c" * 40
         with patch.object(verify_ci.subprocess, "check_output", side_effect=[b"classifier", b"false false true true false false\n"]) as run:
-            self.assertEqual((True, True), verify_ci.classify(previous, target))
+            self.assertEqual((True, True, False), verify_ci.classify(previous, target))
             self.assertEqual([
                 ((["git", "show", f"{target}:infra/deploy/classify-deploy-impact"],), {}),
-                ((["bash", "-s", "--", ".", previous, target],), {"input": b"classifier"}),
+                ((["bash", "-s", "--", ".", previous, target],), {"input": b"classifier", "env": {**os.environ, "EDABALANS_INCLUDE_WIKI_PROFILE": "1"}}),
             ], [(call.args, call.kwargs) for call in run.call_args_list])
         with patch.object(verify_ci.subprocess, "check_output", side_effect=[b"classifier", b"false false false unknown false false"]):
             with self.assertRaises(ValueError):
                 verify_ci.classify(previous, target)
+
+        with patch.object(verify_ci.subprocess, "check_output", side_effect=[b"classifier", b"false false true false false false true"]):
+            self.assertEqual((True, False, True), verify_ci.classify(previous, target))
+        with patch.object(verify_ci.subprocess, "check_output", side_effect=[b"classifier", b"false false true true false false true"]):
+            with self.assertRaises(ValueError):
+                verify_ci.classify(previous, target)
+
+    @unittest.skipUnless(shutil.which("bash"), "deploy classifier requires bash")
+    def test_wiki_profile_requires_only_existing_regular_wiki_documents_in_actual_range(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            self.git(repo, "init")
+            self.git(repo, "config", "user.email", "test@example.com")
+            self.git(repo, "config", "user.name", "Test")
+            paths = [
+                "docs/knowledge-base/current.md", "docs/OPERATIONS.md",
+                "docs/knowledge-base/ARTICLE_STANDARD.md", "docs/plans/PLAN.md",
+                "backend/app/main.py", "docs/modules.toml", "content/blog/article.md",
+            ]
+            for name in paths:
+                path = repo / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("original\n", encoding="utf-8")
+            base = self.commit(repo, "installed")
+
+            def profile(previous, target):
+                result = subprocess.run(
+                    ["bash", str(CLASSIFIER), str(repo), previous, target],
+                    check=True, capture_output=True, text=True,
+                    env={**os.environ, "EDABALANS_INCLUDE_WIKI_PROFILE": "1"},
+                ).stdout.strip().split()
+                return tuple(value == "true" for value in result)
+
+            (repo / paths[0]).write_text("changed\n", encoding="utf-8")
+            (repo / paths[1]).write_text("changed\n", encoding="utf-8")
+            docs = self.commit(repo, "Wiki documentation")
+            self.assertEqual((False, False, True, False, False, False, True), profile(base, docs))
+            self.assertEqual((False, False, True, False, False, False), self.classify(repo, base, docs))
+            (repo / paths[4]).write_text("runtime changed\n", encoding="utf-8")
+            runtime = self.commit(repo, "runtime")
+            (repo / paths[0]).write_text("next docs\n", encoding="utf-8")
+            next_docs = self.commit(repo, "later docs")
+            self.assertTrue(profile(runtime, next_docs)[6])
+            self.assertFalse(profile(docs, next_docs)[6])
+            self.assertFalse(profile(base, next_docs)[6])
+            for name in paths[2:]:
+                with self.subTest(path=name):
+                    self.git(repo, "checkout", "--detach", docs)
+                    (repo / name).write_text("changed file\n", encoding="utf-8")
+                    changed = self.commit(repo, "excluded change")
+                    self.assertFalse(profile(base, changed)[6])
+            self.git(repo, "checkout", "--detach", docs)
+            self.git(repo, "rm", paths[0])
+            removed = self.commit(repo, "deleted doc")
+            self.assertFalse(profile(base, removed)[6])
+            self.git(repo, "checkout", "--detach", docs)
+            (repo / "docs/knowledge-base/new.md").write_text("new\n", encoding="utf-8")
+            added = self.commit(repo, "new doc")
+            self.assertFalse(profile(base, added)[6])
+            self.git(repo, "checkout", "--detach", docs)
+            self.git(repo, "mv", paths[0], "docs/knowledge-base/renamed.md")
+            renamed = self.commit(repo, "renamed doc")
+            self.assertFalse(profile(base, renamed)[6])
+            self.git(repo, "checkout", "--detach", docs)
+            self.git(repo, "update-index", "--chmod=+x", paths[0])
+            self.git(repo, "commit", "-m", "mode change")
+            mode = self.git(repo, "rev-parse", "HEAD").strip()
+            self.assertFalse(profile(base, mode)[6])
 
     @unittest.skipUnless(shutil.which("bash"), "deploy classifier requires bash")
     def test_ci_range_includes_uninstalled_earlier_push(self) -> None:
