@@ -14,22 +14,22 @@ class DqsTutorialRuntimeTests(unittest.TestCase):
         script = r"""
 const fs = require('fs'), vm = require('vm'), assert = require('assert/strict');
 const html = fs.readFileSync('backend/app/static/apps/dqs.html', 'utf8');
-const saveErrorSource = html.slice(html.indexOf('function dqsSaveError('), html.indexOf('function getPortionStepScore('));
+const saveErrorSource = html.slice(html.indexOf('function reportDqsError('), html.indexOf('function getPortionStepScore('));
 const source = saveErrorSource + html.slice(html.indexOf('function tutorialStorageKey()'), html.indexOf('function renderTutorial()'));
 assert.ok(source.length > 100);
 function browser(completed=false, brokenStorage=false) {
-  const storage = new Map(), timers = [], events = [], alerts = [];
+  const storage = new Map(), timers = [], events = [], alerts = [], reports = [];
   const c = {APP_CONTEXT:{}, currentUser:{email:'one@example.test', tutorialCompleted:completed},
     TUTORIAL_PREFIX:'dqs_tutorial_seen_', tutorialStep:0, shown:0, closed:0,
     localStorage:{getItem(k){if(brokenStorage) throw Error('blocked'); return storage.get(k);},
       setItem(k,v){if(brokenStorage) throw Error('blocked'); storage.set(k,v);}},
-    setTimeout(fn){timers.push(fn);}, window:{dispatchEvent(e){events.push(e);}},
+    setTimeout(fn){timers.push(fn);}, window:{dispatchEvent(e){events.push(e);},EdabalansBrowserErrors:{report(action,error,context){reports.push([action,context.surface,error.timeout===true]);}}},
     CustomEvent:class {constructor(type,options){this.type=type;this.detail=options.detail;}},
     document:{body:{style:{}},getElementById(){return {remove(){c.closed++;}};}},
     renderTutorial(){c.shown++;}, alert(e){alerts.push(e);}, api:async()=>({ok:true})};
   vm.createContext(c); vm.runInContext(source,c);
   c.flush=()=>{while(timers.length) timers.shift()();};
-  return {c, events, alerts};
+  return {c, events, alerts, reports};
 }
 (async()=>{
   const course = fs.readFileSync('backend/app/static/masterclass-first-days-preview.html','utf8');
@@ -72,6 +72,7 @@ function browser(completed=false, brokenStorage=false) {
   failed.c.api=async()=>{throw Object.assign(Error('technical'),{timeout:true})};
   await failed.c.tutorialNext();
   assert.match(failed.alerts[1],/VPN.*Начать/); assert.equal(failed.events.length,0);
+  assert.deepEqual(failed.reports,[['app-save','dqs',false],['app-save','dqs',true]]);
   const readonly=browser(); readonly.c.APP_CONTEXT.readOnly=true;
   await readonly.c.completeTutorial();
   assert.equal(readonly.events.length,0); assert.equal(readonly.c.currentUser.tutorialCompleted,false);
