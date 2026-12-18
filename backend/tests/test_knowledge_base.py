@@ -1,6 +1,9 @@
 import json
 import os
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+import pytest
 
 os.environ.setdefault(
     "DATABASE_URL",
@@ -96,6 +99,45 @@ def test_knowledge_base_lists_and_renders_documents() -> None:
     assert document.json()["title"] == "Юридические документы и сбор данных"
     assert "<h1" in document.json()["html"]
     assert "Постоянные публичные адреса" in document.json()["html"]
+
+
+def test_wiki_documentation_profile_renders_changed_documents_and_navigation() -> None:
+    changed_file = os.environ.get("WIKI_CHANGED_PATHS_FILE")
+    if not changed_file:
+        pytest.skip("only used by the Wiki documentation release profile")
+    raw_paths = Path(changed_file).read_bytes()
+    assert raw_paths and raw_paths.endswith(b"\0")
+    paths = raw_paths[:-1].decode("utf-8").split("\0")
+    assert paths and all(paths)
+
+    client = make_client()
+    login(client)
+    catalog = client.get("/admin/api/knowledge-base")
+    assert catalog.status_code == 200
+    available = set(catalog.json()["all_paths"])
+    assert set(paths) <= available
+    # Validate every Wiki document in docs/, so this evidence also covers
+    # an earlier uninstalled docs push that is absent from the CI push range.
+    for path in sorted(path for path in available if path.startswith("docs/")):
+        document = client.get("/admin/api/knowledge-base/document", params={"path": path})
+        assert document.status_code == 200, path
+        assert document.json()["html"].strip(), path
+        assert document.json()["path"] == path
+        resource = client.get("/admin/api/library/read", params={"uri": "repo://" + path})
+        assert resource.status_code == 200, path
+        assert resource.json()["contour"] == "technical", path
+        assert resource.json()["access_level"] == "internal", path
+        assert resource.json()["text"] == (knowledge_routes.PROJECT_ROOT / path).read_text(encoding="utf-8"), path
+
+    project_map = client.get("/admin/api/project-map")
+    assert project_map.status_code == 200
+    assert project_map.json()["modules"]
+    navigation = client.get("/admin/api/navigation")
+    assert navigation.status_code == 200
+    for module in navigation.json()["modules"]:
+        for entry in module["admin_catalog"]:
+            if entry.get("wiki_url"):
+                assert unquote(urlsplit(entry["wiki_url"]).fragment) in available, entry
 
 
 def test_runtime_health_documents_are_listed_and_rendered_only_for_admin() -> None:
