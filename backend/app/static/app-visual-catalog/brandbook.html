@@ -83,6 +83,11 @@
     .sample p{margin:0}
     .card-description-demo{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:start;gap:8px 12px;width:min(100%,560px);padding:12px;border:1px solid var(--ed-work-border);border-radius:var(--example-radius)}
     .card-description-demo p{grid-column:1/-1}
+    .content-panel-examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;padding:12px;background:#f1f3f5;border-radius:var(--ed-control-radius)}
+    .content-panel-example{display:grid;gap:8px;align-content:start;padding:12px;background:#fff;border-radius:12px;box-shadow:var(--ed-app-content-panel-shadow)}
+    .content-panel-example--tinted{background:var(--ed-category-tone-02)}
+    .content-panel-example .panel-metric{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--ed-status-closed-line);padding-top:6px}
+    .content-panel-example button{justify-self:start}
     .compact-example{min-height:var(--ed-compact-action-height);border-radius:var(--ed-compact-action-radius);font-size:13px;font-weight:750}
     .course-demo{display:grid;grid-template-columns: minmax(0, .8fr) minmax(0,1.2fr);gap:10px;margin-top:12px}
     .course-sidebar{padding:12px;border-radius:var(--example-radius);background:var(--ed-course-sidebar);color:#fff}
@@ -138,7 +143,7 @@
     <h1>Брендбук интерфейсов</h1>
     <p class="brandbook-notice">Шаблоны шапки и формы работают без сохранения данных.</p>
     <nav class="brandbook-index" aria-label="Разделы брендбука">
-      <a href="#rules">Как использовать</a><a href="#palette">Цвета</a><a href="#category-colors">Категории</a><a href="#type">Шрифты</a><a href="#buttons">Кнопки и статусы</a><a href="#favorites">Избранное</a><a href="#headers">Шапки</a><a href="#admin-header">Админка и CRM</a><a href="#messengers">Telegram и MAX</a><a href="#forms">Формы</a><a href="#dialogs">Окна</a><a href="#courses">Навигация курса</a><a href="#footers">Подвалы</a><a href="#interactive">Рабочие компоненты</a><a href="#icons">Иконки</a>
+      <a href="#rules">Как использовать</a><a href="#palette">Цвета</a><a href="#category-colors">Категории</a><a href="#type">Шрифты</a><a href="#buttons">Кнопки и статусы</a><a href="#content-panels">Содержательные панели</a><a href="#favorites">Избранное</a><a href="#headers">Шапки</a><a href="#admin-header">Админка и CRM</a><a href="#messengers">Telegram и MAX</a><a href="#forms">Формы</a><a href="#dialogs">Окна</a><a href="#courses">Навигация курса</a><a href="#footers">Подвалы</a><a href="#interactive">Рабочие компоненты</a><a href="#icons">Иконки</a>
     </nav>
     <section id="rules">
       <h2>Как использовать образцы</h2>
@@ -319,6 +324,22 @@
         <p>Обычный тариф и переход ко второму дню показаны с общей заливкой и мягким наведением. <a href="https://похудение-это-есть.рф/#pricing">Тарифы на главной</a> · <a href="https://похудение-это-есть.рф/intensive/day-1">Первый день</a> · <a href="https://похудение-это-есть.рф/intensive/day-2">Второй день</a></p>
       </div>
       <p><a href="/intensive?utm_content=homepage_approach">Плашки Мастер-класса в статье «Как сделать похудение проще»</a></p>
+    </section>
+    <section id="content-panels">
+      <h2>Содержательные панели</h2>
+      <div class="content-panel-examples">
+        <article class="content-panel-example">
+          <h3>Сравнение вариантов</h3>
+          <div class="panel-metric"><span>База</span><strong>1 833 ккал</strong></div>
+          <div class="panel-metric"><span>Вариант 2</span><strong>1 991 ккал</strong></div>
+        </article>
+        <article class="content-panel-example content-panel-example--tinted">
+          <h3>Энергетический баланс</h3>
+          <div class="panel-metric"><span>Базовый обмен</span><strong>1 527 ккал</strong></div>
+          <button type="button" class="status-button status-selected">База</button>
+        </article>
+      </div>
+      <p>Белая и цветная панели без внешней рамки, с мягкой короткой тенью. Контуры контролов и разделители данных сохраняются.</p>
     </section>
     <section id="favorites">
       <h2>Звёзды избранного</h2>

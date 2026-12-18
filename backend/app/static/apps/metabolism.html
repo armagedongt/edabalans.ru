@@ -541,6 +541,12 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
  #metabolism-app > .top .variants button {font-size:clamp(13px,3.8vw,15px);padding-inline:2px}
  #metabolism-app > .top .ed-product-switch-trigger {min-width:calc(2 * var(--ed-app-tool-size,32px) - 6px)}
 }
+/* The content panels use the approved shared surface; keep control and table borders. */
+#metabolism-app :is(.card,.tile,.fold,.editor-card:not([data-current="true"])),
+#metabolism-app :is(#calculate,#desktop-details) .calc-fold{
+  border:0;
+  box-shadow:var(--ed-app-content-panel-shadow);
+}
 </style>
   <button class="action" id="admin-account" type="button" hidden aria-label="Выбрать клиента">Выбрать клиента</button>
   <header class="top">

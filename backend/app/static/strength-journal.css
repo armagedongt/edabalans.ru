@@ -674,6 +674,7 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 }
 @media(max-width:370px){#strength-app .st-session-toolbar{--st-tool-size:29px}}
 
+#strength-app :is(.st-volume-stats,.st-calendar-wrap > .st-calendar-card){box-shadow:var(--ed-app-content-panel-shadow)}
 #strength-app .st-volume-stats{padding:clamp(12px,2.3vw,24px);color:var(--st-text);font-family:var(--ed-font-body,Manrope,Arial,sans-serif)}
 .st-volume-period{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:min(100%,460px);padding:4px;margin:0 0 16px;border:1px solid #dfeaf1;border-radius:10px;background:#f2f6f9}
 #strength-app :is(.st-volume-period,.st-stats-range) button{box-sizing:border-box;min-width:0;min-height:38px;padding:4px;border:1px solid transparent;border-radius:7px;background:transparent;color:#34546a;font:700 clamp(11px,1.5vw,14px)/1.2 var(--ed-font-body,Manrope,Arial,sans-serif);cursor:pointer}

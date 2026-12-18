@@ -105,6 +105,24 @@ try {
         assert.equal(geometry.descriptionFont,geometry.bodyFont,'Description preserves body type size');
         row.cardDescription=geometry;
         if(cardOnly||baseline.has(width))await screenshot(page,width+'-card-description',page.locator('#card-description'));
+        const panels=page.locator('#content-panels');
+        const panelStyles=await panels.locator('article').evaluateAll(elements=>elements.map(el=>{
+          const styles=getComputedStyle(el);
+          return {border:styles.borderTopWidth,shadow:styles.boxShadow,background:styles.backgroundColor,
+            radius:styles.borderTopLeftRadius,overflow:el.scrollWidth>el.clientWidth};
+        }));
+        assert.equal(panelStyles.length,2);
+        for(const panel of panelStyles){
+          assert.equal(panel.border,'0px');
+          assert.equal(panel.shadow,'rgba(28, 52, 75, 0.12) 0px 2px 6px 0px, rgba(28, 52, 75, 0.06) 0px 1px 2px 0px');
+          assert.equal(panel.radius,'12px');assert.equal(panel.overflow,false);
+        }
+        assert.notEqual(panelStyles[0].background,panelStyles[1].background);
+        assert.equal(await panels.locator('.panel-metric').first().evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
+        const selected=panels.locator('button');await selected.focus();
+        assert.equal(await selected.evaluate(el=>document.activeElement===el&&getComputedStyle(el).borderTopWidth==='1px'),true);
+        if(cardOnly||baseline.has(width))await screenshot(page,width+'-content-panels',panels);
+        row.contentPanels=panelStyles;
         if(cardOnly){
           assert.equal(mutations.length,0);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
           row.status='passed';row.requests=requests;results.push(row);console.log(width+': whole-card description geometry passed');continue;
