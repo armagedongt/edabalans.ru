@@ -27,6 +27,19 @@ try {
       window.failAsync = () => setTimeout(() => { Promise.reject(new TypeError('private value')); },0);
       window.failScript = () => setTimeout(() => { throw new RangeError('private value'); },0);
       window.failOffline = () => window.EdabalansBrowserErrors.report('discussion-save',new TypeError('Failed to fetch'),{surface:'discussion'});
+      window.failApp = (action, kind) => {
+        let error = new Error('private form value');
+        if (kind === 'timeout') error.timeout = true;
+        if (kind === 'network') error.noResponse = true;
+        if (kind === 'server') {error.name = 'TypeError'; error.status = 503;}
+        if (kind === 'gateway-timeout') error.status = 504;
+        if (kind === 'http-timeout') error.status = 408;
+        if (kind === 'named-timeout') error.name = 'TimeoutError';
+        if (kind === 'conflict') error.status = 409;
+        if (kind === 'validation') error.status = 422;
+        if (kind === 'cancel') error.name = 'AbortError';
+        window.EdabalansBrowserErrors.report(action,error,{surface:'strength'});
+      };
     `,
   }));
   await page.route(origin+'/browser-diagnostics-fixture?*', route => route.fulfill({
@@ -71,6 +84,39 @@ try {
     assert.doesNotMatch(response.request().postData(),/private/);
   }
 
+  const appCases = [
+    ['app-load','network','network'], ['app-save','timeout','timeout'],
+    ['app-action','server','server'], ['app-action','unknown','unknown'],
+    ['app-load','gateway-timeout','timeout'], ['app-load','http-timeout','timeout'],
+    ['app-load','named-timeout','timeout'],
+  ];
+  let savePayload;
+  for (const [action,kind,code] of appCases) {
+    const sent = page.waitForResponse(response=>response.url()===endpoint);
+    await page.evaluate(([action,kind])=>window.failApp(action,kind),[action,kind]);
+    const response = await sent;
+    assert.equal(response.status(),204);
+    const payload = response.request().postDataJSON();
+    assert.equal(payload.surface,'strength');
+    assert.equal(payload.action,action);
+    assert.equal(payload.code,code);
+    assert.doesNotMatch(response.request().postData(),/private/);
+    if (action === 'app-save') savePayload = payload;
+  }
+  // An intentional repeat reports another incident. The same delivery ID must
+  // remain idempotent on the actual receiver.
+  const secondSave = page.waitForResponse(response=>response.url()===endpoint);
+  await page.evaluate(()=>window.failApp('app-save','timeout'));
+  assert.equal((await secondSave).status(),204);
+  assert.equal((await page.request.post(endpoint,{data:savePayload,headers:{Origin:origin}})).status(),204);
+  const suppressed = [];
+  const countSuppressed = request => {if(request.url()===endpoint)suppressed.push(request);};
+  page.on('request',countSuppressed);
+  await page.evaluate(()=>['conflict','validation','cancel'].forEach(kind=>window.failApp('app-save',kind)));
+  await page.waitForTimeout(150);
+  page.off('request',countSuppressed);
+  assert.equal(suppressed.length,0);
+
   await context.setOffline(true);
   await page.waitForFunction(()=>!navigator.onLine);
   await page.evaluate(()=>window.failOffline());
@@ -90,12 +136,30 @@ try {
   assert.equal(messenger.userId,null);
   assert(reports.some(report=>report.action==='Ошибка фонового действия'));
   assert(reports.some(report=>report.action==='Ошибка в браузере'));
+  const saved = reports.find(report=>report.surface==='Силовые' && report.action==='Сохранить данные');
+  assert.equal(saved.error,'Сервер не ответил вовремя');
+  assert.equal(saved.occurrences,2);
+  assert.equal(saved.userId,null);
+  for (const [action,error] of [
+    ['Загрузить данные','Сетевой запрос не выполнен'],
+    ['Загрузить данные','Сервер не ответил вовремя'],
+    ['Выполнить действие','Ошибка ответа сервера'],
+    ['Выполнить действие','Неожиданная ошибка'],
+  ]) {
+    assert(reports.some(report=>report.surface==='Силовые' && report.action===action && report.error===error));
+  }
+
+
 
   await adminPage.bringToFront();
   await adminPage.waitForFunction(initial=>Number(document.getElementById('notification-count')?.textContent)>initial,initialCount);
   const bell=adminPage.getByRole('button',{name:/Уведомления: [1-9]/});
   await bell.click();
   const area=adminPage.locator('#dialog-body [data-browser-errors]');
+  const saveRow=area.locator('.item').filter({hasText:fixtureScript}).filter({hasText:'Силовые · Сохранить данные'});
+  await saveRow.getByText('Силовые · Сохранить данные',{exact:true}).waitFor();
+  assert.match(await saveRow.innerText(),/Сервер не ответил вовремя/);
+  assert.match(await saveRow.innerText(),/Срабатываний: 2/);
   const row=area.locator('.item').filter({hasText:fixtureScript}).filter({hasText:'Подключить мессенджер'});
   await row.getByText('Мастер-класс · День 1 · Подключить мессенджер',{exact:true}).waitFor();
   assert.match(await row.innerText(),/Срабатываний: 2/);

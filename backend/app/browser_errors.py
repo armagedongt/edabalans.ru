@@ -44,6 +44,8 @@ LABELS = {
 ACTIONS = {
     "script": "Ошибка в браузере", "async": "Ошибка фонового действия",
     "mount": "Открыть приложение", "account-load": "Открыть личный кабинет",
+    "app-load": "Загрузить данные", "app-save": "Сохранить данные",
+    "app-action": "Выполнить действие",
     "account-login": "Войти", "account-register": "Зарегистрироваться",
     "messenger-open": "Подключить мессенджер", "messenger-preferred": "Выбрать мессенджер",
     "messenger-complete": "Зачесть подключение мессенджера", "course-save": "Сохранить действие",
@@ -57,6 +59,7 @@ ERRORS = {
     "range": "RangeError", "null-after": "TypeError при обращении к «after»",
     "null-object": "TypeError при обращении к отсутствующему элементу",
     "network": "Сетевой запрос не выполнен", "server": "Ошибка ответа сервера",
+    "timeout": "Сервер не ответил вовремя",
     "unknown": "Неожиданная ошибка",
 }
 NO_STORE = {"Cache-Control": "no-store"}

@@ -29,13 +29,15 @@
 
   function codeOf(error) {
     const message = typeof error?.message === 'string' ? error.message : '';
+    if (error?.status === 408 || error?.status === 504 || error?.timeout === true || error?.name === 'TimeoutError') return 'timeout';
+    if (error?.status >= 400) return 'server';
+    if (error?.noResponse === true) return 'network';
     if (error?.name === 'TypeError') {
       if (/(?:null|undefined)/i.test(message) && /['"]after['"]/.test(message)) return 'null-after';
       if (/(?:null|undefined).*(?:read|object|property|evaluate)/i.test(message)) return 'null-object';
       if (/failed to fetch|networkerror|load failed/i.test(message)) return 'network';
       return 'type';
     }
-    if (error?.status >= 400) return 'server';
     return {ReferenceError:'reference', SyntaxError:'syntax', RangeError:'range'}[error?.name] || 'unknown';
   }
 
