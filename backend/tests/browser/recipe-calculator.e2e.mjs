@@ -173,7 +173,8 @@ try {
   for (let i = 0; i < 5; i++) await tutorial.getByRole('button', { name: 'Далее', exact: true }).click()
   await page.route('**/api/apps/recipes/tutorial', route => route.abort('failed'))
   await tutorial.getByRole('button', { name: 'Начать', exact: true }).click()
-  await tutorial.locator('.recipe-tutorial-error').filter({ hasText: 'Нет связи' }).waitFor()
+  await tutorial.locator('.recipe-tutorial-error').filter({ hasText: 'Не удалось получить ответ от сервера' }).waitFor()
+  assert.match(await tutorial.locator('.recipe-tutorial-error').innerText(),/VPN.*Начать/)
   assert.equal(await page.locator('main.recipe-shell').evaluate(n => n.inert), true)
   assert.equal((await request('/api/apps/recipes')).tutorialCompleted, false)
   await page.unroute('**/api/apps/recipes/tutorial')
@@ -276,11 +277,12 @@ try {
   await fourWidthState('save-conflict')
   await page.unroute('**/api/apps/recipes/' + caesar.id)
   await page.route('**/api/apps/recipes/' + caesar.id, route => route.abort('failed'))
-  await page.getByRole('button', { name: 'Сохранить', exact: true }).click(); await status('Нет связи')
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click(); await status('Не удалось получить ответ от сервера')
   assert.equal(await page.locator('.recipe-title').inputValue(), 'Сохранённый снимок + новый ввод'); await page.unroute('**/api/apps/recipes/' + caesar.id)
   await page.route('**/api/apps/recipes/' + caesar.id, route => route.fulfill({ status: 502, contentType: 'text/html', body: '<html>Bad Gateway</html>' }))
-  await page.getByRole('button', { name: 'Сохранить', exact: true }).click(); await status('Нет связи')
-  assert.equal(await page.locator('.recipe-status-text').innerText(), 'Нет связи', 'a gateway failure keeps a concise message instead of a JSON parser error')
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click(); await status('Не удалось получить ответ от сервера')
+  assert.match(await page.locator('.recipe-status-text').innerText(), /VPN.*Сохранить/, 'gateway failure explains the actual retry action')
+  assert.doesNotMatch(await page.locator('.recipe-status-text').innerText(), /Bad Gateway|JSON/)
   assert.equal(await page.locator('.recipe-title').inputValue(), 'Сохранённый снимок + новый ввод')
   await page.unroute('**/api/apps/recipes/' + caesar.id)
   await newRecipe(true)
@@ -309,7 +311,8 @@ try {
   await own.locator('[name=protein]').fill('12,345'); await own.locator('[name=fat]').fill('2.5'); await own.locator('[name=carbohydrate]').fill('4,567'); await own.locator('[name=calories]').fill('100')
   await fourWidthState('own-product')
   await page.route('**/api/apps/recipes/products', route => route.request().method() === 'POST' ? route.abort('failed') : route.continue())
-  await own.getByRole('button', { name: 'Добавить', exact: true }).click(); await own.locator('.own-error').filter({ hasText: 'Нет связи' }).waitFor()
+  await own.getByRole('button', { name: 'Добавить', exact: true }).click(); await own.locator('.own-error').filter({ hasText: 'Не удалось получить ответ от сервера' }).waitFor()
+  assert.match(await own.locator('.own-error').innerText(),/VPN.*Каталог рецептов.*Добавить/)
   assert.equal(await own.locator('[name=protein]').inputValue(), '12,345')
   await fourWidthState('own-product-error')
   await page.unroute('**/api/apps/recipes/products')
@@ -366,6 +369,18 @@ try {
   for (const width of [360, 430, 768, 1440]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(50); await geometry(width); if (width <= 430) assert.ok(await page.locator('.recipe-total.expanded').count()); await capture('extreme-' + width) }
   assert.equal(await page.locator('[data-total=per100] .recipe-number[data-nutrient=calories]').innerText(), '99999000')
   await page.setViewportSize({ width: 360, height: 900 }); await setTitle('Timeout черновик')
+  for(const [code,detail,expected] of [[400,'Вес порции не должен превышать готовый выход','Вес порции не должен превышать готовый выход'],[500,'unexpected internal detail','Неизвестная ошибка. Напишите мне.'],[423,'untrusted maintenance detail','на ремонте']]){
+    await page.route('**/api/apps/recipes',route=>route.request().method()==='POST'?route.fulfill({status:code,json:{detail}}):route.continue());
+    await page.getByRole('button',{name:'Сохранить',exact:true}).click();await status(expected);
+    assert.equal(await page.locator('.recipe-title').inputValue(),'Timeout черновик');
+    assert.doesNotMatch(await page.locator('.recipe-status-text').innerText(),/unexpected internal detail|untrusted maintenance detail|VPN/);
+    await page.unroute('**/api/apps/recipes');
+  }
+  await page.route('**/api/apps/recipes',route=>route.request().method()==='POST'?route.abort('failed'):route.continue());
+  await page.getByRole('button',{name:'Сохранить',exact:true}).click();await status('Не удалось получить ответ от сервера');
+  assert.match(await page.locator('.recipe-status-text').innerText(),/VPN.*Каталог рецептов.*Если запись не появилась.*Сохранить/);
+  assert.equal(await page.locator('.recipe-title').inputValue(),'Timeout черновик');
+  await page.unroute('**/api/apps/recipes');
   let attempts = 0, refreshedLists = 0
   await page.route('**/api/apps/recipes', async route => { if (route.request().method() !== 'POST') { refreshedLists++; return route.continue() } attempts++; const response = await route.fetch(); await new Promise(resolve => setTimeout(resolve, 11000)); await route.fulfill({ response }).catch(() => {}) })
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click(); await page.locator('.recipe-status-text').filter({ hasText: 'Нет ответа' }).waitFor({ timeout: 15000 })
