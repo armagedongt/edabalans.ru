@@ -47,7 +47,7 @@ function mountChat(pane,id){
  const host=pane.querySelector('[data-board-chat]');
  if(host)window.BoardChat?.mount(host,id);
 }
-q('#search').value=boardParams.get('q')||'';
+q('#search').value=boardParams.get('view')==='registry'?'':boardParams.get('q')||'';
 const leadOptions=new URLSearchParams();
 const leadOptionKeys=['product_code','tag_id','first_seen_from','first_seen_to','masterclass_access','accompaniment_status'];
 for(const key of leadOptionKeys){
@@ -116,16 +116,26 @@ q('#board-people-search').addEventListener('click',()=>{
  peopleFilters.showModal();
  loadPeopleChoices();
 });
-peopleForm.addEventListener('submit',event=>{
- event.preventDefault();
+function submitPeopleSearch(){
  peopleQuery=new URLSearchParams(new FormData(peopleForm));
  peopleRegistry=peopleQuery.get('scope')==='registry';
  peopleQuery.delete('scope');
  for(const [key,value] of [...peopleQuery])if(!value.trim())peopleQuery.delete(key);
  attempt(searchPeople);
+}
+peopleForm.addEventListener('submit',event=>{
+ event.preventDefault();
+ submitPeopleSearch();
 });
 peopleMore.addEventListener('click',()=>attempt(()=>searchPeople(peopleOffset)));
-peopleFilters.addEventListener('close',()=>peopleRequest?.abort());
+peopleFilters.addEventListener('close',()=>{
+ peopleRequest?.abort();
+ const url=new URL(location.href);
+ if(url.searchParams.get('view')==='registry'){
+   url.searchParams.delete('view');url.searchParams.delete('q');
+   history.replaceState(null,'',url);
+ }
+});
 
 document.addEventListener('click',event=>{
  const dialog=event.target;
@@ -273,7 +283,7 @@ function matchesFilter(person){
 }
 function boardUrl(includeUser=true){
  const url=new URL(location.href);
- if(url.searchParams.get('view')==='leads')url.searchParams.delete('view');
+ if(['leads','registry'].includes(url.searchParams.get('view')))url.searchParams.delete('view');
  if(filter==='active')url.searchParams.delete('filter');
  else url.searchParams.set('filter',filter);
  if(filter==='leads'){
@@ -1536,6 +1546,11 @@ q('#dialog-form').addEventListener('submit',event=>{
  });
 });
 if(!window.BoardReconciliation?.active && !window.BoardRegister?.active){
+ if(boardParams.get('view')==='registry'){
+   peopleForm.elements.scope.value='registry';
+   peopleForm.elements.q.value=boardParams.get('q')||'';
+   peopleFilters.showModal();loadPeopleChoices();submitPeopleSearch();
+ }
  const boardHeader=q('header.bar');
  if(boardHeader&&window.ResizeObserver)new ResizeObserver(()=>{
    document.body.style.setProperty('--board-header-height',boardHeader.getBoundingClientRect().height+'px');

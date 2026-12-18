@@ -226,7 +226,12 @@ def test_legacy_control_and_people_redirect_to_single_admin_surfaces() -> None:
     assert client.get("/control", follow_redirects=False).headers["location"] == "/admin"
     people = client.get("/admin/users?q=ivan", follow_redirects=False)
     assert people.status_code == 303
-    assert people.headers["location"] == "/admin/client-board/?view=leads&buyer_kind=all&q=ivan"
+    assert people.headers["location"] == "/admin/client-board/?view=registry&q=ivan"
+    user_id = "aaaaaaaa-0000-4000-8000-000000000001"
+    card = client.get("/admin/users?user=" + user_id.upper() + "&q=ivan", follow_redirects=False)
+    assert card.headers["location"] == "/admin/client-board/?user=" + user_id
+    guest = make_client().get(people.headers["location"], follow_redirects=False)
+    assert parse_qs(urlsplit(guest.headers["location"]).query)["next"] == [people.headers["location"]]
 
 
 def test_admin_api_requires_authentication() -> None:

@@ -132,6 +132,18 @@ try {
     page.setDefaultTimeout(7500);
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
+    if(width===1440){
+     const saved=new URLSearchParams({view:'registry',q:'Общий реестр'});
+     await page.goto(url+'?'+saved);
+     const registry=page.getByRole('dialog',{name:'Расширенный поиск'});
+     await registry.waitFor();
+     assert.equal(await registry.getByLabel('Область поиска').inputValue(),'registry');
+     assert.equal(await registry.getByLabel('Имя, почта, телефон или мессенджер').inputValue(),'Общий реестр');
+     await registry.getByRole('button',{name:'Показать ещё'}).click();
+     await registry.getByText(people[registryPerson].display_name,{exact:false}).click();
+     await page.waitForURL(target=>target.searchParams.get('user')===registryPerson&&!target.searchParams.has('view')&&!target.searchParams.has('q'));
+     await page.locator('#detail').getByText(people[registryPerson].display_name,{exact:true}).waitFor();
+    }
     await page.goto(url+'?user='+buyer);
     const head=page.locator('header.bar');
     await head.getByRole('link',{name:'Непонятки: 9'}).waitFor();

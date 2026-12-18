@@ -564,7 +564,7 @@ def legacy_admin_users(request: Request) -> Response:
     else:
         target = {"view": "leads", "buyer_kind": "all"}
     if "view" in target and (query := request.query_params.get("q")):
-        target["q"] = query[:255]
+        target = {"view": "registry", "q": query[:255]}
     return RedirectResponse("/admin/client-board/?" + urlencode(target), status_code=303)
 
 

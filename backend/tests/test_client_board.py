@@ -401,6 +401,10 @@ def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
         assert second[-1]["first_bot_start"] is None
         owner_matches = client.get(api + "/leads", params={"buyer_kind": "all", "q": "Owner"}).json()
         assert [row["id"] for row in owner_matches] == [unknown_id]
+        old_registry = client.get("/admin/api/users", params={"q": "Owner"}).json()
+        new_registry = client.get("/admin/api/users", params={"q": "Owner", "compact": True, "include_historical": True}).json()
+        assert {row["id"] for row in old_registry} == {row["id"] for row in new_registry}
+        assert owner_id in {row["id"] for row in new_registry}
         # The general administrator's course editor remains a separate existing workflow.
         assert client.get(api + "/" + owner_id + "/accesses").status_code == 404
         course_access = client.get(f"/admin/api/users/{owner_id}/course-accesses")
