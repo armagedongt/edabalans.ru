@@ -1866,8 +1866,9 @@ function strengthHttpError(message,status){
 
 function reportStrengthFailure(action,error){
   var status=error?.status;
-  if(error?.name==='AbortError'||(status>=400&&status<500&&status!==408))return false;
+  if(error?.name==='AbortError'||(status>=400&&status<500&&status!==404&&status!==408))return false;
   if(['STRENGTH_STATE_CONFLICT','STRENGTH_SESSION_NOT_FOUND',
+    'Профиль не найден','Тренировки не найдены','Тренировка не найдена','Упражнение не найдено в этой тренировке',
     'Укажите фактическое время от 1 до 1440 минут',
     'В этой тренировке уже есть фактические данные.',
     'Выберите сегодня или более позднюю дату для новой тренировки.',

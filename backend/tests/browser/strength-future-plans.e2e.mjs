@@ -68,6 +68,7 @@ try {
         if(saveFailure==='timeout')return;
         if(saveFailure==='unavailable')return route.fulfill({status:503,json:{detail:'unavailable'}});
         if(saveFailure==='auth')return route.fulfill({status:401,json:{detail:'authentication required'}});
+        if(saveFailure==='missing-endpoint')return route.fulfill({status:404,json:{detail:'Not Found'}});
         return route.fulfill({json:{ok:false,error:saveFailure}});
       }
       version++;
@@ -428,6 +429,8 @@ try {
     ['unavailable','56','Сервер временно недоступен. Попробуйте чуть позже и нажмите «Повторить».'],
     ['INVALID_WORKOUT_TIMER','52','Не удалось сохранить время начала или завершения тренировки. Напишите мне.'],
     ['auth','53','Нужно снова войти в личный кабинет.'],
+    ['missing-endpoint','58','Неизвестная ошибка. Напишите мне.'],
+    ['STRENGTH_SESSION_NOT_FOUND','59','Тренировка не найдена. Напишите мне.'],
     ['Укажите фактическое время от 1 до 1440 минут','57','Укажите фактическое время от 1 до 1440 минут'],
     ['SYNTHETIC_INTERNAL_ERROR','54','Неизвестная ошибка. Напишите мне.'],
   ]){
@@ -449,13 +452,14 @@ try {
       await saveStatus.getByRole('button',{name:'Повторить',exact:true}).waitFor();
     }
     const failures=(await reports()).filter(item=>item.action==='app-save').slice(before);
-    assert.equal(failures.length,['auth','Укажите фактическое время от 1 до 1440 минут'].includes(failure)?0:1,JSON.stringify(failures));
+    assert.equal(failures.length,['auth','STRENGTH_SESSION_NOT_FOUND','Укажите фактическое время от 1 до 1440 минут'].includes(failure)?0:1,JSON.stringify(failures));
     if(failures.length){
       assert.equal(failures[0].action,'app-save');
       assert.equal(failures[0].surface,'strength');
       assert.equal(failures[0].noResponse,failure==='network');
       assert.equal(failures[0].timeout,failure==='timeout');
       if(failure==='unavailable')assert.equal(failures[0].status,503);
+      if(failure==='missing-endpoint')assert.equal(failures[0].status,404);
     }
     const notice=await saveStatus.textContent();
     assert(notice.includes(expected),notice);
