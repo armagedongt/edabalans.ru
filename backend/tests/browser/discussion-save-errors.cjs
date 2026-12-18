@@ -1,0 +1,170 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {chromium} = require('playwright');
+const staticRoot = path.resolve(__dirname, '../../app/static');
+const discussion = fs.readFileSync(path.join(staticRoot, 'masterclass-discussion.js'), 'utf8');
+const account = fs.readFileSync(path.join(staticRoot, 'apps/account.html'), 'utf8');
+const accountProfile = account.slice(account.indexOf('  function mountAccountDiscussionProfile('), account.indexOf('  function renderAccountMessengers('));
+const base = 'http://127.0.0.1';
+const unknown = 'Неизвестная ошибка. Напишите мне.';
+const profile = {name:'Тест',about:'',avatar:null,defaultName:'Участник'};
+const thread = {posts:[],updates:[],related:[],answers:{},more:false,unread:0,total:0,firstUnread:null,canAuthor:true,viewerId:'fixture',profile,checkedAt:'2026-12-18T07:00:00Z'};
+
+(async()=>{
+  const browser = await chromium.launch();
+  const context = await browser.newContext({viewport:{width:430,height:900}});
+  let response = 'network';
+  const writes = [];
+  await context.route('**/*', async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    assert.equal(url.origin,base,'No external requests in fixtures');
+    if(req.resourceType()==='document') return route.fulfill({contentType:'text/html',body:'<main id="day"><div id="assignment"></div></main><div id="notices"></div>'});
+    if(url.pathname.endsWith('/status')) return route.fulfill({json:{mode:'owner',total:0,unread:0}});
+    if(url.pathname.endsWith('/thread')) return route.fulfill({json:thread});
+    if(url.pathname.endsWith('/account')) return route.fulfill({json:{state:'ready'}});
+    if(url.pathname.endsWith('/push/preferences')) return route.fulfill({json:{enabled:true,replies:true,new_posts:true}});
+    if(url.pathname.endsWith('/push/key')) return route.fulfill({json:{key:'AA'}});
+    if(url.pathname.endsWith('/posts') || url.pathname.endsWith('/posts/1') || url.pathname.endsWith('/profile') || url.pathname.endsWith('/push/subscription')) {
+      writes.push({url:url.pathname,method:req.method(),body:req.postData()});
+      if(response==='network') return route.abort('failed');
+      if(response==='empty') return route.fulfill({status:422,json:{detail:'Добавьте текст сообщения.'}});
+      if(response==='known') return route.fulfill({status:413,json:{detail:'Фото должно быть до 8 МБ.'}});
+      if(response==='timeout') return route.fulfill({status:504,json:{detail:'Gateway internals'}});
+      if(response==='unknown') return route.fulfill({status:500,json:{detail:'internal SQL stack'}});
+      if(url.pathname.endsWith('/profile')) return route.fulfill({json:{profile,avatar:null}});
+      if(url.pathname.endsWith('/push/subscription')) return route.fulfill({json:{enabled:req.method()!=='DELETE'}});
+      if(req.method()==='DELETE') return route.fulfill({json:{...thread,posts:[{id:1,removed:true,isOwn:true,changedAt:'2026-12-18T07:01:00Z'}]}});
+      return route.fulfill({json:{...thread,total:1,posts:[{id:1,text:'Тестовое сообщение',name:'Тест',isOwn:true,isAuthor:true,at:'2026-12-18T07:00:00Z',editableUntil:'2099-01-01T00:00:00Z'}]}});
+    }
+    return route.fulfill({json:{}});
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  try {
+    await page.goto(base+'/preview/discussion');
+    await page.evaluate(()=>localStorage.setItem('masterclass-discussion-guide-v1','seen'));
+    await page.addScriptTag({content:discussion});
+    await page.evaluate(()=>EdabalansMasterclassDiscussion.mount(document.querySelector('#day'),document.querySelector('#assignment'),4));
+    await page.getByRole('button',{name:'Обсуждение. Сообщений: 0, непрочитанных: 0'}).click();
+    const composer=page.getByRole('textbox',{name:'Сообщение',exact:true});
+    const send=page.getByRole('button',{name:'Отправить',exact:true});
+    const status=page.locator('.day-discussion-compose-status');
+    await composer.fill('Тестовое сообщение');
+    await send.click();
+    await status.getByText('Если включён VPN', {exact:false}).waitFor();
+    assert.match(await status.innerText(), /«Отправить»/);
+    assert.equal(await composer.inputValue(),'Тестовое сообщение');
+    assert.equal(await send.isEnabled(),true);
+    assert.equal(writes.length,1);
+    const nonce=body=>body.match(/name="nonce"\r?\n\r?\n([^\r\n]+)/)?.[1];
+    assert(nonce(writes[0].body));
+    response='unknown';await send.click();await status.getByText(unknown,{exact:true}).waitFor();
+    assert.equal(nonce(writes[0].body),nonce(writes[1].body));
+    // The server may have committed before the response body was lost; replay the same nonce on demand.
+    response='ok';
+    await page.evaluate(()=>{const original=window.fetch;window.fetch=async (...args)=>{
+      const result=await original(...args);
+      if(args[1]?.method==='POST'&&String(args[0]).endsWith('/posts')){
+        window.fetch=original;result.json=()=>Promise.reject(new TypeError('response stream closed'));
+      }
+      return result;
+    }});
+    await send.click();await status.getByText('Если включён VPN',{exact:false}).waitFor();
+    assert.equal(nonce(writes[0].body),nonce(writes[2].body));
+    await send.click();await status.getByText('Сообщение отправлено.',{exact:true}).waitFor();
+    assert.equal(nonce(writes[0].body),nonce(writes[3].body));
+    assert.equal(await composer.inputValue(),'');
+
+    // Editing and removal use the existing controls and safely describe failed writes.
+    const item=page.locator('#day-discussion-message-1');
+    const menu=item.locator('summary[aria-label="Действия с сообщением"]');
+    await menu.click();await item.getByRole('button',{name:'Изменить',exact:true}).click();
+    const edit=page.getByRole('dialog',{name:'Изменить сообщение'});
+    await edit.getByRole('textbox').fill('Изменённый текст');
+    response='empty';await edit.getByRole('button',{name:'Сохранить'}).click();await edit.getByText('Добавьте текст сообщения.',{exact:true}).waitFor();
+    response='network';await edit.getByRole('button',{name:'Сохранить'}).click();await edit.getByText('Если включён VPN',{exact:false}).waitFor();
+    assert.equal(await edit.getByRole('textbox').inputValue(),'Изменённый текст');
+    response='ok';await edit.getByRole('button',{name:'Сохранить'}).click();await edit.waitFor({state:'hidden'});
+    await menu.click();page.once('dialog',dialog=>dialog.accept());
+    response='network';await item.getByRole('button',{name:'Удалить',exact:true}).click();
+    await status.getByText('Снова выберите «Удалить»',{exact:false}).waitFor();
+    await menu.click();page.once('dialog',dialog=>dialog.accept());
+    response='ok';await item.getByRole('button',{name:'Удалить',exact:true}).click();
+    await item.getByText('Сообщение удалено',{exact:true}).waitFor();
+
+    // Profile inside discussion: known server rejection, then timeout, then successful retry.
+    await page.getByRole('button',{name:'Мой профиль',exact:true}).click();
+    const section=page.locator('.day-discussion-settings');
+    const save=section.getByRole('button',{name:'Сохранить',exact:true});
+    response='known';await save.click();await section.getByText('Фото должно быть до 8 МБ.',{exact:true}).waitFor();
+    response='timeout';await save.click();await section.getByText('Если включён VPN',{exact:false}).waitFor();
+    assert.match(await section.innerText(),/«Сохранить»/);
+    response='ok';await save.click();await section.waitFor({state:'hidden'});
+
+    // Device choices roll back to the last saved state after an uncertain write.
+    await page.evaluate(()=>{
+      const subscription={endpoint:'https://synthetic.invalid/push',toJSON(){return {endpoint:this.endpoint}},unsubscribe:async()=>true};
+      Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{getRegistration:async()=>({pushManager:{getSubscription:async()=>subscription}})}});
+    });
+    await page.evaluate(()=>EdabalansMasterclassDiscussion.mountNotifications(document.querySelector('#notices')));
+    const notices=page.locator('#notices');
+    const checkbox=notices.getByRole('checkbox',{name:'Ответы на мои вопросы'});
+    await checkbox.waitFor();
+    await page.waitForFunction(()=>document.querySelector('#notices [role="switch"]')?.getAttribute('aria-checked')==='true');
+    response='network';await checkbox.click();await notices.getByText('Повторите изменение флажка нужного вида уведомлений.',{exact:false}).waitFor();
+    assert.equal(await checkbox.isChecked(),true);
+    response='ok';await checkbox.uncheck();await notices.getByText('Настройки этого устройства сохранены.',{exact:true}).waitFor();
+    assert.equal(await checkbox.isChecked(),false);
+
+    const toggle=notices.getByRole('switch',{name:'Уведомления на этом устройстве'});
+    response='timeout';await toggle.click();await notices.getByText('Снова нажмите переключатель',{exact:false}).waitFor();
+    assert.equal(await toggle.getAttribute('aria-checked'),'true');
+    response='ok';await toggle.click();await notices.getByText('Уведомления отключены.',{exact:true}).waitFor();
+    assert.equal(await toggle.getAttribute('aria-checked'),'false');
+
+    // Exercise the real LK profile handler with its normal form structure and mocked requests.
+    await page.evaluate(()=>{document.body.innerHTML='<section id="profile"><form hidden><input name="name"><textarea name="about"></textarea><img><input name="photo" type="file"><span data-profile-photo-status></span><button type="button" data-profile-remove>Убрать фото</button><button type="submit">Сохранить</button></form><p data-profile-status></p></section>'});
+    await page.addScriptTag({content:accountProfile+'\nmountAccountDiscussionProfile(document.querySelector("#profile"));'});
+    const lk=page.locator('#profile');const lkSave=lk.getByRole('button',{name:'Сохранить'});
+    await lkSave.waitFor();await lk.locator('[name=name]').fill('Новый псевдоним');
+    response='unknown';await lkSave.click();await lk.getByText(unknown,{exact:true}).waitFor();
+    assert.equal(await lk.locator('[name=name]').inputValue(),'Новый псевдоним');
+    response='network';await lkSave.click();await lk.getByText('Если включён VPN',{exact:false}).waitFor();
+    assert.match(await lk.innerText(),/«Сохранить»/);
+    response='ok';
+    await page.evaluate(()=>{const original=window.fetch;window.fetch=async (...args)=>{
+      const result=await original(...args);
+      if(args[1]?.method==='PUT'&&String(args[0]).endsWith('/profile')){
+        window.fetch=original;result.json=()=>Promise.reject(new TypeError('response stream closed'));
+      }
+      return result;
+    }});
+    await lkSave.click();await lk.getByText('Если включён VPN',{exact:false}).waitFor();
+    assert.equal(await lk.locator('[name=name]').inputValue(),'Новый псевдоним');
+    await lkSave.click();await lk.getByText('Сохранено.',{exact:true}).waitFor();
+    assert.equal(await lkSave.isEnabled(),true);
+    // First-time enable can lose the response body even before creating a subscription.
+    await page.goto(base+'/lk');await page.addScriptTag({content:discussion});
+    await page.evaluate(()=>{
+      const subscription={endpoint:'https://synthetic.invalid/push',toJSON(){return {endpoint:this.endpoint}},unsubscribe:async()=>true};
+      const registration={pushManager:{getSubscription:async()=>null,subscribe:async()=>subscription}};
+      Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{getRegistration:async()=>registration,register:async()=>registration,ready:Promise.resolve(registration)}});
+      Object.defineProperty(window,'Notification',{configurable:true,value:{permission:'granted'}});
+      Object.defineProperty(window,'PushManager',{configurable:true,value:function(){}});
+      const original=window.fetch;window.fetch=async (...args)=>{
+        const result=await original(...args);
+        if(String(args[0]).endsWith('/push/key')){window.fetch=original;result.json=()=>Promise.reject(new TypeError('response stream closed'))}
+        return result;
+      };
+    });
+    await page.evaluate(()=>EdabalansMasterclassDiscussion.mountNotifications(document.querySelector('#notices')));
+    const firstToggle=page.locator('#notices').getByRole('switch',{name:'Уведомления на этом устройстве'});
+    await firstToggle.click();await page.locator('#notices').getByText('Снова нажмите переключатель',{exact:false}).waitFor();
+    assert.equal(await firstToggle.getAttribute('aria-checked'),'false');
+    await firstToggle.click();await page.locator('#notices').getByText('Настройки этого устройства сохранены.',{exact:true}).waitFor();
+    assert.equal(await firstToggle.getAttribute('aria-checked'),'true');
+    console.log(JSON.stringify({status:'pass',scenarios:7,allRequestsSynthetic:true}));
+  } finally {await browser.close()}
+})().catch(error=>{console.error(error);process.exitCode=1});
