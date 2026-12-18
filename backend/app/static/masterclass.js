@@ -2,7 +2,7 @@
   'use strict';
   var ctx=window.EdabalansAppContext||{}, identity=window.EdabalansIdentity||{}, email=identity.email||'', sessionToken=identity.sessionToken||'', purchasePoll=null, activeProductClose=null, stopOfferTimer=null;
   var API=window.EdabalansAppHost||location.origin;
-  if(!document.getElementById('edabalans-masterclass-css')){var css=document.createElement('link');css.id='edabalans-masterclass-css';css.rel='stylesheet';css.href=API+'/assets/masterclass.css?v=20261216-offer-description-layout';document.head.appendChild(css);}
+  if(!document.getElementById('edabalans-masterclass-css')){var css=document.createElement('link');css.id='edabalans-masterclass-css';css.rel='stylesheet';css.href=API+'/assets/masterclass.css?v=20261218-offer-description-full-width';document.head.appendChild(css);}
   function root(){return document.getElementById(ctx.app+'-app');}
   function esc(v){return String(v||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   async function api(path,options){options=options||{};options.headers=options.headers||{};if(sessionToken)options.headers.Authorization='Bearer '+sessionToken;var r=await fetch(API+path,options);var j=await r.json();if(r.status===401&&sessionToken){try{localStorage.removeItem('edabalans_identity_v1');}catch(e){}throw new Error('Сессия входа закончилась. Обновите страницу и подтвердите email ещё раз.');}if(!r.ok){var error=new Error(j.detail||j.error||'Ошибка сервера');error.status=r.status;throw error;}return j;}
@@ -203,13 +203,13 @@
       return '<article class="mc-offer-card mc-offer-card--compact' + featured + (bundle ? ' mc-offer-card--bundle' : '') + '">'
         + '<div class="mc-offer-name"><div class="mc-offer-heading"><h3>' + esc(title) + '</h3>' +
         (bundle ? '<span class="mc-offer-bundle-label">' + (offer.saving > 0 ? 'Набором дешевле' : 'Набор') + '</span>' : info) + '</div>' +
-        (bundle ? offerChecklist(contents) : '') + description + (offer.access_note ? '<p>'+esc(offer.access_note)+'</p>' : '') + '</div>' +
+        (bundle ? offerChecklist(contents) : '') + '</div>' +
         '<div class="mc-offer-pricing"><strong class="offer-price">' + money(offer.price) + '</strong>' +
         '<button type="button" class="mc-offer-buy" data-offer="' + esc(offer.code) + '" data-offer-title="' + esc(title) +
         '" data-offer-amount="' + esc(offer.price) + '" data-staged="' + String(Boolean(data.staged_upsells)) +
         '" data-offer-price="' + esc(money(offer.price)) + '">Хочу</button>' +
         (saving ? '<div class="mc-offer-discount">' + old + saving + '</div>' : '') + '</div>' +
-        '<div class="mc-offer-details">' + longText + (bundle ? '' : offerChecklist(contents)) + '</div></article>';
+        '<div class="mc-offer-details">' + description + (offer.access_note ? '<p>'+esc(offer.access_note)+'</p>' : '') + longText + (bundle ? '' : offerChecklist(contents)) + '</div></article>';
     }
     var singles = data.offers.filter(function (offer) { return offer.composition !== 'bundle'; });
     var bundles = data.offers.filter(function (offer) { return offer.composition === 'bundle'; });
