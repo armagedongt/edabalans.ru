@@ -181,7 +181,6 @@ def test_dqs_and_training_have_standalone_account_aware_pages() -> None:
         ("/strength", "strength", "💪"),
         ("/training", "strength", "💪"),
         ("/metabolism", "metabolism", "🔥"),
-        ("/metabolism-old", "metabolism", "🔥"),
     ):
         assert f'href="/assets/{icon}-favicon.svg"' in client.get(path).text
         favicon = client.get(f"/assets/{icon}-favicon.svg")

@@ -131,15 +131,25 @@ def test_three_variants_round_trip_conflicts_and_archived_ui_preserves_third():
     assert restored["_percent"] == 0
 
 
-def test_shared_questionnaire_assets_and_archived_app_are_served_by_real_backend():
+def test_shared_questionnaire_assets_and_legacy_calculator_redirects():
     client, _ = setup()
     for name in ("questionnaire-person.js", "questionnaire-person.css"):
         response = client.get("/assets/" + name)
         assert response.status_code == 200
         assert "ed-person-fields" in response.text
-    archived = client.get("/apps/metabolism-old.html")
-    assert archived.status_code == 200
-    assert 'id="metabolism-old-app"' in archived.text
+    for old, current in (
+        ("/metabolism-old", "/metabolism"),
+        ("/metabolism-old/", "/metabolism"),
+        ("/apps/metabolism-old.html", "/apps/metabolism.html"),
+    ):
+        query = "?source=legacy&app_user=synthetic"
+        response = client.get(old + query, follow_redirects=False)
+        assert response.status_code == 307
+        assert response.headers["location"] == current + query
+        delivered = client.get(old + query)
+        assert delivered.status_code == 200
+        assert "metabolism-old-app" not in delivered.text
+        assert delivered.url.path == current
 
 
 @pytest.mark.parametrize("policy_code,mode,has_access,allowed", [

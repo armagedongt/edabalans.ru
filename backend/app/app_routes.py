@@ -719,7 +719,10 @@ def homepage_mobile_preview_asset(asset_name: str) -> FileResponse:
 def app_fragment(app_code: str, request: Request, db: Session = Depends(get_db)) -> Response:
     if app_code == "strength-energy-guide":
         return FileResponse(STATIC_DIR / "strength-energy-guide.html", headers={"Cache-Control": "no-cache"})
-    if app_code not in {"account", "dqs", "strength", "metabolism", "metabolism-old", "metabolism-visual-v2", "recipes", "masterclass-course", "calories-course", "recipes-course", "masterclass-sales", "onboarding-questionnaire", "masterclass-offers", "recipes-part-1", "recipes-part-2", "closing-review", "personal-access", "video-player"}:
+    if app_code == "metabolism-old":
+        query = "?" + request.url.query if request.url.query else ""
+        return RedirectResponse("/apps/metabolism.html" + query, status_code=307)
+    if app_code not in {"account", "dqs", "strength", "metabolism", "metabolism-visual-v2", "recipes", "masterclass-course", "calories-course", "recipes-course", "masterclass-sales", "onboarding-questionnaire", "masterclass-offers", "recipes-part-1", "recipes-part-2", "closing-review", "personal-access", "video-player"}:
         raise HTTPException(status_code=404, detail="app not found")
     product_code = "recipes" if app_code in {"recipes-part-1", "recipes-part-2"} else next(
         (code for code, connection in PRODUCT_CONNECTIONS.items() if connection["app"] == app_code),
@@ -877,8 +880,9 @@ def metabolism_standalone() -> HTMLResponse:
 
 @router.get("/metabolism-old", include_in_schema=False)
 @router.get("/metabolism-old/", include_in_schema=False)
-def metabolism_old_standalone() -> HTMLResponse:
-    return standalone_app_page("metabolism-old", "Калькулятор метаболизма · прежняя версия")
+def metabolism_old_standalone(request: Request) -> RedirectResponse:
+    query = "?" + request.url.query if request.url.query else ""
+    return RedirectResponse("/metabolism" + query, status_code=307)
 
 
 @router.get("/recipes", include_in_schema=False)
@@ -894,7 +898,7 @@ def standalone_app_page(app_code: str, title: str, *, maintenance: bool = False)
     if app_code == "strength":
         for alphabet in ("cyrillic", "latin"):
             template = template.replace(f'<link rel="preload" href="/assets/fonts/unbounded-800-{alphabet}-v1.woff2" as="font" type="font/woff2" crossorigin>\n', "")
-    favicon_code = "metabolism" if app_code == "metabolism-old" else app_code
+    favicon_code = app_code
     favicon = (
         f"/assets/{favicon_code}-favicon.svg"
         if favicon_code in {"dqs", "strength", "metabolism"}
