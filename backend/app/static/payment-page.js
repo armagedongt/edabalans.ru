@@ -36,13 +36,17 @@
     }
     button.disabled = true;
     button.textContent = 'Создаю счёт…';
+    let bodyIssue;
     try {
       const response = await fetch('/api/payments/robokassa/' + (fixedPage ? 'fixed-checkout' : 'manual-checkout'), {
         method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Не удалось создать счёт. Проверьте данные и попробуйте ещё раз.');
+      }).catch(issue => { if (issue.name === 'TypeError') issue.noResponse = true; throw issue; });
+      const result = await response.json().catch(issue => { bodyIssue = issue; if (issue.name === 'TypeError') issue.noResponse = true; return {}; });
+      if (!response.ok) throw Object.assign(
+        new Error(typeof result.detail === 'string' ? result.detail : 'Не удалось создать счёт. Проверьте данные и попробуйте ещё раз.'),
+        {status: response.status},
+      );
       const target = document.createElement('form');
       target.method = result.payment_form.method || 'POST';
       target.action = result.payment_form.action;
@@ -53,6 +57,10 @@
       document.body.append(target);
       target.submit();
     } catch (issue) {
+      const diagnostic = issue.status ? issue : (bodyIssue || issue);
+      if (!(diagnostic.status >= 400 && diagnostic.status < 500 && ![404, 408].includes(diagnostic.status))) {
+        window.EdabalansBrowserErrors?.report('checkout-start', diagnostic, {surface: 'checkout'});
+      }
       error.textContent = issue.message;
       error.hidden = false;
       button.disabled = false;

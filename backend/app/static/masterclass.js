@@ -106,6 +106,14 @@
     open();
     return dialog;
   }
+  function reportCheckout(action, error) {
+    if (error?.status >= 400 && error.status < 500 && ![404, 408].includes(error.status)) return;
+    var diagnostic = error;
+    if (error?.name === 'TypeError' && (error.status < 400 || (!error.status && error.questionnaireConnectionFailed))) {
+      diagnostic = {noResponse: true};
+    }
+    window.EdabalansBrowserErrors?.report(action, diagnostic, {surface: 'checkout'});
+  }
   function nativeCheckout(endpoint,body,title,amount){
     return new Promise(function(resolve,reject){
       var overlay=document.createElement('div');
@@ -141,9 +149,10 @@
         submit.textContent='Создаю счёт…';
         var confirmed=Object.assign({},body,{accept_offer:offer.checked,data_consent:consent.checked});
         api(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(confirmed)}).then(function(result){
-          if(body.expected_price!=null&&Number(result.amount)!==Number(body.expected_price))throw Error('Цена изменилась. Обновите предложение.');
+          if(body.expected_price!=null&&Number(result.amount)!==Number(body.expected_price))throw Object.assign(Error('Цена изменилась. Обновите предложение.'),{status:409});
           submitPaymentForm(result.payment_form);
         }).catch(function(cause){
+          if (modal.open) reportCheckout('checkout-start', cause);
           error.textContent=String(cause.message||cause);
           submit.disabled=false;
           submit.textContent='Перейти к оплате';
@@ -472,6 +481,7 @@
         return data;
       }).catch(function(error) {
         if (!host.isConnected) return null;
+        reportCheckout('checkout-prices', error);
         if (host.closest('#pricing')) {
           fail(error);
           return null;
@@ -511,8 +521,8 @@
     var request = Promise.all([
       api('/api/pricing/site'),
       fetch(API + '/assets/homepage-tariff-cards.html').then(function(response) {
-        if (!response.ok) throw new Error('Не удалось загрузить тарифы');
-        return response.text();
+        if (!response.ok) throw Object.assign(new Error('Не удалось загрузить тарифы'), {status: response.status});
+        return response.text().catch(function(error) { error.status = response.status; throw error; });
       }),
       loadTariffRenderer()
     ]).then(function(results) {
@@ -555,7 +565,9 @@
       if (byCode.size) list.hidden = false;
       else list.insertAdjacentHTML('beforebegin','<p>Сейчас тарифы недоступны.</p>');
     }).catch(function(error) {
-      if (host.isConnected) saleDialog(host, 'Тарифы Мастер-класса',
+      if (!host.isConnected) return;
+      reportCheckout('checkout-prices', error);
+      saleDialog(host, 'Тарифы Мастер-класса',
         '<p>' + esc(error.message || 'Не удалось загрузить тарифы') + '</p>', opener, {
           modalOpener: host.edabalansOfferOpener,
           onClose: host.edabalansOfferOpener ? function() { host.remove(); } : null,
