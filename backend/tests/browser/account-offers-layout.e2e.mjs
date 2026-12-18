@@ -370,6 +370,22 @@ async function captureAccount() {
   await page.close();
 }
 
+async function checkOfferDescriptionWidth(card, description, width) {
+  const bounds = await card.evaluate((element, text) => {
+    const name = element.querySelector('.mc-offer-name').getBoundingClientRect();
+    const price = element.querySelector('.mc-offer-pricing').getBoundingClientRect();
+    const paragraph = [...element.querySelectorAll('.mc-offer-details p')].find(item => item.textContent === text);
+    if (!paragraph) return null;
+    const copy = paragraph.getBoundingClientRect();
+    return {nameLeft: name.left, nameBottom: name.bottom, priceRight: price.right,
+      priceBottom: price.bottom, copyLeft: copy.left, copyRight: copy.right, copyTop: copy.top};
+  }, description);
+  assert(bounds, `Missing full-width description at ${width}px`);
+  assert(Math.abs(bounds.copyLeft - bounds.nameLeft) < 2, `Description left edge at ${width}px`);
+  assert(Math.abs(bounds.copyRight - bounds.priceRight) < 2, `Description should span both columns at ${width}px`);
+  assert(bounds.copyTop >= Math.max(bounds.nameBottom, bounds.priceBottom) - 1, `Description overlaps header at ${width}px`);
+}
+
 async function captureOffers() {
   const page = await context.newPage();
   const setup = `<script>
@@ -395,6 +411,7 @@ async function captureOffers() {
     await page.setViewportSize({width, height: 1000});
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `offers overflow at ${width}`);
     assert((await page.locator('.mc-offer-card').first().evaluate(el => getComputedStyle(el).fontFamily)).startsWith('Manrope'));
+    await checkOfferDescriptionWidth(page.locator('.mc-offer-card').first(), offerData.offers[0].description, width);
     await page.screenshot({path: `${out}/offers-${width}.png`, fullPage: true});
   }
   await page.evaluate(() => { document.documentElement.dataset.accountTheme = 'dark'; });
@@ -431,10 +448,11 @@ async function captureOffers() {
   const ownedOffers = pricing.locator('.edb-pricing-owned-offers');
   assert.equal(await ownedOffers.evaluate(node => getComputedStyle(node).rowGap), '12px');
   const firstOffer = ownedOffers.locator('.mc-offer-card').first();
-  const offerDescription = firstOffer.locator('.mc-offer-name').getByText(offerData.offers[0].description, {exact: true});
-  assert(await offerDescription.isVisible(), 'The offer summary should be in the title column');
+  const offerDescription = firstOffer.locator('.mc-offer-details').getByText(offerData.offers[0].description, {exact: true});
+  assert(await offerDescription.isVisible(), 'The offer summary should be below the two columns');
   for (const width of [320, 390, 950]) {
     await page.setViewportSize({width, height: 900});
+    await checkOfferDescriptionWidth(firstOffer, offerData.offers[0].description, width);
     const tags = pricing.locator('.mc-owned-tags [data-owned-product]');
     assert.deepEqual(await tags.evaluateAll(items => items.map(item => getComputedStyle(item).display)), ['block', 'block']);
     assert.equal(await tags.first().evaluate(item => item.getBoundingClientRect().height < 40), true);
