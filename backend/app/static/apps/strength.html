@@ -1945,27 +1945,26 @@ function postApi(body){
       redirect:'follow'
     }
   )
-  .then(function(response){
-
-    return response.json();
-
-  })
-  .then(function(data){
-
-    if(!data.ok){
-
-      throw new Error(
-        data.error ||
-        'Ошибка сервера'
-      );
-
-    }
-
-    return data;
-
-  }).catch(function(error){
+  .catch(function(error){
     if(error.name==='AbortError')throw new Error('Сервер не ответил вовремя. Изменения ожидают повторного сохранения.');
     if(error instanceof TypeError)throw new Error('Нет связи с сервером. Изменения ожидают повторного сохранения.');
+    throw error;
+  })
+  .then(function(response){
+    if(response.status===401)throw new Error('Нужно снова войти в личный кабинет.');
+    if(response.status===403)throw new Error('Недостаточно прав для этого действия.');
+    if(response.status===429)throw new Error('Слишком много запросов. Попробуйте чуть позже.');
+    if([502,503,504].includes(response.status))throw new Error('Сервер временно недоступен.');
+    return response.json().catch(function(error){
+      if(error instanceof TypeError)throw new Error('Нет связи с сервером. Изменения ожидают повторного сохранения.');
+      throw error;
+    });
+  })
+  .then(function(data){
+    if(!data?.ok)throw new Error(typeof data?.error==='string'&&data.error?data.error:'Ошибка сервера');
+    return data;
+  }).catch(function(error){
+    if(error.name==='AbortError')throw new Error('Сервер не ответил вовремя. Изменения ожидают повторного сохранения.');
     throw error;
   }).finally(function(){clearTimeout(timer);});
 
@@ -3276,8 +3275,35 @@ function hasSaveConflict(){
   return String(app.saveError).indexOf('STRENGTH_STATE_CONFLICT') >= 0;
 }
 
+function saveFailureText(reason,retryLabel='Повторить'){
+  const message=String(reason||'');
+  const retry=retryLabel?'нажмите «'+retryLabel+'»':'повторите действие';
+  if(message.includes('STRENGTH_STATE_CONFLICT'))return 'Данные изменились в другой вкладке. Загрузите актуальную версию перед продолжением.';
+  if(message.startsWith('Нет связи с сервером.')||message.startsWith('Сервер не ответил вовремя.')){
+    const cause=message.split('.')[0];
+    return cause+'. Если включён VPN, попробуйте выключить его и '+retry+'.';
+  }
+  if(message==='Сервер временно недоступен.')return message+' Попробуйте чуть позже и '+retry+'.';
+  const known={
+    STRENGTH_STATE_NOT_FOUND:'Журнал не найден. Напишите мне.',
+    STRENGTH_SESSION_NOT_FOUND:'Тренировка не найдена. Напишите мне.',
+    STRENGTH_STATE_VERSION_REQUIRED:'Не удалось определить версию журнала. Напишите мне.',
+    INVALID_WORKOUT_TIMER:'Не удалось сохранить время начала или завершения тренировки. Напишите мне.',
+    INVALID_COACH_NOTE:'Примечание тренера слишком длинное.',
+    INVALID_WORKOUT_TEMPLATE:'Не удалось сохранить шаблон. Проверьте его название и состав.',
+    INVALID_TEMPLATE_EXERCISE:'Не удалось сохранить упражнение в шаблоне. Напишите мне.',
+    INVALID_SESSION:'Не удалось определить тренировку. Напишите мне.',
+  };
+  if(Object.hasOwn(known,message))return known[message];
+  if(['Нужно снова войти в личный кабинет.','Недостаточно прав для этого действия.','Слишком много запросов. Попробуйте чуть позже.',
+      'Укажите фактическое время от 1 до 1440 минут','В этой тренировке уже есть фактические данные.','Выберите сегодня или более позднюю дату для новой тренировки.','Сохранение предыдущих изменений ещё идёт. Попробуйте снова.','Черновик уже удалён.','Не удалось обновить очередь планов.','Выберите сохранённую тренировку с датой','Упражнение уже отсутствует в исходной тренировке','Упражнение с данными тренера может перенести только тренер','В выбранной тренировке это упражнение уже есть'].includes(message))return message;
+  return 'Неизвестная ошибка. Напишите мне.';
+}
 function saveErrorText(){
-  return hasSaveConflict() ? 'Данные изменились в другой вкладке. Загрузите актуальную версию перед продолжением.' : app.saveError;
+  return saveFailureText(app.saveError);
+}
+function saveErrorActions(){
+  return hasSaveConflict()?' <button class="st-save-retry" onclick="ST.reloadCurrent()">Загрузить актуальное</button>':' <button class="st-save-retry" onclick="ST.retrySave()">Повторить</button>';
 }
 
 function progressionSaveLabel(){
@@ -3316,9 +3342,7 @@ function renderSavingOnly(){
 
     el.innerHTML =
       'Ошибка сохранения: ' +
-      esc(saveErrorText()) +
-      (hasSaveConflict() ? '' : ' <button class="st-save-retry" onclick="ST.retrySave()">Повторить</button>')+
-      (String(app.saveError).indexOf('STRENGTH_STATE_CONFLICT') >= 0 ? ' <button class="st-save-retry" onclick="ST.reloadCurrent()">Загрузить актуальное</button>' : '');
+      esc(saveErrorText()) + saveErrorActions();
 
     return;
   }
@@ -4700,7 +4724,7 @@ async function dateDraftWithQueuedPlans(day,date){
   try{
     var deadline=Date.now()+15000;
     while(app.saving||app.saveRequests||Object.keys(app.sessionSaveQueues).length||Object.values(app.progressionPanels).some(function(panel){return panel.loading;})){
-      if(app.saveError)throw new Error(saveErrorText());
+      if(app.saveError)throw new Error(app.saveError);
       if(Date.now()>deadline)throw new Error('Сохранение предыдущих изменений ещё идёт. Попробуйте снова.');
       await new Promise(function(resolve){setTimeout(resolve,50);});
     }
@@ -4726,7 +4750,7 @@ async function dateDraftWithQueuedPlans(day,date){
     renderWithoutViewportJump();
   }catch(error){
     var message=root.querySelector('#st-session-date-error');
-    if(message)message.textContent=error.message==='STRENGTH_STATE_CONFLICT'?'Тренировки изменились в другой вкладке. Обновите журнал и выберите дату снова.':error.message;
+    if(message)message.textContent=error.message==='STRENGTH_STATE_CONFLICT'?'Тренировки изменились в другой вкладке. Обновите журнал и выберите дату снова.':saveFailureText(error.message,null);
   }finally{
     root.inert=false;
     root.removeAttribute('aria-busy');
@@ -5360,7 +5384,7 @@ function renderTemplateBoardStatus(){
   var status=app.saveError?'':(app.templateSavePending||app.templateSaveRunning||app.managerSaveRunning||app.managerSavePending?'Сохраняю…':Date.now()<app.savedUntil?'Сохранено':'');
   el.dataset.state=status==='Сохранено'?'saved':status?'saving':'';
   el.title=status;
-  el.innerHTML=app.saveError?'Изменения не сохранены · '+esc(saveErrorText())+(hasSaveConflict()?' <button onclick="ST.reloadCurrent()">Загрузить актуальное</button>':' <button onclick="ST.retrySave()">Повторить</button>'):status;
+  el.innerHTML=app.saveError?'Изменения не сохранены · '+esc(saveErrorText())+saveErrorActions():status;
 }
 
 function queueTemplateSave(changes){
@@ -5390,7 +5414,7 @@ function flushTemplateSave(){
 
 function renderTemplateError(){
   renderTemplateBoardStatus();
-  var el=root.querySelector('#st-save-state');if(el){el.className='st-saving error';el.textContent='Ошибка: изменения не сохранены';el.title=app.saveError;}
+  var el=root.querySelector('#st-save-state');if(el){el.className='st-saving error';el.innerHTML='Ошибка сохранения: '+esc(saveErrorText())+saveErrorActions();el.title=saveErrorText();}
 }
 
 
@@ -6710,8 +6734,8 @@ function renderManagerSavingOnly(){
   var el = document.getElementById('st-manager-save-state');
   if(!el){ return; }
   el.className = 'st-manager-save-state'+(app.saveError?' error':'');
-  el.textContent = app.saveError
-    ? 'Не удалось сохранить'
+  el.innerHTML = app.saveError
+    ? 'Не удалось сохранить. '+esc(saveErrorText())+saveErrorActions()
     : (app.managerSaveRunning || app.managerSavePending || app.saveRequests > 0 ? 'Сохраняю…' : 'Сохранено');
 }
 
@@ -6926,7 +6950,7 @@ window.ST = {
       });});
       if(status.isConnected)status.textContent='Сохранено';
     }catch(error){
-      if(status.isConnected)status.textContent=error.message==='STRENGTH_STATE_CONFLICT'?'Журнал изменился. Обновите страницу.':error.message;
+      if(status.isConnected)status.textContent=error.message==='STRENGTH_STATE_CONFLICT'?'Журнал изменился. Обновите страницу.':saveFailureText(error.message,'Сохранить');
     }finally{
       if(generation===clientLoadGeneration){
         app.saveRequests=Math.max(0,app.saveRequests-1);
@@ -7148,7 +7172,7 @@ window.ST = {
       showSavedStatus();
       renderWithoutViewportJump();
     }catch(failure){
-      if(error.isConnected)error.textContent=failure.message==='STRENGTH_STATE_CONFLICT'?'Журнал изменился. Обновите страницу и повторите перенос.':failure.message;
+      if(error.isConnected)error.textContent=failure.message==='STRENGTH_STATE_CONFLICT'?'Журнал изменился. Обновите страницу и повторите перенос.':saveFailureText(failure.message,null);
     }finally{root.inert=false;app.startingDraft=false;}
   },
   saveDate:function(event){

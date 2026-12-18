@@ -10,7 +10,7 @@ const exercise={exercise_id:'bench-press',exercise_name:'Жим штанги',so
 const otherExercise={exercise_id:'reverse-fly',exercise_name:'Разведение рук',source:'base',sort_order:2};
 const user={user_id:'fixture',email:'future@example.test',can_coach:true,can_calculate_progression:true};
 const clientId='11111111-2222-4333-8444-555555555555';
-let version=1,writes=[],mixedStats=false,energyAvailable=true;
+let version=1,writes=[],mixedStats=false,energyAvailable=true,saveFailure=null;
 const energyRules={categories:{medium:{seconds:3,rest:120,met_points:1}},setup:5,transition:120,preparation:60,finish:60,
   warmup_rest:60,warmup_weight:.5,warmup_work_rpe:8,slowdown:{},met_base:5,recovery_percent:10,rounding_kcal:5};
 let sessions=[
@@ -63,7 +63,16 @@ try {
       if(request.method()==='GET')return route.fulfill({json:{ok:true,user,workout:workout(Number(url.searchParams.get('type'))||1,url.searchParams.has('catalog_only'))}});
       const body=request.postDataJSON();
       writes.push(body);
+      if(['saveSession','saveWorkoutTypes','saveExerciseEnergy'].includes(body.action)&&saveFailure){
+        if(saveFailure==='network')return route.abort('failed');
+        if(saveFailure==='timeout')return;
+        if(saveFailure==='unavailable')return route.fulfill({status:503,json:{detail:'unavailable'}});
+        if(saveFailure==='auth')return route.fulfill({status:401,json:{detail:'authentication required'}});
+        return route.fulfill({json:{ok:false,error:saveFailure}});
+      }
       version++;
+      if(body.action==='saveWorkoutTypes')return route.fulfill({json:{ok:true,version}});
+      if(body.action==='saveExerciseEnergy')return route.fulfill({json:{ok:true,version,energy_category:body.energy_category,energy_unit:body.energy_unit}});
       if(body.action==='moveStrengthExercise'){
         const moved=workout(body.workout_type);
         for(const row of [...moved.session_exercises,...moved.sets]){
@@ -192,6 +201,11 @@ try {
   await datePicker.getByRole('button',{name:'Закрыть',exact:true}).click();
   await draft.waitFor();
   await draft.getByRole('button',{name:'Заполнить факт по плану'}).click();
+  saveFailure='network';
+  await datePicker.getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#st-session-date-error')?.textContent.includes('Если включён VPN'));
+  assert.match(await datePicker.locator('#st-session-date-error').textContent(),/повторите действие/);
+  saveFailure=null;
   await datePicker.getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
   const number=page.locator('.st-session-number[aria-label="Выбрать тренировку №3"]');
   const overview=page.getByRole('dialog',{name:'Тренировка №3'});
@@ -396,6 +410,66 @@ try {
   await doneHeader.locator('.st-workout-minutes').waitFor();
   assert.equal(await doneHeader.locator('.st-workout-minutes').textContent(),'50');
   assert.equal(await doneHeader.locator('.st-workout-calories').count(),0);
+  await doneHeader.click();
+  await page.clock.install({time:new Date('2026-12-03T12:46:00Z')});
+  const saveStatus=page.locator('#st-save-state');
+  for(const [failure,minutes,expected] of [
+    ['network','51','Если включён VPN, попробуйте выключить его и нажмите «Повторить».'],
+    ['timeout','55','Сервер не ответил вовремя. Если включён VPN, попробуйте выключить его и нажмите «Повторить».'],
+    ['unavailable','56','Сервер временно недоступен. Попробуйте чуть позже и нажмите «Повторить».'],
+    ['INVALID_WORKOUT_TIMER','52','Не удалось сохранить время начала или завершения тренировки. Напишите мне.'],
+    ['auth','53','Нужно снова войти в личный кабинет.'],
+    ['SYNTHETIC_INTERNAL_ERROR','54','Неизвестная ошибка. Напишите мне.'],
+  ]){
+    saveFailure=failure;
+    await page.setViewportSize({width:failure==='network'?430:1440,height:950});
+    await page.getByRole('button',{name:'Ввести фактическое время'}).click();
+    const popup=page.getByRole('dialog',{name:'Фактическое время'});
+    await popup.getByRole('spinbutton').fill(minutes);
+    const request=page.waitForRequest(r=>r.method()==='POST'&&r.url().endsWith('/api/apps/strength'));
+    await popup.getByRole('button',{name:'Сохранить',exact:true}).click();
+    await request;
+    if(failure==='timeout')await page.clock.fastForward(20001);
+    await saveStatus.getByRole('button',{name:'Повторить',exact:true}).waitFor();
+    const notice=await saveStatus.textContent();
+    assert(notice.includes(expected),notice);
+    assert(!notice.includes('SYNTHETIC_INTERNAL_ERROR')&&!notice.includes('INVALID_WORKOUT_TIMER'),notice);
+    assert.equal(await page.locator('.st-overview-actual').textContent(),'Факт '+minutes+' мин');
+    saveFailure=null;
+    await saveStatus.getByRole('button',{name:'Повторить',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
+    assert.equal(sessions.find(row=>row.session_id==='done').actual_duration_minutes,Number(minutes));
+  }
+  await page.locator('.st-workout-overview').getByRole('button',{name:'Закрыть',exact:true}).click();
+  await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
+  const boardStatus=page.locator('#st-template-board-status');
+  const templateName=page.getByRole('textbox',{name:'Название шаблона 1',exact:true});
+  await templateName.waitFor();
+  saveFailure='SYNTHETIC_INTERNAL_ERROR';
+  await templateName.fill('Верх проверка');await templateName.press('Tab');
+  await boardStatus.getByRole('button',{name:'Повторить',exact:true}).waitFor();
+  assert.match(await boardStatus.textContent(),/Неизвестная ошибка. Напишите мне\./);
+  assert.equal(await templateName.inputValue(),'Верх проверка');
+  saveFailure=null;
+  await boardStatus.getByRole('button',{name:'Повторить',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#st-template-board-status')?.textContent==='Сохранено');
+  await page.getByRole('button',{name:'Вернуться к тренировкам'}).click();
+  exercise.source='custom';energyAvailable=true;
+  await page.reload();
+  const doneIndex=await doneHeader.locator('..').getAttribute('data-session-index');
+  await page.locator('article[data-session-index="'+doneIndex+'"] .st-exercise-info').first().click();
+  const energyForm=page.locator('form.st-energy-fields');
+  await energyForm.waitFor();
+  const energyStatus=energyForm.getByRole('status');
+  for(const [failure,expected] of [['network','нажмите «Сохранить»'],['SYNTHETIC_INTERNAL_ERROR','Неизвестная ошибка. Напишите мне.']]){
+    saveFailure=failure;
+    await energyForm.getByRole('button',{name:'Сохранить',exact:true}).click();
+    await page.waitForFunction(text=>document.querySelector('form.st-energy-fields [role=status]')?.textContent.includes(text),expected);
+    assert((await energyStatus.textContent()).includes(expected));
+  }
+  saveFailure=null;
+  await energyForm.getByRole('button',{name:'Сохранить',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('form.st-energy-fields [role=status]')?.textContent==='Сохранено');
   assert.deepEqual(errors,[]);
   console.log('Undated drafts and per-exercise plan queue PASS');
 }finally{await browser.close();}
