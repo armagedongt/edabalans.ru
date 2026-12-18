@@ -2053,6 +2053,7 @@ let savingDays = {};
 let saveTimer = null;
 let saveStatusText = '';
 let failedDays = {};
+const reportedDayFailures = new Set();
 let savedStatusTimer;
 APP_CONTEXT.canSwitchClient = () => !Object.values(dirtyDays).some(Boolean) && !Object.values(savingDays).some(Boolean);
 
@@ -2215,7 +2216,7 @@ function getDayData(dayNumber){
    API
 ========================= */
 
-function api(params){
+async function api(params){
   if(typeof APP_CONTEXT.transport === 'function'){
     return Promise.resolve().then(() => APP_CONTEXT.transport(params));
   }
@@ -2245,97 +2246,50 @@ function api(params){
     });
   }
 
-  return new Promise(
-    (resolve,reject) => {
-
-      const callbackName =
-        'dqsCallback_' +
-        Date.now() +
-        '_' +
-        Math.floor(
-          Math.random() *
-          100000
-        );
-
-      const script =
-        document.createElement('script');
-
-
-      const cleanup = () => {
-
-        try{
-          delete window[
-            callbackName
-          ];
-        }catch(e){}
-
-        if(script.parentNode){
-          script.parentNode
-            .removeChild(script);
-        }
-      };
-
-
-      const timeout =
-        setTimeout(
-          () => {
-
-            cleanup();
-
-            reject(
-              Object.assign(new Error('Сервис не ответил'), {timeout:true})
-            );
-
-          },
-          15000
-        );
-
-
-      window[
-        callbackName
-      ] = function(data){
-
-        clearTimeout(timeout);
-
-        cleanup();
-
-        resolve(data);
-      };
-
-
-      const query =
-        new URLSearchParams({
-          ...params,
-          callback:callbackName,
-          _:Date.now()
-        });
-
-
-      script.src =
-        API_URL +
-        '?' +
-        query.toString();
-
-
-      script.onerror =
-        function(){
-
-          clearTimeout(timeout);
-
-          cleanup();
-
-          reject(
-            Object.assign(new Error('Ошибка связи с сервисом'), {noResponse:true})
-          );
-        };
-
-
-      document.body
-        .appendChild(script);
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  },15000);
+  const query = new URLSearchParams({...params,_:Date.now()});
+  let response;
+  try{
+    response = await fetch(API_URL+'?'+query.toString(),{
+      credentials:'same-origin',
+      signal:controller.signal
+    });
+    const payload = await response.json();
+    if(!response.ok){
+      throw Object.assign(new Error(payload?.detail || payload?.error || 'Не удалось выполнить запрос'),{status:response.status});
     }
-  );
+    return payload;
+  }catch(error){
+    if(timedOut)throw Object.assign(new Error('Сервис не ответил'),{timeout:true});
+    if(response&&!response.ok)throw Object.assign(error,{status:response.status});
+    if(!response||error.name==='TypeError')throw Object.assign(new Error('Ошибка связи с сервисом'),{noResponse:true});
+    throw error;
+  }finally{
+    clearTimeout(timeout);
+  }
 }
 
+function reportDqsError(action, error){
+  // Native JSONP expresses business refusals without an HTTP status.
+  const expected = [
+    'Введите корректный email', 'Этот email не найден в списке доступа',
+    'Личный кабинет недоступен', 'Приложение доступно в обновляемом Мастер-классе',
+    'Исторические покупки требуют проверки. Напишите мне, и я открою нужные программы.',
+    'Для этого email нет доступа к приложению',
+    'Сначала примите дисклеймер и политику обработки данных в личном кабинете',
+    'DQS куплен, но откроется в четвёртом дне Мастер-класса',
+    'INVALID_DAY', 'INVALID_PORTIONS', 'INVALID_DIVERSITY', 'INVALID_DIVERSITY_VALUE', 'PORTION_MUST_BE_HALF_STEP'
+  ];
+  if(error.name==='AbortError'||[400,401,403,409,413,415,422,429].includes(error.status)||expected.includes(error.message))return false;
+  if(error.status===404&&['user not found','application state not found','Клиент не найден'].includes(error.message))return false;
+  window.EdabalansBrowserErrors?.report(action,error,{surface:'dqs'});
+  return true;
+}
 
 function dqsSaveError(error, action){
   const retry = ` Если VPN включён, попробуйте выключить его. Нажмите «${action}».`;
@@ -3360,6 +3314,7 @@ async function tutorialNext(){
 
     }catch(error){
 
+      reportDqsError('app-save',error);
       alert(dqsSaveError(error, 'Начать'));
     }
 
@@ -3727,6 +3682,7 @@ async function saveStartDate(){
 
   }catch(error){
 
+    reportDqsError('app-save',error);
     status.className =
       'dqs-status-err';
 
@@ -4644,6 +4600,7 @@ async function saveDayToServer(
     }
 
 
+    reportedDayFailures.delete(dayNumber);
     const current =
       getDayData(
         dayNumber
@@ -4719,6 +4676,9 @@ async function saveDayToServer(
 
   }catch(error){
 
+    if(currentUser?.email === sessionEmail && !reportedDayFailures.has(dayNumber) && reportDqsError('app-save',error)){
+      reportedDayFailures.add(dayNumber);
+    }
     dirtyDays[
       dayNumber
     ] = true;
@@ -4780,6 +4740,7 @@ async function saveDayToServer(
 
 function retryCurrentDay(){
   if(!dirtyDays[currentDay] || savingDays[currentDay])return;
+  reportedDayFailures.delete(currentDay);
   delete failedDays[currentDay];
   saveStatusText = 'Сохраняю...';
   renderCurrentView(true);
@@ -5259,6 +5220,7 @@ window
 
     if(!data.ok){
 
+      reportDqsError('app-load',new Error(data.error || 'Не удалось открыть DQS'));
       localStorage
         .removeItem(
           STORAGE_EMAIL
@@ -5308,6 +5270,7 @@ window
 
   }catch(error){
 
+    reportDqsError('app-load',error);
     showDqsError(
       error.message
     );

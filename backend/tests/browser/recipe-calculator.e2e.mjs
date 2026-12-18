@@ -60,6 +60,18 @@ for (let attempt = 0; ; attempt++) {
 const browser = await chromium.launch({ headless: true })
 const context = await browser.newContext({ viewport: { width: 360, height: 900 }, reducedMotion: 'reduce' })
 const page = await context.newPage(), errors = [], checks = []
+const reports=[];
+await page.route('**/api/public/browser-errors',async route=>{
+  const event=route.request().postDataJSON();if(event.surface==='recipes'&&event.action.startsWith('app-'))reports.push(event);
+  await route.fulfill({status:204});
+});
+const expectedReports=[];
+async function verifyReports(){
+  for(let i=0;i<50&&reports.length<expectedReports.length;i++)await page.waitForTimeout(20);
+  assert.deepEqual(reports.map(event=>[event.action,event.code]),expectedReports);
+  assert.doesNotMatch(JSON.stringify(reports),/recipe-browser|unexpected internal detail|untrusted maintenance detail|Мой десятичный продукт|Timeout черновик|Точный источник недоступен/);
+}
+async function expectReport(action,code){expectedReports.push([action,code]);await verifyReports()}
 page.on('pageerror', error => errors.push(error.message))
 await page.route(/^https:\/\/(telegram\.org|st\.max\.ru)\//, route => route.fulfill({ contentType: 'application/javascript', body: '' }))
 async function request(path, data, method) {
@@ -161,7 +173,12 @@ async function openSaved(name) {
 }
 try {
   await request('/api/account-auth/login', { email: 'recipe-browser@example.test', password: 'Test-Password-9' })
+  await page.route('**/api/apps/recipes',route=>route.request().method()==='GET'?route.fulfill({status:404,json:{detail:'Not Found'}}):route.continue());
   await page.goto(url + '/recipes'); await page.locator('.recipe-heading-title').waitFor()
+  await page.locator('.recipe-tutorial-error').filter({hasText:'Not Found'}).waitFor()
+  await expectReport('app-load','server')
+  await page.unroute('**/api/apps/recipes')
+  await page.getByRole('button',{name:'Повторить',exact:true}).click()
   assert.equal(await page.locator('.recipe-device-switch').isVisible(), false, 'test controls are hidden in the ordinary app')
   assert.equal(await page.locator('[data-help]').count(), 0, 'the three question-mark buttons are removed')
   const tutorial = page.locator('.recipe-tutorial')
@@ -175,6 +192,7 @@ try {
   await tutorial.getByRole('button', { name: 'Начать', exact: true }).click()
   await tutorial.locator('.recipe-tutorial-error').filter({ hasText: 'Не удалось получить ответ от сервера' }).waitFor()
   assert.match(await tutorial.locator('.recipe-tutorial-error').innerText(),/VPN.*Начать/)
+  await expectReport('app-save','network')
   assert.equal(await page.locator('main.recipe-shell').evaluate(n => n.inert), true)
   assert.equal((await request('/api/apps/recipes')).tutorialCompleted, false)
   await page.unroute('**/api/apps/recipes/tutorial')
@@ -279,10 +297,12 @@ try {
   await page.route('**/api/apps/recipes/' + caesar.id, route => route.abort('failed'))
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click(); await status('Не удалось получить ответ от сервера')
   assert.equal(await page.locator('.recipe-title').inputValue(), 'Сохранённый снимок + новый ввод'); await page.unroute('**/api/apps/recipes/' + caesar.id)
+  await expectReport('app-save','network')
   await page.route('**/api/apps/recipes/' + caesar.id, route => route.fulfill({ status: 502, contentType: 'text/html', body: '<html>Bad Gateway</html>' }))
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click(); await status('Не удалось получить ответ от сервера')
   assert.match(await page.locator('.recipe-status-text').innerText(), /VPN.*Сохранить/, 'gateway failure explains the actual retry action')
   assert.doesNotMatch(await page.locator('.recipe-status-text').innerText(), /Bad Gateway|JSON/)
+  await expectReport('app-save','server')
   assert.equal(await page.locator('.recipe-title').inputValue(), 'Сохранённый снимок + новый ввод')
   await page.unroute('**/api/apps/recipes/' + caesar.id)
   await newRecipe(true)
@@ -305,6 +325,7 @@ try {
   await page.evaluate(() => { window.AbortController = window.__RecipeTestAbortController; delete window.__RecipeTestAbortController })
   await page.route('**/api/apps/recipes/catalog?**', route => route.abort('failed'))
   await searchInput.fill('нет связи'); await row(0).getByText('Нет связи', { exact: false }).waitFor(); assert.equal(await searchInput.inputValue(), 'нет связи')
+  await expectReport('app-load','network')
   await page.unroute('**/api/apps/recipes/catalog?**')
   await searchInput.fill('Мой десятичный продукт'); await row(0).getByRole('button', { name: '+ Добавить свой продукт', exact: true }).click()
   const own = row(0).locator('.recipe-own-form')
@@ -313,6 +334,7 @@ try {
   await page.route('**/api/apps/recipes/products', route => route.request().method() === 'POST' ? route.abort('failed') : route.continue())
   await own.getByRole('button', { name: 'Добавить', exact: true }).click(); await own.locator('.own-error').filter({ hasText: 'Не удалось получить ответ от сервера' }).waitFor()
   assert.match(await own.locator('.own-error').innerText(),/VPN.*Добавить/)
+  await expectReport('app-save','network')
   assert.doesNotMatch(await own.locator('.own-error').innerText(),/Каталог рецептов/)
   assert.equal(await own.locator('[name=protein]').inputValue(), '12,345')
   assert.equal(await own.locator('[name=fat]').inputValue(),'2.5')
@@ -382,22 +404,35 @@ try {
     await page.getByRole('button',{name:'Сохранить',exact:true}).click();await status(expected);
     assert.equal(await page.locator('.recipe-title').inputValue(),'Timeout черновик');
     assert.doesNotMatch(await page.locator('.recipe-status-text').innerText(),/unexpected internal detail|untrusted maintenance detail|VPN/);
+    if(code===500)await expectReport('app-save','server');
     await page.unroute('**/api/apps/recipes');
   }
   await page.route('**/api/apps/recipes',route=>route.request().method()==='POST'?route.abort('failed'):route.continue());
   await page.getByRole('button',{name:'Сохранить',exact:true}).click();await status('Не удалось получить ответ от сервера');
   assert.match(await page.locator('.recipe-status-text').innerText(),/VPN.*Каталог рецептов.*Если запись не появилась.*Сохранить/);
+  await expectReport('app-save','network')
   assert.equal(await page.locator('.recipe-title').inputValue(),'Timeout черновик');
   await page.unroute('**/api/apps/recipes');
   let attempts = 0, refreshedLists = 0
   await page.route('**/api/apps/recipes', async route => { if (route.request().method() !== 'POST') { refreshedLists++; return route.continue() } attempts++; const response = await route.fetch(); await new Promise(resolve => setTimeout(resolve, 11000)); await route.fulfill({ response }).catch(() => {}) })
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click(); await page.locator('.recipe-status-text').filter({ hasText: 'Нет ответа' }).waitFor({ timeout: 15000 })
   assert.equal(attempts, 1); assert.equal(await page.locator('.recipe-title').inputValue(), 'Timeout черновик')
+  await expectReport('app-save','timeout')
   await page.waitForFunction(() => !document.querySelector('.save').disabled)
   assert.ok(refreshedLists >= 1, 'timeout refreshes the list before any manual retry')
   assert.ok((await request('/api/apps/recipes')).recipes.some(recipe => recipe.title === 'Timeout черновик'), 'committed create can be found after its response is lost')
   await page.unroute('**/api/apps/recipes')
-  await page.getByRole('button', { name: 'Каталог рецептов', exact: true }).click(); page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: 'Каталог рецептов', exact: true }).click()
+  const nestedRecipe=page.getByRole('button',{name:'Вложенный рецепт',exact:true})
+  const nestedRoute='**/api/apps/recipes/'+(await nestedRecipe.getAttribute('data-open'))
+  await page.route(nestedRoute,route=>route.fulfill({status:404,json:{detail:'Рецепт не найден'}}));page.once('dialog',dialog=>dialog.accept());await nestedRecipe.click()
+  await page.locator('.recipe-library-status').filter({hasText:'Рецепт не найден'}).waitFor()
+  await page.unroute(nestedRoute)
+  await page.route(nestedRoute,route=>route.fulfill({status:500,json:{detail:'unexpected internal detail'}}));page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button', { name: 'Удалить рецепт Вложенный рецепт', exact: true }).click()
+  await page.locator('.recipe-library-status').filter({hasText:'unexpected internal detail'}).waitFor()
+  await expectReport('app-action','server')
+  await page.unroute(nestedRoute);page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button', { name: 'Удалить рецепт Вложенный рецепт', exact: true }).click()
   await page.getByRole('button', { name: 'Удалить рецепт Вложенный рецепт', exact: true }).waitFor({ state: 'detached' })
   await page.getByRole('button', { name: 'Закрыть', exact: true }).click()
@@ -618,6 +653,16 @@ try {
   await page.locator('.recipe-tutorial').waitFor({ state: 'hidden' })
   assert.equal(await page.locator('.recipe-device-switch').isVisible(), false, 'test mode is not retained when the explicit parameter is absent')
   assert.equal(await page.locator('#recipes-app').evaluate(n => n.classList.contains('recipe-phone')), false)
+  // A corrupt exact source is a technical failure, not invalid user input.
+  const corruptRoute='**/api/apps/recipes/'+twiceSaved.id
+  async function corruptSource(route){const response=await route.fetch();const data=await response.json();data.recipe.ingredients[0].source.exact.unit='broken';await route.fulfill({json:data})}
+  await page.route(corruptRoute,corruptSource)
+  await openSaved(twiceSaved.title);await status('Точный источник недоступен');await expectReport('app-action','unknown')
+  const yieldField=page.getByRole('textbox',{name:'Вес готового блюда, г',exact:true})
+  await yieldField.fill('99');await status('Точный источник недоступен');await yieldField.fill('98');await status('Точный источник недоступен');await verifyReports()
+  await page.unroute(corruptRoute);page.once('dialog',dialog=>dialog.accept());await openSaved(twiceSaved.title);await status('Сохранено')
+  await page.route(corruptRoute,corruptSource);await openSaved(twiceSaved.title);await status('Точный источник недоступен');await expectReport('app-action','unknown')
+  await page.unroute(corruptRoute)
   assert.deepEqual(errors, [], 'no browser script failures')
   await writeFile(join(out, 'geometry.json'), JSON.stringify(checks, null, 2))
   console.log('Recipe unit/parity, real API journey, races/errors, geometry passed. Evidence: ' + out)

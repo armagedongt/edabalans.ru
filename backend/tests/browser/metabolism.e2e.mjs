@@ -10,7 +10,7 @@ const html = await readFile(new URL('../../app/static/apps/metabolism.html', imp
 const oldHtml = await readFile(new URL('../../app/static/apps/metabolism-old.html', import.meta.url), 'utf8')
 const personJs = await readFile(new URL('../../app/static/questionnaire-person.js', import.meta.url), 'utf8')
 const seed = {gender:'Женщина',age:35,height:170,weight:80,fat_percent:30,protein:100,steps:6000,active_steps_percent:50,train_week:0,deficit:300}
-let state, coachState, puts, conflict = false, putDelay = 0, saveFailure = null, archivedLoadFailure = false
+let state, coachState, puts, conflict = false, putDelay = 0, saveFailure = null, archivedLoadFailure = false, accessRefusal = false
 function reset(variants = {'1': {...seed}, '2': {...seed,steps:10000}, '3': {...seed,steps:10000,train_week:1400,_name:'Тренировки +'}}) {
   state = {ok:true,version:1,activeVariant:1,variants,name:'Тестовый аккаунт',email:'client@example.test',personParameters:{gender:'Мужчина',age:40,height:180,weight:90}}
   coachState=structuredClone(state);coachState.variants['1']={...coachState.variants['1'],steps:777}
@@ -21,7 +21,7 @@ const server = http.createServer(async (req,res) => {
   if (req.url === '/api/apps/metabolism' || req.url.startsWith('/admin/api/apps/metabolism/users/')) {
     res.setHeader('Content-Type','application/json')
     const coach=req.headers['x-test-coach']==='1'&&!req.url.startsWith('/admin/');const current=coach?coachState:state
-    if(req.method === 'GET'){if(archivedLoadFailure){res.statusCode=503;return res.end('unavailable')}return res.end(JSON.stringify(current))}
+    if(req.method === 'GET'){if(archivedLoadFailure){res.statusCode=503;return res.end('unavailable')}if(accessRefusal)return res.end(JSON.stringify({ok:false,error:'Калькулятор откроется после нужного этапа курса'}));return res.end(JSON.stringify(current))}
     let raw = ''; for await (const chunk of req) raw += chunk
     const body = JSON.parse(raw); puts.push(body)
     await new Promise(resolve => setTimeout(resolve, putDelay))
@@ -30,7 +30,12 @@ const server = http.createServer(async (req,res) => {
     const next={...current,...body,variants:{...current.variants,...body.variants},version:current.version+1};if(coach)coachState=next;else state=next
     return res.end(JSON.stringify(next))
   }
-  if(req.url.startsWith('/assets/')){try{const name=req.url.split('?')[0].slice(8);const data=await readFile(path.join(staticRoot,name));res.setHeader('Content-Type',name.endsWith('.mjs')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.svg')?'image/svg+xml':'font/woff2');return res.end(data)}catch{res.writeHead(404);return res.end()}}
+  if(req.url==='/metabolism-embedded'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end('<!doctype html><meta charset="utf-8"><div data-edabalans-app="metabolism"></div><script src="/embed.js"></script>')}
+  if(req.url.split('?')[0]==='/apps/metabolism.html'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(html)}
+  if(req.url.split('?')[0]==='/embed.js'){res.setHeader('Content-Type','text/javascript');return res.end(await readFile(path.join(staticRoot,'embed.js')))}
+  if(req.url==='/api/account-auth/session'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({authenticated:true,email:'client@example.test'}))}
+  if(req.url==='/api/apps/manager/context'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({ok:true,can_manage:false}))}
+  if(req.url.startsWith('/assets/')){try{const name=req.url.split('?')[0].slice(8);const data=await readFile(path.join(staticRoot,name));res.setHeader('Content-Type',/\.m?js$/.test(name)?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.svg')?'image/svg+xml':'font/woff2');return res.end(data)}catch{res.writeHead(404);return res.end()}}
   res.setHeader('Content-Type','text/html; charset=utf-8'); res.end(req.url==='/metabolism-old'?oldHtml:html)
 })
 await new Promise(resolve => server.listen(0,'127.0.0.1',resolve))
@@ -38,6 +43,24 @@ const url = `http://127.0.0.1:${server.address().port}/metabolism`
 const browser = await chromium.launch({headless:true})
 const page = await browser.newPage({viewport:{width:1920,height:837}})
 const errors=[]; page.on('pageerror', error=>errors.push(error.message))
+async function recordReports(target){
+  const reports=[];
+  await target.addInitScript({path:path.join(staticRoot,'browser-errors.js')});
+  await target.route('**/api/public/browser-errors',async route=>{
+    const event=route.request().postDataJSON();if(event.surface==='metabolism'&&(event.action.startsWith('app-')||event.action==='mount'))reports.push(event);
+    await route.fulfill({status:204});
+  });
+  return async expected=>{
+    for(let i=0;i<50&&reports.length<expected.length;i++)await target.waitForTimeout(20);
+    assert.deepEqual(reports.map(event=>[event.action,event.code]),expected);
+    assert.doesNotMatch(JSON.stringify(reports),/client@example|private internal detail|unexpected internal detail/);
+  };
+}
+const expectReports=await recordReports(page);
+async function waitForWrites(count){
+  const deadline=Date.now()+10000;
+  while(puts.length<count){if(Date.now()>deadline)throw Error('Expected save request did not arrive');await page.waitForTimeout(20)}
+}
 async function load(){await page.goto(url);await page.locator('[data-metabolism-ready]').waitFor()}
 async function saved(){await page.locator('.calc-save-status').waitFor({state:'hidden'})}
 async function enterCardio(manualMax){
@@ -118,6 +141,7 @@ try {
   await page.locator('#steps').fill('12000');await saved()
   assert.equal(state.variants['1'].deficit,183.32,'activity does not change a fixed deficit')
   const archived=await browser.newPage()
+  const expectArchivedReports=await recordReports(archived)
   await archived.addInitScript(()=>{window.EdabalansIdentity={source:'native',email:'client@example.test'}})
   let archiveInFlight=Promise.resolve();await archived.route(url.replace('/metabolism','/api/apps/metabolism'),route=>{archiveInFlight=(async()=>{
     const response=await route.fetch({url:url.replace('/metabolism','/api/apps/metabolism')})
@@ -135,13 +159,22 @@ try {
   const archivedStatus=archived.locator('.mc-save-feedback [role=status]')
   const archivedRetry=archived.getByRole('button',{name:'Повторить сохранение',exact:true})
   const archivedReload=archived.getByRole('button',{name:'Загрузить актуальное',exact:true})
-  saveFailure={status:503,body:'service temporarily unavailable'}
+  saveFailure={status:503,body:'service temporarily unavailable'};putDelay=1000
+  const archivedFailedWrites=puts.length
+  await archived.evaluate(()=>window.META.setNumber('deficit','518'))
+  await waitForWrites(archivedFailedWrites+1)
   await archived.evaluate(()=>window.META.setNumber('deficit','520'))
+  await waitForWrites(archivedFailedWrites+2)
   await archivedRetry.waitFor();assert.match(await archivedStatus.innerText(),/VPN.*Повторить сохранение/)
+  putDelay=0
   assert.equal(await archivedDeficit.inputValue(),'520');assert.equal(state.variants['1'].deficit,500)
+  await expectArchivedReports([['app-save','server']])
+  saveFailure=null;await archived.evaluate(()=>window.META.setNumber('deficit','521'));await archived.locator('.mc-save-feedback').waitFor({state:'hidden'})
+  assert.equal(state.variants['1'].deficit,521,'automatic save recovered the previous incident')
   saveFailure={status:500,body:JSON.stringify({error:'private internal detail'})}
-  await archivedRetry.click();await archivedStatus.filter({hasText:'Неизвестная ошибка. Напишите мне.'}).waitFor()
+  await archived.evaluate(()=>window.META.setNumber('deficit','520'));await archivedStatus.filter({hasText:'Неизвестная ошибка. Напишите мне.'}).waitFor()
   assert.doesNotMatch(await archivedStatus.innerText(),/private internal detail|VPN/)
+  await expectArchivedReports([['app-save','server'],['app-save','server']])
   saveFailure=null;await archivedRetry.click();await archived.locator('.mc-save-feedback').waitFor({state:'hidden'})
   assert.equal(state.variants['1'].deficit,520,'archived retry persists the kept values')
   putDelay=1000;const archiveWrites=puts.length
@@ -165,6 +198,7 @@ try {
   archivedLoadFailure=true;archived.once('dialog',dialog=>dialog.accept());await archivedReload.click()
   await archivedReload.waitFor();assert.match(await archivedStatus.innerText(),/VPN.*Загрузить актуальное/)
   assert.equal(await archivedDeficit.inputValue(),'535','unsuccessful reload retains the draft')
+  await expectArchivedReports([['app-save','server'],['app-save','server'],['app-load','server']])
   archivedLoadFailure=false;archived.once('dialog',dialog=>dialog.accept());await archivedReload.click()
   await archived.locator('.mc-save-feedback').waitFor({state:'hidden'});assert.equal(await archivedDeficit.inputValue(),'500','confirmed reload reads actual server data')
   const restoredSecond=await archived.evaluate(()=>JSON.parse(localStorage.getItem('metabolism_calc_v3')).variants['2'])
@@ -272,16 +306,25 @@ try {
   putDelay=0;
   const retry=page.getByRole('button',{name:'Повторить сохранение',exact:true});
   const saveStatus=page.locator('[data-status]');
-  saveFailure={status:503,body:'service temporarily unavailable'};
-  await page.locator('#steps').fill('12500');await retry.waitFor();
+  saveFailure={status:503,body:'service temporarily unavailable'};putDelay=1000;
+  const failedWrites=puts.length;
+  await page.locator('#steps').fill('12490');
+  await waitForWrites(failedWrites+1);
+  await page.locator('#steps').fill('12500');
+  await waitForWrites(failedWrites+2);
+  await retry.waitFor();putDelay=0;
   assert.match(await saveStatus.innerText(),/VPN/);assert.equal(state.variants['3'].steps,12000);
   assert.equal(await page.locator('#steps').inputValue(),'12500');
+  await expectReports([['app-save','server']]);
+  saveFailure=null;await page.locator('#steps').fill('12510');await saved();
+  assert.equal(state.variants['3'].steps,12510,'automatic save recovered the previous incident');
   saveFailure={status:400,body:JSON.stringify({error:'INVALID_METABOLISM_PARAMETER'})};
-  await retry.click();await saveStatus.filter({hasText:'Сервер отклонил параметры цели'}).waitFor();
+  await page.locator('#steps').fill('12505');await saveStatus.filter({hasText:'Сервер отклонил параметры цели'}).waitFor();
   assert.doesNotMatch(await saveStatus.innerText(),/INVALID_METABOLISM_PARAMETER|VPN/);
   saveFailure={status:500,body:JSON.stringify({error:'unexpected internal detail'})};
-  await retry.click();await saveStatus.filter({hasText:'Неизвестная ошибка. Напишите мне.'}).waitFor();
+  await page.locator('#steps').fill('12500');await saveStatus.filter({hasText:'Неизвестная ошибка. Напишите мне.'}).waitFor();
   assert.doesNotMatch(await saveStatus.innerText(),/unexpected internal detail|VPN/);
+  await expectReports([['app-save','server'],['app-save','server']]);
   saveFailure=null;await retry.click();await saved();
   assert.equal(state.variants['3'].steps,12500,'retry persists the retained form value');
   putDelay=0; conflict=true
@@ -297,6 +340,7 @@ try {
   page.once('dialog',dialog=>dialog.dismiss())
   await page.getByRole('button',{name:'Загрузить актуальное'}).click()
   assert.equal(await page.locator('#steps').inputValue(),'14000','cancelling reload preserves the local edit')
+  await expectReports([['app-save','server'],['app-save','server']]);
   page.once('dialog',dialog=>dialog.accept())
   await page.getByRole('button',{name:'Загрузить актуальное'}).click()
   await page.locator('[data-metabolism-ready]').waitFor()
@@ -532,6 +576,18 @@ try {
   assert.equal(await page.locator('[data-code=person_gender]').inputValue(),'Женщина')
   assert.equal(await page.locator('[data-code=person_weight]').inputValue(),'80.5')
   assert.equal(await page.locator('[data-code=person_weight]').getAttribute('step'),'0.1')
+  const refused=await browser.newPage();const expectRefusedReports=await recordReports(refused);
+  await refused.addInitScript(()=>{window.EdabalansIdentity={source:'native',email:'client@example.test'}})
+  accessRefusal=true;
+  await refused.goto(url);await refused.getByText('Калькулятор откроется после нужного этапа курса',{exact:true}).waitFor()
+  await refused.goto(url+'-old');await refused.getByText('Калькулятор откроется после нужного этапа курса',{exact:true}).waitFor()
+  accessRefusal=false;archivedLoadFailure=true;
+  await refused.goto(url);await refused.getByText('Не удалось загрузить данные',{exact:true}).waitFor()
+  await expectRefusedReports([['app-load','server']]);
+  await refused.goto(url+'-embedded');await refused.getByText('Не удалось загрузить страницу',{exact:true}).waitFor()
+  await expectRefusedReports([['app-load','server'],['mount','server']]);
+  archivedLoadFailure=false;await refused.getByRole('button',{name:'Повторить',exact:true}).click();await refused.locator('[data-metabolism-ready]').waitFor()
+  await expectRefusedReports([['app-load','server'],['mount','server']]);await refused.close()
   assert.deepEqual(errors,[])
   console.log('Metabolism browser checks passed: layout, 3 variants, autosave, conflict, prefill, help and typed fields')
 } finally {await browser.close();await new Promise(resolve=>server.close(resolve))}
