@@ -9,6 +9,7 @@ const accountErrorReporter = account.slice(account.indexOf('  function reportAcc
 const accountProfile = account.slice(account.indexOf('  function mountAccountDiscussionProfile('), account.indexOf('  function renderAccountMessengers('));
 const messengerRequest = account.slice(account.indexOf('  function messengerRequest('), account.indexOf('  function mountAccountDiscussionProfile('));
 const messengerEditor = account.slice(account.indexOf('  function renderAccountMessengers('), account.indexOf('  async function loadAccountMessengers('));
+const legalAcceptance = account.slice(account.indexOf('  function bindLegal('),account.indexOf('  function openOffer('));
 const base = 'http://127.0.0.1';
 const unknown = 'Неизвестная ошибка. Напишите мне.';
 const profile = {name:'Тест',about:'',avatar:null,defaultName:'Участник'};
@@ -42,6 +43,10 @@ const thread = {posts:[],updates:[],related:[],answers:{},more:false,unread:0,to
     if(url.pathname.endsWith('/push/preferences')) return route.fulfill({json:{enabled:true,replies:true,new_posts:true}});
     if(url.pathname.endsWith('/push/key')) return route.fulfill({json:{key:'AA'}});
     if(url.pathname.endsWith('/messenger-links')) return route.fulfill({status:503,json:{detail:'service unavailable'}});
+    if(url.pathname.endsWith('/legal-acceptances')) {
+      writes.push({url:url.pathname,method:req.method(),body:req.postDataJSON()});
+      return route.fulfill({status:response==='legal-expected'?422:503,json:{detail:response==='legal-expected'?'validation':'service unavailable'}});
+    }
     if(url.pathname.endsWith('/messengers/preferred')) {
       writes.push({url:url.pathname,method:req.method(),body:req.postDataJSON()});
       if(response==='network') return route.abort('failed');
@@ -262,6 +267,18 @@ const thread = {posts:[],updates:[],related:[],answers:{},more:false,unread:0,to
     await page.evaluate(()=>EdabalansMasterclassDiscussion.mount(document.querySelector('#day'),document.querySelector('#assignment'),4));
     await page.getByRole('button',{name:'Открыть обсуждение'}).click();await page.getByText('Не удалось загрузить контакты.',{exact:false}).waitFor();
     await lastReport('app-load','discussion',{day:4,name:'TypeError'});
-    console.log(JSON.stringify({status:'pass',scenarios:12,allRequestsSynthetic:true}));
+    // Consent text and request remain unchanged. The collector filters ordinary HTTP refusal.
+    await page.goto(base+'/lk');await page.evaluate(()=>{document.body.innerHTML='<main id="legal"><input type="checkbox" data-legal><input type="checkbox" data-legal><button id="accept-legal">Подтвердить</button><p id="legal-error"></p></main>'});
+    await page.addScriptTag({content:'var root=document.querySelector("#legal"),host=location.origin;'+accountErrorReporter+legalAcceptance+'\nbindLegal({legal:{documents:[{code:"fixture-a"},{code:"fixture-b"}]}});'});
+    const legal=page.locator('#legal');const accept=legal.locator('#accept-legal');
+    assert.equal(await accept.isEnabled(),false);for(const checkbox of await legal.getByRole('checkbox').all())await checkbox.check();
+    const legalBefore=writes.length;
+    response='legal-expected';await accept.click();await legal.getByText('validation',{exact:true}).waitFor();
+    await lastReport('app-action','account',{status:422});assert.equal(await accept.isEnabled(),true);
+    response='legal-unexpected';await accept.click();await legal.getByText('service unavailable',{exact:true}).waitFor();
+    await lastReport('app-action','account',{status:503});assert.equal(await accept.isEnabled(),true);
+    assert.equal(writes.length,legalBefore+2);
+    for(const write of writes.slice(legalBefore))assert.deepEqual(write.body,{document_codes:['fixture-a','fixture-b']});
+    console.log(JSON.stringify({status:'pass',scenarios:13,allRequestsSynthetic:true}));
   } finally {await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
