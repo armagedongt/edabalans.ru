@@ -144,10 +144,25 @@
     var profile,removePhoto=false;
     var endpoint='/api/masterclass/discussion/day-01';
     async function request(path,options){
-      var response=await fetch(endpoint+path,Object.assign({credentials:'same-origin',cache:'no-store'},options));
-      var payload=await response.json().catch(function(){return {}});
-      if(!response.ok){var error=new Error(typeof payload.detail==='string'?payload.detail:'Не удалось обновить профиль. Попробуйте ещё раз.');error.status=response.status;throw error}
+      var response;
+      try{response=await fetch(endpoint+path,Object.assign({credentials:'same-origin',cache:'no-store'},options))}
+      catch(cause){var error=new Error(cause.message,{cause:cause});error.connection=true;throw error}
+      var payload=await response.json().catch(function(cause){
+        if(options?.method==='PUT'&&(cause instanceof TypeError||cause.name==='AbortError')){var error=new Error(cause.message,{cause:cause});error.connection=true;throw error}
+        return options?.method==='PUT'?null:{};
+      });
+      if(!payload&&response.ok)throw new Error('Некорректный ответ');
+      if(!response.ok){var error=new Error(typeof payload?.detail==='string'?payload.detail:'Не удалось обновить профиль. Попробуйте ещё раз.');error.status=response.status;throw error}
       return payload;
+    }
+    function profileSaveError(error){
+      var retry='Нажмите «Сохранить», чтобы повторить.';
+      if(error.connection||[408,504].includes(error.status))return 'Не удалось связаться с сайтом. Если включён VPN, попробуйте его отключить. '+retry;
+      var known=['Обсуждения пока доступны только автору курса. Дождитесь уведомления об открытии.','Доступ к обсуждениям закончился. С подключения прошло 30 дней.','Откройте обсуждение в кабинете.','Обсуждение дня недоступно.','В этот день нет обсуждения.','День курса недоступен.','Требуется вход в личный кабинет','Фото должно быть до 8 МБ.','Фото слишком большое. Уменьшите его и повторите.','Выберите фото JPEG, PNG, WebP или HEIC.'];
+      if(error.status>=400&&error.status<500&&known.includes(error.message))return error.message;
+      if(error.status===413)return 'Файл слишком большой. Уменьшите его и повторите.';
+      if(error.status===429)return 'Слишком много запросов. Подождите немного. '+retry;
+      return 'Неизвестная ошибка. Напишите мне.';
     }
     function showPhoto(){
       avatar.hidden=!profile.avatar||removePhoto;
@@ -170,7 +185,7 @@
         profile={avatar:saved.avatar};
         photo.value='';removePhoto=false;showPhoto();
         status.textContent='Сохранено.';
-      }catch(error){status.textContent=error.message}
+      }catch(error){status.textContent=profileSaveError(error)}
       finally{save.disabled=false}
     };
     status.textContent='Загружаю профиль…';

@@ -15,6 +15,37 @@
   }
 
   class DiscussionConnectionError extends Error {}
+  class DiscussionActionError extends Error {}
+
+  const knownSaveErrors = new Set([
+    notice, 'Доступ к обсуждениям закончился. С подключения прошло 30 дней.',
+    'Откройте обсуждение в кабинете.', 'Обсуждение дня недоступно.',
+    'В этот день нет обсуждения.', 'День курса недоступен.', 'Требуется вход в личный кабинет',
+    'Фото должно быть до 8 МБ.', 'Фото слишком большое. Уменьшите его и повторите.',
+    'Выберите фото JPEG, PNG, WebP или HEIC.',
+    'Голосовое должно быть до 16 МБ.', 'Голосовое должно быть короче 15 минут.',
+    'Не удалось подготовить аудио. Попробуйте записать его снова.', 'В записи нет звука или она пуста.',
+    'Исходное сообщение недоступно.', 'Это действие доступно автору обсуждения.',
+    'Ответ можно отметить у чужого сообщения.', 'Добавьте текст или вложение.',
+    'Сообщение недоступно.', 'Своё сообщение можно изменить или удалить в течение 24 часов.',
+    'Сообщение удалено.', 'Добавьте текст сообщения.',
+    'Настройте уведомления в собственной сессии кабинета.', 'Откройте настройки уведомлений в кабинете.',
+    'Этот браузер использует неподдерживаемую службу уведомлений.',
+    'Браузер передал недействительную подписку. Подключите уведомления снова.',
+    'Подключите уведомления заново в этом браузере.', 'Подписка недоступна.',
+  ]);
+
+  function saveErrorMessage(error, retry, {photo = false} = {}) {
+    if (error instanceof DiscussionActionError) return error.message;
+    if (error instanceof DiscussionConnectionError || [408, 504].includes(error.status)) {
+      return 'Не удалось связаться с сайтом. Если включён VPN, попробуйте его отключить. ' +
+        (photo ? 'Фото осталось прикреплённым. ' : '') + retry;
+    }
+    if (error.status >= 400 && error.status < 500 && knownSaveErrors.has(error.message)) return error.message;
+    if (error.status === 413) return 'Файл слишком большой. Уменьшите его и повторите.';
+    if (error.status === 429) return 'Слишком много запросов. Подождите немного. ' + retry;
+    return 'Неизвестная ошибка. Напишите мне.';
+  }
 
   async function requestForDay(number, path, options = {}) {
     let response;
@@ -23,7 +54,15 @@
     } catch (error) {
       throw new DiscussionConnectionError('Не удалось связаться с сайтом. Попробуйте ещё раз.', {cause:error});
     }
-    const data = await response.json().catch(() => null);
+    const data = await response.json().catch(error => {
+      const save = ['POST','PUT','PATCH','DELETE'].includes(options.method) &&
+        (path === '/posts' || path.startsWith('/posts/') || path === '/profile' ||
+          path === '/push/subscription' || path === '/push/key');
+      if (save && (error instanceof TypeError || error.name === 'AbortError')) {
+        throw new DiscussionConnectionError('Не удалось связаться с сайтом. Попробуйте ещё раз.', {cause:error});
+      }
+      return null;
+    });
     if (!response.ok || !data) {
       const fallback = response.status === 413 ? 'Файл слишком большой.' : 'Не удалось выполнить запрос. Попробуйте ещё раз.';
       const error = new Error(typeof data?.detail === 'string' ? data.detail : fallback);
@@ -78,7 +117,10 @@
       try { await action(); }
       catch (error) {
         if (savedChoices) for (const {key,input} of choices) input.checked = savedChoices[key];
-        info.textContent = error.message;
+        const retry = action === savePreferences
+          ? 'Повторите изменение флажка нужного вида уведомлений.'
+          : 'Снова нажмите переключатель «Уведомления на этом устройстве».';
+        info.textContent = saveErrorMessage(error, retry);
       } finally { busy = false; sync(); }
     }
     async function savePreferences() {
@@ -94,10 +136,10 @@
     async function enable() {
       if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator) ||
           !window.isSecureContext || !location.pathname.startsWith('/lk')) {
-        throw new Error('Откройте кабинет в поддерживаемом браузере. На iPhone откройте его с иконки на экране «Домой».');
+        throw new DiscussionActionError('Откройте кабинет в поддерживаемом браузере. На iPhone откройте его с иконки на экране «Домой».');
       }
       const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-      if (permission !== 'granted') throw new Error('Разрешите уведомления для кабинета в настройках устройства или браузера.');
+      if (permission !== 'granted') throw new DiscussionActionError('Разрешите уведомления для кабинета в настройках устройства или браузера.');
       registration = await navigator.serviceWorker.register('/masterclass-discussion-sw.js', {scope:'/lk'});
       registration = await navigator.serviceWorker.ready;
       subscription = await registration.pushManager.getSubscription();
@@ -987,7 +1029,7 @@
             merge(result);
             renderTimeline();
             dialog.close();
-          } catch (error) { feedback.textContent = error.message; }
+          } catch (error) { feedback.textContent = saveErrorMessage(error, 'Нажмите «Сохранить», чтобы повторить.'); }
           finally { save.disabled = cancel.disabled = false; }
         });
         dialog.append(element('h2', '', 'Изменить сообщение'), input, feedback, save, cancel);
@@ -1005,7 +1047,10 @@
           if (!panel.isConnected) return;
           merge(result);
           renderTimeline();
-        } catch (error) { status.textContent = error.message; }
+        } catch (error) {
+          const action = isOwnMessage(item) ? 'Удалить' : 'Скрыть';
+          status.textContent = saveErrorMessage(error, `Снова выберите «${action}» в меню сообщения.`);
+        }
       }
 
       const nextPage = button('Ещё сообщения', async () => {
@@ -1116,9 +1161,7 @@
           jump(posted.id);
         } catch (error) {
           window.EdabalansBrowserErrors?.report('discussion-save', error, {surface: 'discussion', day: dayNumber});
-          status.textContent = image && error instanceof DiscussionConnectionError
-            ? 'Фото осталось прикреплённым. Нажмите «Отправить», чтобы повторить.'
-            : error.message;
+          status.textContent = saveErrorMessage(error, 'Нажмите «Отправить», чтобы повторить.', {photo:Boolean(image)});
         } finally {
           sendInProgress = false;
           syncComposerButtons();
@@ -1264,7 +1307,7 @@
             }
             renderTimeline();
             closeSettings();
-          } catch(error) { feedback.textContent = error.message; }
+          } catch(error) { feedback.textContent = saveErrorMessage(error, 'Нажмите «Сохранить», чтобы повторить.'); }
           finally { save.disabled = close.disabled = false; }
         };
         const actions = element('div', 'day-discussion-settings-submit');
