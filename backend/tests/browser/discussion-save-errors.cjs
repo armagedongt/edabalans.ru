@@ -6,6 +6,8 @@ const staticRoot = path.resolve(__dirname, '../../app/static');
 const discussion = fs.readFileSync(path.join(staticRoot, 'masterclass-discussion.js'), 'utf8');
 const account = fs.readFileSync(path.join(staticRoot, 'apps/account.html'), 'utf8');
 const accountProfile = account.slice(account.indexOf('  function mountAccountDiscussionProfile('), account.indexOf('  function renderAccountMessengers('));
+const messengerRequest = account.slice(account.indexOf('  function messengerRequest('), account.indexOf('  function mountAccountDiscussionProfile('));
+const messengerEditor = account.slice(account.indexOf('  function renderAccountMessengers('), account.indexOf('  async function loadAccountMessengers('));
 const base = 'http://127.0.0.1';
 const unknown = 'Неизвестная ошибка. Напишите мне.';
 const profile = {name:'Тест',about:'',avatar:null,defaultName:'Участник'};
@@ -26,6 +28,13 @@ const thread = {posts:[],updates:[],related:[],answers:{},more:false,unread:0,to
     if(url.pathname.endsWith('/account')) return route.fulfill({json:{state:'ready'}});
     if(url.pathname.endsWith('/push/preferences')) return route.fulfill({json:{enabled:true,replies:true,new_posts:true}});
     if(url.pathname.endsWith('/push/key')) return route.fulfill({json:{key:'AA'}});
+    if(url.pathname.endsWith('/messengers/preferred')) {
+      writes.push({url:url.pathname,method:req.method(),body:req.postDataJSON()});
+      if(response==='network') return route.abort('failed');
+      if(response==='unlinked') return route.fulfill({status:409,json:{detail:'MAX ещё не подключён'}});
+      if(response==='unknown') return route.fulfill({status:500,json:{detail:'internal SQL stack'}});
+      return route.fulfill({json:{linked:{telegram:{linked:true},max:{linked:true}},preferred_platform:'max'}});
+    }
     if(url.pathname.endsWith('/posts') || url.pathname.endsWith('/posts/1') || url.pathname.endsWith('/profile') || url.pathname.endsWith('/push/subscription')) {
       writes.push({url:url.pathname,method:req.method(),body:req.postData()});
       if(response==='network') return route.abort('failed');
@@ -165,6 +174,27 @@ const thread = {posts:[],updates:[],related:[],answers:{},more:false,unread:0,to
     assert.equal(await firstToggle.getAttribute('aria-checked'),'false');
     await firstToggle.click();await page.locator('#notices').getByText('Настройки этого устройства сохранены.',{exact:true}).waitFor();
     assert.equal(await firstToggle.getAttribute('aria-checked'),'true');
-    console.log(JSON.stringify({status:'pass',scenarios:7,allRequestsSynthetic:true}));
+    // Existing LK operation: selection remains unchanged on error and only the user retries.
+    await page.evaluate(()=>{document.body.innerHTML='<section id="messengers"></section>'});
+    await page.addScriptTag({content:'var host=location.origin,identity={email:"fixture@example.invalid"};'+messengerRequest+messengerEditor+'\nrenderAccountMessengers(document.querySelector("#messengers"),{linked:{telegram:{linked:true},max:{linked:true}},preferred_platform:"telegram"});'});
+    const messengers=page.locator('#messengers');const preferred=messengers.getByRole('button',{name:'Сделать основным MAX'});
+    const startWrites=writes.length;
+    response='unlinked';await preferred.click();await messengers.getByText('MAX ещё не подключён.',{exact:false}).waitFor();
+    assert.equal(await preferred.isEnabled(),true);
+    response='unknown';await preferred.click();await messengers.getByText(unknown,{exact:true}).waitFor();
+    response='network';await preferred.click();await messengers.getByText('Если включён VPN',{exact:false}).waitFor();
+    assert.match(await messengers.innerText(),/«Сделать основным»/);
+    response='ok';await page.evaluate(()=>{const original=window.fetch;window.fetch=async (...args)=>{
+      const result=await original(...args);
+      if(String(args[0]).endsWith('/messengers/preferred')){window.fetch=original;result.json=()=>Promise.reject(new TypeError('response stream closed'))}
+      return result;
+    }});
+    await preferred.click();await messengers.getByText('Если включён VPN',{exact:false}).waitFor();
+    assert.equal(writes.length,startWrites+4);
+    assert.equal(await preferred.isEnabled(),true);
+    await preferred.click();await messengers.getByRole('button',{name:'Сделать основным Telegram'}).waitFor();
+    assert.equal(writes.length,startWrites+5);
+    for(const write of writes.slice(startWrites))assert.deepEqual(write.body,{email:'fixture@example.invalid',platform:'max'});
+    console.log(JSON.stringify({status:'pass',scenarios:8,allRequestsSynthetic:true}));
   } finally {await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

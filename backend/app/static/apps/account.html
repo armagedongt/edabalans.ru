@@ -137,7 +137,37 @@
     showSettings(settingsFromUrl(),false);
   }
   function bindLogout(){var link=root.querySelector('.account-logout');if(!link)return;link.onclick=function(event){event.preventDefault();try{localStorage.removeItem('edabalans_identity_v1');localStorage.removeItem('dqs_email')}catch(error){}fetch(host+'/api/account-auth/logout',{method:'POST',credentials:'same-origin'}).finally(function(){location.assign('/lk')})}}
-  function messengerRequest(path,options){return fetch(host+'/api/masterclass'+path,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},options||{})).then(function(response){return response.json().then(function(payload){if(!response.ok)throw new Error(typeof payload.detail==='string'?payload.detail:'Не удалось обновить мессенджеры');return payload})})}
+  function messengerRequest(path,options){
+    var preferred=path==='/messengers/preferred';
+    function connectionError(cause){var error=new Error(cause.message,{cause:cause});error.connection=true;return error}
+    return fetch(host+'/api/masterclass'+path,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},options||{}))
+      .catch(function(cause){throw preferred?connectionError(cause):cause})
+      .then(async function(response){
+        if(!preferred)return response.json().then(function(payload){if(!response.ok)throw new Error(typeof payload.detail==='string'?payload.detail:'Не удалось обновить мессенджеры');return payload});
+        var payload;
+        try{payload=await response.json()}
+        catch(cause){
+          if(cause instanceof TypeError||cause.name==='AbortError')throw connectionError(cause);
+          var error=new Error('Некорректный ответ',{cause:cause});error.status=response.status;throw error;
+        }
+        if(!response.ok){var error=new Error(typeof payload?.detail==='string'?payload.detail:'Не удалось обновить мессенджеры');error.status=response.status;error.reason=payload?.detail?.reason;throw error}
+        return payload;
+      });
+  }
+  function preferredMessengerSaveError(error){
+    var retry='Нажмите «Сделать основным», чтобы повторить.';
+    if(error.connection||[408,504].includes(error.status))return 'Не удалось связаться с сайтом. Если включён VPN, попробуйте его отключить. '+retry;
+    if(error.status===409&&['TELEGRAM ещё не подключён','MAX ещё не подключён'].includes(error.message)){
+      var platform=error.message.startsWith('TELEGRAM')?'Telegram':'MAX';
+      return platform+' ещё не подключён. Закройте и снова откройте настройки, затем подключите мессенджер.';
+    }
+    if(error.status===422&&error.message==='unsupported messenger platform')return 'Выбранный мессенджер не поддерживается. Закройте и снова откройте настройки.';
+    if(error.status===401)return 'Требуется вход в личный кабинет. Войдите снова.';
+    if(error.status===403&&error.reason==='group_not_started')return 'Мастер-класс ещё не начался. Вы сможете выбрать мессенджер после открытия доступа.';
+    if(error.status===403)return 'Выбор основного мессенджера сейчас недоступен. Проверьте доступ к Мастер-классу.';
+    if(error.status===429)return 'Слишком много запросов. Подождите немного. '+retry;
+    return 'Неизвестная ошибка. Напишите мне.';
+  }
   function mountAccountDiscussionProfile(card){
     var form=card.querySelector('form'),status=card.querySelector('[data-profile-status]');
     var photo=form.elements.photo,remove=form.querySelector('[data-profile-remove]'),label=form.querySelector('[data-profile-photo-status]'),avatar=form.querySelector('img');
@@ -224,10 +254,11 @@
     });
     panel.querySelectorAll('[data-account-preferred]').forEach(function(button){
       button.onclick=function(){
-        button.disabled=true;
+        var status=panel.querySelector('[data-messenger-error]');
+        button.disabled=true;status.hidden=true;
         messengerRequest('/messengers/preferred',{method:'POST',body:JSON.stringify({email:identity.email,platform:button.dataset.accountPreferred})})
           .then(function(next){renderAccountMessengers(panel,next)})
-          .catch(function(error){var status=panel.querySelector('[data-messenger-error]');status.textContent=error.message;status.hidden=false;button.disabled=false});
+          .catch(function(error){status.textContent=preferredMessengerSaveError(error);status.hidden=false;button.disabled=false});
       };
     });
   }
