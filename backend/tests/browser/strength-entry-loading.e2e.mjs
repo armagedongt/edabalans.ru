@@ -33,8 +33,14 @@ for(const [width,mode,failure] of cases){
  const manager=mode==='manager'||mode==='own-manager';
  console.log('Strength entry case:',JSON.stringify({width,mode,failure}));
  const context=await browser.newContext({viewport:{width,height:900},hasTouch:width<=700,isMobile:width<=700,colorScheme:mode==='prefetched'&&width===360?'dark':'light'}),page=await context.newPage();let releaseInitial,releaseCatalog,timeoutIntercepted;
- let failedOnce=false,catalogFailures=1,mixedHistory=false;
+ let failedOnce=false,catalogFailures=1,mixedHistory=false,reloadFailure=false;
  const initialGate=new Promise(r=>{releaseInitial=r;}),catalogGate=new Promise(r=>{releaseCatalog=r;}),timeoutPhase=new Promise(r=>{timeoutIntercepted=r;});const reads=[],errors=[],exerciseMedia=[];
+ await page.addInitScript(()=>{
+  window.strengthReports=[];
+  window.EdabalansBrowserErrors={report(action,error,context){
+   window.strengthReports.push({action,surface:context.surface,status:error?.status,timeout:error?.timeout===true,noResponse:error?.noResponse===true});
+  }};
+ });
  page.on('pageerror',e=>errors.push(e.message));
  page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/assets/strength-exercises/'))exerciseMedia.push(request.url());});
  await page.route('**/*',async route=>{
@@ -58,6 +64,7 @@ for(const [width,mode,failure] of cases){
      warmup_rest:60,warmup_weight:.5,warmup_work_rpe:8,slowdown:{},met_base:5,recovery_percent:10,rounding_kcal:5},
     basal_profile:{gender:'Мужчина',weight:75,height:180,age:40,fat_percent:20}
    }});
+   if(reloadFailure&&u.searchParams.has('initial'))return route.fulfill({status:503,json:{ok:false,error:'Временно недоступно'}});
    if(u.searchParams.has('catalog_only')){if(failure==='catalog-failure'&&catalogFailures>0){catalogFailures--;failedOnce=true;return route.fulfill({status:503,json:{ok:false,error:'Временно не удалось загрузить каталог'}});}await catalogGate;}else{if((failure==='initial-network'||failure==='initial-timeout')&&!failedOnce){failedOnce=true;if(failure==='initial-network')return route.abort('failed');timeoutIntercepted();return;}await initialGate;}
    const type=u.searchParams.has('initial')?2:Number(u.searchParams.get('type'));
    if(mode==='prefetched'||mode==='window'){
@@ -194,7 +201,12 @@ for(const [width,mode,failure] of cases){
   await page.getByRole('button',{name:'Повторить',exact:true}).click();
  }
  releaseCatalog();await page.waitForTimeout(80);
- if(failure==='catalog-failure')await page.locator('.st-template-loading').waitFor({state:'detached'});
+ if(failure==='catalog-failure'){
+  await page.locator('.st-template-loading').waitFor({state:'detached'});
+  assert.deepEqual(await page.evaluate(()=>window.strengthReports.filter(item=>item.action==='app-load')),[{action:'app-load',surface:'strength',status:503,timeout:false,noResponse:false}]);
+ }else{
+  assert.equal(await page.evaluate(()=>window.strengthReports.filter(item=>item.action==='app-load').length),0);
+ }
  if(mode==='prefetched'){
   let mobileLayout=null;
   if(width===360){
@@ -421,6 +433,12 @@ for(const [width,mode,failure] of cases){
  }
  if(failure==='catalog-failure')assert.equal(reads.filter(r=>r.catalog_only==='1'&&r.type==='1').length,2);
  assert.deepEqual(errors,[]);
+ if(width===430&&mode==='direct'&&!failure){
+  reloadFailure=true;
+  await page.evaluate(()=>ST.reloadCurrent());
+  await page.locator('.st-error').filter({hasText:'Ошибка приложения'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.strengthReports.filter(item=>item.action==='app-load')),[{action:'app-load',surface:'strength',status:503,timeout:false,noResponse:false}]);
+ }
  results.push({width,mode,failure,initialTemplates:reads.filter(r=>r.initial).length,requestedCatalogues:reads.filter(r=>r.catalog_only).length});
  await context.close();
 }

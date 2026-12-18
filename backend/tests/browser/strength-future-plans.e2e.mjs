@@ -117,6 +117,13 @@ try {
       return route.fulfill({contentType:({js:'text/javascript',mjs:'text/javascript',css:'text/css',svg:'image/svg+xml',woff2:'font/woff2'})[extension]||'application/octet-stream',body:await readFile(asset)});
     }catch{return route.abort();}
   });
+  await page.addInitScript(()=>{
+    window.strengthReports=[];
+    window.EdabalansBrowserErrors={report(action,error,context){
+      window.strengthReports.push({action,surface:context.surface,status:error?.status,timeout:error?.timeout===true,noResponse:error?.noResponse===true});
+    }};
+  });
+  const reports=()=>page.evaluate(()=>window.strengthReports);
   await page.goto(origin+'/training?guided_start=0');
   const appSwitch=page.getByRole('button',{name:'Выбрать приложение',exact:true});
   await appSwitch.click();
@@ -410,6 +417,7 @@ try {
   await doneHeader.locator('.st-workout-minutes').waitFor();
   assert.equal(await doneHeader.locator('.st-workout-minutes').textContent(),'50');
   assert.equal(await doneHeader.locator('.st-workout-calories').count(),0);
+  assert.deepEqual((await reports()).filter(item=>item.action==='app-load'),[{action:'app-load',surface:'strength',status:503,timeout:false,noResponse:false}]);
   await doneHeader.click();
   await page.clock.install({time:new Date('2026-12-03T12:46:00Z')});
   await page.clock.pauseAt(new Date('2026-12-03T12:46:05Z'));
@@ -420,8 +428,10 @@ try {
     ['unavailable','56','Сервер временно недоступен. Попробуйте чуть позже и нажмите «Повторить».'],
     ['INVALID_WORKOUT_TIMER','52','Не удалось сохранить время начала или завершения тренировки. Напишите мне.'],
     ['auth','53','Нужно снова войти в личный кабинет.'],
+    ['Укажите фактическое время от 1 до 1440 минут','57','Укажите фактическое время от 1 до 1440 минут'],
     ['SYNTHETIC_INTERNAL_ERROR','54','Неизвестная ошибка. Напишите мне.'],
   ]){
+    const before=(await reports()).filter(item=>item.action==='app-save').length;
     saveFailure=failure;
     await page.setViewportSize({width:failure==='network'?430:1440,height:950});
     await page.getByRole('button',{name:'Ввести фактическое время'}).click();
@@ -438,6 +448,15 @@ try {
       await retryRequest;
       await saveStatus.getByRole('button',{name:'Повторить',exact:true}).waitFor();
     }
+    const failures=(await reports()).filter(item=>item.action==='app-save').slice(before);
+    assert.equal(failures.length,['auth','Укажите фактическое время от 1 до 1440 минут'].includes(failure)?0:1,JSON.stringify(failures));
+    if(failures.length){
+      assert.equal(failures[0].action,'app-save');
+      assert.equal(failures[0].surface,'strength');
+      assert.equal(failures[0].noResponse,failure==='network');
+      assert.equal(failures[0].timeout,failure==='timeout');
+      if(failure==='unavailable')assert.equal(failures[0].status,503);
+    }
     const notice=await saveStatus.textContent();
     assert(notice.includes(expected),notice);
     assert(!notice.includes('SYNTHETIC_INTERNAL_ERROR')&&!notice.includes('INVALID_WORKOUT_TIMER'),notice);
@@ -446,6 +465,7 @@ try {
     await saveStatus.getByRole('button',{name:'Повторить',exact:true}).click();
     await saveStatus.filter({hasText:'Сохранено'}).waitFor();
     assert.equal(sessions.find(row=>row.session_id==='done').actual_duration_minutes,Number(minutes));
+    assert.equal((await reports()).filter(item=>item.action==='app-save').length,before+failures.length);
   }
   await page.clock.resume();
   await page.locator('.st-workout-overview').getByRole('button',{name:'Закрыть',exact:true}).click();
@@ -453,11 +473,13 @@ try {
   const boardStatus=page.locator('#st-template-board-status');
   const templateName=page.getByRole('textbox',{name:'Название шаблона 1',exact:true});
   await templateName.waitFor();
+  const templateReportStart=(await reports()).length;
   saveFailure='SYNTHETIC_INTERNAL_ERROR';
   await templateName.fill('Верх проверка');await templateName.press('Tab');
   await boardStatus.getByRole('button',{name:'Повторить',exact:true}).waitFor();
   assert.match(await boardStatus.textContent(),/Неизвестная ошибка. Напишите мне\./);
   assert.equal(await templateName.inputValue(),'Верх проверка');
+  assert.equal((await reports()).slice(templateReportStart).filter(item=>item.action==='app-save').length,1);
   saveFailure=null;
   await boardStatus.getByRole('button',{name:'Повторить',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#st-template-board-status')?.textContent==='Сохранено');
@@ -470,10 +492,12 @@ try {
   await energyForm.waitFor();
   const energyStatus=energyForm.getByRole('status');
   for(const [failure,expected] of [['network','нажмите «Сохранить»'],['SYNTHETIC_INTERNAL_ERROR','Неизвестная ошибка. Напишите мне.']]){
+    const energyReportStart=(await reports()).length;
     saveFailure=failure;
     await energyForm.getByRole('button',{name:'Сохранить',exact:true}).click();
     await page.waitForFunction(text=>document.querySelector('form.st-energy-fields [role=status]')?.textContent.includes(text),expected);
     assert((await energyStatus.textContent()).includes(expected));
+    assert.equal((await reports()).slice(energyReportStart).filter(item=>item.action==='app-save').length,1);
   }
   saveFailure=null;
   await energyForm.getByRole('button',{name:'Сохранить',exact:true}).click();

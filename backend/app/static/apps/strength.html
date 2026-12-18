@@ -1726,7 +1726,7 @@ if(!root){
 }
 
 
-var initialLoadResolve,initialLoadReject;
+var initialLoadResolve,initialLoadReject,initialLoadCompleted=false;
 var initialLoadReady=new Promise(function(resolve,reject){initialLoadResolve=resolve;initialLoadReject=reject;});
 initialLoadReady.catch(function(){});
 if(window.EdabalansEmbed)window.EdabalansEmbed.waitUntilReady(root,initialLoadReady);
@@ -1860,6 +1860,33 @@ app.motivation =
    HTTP
 ========================================================= */
 
+function strengthHttpError(message,status){
+  return Object.assign(new Error(message),{status:status});
+}
+
+function reportStrengthFailure(action,error){
+  var status=error?.status;
+  if(error?.name==='AbortError'||(status>=400&&status<500&&status!==408))return false;
+  if(['STRENGTH_STATE_CONFLICT','STRENGTH_SESSION_NOT_FOUND',
+    'Укажите фактическое время от 1 до 1440 минут',
+    'В этой тренировке уже есть фактические данные.',
+    'Выберите сегодня или более позднюю дату для новой тренировки.',
+    'Категория общего упражнения задаётся в каталоге',
+    'Укажите категорию упражнения и единицу записи',
+    'Выберите сохранённую тренировку с датой',
+    'Упражнение уже отсутствует в исходной тренировке',
+    'Упражнение с данными тренера может перенести только тренер',
+    'В выбранной тренировке это упражнение уже есть',
+    'Введите корректный email','Этот email не найден в списке доступа',
+    'Личный кабинет недоступен','Для этого email нет доступа к приложению',
+    'Исторические покупки требуют проверки. Напишите мне, и я открою нужные программы.',
+    'Сначала примите дисклеймер и политику обработки данных в личном кабинете',
+    'Курс тренировок откроется после Мастер-класса'].includes(error?.message))return false;
+  if(!window.EdabalansBrowserErrors?.report)return false;
+  window.EdabalansBrowserErrors.report(action,error,{surface:'strength'});
+  return true;
+}
+
 function getApi(params){
 
   var query = [];
@@ -1899,23 +1926,19 @@ function getApi(params){
   )
   .then(function(response){
 
-    return response.json();
+    return response.json().then(function(data){
+      if(!response.ok||!data?.ok)throw strengthHttpError(data?.error||'Ошибка сервера',response.status);
+      return data;
+    },function(error){
+      if(!response.ok)throw strengthHttpError('Ошибка сервера',response.status);
+      throw error;
+    });
 
-  })
-  .then(function(data){
-
-    if(!data.ok){
-
-      throw new Error(
-        data.error ||
-        'Ошибка сервера'
-      );
-
-    }
-
-    return data;
-
-  }).catch(function(error){if(error.name==='AbortError')throw new Error('Сервер не ответил вовремя. Повторите загрузку.');throw error;}).finally(function(){clearTimeout(readTimer);});
+  }).catch(function(error){
+    if(error.name==='AbortError')throw Object.assign(new Error('Сервер не ответил вовремя. Повторите загрузку.'),{timeout:true});
+    if(error instanceof TypeError)error.noResponse=true;
+    throw error;
+  }).finally(function(){clearTimeout(readTimer);});
 
 }
 
@@ -1945,26 +1968,21 @@ function postApi(body){
       redirect:'follow'
     }
   )
-  .catch(function(error){
-    if(error.name==='AbortError')throw new Error('Сервер не ответил вовремя. Изменения ожидают повторного сохранения.');
-    if(error instanceof TypeError)throw new Error('Нет связи с сервером. Изменения ожидают повторного сохранения.');
-    throw error;
-  })
   .then(function(response){
-    if(response.status===401)throw new Error('Нужно снова войти в личный кабинет.');
-    if(response.status===403)throw new Error('Недостаточно прав для этого действия.');
-    if(response.status===429)throw new Error('Слишком много запросов. Попробуйте чуть позже.');
-    if([502,503,504].includes(response.status))throw new Error('Сервер временно недоступен.');
-    return response.json().catch(function(error){
-      if(error instanceof TypeError)throw new Error('Нет связи с сервером. Изменения ожидают повторного сохранения.');
+    if(response.status===401)throw strengthHttpError('Нужно снова войти в личный кабинет.',401);
+    if(response.status===403)throw strengthHttpError('Недостаточно прав для этого действия.',403);
+    if(response.status===429)throw strengthHttpError('Слишком много запросов. Попробуйте чуть позже.',429);
+    if([502,503,504].includes(response.status))throw strengthHttpError('Сервер временно недоступен.',response.status);
+    return response.json().then(function(data){
+      if(!response.ok||!data?.ok)throw strengthHttpError(typeof data?.error==='string'&&data.error?data.error:'Ошибка сервера',response.status);
+      return data;
+    },function(error){
+      if(!response.ok)throw strengthHttpError('Ошибка сервера',response.status);
       throw error;
     });
-  })
-  .then(function(data){
-    if(!data?.ok)throw new Error(typeof data?.error==='string'&&data.error?data.error:'Ошибка сервера');
-    return data;
   }).catch(function(error){
-    if(error.name==='AbortError')throw new Error('Сервер не ответил вовремя. Изменения ожидают повторного сохранения.');
+    if(error.name==='AbortError')throw Object.assign(new Error('Сервер не ответил вовремя. Изменения ожидают повторного сохранения.'),{timeout:true});
+    if(error instanceof TypeError)throw Object.assign(new Error('Нет связи с сервером. Изменения ожидают повторного сохранения.'),{noResponse:true});
     throw error;
   }).finally(function(){clearTimeout(timer);});
 
@@ -2753,7 +2771,7 @@ function loadClient(user){
   app.guidedPreviewId=null;
   app.energySnapshot=null;app.energyError=false;app.energyLoad=null;
   Object.keys(app.saveTimers).forEach(function(key){clearTimeout(app.saveTimers[key]);});
-  app.saveTimers={};app.sessionSaveQueues={};app.managerSavePending=null;app.templateSavePending=null;app.templateSaveRunning=false;app.saving=false;app.creatingSession=false;app.saveError='';
+  app.saveTimers={};app.sessionSaveQueues={};app.managerSavePending=null;app.templateSavePending=null;app.templateSaveRunning=false;app.templateFailureReported=false;app.saving=false;app.creatingSession=false;app.saveError='';
   app.modal=null;app.boardSearchType=null;app.boardSearchQuery='';app.boardScroll={left:0,top:0};app.boardError='';
   app.canCoach=user.can_coach===true;
   app.canCalculateProgression=user.can_calculate_progression===true;
@@ -2779,8 +2797,8 @@ function loadClient(user){
       app.axisTargetSession=null;
       app.axisPositions.workouts=1;
     }
-    app.mode='client';initializeGuidedStart();render();initialLoadResolve();refreshWorkoutEnergy();
-  }).catch(showFatal);
+    app.mode='client';initializeGuidedStart();render();initialLoadCompleted=true;initialLoadResolve();refreshWorkoutEnergy();
+  }).catch(function(error){if(generation===clientLoadGeneration)showFatal(error);});
 }
 
 function ensureTemplate(type){
@@ -2801,7 +2819,7 @@ function ensureTemplate(type){
     if(app.workoutType===type || app.allExercises)renderWithoutViewportJump();
     return workout;
   }).catch(function(error){
-    if(generation===clientLoadGeneration){app.templateErrors[type]=error.message || String(error);if(app.workoutType===type || app.allExercises)renderWithoutViewportJump();}
+    if(generation===clientLoadGeneration){reportStrengthFailure('app-load',error);app.templateErrors[type]=error.message || String(error);if(app.workoutType===type || app.allExercises)renderWithoutViewportJump();}
     throw error;
   }).finally(function(){if(generation===clientLoadGeneration)delete app.templateLoads[type];});
   app.templateLoads[type]=request;
@@ -3206,6 +3224,7 @@ function flushSessionSave(timerKey){
 
       app.saveError = '';
 
+      queue.reportedFailure=false;
       if(!queue.pending.length){ delete app.sessionSaveQueues[timerKey]; }
       if(!app.saving)showSavedStatus();
       renderSavingOnly();
@@ -3243,6 +3262,7 @@ function flushSessionSave(timerKey){
         queue.pending.unshift(body);
       }
       queue.retryCount = Number(queue.retryCount || 0)+1;
+      if(!queue.reportedFailure)queue.reportedFailure=reportStrengthFailure('app-save',error);
 
       app.saving =
         app.saveRequests > 0 ||
@@ -4721,6 +4741,7 @@ async function dateDraftWithQueuedPlans(day,date){
   app.startingDraft=true;
   root.inert=true;
   root.setAttribute('aria-busy','true');
+  var attemptedSave=false;
   try{
     var deadline=Date.now()+15000;
     while(app.saving||app.saveRequests||Object.keys(app.sessionSaveQueues).length||Object.values(app.progressionPanels).some(function(panel){return panel.loading;})){
@@ -4734,6 +4755,7 @@ async function dateDraftWithQueuedPlans(day,date){
     var body=sessionSaveBody(index,type);
     body.start_from_queue=true;
     body.session.date=date;
+    attemptedSave=true;
     var result=await postApi(body);
     if(!result.workout)throw new Error('Не удалось обновить очередь планов.');
     rememberUndo();
@@ -4749,6 +4771,7 @@ async function dateDraftWithQueuedPlans(day,date){
     app.modal=app.modal?.returnOverview||null;
     renderWithoutViewportJump();
   }catch(error){
+    if(attemptedSave)reportStrengthFailure('app-save',error);
     var message=root.querySelector('#st-session-date-error');
     if(message)message.textContent=error.message==='STRENGTH_STATE_CONFLICT'?'Тренировки изменились в другой вкладке. Обновите журнал и выберите дату снова.':saveFailureText(error.message,null);
   }finally{
@@ -5008,8 +5031,9 @@ function refreshWorkoutEnergy(){
     if(generation!==clientLoadGeneration)return;
     if(!response.rules||!response.version)throw new Error('Правила расчёта недоступны');
     app.energySnapshot=response;app.energyError=false;
-  }).catch(function(){
+  }).catch(function(error){
     if(generation!==clientLoadGeneration)return;
+    if(!app.energyError)reportStrengthFailure('app-load',error);
     app.energySnapshot=null;app.energyError=true;
   }).finally(function(){
     if(generation!==clientLoadGeneration)return;
@@ -5406,10 +5430,10 @@ function flushTemplateSave(){
   if(MANAGED_TARGET)body.target_user_id=MANAGED_TARGET;
   postApi(body).then(function(result){
     if(generation!==clientLoadGeneration)return;
-    app.version=Number(result.version || app.version);app.templateSaveRunning=false;app.saveError='';app.saving=!!app.templateSavePending || Object.keys(app.saveTimers).length>0 || app.saveRequests>0;
+    app.version=Number(result.version || app.version);app.templateSaveRunning=false;app.templateFailureReported=false;app.saveError='';app.saving=!!app.templateSavePending || Object.keys(app.saveTimers).length>0 || app.saveRequests>0;
     if(!app.saving)showSavedStatus();
     renderSavingOnly();flushTemplateSave();flushManagerSave();Object.keys(app.sessionSaveQueues).forEach(flushSessionSave);
-  }).catch(function(error){if(generation!==clientLoadGeneration)return;app.templateSaveRunning=false;var next=app.templateSavePending;app.templateSavePending=next||pending;if(next)next.workout_exercise_additions=(pending.workout_exercise_additions||[]).concat(next.workout_exercise_additions||[]);app.saving=false;app.saveError=String(error.message || error);renderTemplateError();});
+  }).catch(function(error){if(generation!==clientLoadGeneration)return;app.templateSaveRunning=false;var next=app.templateSavePending;app.templateSavePending=next||pending;if(next)next.workout_exercise_additions=(pending.workout_exercise_additions||[]).concat(next.workout_exercise_additions||[]);app.saving=false;app.saveError=String(error.message || error);if(!app.templateFailureReported)app.templateFailureReported=reportStrengthFailure('app-save',error);renderTemplateError();});
 }
 
 function renderTemplateError(){
@@ -6794,6 +6818,7 @@ function flushManagerSave(){
         flushManagerSave();
         return;
       }
+      if(!pending.reportedFailure)pending.reportedFailure=reportStrengthFailure('app-save',error);
       app.saveError = error.message || String(error);
       app.saving = true;
       renderManagerSavingOnly();
@@ -6802,8 +6827,9 @@ function flushManagerSave(){
       var newer=app.managerSavePending.find(function(item){return item.workoutType===pending.workoutType;});
       if(!newer){
         app.managerSavePending.unshift(pending);
-      }else if(pending.catalogBody.workout_exercise_additions){
-        newer.catalogBody.workout_exercise_additions=pending.catalogBody.workout_exercise_additions
+      }else{
+        if(pending.reportedFailure)newer.reportedFailure=true;
+        if(pending.catalogBody.workout_exercise_additions)newer.catalogBody.workout_exercise_additions=pending.catalogBody.workout_exercise_additions
           .concat(newer.catalogBody.workout_exercise_additions||[]);
       }
       if(hasSaveConflict()){ return; }
@@ -6950,6 +6976,7 @@ window.ST = {
       });});
       if(status.isConnected)status.textContent='Сохранено';
     }catch(error){
+      if(status.isConnected)reportStrengthFailure('app-save',error);
       if(status.isConnected)status.textContent=error.message==='STRENGTH_STATE_CONFLICT'?'Журнал изменился. Обновите страницу.':saveFailureText(error.message,'Сохранить');
     }finally{
       if(generation===clientLoadGeneration){
@@ -7008,13 +7035,17 @@ window.ST = {
         method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},
         body:JSON.stringify(body)
       });
-      var result = await response.json();
+      var result = await response.json().catch(function(error){
+        if(!response.ok)throw strengthHttpError(deliveryError,response.status);
+        throw error;
+      });
       if(!response.ok || result.ok!==true || !Array.isArray(result.message_ids) || !result.message_ids.length || ['telegram','max'].indexOf(result.platform)<0){
         if(typeof result.detail==='string')deliveryError=result.detail;
-        throw new Error(deliveryError);
+        throw strengthHttpError(deliveryError,response.status);
       }
       showDeliveryNotice((exerciseId?'План упражнения':'План тренировки')+' отправлен в '+(result.platform==='max'?'MAX':'Telegram')+'.',false);
     }catch(error){
+      reportStrengthFailure('app-action',error);
       showDeliveryNotice(deliveryError,true);
     }finally{
       app.telegramSending = false;
@@ -7172,6 +7203,7 @@ window.ST = {
       showSavedStatus();
       renderWithoutViewportJump();
     }catch(failure){
+      if(error.isConnected)reportStrengthFailure('app-save',failure);
       if(error.isConnected)error.textContent=failure.message==='STRENGTH_STATE_CONFLICT'?'Журнал изменился. Обновите страницу и повторите перенос.':saveFailureText(failure.message,null);
     }finally{root.inert=false;app.startingDraft=false;}
   },
@@ -7402,6 +7434,7 @@ window.ST = {
     })
     .catch(function(error){
 
+      reportStrengthFailure('app-save',error);
       errorMessage.textContent=error.message;
 
     });
@@ -7657,7 +7690,7 @@ window.ST = {
       state.application=model.planApplication(state.request,state.result);
       state.canApply=state.application.rows.some(function(row){return !!row;});
       if(state.canApply)ST.applyProgression(currentIndex,id);
-    }).catch(function(error){state.error='Не удалось выполнить расчёт. Попробуйте ещё раз.';}).finally(function(){
+    }).catch(function(error){if(app.progressionPanels[target.key]===state)reportStrengthFailure('app-action',error);state.error='Не удалось выполнить расчёт. Попробуйте ещё раз.';}).finally(function(){
       state.loading=false;
       if(app.progressionPanels[target.key]!==state)return;
       var currentIndex=currentWorkout().sessions.findIndex(function(session){return session.session_id===target.session.session_id;});
@@ -7696,7 +7729,7 @@ window.ST = {
       state.applied=true;state.canApply=false;
       if(changed || markGrowth)scheduleSave(index);
       renderWithoutViewportJump();
-    }catch(error){state.result=null;state.error=error.message;renderWithoutViewportJump();}
+    }catch(error){reportStrengthFailure('app-action',error);state.result=null;state.error=error.message;renderWithoutViewportJump();}
   },
 
   clearExercisePlan:function(id,index){
@@ -7978,6 +8011,7 @@ window.ST = {
       ST.openWorkoutOverview(index,{dataset:{}});
     }catch(error){
       if(app.modal===modal){
+        reportStrengthFailure('app-action',error);
         modal.error='Не удалось открыть шаблон. Повторите попытку.';
         renderWithoutViewportJump();
       }
@@ -9189,7 +9223,8 @@ document.addEventListener('keydown',function(event){
 ========================================================= */
 
 function showFatal(error){
-  initialLoadReject(error);
+  if(initialLoadCompleted)reportStrengthFailure('app-load',error);
+  else initialLoadReject(error);
 
   root.innerHTML =
     '<div class="st-error">'+
