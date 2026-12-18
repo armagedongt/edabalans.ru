@@ -8,6 +8,8 @@ const accountHtml = await readFile(new URL('../../app/static/apps/account.html',
 const courseHtml = await readFile(new URL('../../app/static/masterclass-first-days-preview.html', import.meta.url), 'utf8')
 const messengerConnection = await readFile(new URL('../../app/static/messenger-connection.mjs', import.meta.url), 'utf8')
 const questionnaireJs = await readFile(new URL('../../app/static/masterclass.js', import.meta.url), 'utf8')
+const feedbackJs = await readFile(new URL('../../app/static/masterclass-feedback.js', import.meta.url), 'utf8')
+const feedbackCss = await readFile(new URL('../../app/static/masterclass-feedback.css', import.meta.url), 'utf8')
 const tariffCardsJs = await readFile(new URL('../../app/static/homepage-tariff-cards.js',import.meta.url),'utf8')
 const tariffTemplate = await readFile(new URL('../../app/static/homepage-preview/release-candidate.html',import.meta.url),'utf8')
 const tariffCardsHtml = tariffTemplate.split('<!-- library:tariff-card-markup:start -->')[1].split('<!-- library:tariff-card-markup:end -->')[0]
@@ -283,12 +285,17 @@ try {
     const questionnaireStepIndex=(delays.manifest||manifest).days[0].steps.findIndex(step=>step.kind==='questionnaire')
     const faults = []
     let preferredMessenger='telegram'
+    let feedbackAccepted=false
     await native.addInitScript(()=>{
       window.loaderCounts=[]
       window.reportedBrowserErrors=[]
       window.EdabalansBrowserErrors={report(action,error,context){window.reportedBrowserErrors.push({action,message:error.message,...context})}}
       new MutationObserver(()=>loaderCounts.push(document.querySelectorAll('.ed-loading-screen,.ed-loading-inline').length)).observe(document,{childList:true,subtree:true})
     })
+    if(delays.bodyReadFailure)await native.addInitScript(kind=>{
+      const original=Response.prototype.json;let failed=false
+      Response.prototype.json=function(){if(!failed&&this.url.endsWith('/answer')){failed=true;return Promise.reject(kind==='transport'?new TypeError('Body stream interrupted'):new SyntaxError('Malformed JSON'))}return original.call(this)}
+    },delays.bodyReadFailure)
     native.on('pageerror',e=>faults.push(String(e)))
     native.on('console',message=>{if(message.type()==='warning')console.error(message.text())})
     await native.route('**/*', async route => {
@@ -317,6 +324,8 @@ try {
       if(path==='/assets/account-theme.js')return route.fulfill({contentType:'application/javascript',body:accountThemeJs})
       if(path==='/assets/app-client-picker.mjs')return route.fulfill({contentType:'application/javascript',body:clientPickerJs})
       if(path==='/assets/masterclass.js')return route.fulfill({contentType:'application/javascript',body:questionnaireJs})
+      if(delays.feedback&&path==='/assets/masterclass-feedback.js')return route.fulfill({contentType:'application/javascript',body:feedbackJs})
+      if(delays.feedback&&path==='/assets/masterclass-feedback.css')return route.fulfill({contentType:'text/css',body:feedbackCss})
       if(path==='/assets/homepage-tariff-cards.js')return route.fulfill({contentType:'application/javascript',body:tariffCardsJs})
       if(path==='/assets/homepage-tariff-cards.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:tariffCardsHtml})
       if(path==='/api/pricing/site')return route.fulfill({json:{tariffs:[{code:'site.masterclass.basic',name:'Минимальный',sale_amount:7800,benefits:[{icon:'book',text:'Основная программа Мастер-класса'}]}]}})
@@ -388,13 +397,34 @@ try {
       }
       if(path==='/api/masterclass/account-offers'){if(delays.offers)await delays.offers.promise;return route.fulfill({json:{focusable_product_codes:['calories'],product_presentations:{calories:{name:'Калорийный курс',description:'Программа курса',features:[],program:[]}},product_offer_actions:{calories:[{composition:'single',offer_code:'single:calories',title:'Калорийный курс',price:2900}]}}})}
       if(path==='/api/masterclass/course/manifest')return route.fulfill({json:delays.manifest||manifest})
-      if(path==='/api/masterclass/course')return route.fulfill({json:delays.progress||progress})
+      if(path==='/api/masterclass/course'){
+        requests.progressReads=(requests.progressReads||0)+1
+        const payload=structuredClone(delays.progress||progress)
+        if(delays.feedback){payload.feedback_pulse=feedbackAccepted?null:delays.feedback;if(feedbackAccepted)payload.days[4].completed=true}
+        return route.fulfill({json:payload})
+      }
+      if(delays.feedback&&path==='/api/masterclass/course/feedback/5'){
+        requests.feedback=(requests.feedback||0)+1
+        if(requests.feedback===1){feedbackAccepted=Boolean(delays.feedbackCommitted);return route.abort('timedout')}
+        if(delays.feedbackRetryRejected&&requests.feedback===2)return route.fulfill({status:422,json:{detail:'Invalid feedback answers'}})
+        feedbackAccepted=true
+        const payload=structuredClone(delays.progress||progress);payload.days[4].completed=true;payload.feedback_pulse=null
+        return route.fulfill({json:payload})
+      }
       if(/\/steps\/\d+\/complete$/.test(path)){
         const index=Number(path.match(/\/steps\/(\d+)\/complete$/)[1])
+        requests.completeAttempts=(requests.completeAttempts||0)+1
+        if(delays.failFirstCompletion&&requests.completeAttempts===1)return route.abort('timedout')
         if(path.includes('/days/1/')&&index>questionnaireStepIndex&&!completedSteps.has(questionnaireStepIndex))return route.fulfill({status:409,json:{detail:{reason:'previous_step_not_completed'}}})
         completedSteps.add(index);requests.completed++;
         const updated=structuredClone(delays.progress||progress)
-        updated.days[0].completed_steps=[...completedSteps]
+        const day=Number(path.match(/\/days\/(\d+)\//)[1]);updated.days[day-1].completed_steps=day===1?[...completedSteps]:[...new Set([...updated.days[day-1].completed_steps,index])]
+        return route.fulfill({json:updated})
+      }
+      if(delays.failDayOpen&&path==='/api/masterclass/course/days/2/open'){
+        requests.dayOpen=(requests.dayOpen||0)+1
+        if(requests.dayOpen===1)return delays.failDayOpen==='network'?route.abort('timedout'):route.fulfill({status:500,json:{detail:'Internal day-open failure'}})
+        const updated=structuredClone(delays.progress||progress);updated.days[1].opened=true;updated.current_day=2
         return route.fulfill({json:updated})
       }
       if(path.endsWith('/task/open')){
@@ -414,6 +444,7 @@ try {
         if(path.endsWith('/answer')){
           requests.answers.push(route.request().postDataJSON())
           if(delays.answerSave&&requests.answers.length===1)await delays.answerSave.promise
+          if(delays.abortFirstAnswer&&requests.answers.length===1)return route.abort('timedout')
           return route.fulfill({status:delays.failAnswer?500:200,json:delays.failAnswer?{detail:'Save failed'}:{ok:true}})
         }
         if(path.endsWith('/submit')){
@@ -958,6 +989,35 @@ try {
     await native.close()
   }
 
+  const messengerRetry=await nativePage('?course_day=1',{progress:messengerProgress,failFirstCompletion:true,messengers:{preferred_platform:'telegram',require_link:false,require_preferred:false,linked:{telegram:{linked:true,preferred:true},max:{linked:false,preferred:false}}}})
+  const messengerErrors=[]
+  messengerRetry.native.on('dialog',async dialog=>{messengerErrors.push(dialog.message());await dialog.dismiss()})
+  await messengerRetry.native.locator('#day [data-step="'+messengerIndex+'"]').click()
+  await messengerRetry.native.locator('#messenger-recheck').waitFor({state:'visible'})
+  assert.match(messengerErrors[0],/VPN.*Проверить ещё раз/)
+  assert.equal(await messengerRetry.native.locator('#messenger-close').isDisabled(),true)
+  await messengerRetry.native.locator('#messenger-recheck').click()
+  await messengerRetry.native.waitForFunction(()=>!document.querySelector('#messenger-close').disabled)
+  assert.equal(messengerRetry.requests.completeAttempts,2)
+  assert.equal(messengerRetry.requests.completed,1)
+  await messengerRetry.native.close()
+
+  for(const failure of ['network','server']){
+    const dayOpenProgress=structuredClone(progress);dayOpenProgress.current_day=1;dayOpenProgress.days[1].opened=false
+    const dayOpen=await nativePage('?course_day=1',{progress:dayOpenProgress,failDayOpen:failure})
+    const messages=[];dayOpen.native.on('dialog',async dialog=>{messages.push(dialog.message());await dialog.dismiss()})
+    const dayButton=dayOpen.native.locator('#days .day-button[data-day="2"]')
+    await dayButton.click()
+    await waitUntil(()=>messages.length===1)
+    if(failure==='network')assert.match(messages[0],/VPN.*Оглавление.*день 2/)
+    else assert.equal(messages[0],'Неизвестная ошибка. Напишите мне.')
+    assert.equal(await dayOpen.native.locator('#days .day-button[data-day="1"]').evaluate(el=>el.classList.contains('active')),true)
+    await dayButton.click()
+    await dayOpen.native.waitForFunction(()=>document.querySelector('#days .day-button[data-day="2"]').classList.contains('active'))
+    assert.equal(dayOpen.requests.dayOpen,2)
+    await dayOpen.native.close()
+  }
+
   const recipeIncompleteProgress=structuredClone(progress)
   Object.assign(recipeIncompleteProgress.days[5],{opened:true,can_open:true,completed:false,completed_at:null})
   const recipeIncomplete=await nativePage('?course_day=6&theme=light',{progress:recipeIncompleteProgress})
@@ -1131,7 +1191,7 @@ try {
   assert.equal(await emptyMdForm.native.locator('#questionnaire-lead').isVisible(),false,'Deleting MD prelude must not resurrect legacy prose')
   await emptyMdForm.native.close()
   const standalone=await browser.newPage()
-  let standaloneCopy=mdCopy
+  let standaloneCopy=mdCopy, standaloneAnswers=[], standaloneSubmissions=0
   await standalone.route(origin+'/**',route=>{
     const path=new URL(route.request().url()).pathname
     if(path==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:'<link rel="stylesheet" href="/masterclass.css"><link rel="stylesheet" href="/person.css"><div id="onboarding-questionnaire-app"></div><script>window.EdabalansAppContext={app:"onboarding-questionnaire"};window.EdabalansIdentity={email:"reader@example.test"}</script><script src="/person.js"></script><script src="/questionnaire.js"></script>'})
@@ -1140,6 +1200,14 @@ try {
     if(path==='/masterclass.css')return route.fulfill({contentType:'text/css',body:standaloneCss})
     if(path==='/questionnaire.js')return route.fulfill({contentType:'application/javascript',body:questionnaireJs})
     if(path==='/api/masterclass/questionnaires/onboarding')return route.fulfill({json:{questions:mdQuestions,copy:standaloneCopy,personFields,personParameters}})
+    if(path==='/api/masterclass/questionnaires/onboarding/answer'){
+      standaloneAnswers.push(route.request().postDataJSON())
+      return standaloneAnswers.length===1?route.abort('timedout'):route.fulfill({json:{ok:true}})
+    }
+    if(path==='/api/masterclass/questionnaires/onboarding/submit'){
+      standaloneSubmissions++
+      return standaloneSubmissions===1?route.fulfill({status:500,json:{detail:'Save failed'}}):route.fulfill({json:{messenger_link_status:'queued'}})
+    }
     return route.fulfill({contentType:'text/css',body:''})
   })
   await standalone.goto(origin,{waitUntil:'domcontentloaded'})
@@ -1153,6 +1221,19 @@ try {
   await standalone.reload({waitUntil:'domcontentloaded'})
   await standalone.locator('#mc-submit').waitFor()
   assert.equal(await standalone.locator('.lead').isVisible(),false)
+  await standalone.locator('textarea').fill('Новый ответ')
+  await standalone.locator('#mc-status').getByRole('button',{name:'Повторить'}).waitFor()
+  assert.match(await standalone.locator('#mc-status').innerText(),/VPN/)
+  await standalone.locator('#mc-status').getByRole('button',{name:'Повторить'}).click()
+  await standalone.waitForFunction(()=>document.querySelector('#mc-status').textContent==='Ответы сохранены')
+  assert.deepEqual(standaloneAnswers.map(item=>item.answer_text),['Новый ответ','Новый ответ'])
+  assert.equal(standaloneSubmissions,0)
+  await standalone.locator('#mc-submit').click()
+  await standalone.waitForFunction(()=>document.querySelector('#mc-status').textContent==='Неизвестная ошибка. Напишите мне.')
+  assert.equal(await standalone.locator('textarea').inputValue(),'Новый ответ')
+  await standalone.locator('#mc-submit').click()
+  await standalone.getByRole('heading',{name:'Анкета отправлена'}).waitFor()
+  assert.equal(standaloneSubmissions,2)
   await standalone.close()
   const questionnaire=barrier()
   const form=await nativePage('?course_day=1&course_material=day-01-questionnaire',{questionnaire})
@@ -1241,10 +1322,72 @@ try {
   assert.equal(await failedForm.native.locator('#questionnaire-continue').isDisabled(),true)
   failedSave.release()
   await waitUntil(()=>saveErrors.length===1)
-  assert.match(saveErrors[0],/Save failed/)
+  assert.equal(saveErrors[0],'Неизвестная ошибка. Напишите мне.')
+  assert.equal(await failedForm.native.locator('textarea').inputValue(),'Ответ')
+  assert.equal(await failedForm.native.locator('#q-submit').isEnabled(),true)
   assert.equal(failedForm.requests.submitted,0)
   assert.equal(failedForm.requests.completed,0)
   await failedForm.native.close()
+
+  const retryForm=await nativePage('?course_day=1&course_material=day-01-questionnaire',{
+    abortFirstAnswer:true,progress:unanswered,questions:[{code:'main_request',title:'Главный запрос',prompt:'',answer:''}],
+  })
+  await retryForm.native.locator('textarea').fill('Черновик ответа')
+  const answerRetry=retryForm.native.locator('#q-status').getByRole('button',{name:'Повторить'})
+  await answerRetry.waitFor()
+  assert.match(await retryForm.native.locator('#q-status').innerText(),/VPN/)
+  assert.equal(await retryForm.native.locator('textarea').inputValue(),'Черновик ответа')
+  await answerRetry.click()
+  await retryForm.native.waitForFunction(()=>document.querySelector('#q-status').textContent==='Ответы сохранены')
+  assert.deepEqual(retryForm.requests.answers.map(item=>item.answer_text),['Черновик ответа','Черновик ответа'])
+  assert.equal(retryForm.requests.submitted,0,'Retry must only save the answer, not send the questionnaire')
+  await retryForm.native.close()
+
+  for(const failure of ['transport','malformed']){
+    const bodyForm=await nativePage('?course_day=1&course_material=day-01-questionnaire',{bodyReadFailure:failure,progress:unanswered,questions:[{code:'main_request',title:'Главный запрос',prompt:'',answer:''}]})
+    await bodyForm.native.locator('textarea').fill('Новый черновик')
+    const retry=bodyForm.native.locator('#q-status').getByRole('button',{name:'Повторить'})
+    await retry.waitFor()
+    const message=await bodyForm.native.locator('#q-status').innerText()
+    if(failure==='transport')assert.match(message,/VPN/)
+    else{assert.match(message,/Неизвестная ошибка\. Напишите мне\./);assert.doesNotMatch(message,/VPN|Malformed JSON/)}
+    await retry.click()
+    await bodyForm.native.waitForFunction(()=>document.querySelector('#q-status').textContent==='Ответы сохранены')
+    assert.equal(bodyForm.requests.submitted,0)
+    await bodyForm.native.close()
+  }
+
+  for(const committed of [false,true]){
+    const feedbackForm=await nativePage('?course_day=5',{
+      feedbackCommitted:committed,feedbackRetryRejected:!committed,feedback:{day:5,title:'Опрос',intro:'Ответьте',comment:'Комментарий',questions:[{code:'answer',type:'choice',title:'Вопрос',options:['Да','Нет']}]},
+    })
+    await feedbackForm.native.locator('.mc-feedback').waitFor({state:'visible'})
+    await feedbackForm.native.getByRole('radio',{name:'Да'}).click()
+    await feedbackForm.native.locator('#mc-feedback-comment').fill('Черновик комментария')
+    const feedbackSubmit=feedbackForm.native.getByRole('button',{name:'Отправить и продолжить'})
+    await feedbackSubmit.click()
+    await feedbackForm.native.locator('.mc-feedback-error').waitFor({state:'visible'})
+    assert.match(await feedbackForm.native.locator('.mc-feedback-error').innerText(),/VPN/)
+    const comment=feedbackForm.native.locator('#mc-feedback-comment')
+    assert.equal(await comment.inputValue(),'Черновик комментария')
+    assert.equal(await comment.isDisabled(),true,'An uncertain feedback result freezes the submitted draft')
+    assert.equal(await feedbackForm.native.getByRole('radio',{name:'Нет'}).isDisabled(),true)
+    await assert.rejects(comment.fill('Новая правка',{timeout:300}))
+    assert.equal(await comment.inputValue(),'Черновик комментария','An attempted edit cannot silently be discarded after progress reconciliation')
+    const readsBeforeRetry=feedbackForm.requests.progressReads
+    await feedbackSubmit.click()
+    if(!committed){
+      await feedbackForm.native.waitForFunction(()=>!document.querySelector('#mc-feedback-comment').disabled)
+      assert.equal(feedbackForm.requests.feedback,2)
+      assert.equal(await comment.inputValue(),'Черновик комментария')
+      await comment.fill('Исправленный комментарий')
+      await feedbackSubmit.click()
+    }
+    await feedbackForm.native.locator('.mc-feedback').waitFor({state:'hidden'})
+    assert.equal(feedbackForm.requests.progressReads,readsBeforeRetry+1,'Retry first verifies saved course progress')
+    assert.equal(feedbackForm.requests.feedback,committed?1:3,'An already accepted feedback must never be resubmitted')
+    await feedbackForm.native.close()
+  }
 
   const firstArticle=barrier()
   const tutorial=await nativePage('?course_day=1&course_material=day-01-article-tutorial',{article:firstArticle})
@@ -1268,6 +1411,22 @@ try {
   assert.equal(await dqs.native.locator('#count .material-meta-time').count(),0,'A zero-minute application must not show time in the open material header')
   assert.deepEqual(dqs.faults,[])
   await dqs.native.close()
+
+  const dqsRetryProgress=structuredClone(progress)
+  const dqsIndex=manifest.days[3].steps.findIndex(step=>step.id==='day-04-dqs')
+  dqsRetryProgress.days[3].completed_steps=Array.from({length:dqsIndex},(_,index)=>index)
+  const dqsRetry=await nativePage('?course_day=4&course_material=day-04-dqs',{progress:dqsRetryProgress,failFirstCompletion:true})
+  await dqsRetry.native.locator('#dqs-open-app').click()
+  await dqsRetry.native.locator('#dqs-panel').waitFor({state:'visible'})
+  await dqsRetry.native.evaluate(()=>window.dispatchEvent(new CustomEvent('edabalans:app-completed',{detail:{app:'dqs',completion:'tutorial'}})))
+  const retryDqs=dqsRetry.native.locator('#dqs-completion-status').getByRole('button',{name:'Повторить'})
+  await retryDqs.waitFor()
+  assert.match(await dqsRetry.native.locator('#dqs-completion-status').innerText(),/VPN/)
+  await retryDqs.click()
+  await dqsRetry.native.locator('#dqs-completion-status').waitFor({state:'hidden'})
+  assert.equal(dqsRetry.requests.completeAttempts,2,'Retry saves the one existing DQS tutorial event without requesting a second tutorial')
+  assert.equal(dqsRetry.requests.completed,1)
+  await dqsRetry.native.close()
 
   const special=barrier()
   const offer=await nativePage('?course_day=1&course_material=day-01-offer',{special})
