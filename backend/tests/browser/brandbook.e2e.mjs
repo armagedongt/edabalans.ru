@@ -9,6 +9,7 @@ const {chromium} = playwright.chromium ? playwright : playwright.default;
 const staticRoot = fileURLToPath(new URL('../../app/static/', import.meta.url));
 const origin = process.env.QA_BASE_URL || 'http://brandbook.test';
 const messengersOnly = process.env.QA_FOCUS === 'messengers';
+const cardOnly = process.env.QA_FOCUS === 'card-description';
 assert.ok(!messengersOnly || process.env.QA_BASE_URL, 'Messenger smoke requires a real FastAPI QA_BASE_URL');
 const entry = '/preview/app-visual-catalog/brandbook';
 const evidenceRoot = process.env.QA_OUT;
@@ -18,7 +19,7 @@ await mkdir(run, {recursive:true});
 // Baseline widths and both sides of the course layout (480) and owner's
 // full-screen documents dialog (600) breakpoints. No production services run.
 const adminOnly = process.env.QA_FOCUS === 'admin';
-const widths = messengersOnly ? [360,430,560,561,647,648,649,650,651,768,1440] : adminOnly ? [360,430,679,680,681,768,949,950,951,1440] : [360,430,479,480,481,599,600,601,679,680,681,720,721,768,949,950,951,1440];
+const widths = cardOnly ? [360,390,430,768,1440] : messengersOnly ? [360,430,560,561,647,648,649,650,651,768,1440] : adminOnly ? [360,430,679,680,681,768,949,950,951,1440] : [360,430,479,480,481,599,600,601,679,680,681,720,721,768,949,950,951,1440];
 const baseline = new Set([360,430,768,1440]);
 const results = [];
 const brandbook = await readFile(path.join(staticRoot,'app-visual-catalog','brandbook.html'));
@@ -84,6 +85,31 @@ try {
       assert.ok(font.loaded>0&&font.available&&font.body.includes('Manrope'),'Real local Manrope is loaded before geometry checks');row.font=font;
       const initial=await page.evaluate(()=>({body:document.body.scrollWidth,viewport:document.documentElement.clientWidth}));
       assert.ok(initial.body<=initial.viewport+1,'Ordinary examples do not create page-wide horizontal scrolling: '+JSON.stringify(initial));row.page=initial;
+      if(!messengersOnly&&!adminOnly){
+        const card=page.locator('#card-description article');
+        const geometry=await card.evaluate(el=>{
+          const [title,status,description]=el.children;
+          const rect=node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};};
+          const style=getComputedStyle(el),desc=rect(description),range=document.createRange();
+          range.selectNodeContents(description);
+          return {title:rect(title),status:rect(status),description:desc,card:rect(el),
+            inset:parseFloat(style.paddingLeft)+parseFloat(style.borderLeftWidth),
+            descriptionFont:getComputedStyle(description).fontSize,bodyFont:getComputedStyle(document.body).fontSize,
+            textRight:Math.max(...Array.from(range.getClientRects(),r=>r.right)),
+            overflow:description.scrollWidth>description.clientWidth||el.scrollWidth>el.clientWidth};
+        });
+        const {title,status,description,card:outer,inset}=geometry;
+        assert.ok(title.right<=status.left+1&&description.top>=Math.max(title.bottom,status.bottom)-1,'Header and description are separate, non-overlapping rows');
+        assert.ok(Math.abs(description.left-outer.left-inset)<=1&&Math.abs(outer.right-inset-description.right)<=1,'Whole-card description spans both columns');
+        assert.ok(geometry.textRight>status.left&&!geometry.overflow,'Long text uses space below the status and stays within the card');
+        assert.equal(geometry.descriptionFont,geometry.bodyFont,'Description preserves body type size');
+        row.cardDescription=geometry;
+        if(cardOnly||baseline.has(width))await screenshot(page,width+'-card-description',page.locator('#card-description'));
+        if(cardOnly){
+          assert.equal(mutations.length,0);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
+          row.status='passed';row.requests=requests;results.push(row);console.log(width+': whole-card description geometry passed');continue;
+        }
+      }
       if(messengersOnly){
         const section=page.locator('#messengers'),frameElement=section.locator('iframe'),frame=frameElement.contentFrame();
         assert.equal(await frameElement.getAttribute('sandbox'),'','Demo grants no script, popup or navigation privileges');

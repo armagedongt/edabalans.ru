@@ -81,6 +81,8 @@
     .sample{display:grid;gap:4px;padding-block:10px;border-bottom:1px solid var(--ed-status-closed-line)}
     .sample:last-child{border-bottom:0;padding-bottom:0}
     .sample p{margin:0}
+    .card-description-demo{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:start;gap:8px 12px;width:min(100%,560px);padding:12px;border:1px solid var(--ed-work-border);border-radius:var(--example-radius)}
+    .card-description-demo p{grid-column:1/-1}
     .compact-example{min-height:var(--ed-compact-action-height);border-radius:var(--ed-compact-action-radius);font-size:13px;font-weight:750}
     .course-demo{display:grid;grid-template-columns: minmax(0, .8fr) minmax(0,1.2fr);gap:10px;margin-top:12px}
     .course-sidebar{padding:12px;border-radius:var(--example-radius);background:var(--ed-course-sidebar);color:#fff}
@@ -296,6 +298,15 @@
         <div class="line"><button class="status-button status-cabinet" type="button">Открыть</button><button class="status-button status-cabinet" type="button">Дополнительная помощь вашему похудению</button><button class="status-button status-cabinet" type="button">Начать</button></div>
         <p>«Начать» показана в той же форме, что «Открыть» и «Дополнительная помощь»: 48 px, скругление 8 px, белый Manrope. В компактном ЛК курс открывается по рабочей синей стрелке.</p>
       </div>
+        <div class="sample" id="card-description">
+          <h3>Карточка с описанием на всю ширину</h3>
+          <article class="card-description-demo">
+            <strong>Отчёт за выбранный период</strong>
+            <span class="status-button status-create">Готов</span>
+            <p>В отчёте собраны записи за выбранный период. Проверьте даты и состав данных перед использованием отчёта. Если период нужно изменить, вернитесь к фильтрам и сформируйте отчёт заново.</p>
+          </article>
+          <p>Описание всей карточки занимает следующую строку, включая пространство под ценой, статусом или действием. Размер текста сохраняется. Самостоятельные содержательные колонки могут оставаться раздельными.</p>
+        </div>
       <div class="sample">
         <h3>Главная и интенсив</h3>
         <div class="public-samples">
