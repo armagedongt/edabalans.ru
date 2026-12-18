@@ -107,8 +107,17 @@
     return dialog;
   }
   function reportCheckout(action, error) {
-    if (error?.status >= 400 && error.status < 500 && ![404, 408].includes(error.status)) return;
     var diagnostic = error;
+    // The payment API also returns 422 for internal configuration failures.
+    if (action === 'checkout-start' && error?.status === 422 && [
+        'Не заполнены реквизиты магазина Robokassa',
+        'Не поддерживается алгоритм подписи Robokassa',
+        'Не заполнена ставка налога для чека Robokassa',
+        'Не настроен сертификат ResultUrl2',
+        'Сертификат ResultUrl2 не содержит RSA-ключ',
+        'Заказ Robokassa сформирован не полностью',
+      ].includes(error.detail)) diagnostic = {status: 500};
+    if (diagnostic?.status >= 400 && diagnostic.status < 500 && ![404, 408].includes(diagnostic.status)) return;
     if (error?.name === 'TypeError' && (error.status < 400 || (!error.status && error.questionnaireConnectionFailed))) {
       diagnostic = {noResponse: true};
     }
