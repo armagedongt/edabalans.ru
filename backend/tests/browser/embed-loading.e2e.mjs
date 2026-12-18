@@ -425,6 +425,8 @@ try {
         requests.dayOpen=(requests.dayOpen||0)+1
         if(requests.dayOpen===1)return delays.failDayOpen==='network'?route.abort('timedout'):route.fulfill({status:500,json:{detail:'Internal day-open failure'}})
         const updated=structuredClone(delays.progress||progress);updated.days[1].opened=true;updated.current_day=2
+        // Subsequent task-open/progress reads must see the committed day-open response.
+        delays.progress=updated
         return route.fulfill({json:updated})
       }
       if(path.endsWith('/task/open')){
