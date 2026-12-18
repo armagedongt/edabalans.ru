@@ -14,7 +14,8 @@ class DqsTutorialRuntimeTests(unittest.TestCase):
         script = r"""
 const fs = require('fs'), vm = require('vm'), assert = require('assert/strict');
 const html = fs.readFileSync('backend/app/static/apps/dqs.html', 'utf8');
-const source = html.slice(html.indexOf('function tutorialStorageKey()'), html.indexOf('function renderTutorial()'));
+const saveErrorSource = html.slice(html.indexOf('function dqsSaveError('), html.indexOf('function getPortionStepScore('));
+const source = saveErrorSource + html.slice(html.indexOf('function tutorialStorageKey()'), html.indexOf('function renderTutorial()'));
 assert.ok(source.length > 100);
 function browser(completed=false, brokenStorage=false) {
   const storage = new Map(), timers = [], events = [], alerts = [];
@@ -67,6 +68,10 @@ function browser(completed=false, brokenStorage=false) {
   failed.c.tutorialStep=2; await failed.c.tutorialNext();
   assert.equal(failed.c.closed,0); assert.equal(failed.events.length,0);
   assert.equal(failed.c.currentUser.tutorialCompleted,false); assert.equal(failed.alerts.length,1);
+  assert.equal(failed.alerts[0], 'Неизвестная ошибка. Напишите мне.');
+  failed.c.api=async()=>{throw Object.assign(Error('technical'),{timeout:true})};
+  await failed.c.tutorialNext();
+  assert.match(failed.alerts[1],/VPN.*Начать/); assert.equal(failed.events.length,0);
   const readonly=browser(); readonly.c.APP_CONTEXT.readOnly=true;
   await readonly.c.completeTutorial();
   assert.equal(readonly.events.length,0); assert.equal(readonly.c.currentUser.tutorialCompleted,false);

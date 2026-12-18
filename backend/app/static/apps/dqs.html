@@ -623,6 +623,8 @@ body{
 }
 
 .dqs-save-status[data-state="offline"]{
+  font-size:12px;
+  line-height:16px;
   color:#8a501b;
 }
 
@@ -2050,6 +2052,7 @@ let savingDays = {};
 
 let saveTimer = null;
 let saveStatusText = '';
+let failedDays = {};
 let savedStatusTimer;
 APP_CONTEXT.canSwitchClient = () => !Object.values(dirtyDays).some(Boolean) && !Object.values(savingDays).some(Boolean);
 
@@ -2228,14 +2231,15 @@ function api(params){
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify(params)
       }
-    ).then(async response => {
-      const payload = await response.json();
-      if(!response.ok){
-        throw new Error(
-          payload.detail ||
-          payload.error ||
-          'Не удалось выполнить запрос'
-        );
+    ).catch(error => {
+      error.noResponse = true;
+      throw error;
+    }).then(async response => {
+      const payload = await response.json().catch(() => null);
+      if(!response.ok || !payload){
+        const error = new Error(payload?.detail || payload?.error || 'Не удалось выполнить запрос');
+        error.status = response.status;
+        throw error;
       }
       return payload;
     });
@@ -2279,9 +2283,7 @@ function api(params){
             cleanup();
 
             reject(
-              new Error(
-                'Сервис не ответил'
-              )
+              Object.assign(new Error('Сервис не ответил'), {timeout:true})
             );
 
           },
@@ -2323,9 +2325,7 @@ function api(params){
           cleanup();
 
           reject(
-            new Error(
-              'Ошибка связи с сервисом'
-            )
+            Object.assign(new Error('Ошибка связи с сервисом'), {noResponse:true})
           );
         };
 
@@ -2334,6 +2334,20 @@ function api(params){
         .appendChild(script);
     }
   );
+}
+
+
+function dqsSaveError(error, action){
+  const retry = ` Если VPN включён, попробуйте выключить его. Нажмите «${action}».`;
+  if(error.timeout || error.status === 408 || error.status === 504)return 'Сервер не ответил вовремя.' + retry;
+  if(error.noResponse || error.status === 502 || error.status === 503)return 'Не удалось получить ответ от сервера.' + retry;
+  if(error.status === 401)return 'Сессия входа закончилась. Войдите снова в личный кабинет.';
+  if(error.status === 403 || error.message === 'Для этого email нет доступа к приложению')return 'Сохранение недоступно для этого профиля. Проверьте доступ в личном кабинете.';
+  if(error.status === 429)return `Слишком много запросов. Подождите немного, затем нажмите «${action}».`;
+  if(error.message === 'Сначала примите дисклеймер и политику обработки данных в личном кабинете')return error.message + '.';
+  if(error.message === 'DQS куплен, но откроется в четвёртом дне Мастер-класса')return error.message + '.';
+  if(error.message === 'PORTION_MUST_BE_HALF_STEP')return 'Порции должны быть кратны половине порции. Проверьте значения.';
+  return 'Неизвестная ошибка. Напишите мне.';
 }
 
 
@@ -3346,10 +3360,7 @@ async function tutorialNext(){
 
     }catch(error){
 
-      alert(
-        error.message ||
-        'Не удалось сохранить прохождение инструкции'
-      );
+      alert(dqsSaveError(error, 'Начать'));
     }
 
     return;
@@ -3720,7 +3731,7 @@ async function saveStartDate(){
       'dqs-status-err';
 
     status.textContent =
-      error.message;
+      dqsSaveError(error, 'Продолжить');
   }
 }
 
@@ -3808,9 +3819,11 @@ bindCompactDayNavigation();
 ========================= */
 
 function renderSaveStatus(){
-  const state = saveStatusText === 'Сохранено' ? 'saved' :
-    saveStatusText.startsWith('Нет связи') ? 'offline' : 'pending';
-  return `<div class="dqs-save-status" role="status" data-state="${state}">${escapeHtml(saveStatusText)}</div>`;
+  const failure = dirtyDays[currentDay] && failedDays[currentDay];
+  const text = failure || saveStatusText;
+  const state = failure ? 'offline' : text === 'Сохранено' ? 'saved' : 'pending';
+  const retry = failure ? ' <button type="button" class="dqs-link-btn" onclick="retryCurrentDay()">Повторить сохранение</button>' : '';
+  return `<div class="dqs-save-status" role="status" data-state="${state}">${escapeHtml(text)}${retry}</div>`;
 }
 
 function renderDiary(){
@@ -4549,6 +4562,7 @@ function markDayChanged(
   );
 
   clearTimeout(savedStatusTimer);
+  delete failedDays[dayNumber];
   saveStatusText =
     'Сохраняю...';
 
@@ -4651,6 +4665,7 @@ async function saveDayToServer(
       dirtyDays[
         dayNumber
       ] = false;
+      delete failedDays[dayNumber];
 
 
       saveLocalDay(
@@ -4707,6 +4722,7 @@ async function saveDayToServer(
     dirtyDays[
       dayNumber
     ] = true;
+    failedDays[dayNumber] = dqsSaveError(error, 'Повторить сохранение') + ' Запись осталась на устройстве.';
 
 
     if(
@@ -4714,8 +4730,7 @@ async function saveDayToServer(
       currentDay
     ){
 
-      saveStatusText =
-        'Нет связи. Сохранено на устройстве.';
+      saveStatusText = '';
 
       renderCurrentView(
         true
@@ -4760,6 +4775,15 @@ async function saveDayToServer(
       }
     }
   }
+}
+
+
+function retryCurrentDay(){
+  if(!dirtyDays[currentDay] || savingDays[currentDay])return;
+  delete failedDays[currentDay];
+  saveStatusText = 'Сохраняю...';
+  renderCurrentView(true);
+  flushCurrentDay();
 }
 
 

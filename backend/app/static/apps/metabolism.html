@@ -649,7 +649,7 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
       <table id="comparison"><thead><tr></tr></thead><tbody></tbody></table>
     </section>
     <div id="desktop-details" hidden></div>
-    <div class="calc-save-status" hidden><span data-status role="status"></span> <button class="action" data-retry-save hidden type="button">Повторить сохранение</button></div>
+    <div class="calc-save-status" hidden><span data-status role="status"></span> <button class="action" data-retry-save hidden type="button">Повторить сохранение</button> <button class="action" data-reload-current hidden type="button">Загрузить актуальное</button></div>
   </main>
   <dialog id="reset-dialog" aria-labelledby="reset-title">
     <header><h2 id="reset-title">Сбросить все три варианта?</h2><button class="icon" data-close aria-label="Закрыть"><svg><use href="/assets/ui-icons/lucide.svg#x"/></svg></button></header>
@@ -1337,7 +1337,7 @@ for (const dialog of $$(':scope > dialog')) {
 let serverVersion=null,saveTimer,saving=false,dirty=false,blocked=false,editRevision=0;
 let resetPending=false;
 let savedVariants={};
-const status=$('[data-status]'),retry=$('[data-retry-save]');
+const status=$('[data-status]'),retry=$('[data-retry-save]'),reloadCurrent=$('[data-reload-current]');
 function saveStatus(message=''){
   status.textContent=message;
   status.parentElement.hidden=!message;
@@ -1345,10 +1345,22 @@ function saveStatus(message=''){
 context.canSwitchClient=()=>!dirty&&!saving&&!personalDraft;
 async function request(options){
   const url=apiUrl+(context.previewEmptyMetabolism&&!options?'?preview_empty=true':'');
-  const response=await fetch(url,{credentials:'same-origin',...options});
-  const data=await response.json();
-  if(!response.ok||!data.ok){const error=new Error(data.error||data.detail||'Не удалось загрузить данные');error.status=response.status;throw error;}
+  const response=await fetch(url,{credentials:'same-origin',...options}).catch(error=>{error.noResponse=true;throw error});
+  const data=await response.json().catch(()=>null);
+  if(!response.ok||!data?.ok){const error=new Error(data?.error||data?.detail||'Не удалось загрузить данные');error.status=response.status;throw error;}
   return data;
+}
+function metabolismSaveError(error){
+  const retry=' Если VPN включён, попробуйте выключить его. Нажмите «Повторить сохранение».';
+  if(error.status===408||error.status===504)return 'Сервер не ответил вовремя.'+retry;
+  if(error.noResponse||error.status===502||error.status===503)return 'Не удалось получить ответ от сервера.'+retry;
+  if(error.status===401)return 'Сессия входа закончилась. Войдите снова в личный кабинет.';
+  if(error.status===403||error.message==='Для этого email нет доступа к приложению')return 'Сохранение недоступно для этого профиля. Проверьте доступ в личном кабинете.';
+  if(error.status===429)return 'Слишком много запросов. Подождите немного, затем нажмите «Повторить сохранение».';
+  if(error.message==='Калькулятор откроется после нужного этапа курса')return error.message+'.';
+  if(error.message==='Сначала примите дисклеймер и политику обработки данных в личном кабинете')return error.message+'.';
+  if(error.message==='INVALID_METABOLISM_PARAMETER')return 'Сервер отклонил параметры цели или поправки базового обмена. Проверьте значения.';
+  return 'Неизвестная ошибка. Напишите мне.';
 }
 function snapshot(){
   return Object.fromEntries(variants.map((v,i)=>{
@@ -1370,8 +1382,9 @@ async function saveNow(){
     if(!dirty){resetPending=false;saveStatus();}
   }catch(error){
     blocked=error.status===409;
-    saveStatus(blocked?'Данные изменены в другом окне. Новые правки здесь не сохранены; обновите страницу.':'Не удалось сохранить: '+error.message);
+    saveStatus(blocked?'Данные изменены в другом окне. Правки на этом экране не сохранены. Чтобы загрузить актуальные данные, нажмите «Загрузить актуальное».':metabolismSaveError(error));
     retry.hidden=blocked;
+    reloadCurrent.hidden=!blocked;
   }finally{
     saving=false;if(dirty&&!blocked&&revision!==editRevision)scheduleSave(false);
   }
@@ -1381,6 +1394,7 @@ function scheduleSave(announce=true){
   dirty=true;editRevision++;if(announce)saveStatus('Сохраняю…');clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,500);
 }
 retry.onclick=saveNow;
+reloadCurrent.onclick=()=>{if(confirm('Несохранённые изменения пропадут. Загрузить актуальные данные?'))location.reload()};
 const resetDialog=$('#reset-dialog');
 resetButton.onclick=()=>resetDialog.showModal();
 $('[data-cancel-reset]').onclick=()=>resetDialog.close();

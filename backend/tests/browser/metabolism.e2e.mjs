@@ -10,11 +10,11 @@ const html = await readFile(new URL('../../app/static/apps/metabolism.html', imp
 const oldHtml = await readFile(new URL('../../app/static/apps/metabolism-old.html', import.meta.url), 'utf8')
 const personJs = await readFile(new URL('../../app/static/questionnaire-person.js', import.meta.url), 'utf8')
 const seed = {gender:'Женщина',age:35,height:170,weight:80,fat_percent:30,protein:100,steps:6000,active_steps_percent:50,train_week:0,deficit:300}
-let state, coachState, puts, conflict = false, putDelay = 0
+let state, coachState, puts, conflict = false, putDelay = 0, saveFailure = null
 function reset(variants = {'1': {...seed}, '2': {...seed,steps:10000}, '3': {...seed,steps:10000,train_week:1400,_name:'Тренировки +'}}) {
   state = {ok:true,version:1,activeVariant:1,variants,name:'Тестовый аккаунт',email:'client@example.test',personParameters:{gender:'Мужчина',age:40,height:180,weight:90}}
   coachState=structuredClone(state);coachState.variants['1']={...coachState.variants['1'],steps:777}
-  puts = []; conflict = false; putDelay = 0
+  puts = []; conflict = false; putDelay = 0; saveFailure = null
 }
 reset()
 const server = http.createServer(async (req,res) => {
@@ -25,6 +25,7 @@ const server = http.createServer(async (req,res) => {
     let raw = ''; for await (const chunk of req) raw += chunk
     const body = JSON.parse(raw); puts.push(body)
     await new Promise(resolve => setTimeout(resolve, putDelay))
+    if(saveFailure){res.statusCode=saveFailure.status;return res.end(saveFailure.body)}
     if(conflict || body.version !== current.version) {res.statusCode=409;return res.end(JSON.stringify({ok:false,error:'Конфликт версий'}))}
     const next={...current,...body,variants:{...current.variants,...body.variants},version:current.version+1};if(coach)coachState=next;else state=next
     return res.end(JSON.stringify(next))
@@ -227,14 +228,38 @@ try {
   await page.locator('#steps').fill('12000'); await saved()
   assert.equal(state.variants['3'].steps,12000,'edit during in-flight save survives')
   assert.equal(puts.at(-1).version,state.version-1)
+  putDelay=0;
+  const retry=page.getByRole('button',{name:'Повторить сохранение',exact:true});
+  const saveStatus=page.locator('[data-status]');
+  saveFailure={status:503,body:'service temporarily unavailable'};
+  await page.locator('#steps').fill('12500');await retry.waitFor();
+  assert.match(await saveStatus.innerText(),/VPN/);assert.equal(state.variants['3'].steps,12000);
+  assert.equal(await page.locator('#steps').inputValue(),'12500');
+  saveFailure={status:400,body:JSON.stringify({error:'INVALID_METABOLISM_PARAMETER'})};
+  await retry.click();await saveStatus.filter({hasText:'Сервер отклонил параметры цели'}).waitFor();
+  assert.doesNotMatch(await saveStatus.innerText(),/INVALID_METABOLISM_PARAMETER|VPN/);
+  saveFailure={status:500,body:JSON.stringify({error:'unexpected internal detail'})};
+  await retry.click();await saveStatus.filter({hasText:'Неизвестная ошибка. Напишите мне.'}).waitFor();
+  assert.doesNotMatch(await saveStatus.innerText(),/unexpected internal detail|VPN/);
+  saveFailure=null;await retry.click();await saved();
+  assert.equal(state.variants['3'].steps,12500,'retry persists the retained form value');
   putDelay=0; conflict=true
   const prior=state.variants['3'].steps
   await page.locator('#steps').fill('13000')
   await page.getByText(/Данные изменены в другом окне/).waitFor()
   assert.equal(state.variants['3'].steps,prior,'409 never overwrites other window')
+  assert.equal(await page.locator('#steps').inputValue(),'13000','conflict leaves local edits on screen')
+  assert.equal(await retry.isVisible(),false,'stale version cannot be retried')
   const count=puts.length
   await page.locator('#steps').fill('14000'); await page.waitForTimeout(600)
   assert.equal(puts.length,count,'blocked save does not loop')
+  page.once('dialog',dialog=>dialog.dismiss())
+  await page.getByRole('button',{name:'Загрузить актуальное'}).click()
+  assert.equal(await page.locator('#steps').inputValue(),'14000','cancelling reload preserves the local edit')
+  page.once('dialog',dialog=>dialog.accept())
+  await page.getByRole('button',{name:'Загрузить актуальное'}).click()
+  await page.locator('[data-metabolism-ready]').waitFor()
+  assert.equal(await page.locator('#steps').inputValue(),String(prior),'confirmed reload reads the current server version')
 
   reset({}); await load()
   assert.equal(await page.locator('[data-person=weight]').inputValue(),'90','own questionnaire prefills empty field')
