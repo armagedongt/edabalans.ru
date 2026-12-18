@@ -289,7 +289,8 @@ try {
     await native.addInitScript(()=>{
       window.loaderCounts=[]
       window.reportedBrowserErrors=[]
-      window.EdabalansBrowserErrors={report(action,error,context){window.reportedBrowserErrors.push({action,message:error.message,...context})}}
+      window.reportedBrowserErrorDetails=[]
+      window.EdabalansBrowserErrors={report(action,error,context){window.reportedBrowserErrors.push({action,message:error.message,...context});window.reportedBrowserErrorDetails.push({action,context,network:!!error.noResponse,status:error.status||null})}}
       new MutationObserver(()=>loaderCounts.push(document.querySelectorAll('.ed-loading-screen,.ed-loading-inline').length)).observe(document,{childList:true,subtree:true})
     })
     if(delays.bodyReadFailure)await native.addInitScript(kind=>{
@@ -439,7 +440,7 @@ try {
       }
       if(path==='/api/masterclass/course/materials'){
         const id=url.searchParams.get('step_id')
-        if(id){requests.step++;if(delays.article)await delays.article.promise;return route.fulfill({json:{materials:id==='day-04-dqs'?{}:{[id]:{html:'<p>Готовое содержимое выбранной статьи.</p><img class="article-inline-image" src="https://cdn.example.test/diagram.svg" alt="Проверка обычного изображения">',word_count:5,version:1}}}})}
+        if(id){requests.step++;if(delays.article)await delays.article.promise;if(delays.failArticle&&requests.step===1)return route.fulfill({status:404,json:{detail:'Synthetic article failure'}});return route.fulfill({json:{materials:id==='day-04-dqs'?{}:{[id]:{html:'<p>Готовое содержимое выбранной статьи.</p><img class="article-inline-image" src="https://cdn.example.test/diagram.svg" alt="Проверка обычного изображения">',word_count:5,version:1}}}})}
         requests.corpus++;if(delays.corpus)await delays.corpus.promise;return route.fulfill({json:{materials:{}}})
       }
       if(path.includes('/questionnaires/')){
@@ -1020,6 +1021,22 @@ try {
     await dayOpen.native.close()
   }
 
+  const readyProgress=structuredClone(progress)
+  readyProgress.current_day=1
+  Object.assign(readyProgress.days[0],{completed:true,task_opened:true,next_day_unlock_at:new Date(Date.now()-60000).toISOString()})
+  readyProgress.days[1].opened=false
+  const next=await nativePage('?course_day=1',{progress:readyProgress,failDayOpen:'server'})
+  await waitForReveal(next.native)
+  await next.native.locator('#next-button').click()
+  await next.native.locator('#gate.visible').waitFor()
+  assert.deepEqual(await next.native.evaluate(()=>window.reportedBrowserErrorDetails),[
+    {action:'course-save',context:{surface:'masterclass-course',day:1},network:false,status:500},
+  ])
+  await next.native.locator('#next-button').click()
+  await next.native.waitForFunction(()=>document.querySelector('#days .day-button[data-day="2"]').classList.contains('active'))
+  assert.equal(await next.native.evaluate(()=>window.reportedBrowserErrorDetails.length),1)
+  await next.native.close()
+
   const recipeIncompleteProgress=structuredClone(progress)
   Object.assign(recipeIncompleteProgress.days[5],{opened:true,can_open:true,completed:false,completed_at:null})
   const recipeIncomplete=await nativePage('?course_day=6&theme=light',{progress:recipeIncompleteProgress})
@@ -1193,6 +1210,10 @@ try {
   assert.equal(await emptyMdForm.native.locator('#questionnaire-lead').isVisible(),false,'Deleting MD prelude must not resurrect legacy prose')
   await emptyMdForm.native.close()
   const standalone=await browser.newPage()
+  await standalone.addInitScript(()=>{
+    window.reportedBrowserErrorDetails=[]
+    window.EdabalansBrowserErrors={report(action,error,context){window.reportedBrowserErrorDetails.push({action,context,network:!!error.noResponse,status:error.status||null})}}
+  })
   let standaloneCopy=mdCopy, standaloneAnswers=[], standaloneSubmissions=0
   await standalone.route(origin+'/**',route=>{
     const path=new URL(route.request().url()).pathname
@@ -1236,6 +1257,10 @@ try {
   await standalone.locator('#mc-submit').click()
   await standalone.getByRole('heading',{name:'Анкета отправлена'}).waitFor()
   assert.equal(standaloneSubmissions,2)
+  assert.deepEqual(await standalone.evaluate(()=>window.reportedBrowserErrorDetails),[
+    {action:'app-save',context:{surface:'masterclass-course'},network:true,status:null},
+    {action:'app-save',context:{surface:'masterclass-course'},network:false,status:500},
+  ])
   await standalone.close()
   const questionnaire=barrier()
   const form=await nativePage('?course_day=1&course_material=day-01-questionnaire',{questionnaire})
@@ -1311,6 +1336,7 @@ try {
   assert.equal(conflictForm.requests.taskOpened||0,0)
   assert.deepEqual(conflictDialogs,[],'Progress conflicts must not expose internal reason codes')
   assert.deepEqual(conflictForm.faults,[])
+  assert.deepEqual(await conflictForm.native.evaluate(()=>window.reportedBrowserErrorDetails),[])
   await conflictForm.native.close()
 
   const failedSave=barrier(),saveErrors=[]
@@ -1329,6 +1355,9 @@ try {
   assert.equal(await failedForm.native.locator('#q-submit').isEnabled(),true)
   assert.equal(failedForm.requests.submitted,0)
   assert.equal(failedForm.requests.completed,0)
+  assert.deepEqual(await failedForm.native.evaluate(()=>window.reportedBrowserErrorDetails),[
+    {action:'course-save',context:{surface:'masterclass-course',day:1},network:false,status:500},
+  ])
   await failedForm.native.close()
 
   const retryForm=await nativePage('?course_day=1&course_material=day-01-questionnaire',{
@@ -1343,6 +1372,9 @@ try {
   await retryForm.native.waitForFunction(()=>document.querySelector('#q-status').textContent==='Ответы сохранены')
   assert.deepEqual(retryForm.requests.answers.map(item=>item.answer_text),['Черновик ответа','Черновик ответа'])
   assert.equal(retryForm.requests.submitted,0,'Retry must only save the answer, not send the questionnaire')
+  assert.deepEqual(await retryForm.native.evaluate(()=>window.reportedBrowserErrorDetails),[
+    {action:'course-save',context:{surface:'masterclass-course',day:1},network:true,status:null},
+  ])
   await retryForm.native.close()
 
   for(const failure of ['transport','malformed']){
@@ -1388,8 +1420,31 @@ try {
     await feedbackForm.native.locator('.mc-feedback').waitFor({state:'hidden'})
     assert.equal(feedbackForm.requests.progressReads,readsBeforeRetry+1,'Retry first verifies saved course progress')
     assert.equal(feedbackForm.requests.feedback,committed?1:3,'An already accepted feedback must never be resubmitted')
+    assert.deepEqual(await feedbackForm.native.evaluate(()=>window.reportedBrowserErrorDetails),[
+      {action:'course-save',context:{surface:'masterclass-course',day:5},network:true,status:null},
+    ])
     await feedbackForm.native.close()
   }
+
+  const articleFailure=barrier()
+  const failedArticle=await nativePage('?course_day=1',{failArticle:true,article:articleFailure})
+  await waitForReveal(failedArticle.native)
+  await failedArticle.native.locator('#day [data-step="1"]').click()
+  await waitUntil(()=>failedArticle.requests.step===1)
+  // Reopening the article while its first fetch is pending shares the same request.
+  await failedArticle.native.locator('#article-outline').click()
+  await failedArticle.native.locator('#days .day-button[data-day="1"]').click()
+  await failedArticle.native.locator('#day [data-step="1"]').click()
+  assert.equal(failedArticle.requests.step,1)
+  articleFailure.release()
+  await failedArticle.native.locator('#retry-material').waitFor()
+  assert.deepEqual(await failedArticle.native.evaluate(()=>window.reportedBrowserErrorDetails),[
+    {action:'app-load',context:{surface:'masterclass-course',day:1},network:false,status:404},
+  ])
+  await failedArticle.native.locator('#retry-material').click()
+  await failedArticle.native.locator('#article .article-inline-image').waitFor()
+  assert.equal(await failedArticle.native.evaluate(()=>window.reportedBrowserErrorDetails.length),1)
+  await failedArticle.native.close()
 
   const firstArticle=barrier()
   const tutorial=await nativePage('?course_day=1&course_material=day-01-article-tutorial',{article:firstArticle})

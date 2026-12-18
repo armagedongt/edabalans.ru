@@ -4,7 +4,7 @@
   root.className='mc-feedback';root.hidden=true;
   root.innerHTML='<section class="mc-feedback-card" role="dialog" aria-modal="true" aria-labelledby="mc-feedback-title" tabindex="-1"><form novalidate><h2 id="mc-feedback-title"></h2><p class="mc-feedback-intro"></p><div class="mc-feedback-questions"></div><div class="mc-feedback-question"><label for="mc-feedback-comment"></label><textarea id="mc-feedback-comment" maxlength="4000"></textarea></div><p class="mc-feedback-error" role="alert" hidden></p><button class="mc-feedback-submit" type="submit">Отправить и продолжить</button></form></section>';
   document.body.appendChild(root);
-  var active=null,submit=null,saveMessage=null,answers={},oldOverflow='';
+  var active=null,submit=null,saveMessage=null,reportFailure=null,answers={},oldOverflow='';
   var card=root.querySelector('.mc-feedback-card'),questions=root.querySelector('.mc-feedback-questions'),error=root.querySelector('.mc-feedback-error'),comment=root.querySelector('#mc-feedback-comment');
   function lockAnswers(locked){questions.querySelectorAll('button,input').forEach(function(field){field.disabled=locked});comment.disabled=locked}
   function clearError(){error.hidden=true;questions.querySelectorAll('.is-missing').forEach(function(item){item.classList.remove('is-missing')})}
@@ -36,8 +36,8 @@
     var first=active.questions.find(function(question){return answers[question.code]===undefined});
     if(first){var section=questions.querySelector('[data-code="'+first.code+'"]');section.classList.add('is-missing');error.textContent='Ответьте на этот вопрос.';error.hidden=false;section.scrollIntoView({block:'center',behavior:'smooth'});section.querySelector('button,input').focus({preventScroll:true});return}
     answers.comment=root.querySelector('#mc-feedback-comment').value;
-    button.disabled=true;lockAnswers(true);clearError();
-    Promise.resolve(submit(active.day,answers)).then(function(){hide()}).catch(function(problem){error.textContent=saveMessage?saveMessage(problem,'Нажмите «'+button.textContent+'» ещё раз.'):'Неизвестная ошибка. Напишите мне.';error.hidden=false;lockAnswers(Boolean(problem?.feedbackUnconfirmed));console.warn('Feedback save failed',problem)}).finally(function(){button.disabled=false});
+    var day=active.day;button.disabled=true;lockAnswers(true);clearError();
+    Promise.resolve(submit(day,answers)).then(function(){hide()}).catch(function(problem){error.textContent=saveMessage?saveMessage(problem,'Нажмите «'+button.textContent+'» ещё раз.'):'Неизвестная ошибка. Напишите мне.';error.hidden=false;reportFailure?.(problem,day);lockAnswers(Boolean(problem?.feedbackUnconfirmed));console.warn('Feedback save failed',problem)}).finally(function(){button.disabled=false});
   };
-  window.MasterclassFeedback={configure:function(callback,formatter){submit=callback;saveMessage=formatter},sync:function(payload){if(payload&&payload.feedback_pulse){if(!active||active.day!==payload.feedback_pulse.day)show(payload.feedback_pulse)}else if(active)hide()},isOpen:function(){return !root.hidden}};
+  window.MasterclassFeedback={configure:function(callback,formatter,reporter){submit=callback;saveMessage=formatter;reportFailure=reporter},sync:function(payload){if(payload&&payload.feedback_pulse){if(!active||active.day!==payload.feedback_pulse.day)show(payload.feedback_pulse)}else if(active)hide()},isOpen:function(){return !root.hidden}};
 }());
