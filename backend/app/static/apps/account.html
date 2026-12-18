@@ -67,13 +67,22 @@
   function accountHeader(){
     return '<header class="account-head"><div class="account-head-brand"><p class="account-kicker">Похудение — это есть!</p><div class="account-title-row"><h1>Личный кабинет</h1></div></div><div class="account-head-tools"><button type="button" class="account-settings-toggle" data-account-settings aria-label="Настройки" title="Настройки">'+settingsIcon+'</button>'+layoutControl()+'</div><div class="account-identity-row"><div class="account-session"><button type="button" class="account-profile-toggle" data-account-profile aria-expanded="false" title="'+esc(identity.email)+'"><strong class="account-session-email">'+esc(identity.email)+'</strong><span class="account-profile-chevron" aria-hidden="true">'+accountIcon('<path d="m6 9 6 6 6-6"/>')+'</span></button><div class="account-profile-menu" hidden><a class="account-logout" href="/lk">Выйти</a></div></div></div></header>';
   }
+  function reportAccountError(action,error,surface='account'){
+    if(error?.connection){
+      if(error.cause?.name==='AbortError')return;
+      error.noResponse=true;
+      if(error.cause?.name==='TimeoutError')error.timeout=true;
+    }
+    window.EdabalansBrowserErrors?.report(action,error,{surface});
+  }
   function mountAccountNotifications(notices){
     notices.setAttribute('aria-busy','true');
     notices.textContent='Загружаю уведомления…';
     window.EdabalansEmbed.loadDiscussionSettingsAssets().then(function(renderer){
       if(notices.isConnected)renderer.mountNotifications(notices,{showHeading:false});
-    }).catch(function(){
+    }).catch(function(error){
       if(!notices.isConnected)return;
+      reportAccountError('app-load',error);
       notices.removeAttribute('aria-busy');
       var error=document.createElement('p');
       error.textContent='Не удалось загрузить настройки уведомлений.';
@@ -143,11 +152,11 @@
     return fetch(host+'/api/masterclass'+path,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},options||{}))
       .catch(function(cause){throw preferred?connectionError(cause):cause})
       .then(async function(response){
-        if(!preferred)return response.json().then(function(payload){if(!response.ok)throw new Error(typeof payload.detail==='string'?payload.detail:'Не удалось обновить мессенджеры');return payload});
+        if(!preferred)return response.json().then(function(payload){if(!response.ok)throw Object.assign(new Error(typeof payload.detail==='string'?payload.detail:'Не удалось обновить мессенджеры'),{status:response.status});return payload},function(error){error.status=response.status;if(error instanceof TypeError)error.noResponse=true;if(error.name==='TimeoutError')error.timeout=true;throw error});
         var payload;
         try{payload=await response.json()}
         catch(cause){
-          if(cause instanceof TypeError||cause.name==='AbortError')throw connectionError(cause);
+          if(cause instanceof TypeError||['AbortError','TimeoutError'].includes(cause.name))throw Object.assign(connectionError(cause),{status:response.status});
           var error=new Error('Некорректный ответ',{cause:cause});error.status=response.status;throw error;
         }
         if(!response.ok){var error=new Error(typeof payload?.detail==='string'?payload.detail:'Не удалось обновить мессенджеры');error.status=response.status;error.reason=payload?.detail?.reason;throw error}
@@ -178,7 +187,9 @@
       try{response=await fetch(endpoint+path,Object.assign({credentials:'same-origin',cache:'no-store'},options))}
       catch(cause){var error=new Error(cause.message,{cause:cause});error.connection=true;throw error}
       var payload=await response.json().catch(function(cause){
-        if(options?.method==='PUT'&&(cause instanceof TypeError||cause.name==='AbortError')){var error=new Error(cause.message,{cause:cause});error.connection=true;throw error}
+        if(cause instanceof TypeError||['AbortError','TimeoutError'].includes(cause.name)){
+          var error=new Error(options?.method==='PUT'?cause.message:'Профиль пока недоступен.',{cause:cause});error.connection=true;error.status=response.status;throw error;
+        }
         return options?.method==='PUT'?null:{};
       });
       if(!payload&&response.ok)throw new Error('Некорректный ответ');
@@ -215,7 +226,7 @@
         profile={avatar:saved.avatar};
         photo.value='';removePhoto=false;showPhoto();
         status.textContent='Сохранено.';
-      }catch(error){status.textContent=profileSaveError(error)}
+      }catch(error){reportAccountError('app-save',error);status.textContent=profileSaveError(error)}
       finally{save.disabled=false}
     };
     status.textContent='Загружаю профиль…';
@@ -227,6 +238,7 @@
       showPhoto();
       status.textContent='';form.hidden=false;
     }).catch(function(error){
+      if(![401,403,404].includes(error.status))reportAccountError('app-load',error);
       status.textContent=[401,403,404].includes(error.status)?'Редактирование откроется вместе с доступом к обсуждениям.':error.message;
     });
   }
@@ -248,7 +260,7 @@
         try{
           var result=await messengerRequest('/messenger-links',{method:'POST',body:JSON.stringify({email:identity.email,platform:button.dataset.accountConnect})});
           location.assign(result.deep_link);
-        }catch(error){status.textContent=error.message;status.hidden=false}
+        }catch(error){reportAccountError('messenger-open',error);status.textContent=error.message;status.hidden=false}
         finally{button.disabled=false}
       };
     });
@@ -258,7 +270,7 @@
         button.disabled=true;status.hidden=true;
         messengerRequest('/messengers/preferred',{method:'POST',body:JSON.stringify({email:identity.email,platform:button.dataset.accountPreferred})})
           .then(function(next){renderAccountMessengers(panel,next)})
-          .catch(function(error){status.textContent=preferredMessengerSaveError(error);status.hidden=false;button.disabled=false});
+          .catch(function(error){reportAccountError('messenger-preferred',error);status.textContent=preferredMessengerSaveError(error);status.hidden=false;button.disabled=false});
       };
     });
   }
@@ -272,7 +284,7 @@
     try{
       var summary=await messengerRequest('/messengers?email='+encodeURIComponent(identity.email));
       renderAccountMessengers(panel,summary);
-    }catch(error){panel.textContent='Не удалось загрузить мессенджеры.'}
+    }catch(error){reportAccountError('app-load',error);panel.textContent='Не удалось загрузить мессенджеры.'}
   }
   function requestedCourseApp(){var params=new URL(location.href).searchParams,app=params.get('account_app');if(app)return app;if(params.has('recipes_section')||params.has('recipes_material'))return'recipes-course';if(params.has('calories_stage')||params.has('calories_material'))return'calories-course';if(params.has('course_day')||params.has('course_material'))return'masterclass-course';return''}
   function requestedResourceTarget(){return String(new URL(location.href).searchParams.get('open')||'').trim()}
@@ -297,7 +309,7 @@
   function consultationContact(){return '<a class="account-open available" href="https://t.me/FitnessSergey" target="_blank" rel="noopener">Напишите мне</a>'}
   function directContactLinks(){return '<div class="account-contact"><a href="https://t.me/FitnessSergey" target="_blank" rel="noopener">Написать в Telegram</a><a href="https://max.ru/u/f9LHodD0cOJjmbADdxMaO0UzEfR_55NRvOSwSuS3C6mWE5T27DPcpczbvEw" target="_blank" rel="noopener">Написать в MAX</a></div>'}
   function resourceGate(result){var action=result.reason_code==='consultation_required'?consultationContact():result.action_app?'<button class="account-open available" data-resource-action="'+esc(result.action_app)+'">'+esc(result.action_label||'Продолжить')+'</button>':'';root.innerHTML='<main class="account-shell">'+accountHeader()+'<section class="account-review"><h2>'+esc(result.title||'Материал пока недоступен')+'</h2><p>'+esc(result.explanation||'Этот материал пока нельзя открыть.')+'</p>'+action+'<p><a href="'+esc(plainAccountUrl())+'">Вернуться в личный кабинет</a></p></section></main>';applyAccountLayout();bindProfileMenu(accountData);bindLogout();bindSettings();var button=root.querySelector('[data-resource-action]');if(button)button.onclick=function(){var url=new URL(plainAccountUrl());history.replaceState({},'',url.pathname+url.search+url.hash);openAccountApp(button.getAttribute('data-resource-action'))}}
-  function openRequestedResource(data){var target=requestedResourceTarget();if(!target||data.state!=='ready'||(data.legal&&data.legal.required))return Promise.resolve(false);return fetch(host+'/api/account/resource-link?target='+encodeURIComponent(target),{credentials:'same-origin'}).then(function(response){return response.json().then(function(payload){if(!response.ok)throw new Error(payload.detail||'Не удалось открыть материал');return payload})}).then(function(result){if(result.action==='open'){var url=new URL(location.href);url.searchParams.delete('open');Object.keys(result.params||{}).forEach(function(key){url.searchParams.set(key,String(result.params[key]))});history.replaceState({},'',url.pathname+url.search+url.hash);openAccountApp(result.app,true);return true}if(result.action==='offer'){var returnUrl=location.href;dashboard(data,{});openOffer(result.product_code,result.public_masterclass,null,returnUrl);return true}resourceGate(result);return true}).catch(function(error){resourceGate({title:'Не удалось открыть материал',explanation:String(error.message||error)});return true})}
+  function openRequestedResource(data){var target=requestedResourceTarget();if(!target||data.state!=='ready'||(data.legal&&data.legal.required))return Promise.resolve(false);return fetch(host+'/api/account/resource-link?target='+encodeURIComponent(target),{credentials:'same-origin'}).then(function(response){return response.json().then(function(payload){if(!response.ok)throw Object.assign(new Error(payload.detail||'Не удалось открыть материал'),{status:response.status});return payload},function(error){error.status=response.status;if(error instanceof TypeError)error.noResponse=true;throw error})}).then(function(result){if(result.action==='open'){var url=new URL(location.href);url.searchParams.delete('open');Object.keys(result.params||{}).forEach(function(key){url.searchParams.set(key,String(result.params[key]))});history.replaceState({},'',url.pathname+url.search+url.hash);openAccountApp(result.app,true);return true}if(result.action==='offer'){var returnUrl=location.href;dashboard(data,{});openOffer(result.product_code,result.public_masterclass,null,returnUrl);return true}resourceGate(result);return true}).catch(function(error){reportAccountError('app-load',error);resourceGate({title:'Не удалось открыть материал',explanation:String(error.message||error)});return true})}
   function reviewBanner(data){
     if(data.state==='ready'&&data.transferred_course_needs_review){
       return '<section class="account-review"><h2>Нужно уточнить доступ к курсам</h2><p>Напишите мне в Telegram или MAX и укажите почту, с которой вы вошли. Я проверю вашу покупку и помогу с доступом.</p>'+directContactLinks()+'</section>';
@@ -312,13 +324,13 @@
     var prices=details.querySelector('[data-review-prices]');
     prices.textContent='Загружаю цены…';
     fetch(host+'/api/pricing/site').then(function(response){
-      if(!response.ok)throw Error('Не удалось загрузить цены.');
+      if(!response.ok)throw Object.assign(Error('Не удалось загрузить цены.'),{status:response.status});
       return response.json();
     }).then(function(data){
       prices.innerHTML='<ul>'+(data.tariffs||[]).map(function(tariff){
         return '<li>'+esc(tariff.name)+' — '+Number(tariff.sale_amount).toLocaleString('ru-RU')+' ₽</li>';
       }).join('')+'</ul>';
-    }).catch(function(error){prices.textContent=error.message;delete details.dataset.loaded});
+    }).catch(function(error){reportAccountError('checkout-prices',error,'checkout');prices.textContent=error.message;delete details.dataset.loaded});
   },true);
   function fullIcon(name){return accountIcon('<use href="/assets/ui-icons/lucide.svg#'+name+'"/>')}
   function fullSoon(title,afterMasterclass,maintenance=false){
@@ -445,7 +457,7 @@
   function hasGeneralOffers(data,context){
     return context?.staged_upsells ? Boolean(context.offers?.length) : data.masterclass_upgrade_available;
   }
-  function dashboard(data,offerContext){accountData=data;if(!requestedCourseApp()&&location.pathname!=='/lk')history.replaceState(history.state,'',accountBaseUrl());window.__accountOfferContext=offerContext||{};var locked=data.state!=='ready'||Boolean(data.legal&&data.legal.required),purchasable=(offerContext&&offerContext.focusable_product_codes)||[];var hasPublicTariffs=(data.courses||[]).some(function(course){return course.purchase_mode==='public_masterclass_tariffs'});root.innerHTML='<main class="account-shell">'+accountHeader()+reviewBanner(data)+legalGate(data)+'<section data-legacy-offer hidden></section>'+'<section class="account-section account-upgrade-action"'+(hasGeneralOffers(data,offerContext)?'':' hidden')+'><button class="account-open purchase" data-offer-product="masterclass" data-tier-upgrades><span>'+(data.personal_loyalty?.status==='active'?'Ваши персональные предложения':'Дополнительная&nbsp;помощь <span class="account-upgrade-last-words">вашему похудению</span>')+'</span><span class="account-upgrade-chevron" aria-hidden="true">'+fullIcon('arrow-right')+'</span></button></section><section class="account-section"><div class="account-section-head"><h2>Курсы и программы</h2></div><div class="account-grid '+(locked?'locked':'')+'">'+(data.courses||[]).map(function(item){return card(item,locked,purchasable)}).join('')+'</div></section><section class="account-section"><div class="account-section-head"><h2>Приложения</h2></div><div class="application-grid">'+(data.applications||[]).map(function(item){return applicationCard(item,locked,hasPublicTariffs,purchasable)}).join('')+'</div></section>'+legacyPortal(data)+'</main>';currentApp='';root.querySelectorAll('.account-grid,.application-grid').forEach(sortAccountCards);applyAccountLayout();bindProfileMenu(data);bindLogout();bindSettings();bindLegal(data);if(window.EdabalansLegacyOffer)window.EdabalansLegacyOffer(root,data,host);Array.prototype.forEach.call(root.querySelectorAll('[data-app]'),function(button){button.onclick=function(){var app=button.getAttribute('data-app');if(!app||button.disabled)return;openAccountApp(app)}});Array.prototype.forEach.call(root.querySelectorAll('[data-product-sale]'),function(button){button.onclick=function(){button.disabled=true;window.EdabalansMasterclassOfferView.showAccountProduct(button.dataset.productSale,button).catch(function(error){window.alert(error.message)}).finally(function(){button.disabled=false})}});Array.prototype.forEach.call(root.querySelectorAll('[data-offer-product]:not([data-product-sale])'),function(button){button.onclick=function(){var product=button.getAttribute('data-offer-product'),publicMasterclass=button.getAttribute('data-public-masterclass')==='true';if(!product||button.disabled)return;openOffer(button.hasAttribute('data-tier-upgrades')?'':product,publicMasterclass,button)}})}
+  function dashboard(data,offerContext){accountData=data;if(!requestedCourseApp()&&location.pathname!=='/lk')history.replaceState(history.state,'',accountBaseUrl());window.__accountOfferContext=offerContext||{};var locked=data.state!=='ready'||Boolean(data.legal&&data.legal.required),purchasable=(offerContext&&offerContext.focusable_product_codes)||[];var hasPublicTariffs=(data.courses||[]).some(function(course){return course.purchase_mode==='public_masterclass_tariffs'});root.innerHTML='<main class="account-shell">'+accountHeader()+reviewBanner(data)+legalGate(data)+'<section data-legacy-offer hidden></section>'+'<section class="account-section account-upgrade-action"'+(hasGeneralOffers(data,offerContext)?'':' hidden')+'><button class="account-open purchase" data-offer-product="masterclass" data-tier-upgrades><span>'+(data.personal_loyalty?.status==='active'?'Ваши персональные предложения':'Дополнительная&nbsp;помощь <span class="account-upgrade-last-words">вашему похудению</span>')+'</span><span class="account-upgrade-chevron" aria-hidden="true">'+fullIcon('arrow-right')+'</span></button></section><section class="account-section"><div class="account-section-head"><h2>Курсы и программы</h2></div><div class="account-grid '+(locked?'locked':'')+'">'+(data.courses||[]).map(function(item){return card(item,locked,purchasable)}).join('')+'</div></section><section class="account-section"><div class="account-section-head"><h2>Приложения</h2></div><div class="application-grid">'+(data.applications||[]).map(function(item){return applicationCard(item,locked,hasPublicTariffs,purchasable)}).join('')+'</div></section>'+legacyPortal(data)+'</main>';currentApp='';root.querySelectorAll('.account-grid,.application-grid').forEach(sortAccountCards);applyAccountLayout();bindProfileMenu(data);bindLogout();bindSettings();bindLegal(data);if(window.EdabalansLegacyOffer)window.EdabalansLegacyOffer(root,data,host);Array.prototype.forEach.call(root.querySelectorAll('[data-app]'),function(button){button.onclick=function(){var app=button.getAttribute('data-app');if(!app||button.disabled)return;openAccountApp(app)}});Array.prototype.forEach.call(root.querySelectorAll('[data-product-sale]'),function(button){button.onclick=function(){button.disabled=true;window.EdabalansMasterclassOfferView.showAccountProduct(button.dataset.productSale,button).catch(function(error){reportAccountError('app-load',error);window.alert(error.message)}).finally(function(){button.disabled=false})}});Array.prototype.forEach.call(root.querySelectorAll('[data-offer-product]:not([data-product-sale])'),function(button){button.onclick=function(){var product=button.getAttribute('data-offer-product'),publicMasterclass=button.getAttribute('data-public-masterclass')==='true';if(!product||button.disabled)return;openOffer(button.hasAttribute('data-tier-upgrades')?'':product,publicMasterclass,button)}})}
   function offerContext(data){var ownsMasterclass=(data.courses||[]).some(function(item){return item.code==='masterclass'&&item.owned});if(data.state!=='ready'||!ownsMasterclass||(data.legacy_portal&&data.legacy_portal.confirmed_upgrade))return Promise.resolve({});return fetch(host+'/api/masterclass/account-offers?email='+encodeURIComponent(identity.email)).then(function(response){return response.ok?response.json():{}}).catch(function(){return{}})}
   var initialAccount=window.EdabalansAccountPayload;window.EdabalansAccountPayload=null;
   var accountRequest=initialAccount&&initialAccount.email===identity.email?Promise.resolve(initialAccount):fetch(host+'/api/account-auth/account',{credentials:'same-origin'}).then(function(response){return response.json().then(function(data){if(!response.ok)throw new Error(data.detail||'Не удалось загрузить кабинет');return data})});

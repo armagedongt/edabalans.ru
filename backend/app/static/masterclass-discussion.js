@@ -14,8 +14,21 @@
     return '/api/masterclass/discussion/day-' + String(number).padStart(2, '0');
   }
 
-  class DiscussionConnectionError extends Error {}
+  class DiscussionConnectionError extends Error {
+    constructor(message, options) {
+      super(message, options);
+      this.noResponse = true;
+      if (options?.cause?.name === 'TimeoutError') this.timeout = true;
+      if (options?.cause?.name === 'AbortError') this.name = 'AbortError';
+    }
+  }
   class DiscussionActionError extends Error {}
+
+  function reportDiscussionError(action, error, day) {
+    if (error instanceof DiscussionActionError || error?.name === 'NotAllowedError') return;
+    if (error?.status === 404 && knownSaveErrors.has(error.message)) return;
+    window.EdabalansBrowserErrors?.report(action, error, {surface:day ? 'discussion' : 'account', day});
+  }
 
   const knownSaveErrors = new Set([
     notice, 'Доступ к обсуждениям закончился. С подключения прошло 30 дней.',
@@ -54,12 +67,14 @@
     } catch (error) {
       throw new DiscussionConnectionError('Не удалось связаться с сайтом. Попробуйте ещё раз.', {cause:error});
     }
+    let bodyFailure;
     const data = await response.json().catch(error => {
+      bodyFailure = error;
       const save = ['POST','PUT','PATCH','DELETE'].includes(options.method) &&
         (path === '/posts' || path.startsWith('/posts/') || path === '/profile' ||
           path === '/push/subscription' || path === '/push/key');
-      if (save && (error instanceof TypeError || error.name === 'AbortError')) {
-        throw new DiscussionConnectionError('Не удалось связаться с сайтом. Попробуйте ещё раз.', {cause:error});
+      if (save && (error instanceof TypeError || ['AbortError','TimeoutError'].includes(error.name))) {
+        throw Object.assign(new DiscussionConnectionError('Не удалось связаться с сайтом. Попробуйте ещё раз.', {cause:error}), {status:response.status});
       }
       return null;
     });
@@ -67,12 +82,15 @@
       const fallback = response.status === 413 ? 'Файл слишком большой.' : 'Не удалось выполнить запрос. Попробуйте ещё раз.';
       const error = new Error(typeof data?.detail === 'string' ? data.detail : fallback);
       error.status = response.status;
+      if (bodyFailure instanceof TypeError) error.noResponse = true;
+      if (bodyFailure?.name === 'TimeoutError') error.timeout = true;
+      if (bodyFailure?.name === 'AbortError') error.name = 'AbortError';
       throw error;
     }
     return data;
   }
 
-  function notificationSettings(api, {showInstallLink = true, showHeading = true} = {}) {
+  function notificationSettings(api, {showInstallLink = true, showHeading = true, day} = {}) {
     const section = element('section', 'day-discussion-push');
     if (showHeading) section.append(element('h3', '', 'Уведомления:'));
     const info = element('p', 'day-discussion-note');
@@ -120,6 +138,7 @@
         const retry = action === savePreferences
           ? 'Повторите изменение флажка нужного вида уведомлений.'
           : 'Снова нажмите переключатель «Уведомления на этом устройстве».';
+        reportDiscussionError('app-save', error, day);
         info.textContent = saveErrorMessage(error, retry);
       } finally { busy = false; sync(); }
     }
@@ -176,7 +195,10 @@
           savedChoices = stored;
           for (const {key,input} of choices) input.checked = stored[key];
         }
-      } catch (error) { info.textContent = error.message; }
+      } catch (error) {
+        reportDiscussionError('app-load', error, day);
+        info.textContent = error.message;
+      }
       finally { busy = false; sync(); }
     }
     const install = element('a', 'day-discussion-text-action', 'Как установить кабинет');
@@ -469,7 +491,7 @@
             return;
           }
         }
-        window.EdabalansBrowserErrors?.report('discussion-load', error, {surface: 'discussion', day: dayNumber});
+        reportDiscussionError('discussion-load', error, dayNumber);
         loading.textContent = error.message;
         return;
       }
@@ -855,7 +877,10 @@
             if (!panel.isConnected) return;
             merge(result);
             renderTimeline();
-          } catch (error) { status.textContent = error.message; }
+          } catch (error) {
+            if (panel.isConnected) reportDiscussionError('discussion-load', error, dayNumber);
+            status.textContent = error.message;
+          }
           target = panel.querySelector('#day-discussion-message-' + id);
         }
         if (!target) return;
@@ -915,8 +940,9 @@
           try {
             const result = await api('/thread?around=' + savedDraft.replyId);
             item = result.posts.find(post => post.id === savedDraft.replyId);
-          } catch {
+          } catch (error) {
             if (!panel.isConnected || !restoringReply) return;
+            reportDiscussionError('discussion-load', error, dayNumber);
             context.replaceChildren(element('span', '', 'Не удалось восстановить цитату. '),
               button('Повторить', restoreReply, 'day-discussion-text-action'),
               button('Убрать цитату', () => {
@@ -1029,7 +1055,10 @@
             merge(result);
             renderTimeline();
             dialog.close();
-          } catch (error) { feedback.textContent = saveErrorMessage(error, 'Нажмите «Сохранить», чтобы повторить.'); }
+          } catch (error) {
+            reportDiscussionError('app-save', error, dayNumber);
+            feedback.textContent = saveErrorMessage(error, 'Нажмите «Сохранить», чтобы повторить.');
+          }
           finally { save.disabled = cancel.disabled = false; }
         });
         dialog.append(element('h2', '', 'Изменить сообщение'), input, feedback, save, cancel);
@@ -1048,6 +1077,7 @@
           merge(result);
           renderTimeline();
         } catch (error) {
+          reportDiscussionError('app-action', error, dayNumber);
           const action = isOwnMessage(item) ? 'Удалить' : 'Скрыть';
           status.textContent = saveErrorMessage(error, `Снова выберите «${action}» в меню сообщения.`);
         }
@@ -1061,7 +1091,10 @@
           more = result.more;
           merge(result);
           renderTimeline();
-        } catch (error) { status.textContent = error.message; }
+        } catch (error) {
+          if (panel.isConnected) reportDiscussionError('discussion-load', error, dayNumber);
+          status.textContent = error.message;
+        }
         finally { nextPage.disabled = false; }
       }, 'day-discussion-text-action');
 
@@ -1160,7 +1193,7 @@
           renderTimeline();
           jump(posted.id);
         } catch (error) {
-          window.EdabalansBrowserErrors?.report('discussion-save', error, {surface: 'discussion', day: dayNumber});
+          reportDiscussionError('discussion-save', error, dayNumber);
           status.textContent = saveErrorMessage(error, 'Нажмите «Отправить», чтобы повторить.', {photo:Boolean(image)});
         } finally {
           sendInProgress = false;
@@ -1276,7 +1309,7 @@
         const privacy = element('a', 'day-discussion-text-action', 'Политика обработки персональных данных');
         privacy.href = '/legal/privacy';
         formFields.append(element('span', '', 'Фотография'), file, photoActions, filename, privacy);
-        notifications ??= notificationSettings(api);
+        notifications ??= notificationSettings(api, {day:dayNumber});
         settings.append(formFields, notifications);
         const feedback = element('p', 'day-discussion-note');
         feedback.setAttribute('role', 'status');
@@ -1307,7 +1340,10 @@
             }
             renderTimeline();
             closeSettings();
-          } catch(error) { feedback.textContent = saveErrorMessage(error, 'Нажмите «Сохранить», чтобы повторить.'); }
+          } catch(error) {
+            reportDiscussionError('app-save', error, dayNumber);
+            feedback.textContent = saveErrorMessage(error, 'Нажмите «Сохранить», чтобы повторить.');
+          }
           finally { save.disabled = close.disabled = false; }
         };
         const actions = element('div', 'day-discussion-settings-submit');
@@ -1441,7 +1477,10 @@
       const footer = window.EdabalansFooter || await window.EdabalansEmbed.ensureFooterRenderer();
       if (dialog.isConnected) footer.mountDiscussionLinks(contact, false);
     } catch (error) {
-      if (dialog.isConnected) contact.textContent = 'Не удалось загрузить контакты. Закройте окно и откройте его ещё раз.';
+      if (dialog.isConnected) {
+        reportDiscussionError('app-load', error, Number(entry.closest('.day-discussion-entry').dataset.dayNumber));
+        contact.textContent = 'Не удалось загрузить контакты. Закройте окно и откройте его ещё раз.';
+      }
     }
   }
 
@@ -1459,7 +1498,10 @@
     const requested = openOnLoad ? Number(link.searchParams.get('course_day')) || dayNumber : dayNumber;
     let access;
     try { access = await requestForDay(dayNumber, '/status'); }
-    catch { return; }
+    catch (error) {
+      if (assignment.isConnected) reportDiscussionError('discussion-load', error, dayNumber);
+      return;
+    }
     if (!assignment.isConnected || assignment.previousElementSibling?.classList.contains('day-discussion-entry') ||
         !['owner', 'member', 'locked', 'expired', 'offer'].includes(access.mode)) return;
     const entry = element('section', 'day-discussion-entry');
@@ -1483,6 +1525,7 @@
         try {
           await window.EdabalansMasterclassOfferView.showAccountProduct('discussion', sale);
         } catch (error) {
+          reportDiscussionError('app-load', error, dayNumber);
           entry.append(element('p', 'day-discussion-access-note', error.message));
         } finally {
           sale.disabled = false;
@@ -1501,7 +1544,10 @@
     }
     assignment.before(entry);
     if (openOnLoad && canRead(access.mode)) {
-      const requestedAccess = requested === dayNumber ? access : await requestForDay(requested, '/status').catch(() => null);
+      const requestedAccess = requested === dayNumber ? access : await requestForDay(requested, '/status').catch(error => {
+        if (assignment.isConnected) reportDiscussionError('discussion-load', error, requested);
+        return null;
+      });
       if (assignment.isConnected && requestedAccess && canRead(requestedAccess.mode)) {
         open(day, go, requested, requestedAccess.mode, wanted);
       }
@@ -1518,11 +1564,12 @@
         container.replaceChildren(element('p', '', 'Войдите в кабинет и вернитесь сюда, чтобы включить уведомления.'), login);
         return;
       }
-      if (!response.ok) throw new Error('Не удалось проверить вход. Попробуйте ещё раз.');
+      if (!response.ok) throw Object.assign(new Error('Не удалось проверить вход. Попробуйте ещё раз.'), {status:response.status});
       const api = (path, options) => requestForDay(1, path, options);
       await api('/push/status');
       container.replaceChildren(notificationSettings(api, {showInstallLink:false, showHeading}));
     } catch (error) {
+      reportDiscussionError('app-load', error);
       container.replaceChildren(element('p', '', error.message),
         button('Повторить', () => mountNotifications(container, {showHeading})));
     } finally {
