@@ -36,7 +36,6 @@
     dqs: 'dqs-app',
     strength: 'strength-app',
     metabolism: 'metabolism-app',
-    'metabolism-old': 'metabolism-old-app',
     'onboarding-questionnaire': 'onboarding-questionnaire-app',
     'masterclass-offers': 'masterclass-offers-app',
     'recipes-part-1': 'recipes-part-1-app',
@@ -368,7 +367,7 @@
   }
 
   var courseFooterApps = 'masterclass-course,calories-course,recipes-course'.split(',');
-  var inlineFooterApps = 'dqs,strength,metabolism,recipes,metabolism-old'.split(',');
+  var inlineFooterApps = 'dqs,strength,metabolism,recipes'.split(',');
   var accountChildSelector = courseFooterApps.concat(inlineFooterApps, ['masterclass-offers'])
     .map(function (app) { return '[data-edabalans-app="' + app + '"]'; }).join(',');
 
@@ -541,6 +540,10 @@
   function load(mount) {
     ensureAppShellStylesheet();
     var app = String(mount.getAttribute('data-edabalans-app') || '').toLowerCase();
+    if (app === 'metabolism-old') {
+      app = 'metabolism';
+      mount.setAttribute('data-edabalans-app', app);
+    }
     var adminUser = String(mount.getAttribute('data-edabalans-admin-user') || '');
     var supportsClientPicker = ['strength', 'dqs', 'metabolism', 'recipes'].indexOf(app) >= 0 && !adminUser;
     var nativeManager = supportsClientPicker && Boolean(new URLSearchParams(location.search).get('app_user'));
@@ -668,7 +671,7 @@
       return;
     }
     var appCode = String(mounts[0].getAttribute('data-edabalans-app') || '').toLowerCase();
-    var sessionAppCode = appCode === 'metabolism-old' ? 'metabolism' : appCode;
+    if (appCode === 'metabolism-old') appCode = 'metabolism';
     var telegram = window.Telegram && window.Telegram.WebApp;
     var hasTelegramInitData = Boolean(telegram && telegram.initData);
     var max = window.WebApp;
@@ -676,7 +679,7 @@
     var maintenance = appCode === 'recipes' && mounts[0].hasAttribute('data-edabalans-maintenance');
     prefetchAppHtml(appCode);
     if (hasTelegramInitData) {
-      telegramMiniAppSession(sessionAppCode).then(function (telegramSession) {
+      telegramMiniAppSession(appCode).then(function (telegramSession) {
         if (!telegramSession || !validEmail(telegramSession.email)) {
           if (maintenance) return start(mounts);
           showStandaloneAccessError(mounts[0], 'Telegram не подключён к личному кабинету');
@@ -691,7 +694,7 @@
       return;
     }
     if (hasMaxInitData) {
-      maxMiniAppSession(sessionAppCode).then(function (maxSession) {
+      maxMiniAppSession(appCode).then(function (maxSession) {
         if (!maxSession || !validEmail(maxSession.email)) {
           if (maintenance) return start(mounts);
           showStandaloneAccessError(mounts[0], 'MAX не подключён к личному кабинету');
