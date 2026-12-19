@@ -437,7 +437,9 @@
     return fetch(url, options).then(function (response) {
       return response.json().then(function (payload) {
         if (!response.ok) {
-          throw new Error(payload.detail || payload.error || 'Не удалось выполнить запрос');
+          var error = new Error(payload.detail || payload.error || 'Не удалось выполнить запрос');
+          error.status = response.status;
+          throw error;
         }
         return payload;
       });
@@ -531,7 +533,7 @@
       var query = new URLSearchParams(location.search).get('app_user');
       var controller = new AbortController(), timer = setTimeout(function () { controller.abort(); }, 15000);
       managerContextRequest = jsonRequest(APP_HOST + '/api/apps/manager/context' + (query ? '?app_user=' + encodeURIComponent(query) : ''), {credentials: 'include', cache: 'no-store', signal: controller.signal})
-        .catch(function (error) { managerContextRequest = null; if (error.name === 'AbortError') throw new Error('Проверка выбора клиента заняла слишком много времени. Повторите загрузку.'); throw error; })
+        .catch(function (error) { managerContextRequest = null; if (error.name === 'AbortError') throw new Error('Проверка выбора клиента заняла слишком много времени. Повторите загрузку.'); if (error.status === 401) error.managerLoginRequired = true; throw error; })
         .finally(function () { clearTimeout(timer); });
     }
     return managerContextRequest;

@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.auth import session_admin
 from app.crm_routes import router as crm_router
 from app.client_board_routes import router as client_board_router
 from app.content_routes import router as content_router
@@ -253,6 +254,10 @@ async def protect_native_account_host(request: Request, call_next):
             managed_app_request = bool(
                 isinstance(body, dict) and body.get("target_user_id")
             )
+    # These manager-only endpoints already authenticate the existing admin cookie.
+    admin_manager_request = path in {
+        "/api/apps/manager/context", "/api/apps/manager/users", "/api/apps/manager/favorites",
+    } and bool(session_admin(request))
     native_account_host = host in site_hostnames() or host in {
         "edabalans.ru", "www.edabalans.ru",
         "xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai",
@@ -263,6 +268,7 @@ async def protect_native_account_host(request: Request, call_next):
         native_account_host
         and protected
         and not managed_app_request
+        and not admin_manager_request
         and not path.startswith("/api/account-auth")
     ):
         with SessionLocal() as db:

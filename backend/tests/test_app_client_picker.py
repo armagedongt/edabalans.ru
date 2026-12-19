@@ -64,6 +64,35 @@ def test_owner_session_can_select_client_without_general_admin_access(setup):
     assert client.get('/api/account-auth/session').json()['email'] == 'armagedongt@gmail.com'
 
 
+def test_admin_cookie_can_use_manager_endpoints_on_branded_host_without_account_session(setup):
+    client, factory, ids, sign_in = setup
+    context = '/api/apps/manager/context'
+    directory = '/api/apps/manager/users'
+    favorites = '/api/apps/manager/favorites'
+    assert client.get(context).status_code == 401
+    assert client.get(directory).status_code == 401
+    assert client.get(favorites).status_code == 401
+    assert client.post('/admin/api/login', json={'username': 'admin', 'password': 'admin-test'}).status_code == 200
+    assert client.cookies.get(COOKIE_NAME) is None
+    landing = client.get(context).json()
+    assert landing['can_manage'] is True and landing['actor'] is None and landing['selected'] is None
+    selected = client.get(context, params={'app_user': str(ids[1])})
+    assert selected.status_code == 200 and selected.json()['selected']['user_id'] == str(ids[1])
+    assert client.get(context, params={'app_user': '00000000-0000-4000-8000-000000000000'}).status_code == 404
+    rows = client.get(directory, params={'app_code': 'dqs', 'q': 'client@example.test'}).json()['users']
+    assert [row['user_id'] for row in rows] == [str(ids[1])]
+    assert client.get(favorites).status_code == 200
+    changed = client.post(favorites, json={'app_code': 'dqs', 'user_id': str(ids[1]), 'favorite': True})
+    assert changed.status_code == 200 and changed.json()['favorite_ids'] == [str(ids[1])]
+    assert client.get('/api/apps/metabolism').status_code == 401
+    assert client.get('/api/account').status_code == 401
+    client.cookies.clear()
+    sign_in(2)
+    assert client.get(context).json()['can_manage'] is False
+    assert client.get(directory).status_code == 401
+    assert client.post(favorites, json={'app_code': 'dqs', 'user_id': str(ids[1]), 'favorite': True}).status_code == 401
+
+
 def test_client_header_falls_back_to_telegram_in_authorized_contexts(setup):
     client, factory, ids, sign_in = setup
     with factory() as db:

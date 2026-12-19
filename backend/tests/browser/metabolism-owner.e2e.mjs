@@ -10,12 +10,13 @@ const identity={user_id:client,email:'client@example.test',display_name:'Кли�
 const fields={gender:'Женщина',age:35,height:170,weight:80,fat_percent:30,protein:100,steps:6000,active_steps_percent:50,train_week:0,deficit:300,time:30};
 const payload={ok:true,version:1,activeVariant:1,variants:{'1':fields},name:'Клиент проверки'};
 const opened=[],requests=[];
-let adminOnly=false, managerAllowed=true, hasState=true, hasAccess=true;
+let adminOnly=false, managerAllowed=true, hasState=true, hasAccess=true, expired=false;
 const other={...identity,user_id:"00000000-0000-4000-8000-000000000002",email:"other@example.test",display_name:"Другой клиент"};
 const server=createServer(async(req,res)=>{
   const u=new URL(req.url,'http://localhost');requests.push([req.method,u.pathname]);
   const json=data=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data));};
   if(u.pathname==='/api/account-auth/session')return json({authenticated:true,email:'owner@example.test'});
+  if(u.pathname==='/api/apps/manager/context'&&expired){res.statusCode=401;return json({detail:'Требуется вход в личный кабинет'});}
   if(u.pathname==='/api/apps/manager/context')return json({ok:true,can_manage:managerAllowed,actor:adminOnly?null:{user_id:actor,email:'owner@example.test'},selected:managerAllowed&&u.searchParams.has('app_user')?(u.searchParams.get('app_user')===other.user_id?other:identity):null,dashboard_url:'/admin/client-diary'});
   if(/client-favorites|manager\/favorites/.test(u.pathname))return json({ok:true,favorite_ids:[]});
   if(/client-directory|manager\/users/.test(u.pathname))return json({ok:true,users:[identity,other],more:false});
@@ -101,6 +102,10 @@ try{
   await page.getByText('Выбор клиента доступен только владельцу приложения').waitFor();assert.equal(await page.locator('#metabolism-app').count(),0);
   const login=await page.getByRole('link',{name:'Войти в админку'}).getAttribute('href');
   assert.equal(new URL(login,base).searchParams.get('next'),'/metabolism?app_manager=1&app_user='+client);
+  expired=true;await page.reload();
+  await page.getByText('Требуется вход в личный кабинет').waitFor();
+  const expiredLogin=await page.getByRole('link',{name:'Войти в админку'}).getAttribute('href');
+  assert.equal(new URL(expiredLogin,base).searchParams.get('next'),'/metabolism?app_manager=1&app_user='+client);
   assert.deepEqual(errors,[]);assert.ok(!requests.some(([method,p])=>method==='POST'&&p.includes('activity')));
   console.log('PASS actual embed owner/native/admin headers, own-profile return, draft guard, responsive layout and shared app initialization');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
