@@ -1244,7 +1244,7 @@ owns_files = [
   ".github/workflows/production.yml", "backend/.dockerignore", "backend/Dockerfile",
   "backend/requirements*.txt", "infra/deploy/**", "infra/docker/**",
   "infra/systemd/edabalans-deploy-poll.*", "docs/OPERATIONS.md",
-  "docs/OPERATIONS_RELEASE_HISTORY.md",
+  "docs/OPERATIONS_RELEASE_HISTORY.md", "docs/CODEX_OPERATOR_OPERATIONS.md",
   "docs/knowledge-base/PROTECTED_RECOVERY_POINTS.md",
   "backend/app/__init__.py", "backend/app/config.py", "backend/app/main.py",
   "backend/tests/test_health.py", "tools/tests/test_deploy_policy.py", "tools/tests/test_max_health_deploy.py",
