@@ -30,6 +30,7 @@ from app.auth import (
     admin_session_token,
     require_admin,
     security,
+    session_admin,
     valid_admin_credentials,
 )
 from app.config import Settings, get_settings
@@ -591,6 +592,14 @@ def admin_section(
         raise HTTPException(status_code=404, detail="Административный раздел не найден")
     if not admin_identity(request, credentials):
         return protected_file("admin-login.html")
+    if section in {"dqs", "strength", "metabolism"} and session_admin(request):
+        path = {"dqs": "/dqs", "strength": "/training", "metabolism": "/metabolism"}[section]
+        params = {"app_manager": "1"}
+        if user := request.query_params.get("user"):
+            params["app_user"] = user
+        if section == "strength" and request.query_params.get("mobile") == "1":
+            params["mobile"] = "1"
+        return RedirectResponse(path + "?" + urlencode(params), status_code=307)
     if section == "pricing":
         return protected_file("admin-pricing.html", request)
     if section in {"client-diary", "dqs", "strength", "metabolism"}:

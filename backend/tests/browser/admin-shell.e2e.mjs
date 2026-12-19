@@ -339,9 +339,9 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
     cards.map(card => [card.querySelector("strong").textContent, new URL(card.href).pathname, card.target]));
   assert.deepEqual(apps, [
     ["Личный кабинет", "/lk", "_blank"],
-    ["DQS", "/dqs", "_blank"],
-    ["Силовые тренировки", "/training", "_blank"],
-    ["Метаболизм и калории", "/metabolism", "_blank"],
+    ["DQS", "/admin/dqs", ""],
+    ["Силовые тренировки", "/admin/strength", ""],
+    ["Метаболизм и калории", "/admin/metabolism", ""],
     ["Система рецептов", "/recipes", "_blank"],
   ]);
   assert.deepEqual(await catalog.locator(".hub-group h2").allTextContents(),
@@ -422,7 +422,7 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   await page.goto(`http://127.0.0.1:${port}/admin?section=project&user=invalid-client`);
   await catalog.waitFor();
   const dqs = catalog.getByRole("link", {name: /^DQS/});
-  assert.equal(await dqs.getAttribute("href"), new URL("https://похудение-это-есть.рф/dqs").href);
+  assert.equal(await dqs.getAttribute("href"), new URL("/admin/dqs",page.url()).href);
   assert.equal(await catalog.locator('a[href*="user=invalid-client"]').count(), 0);
   await page.close();
 }

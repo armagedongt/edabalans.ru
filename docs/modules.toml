@@ -507,7 +507,7 @@ owns_routes = ["*/admin/products", "*/admin/api/product-catalog*"]
 
 [[modules]]
 id = "products.dqs"
-admin_catalog = [{ category = "applications", order = 10, url = "/admin/dqs", label = "DQS", hub_url = "https://похудение-это-есть.рф/dqs", hub_label = "DQS", icon = "🥑", description = "Учёт порций по продуктовым категориям и оценка качества питания." }]
+admin_catalog = [{ category = "applications", order = 10, url = "/admin/dqs", label = "DQS", hub_label = "DQS", icon = "🥑", description = "Учёт порций по продуктовым категориям и оценка качества питания." }]
 parent = "products"
 card = "docs/knowledge-base/modules/catalog/products.dqs.md"
 depends_on = ["platform.auth", "platform.commerce", "products.masterclass.runtime"]
@@ -528,7 +528,7 @@ owns_routes = ["*/apps/dqs*", "*/api/apps/dqs*", "*/dqs"]
 id = "products.strength"
 reads_from = ["platform.web_design", "platform.content", "platform.crm", "products.masterclass.runtime", "products.metabolism"]
 events_out = ["messaging.telegram.engine"]
-admin_catalog = [{ category = "applications", order = 20, url = "/admin/strength", label = "Силовые", hub_url = "https://похудение-это-есть.рф/training", hub_label = "Силовые тренировки", icon = "💪", description = "Дневник, планы и статистика тренировок." }]
+admin_catalog = [{ category = "applications", order = 20, url = "/admin/strength", label = "Силовые", hub_label = "Силовые тренировки", icon = "💪", description = "Дневник, планы и статистика тренировок." }]
 parent = "products"
 card = "docs/knowledge-base/modules/catalog/products.strength.md"
 depends_on = ["platform.auth", "platform.commerce", "messaging.telegram.engine", "products.masterclass.messenger-links"]
@@ -596,7 +596,7 @@ sources = [
 
 [[modules]]
 id = "products.metabolism"
-admin_catalog = [{ category = "applications", order = 30, url = "/admin/metabolism", label = "Метаболизм", hub_url = "https://похудение-это-есть.рф/metabolism", hub_label = "Метаболизм и калории", icon = "🔥", description = "Расчёт расхода энергии и калорий." }]
+admin_catalog = [{ category = "applications", order = 30, url = "/admin/metabolism", label = "Метаболизм", hub_label = "Метаболизм и калории", icon = "🔥", description = "Расчёт расхода энергии и калорий." }]
 parent = "products"
 card = "docs/knowledge-base/modules/catalog/products.metabolism.md"
 depends_on = ["platform.auth", "platform.commerce"]

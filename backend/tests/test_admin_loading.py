@@ -163,14 +163,27 @@ def test_personal_pages_link_back_and_require_an_admin_session():
     assert admin.get('/admin/personal/unknown').status_code == 404
 
 
-def test_shared_application_pages_use_current_code_versions():
+def test_shared_application_pages_open_native_shell_with_existing_session():
     c = client()
-    for route in ('/admin/dqs', '/admin/strength', '/admin/metabolism'):
-        page = c.get(route)
+    user = '00000000-0000-0000-0000-000000000001'
+    for route, target, code in (('/admin/dqs', '/dqs', 'dqs'), ('/admin/strength', '/training', 'strength'), ('/admin/metabolism', '/metabolism', 'metabolism')):
+        alias = c.get(route, params={'user': user, 'mobile': '1'}, follow_redirects=False)
+        assert alias.status_code == 307
+        location = urlsplit(alias.headers['location'])
+        assert location.path == target
+        expected = {'app_manager': ['1'], 'app_user': [user]}
+        if code == 'strength':
+            expected['mobile'] = ['1']
+        assert parse_qs(location.query) == expected
+        page = c.get(alias.headers['location'])
         assert page.status_code == 200
-        assert page.headers['cache-control'] == 'no-store'
-        assert re.search(r'/admin/static/admin-shell\.js\?v=[0-9a-f]{64}', page.text)
-        assert re.search(r'/admin/static/admin\.js\?v=[0-9a-f]{64}', page.text)
+        assert f'data-edabalans-app="{code}"' in page.text
+        assert c.get(route, follow_redirects=False).headers['location'] == target + '?app_manager=1'
+        guest = TestClient(app, base_url=str(c.base_url))
+        assert 'admin/static/admin-login.js' in guest.get(route).text
+        legacy = guest.get(route, auth=('admin@example.com', 'test-admin-password'))
+        assert legacy.status_code == 200 and legacy.headers['cache-control'] == 'no-store'
+        assert re.search(r'/admin/static/admin\.js\?v=[0-9a-f]{64}', legacy.text)
 
 
 def test_changed_code_changes_html_version_without_restart(tmp_path, monkeypatch):

@@ -546,12 +546,15 @@
     }
     var adminUser = String(mount.getAttribute('data-edabalans-admin-user') || '');
     var supportsClientPicker = ['strength', 'dqs', 'metabolism', 'recipes'].indexOf(app) >= 0 && !adminUser;
-    var nativeManager = supportsClientPicker && Boolean(new URLSearchParams(location.search).get('app_user'));
+    var pageParams = new URLSearchParams(location.search);
+    var managerEntry = supportsClientPicker && ['strength', 'dqs', 'metabolism'].includes(app) && pageParams.get('app_manager') === '1';
+    var nativeManager = supportsClientPicker && Boolean(pageParams.get('app_user'));
     var navigationContext;
-    function attachClientPicker(surface) {
+    function attachClientPicker(surface, required) {
       if (!supportsClientPicker) return;
       var contextRequest = mount.edabalansManagerContext ? Promise.resolve(mount.edabalansManagerContext) : managerContext();
       return contextRequest.catch(function (error) {
+        if (required) throw error;
         console.warn('Выбор клиента:', error.message);
         return {};
       }).then(function (context) {
@@ -563,7 +566,7 @@
           }
           else if (navigationContext) picker.mountPublicAppNavigation(surface, app, navigationContext, APP_HOST);
         });
-      }).catch(function (error) { console.warn('Выбор клиента:', error.message); });
+      }).catch(function (error) { if (required) throw error; console.warn('Выбор клиента:', error.message); });
     }
     var placement = String(mount.getAttribute('data-edabalans-placement') || '');
     var placementToken = String(mount.getAttribute('data-edabalans-placement-token') || '');
@@ -583,15 +586,44 @@
     }
     beginLoading(mount, 'Загрузка страницы');
     readyRequests.delete(mount);
-    var preflight = nativeManager ? managerContext().then(function (context) {
-      if (!context.can_manage || !context.selected) throw new Error('Выбор клиента доступен только владельцу приложения');
+    function showManagerEntry(detail) {
+      finishLoading(mount);
+      mount.innerHTML = '<section class="standalone-loading"><div><p data-manager-message></p></div></section>';
+      var content = mount.querySelector('[data-manager-message]');
+      content.textContent = !detail ? 'Выберите клиента.' : detail.has_access ? 'У клиента есть доступ. Начальное состояние появится после явного открытия.' : 'У клиента пока нет данных и действующего доступа.';
+      if (detail && detail.has_access) {
+        var open = document.createElement('button');
+        open.type = 'button'; open.className = 'ed-loading-retry'; open.textContent = 'Открыть приложение';
+        content.after(open);
+        open.onclick = function () {
+          open.disabled = true;
+          jsonRequest(APP_HOST + '/admin/api/apps/' + app + '/users/' + encodeURIComponent(adminUser) + '/open', {method:'POST', credentials:'include'}).then(function () { location.reload(); }).catch(function (error) { content.textContent = error.message; open.disabled = false; });
+        };
+      }
+      return attachClientPicker(mount, true).then(function () {
+        if (!detail) mount.querySelector('.ed-client-button')?.click();
+        return false;
+      });
+    }
+    var preflight = nativeManager || managerEntry ? managerContext().then(function (context) {
+      if (!context.can_manage || (nativeManager && !context.selected)) {
+        var error = new Error('Выбор клиента доступен только владельцу приложения');
+        error.managerLoginRequired = !context.can_manage;
+        throw error;
+      }
+      if (managerEntry && !context.selected) return showManagerEntry(null);
       adminUser = context.selected.user_id;
+      if (managerEntry) return jsonRequest(APP_HOST + '/admin/api/apps/' + app + '/users/' + encodeURIComponent(adminUser), {credentials:'include', cache:'no-store'}).then(function (detail) {
+        if (!detail.has_state) return showManagerEntry(detail);
+      });
     }) : app === 'dqs' && !adminUser ? dqsLegalGate(mount) : Promise.resolve();
-    return preflight.then(function () {
+    return preflight.then(function (shouldLoad) {
+      if (shouldLoad === false) return null;
       beginLoading(mount, 'Загрузка страницы');
       return appHtml(app);
       })
       .then(function (html) {
+        if (html === null) return;
         window.EdabalansAppHost = APP_HOST;
         window.EdabalansAppContext = adminUser
           ? {mode: 'admin', targetUserId: adminUser, app: app, placement: placement, placementToken: placementToken, accountUrl: accountUrl, purchaseReturnUrl: purchaseReturnUrl, linkToken: linkToken, accountOffer: accountOffer, publicMasterclass: publicMasterclass, focusProductCode: focusProductCode}
@@ -638,10 +670,18 @@
         });
       })
       .catch(function (error) {
-        failLoading(mount, error, function () { load(mount); });
+        failLoading(mount, error, function () { if (nativeManager || managerEntry) managerContextRequest = null; load(mount); });
         var failed = loadingScreens.get(mount);
         var overlay = failed && failed.shared.overlay;
-        if (overlay) attachClientPicker(overlay.firstElementChild);
+        if (overlay) {
+          if (managerEntry && error.managerLoginRequired) {
+            var login = document.createElement('a');
+            login.className = 'ed-loading-retry'; login.textContent = 'Войти в админку';
+            login.href = '/admin?next=' + encodeURIComponent(location.pathname + location.search);
+            overlay.firstElementChild.appendChild(login);
+          }
+          attachClientPicker(overlay.firstElementChild);
+        }
       });
   }
 

@@ -292,6 +292,7 @@ export function mount(root, app, context, host, admin) {
   root.dataset.clientPicker = 'true';
   installStyles();
   const identity = context.selected || context.actor || {};
+  const managerEntry = !admin && new URLSearchParams(location.search).get('app_manager') === '1';
   if(admin?.button){const label=admin.button.querySelector('span');const full=label?.textContent||'';const email=identity.email||full.split(' · ')[0];if(label&&email.includes('@')){label.textContent=email;admin.button.title=full;}}
   const favoriteScopes = [app, 'global'];
   const favoriteKey = 'edabalans-client-favorites:' + (context.actor?.user_id || 'admin') + ':' + app;
@@ -311,6 +312,7 @@ export function mount(root, app, context, host, admin) {
   function destination(code, userId) {
     const url = new URL(appPaths[code], host);
     if (userId) url.searchParams.set(code === 'account' ? 'account_user' : 'app_user', userId);
+    if (managerEntry && ['strength','dqs','metabolism'].includes(code)) url.searchParams.set('app_manager','1');
     return url;
   }
   let closeInlineApps;
@@ -319,7 +321,7 @@ export function mount(root, app, context, host, admin) {
     const userId = context.selected?.user_id;
     function addProduct(code,label) {
       const link = addApplicationLink(nav,app,code,label,admin?.appHref ? new URL(admin.appHref(code,userId),host) : destination(code,userId));
-      if (userId && code !== app && ['strength','dqs','metabolism'].includes(code)) link.dataset.appCode = code;
+      if (!managerEntry && userId && code !== app && ['strength','dqs','metabolism'].includes(code)) link.dataset.appCode = code;
     }
     if (admin && app === 'dashboard') addApplicationLink(nav,app,'admin','Админка',new URL('/admin',host));
     addProduct('account',appLabels.account);
@@ -460,7 +462,11 @@ export function mount(root, app, context, host, admin) {
     if (app === 'account') {
       for (const key of ['layout','theme']) { const value = new URL(location.href).searchParams.get(key); if(value)url.searchParams.set(key,value); }
       if(userId && userId !== context.actor?.user_id)url.searchParams.set('account_user',userId);
-    } else if (userId) url.searchParams.set('app_user', userId); else url.searchParams.delete('app_user');
+    } else {
+      if (userId) url.searchParams.set('app_user', userId);
+      if (managerEntry && userId) url.searchParams.set('app_manager','1');
+      if (app === 'strength' && new URLSearchParams(location.search).get('mobile') === '1') url.searchParams.set('mobile','1');
+    }
     url.hash = '';
     location.assign(url.href);
   }
@@ -510,7 +516,7 @@ export function mount(root, app, context, host, admin) {
       '<button type="button" data-scope="active" aria-label="Активные за 30 дней" title="Активные за 30 дней" aria-pressed="false">'+switchIcon('calendar-days','ed-client-icon')+'</button></div>'+
       '<p class="ed-client-message" role="status"></p><div class="ed-client-group"><span></span><span>Здесь</span><span>Везде</span></div><div class="ed-client-list"></div><button class="ed-client-more" type="button" hidden>Показать ещё</button>';
     document.body.append(dialog);
-    if (admin) dialog.querySelector('.ed-client-own').hidden = true;
+    if (admin || (!context.actor && (managerEntry || context.selected))) dialog.querySelector('.ed-client-own').hidden = true;
     if(app==='account'){
       dialog.querySelector('.ed-client-own').textContent='Мой кабинет';
       const logout=document.createElement('button');logout.type='button';logout.className='ed-client-own ed-client-logout';logout.textContent='Выйти';logout.onclick=async()=>{await finishFavoriteWrites();if(logout.isConnected && dialog.open)root.querySelector('.account-logout')?.click();};dialog.append(logout);
@@ -541,7 +547,7 @@ export function mount(root, app, context, host, admin) {
       if (!maySwitch()) { message.textContent = 'Сначала сохраните текущие изменения или дождитесь сохранения.'; return; }
       busy = true; message.textContent = 'Открываю…';
       try {
-        if (user && !admin && app !== 'recipes' && app !== 'account') await ensureState(app, user.user_id);
+        if (user && !admin && !managerEntry && app !== 'recipes' && app !== 'account') await ensureState(app, user.user_id);
         await finishFavoriteWrites();
         // Inputs may have changed while the state request was running.
         if (!currentDialog.open) return;

@@ -945,7 +945,8 @@ function personHeader(p, showProgramApps=true){
  const userQuery=encodeURIComponent(p.id);
  const dashboardLink=document.body.dataset.preview?'dashboard-existing.html':'/admin/client-diary?view=apps&amp;user='+userQuery+(showProgramApps?'':'&amp;from=leads');
  const apps='<nav class="app-links person-apps" aria-label="Приложения клиента"><a class="control" href="'+dashboardLink+'" target="_blank" rel="noopener" aria-label="Дашборд" title="Дашборд">📈<span class="app-link-label"> Дашборд</span></a>'+
-   (showProgramApps?'<a class="control" href="/training?app_user='+userQuery+'" target="_blank" rel="noopener" aria-label="Силовые" title="Силовые">💪<span class="app-link-label"> Силовые</span></a>'+
+   (showProgramApps?'<a class="control" href="/admin/dqs?user='+userQuery+'" target="_blank" rel="noopener" aria-label="DQS" title="DQS">🥑<span class="app-link-label"> DQS</span></a>'+
+   '<a class="control" href="/training?app_user='+userQuery+'" target="_blank" rel="noopener" aria-label="Силовые" title="Силовые">💪<span class="app-link-label"> Силовые</span></a>'+
    '<a class="control" href="/metabolism?app_user='+userQuery+'" target="_blank" rel="noopener" aria-label="Метаболизм" title="Метаболизм">🔥<span class="app-link-label"> Метаболизм</span></a>':'')+'</nav>';
  return '<button type="button" class="control back" data-action="back">'+icon('back')+'К списку</button><div class="card person-head"><div class="person-row">'+
    '<div class="person-title"><h2 title="'+escapeHTML(p.name||p.email||'Без имени')+'">'+escapeHTML(p.name||p.email||'Без имени')+'</h2>'+
