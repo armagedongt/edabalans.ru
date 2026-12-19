@@ -33,11 +33,10 @@
         ? requested
         : location.pathname + location.search;
       // The server does not receive URL fragments; retain the legacy CRM access anchor after login.
+      const returnPath = new URL(destination, location.origin);
       const returnToAccess = location.hash === "#course-access"
-        && destination.startsWith("/crm?") && !destination.includes("#")
-        && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
-          new URLSearchParams(destination.slice("/crm?".length)).get("user") || ""
-        );
+        && ["/crm", "/admin/client-board/"].includes(returnPath.pathname) && !returnPath.hash
+        && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(returnPath.searchParams.get("user") || "");
       location.replace(returnToAccess ? destination + location.hash : destination);
     } catch (error) {
       errorBox.textContent = error.message;

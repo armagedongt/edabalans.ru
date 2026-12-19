@@ -99,10 +99,9 @@ def test_admin_landing_uses_existing_session_and_versioned_hub_assets():
 
 def test_code_versions_cache_and_authentication_boundaries():
     c = client()
-    page = c.get('/crm')
+    page = c.get('/admin/content')
     assert page.headers['cache-control'] == 'no-store'
     assets = re.findall(r'(?:src|href)="(/(?:admin/static/|crm/)[^"?]+\.(?:js|css)\?v=[0-9a-f]{64})"', page.text)
-    assert any('/crm/crm.js?' in url for url in assets)
     assert any('/admin/static/admin-shell.js?' in url for url in assets)
     for url in assets:
         response = c.get(url)

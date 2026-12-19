@@ -344,13 +344,15 @@
     const user = await loadPerson(id);
     if (!panel.isConnected) return;
     const source = params.get("from");
-    const from = ["leads", "sales", "reconciliation", "historical-sales"].includes(source) ? source : "reconciliation";
+    const from = ["leads", "sales", "reconciliation", "historical-sales", "card"].includes(source) ? source : "reconciliation";
     const back = {view: from};
     if (from === "reconciliation" && params.has("status")) back.status = params.get("status");
     if (from === "reconciliation" && params.has("category")) back.category = params.get("category");
     const previous = new URLSearchParams(params.get("back") || "");
-    const backUrl = ["leads", "sales", "historical-sales"].includes(from) && previous.get("view") === from
-      ? linkTo(previous) : linkTo(back);
+    const backUrl = from === "card"
+      ? linkTo(previous.get("user") === id ? previous : {user:id, tab:"access"})
+      : ["leads", "sales", "historical-sales"].includes(from) && previous.get("view") === from
+        ? linkTo(previous) : linkTo(back);
     const {contacts, payments, accesses, source: origin, tags, notes} = profileSections(user);
     const entries = [contacts, payments, accesses, origin, tags, notes];
     const backControl = embedded ? '<button type="button" class="control back" data-action="back">К списку</button>'

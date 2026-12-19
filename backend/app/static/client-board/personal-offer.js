@@ -105,6 +105,11 @@
       fetch('/admin/client-board/api/' + id + '/accesses', options),
       fetch('/admin/client-board/api/' + id, options),
     ]);
+    if (response.status === 404 && cardResponse.status === 404) {
+      const person = await fetch('/admin/api/users/' + id, options);
+      if (!person.ok || (await person.json()).id !== userId) throw new Error('Не удалось загрузить карточку клиента.');
+      return {ranks: new Map(), accountOnly: true};
+    }
     if (!response.ok) throw new Error('Не удалось загрузить доступы клиента.');
     const {courses: states, apps} = await response.json();
     if (!Array.isArray(states) || !apps || typeof apps !== 'object') {
@@ -114,7 +119,7 @@
     const {openCourseCodes = []} = cardResponse.ok ? await cardResponse.json() : {};
     const result = courseRanks(states, openCourseCodes);
     for (const [code, app] of Object.entries(apps)) result.set(code, app.start_open ? 2 : app.entitled ? 1 : 0);
-    return result;
+    return {ranks: result, accountOnly: false};
   }
 
   function usesAccountLink(form) {
@@ -240,8 +245,9 @@
       } else {
         if (targetUserId && !accountLink) {
           const fresh = await loadExistingRanks(targetUserId);
-          const changed = entries.some(([code]) => fresh.get(code) !== existingRanks.get(code));
-          existingRanks = fresh;
+          if (fresh.accountOnly) throw new Error('Для этой карточки доступна только ссылка текущего ЛК. Откройте форму заново.');
+          const changed = entries.some(([code]) => fresh.ranks.get(code) !== existingRanks.get(code));
+          existingRanks = fresh.ranks;
           refreshLevels();
           if (changed) throw new Error('Доступы клиента изменились. Проверьте обновлённый набор.');
         }
@@ -385,12 +391,16 @@
     try {
       const [response, customerRanks] = await Promise.all([
         fetch('/admin/api/resources', { credentials: 'same-origin', cache: 'no-store' }),
-        userId ? loadExistingRanks(userId) : new Map(),
+        userId ? loadExistingRanks(userId) : {ranks: new Map(), accountOnly: false},
       ]);
       if (!response.ok) throw new Error('Список действующих курсов не загрузился.');
       const data = await response.json();
       if (!dialog.open || revision !== openRevision) return;
-      existingRanks = customerRanks;
+      existingRanks = customerRanks.ranks;
+      if (customerRanks.accountOnly) {
+        form.elements.delivery.value = "account";
+        form.elements.delivery.disabled = true;
+      }
       activeCourses = availableCourses(data);
       activeApplications = availableApplications(data);
       renderLevels();

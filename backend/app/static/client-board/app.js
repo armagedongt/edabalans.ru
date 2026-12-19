@@ -31,6 +31,10 @@ const timeFmt = new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit'
 const dm = x => x ? dateFmt.format(new Date(x.length===10 ? x+'T12:00:00+03:00' : x)) : '—';
 const stamp = x => x ? dm(x)+' · '+timeFmt.format(new Date(x)) : '—';
 const boardParams=new URLSearchParams(location.search);
+if(location.hash==='#course-access'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(boardParams.get('user')||'')){
+ boardParams.set('tab','access');
+ history.replaceState(null,'',base+'/?'+boardParams);
+}
 const filters=['active','attention','archived','leads','lead-attention'];
 let clients=[], details={}, today='', selected=boardParams.get('user')||'',tab=Object.hasOwn(tabs,boardParams.get('tab'))?boardParams.get('tab'):'overview';
 let filter=filters.includes(boardParams.get('filter'))?boardParams.get('filter'):boardParams.get('view')==='leads'?'leads':'active';
@@ -47,7 +51,7 @@ function mountChat(pane,id){
  const host=pane.querySelector('[data-board-chat]');
  if(host)window.BoardChat?.mount(host,id);
 }
-q('#search').value=boardParams.get('view')==='registry'?'':boardParams.get('q')||'';
+q('#search').value=boardParams.get('view')==='registry'||boardParams.get('from')==='registry'?'':boardParams.get('q')||'';
 const leadOptions=new URLSearchParams();
 const leadOptionKeys=['product_code','tag_id','first_seen_from','first_seen_to','masterclass_access','accompaniment_status'];
 for(const key of leadOptionKeys){
@@ -59,6 +63,7 @@ const peopleStatus=peopleFilters.querySelector('[data-people-status]');
 const peopleResults=peopleFilters.querySelector('[data-people-results]');
 const peopleMore=peopleFilters.querySelector('[data-people-more]');
 let peopleRequest, peopleQuery, peopleOffset=0, peopleRegistry=false;
+let registryReturn=boardParams.get('from')==='registry'?(boardParams.get('q')||''):null;
 
 function loadPeopleChoices(){
  if(peopleFilters.dataset.loaded)return;
@@ -97,8 +102,9 @@ async function searchPeople(offset=0){
      button.textContent=person.display_name||person.email||person.telegram||'Без имени';
      if(person.email&&person.email!==button.textContent)button.textContent+=' · '+person.email;
      button.addEventListener('click',()=>{
+       registryReturn=peopleRegistry?(peopleQuery.get('q')||''):null;
        peopleFilters.close();
-       attempt(()=>openCard(person.id));
+       attempt(()=>openCard(person.id,false,peopleRegistry));
      });
      peopleResults.append(button);
    }
@@ -294,6 +300,11 @@ function boardUrl(includeUser=true){
    url.searchParams.delete('q');
    url.searchParams.delete('buyer_kind');
  }
+ if(registryReturn!==null&&includeUser&&selected){
+   url.searchParams.set('from','registry');
+   if(registryReturn)url.searchParams.set('q',registryReturn);
+   else url.searchParams.delete('q');
+ }else if(url.searchParams.get('from')==='registry')url.searchParams.delete('from');
  for(const key of leadOptionKeys){
    if(filter==='leads'&&leadOptions.has(key))url.searchParams.set(key,leadOptions.get(key));
    else url.searchParams.delete(key);
@@ -378,6 +389,7 @@ async function loadLeads(offset=0){
 }
 function chooseFilter(next){
  if(next===filter)return;
+ registryReturn=null;
  clearTimeout(leadTimer);leadController?.abort();
  filter=next;
  leadScope='non_buyers';
@@ -506,8 +518,8 @@ function accessPanel(p){
     let action='';
     if(accessLoadFailures.get(p.id)===404&&generalProfiles.has(p.id)){
       const back=new URLSearchParams(location.search);
-      back.set('view','leads');back.set('filter',filter);back.set('user',p.id);back.set('tab','access');
-      const target=base+'/?'+new URLSearchParams({view:'history',user:p.id,tab:'access',from:'leads',back:back.toString()});
+      back.delete('view');back.set('filter',filter);back.set('user',p.id);back.set('tab','access');
+      const target=base+'/?'+new URLSearchParams({view:'history',user:p.id,tab:'access',from:'card',back:back.toString()});
       action='<a class="control" href="'+escapeHTML(target)+'">Настроить курсы</a>';
     }
     return section('Курсы и доступы','<p class="muted" role="status">'+status+'</p>',action,'course-access-board');
@@ -536,8 +548,7 @@ function replaceAccessPanel(){
 }
 function manualApplicationPanel(p){
   if(document.body.dataset.preview)return '';
-  const legacy='<a class="control" href="/crm?user='+encodeURIComponent(p.id)+'#course-access">Прежняя CRM</a>';
-  return section('Ручное открытие приложений','<div data-manual-applications><p class="muted" role="status">Загружаю настройки…</p></div>',legacy,'manual-application-access');
+  return section('Ручное открытие приложений','<div data-manual-applications><p class="muted" role="status">Загружаю настройки…</p></div>','','manual-application-access');
 }
 const manualApplicationRequests=new WeakMap();
 async function mountManualApplications(pane,id){
@@ -948,7 +959,7 @@ function personHeader(p, showProgramApps=true){
    (showProgramApps?'<a class="control" href="/admin/dqs?user='+userQuery+'" target="_blank" rel="noopener" aria-label="DQS" title="DQS">🥑<span class="app-link-label"> DQS</span></a>'+
    '<a class="control" href="/training?app_user='+userQuery+'" target="_blank" rel="noopener" aria-label="Силовые" title="Силовые">💪<span class="app-link-label"> Силовые</span></a>'+
    '<a class="control" href="/metabolism?app_user='+userQuery+'" target="_blank" rel="noopener" aria-label="Метаболизм" title="Метаболизм">🔥<span class="app-link-label"> Метаболизм</span></a>':'')+'</nav>';
- return '<button type="button" class="control back" data-action="back">'+icon('back')+'К списку</button><div class="card person-head"><div class="person-row">'+
+ return '<button type="button" class="control back'+(registryReturn!==null?' registry-back':'')+'" data-action="back">'+icon('back')+'К списку</button><div class="card person-head"><div class="person-row">'+
    '<div class="person-title"><h2 title="'+escapeHTML(p.name||p.email||'Без имени')+'">'+escapeHTML(p.name||p.email||'Без имени')+'</h2>'+
    '<button type="button" class="icon-btn person-edit" data-action="profile-edit" aria-label="Редактировать карточку">'+icon('pencil')+'</button></div>'+
    apps+'<div class="person-actions">'+chatButton(p,'tg')+chatButton(p,'max')+
@@ -1056,9 +1067,12 @@ function say(text){
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>{q('#toast').hidden=true;},2300);
 }
-async function openCard(id,focusTasks){
+async function openCard(id,focusTasks,fromRegistry=false){
  const changed=selected!==id;
- if(changed){generalProfiles.clear();resetFunnelRequest();}
+ if(changed){
+   if(!fromRegistry)registryReturn=null;
+   generalProfiles.clear();resetFunnelRequest();
+ }
  selected=id;
  if(focusTasks)tab='overview';
  boardUrl();
@@ -1286,7 +1300,16 @@ document.addEventListener('click',event=>{
     b.setAttribute('aria-expanded',String(on));
     if(!on)b.blur();
   }
-  if(d.action==='back'){window.BoardChat?.close();q('#workspace').classList.remove('detail-open'); boardUrl(false); window.scrollTo(0,0);}
+  if(d.action==='back'){
+    window.BoardChat?.close();
+    if(registryReturn!==null){
+      const search=new URLSearchParams({view:'registry'});
+      if(registryReturn)search.set('q',registryReturn);
+      location.assign(base+'/?'+search);
+      return;
+    }
+    q('#workspace').classList.remove('detail-open'); boardUrl(false); window.scrollTo(0,0);
+  }
   if(d.action==='close')q('#dialog').close();
   if(d.action==='profile-edit')attempt(()=>openProfileEditor(selected));
   if(d.action==='note'||d.action==='note-edit'){

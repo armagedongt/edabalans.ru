@@ -21,8 +21,8 @@ async function submitLogin(destination, hash, ok = true) {
   const elements = { 'login-form': form, 'login-error': error, 'show-password': { addEventListener() {} } };
   vm.runInNewContext(source, {
     document: { getElementById: id => elements[id] },
-    location: { pathname: '/admin', search, hash, replace: value => { locationReplaced = value; } },
-    URLSearchParams,
+    location: { origin: 'https://admin.example.test', pathname: '/admin', search, hash, replace: value => { locationReplaced = value; } },
+    URL, URLSearchParams,
     FormData: class { *[Symbol.iterator]() {} },
     fetch: async () => ({ ok, json: async () => ({ detail: 'login failed' }) }),
   });
@@ -33,6 +33,8 @@ async function submitLogin(destination, hash, ok = true) {
 test('successful legacy CRM card login restores the course access anchor', async () => {
   assert.equal((await submitLogin(card, '#course-access')).destination, `${card}#course-access`);
   const filtered = `${card}&q=synthetic`;
+  const boardCard = `/admin/client-board/?user=${user}&from=registry&q=synthetic`;
+  assert.equal((await submitLogin(boardCard, '#course-access')).destination, `${boardCard}#course-access`);
   assert.equal((await submitLogin(filtered, '#course-access')).destination, `${filtered}#course-access`);
 });
 
@@ -44,7 +46,7 @@ test('other login destinations and fragments remain unchanged', async () => {
     ['/crm', '#course-access'],
     ['/crm?q=synthetic', '#course-access'],
     ['/crm?user=invalid', '#course-access'],
-    [`/admin/client-board/?user=${user}`, '#course-access'],
+    ['/admin/client-board/?q=synthetic', '#course-access'],
     ['/admin/pricing', '#course-access'],
   ];
   for (const [destination, hash] of cases) {

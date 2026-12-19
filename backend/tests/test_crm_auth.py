@@ -34,7 +34,9 @@ def make_client() -> TestClient:
 def test_crm_requires_authentication() -> None:
     response = make_client().get("/crm", follow_redirects=False)
     assert response.status_code == 303
-    assert response.headers["location"] == "/admin?next=/crm"
+    assert response.headers["location"] == "/admin/client-board/?view=registry"
+    login = make_client().get(response.headers["location"], follow_redirects=False)
+    assert login.status_code == 303 and login.headers["location"].startswith("/admin?next=")
 
 
 @pytest.mark.parametrize(("query", "expected"), [
@@ -68,15 +70,19 @@ def test_legacy_crm_guest_returns_to_same_card_or_search() -> None:
     user_id = "aaaaaaaa-0000-4000-8000-000000000001"
     response = client.get("/crm?user=" + user_id.upper() + "&q=two+words&unused=1", follow_redirects=False)
     assert response.status_code == 303
-    target = parse_qs(urlsplit(response.headers["location"]).query)["next"][0]
-    assert urlsplit(target).path == "/crm"
-    assert parse_qs(urlsplit(target).query) == {"user": [user_id], "q": ["two words"]}
+    target = urlsplit(response.headers["location"])
+    assert target.path == "/admin/client-board/"
+    assert parse_qs(target.query) == {"user": [user_id], "q": ["two words"], "from": ["registry"]}
+    login = client.get(response.headers["location"], follow_redirects=False)
+    assert parse_qs(urlsplit(login.headers["location"]).query)["next"] == [response.headers["location"]]
 
-    # The legacy profile and all-people list remain usable with an authenticated admin.
-    for path in ("/crm?q=two+words", "/crm?user=" + user_id):
-        page = client.get(path, auth=("admin@example.com", "test-admin-password"), follow_redirects=False)
-        assert page.status_code == 200
-        assert "/crm/crm.js" in page.text
+    for path, expected in (("/crm?q=two+words", {"view": ["registry"], "q": ["two words"]}),
+                           ("/crm?user=" + user_id, {"user": [user_id], "from": ["registry"]})):
+        redirect = client.get(path, auth=("admin@example.com", "test-admin-password"), follow_redirects=False)
+        assert redirect.status_code == 303
+        assert parse_qs(urlsplit(redirect.headers["location"]).query) == expected
+        page = client.get(redirect.headers["location"], auth=("admin@example.com", "test-admin-password"))
+        assert page.status_code == 200 and "/admin/client-board/static/app.js" in page.text
 
 
 def test_crm_reconciliation_endpoints_require_admin() -> None:
@@ -471,7 +477,7 @@ def test_unified_shell_is_loaded_by_main_admin_surfaces() -> None:
         json={"username": "admin@example.com", "password": "test-admin-password"},
     )
     assert login.status_code == 200
-    for path in ("/crm", "/admin/content", "/admin/library", "/admin/courses"):
+    for path in ("/admin/content", "/admin/library", "/admin/courses"):
         response = client.get(path)
         assert response.status_code == 200, path
         assert "/admin/static/admin-shell.css" in response.text, path

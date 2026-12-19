@@ -643,10 +643,7 @@ def admin_logout(request: Request, response: Response) -> dict[str, bool]:
 
 
 @router.get("/crm", include_in_schema=False)
-def crm_index(
-    request: Request,
-    credentials: HTTPBasicCredentials | None = Depends(security),
-) -> Response:
+def crm_index(request: Request) -> Response:
     params = request.query_params
     view = params.get("view")
     target = {}
@@ -679,20 +676,15 @@ def crm_index(
             if value is not None and len(value) <= 255 and (value or (view == "tags" and field == "status")):
                 target[field] = value
         return RedirectResponse("/admin/client-board/?" + urlencode(target), status_code=303)
-    if not admin_identity(request, credentials):
-        # The remaining legacy list/card are still needed until full parity is proven.
-        legacy = {}
-        if candidate := params.get("user"):
-            try:
-                legacy["user"] = str(uuid.UUID(candidate))
-            except ValueError:
-                pass
-        if query := params.get("q"):
-            legacy["q"] = query[:255]
-        if legacy:
-            return RedirectResponse("/admin?" + urlencode({"next": "/crm?" + urlencode(legacy)}), status_code=303)
-        return RedirectResponse("/admin?next=/crm", status_code=303)
-    return protected_file("crm.html")
+    target = {"view": "registry"}
+    if candidate := params.get("user"):
+        try:
+            target = {"user": str(uuid.UUID(candidate)), "from": "registry"}
+        except ValueError:
+            pass
+    if query := params.get("q"):
+        target["q"] = query[:255]
+    return RedirectResponse("/admin/client-board/?" + urlencode(target), status_code=303)
 
 
 @router.get("/crm/crm.css", include_in_schema=False)
