@@ -202,7 +202,7 @@ docker compose run --rm --no-deps \
 
 ## Операционный выпуск
 
-Миграция `20260829_0030` следует за каталогом `0029`. Перед production:
+Миграция `20260829_0030` следует за каталогом `0029` и добавляет только новые таблицы библиотеки: источники, неизменяемые версии, связи, очередь решений и журнал использования. Она не переписывает каталог публикаций, курсы, покупки или клиентские данные. Перед production:
 
 1. создать свежий backup PostgreSQL;
 2. успешно восстановить его в тестовую БД;
@@ -214,6 +214,34 @@ docker compose run --rm --no-deps \
 
 При отсутствии `KNOWLEDGE_MCP_TOKEN` MCP остаётся закрыт и отвечает `401`; обычные
 админские страницы и API продолжают работать.
+
+### Именованный закрытый release-каталог
+
+В server env задаётся отдельный случайный `KNOWLEDGE_MCP_TOKEN`; значение не выводится в логи и не хранится в Git. Для первого выпуска действуют проверки из предыдущего раздела.
+
+Полные исходники передаются на сервер вне Git в именованный release-каталог,
+например `/srv/edabalans-private/knowledge/releases/2026-08-29`, доступный только
+root. Сначала выполняется dry-run:
+
+```bash
+docker compose run --rm --no-deps --user 0 \
+  -v /srv/edabalans-private/knowledge/releases/2026-08-29:/import:ro \
+  backend python scripts/sync_knowledge_library.py /import
+```
+
+После сверки количества объектов и digest тот же пакет применяется одной
+транзакцией:
+
+```bash
+docker compose run --rm --no-deps --user 0 \
+  -v /srv/edabalans-private/knowledge/releases/2026-08-29:/import:ro \
+  backend python scripts/sync_knowledge_library.py /import \
+  --apply --backup-confirmed --expected-digest <digest>
+```
+
+Повторный apply обязан сохранить прежнее число текстовых версий. После импорта
+проверяются `/admin/library`, поиск и чтение полного источника, `401` у `/mcp/`
+без токена и MCP initialize/search/read с токеном.
 
 ## Исторический первый пакет библиотеки
 
@@ -258,12 +286,7 @@ docker compose run --rm --no-deps \
 версии. Копия намеренно не привязана жёсткой ссылкой к временному worktree, чтобы
 незакоммиченная правка соседнего чата не меняла правила новых задач.
 
-```powershell
-python tools/install_edabalans_librarian_skill.py --install
-python tools/install_edabalans_librarian_skill.py --check
-```
-
-В глобальном `config.toml` Codex подключается один сервер:
+Локальный Codex получает токен через переменную окружения `EDABALANS_KNOWLEDGE_TOKEN`; в глобальном `config.toml` подключается один сервер:
 
 ```toml
 [mcp_servers.edabalans_knowledge]
@@ -271,5 +294,14 @@ url = "https://admin.похудение-это-есть.рф/mcp/"
 bearer_token_env_var = "EDABALANS_KNOWLEDGE_TOKEN"
 ```
 
-После первой установки skill или MCP нужно открыть новую задачу либо перезапустить
-Codex. Токен не записывается в Git и не передаётся в текст задачи.
+Проектные редакционные skills устанавливаются принятыми runtime-копиями:
+
+```powershell
+python tools/install_edabalans_writer_skill.py --install
+python tools/install_edabalans_librarian_skill.py --install
+python tools/install_edabalans_writer_skill.py --check
+python tools/install_edabalans_librarian_skill.py --check
+```
+
+Обе проверки выполняются одним выпуском, даже если менялся только один skill.
+Временный checkout не должен самовольно менять правила новых задач. После первой установки или изменения skill либо первой настройки MCP нужно открыть новую задачу или перезапустить Codex. Токен не записывается в Git и не передаётся в текст задачи.

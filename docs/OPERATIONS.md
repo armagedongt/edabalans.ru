@@ -19,22 +19,15 @@
 
 ## Личная выносливость
 
-`admin.endurance` размещает существующий приватный UI под `/admin/endurance/`
-и прежней admin-сессией. Узкие bind-mount backend: private app read-only,
-training store read-write, nutrition directory read-only с committed JSON.
-Живая SQLite питания и медицинская база не монтируются. Артефакт и данные
-остаются в `/srv/sergey-health`, вне Git; runtime uid100/gid101 и backup/restore
-описаны в [ENDURANCE_ADMIN](ENDURANCE_ADMIN.md). Выпуск кода не заменяет личные DB.
-
-Классификатор выпуска читает Git-пути с `core.quotepath=false`: изменения
-учебных Markdown с русскими именами запускают те же проверки и сборку backend,
-что и файлы с латинскими именами. Это покрыто проверкой реального Git diff.
+Backend подключает три узких mount личного контура. Медицинская база и живая SQLite питания не монтируются; данные вне Git и не откатываются вместе с кодом. Полный договор — [ENDURANCE_ADMIN](ENDURANCE_ADMIN.md#приватное-хранение).
 
 Постоянный SSH-алиас на рабочем компьютере владельца: `edabalans-prod`. Он использует
 ключ `~/.ssh/edabalans_timeweb`; открытый пароль и приватный ключ в репозиторий не
 попадают. Проверка подключения: `ssh edabalans-prod "hostname"`.
 
 ## Личный календарь вне админки
+
+Самостоятельный контур. Текущая инструкция записи остаётся здесь до подтверждения отдельного владельца renderer `infra/caddy/calendar/render.py`; общие Caddy/mount-границы принадлежат эксплуатации сайта.
 
 По поручению владельца от 23.10.2026 `/sonya-calendar/` (также без завершающего
 слеша) — отдельная страница основного сайта без пароля. Caddy отдаёт только
@@ -64,6 +57,8 @@ python3 /opt/edabalans/infra/caddy/calendar/render.py \
 
 ## Записи конференции «Абрикос»
 
+Самостоятельный контур. До подтверждения канона отдельно развёрнутых сервисов `abricos-recordings` и `abricos-registration` сохраняется полная инструкция, включая общую Caddy-сеть.
+
 Сервис `abricos-recordings` подключён к Docker-сети `edabalans_edge` без опубликованного порта. Caddy передаёт ограниченный набор API по префиксу `/abricos-access` только на основном HTTPS-домене. Сам интерфейс публикуется на Tilda «Абрикоса».
 
 Исходники развёрнутого сервиса, ключи сопоставления S3 и зависимости лежат в `/srv/abricos-recordings/app`. Секреты хранятся в `/srv/abricos-recordings/service.env` (0600). Авторизация хранит SQLite в `/srv/abricos-recordings/state/access.sqlite3`, резерв исходного реестра — в `/srv/abricos-recordings/backups/access.sqlite3`. При восстановлении сервиса из образа сохранить отдельный bind mount `state` и UID 10151. Для отката маршрута вернуть предыдущую конфигурацию Caddy, а данные сервиса оставить на диске.
@@ -78,33 +73,11 @@ Caddy передаёт `/abricos-registration` на основном HTTPS-до�
 
 ## Учебные видео Мастер-класса на сервере
 
-С 22.10.2026 MP4 дней 3/4/9 размещаются вне Git и образов в
-`/srv/edabalans-media/masterclass/day-{day:02d}.mp4`. Каталог монтируется
-в backend по тому же пути только для чтения; Caddy не раздаёт его публично.
-API использует существующие права курса и сессию кабинета; договор выдачи —
-`knowledge-base/modules/masterclass/COURSE_RUNTIME.md`.
-
-Исходники сохранены на компьютере в `D:\Видео — проект\Все оригиналы\Уроки МК`:
-«Вредная еда» 29:03, DQS 18:18 и «50 оттенков голода» 33:33.
-Серверные копии подготовлены без перекодирования (`-c copy -movflags +faststart`),
-чтобы MP4 начинал загружаться с метаданных. Локальные исходники не менять.
-Контроль SHA-256 серверных файлов:
-
-| Файл | SHA-256 |
-| --- | --- |
-| `day-03.mp4` | `d1bef6b1a6fda8f7f1a020064c76fb7b50872b3450aa890e4370d0339c534c1a` |
-| `day-04.mp4` | `fff7c1867b97bdfea67e32210220dcbdd1d554928e5267c14fbdde4b29de9c7b` |
-| `day-09.mp4` | `cab4e4d33b893e63b2611768314df1bbd49a5e96f42f87dfab28375065b34f57` |
-
-При восстановлении сначала вернуть эти копии из локальных оригиналов и проверить
-hash/Range, затем включать ссылки в активной структуре курса. Редакторская версия
-сохраняется штатно с `expected_version`; менять только три `videoId`, без сброса
-прогресса, материалов и обложек. Откат ссылок — новой редакторской версией из
-сохранённых прежних значений; файлов и исходников при откате не удалять.
-Старые прямые ссылки Boomstream 22.10.2026 отдавали 403 и резервом доступности
-не являются. Публичные ролики главной и интенсива этим ремонтом не переключаются.
+Backend монтирует `/srv/edabalans-media/masterclass` read-only; Caddy не раздаёт его публично. [Файлы, контрольные суммы и восстановление](knowledge-base/modules/masterclass/COURSE_RUNTIME.md#восстановление-учебных-видео).
 
 ## Облачная среда Codex
+
+Самостоятельный контур. Инструкция доступа сохраняется до подтверждения рабочего канона `/workspace/.edabalans-operator/START.md` и владельца облачной среды. Общая VM и SSH-границы принадлежат эксплуатации.
 
 Среда `edabalans-operator` в ChatGPT → Settings → Codex Cloud связана с
 `armagedongt/edabalans.ru` и доступна только владельцу. Каждый новый облачный
@@ -153,18 +126,6 @@ ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBs2aiV1um4Luk2l+mZ/x+9+OS5leGchy/+m+8I4/NiK
 со свежими правилами проверить нужный файл в актуальном снимке, если стартовая
 копия старее. Канон проектных навыков остаётся в Git.
 
-Каталог **«Навыки»** в Wiki получает один отдельно подготовленный `index.html`
-из `/var/lib/edabalans/skill-catalog`. В контейнер подключается только этот
-каталог для чтения. Утилита сохранения обновляет личные карточки из исходных
-`SKILL.md`, экранирует текст и атомарно заменяет HTML. Группы установленных
-плагинов и системных навыков отражают проверенный состав исходного каталога.
-Идея списка установленных навыков взята из каталога
-[Vercel Skills](https://github.com/vercel-labs/skills/blob/main/docs/commands.md).
-Поиск готового навыка делается по задаче, а перед подключением сверяются его
-источник, содержимое и применимость к действующим правилам.
-Без опубликованного снимка ссылка показывает его отсутствие. Выдача защищена
-админ-аутентификацией и ограничением выполнения страницы в браузере.
-
 Облако получает архив по тому же SSH и читает нужный SKILL.md с references.
 Тексты навыков не устанавливают автоматически desktop-плагины, MCP,
 браузерные авторизации или файлы с выключенного компьютера.
@@ -194,11 +155,7 @@ Telegram-передача поручений Codex этим подключени
 
 ## Публичные медиа владельца
 
-Изображения главной и единой статьи интенсива используют тот же mount:
-новые hash-версии — `reviews/site-images-v1/`; исходники, превью и экспорт
-карточек — вне публичного mount, `reviews-manifests/site-images-20261018/`.
-Канон карточек — Knowledge Library, зеркало — `D:\Codex\private\site-images-20261018`.
-Правила качества, сохранности и обновления: [IMAGE_CATALOG](IMAGE_CATALOG.md).
+[Пакеты, каталог, исходники и версии изображений](IMAGE_CATALOG.md#первый-принятый-пакет).
 
 Публичные отзывы и другие разрешённые владельцем пользовательские изображения,
 которые нельзя помещать в Git, хранятся в `/srv/edabalans-public/reviews`.
@@ -237,30 +194,7 @@ immutable URL.
 
 ### Временный вход ботов в единую статью
 
-`TEMPORARY_INTENSIVE_ENTRY_ENABLED` — общий флаг Telegram/MAX (Compose default:
-`true`). Его включение направляет входящих в статью и паркует старые маркетинговые
-цепочки/broadcast; покупательские доставки сохраняются. Текст и исключения:
-`START_WELCOME_ROUTING.md`, реализация `app/temporary_entry.py`.
-Переключение требует пересоздания `telegram-bot`, не миграции. Начальное добавление
-опубликованных шаблонов навигации/статьи и одного CRM-тега идёт через `seed_defaults()`:
-штатный deploy делает startup-data backup. Существующие тексты/теги не заменяются.
-Исключение 07.10.2026: неизменённая согласованная заглушка заменяется на утверждённую
-подпись видео один раз, по точному совпадению старого текста. Поздние правки владельца
-не перезаписываются. Перед выпуском положить ранее готовое видео 57,8 с в
-`telegram-bot/runtime/media/intensive-entry-2026-09-13-57s80.mp4` (mount `/app/media`),
-SHA-256 `b2197b927d7cebf8a7967ffa83a93e256ac02b572d02d9e118a1d08c647a9fa7`.
-
-Уточнение19.10.2026: используется сохранённый приветственный video_note
-`tpl_entry_circle` → `/app/media/welcome-intro-circle.mp4` (проверен на сервере).
-Текст статьи — новый слот `tpl_channel_article_entry`; прежний видеослот и его
-файл57,8с сохранены для будущего использования. Seed создаёт новый текст один раз,
-не переписывает поздние правки. Старые расписания из нового приветствия не запускаются.
-
-Откат входа: `TEMPORARY_INTENSIVE_ENTRY_ENABLED=false` и штатное пересоздание
-`telegram-bot`. Припаркованные runs/broadcast остаются `paused`; не возвращать их
-в расписание автоматически. Это отдельное решение владельца после подготовки
-новой серии. Контроль: флаг, наличие шаблона и тега, отсутствие marketing runs
-`active/waiting/error`, общий `/health`, работа интенсивной персональной ссылки.
+[Переключение, seed, откат и контроль](knowledge-base/modules/telegram/START_WELCOME_ROUTING.md#эксплуатация-временного-входа).
 
 ```bash
 cd /opt/edabalans
@@ -276,8 +210,7 @@ curl -fsS https://похудение-это-есть.рф/legal/disclaimer
 curl -fsS https://похудение-это-есть.рф/legal/privacy
 curl -fsS https://похудение-это-есть.рф/legal/consent
 curl -fsS https://похудение-это-есть.рф/legal/offer
-# Пока включён ROBOKASSA_TEST_MODE; после переключения в боевой режим эту
-# проверку пропустить, потому что ожидаемый ответ — 404:
+# Только при ROBOKASSA_TEST_MODE=true; в боевом режиме ожидаемый ответ — 404:
 curl -fsS https://go.похудение-это-есть.рф/robokassa-test
 curl -fsS 'https://похудение-это-есть.рф/intensive?utm_source=operations-smoke&yclid=operations-smoke'
 curl -fsS https://похудение-это-есть.рф/intensive/day-1
@@ -291,39 +224,13 @@ systemctl status edabalans-backup.timer
 быть успешны. Все пять контейнеров работают,
 firewall разрешает только 22/80/443, backup timer активен.
 
-Если включён `ACCOUNT_ONBOARDING_ENABLED`, общая `/ready` дополнительно проверяет,
+На 19.12.2026 `ACCOUNT_ONBOARDING_ENABLED=true`. При включённом флаге общая `/ready` дополнительно проверяет,
 что заданы SMTP-доступ, адрес отправителя, ссылки обоих ботов, публичный адрес ЛК и
 что worker писем не выключен. Неполная настройка возвращает `503`: новый сценарий
 нельзя считать готовым к продажам, пока письмо с выдачей доступа заведомо некуда
 отправлять.
 
-`/robokassa-test` — временная `noindex`-страница с одной кнопкой для проверки
-обычной формы Robokassa без Tilda. Она доступна только при
-`ROBOKASSA_TEST_MODE=true`; её стартовый маршрут, ResultUrl2, страницы возврата и
-чтение статуса проходят через тот же backend и PostgreSQL. Совместимый `/api/*` также проксируется
-с go в backend; этот host не является отдельным запретом общего checkout.
-Проверки и включение checkout остаются в backend. Сейчас тестовый флаг включён и страница отвечает `200`.
-В боевом режиме она штатно отвечает `404`, поэтому deploy проверяет её только при
-включённом тестовом флаге.
-
-`/robokassa-live-probe` — ещё более узкая временная страница реальной оплаты
-10 ₽ для проверки доставки `ResultUrl2` в боевом контуре. Она открывается только
-при `ROBOKASSA_LIVE_PROBE_ENABLED=true`, использует боевой пароль № 1 независимо
-от глобального тестового режима и не создаёт аккаунт, продуктовый доступ,
-onboarding или письмо. После одной диагностической оплаты флаг выключается в
-`/opt/edabalans/.env`, затем выполняется `docker compose up -d --force-recreate backend`.
-Tilda и общие URL магазина при этом не меняются.
-
-Контрольная реальная оплата успешно подтверждена 06.09.2026; production-флаг
-после неё установлен в `false`, а страница возвращена в состояние `404`.
-
-Серверная подписка `/subscription` запускается только после миграции
-`20260912_0041`, добавления непустого `ROBOKASSA_PASSWORD_2` в серверный `.env`
-и установки `ROBOKASSA_RECURRING_WORKER_ENABLED=true`. `/ready` блокирует запуск
-неполной конфигурации: для проверки отказа нужны оба боевых пароля, а для одного
-уведомления о неудачном списании — рабочие SMTP-настройки. Значения секретов при
-проверке не печатать. До включения worker страница и первая оплата не должны
-публиковаться покупателям.
+[Тестовый checkout, реальный probe ResultUrl2 и условия подписки](ROBOKASSA_PAYMENTS.md#runtime-настройки). На 19.12.2026 production `ROBOKASSA_TEST_MODE=false`, `ROBOKASSA_LIVE_PROBE_ENABLED=false`, `ROBOKASSA_RECURRING_WORKER_ENABLED=true`. В боевом режиме проверочная страница `/robokassa-test` штатно возвращает 404; deploy проверяет её только при включённом тестовом флаге.
 
 ## Работоспособность и восстановление
 
@@ -335,17 +242,7 @@ Tilda и общие URL магазина при этом не меняются.
 `0750`, файла `0640`. Данные не включаются в Git, образы или публичную статику.
 Доступ к странице и API наследует авторизацию админки.
 
-Исходный JSON содержит общие строки дней с необязательными показателями (вес, шаги,
-калории, БЖУ, активность, алкоголь, DQS) и список идентификаторов заметок
-предыдущего импорта. Необязательный флаг `outdated: true` помечает конкретный
-снимок в админке как неактуальный и оставляет его только в историческом режиме.
-Актуальный файл той же схемы виден на обычном дашборде. Импорт оставляет
-неизвестные значения пустыми; DQS и тренировки не восстанавливаются из калорий.
-При явном импорте тренировок исходные общие калории, оба времени и источник
-сохраняются в `training_sessions` строки дня. Активные калории и метод их
-поправки задаются отдельно; средние Garmin по периодам — в `energy_summaries`.
-Не переносить общие калории Strava в активные без согласованной поправки и не
-подменять средними недельными значениями неизвестные дневные показатели.
+[Схема исходного JSON и правила переноса показателей](CLIENT_DASHBOARD.md#приём-клиентского-дневника).
 Перед заменой проверить backup/test restore, сохранить прежний файл, если он есть,
 валидировать схему и записать новый файл атомарно с проверкой SHA-256.
 Локальный приватный оригинал сохраняется у владельца
@@ -437,6 +334,8 @@ Restore проверяется отдельно от PostgreSQL. Скачать 
 
 ## Статический preview Щербаковой
 
+Самостоятельный контур. До подтверждения документа эксплуатации в отдельном репозитории `sherbakova-site` здесь сохраняется процедура preview и общего Caddy-маршрута.
+
 `app.edabalans.ru/sherbakova/` — изолированный `noindex,nofollow` preview сайта
 Щербаковой, а не часть платформы EDA Balance. Caddy отдаёт только статический каталог
 `/opt/sherbakova-preview` read-only; маршрут `/sherbakova/` перенаправляет на
@@ -494,10 +393,10 @@ Restore проверяется отдельно от PostgreSQL. Скачать 
 /var/lib/edabalans-site-recovery. Внешние копии лежат под site-recovery/server/
 в том же закрытом бакете.
 
-Исполнитель сразу после проверки изменённых личных навыков, рабочего процесса
-или общего `AGENTS.md` сам выполняет `python D:/Codex/tools/sync-codex-recovery.py`.
-Для проверенного проектного коммита, ещё не вышедшего на сервер, добавить
-`--repo <путь к worktree>`. Подтверждение этой передачи входит в сдачу изменения.
+Порядок немедленной передачи проверенных навыков, общих правил и ещё не
+установленных коммитов задаёт глобальный AGENTS.md (раздел «Хранение рабочих правил вне компьютера»).
+Штатная утилита — `python D:/Codex/tools/sync-codex-recovery.py`, для коммита — с `--repo <путь к worktree>`.
+
 Команда публикует ZIP в `/var/lib/edabalans-site-recovery/inbox/codex-skills.zip`
 и каталог. Она печатает сверенные SHA-256 обоих файлов. Прежние ZIP сохраняются
 на сервере по SHA-256 в `/var/lib/edabalans-site-recovery/skill-versions`.
@@ -514,6 +413,18 @@ Restore проверяется отдельно от PostgreSQL. Скачать 
 SHA-256 и распаковать в отдельную папку. Для изображений дополнительно
 сверить встроенный SHA256SUMS. Снимки до перехода на сервер и инструкция
 RESTORE-<дата>.md лежат под site-recovery/.
+
+Каталог **«Навыки»** в Wiki получает один отдельно подготовленный `index.html`
+из `/var/lib/edabalans/skill-catalog`. В контейнер подключается только этот
+каталог для чтения. Утилита сохранения обновляет личные карточки из исходных
+`SKILL.md`, экранирует текст и атомарно заменяет HTML. Группы установленных
+плагинов и системных навыков отражают проверенный состав исходного каталога.
+Идея списка установленных навыков взята из каталога
+[Vercel Skills](https://github.com/vercel-labs/skills/blob/main/docs/commands.md).
+Поиск готового навыка делается по задаче, а перед подключением сверяются его
+источник, содержимое и применимость к действующим правилам.
+Без опубликованного снимка ссылка показывает его отсутствие. Выдача защищена
+админ-аутентификацией и ограничением выполнения страницы в браузере.
 
 ### Приватная память писателя
 
@@ -562,274 +473,38 @@ metadata. Временные серверные copies удаляются тол
 
 ### Прикладная безопасность: обзор от 17.12.2026
 
-Проверено чтением кода, конфигурации, канонов и существующих тестов в
-`origin/main` на ревизии `374c2886f4a9f92fb4b600caae4c97d656af1c51`.
-Подтверждённое по исходникам покрытие и владельцы:
-
-| Область | Защитные механизмы | Канон и штатные проверки |
-|---|---|---|
-| Вход, админка и роли (`platform.auth`) | Серверные сессии, проверка пароля, ограничение попыток клиентского входа, независимая авторизация администратора, проверка полномочий при выборе клиента | [Авторизация](knowledge-base/modules/catalog/platform.auth.md), [тесты кабинета](https://github.com/armagedongt/edabalans.ru/blob/main/backend/tests/test_account_password_auth.py), [админки](https://github.com/armagedongt/edabalans.ru/blob/main/backend/tests/test_crm_auth.py), [выбора клиента](https://github.com/armagedongt/edabalans.ru/blob/main/backend/tests/test_app_client_picker.py) |
-| Данные клиента и материалы (`admin.control`, `platform.auth`, `platform.commerce`, продукты) | Проверки сессии и продуктовых прав, привязка персональных ссылок к предусмотренному доступу, отдельные границы чтения и публикации дневников | [Правила доступов](knowledge-base/ACCESS_RULES.md), [дашборд клиента](CLIENT_DASHBOARD.md), [тесты дневника](https://github.com/armagedongt/edabalans.ru/blob/main/backend/tests/test_client_diary.py), [персональных ссылок](https://github.com/armagedongt/edabalans.ru/blob/main/backend/tests/test_personal_access_links.py) |
-| Платежи (`platform.commerce`) | Серверные цены фиксированных предложений, ограничения сумм, проверка подтверждения платежа и повторной обработки | [Robokassa](ROBOKASSA_PAYMENTS.md), [Tilda](TILDA_PAYMENTS.md), [тесты Robokassa](https://github.com/armagedongt/edabalans.ru/blob/main/backend/tests/test_robokassa_payments.py), [Tilda](https://github.com/armagedongt/edabalans.ru/blob/main/backend/tests/test_tilda_payments.py), [страниц услуг](https://github.com/armagedongt/edabalans.ru/blob/main/backend/tests/test_service_payment_pages.py) |
-| Входные данные и медиа (`platform.blog`, `platform.crm` и владельцы приложений) | Схемы и ограничения входных полей, проверка редакционных вложений и лимитов, экранирование в отдельных контурах вывода | [Тесты редакционных загрузок](https://github.com/armagedongt/edabalans.ru/blob/main/backend/tests/test_blog_draft_authoring.py), [контента](https://github.com/armagedongt/edabalans.ru/blob/main/backend/tests/test_blog_content.py), [данных клиента](https://github.com/armagedongt/edabalans.ru/blob/main/backend/tests/test_client_board_records.py) |
-| Секреты и внешняя поверхность (`operations`, `operations.proxy`) | Исключение runtime-конфигурации и дампов из Git, публикация сервисов и отдельных каталогов через Caddy | [Правила Git](https://github.com/armagedongt/edabalans.ru/blob/main/.gitignore), [маршрутизация](https://github.com/armagedongt/edabalans.ru/blob/main/infra/caddy/Caddyfile), [сеть и домены](knowledge-base/modules/catalog/operations.proxy.md) |
-| Зависимости и выпуск (`operations.delivery`, `messaging.telegram.engine`) | Фиксированные версии прямых зависимостей, профильные автоматические проверки в CI | [Backend](https://github.com/armagedongt/edabalans.ru/blob/main/backend/requirements.txt), [боты](https://github.com/armagedongt/edabalans.ru/blob/main/telegram-bot/service/requirements.txt), [workflow](https://github.com/armagedongt/edabalans.ru/blob/main/.github/workflows/production.yml) |
-| Резервные копии (`operations.backup`) | Ежедневные дампы, защищённый локальный каталог, контрольные суммы и штатный сценарий изолированного восстановления | [Резервные копии](#резервные-копии), [backup](https://github.com/armagedongt/edabalans.ru/blob/main/infra/scripts/backup-postgres.sh), [test restore](https://github.com/armagedongt/edabalans.ru/blob/main/infra/scripts/test-restore-postgres.sh) |
-
-Приоритеты предложены по результатам обзора:
-
-- **Высокий:** сохранять обязательные профильные проверки авторизации, разграничения данных,
-  дневников и платежей при изменении их контрактов. Согласовать единые правила защиты
-  операций записи во всех приложениях.
-- **Средний:** расширять проверку входных значений и вывода по мере изменения соответствующих
-  контуров, периодически подтверждать отсутствие секретов в публичных артефактах и закрытость
-  хранилища резервных копий.
-- **Средний:** закрепить проверку известных уязвимостей зависимостей. Специализированный
-  сканер в прочитанном workflow не обнаружен. Отдельно установить границы обработки
-  пользовательских текста и изображений ИИ и соответствующее тестовое покрытие.
-
-Границы подтверждения: итог этого обзора ограничен чтением. Полнота покрытия API,
-полнота защиты вывода и запросов к БД, результат запуска перечисленных тестов,
-защищённость production, реальные настройки
-хранилищ, наличие секретов в публичных артефактах, актуальные уязвимости зависимостей
-и устойчивость обработки данных ИИ не подтверждены. Активные проверки, доступ к чужим
-данным, реальные платежи и чтение секретов исключены из итогового обзора. Изменения
-защитных механизмов и новые регулярные проверки требуют отдельного задания.
+[Исторический документ](OPERATIONS_RELEASE_HISTORY.md#прикладная-безопасность-обзор-от-17122026).
 
 ## Порядок переноса очередного legacy-приложения
 
-Для каждого приложения нужны исходные материалы без немедленного production-cutover:
-
-1. код Apps Script;
-2. код Tilda T123;
-3. названия листов и заголовки колонок;
-4. несколько обезличенных примеров строк;
-5. описание ожидаемых запросов и ответов.
-
-После этого создаются миграции PostgreSQL, совместимые FastAPI endpoints и тесты на
-фиктивных данных. Реальные персональные данные импортируются только после отдельной
-проверки и подтверждения владельца.
+[Процедура переноса и импорта](knowledge-base/modules/catalog/operations.imports.md#порядок-переноса-очередного-legacy-приложения).
 
 ### Импорт каноничного снимка Tilda Members Area
 
-Исходный CSV хранится только в закрытом S3 или во временном каталоге сервера. Перед
-каждым импортом запускаются штатный backup и тестовое восстановление. Импорт
-идемпотентен: повторный запуск с тем же `source` и тем же файлом не создаёт дублей.
-
-```bash
-docker compose exec backend python -m app.importers.tilda_members \
-  /tmp/members.csv --source tilda_members_YYYYMMDDTHHMMSS
-```
-
-После импорта проверяются число аккаунтов, созданных доступов, `needs_review`, две
-необновляемые группы, очередь `processing` и карточки Tilda в CRM.
-
-После изменения правил ручной проверки сначала запускается отчёт без записи:
-
-```bash
-docker compose exec backend python -m app.importers.apply_access_review_policy
-```
-
-Перед первым применением обязательны свежий backup и настоящее test restore:
-
-```bash
-docker compose exec backend python -m app.importers.apply_access_review_policy \
-  --apply --backup-confirmed
-```
-
-Команда идемпотентна, не удаляет покупки и доступы, сохраняет `conflict` и меняет
-только статусы ручной проверки по последнему снимку Tilda.
-
-Для согласования будущей рассылки старым пользователям собирается read-only CSV:
-
-```bash
-docker compose exec backend python -m app.importers.tilda_access_migration_report \
-  /tmp/tilda-access-migration.csv
-```
-
-Отчёт читает последний импортированный снимок Tilda, новые права, прогресс и
-связанные Telegram/MAX ID. Он ничего не меняет в базе и не отправляет сообщения.
-Файл содержит персональные данные, поэтому хранится только во временном каталоге
-или закрытом хранилище и не попадает в Git. В колонке пароля указывается только
-наличие уже созданной учётной записи: хеш нельзя и не нужно превращать в открытый
-пароль.
+[Команды, проверка и CSV](knowledge-base/modules/catalog/operations.imports.md#импорт-каноничного-снимка-tilda-members-area).
 
 ### Каталог Pikabu
 
-Collector запускается локально и сохраняет JSON и browser profile только вне Git:
-
-```powershell
-pip install -r backend/requirements-collector.txt
-playwright install chromium
-python tools/pikabu_collect.py `
-  --output C:\private\pikabu\catalog.json `
-  --browser-profile C:\private\pikabu\browser-profile
-```
-
-Collector не скачивает изображения и видео: в JSON остаются только URL. Сначала
-обязателен inspect без записи:
-
-```bash
-docker compose exec backend python -m app.importers.pikabu_catalog /tmp/catalog.json
-```
-
-Перед migration и первым `--apply` выполняются ручной backup и test restore. После
-этого владелец отдельно подтверждает импорт:
-
-```bash
-docker compose exec backend python -m app.importers.pikabu_catalog \
-  /tmp/catalog.json --apply --backup-confirmed
-```
-
-Реальный JSON после проверки не коммитится и удаляется из временного каталога.
-Повторный запуск с `--refresh` обновляет форматирование, позиции медиа, метрики и
-доступные комментарии. В отчёте отдельно сверяются `comments_reported` и
-`comments_loaded`; расхождение допустимо только как явно видимый partial.
+[Команды и проверка](CONTENT_CATALOG.md#каталог-pikabu).
 
 ### Каталог Telegram-канала
 
-Используется штатный JSON-export конкретного публичного канала из Telegram Desktop.
-Файл остаётся вне Git. T1 читает тексты, entities, реакции, опросы и метаданные
-вложений, но не копирует фото/видео и не принимает export группы обсуждений.
-
-Локальный inspect без подключения к PostgreSQL:
-
-```powershell
-$env:PYTHONPATH = "backend"
-python -m app.importers.telegram_catalog `
-  "C:\private\telegram\result.json" `
-  --channel-username Fitness_Talks
-```
-
-Перед первым `--apply` выполняются ручной backup и настоящее test restore. Migration
-`20260822_0013` выпускается отдельно и не применяется обычным автодеплоем. После
-этого владелец подтверждает импорт:
-
-```bash
-docker compose exec backend python -m app.importers.telegram_catalog \
-  /tmp/telegram-channel/result.json \
-  --channel-username Fitness_Talks --apply --backup-confirmed
-```
-
-Повторный импорт не создаёт дубли публикаций или версий. Новая версия появляется
-только при изменении исходного контента; изменившиеся реакции и голоса создают
-отдельный metric snapshot.
-
-Просмотры и реакции, которых нет в Telegram Desktop JSON, собираются из публичной
-страницы канала отдельным text-only шагом. Файл и browser profile остаются вне Git:
-
-```powershell
-python tools/telegram_public_metrics_collect.py `
-  --channel Fitness_Talks `
-  --output C:\private\telegram\public-metrics.json `
-  --browser-profile C:\private\telegram\public-browser-profile `
-  --headless
-```
-
-Сначала выполняется dry-run, после подтверждённого backup — импорт:
-
-```bash
-docker compose exec backend python -m app.importers.telegram_public_metrics \
-  /tmp/telegram-public-metrics.json
-docker compose exec backend python -m app.importers.telegram_public_metrics \
-  /tmp/telegram-public-metrics.json --apply --backup-confirmed
-```
-
-Публичная страница не отдаёт надёжное число репостов и комментариев. Эти значения
-не подменяются нулями и остаются пустыми до подключения подтверждённого источника.
+[Команды и проверка](CONTENT_CATALOG.md#каталог-telegram-канала).
 
 ### Единый рабочий каталог материалов
 
-Запечатанный локальный снимок передаётся на сервер вне Git. До записи обязательны
-fresh backup, test restore и dry-run с контрольными числами. Снимок размещается в
-именованном release-каталоге, например
-`/srv/edabalans-private/content-catalog/releases/2026-08-29`, с доступом только
-root. Штатный backend этот каталог не видит; для импорта запускается одноразовый
-контейнер без портов и с read-only bind mount:
-
-```bash
-docker compose run --rm --no-deps --user 0 \
-  -v /srv/edabalans-private/content-catalog/releases/2026-08-29:/catalog:ro \
-  backend python scripts/import_content_authoring_catalog.py --catalog /catalog
-```
-
-Первый пакет должен показать 1 138 активных проявлений, 74 семьи, 961 единичный
-материал, 70 групп кандидатов и 686 проявлений с медиа-привязкой. Dry-run также
-пересчитывает распределение по пяти источникам, включая 18 ответов Pikabu, и
-возвращает `snapshot_digest`. Digest обязан совпасть с локальным dry-run. После
-применения migration `20260829_0029` импорт запускается так:
-
-```bash
-docker compose run --rm --no-deps --user 0 \
-  -v /srv/edabalans-private/content-catalog/releases/2026-08-29:/catalog:ro \
-  backend python scripts/import_content_authoring_catalog.py --catalog /catalog \
-  --apply --backup-confirmed --expected-digest <snapshot_digest>
-```
-
-Сразу повторить ту же apply-команду: второй отчёт обязан показать ноль созданных
-карточек, редакций, членств и кандидатов. Исходный каталог на сервере после
-успешной сверки переводится в read-only; рабочее редактирование выполняется только
-через `/admin/content`. Saved Messages, «Готовые посты» и подборки апреля–мая этой
-командой не импортируются.
+[Снимок, импорт и проверка](CONTENT_CATALOG.md#единый-рабочий-каталог-материалов).
 
 ### Единая библиотека и MCP Библиотекаря
 
-Migration `20260829_0030` добавляет только новые таблицы библиотеки: источники,
-неизменяемые версии, связи, очередь решений и журнал использования. Она не
-переписывает каталог публикаций, курсы, покупки или клиентские данные.
-
-До выпуска обязательны свежий backup, настоящее test restore и проверка migration
-на восстановленной базе. В server env задаётся отдельный случайный
-`KNOWLEDGE_MCP_TOKEN`; значение не выводится в логи и не хранится в Git.
-
-Полные исходники передаются на сервер вне Git в именованный release-каталог,
-например `/srv/edabalans-private/knowledge/releases/2026-08-29`, доступный только
-root. Сначала выполняется dry-run:
-
-```bash
-docker compose run --rm --no-deps --user 0 \
-  -v /srv/edabalans-private/knowledge/releases/2026-08-29:/import:ro \
-  backend python scripts/sync_knowledge_library.py /import
-```
-
-После сверки количества объектов и digest тот же пакет применяется одной
-транзакцией:
-
-```bash
-docker compose run --rm --no-deps --user 0 \
-  -v /srv/edabalans-private/knowledge/releases/2026-08-29:/import:ro \
-  backend python scripts/sync_knowledge_library.py /import \
-  --apply --backup-confirmed --expected-digest <digest>
-```
-
-Повторный apply обязан сохранить прежнее число текстовых версий. После импорта
-проверяются `/admin/library`, поиск и чтение полного источника, `401` у `/mcp/`
-без токена и MCP initialize/search/read с токеном.
-
-Локальный Codex получает тот же токен через переменную окружения
-`EDABALANS_KNOWLEDGE_TOKEN`; в глобальном `config.toml` указывается только:
-
-```toml
-[mcp_servers.edabalans_knowledge]
-url = "https://admin.похудение-это-есть.рф/mcp/"
-bearer_token_env_var = "EDABALANS_KNOWLEDGE_TOKEN"
-```
-
-Проектные редакционные skills устанавливаются принятыми runtime-копиями:
-
-```powershell
-python tools/install_edabalans_writer_skill.py --install
-python tools/install_edabalans_librarian_skill.py --install
-python tools/install_edabalans_writer_skill.py --check
-python tools/install_edabalans_librarian_skill.py --check
-```
-
-Обе проверки выполняются одним выпуском, даже если менялся только один skill. Это
-не hard links на рабочий checkout: локальная правка соседнего чата не должна
-самовольно менять правила новых задач. После первой настройки MCP или изменения
-skill нужно открыть новую задачу либо перезапустить Codex.
+[Импорт, проверка, release-каталог и подключение MCP](KNOWLEDGE_LIBRARY.md#операционный-выпуск).
 
 ## Автоматическая публикация
+
+Классификатор выпуска читает Git-пути с `core.quotepath=false`: изменения
+учебных Markdown с русскими именами запускают те же проверки и сборку backend,
+что и файлы с латинскими именами. Это покрыто проверкой реального Git diff.
+
 
 Push в ветку `main` запускает `.github/workflows/production.yml`:
 
@@ -1039,6 +714,8 @@ downgrade базы не выполняется.
 
 ## Тестовый Telegram-бот
 
+Текущий production-транспорт и технические проверки (заголовок сохранён для прежних ссылок).
+
 Контейнер `telegram-bot` доступен снаружи только через Caddy. Публичны маршруты
 `/api/messaging/telegram/webhook`, `/admin/messaging` и `/admin/messaging-api/*`;
 PostgreSQL и NocoDB по-прежнему не публикуются.
@@ -1060,189 +737,32 @@ docker compose exec telegram-bot python -c "import urllib.request; print(urllib.
 curl -fsS https://похудение-это-есть.рф/api/health/telegram
 ```
 
-Модуль после покупки Мастер-класса выпущен в безопасном тестовом режиме:
-
-- `POSTPURCHASE_DISPATCH_ENABLED=true` разрешает dispatcher читать outbox;
-- `POSTPURCHASE_TEST_ONLY=true` запрещает доставку всем, у кого нет явно
-  включённого `masterclass_test_profiles`;
-- ускорение конкретного владельца и сброс только его тестового прогресса остаются
-  служебной операцией тестового контура и не входят в пользовательскую админку;
-- выключать `POSTPURCHASE_TEST_ONLY` можно только после сквозного ручного прогона
-  всех 20 дней и повторной проверки текстов в Telegram-админке.
+[Первоначальный тестовый режим](OPERATIONS_RELEASE_HISTORY.md#первоначальный-тестовый-режим-после-покупки-мастер-класса). Актуальные настройки доставки и её проверки — [TELEGRAM_BOT_CURRENT_LOGIC](TELEGRAM_BOT_CURRENT_LOGIC.md).
 
 ### Режим ремонта основного Telegram-бота
 
-Для безопасного подключения чистового username до завершения авторских текстов в
-production `.env` используются:
-
-```dotenv
-TELEGRAM_MAINTENANCE_MODE=true
-TELEGRAM_MAINTENANCE_ALLOWED_USER_IDS=<Telegram ID владельца через запятую>
-TELEGRAM_CHANNEL_ID=<числовой ID основного канала>
-```
-
-В этом режиме сторонний пользователь сохраняется как contact со статусом
-`maintenance_waitlist`, получает `tpl_maintenance_notice` и не может запустить ни
-одну цепочку или другую отправку. Разрешённые ID работают с ботом полностью.
-Токен бота и список owner ID не хранятся в Git. Числовой ID канала не является
-секретом, но фактическое production-значение также хранится в `.env`. При его
-наличии новая опубликованная версия Welcome использует реальный `getChatMember`;
-ошибка Telegram/API работает fail-open.
-
-Снимать режим можно только после заполнения текстов и сквозного теста. Перед
-переключением проверить список `maintenance_waitlist`; после запуска именно он
-является аудиторией уведомления «бот снова работает».
+[Настройки, процедура снятия и ограничения](knowledge-base/modules/telegram/START_WELCOME_ROUTING.md#режим-ремонта-основного-telegram-бота).
 
 ## Выпуск модуля после покупки мастер-класса
 
-> История выпусков августа 2026 года. Описанные здесь вход и шаги Tilda относятся
-> к прежней реализации. Действующий вход и права см. в [platform.auth](knowledge-base/modules/catalog/platform.auth.md)
-> и [архитектуре](../ARCHITECTURE.md); вставки Tilda — [архивная совместимость](TILDA_MASTERCLASS_EMBEDS.md).
-> Для нового выпуска действует общий порядок автоматической публикации выше.
-
-Migration `20260822_0015` добавляет только новые таблицы и индексы модуля; она не
-удаляет и не переписывает клиентские данные. Перед ручным выпуском обязательны
-обычный backup и настоящее тестовое восстановление. После выпуска проверить:
-
-```bash
-curl -fsS https://похудение-это-есть.рф/health
-curl -fsS https://похудение-это-есть.рф/ready
-docker compose exec backend alembic current
-docker compose exec telegram-bot python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8001/health').read().decode())"
-```
-
-Сначала оставить в `/opt/edabalans/.env`:
-
-```dotenv
-POSTPURCHASE_DISPATCH_ENABLED=false
-MASTERCLASS_OFFERS_URL=
-```
-
-В текущем ЛК не настраивать и не проверять отдельный вход по почтовому коду.
-Единственный пользовательский вход выполняет закрытая Tilda Members Area, а
-frontend получает email из авторизованного профиля Tilda. SMTP-параметры и
-`APP_AUTH_SECRET`, если они остаются в окружении для другого контура, не являются
-частью входа в ЛК. Секреты в GitHub и документацию не копировать.
-
-После проверки рабочих текстов, production-бота, общей Tilda-страницы предложений
-и хотя бы одного связанного тестового контакта записать настоящий URL и отдельно
-включить `POSTPURCHASE_DISPATCH_ENABLED=true`. Это операционный переключатель:
-изменение не требует новой migration, но требует перезапуска `telegram-bot`.
+[Исторический документ](OPERATIONS_RELEASE_HISTORY.md#выпуск-модуля-после-покупки-мастер-класса).
 
 ## Выпуск 20-дневного приложения Мастер-класса
 
-> История выпусков августа 2026 года. Описанные здесь вход и шаги Tilda относятся
-> к прежней реализации. Действующий вход и права см. в [platform.auth](knowledge-base/modules/catalog/platform.auth.md)
-> и [архитектуре](../ARCHITECTURE.md); вставки Tilda — [архивная совместимость](TILDA_MASTERCLASS_EMBEDS.md).
-> Для нового выпуска действует общий порядок автоматической публикации выше.
-
-Migration `20260823_0017` добавляет `masterclass_day_progress` и
-`masterclass_step_progress`. Она не меняет оплаты, доступы и ранее сохранённые
-события. Перед ручным выпуском обязательны штатный backup и настоящее тестовое
-восстановление.
-
-Migration `20260824_0021` добавляет в прогресс дня только IANA-часовой пояс.
-Существующие строки получают безопасное значение `Europe/Moscow`; покупки,
-доступы и отметки прохождения не пересчитываются. После выпуска следующий день
-рассчитывается на 06:00 по часовому поясу, сохранённому при первом открытии дня.
-
-После выпуска проверить:
-
-```bash
-curl -fsS https://похудение-это-есть.рф/embed.js
-curl -fsS https://похудение-это-есть.рф/apps/masterclass-course.html
-docker compose exec backend alembic current
-```
-
-Затем пройти тестовым участником минимум такой сценарий: вход в закрытую Tilda
-Members Area без повторной авторизации внутри приложения, первый материал, попытка
-перескочить второй материал, анкета, привязка мессенджера,
-экран предложения, открытие задания и сохранение галочек. В базе должны появиться
-строки в обеих таблицах прогресса и события в `masterclass_events`.
-
-На единственной странице `Личный кабинет` в Tilda нужен один блок T123 с кодом из
-`docs/TILDA_MASTERCLASS_EMBEDS.md` и один штатный блок корзины ST100. Серверный
-каталог открывает Мастер-класс внутри этой страницы. Переключать страницу Tilda до
-успешного теста на закрытой копии нельзя.
-
-Исходящие события для будущего Telegram-модуля уже сохраняются, но отправка
-сообщений этим выпуском не включается. `POSTPURCHASE_DISPATCH_ENABLED` должен
-оставаться `false`, пока тексты и исполняемый граф модуля не утверждены отдельно.
+[Исторический документ](OPERATIONS_RELEASE_HISTORY.md#выпуск-20-дневного-приложения-мастер-класса).
 
 ## Подготовленный выпуск согласий личного кабинета
 
-> История выпусков августа 2026 года. Описанные здесь вход и шаги Tilda относятся
-> к прежней реализации. Действующий вход и права см. в [platform.auth](knowledge-base/modules/catalog/platform.auth.md)
-> и [архитектуре](../ARCHITECTURE.md); вставки Tilda — [архивная совместимость](TILDA_MASTERCLASS_EMBEDS.md).
-> Для нового выпуска действует общий порядок автоматической публикации выше.
-
-Migration `20260824_0022` добавляет версионированную историю подтверждений
-дисклеймера и политики обработки данных. Миграция не меняет покупки, права и
-прогресс, но после публикации приложения пользователи без двух актуальных
-подтверждений не смогут открыть серверные программы.
-
-До обязательного включения нужны утверждённые полные тексты, backup, test restore и
-проверка на тестовом аккаунте: две отдельные галочки, повторный запрос без дублей,
-открытие каталога после подтверждения и запрет прямого URL до подтверждения.
-Предварительные HTML-редакции предназначены для проверки механики, а не для
-юридического запуска.
-
-Production-выпуск `20260824_0022` выполнен 24.08.2026 после свежего backup и
-изолированного test restore. Gate активен для закрытого теста единственного
-пользователя-владельца. Перед добавлением клиентов нужно выпустить новые финальные
-версии обоих документов и проверить повторное подтверждение.
+[Исторический документ](OPERATIONS_RELEASE_HISTORY.md#подготовленный-выпуск-согласий-личного-кабинета).
 
 ## Выпущенный единый каталог цен
 
-Migration `20260823_0020` добавила версионируемый каталог цен и поля снимка цены
-в checkout/оплату. В production каталог включён:
-
-```dotenv
-PRICING_CATALOG_ENABLED=true
-```
-
-Новая версия создаётся черновиком в `/admin/pricing`, проверяется через pricing
-API и публикуется отдельно. Публичная серверная главная и прямой checkout
-переключаются только после своих контрольных оплат; включённый каталог сам по
-себе не переносит старую Tilda-страницу. Старые платежи не мигрируются и не
-пересчитываются.
+[Действующий флаг каталога, публикация версий и условия оплаты](knowledge-base/PRICING_CATALOG.md). [История перехода](OPERATIONS_RELEASE_HISTORY.md#выпущенный-единый-каталог-цен).
 
 ## Контрольный аудит перед выпуском Мастер-класса — 23.08.2026
 
-Фактически снаружи отвечают `api.edabalans.ru/health`, `/ready`, текущий
-`app.edabalans.ru/embed.js` и health NocoDB. Новый маршрут
-`apps/masterclass-course.html` и API-манифест пока дают `404`: версия этого рабочего
-дерева ещё не развёрнута, и вставлять её в боевую Tilda рано.
-
-Перед ручным выпуском migration `20260823_0017` обязательны:
-
-- backup и тестовое восстановление по стандартной процедуре;
-- закрытая Tilda Members Area, из профиля которой загрузчик получает email без
-  повторного входа;
-- закрытая копия страницы Tilda с одной вставкой и одним `ST100`;
-- проверка входа, последовательности материалов, галочек, таймера и оффера тестовым
-  участником;
-- оставить `POSTPURCHASE_DISPATCH_ENABLED=false`.
-
-Низкоприоритетные отклонения общей платформы, не блокирующие закрытый тест курса:
-
-- Swagger `/docs` публично доступен; перед широким запуском решить, оставить ли его
-  публичным или закрыть на уровне конфигурации/Caddy;
-- приложения внутри текущего ЛК используют email авторизованного профиля Tilda;
-  дополнительную app-session или passwordless-вход не добавлять без отдельной
-  явно согласованной задачи владельца;
-- health NocoDB сообщает технологию заголовком `X-Powered-By`; это можно убрать в
-  Caddy как небольшое инфраструктурное ужесточение.
+[Исторический документ](OPERATIONS_RELEASE_HISTORY.md#контрольный-аудит-перед-выпуском-мастер-класса--23082026).
 
 ### Разрешения на уведомления кабинета
 
-`MASTERCLASS_DISCUSSION_PUSH_ENABLED` передаётся в backend из `.env` через
-Compose, по умолчанию `false`. Все вошедшие в своей сессии могут сохранять
-разрешение и предпочтения на `/lk/install#notifications`. При `false` worker
-доставки не запускается, новые сообщения не ставятся в очередь, тестовая
-отправка отклоняется. Существующая очередь сохраняется без отправки.
-17.12.2026 Сергей подтвердил включение доставки. Перед установкой `true`
-проверить ключ VAPID и отсутствие ожидающих устаревших доставок; затем пересоздать
-только backend штатным способом и проверить фактическую настройку и health.
-Права подписчика проверяются при постановке и непосредственно перед отправкой
-на устройство. Telegram/MAX не участвуют.
+[Действующий флаг и порядок проверки](knowledge-base/modules/masterclass/COURSE_RUNTIME.md#разрешения-на-уведомления-кабинета).

@@ -168,6 +168,125 @@ forwards и число комментариев в файле отсутству
 не создаёт ложную новую версию публикации. Фото и видео из export package не читаются
 и не копируются.
 
+## Операции импорта
+
+### Каталог Pikabu
+
+Collector запускается локально и сохраняет JSON и browser profile только вне Git:
+
+```powershell
+pip install -r backend/requirements-collector.txt
+playwright install chromium
+python tools/pikabu_collect.py `
+  --output C:\private\pikabu\catalog.json `
+  --browser-profile C:\private\pikabu\browser-profile
+```
+
+Collector не скачивает изображения и видео: в JSON остаются только URL. Сначала
+обязателен inspect без записи:
+
+```bash
+docker compose exec backend python -m app.importers.pikabu_catalog /tmp/catalog.json
+```
+
+Перед migration и первым `--apply` выполняются ручной backup и test restore. После
+этого владелец отдельно подтверждает импорт:
+
+```bash
+docker compose exec backend python -m app.importers.pikabu_catalog \
+  /tmp/catalog.json --apply --backup-confirmed
+```
+
+Реальный JSON после проверки не коммитится и удаляется из временного каталога.
+Повторный запуск с `--refresh` обновляет форматирование, позиции медиа, метрики и
+доступные комментарии. В отчёте отдельно сверяются `comments_reported` и
+`comments_loaded`; расхождение допустимо только как явно видимый partial.
+
+### Каталог Telegram-канала
+
+Используется штатный JSON-export конкретного публичного канала из Telegram Desktop.
+Файл остаётся вне Git. T1 читает тексты, entities, реакции, опросы и метаданные
+вложений, но не копирует фото/видео и не принимает export группы обсуждений.
+
+Локальный inspect без подключения к PostgreSQL:
+
+```powershell
+$env:PYTHONPATH = "backend"
+python -m app.importers.telegram_catalog `
+  "C:\private\telegram\result.json" `
+  --channel-username Fitness_Talks
+```
+
+Перед первым `--apply` выполняются ручной backup и настоящее test restore. Migration
+`20260822_0013` выпускается отдельно и не применяется обычным автодеплоем. После
+этого владелец подтверждает импорт:
+
+```bash
+docker compose exec backend python -m app.importers.telegram_catalog \
+  /tmp/telegram-channel/result.json \
+  --channel-username Fitness_Talks --apply --backup-confirmed
+```
+
+Повторный импорт не создаёт дубли публикаций или версий. Новая версия появляется
+только при изменении исходного контента; изменившиеся реакции и голоса создают
+отдельный metric snapshot.
+
+Просмотры и реакции, которых нет в Telegram Desktop JSON, собираются из публичной
+страницы канала отдельным text-only шагом. Файл и browser profile остаются вне Git:
+
+```powershell
+python tools/telegram_public_metrics_collect.py `
+  --channel Fitness_Talks `
+  --output C:\private\telegram\public-metrics.json `
+  --browser-profile C:\private\telegram\public-browser-profile `
+  --headless
+```
+
+Сначала выполняется dry-run, после подтверждённого backup — импорт:
+
+```bash
+docker compose exec backend python -m app.importers.telegram_public_metrics \
+  /tmp/telegram-public-metrics.json
+docker compose exec backend python -m app.importers.telegram_public_metrics \
+  /tmp/telegram-public-metrics.json --apply --backup-confirmed
+```
+
+Публичная страница не отдаёт надёжное число репостов и комментариев. Эти значения
+не подменяются нулями и остаются пустыми до подключения подтверждённого источника.
+
+### Единый рабочий каталог материалов
+
+Запечатанный локальный снимок передаётся на сервер вне Git. До записи обязательны
+fresh backup, test restore и dry-run с контрольными числами. Снимок размещается в
+именованном release-каталоге, например
+`/srv/edabalans-private/content-catalog/releases/2026-08-29`, с доступом только
+root. Штатный backend этот каталог не видит; для импорта запускается одноразовый
+контейнер без портов и с read-only bind mount:
+
+```bash
+docker compose run --rm --no-deps --user 0 \
+  -v /srv/edabalans-private/content-catalog/releases/2026-08-29:/catalog:ro \
+  backend python scripts/import_content_authoring_catalog.py --catalog /catalog
+```
+
+Первый пакет сверяется с [контрольными числами снимка](#рабочий-серверный-каталог) и 686 проявлениями с медиа-привязкой. Dry-run также
+пересчитывает распределение по пяти источникам, включая 18 ответов Pikabu, и
+возвращает `snapshot_digest`. Digest обязан совпасть с локальным dry-run. После
+применения migration `20260829_0029` импорт запускается так:
+
+```bash
+docker compose run --rm --no-deps --user 0 \
+  -v /srv/edabalans-private/content-catalog/releases/2026-08-29:/catalog:ro \
+  backend python scripts/import_content_authoring_catalog.py --catalog /catalog \
+  --apply --backup-confirmed --expected-digest <snapshot_digest>
+```
+
+Сразу повторить ту же apply-команду: второй отчёт обязан показать ноль созданных
+карточек, редакций, членств и кандидатов. Исходный каталог на сервере после
+успешной сверки переводится в read-only; рабочее редактирование выполняется только
+через `/admin/content`. Saved Messages, «Готовые посты» и подборки апреля–мая этой
+командой не импортируются.
+
 ## Таблицы
 
 | Таблица | Назначение |
