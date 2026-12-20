@@ -555,14 +555,17 @@ def list_content_items(
     return result[offset:offset + limit]
 
 
-def get_content_item(db: Session, item_id: uuid.UUID) -> dict | None:
+def get_content_item(db: Session, item_id: uuid.UUID, *, revision_id: uuid.UUID | None = None) -> dict | None:
     item = db.get(ContentItem, item_id)
     if not item:
         return None
     source = db.get(ContentSource, item.source_id)
-    version = db.get(ContentItemVersion, item.latest_version_id) if item.latest_version_id else None
-    links = db.scalars(select(ContentLink).where(ContentLink.version_id == item.latest_version_id).order_by(ContentLink.position)).all() if version else []
-    media = db.scalars(select(ContentMedia).where(ContentMedia.version_id == item.latest_version_id).order_by(ContentMedia.position)).all() if version else []
+    selected_id = revision_id or item.latest_version_id
+    version = db.get(ContentItemVersion, selected_id) if selected_id else None
+    if revision_id and (not version or version.item_id != item.id):
+        return None
+    links = db.scalars(select(ContentLink).where(ContentLink.version_id == version.id).order_by(ContentLink.position)).all() if version else []
+    media = db.scalars(select(ContentMedia).where(ContentMedia.version_id == version.id).order_by(ContentMedia.position)).all() if version else []
     metric = db.scalar(
         select(ContentMetricSnapshot).where(ContentMetricSnapshot.item_id == item.id)
         .order_by(ContentMetricSnapshot.captured_at.desc()).limit(1)
@@ -576,8 +579,15 @@ def get_content_item(db: Session, item_id: uuid.UUID) -> dict | None:
         "app_deep_link": telegram_app_deep_link(
             item.canonical_url, source.platform if source else ""
         ),
-        "title": item.title, "published_at": item.published_at, "tags": item.source_tags,
+        "title": (version.editorial_metadata.get("title") or item.title) if revision_id else item.title,
+        "published_at": item.published_at, "tags": item.source_tags,
         "text": version.text_content if version else None, "blocks": version.blocks if version else [],
+        **({
+            "version_id": str(version.id), "revision": version.version_no,
+            "is_latest": version.id == item.latest_version_id,
+            "title_is_current": not bool(version.editorial_metadata.get("title")),
+            "formatting_requires_review": version.parser_version == "owner-edit-v1" or not version.blocks,
+        } if revision_id else {}),
         "ending_text": item.ending_text, "ending_kind": item.ending_kind,
         "cta_text": item.cta_text, "cta_url": item.cta_url,
         "recommendations_status": item.recommendations_status,

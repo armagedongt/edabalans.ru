@@ -1364,6 +1364,52 @@ class ContentFamilyMembership(Base):
     )
 
 
+class ContentEditorialCollection(Base):
+    __tablename__ = "content_editorial_collections"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    key: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("content_editorial_collections.id", ondelete="RESTRICT")
+    )
+
+
+class ContentEditorialMembership(Base):
+    __tablename__ = "content_editorial_memberships"
+    __table_args__ = (
+        CheckConstraint("(family_id IS NULL) <> (item_id IS NULL)", name="ck_editorial_member_target"),
+        UniqueConstraint("collection_id", "family_id", name="uq_editorial_member_family"),
+        UniqueConstraint("collection_id", "item_id", name="uq_editorial_member_item"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    collection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("content_editorial_collections.id", ondelete="CASCADE"), nullable=False
+    )
+    family_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("content_families.id", ondelete="CASCADE"))
+    item_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("content_items.id", ondelete="CASCADE"))
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class ContentEditorialPreference(Base):
+    __tablename__ = "content_editorial_preferences"
+    __table_args__ = (
+        CheckConstraint("(family_id IS NULL) <> (item_id IS NULL)", name="ck_editorial_preference_target"),
+        UniqueConstraint("family_id", "destination", name="uq_editorial_preference_family"),
+        UniqueConstraint("item_id", "destination", name="uq_editorial_preference_item"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    family_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("content_families.id", ondelete="CASCADE"))
+    item_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("content_items.id", ondelete="CASCADE"))
+    destination: Mapped[str] = mapped_column(String(32), nullable=False)
+    version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("content_item_versions.id", ondelete="RESTRICT"), nullable=False
+    )
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
 class ContentFamilyCandidate(Base):
     __tablename__ = "content_family_candidates"
     __table_args__ = (

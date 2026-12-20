@@ -282,6 +282,8 @@ def import_snapshot(
             by_catalog_key[catalog_key] = item
             result["created" if created else "matched"] += 1
 
+        from app.content_editorial_service import merge_editorial_groups
+
         family_cache = {}
         for row in items:
             family_key = str((row.get("control") or {}).get("family_id") or row.get("family_id") or "")
@@ -296,6 +298,7 @@ def import_snapshot(
             item = by_catalog_key[str(row["id"])]
             membership = db.get(ContentFamilyMembership, item.id)
             if membership is None:
+                merge_editorial_groups(db, family.id, {family.id}, {item.id})
                 db.add(ContentFamilyMembership(item_id=item.id, family_id=family.id))
                 result["memberships_created"] += 1
 

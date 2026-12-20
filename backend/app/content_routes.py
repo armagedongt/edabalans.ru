@@ -16,6 +16,7 @@ from app.content_authoring_service import (
     list_candidate_groups,
     save_authoring_item,
 )
+from app import content_editorial_service as editorial
 from app.content_service import (
     content_summary,
     get_content_item,
@@ -71,6 +72,17 @@ def item(item_id: uuid.UUID, _: str = Depends(require_admin), db: Session = Depe
     result = get_content_item(db, item_id)
     if not result:
         raise HTTPException(status_code=404, detail="content item not found")
+    return result
+
+
+@router.get("/items/{item_id}/versions/{version_id}")
+def content_version(
+    item_id: uuid.UUID, version_id: uuid.UUID,
+    _: str = Depends(require_admin), db: Session = Depends(get_db),
+) -> dict:
+    result = get_content_item(db, item_id, revision_id=version_id)
+    if not result:
+        raise HTTPException(status_code=404, detail="content version not found")
     return result
 
 
@@ -166,3 +178,80 @@ def authoring_candidate_decision(
     except ValueError as exc:
         db.rollback()
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class CollectionUpdate(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+    parent_id: uuid.UUID | None = None
+
+
+class CollectionMembershipUpdate(BaseModel):
+    kind: str = Field(pattern="^(family|item)$")
+    target_id: uuid.UUID
+    present: bool
+    note: str = Field(default="", max_length=5000)
+
+
+class EditorialPreferenceUpdate(BaseModel):
+    destination: str
+    version_id: uuid.UUID | None = None
+    note: str = Field(default="", max_length=5000)
+
+
+def _editorial_call(db: Session, action, *args, **kwargs):
+    try:
+        return action(db, *args, **kwargs)
+    except LookupError as exc:
+        db.rollback()
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except editorial.EditorialConflict as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/editorial/collections")
+def editorial_collections(_: str = Depends(require_admin), db: Session = Depends(get_db)) -> list[dict]:
+    return editorial.list_collections(db)
+
+
+@router.put("/editorial/collections/{key}")
+def editorial_collection_update(
+    key: str, body: CollectionUpdate,
+    _: str = Depends(require_admin), db: Session = Depends(get_db),
+) -> dict:
+    if not key or len(key) > 100:
+        raise HTTPException(status_code=422, detail="invalid collection key")
+    return _editorial_call(db, editorial.save_collection, key, **body.model_dump())
+
+
+@router.get("/editorial/collections/{collection_id}/members")
+def editorial_collection_members(
+    collection_id: uuid.UUID, _: str = Depends(require_admin), db: Session = Depends(get_db),
+) -> list[dict]:
+    return _editorial_call(db, editorial.collection_members, collection_id)
+
+
+@router.put("/editorial/collections/{collection_id}/members")
+def editorial_collection_membership(
+    collection_id: uuid.UUID, body: CollectionMembershipUpdate,
+    _: str = Depends(require_admin), db: Session = Depends(get_db),
+) -> dict:
+    return _editorial_call(db, editorial.set_membership, collection_id, **body.model_dump())
+
+
+@router.get("/editorial/group/{group_key}")
+def editorial_group(
+    group_key: str, _: str = Depends(require_admin), db: Session = Depends(get_db),
+) -> dict:
+    return _editorial_call(db, editorial.group_editorial, group_key)
+
+
+@router.put("/editorial/group/{group_key}/preferences")
+def editorial_group_preference(
+    group_key: str, body: EditorialPreferenceUpdate,
+    _: str = Depends(require_admin), db: Session = Depends(get_db),
+) -> dict:
+    return _editorial_call(db, editorial.set_preference, group_key, **body.model_dump())

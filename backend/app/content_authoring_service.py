@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.content_editorial_service import EditorialConflict, merge_editorial_groups
 from app.models import (
     ContentFamily,
     ContentFamilyCandidate,
@@ -371,6 +372,7 @@ def decide_candidate_group(
     selected = set(selected_ids)
     if not selected <= allowed:
         raise ValueError("selected items are outside the candidate")
+    db.scalars(select(ContentItem).where(ContentItem.id.in_(selected)).order_by(ContentItem.id).with_for_update()).all()
     existing = db.scalars(
         select(ContentFamilyMembership)
         .where(ContentFamilyMembership.item_id.in_(selected))
@@ -395,6 +397,11 @@ def decide_candidate_group(
         family = ContentFamily(family_key=key)
         db.add(family)
         db.flush()
+    try:
+        merge_editorial_groups(db, family.id, family_ids, expanded)
+    except EditorialConflict as exc:
+        db.rollback()
+        raise RevisionConflict(str(exc)) from exc
     for membership in db.scalars(select(ContentFamilyMembership).where(ContentFamilyMembership.item_id.in_(expanded))).all():
         membership.family_id = family.id
     existing_item_ids = set(db.scalars(select(ContentFamilyMembership.item_id).where(ContentFamilyMembership.item_id.in_(expanded))).all())

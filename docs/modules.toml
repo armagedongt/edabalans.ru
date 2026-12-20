@@ -165,7 +165,7 @@ parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.content.md"
 owns_files = [
   "backend/app/content_routes.py", "backend/app/content_service.py",
-  "backend/app/content_authoring_service.py",
+  "backend/app/content_authoring_service.py", "backend/app/content_editorial_service.py",
   "docs/knowledge-base/USER_NOTIFICATIONS.md",
     "backend/app/article_markup.py",
     "backend/app/article_markdown_conversion.py", "backend/tests/test_article_markdown_conversion.py",
@@ -175,7 +175,7 @@ owns_files = [
   "backend/app/static/content-catalog.css", "backend/app/static/content-catalog.html",
   "backend/app/static/content-catalog.js",
   "backend/tests/test_content_catalog.py", "backend/tests/test_telegram_catalog.py",
-  "backend/tests/test_content_authoring_catalog.py",
+  "backend/tests/test_content_authoring_catalog.py", "backend/tests/test_content_editorial_collections.py",
   "backend/tests/test_article_markup.py",
   "backend/tests/fixtures/telegram_channel_export.json",
   "docs/CONTENT_CATALOG.md", "docs/IMAGE_CATALOG.md", "tools/pikabu_collect.py",
@@ -276,11 +276,14 @@ owns_files = [
   "backend/migrations/versions/20260822_0014_content_comments.py",
   "backend/migrations/versions/20260829_0029_content_catalog_authoring.py",
   "backend/scripts/import_content_authoring_catalog.py",
+  "backend/scripts/review_editorial_collection_manifest.py",
+  "backend/migrations/versions/20261220_0059_editorial_collections.py",
 ]
 owns_tables = [
   "content_sources", "content_items", "content_item_versions", "content_media",
   "content_links", "content_metric_snapshots", "content_comments", "content_import_runs",
   "content_families", "content_family_memberships", "content_family_candidates",
+  "content_editorial_collections", "content_editorial_memberships", "content_editorial_preferences",
 ]
 owns_routes = ["*/admin/api/content*", "*/admin/api/editorial/service-emails*", "*/admin/api/editorial/media*", "*/editorial-media/*"]
 sources = [
