@@ -346,7 +346,7 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
     ["Система рецептов", "/recipes", "_blank"],
   ]);
   assert.deepEqual(await catalog.locator(".hub-group h2").allTextContents(),
-    ["Клиенты", "Курсы", "Приложения", "Продукты и оплата", "Контент и привлечение", "Документация и инструменты"]);
+    ["Клиенты", "Курсы и публикации", "Приложения", "Продукты и оплата", "Контент и привлечение", "Документация и инструменты"]);
   const marketing = catalog.getByRole("heading", { name: "Контент и привлечение" }).locator("..");
   assert.equal(await marketing.getByRole("link", { name: /^Боты Telegram и MAX / }).count(), 1);
   const postEditor = marketing.getByRole("link", { name: /^Посты для ботов / });
@@ -355,7 +355,7 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
     "/admin/knowledge-base?view=documents#docs%2Fknowledge-base%2Fmodules%2Ftelegram%2FMESSAGE_CONTENT_AUTHORING.md");
   assert.equal(await catalog.getByRole("link", { name: /^Аудио и видео / }).count(), 0);
   assert.equal(await catalog.getByRole("link", { name: /^Как устроены курсы / }).count(), 0);
-  const blog = catalog.getByRole("heading", {name: "Курсы"}).locator("..").getByRole("link", {name: /^Блог /});
+  const blog = catalog.getByRole("heading", {name: "Курсы и публикации"}).locator("..").getByRole("link", {name: /^Блог /});
   assert.equal(new URL(await blog.getAttribute("href")).hostname, new URL("https://похудение-это-есть.рф").hostname);
   assert.equal(new URL(await blog.getAttribute("href")).pathname, "/blog");
   assert.equal(await catalog.locator(".hub-card-chevron").count(), 0);

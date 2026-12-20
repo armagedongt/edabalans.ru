@@ -74,7 +74,7 @@ def test_admin_landing_uses_existing_session_and_versioned_hub_assets():
     admin = client()
     home = admin.get('/admin', follow_redirects=False)
     assert home.status_code == 200 and home.headers['cache-control'] == 'no-store'
-    assert all(tab in home.text for tab in ('Избранное', 'Проект похудения', 'Личное', 'Техническое'))
+    assert all(tab in home.text for tab in ('Избранное', 'Проект похудения', 'Личное', 'Wiki'))
     manifest = guest.get('/admin-manifest.webmanifest')
     assert manifest.headers['content-type'] == 'application/manifest+json'
     assert manifest.json()['start_url'] == '/admin'
@@ -102,7 +102,9 @@ def test_code_versions_cache_and_authentication_boundaries():
     page = c.get('/admin/content')
     assert page.headers['cache-control'] == 'no-store'
     assets = re.findall(r'(?:src|href)="(/(?:admin/static/|crm/)[^"?]+\.(?:js|css)\?v=[0-9a-f]{64})"', page.text)
-    assert any('/admin/static/admin-shell.js?' in url for url in assets)
+    for asset in ('admin-workspaces.js', 'admin-workspaces.css', 'content-catalog.js', 'content-catalog.css'):
+        assert any(f'/admin/static/{asset}?' in url for url in assets)
+    assert '/admin/static/admin-shell.js' not in page.text
     for url in assets:
         response = c.get(url)
         assert response.status_code == 200

@@ -3,7 +3,7 @@
 
   const categories = {
     clients: "Клиенты",
-    courses: "Курсы",
+    courses: "Курсы и публикации",
     applications: "Приложения",
     commerce: "Продукты и оплата",
     marketing: "Контент и привлечение",

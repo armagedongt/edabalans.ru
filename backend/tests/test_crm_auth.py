@@ -477,11 +477,20 @@ def test_unified_shell_is_loaded_by_main_admin_surfaces() -> None:
         json={"username": "admin@example.com", "password": "test-admin-password"},
     )
     assert login.status_code == 200
-    for path in ("/admin/content", "/admin/library", "/admin/courses"):
+    library = client.get("/admin/library")
+    assert library.status_code == 200
+    assert "/admin/static/admin-shell.css" in library.text
+    assert "/admin/static/admin-shell.js" in library.text
+    for path in (
+        "/admin/content", "/admin/courses", "/admin/courses/masterclass-21/structure",
+        "/admin/courses/calories/structure", "/admin/courses/masterclass-21/materials/day-01-article-02/editor",
+    ):
         response = client.get(path)
         assert response.status_code == 200, path
-        assert "/admin/static/admin-shell.css" in response.text, path
-        assert "/admin/static/admin-shell.js" in response.text, path
+        assert "/admin/static/admin-workspaces.css" in response.text, path
+        assert "/admin/static/admin-workspaces.js" in response.text, path
+        assert "data-admin-header" in response.text, path
+        assert "/admin/static/admin-shell.js" not in response.text, path
     for path in ("/admin/products", "/admin/pricing"):
         response = client.get(path)
         assert response.status_code == 200, path
