@@ -192,6 +192,10 @@ class CollectionMembershipUpdate(BaseModel):
     note: str = Field(default="", max_length=5000)
 
 
+class EditorialItemNoteUpdate(BaseModel):
+    note: str = Field(max_length=5000)
+
+
 class EditorialPreferenceUpdate(BaseModel):
     destination: str
     version_id: uuid.UUID | None = None
@@ -240,6 +244,14 @@ def editorial_collection_membership(
     _: str = Depends(require_admin), db: Session = Depends(get_db),
 ) -> dict:
     return _editorial_call(db, editorial.set_membership, collection_id, **body.model_dump())
+
+
+@router.put("/editorial/items/{item_id}/note")
+def editorial_item_note(
+    item_id: uuid.UUID, body: EditorialItemNoteUpdate,
+    _: str = Depends(require_admin), db: Session = Depends(get_db),
+) -> dict:
+    return _editorial_call(db, editorial.set_item_note, item_id, body.note)
 
 
 @router.get("/editorial/group/{group_key}")

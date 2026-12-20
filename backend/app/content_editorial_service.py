@@ -178,6 +178,9 @@ def group_editorial(db: Session, group_key: str) -> dict:
     memberships = db.execute(select(Membership, Collection).join(
         Collection, Collection.id == Membership.collection_id
     ).where(or_(*filters))).all()
+    item_notes = db.execute(select(ContentItem.id, ContentItem.editorial_note).where(
+        ContentItem.id.in_(item_ids)
+    )).all()
     prefs = db.scalars(select(Preference).filter_by(**target).order_by(Preference.destination))
     revisions = db.scalars(select(ContentItemVersion).where(
         ContentItemVersion.item_id.in_(item_ids)
@@ -185,6 +188,7 @@ def group_editorial(db: Session, group_key: str) -> dict:
     return {
         "group_key": group_key,
         "item_ids": list(map(str, item_ids)),
+        "item_notes": [{"item_id": str(item_id), "note": note} for item_id, note in item_notes],
         "collections": [
             {"collection_id": str(collection.id), "key": collection.key, "title": collection.title,
              **_member_payload(row, target["family_id"])}
@@ -196,6 +200,15 @@ def group_editorial(db: Session, group_key: str) -> dict:
             for version in revisions
         ],
     }
+
+
+def set_item_note(db: Session, item_id: uuid.UUID, note: str) -> dict:
+    item = db.get(ContentItem, item_id, with_for_update=True)
+    if not item or not item.catalog_key:
+        raise LookupError("content item not found")
+    item.editorial_note = note
+    db.commit()
+    return {"item_id": str(item_id), "note": note}
 
 
 def set_preference(db: Session, group_key: str, destination: str,

@@ -1,10 +1,14 @@
+import os
 import uuid
 
 import pytest
+
+os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://test:test@127.0.0.1:5432/test")
+
 from app.content_authoring_service import RevisionConflict, decide_candidate_group, list_authoring_groups, list_candidate_groups
 from app.content_editorial_service import (
     collection_members, group_editorial, list_collections, save_collection,
-    set_membership, set_preference,
+    set_membership, set_preference, set_item_note,
 )
 from app.content_service import get_content_item
 from sqlalchemy import event
@@ -89,6 +93,8 @@ def test_family_merge_preserves_marks_and_rejects_conflicting_preferences(catalo
     db, (first, second, third) = catalog
     collection_id = uuid.UUID(save_collection(db, "funnel", "Funnel", None)["id"])
     set_membership(db, collection_id, "item", first.id, True)
+    set_item_note(db, first.id, "first variant")
+    set_item_note(db, second.id, "second variant")
     set_preference(db, f"singleton:{first.id}", "bot", first.latest_version_id)
     set_preference(db, f"singleton:{second.id}", "bot", second.latest_version_id)
     db.add(ContentFamilyCandidate(pair_key="pair", left_item_id=first.id, right_item_id=second.id, method="test"))
@@ -104,6 +110,9 @@ def test_family_merge_preserves_marks_and_rejects_conflicting_preferences(catalo
     group = f"family:{merged['family_id']}"
     assert group_editorial(db, group)["preferences"][0]["version_id"] == str(first.latest_version_id)
     assert collection_members(db, collection_id)[0]["group_key"] == group
+    assert {row["item_id"]: row["note"] for row in group_editorial(db, group)["item_notes"]} == {
+        str(first.id): "first variant", str(second.id): "second variant",
+    }
     assert db.get(ContentItemVersion, second.latest_version_id).text_content == "original"
 
 
@@ -120,6 +129,7 @@ def test_editorial_endpoints_require_admin():
         ("GET", f"/editorial/collections/{collection_id}/members", None),
         ("PUT", f"/editorial/collections/{collection_id}/members", {"kind": "item", "target_id": collection_id, "present": True}),
         ("GET", f"/editorial/group/{group}", None),
+        ("PUT", f"/editorial/items/{collection_id}/note", {"note": "n"}),
         ("PUT", f"/editorial/group/{group}/preferences", {"destination": "bot"}),
     ]
     for method, path, body in paths:
@@ -150,8 +160,35 @@ def test_editorial_dto_round_trip(catalog):
         preference = {"destination": "bot", "version_id": str(first.latest_version_id)}
         assert client.put(f"{path}/preferences", json=preference).status_code == 200
         assert client.get(path).json()["preferences"][0]["version_id"] == preference["version_id"]
+        assert client.put(f"{prefix}/editorial/items/{first.id}/note", json={"note": "check this variant"}).json()["note"] == "check this variant"
+        assert client.get(path).json()["item_notes"] == [{"item_id": str(first.id), "note": "check this variant"}]
         revision = client.get(f"{prefix}/items/{first.id}/versions/{first.latest_version_id}")
         assert revision.json()["text"] == "original"
     finally:
         app.dependency_overrides.pop(require_admin, None)
         app.dependency_overrides.pop(get_db, None)
+
+
+def test_item_note_survives_revision_and_archive_without_touching_source(catalog):
+    from app.content_authoring_service import save_authoring_item
+    db, (first, second, _) = catalog
+    first.source_tags = ["source"]
+    first.metadata_json = {"origin": "unchanged"}
+    db.commit()
+    old_version = first.latest_version_id
+    set_item_note(db, first.id, "review hook")
+    set_item_note(db, second.id, "different")
+    save_authoring_item(db, first.id, expected_revision=1, title="New title", text="New text",
+                        variant_label="", editorial_status="removed")
+    assert group_editorial(db, f"singleton:{first.id}")["item_notes"] == [
+        {"item_id": str(first.id), "note": "review hook"}
+    ]
+    assert db.get(ContentItem, first.id).source_tags == ["source"]
+    assert db.get(ContentItem, first.id).metadata_json == {"origin": "unchanged"}
+    assert db.get(ContentItemVersion, old_version).text_content == "original"
+    save_authoring_item(db, first.id, expected_revision=2, title="New title", text="New text",
+                        variant_label="", editorial_status="active")
+    assert group_editorial(db, f"singleton:{first.id}")["item_notes"][0]["note"] == "review hook"
+    set_item_note(db, first.id, "")
+    assert group_editorial(db, f"singleton:{first.id}")["item_notes"][0]["note"] == ""
+    assert group_editorial(db, f"singleton:{second.id}")["item_notes"][0]["note"] == "different"

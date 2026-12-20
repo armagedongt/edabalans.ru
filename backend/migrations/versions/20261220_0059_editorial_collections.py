@@ -21,6 +21,9 @@ def _targets():
 
 
 def upgrade():
+    op.add_column(
+        "content_items", sa.Column("editorial_note", sa.Text(), nullable=False, server_default=sa.text("''"))
+    )
     op.create_table(
         "content_editorial_collections",
         _id(),
@@ -55,3 +58,4 @@ def downgrade():
     op.drop_table("content_editorial_preferences")
     op.drop_table("content_editorial_memberships")
     op.drop_table("content_editorial_collections")
+    op.drop_column("content_items", "editorial_note")

@@ -1316,6 +1316,9 @@ class ContentItem(TimestampMixin, Base):
     topics: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     primary_function: Mapped[str | None] = mapped_column(String(80))
     variant_label: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    editorial_note: Mapped[str] = mapped_column(
+        Text, default="", server_default=text("''"), nullable=False
+    )
     metadata_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
 
 
