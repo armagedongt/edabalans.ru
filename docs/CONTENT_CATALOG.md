@@ -41,7 +41,7 @@
 | `backend/scripts/import_content_authoring_catalog.py` | dry-run и идемпотентный импорт запечатанного локального снимка |
 | `backend/app/course_material_service.py` | отдельные версии обычных материалов курса по стабильному `step.id` |
 | `tools/publish_course_material.py` | публикация готовой статьи из чата без изменения Git и deploy |
-| `/admin/content` | master-detail редактор по 10 семей/единичных материалов |
+| `/admin/content` | master-detail редактор по 10 семей/единичных материалов, общая шапка рабочих пространств и переход к Wiki |
 | `20260822_0013_content_catalog.py` | схема PostgreSQL |
 | `20260822_0014_content_comments.py` | комментарии материалов |
 | `20260829_0029_content_catalog_authoring.py` | редакционная метаинформация, семьи и очередь кандидатов |

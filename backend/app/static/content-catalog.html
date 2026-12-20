@@ -6,17 +6,28 @@
 <link rel="stylesheet" href="/assets/site-typography.css?v=20261018-brand-hero">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Каталог материалов · edabalans</title>
+  <title>Каталог материалов · Похудение — это есть.рф</title>
   <link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg">
-  <link rel="stylesheet" href="/admin/static/content-catalog.css?v=20261018-typography">
-  <link rel="stylesheet" href="/admin/static/admin-shell.css?v=20261018-brand-hero">
+  <link rel="stylesheet" href="/admin/static/admin-workspaces.css">
+  <link rel="stylesheet" href="/admin/static/content-catalog.css?v=20261220-workspace">
 </head>
-<body>
+<body class="catalog-workspace">
+  <header class="catalog-header" data-admin-header>
+    <div data-admin-header-row>
+      <div data-admin-identity>
+        <a href="/admin" data-admin-brand aria-label="Админка">
+          <img src="/assets/brain-logo.png" alt="">
+          <span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span>
+        </a>
+        <h1 data-admin-workspace="content">Каталог материалов</h1>
+      </div>
+      <div data-admin-tools></div>
+    </div>
+  </header>
   <div class="catalog-app">
     <aside class="catalog-sidebar">
       <header>
-        <div class="catalog-brand"><a href="/admin">← Админка</a><span id="summary">Загрузка…</span></div>
-        <h1>Каталог материалов</h1>
+        <div class="catalog-summary" id="summary">Загрузка…</div>
         <p>Семьи и единичные посты. По 10 элементов.</p>
         <button id="candidate-toggle" class="candidate-toggle" type="button">Возможные семьи</button>
         <form id="filters" class="filters">
@@ -53,7 +64,7 @@
       </section>
     </main>
   </div>
-  <script src="/admin/static/admin-shell.js" defer></script>
+  <script src="/admin/static/admin-workspaces.js" defer></script>
   <script src="/admin/static/content-catalog.js" defer></script>
 </body>
 </html>
