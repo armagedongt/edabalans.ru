@@ -27,7 +27,7 @@
     filters.hidden=currentView!=='map';
     var showSkills=currentView==='skills';
     searchWrap.hidden=showSkills;count.hidden=showSkills;menu.hidden=showSkills;layout.classList.toggle('wiki-skills-view',showSkills);sidebar.hidden=showSkills;skills.hidden=!showSkills;
-    search.placeholder=currentView==='map'?'Название, функция или файл':'Название или текст'
+    search.placeholder='Найти';search.title=currentView==='map'?'Название, функция или файл':'Название или текст'
   }
   function setView(view,replace){clearTimeout(searchTimer);currentView=view;currentPath='';currentModule='';syncViewControls();search.value='';clearNotice();setUrl(view,'',replace);renderView()}
   function leaf(doc){return '<a class="wiki-link" data-path="'+esc(doc.path)+'" href="?view='+currentView+'#'+encodeURIComponent(doc.path)+'">'+esc(doc.title)+(doc.status?'<small>'+esc(statusLabel(doc.status))+'</small>':'')+(doc.match?'<span class="wiki-match">'+esc(doc.match)+'</span>':'')+'</a>'}
