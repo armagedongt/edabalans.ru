@@ -26,9 +26,13 @@
   const carriesClient = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(targetClient);
   const applicationPaths = new Set(["/admin/dqs", "/admin/strength", "/admin/metabolism"]);
   const clientPaths = new Set([...applicationPaths, "/admin/client-board/", "/admin/client-diary", "/admin/marketing"]);
+  if (pageParams.get("section") === "technical") {
+    location.replace("/admin/knowledge-base?view=" + (pageParams.get("view") === "modules" ? "map" : "guide"));
+    return;
+  }
   let selected = tabs.find(tab => tab.dataset.section === pageParams.get("section")) || tabs[0];
   let entries = null;
-  let registry = null;
+
 
   function readFavorites() {
     try {
@@ -89,18 +93,14 @@
     const copy = element("span");
     copy.append(element("strong", "", entry.hub_label || entry.label));
     if (entry.description) copy.append(element("small", "", entry.description));
-    const chevron = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    chevron.setAttribute("class", "hub-card-chevron");
-    chevron.setAttribute("viewBox", "0 0 24 24");
-    chevron.setAttribute("aria-hidden", "true");
-    const arrow = document.createElementNS("http://www.w3.org/2000/svg", "use");
-    arrow.setAttribute("href", "/assets/ui-icons/lucide.svg#" + (url.origin === location.origin ? "arrow-right" : "external-link"));
-    chevron.append(arrow);
-    anchor.append(icon, copy, chevron);
+    anchor.append(icon, copy);
     const favorite = element("button", "hub-favorite ed-favorite-star");
-    const star = chevron.cloneNode(true);
-    star.removeAttribute("class");
-    star.firstElementChild.setAttribute("href", "/assets/ui-icons/lucide.svg#star");
+    const star = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    star.setAttribute("viewBox", "0 0 24 24");
+    star.setAttribute("aria-hidden", "true");
+    const starUse = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    starUse.setAttribute("href", "/assets/ui-icons/lucide.svg#star");
+    star.append(starUse);
     favorite.append(star);
     favorite.type = "button";
     favorite.dataset.favorite = entry.url;
@@ -129,63 +129,20 @@
     });
     item.append(anchor, favorite);
     if (entry.wiki_url && !entry.url.startsWith("/admin/knowledge-base")) {
-      const guide = element("a", "hub-guide", "Wiki");
+      const guide = element("a", "hub-guide", "?");
       guide.href = entry.wiki_url;
       guide.setAttribute("aria-label", `Документация: ${label}`);
+      guide.title = `Документация: ${label}`;
       item.classList.add("hub-card-with-guide");
       item.append(guide);
     }
     return item;
   }
 
-  function renderTechnicalNavigation() {
-    const nav = element("nav", "hub-technical-nav");
-    nav.setAttribute("aria-label", "Техническое");
-    const showModules = pageParams.get("view") === "modules";
-    for (const [label, url, current] of [
-      ["Рабочие ссылки", "/admin?section=technical", !showModules],
-      ["Без отдельного экрана", "/admin?section=technical&view=modules", showModules],
-    ]) {
-      const link = element("a", "hub-button", label);
-      link.href = url;
-      if (current) link.setAttribute("aria-current", "page");
-      nav.append(link);
-    }
-    panel.append(nav);
-  }
-
-  function renderModuleList() {
-    const {modules, without_workspace: items} = registry;
-    const linkCount = new Set(entries.map(entry => entry.url)).size;
-    const group = element("section", "hub-group hub-module-list");
-    group.append(
-      element("h2", "", "Без отдельного экрана"),
-      element("p", "hub-status", `В реестре ${modules.length + items.length} модулей. У ${modules.length} модулей есть рабочие ссылки, всего ${linkCount}. Ниже — остальные ${items.length}.`),
-    );
-    const list = element("ul", "hub-module-items");
-    for (const item of items) {
-      const row = element("li");
-      row.append(element("strong", "", item.title), element("small", "", item.reason));
-      if (item.summary) row.append(element("span", "", item.summary));
-      list.append(row);
-    }
-    group.append(list);
-    panel.append(group);
-  }
-
   function render() {
     panel.setAttribute("aria-labelledby", selected.id);
     if (!entries) return;
     panel.replaceChildren();
-    const isTechnical = selected.dataset.section === "technical";
-    const showModules = isTechnical && pageParams.get("view") === "modules";
-    panel.classList.toggle("hub-show-modules", showModules);
-    if (isTechnical) renderTechnicalNavigation();
-    if (showModules) {
-      renderModuleList();
-      panel.hidden = false;
-      return;
-    }
     if (selected.dataset.section === "favorites") {
       const list = element("ul", "hub-grid");
       for (const key of favorites) {
@@ -227,6 +184,10 @@
   }
 
   function activateTab(tab) {
+    if (tab.dataset.section === "technical") {
+      location.assign("/admin/knowledge-base?view=guide");
+      return;
+    }
     const url = new URL(location.href);
     if (tab.dataset.section === "favorites") url.searchParams.delete("section");
     else url.searchParams.set("section", tab.dataset.section);
@@ -251,17 +212,16 @@
     recovery.hidden = true;
     status.textContent = "Загружаю каталог…";
     try {
-      const endpoint = pageParams.get("view") === "modules"
-        ? "/admin/api/navigation?include_unlisted=true"
-        : "/admin/api/navigation";
+      const endpoint = "/admin/api/navigation";
       const reply = await fetch(endpoint, {credentials: "same-origin", cache: "no-store"});
       if (reply.status === 401) {
         location.replace("/admin");
         return;
       }
       if (!reply.ok) throw new Error("navigation unavailable");
-      registry = await reply.json();
-      entries = registry.modules.flatMap(module => module.admin_catalog || []);
+      const registry = await reply.json();
+      entries = registry.modules.flatMap(module => module.admin_catalog || [])
+        .filter(entry => !entry.url.startsWith("/admin/knowledge-base"));
       favorites = readFavorites();
       status.textContent = "";
       render();

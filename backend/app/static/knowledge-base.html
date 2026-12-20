@@ -16,7 +16,7 @@
   <header class="wiki-topbar" data-admin-header data-compact>
     <div class="wiki-header-row" data-admin-header-row>
       <div data-admin-identity>
-        <a href="/admin?section=technical" data-admin-brand aria-label="Админка">
+        <a href="/admin" data-admin-brand aria-label="Админка">
           <img src="/assets/brain-logo.png" alt="">
           <span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span>
         </a>
@@ -30,25 +30,24 @@
           <button type="button" id="wiki-mode-documents" role="tab" data-view="documents" aria-controls="wiki-panel" aria-selected="false" tabindex="-1">Документы</button>
           <button type="button" id="wiki-mode-plans" role="tab" data-view="plans" aria-controls="wiki-panel" aria-selected="false" tabindex="-1">Планы</button>
           <button type="button" id="wiki-mode-technical" role="tab" data-view="technical" aria-controls="wiki-panel" aria-selected="false" tabindex="-1">Техническое</button>
+          <button type="button" id="wiki-mode-skills" role="tab" data-view="skills" aria-controls="wiki-panel" aria-selected="false" tabindex="-1">Навыки</button>
         </nav>
       </details>
       <div data-admin-tools>
-        <a class="wiki-catalog-link control" href="/admin/api/knowledge-base/skills-catalog">Навыки</a>
-        <button id="wiki-menu" type="button" aria-controls="wiki-sidebar" aria-expanded="false">Поиск</button>
+        <label class="wiki-search" id="wiki-search-wrap">
+          <input id="wiki-search" type="search" placeholder="Название или текст" aria-label="Поиск по Wiki" autocomplete="off">
+        </label>
+        <span class="wiki-count" id="wiki-count" role="status">…</span>
+        <button id="wiki-menu" type="button" aria-controls="wiki-sidebar" aria-expanded="false" aria-label="Дерево документов">☰</button>
       </div>
     </div>
   </header>
   <div class="wiki-layout">
     <aside class="wiki-sidebar" id="wiki-sidebar">
-      <label class="wiki-search">
-        <span>Поиск</span>
-        <input id="wiki-search" type="search" placeholder="Название или текст" autocomplete="off">
-      </label>
       <div class="wiki-filters" id="wiki-filters">
-        <label><span>Документ</span><select id="document-status"><option value="">Любой статус</option><option value="current">current</option><option value="draft">draft</option><option value="planned">planned</option><option value="archived">archived</option></select></label>
-        <label><span>Реализация</span><select id="implementation-status"><option value="">Любой статус</option><option value="implemented">implemented</option><option value="in_development">in development</option><option value="planned">planned</option><option value="archived">archived</option></select></label>
+        <label><span>Документ</span><select id="document-status"><option value="">Любой статус</option><option value="current">Актуален</option><option value="draft">Черновик</option><option value="planned">Запланирован</option><option value="archived">В архиве</option></select></label>
+        <label><span>Реализация</span><select id="implementation-status"><option value="">Любой статус</option><option value="implemented">Реализован</option><option value="in_development">В разработке</option><option value="planned">Запланирован</option><option value="archived">В архиве</option></select></label>
       </div>
-      <p class="wiki-count" id="wiki-count">Загружаю каталог…</p>
       <nav id="wiki-tree" aria-label="Разделы базы знаний"></nav>
     </aside>
     <main class="wiki-main">
@@ -56,6 +55,14 @@
         <div class="wiki-notice" id="wiki-notice" hidden></div>
         <div class="wiki-loading" id="wiki-loading">Открываю документ…</div>
         <article class="wiki-article" id="wiki-article" hidden></article>
+        <section id="wiki-skills" hidden>
+          <div class="wiki-skills-actions">
+            <a href="/admin/api/knowledge-base/skills-catalog" target="_blank" rel="noopener">Открыть каталог отдельно</a>
+            <button type="button" id="wiki-skills-retry">Обновить</button>
+          </div>
+          <p id="wiki-skills-status" role="status" hidden></p>
+          <iframe id="wiki-skills-frame" hidden title="Каталог навыков" sandbox="allow-scripts"></iframe>
+        </section>
       </section>
     </main>
   </div>

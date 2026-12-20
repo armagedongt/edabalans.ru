@@ -281,15 +281,18 @@ def knowledge_document(
     }
 
 
+@router.head("/admin/api/knowledge-base/skills-catalog", include_in_schema=False)
 @router.get("/admin/api/knowledge-base/skills-catalog", include_in_schema=False)
-def knowledge_skills_catalog(_: str = Depends(require_admin)) -> Response:
+def knowledge_skills_catalog(embedded: bool = False, _: str = Depends(require_admin)) -> Response:
+    ancestors = "'self'" if embedded else "'none'"
     headers = {
         "Cache-Control": "no-store",
         "Content-Security-Policy": (
             "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; "
-            "style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+            f"style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors {ancestors}"
         ),
         "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN" if embedded else "DENY",
         "X-Robots-Tag": "noindex, nofollow",
     }
     if not SKILL_CATALOG_PATH.is_file():

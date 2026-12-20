@@ -12,7 +12,6 @@ derived_outputs = [
 id = "platform"
 reads_from = ["platform.web_design", "platform.content"]
 card = "docs/knowledge-base/modules/catalog/platform.md"
-admin_catalog = [{ category = "courses", order = 0, url = "/admin/knowledge-base?view=documents#docs%2Fknowledge-base%2FCOURSE_APPLICATION_STANDARD.md", label = "Как устроены курсы", icon = "📘", description = "Общий шаблон, вход, доступы, навигация и руководства отдельных курсов." }]
 owns_files = [
   "README.md", "PROJECT_CONTEXT.md", "ARCHITECTURE.md",
   "docs/knowledge-base/COURSE_APPLICATION_STANDARD.md",
@@ -161,7 +160,6 @@ reads_from = ["platform", "platform.web_design", "products.masterclass.course", 
 writes_to = ["platform.commerce", "platform.knowledge"]
 admin_catalog = [
   { category = "marketing", order = 20, url = "/admin/content", label = "Каталог материалов", icon = "🗂️", description = "Материалы Telegram, Pikabu и рабочий каталог контента." },
-  { category = "marketing", order = 25, url = "/admin/knowledge-base?view=documents#docs%2Fknowledge-base%2FVOICE_TRANSCRIPTION_WORKFLOW.md", label = "Аудио и видео", icon = "🎬", description = "Приём записей, расшифровка, версии и сжатие для передачи." },
 ]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.content.md"
@@ -298,7 +296,7 @@ sources = [
 
 [[modules]]
 id = "platform.blog"
-admin_catalog = [{ category = "marketing", order = 30, url = "/blog", label = "Блог", icon = "✍️", description = "Публичные статьи и закрытая редакция материалов на модерации." }]
+admin_catalog = [{ category = "marketing", hub_category = "courses", order = 30, url = "/blog", hub_url = "https://похудение-это-есть.рф/blog", label = "Блог", icon = "✍️", description = "Публичные статьи и закрытая редакция материалов на модерации." }]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.blog.md"
 depends_on = [
@@ -338,7 +336,7 @@ owns_routes = ["*/blog", "*/blog/*", "*/robots.txt", "*/sitemap.xml", "*/admin/a
 
 [[modules]]
 id = "platform.knowledge"
-admin_catalog = [{ category = "knowledge", order = 50, url = "/admin/library", label = "Библиотекарь", icon = "🔎", description = "Единый поиск по источникам, продуктам, публикациям и документам; очередь смысловых решений.", guide = "docs/KNOWLEDGE_LIBRARY.md" }]
+admin_catalog = [{ category = "knowledge", hub_section = "project", order = 50, url = "/admin/library", label = "Библиотекарь", icon = "🔎", description = "Единый поиск по источникам, продуктам, публикациям и документам; очередь смысловых решений.", guide = "docs/KNOWLEDGE_LIBRARY.md" }]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.knowledge.md"
 depends_on = ["platform.content", "admin.project-knowledge"]
@@ -369,7 +367,7 @@ reads_from = ["platform", "platform.web_design", "platform.content", "admin.proj
 
 [[modules]]
 id = "platform.web_design"
-admin_catalog = [{ category = "knowledge", order = 45, url = "/preview/app-visual-catalog/brandbook", label = "Брендбук", icon = "🎨", description = "Цвета, кнопки, иконки, шапки и подвалы.", guide = "docs/knowledge-base/SITE_TYPOGRAPHY.md" }]
+admin_catalog = [{ category = "knowledge", hub_section = "project", order = 45, url = "/preview/app-visual-catalog/brandbook", label = "Брендбук", icon = "🎨", description = "Цвета, кнопки, иконки, шапки и подвалы.", guide = "docs/knowledge-base/SITE_TYPOGRAPHY.md" }]
 reads_from = ["platform.content"]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.web_design.md"
@@ -1192,8 +1190,7 @@ owns_routes = ["*/admin/endurance*", "*/admin/api/endurance*"]
 id = "admin.project-knowledge"
 reads_from = ["platform.web_design"]
 admin_catalog = [
-  { category = "knowledge", order = 10, url = "/admin/knowledge-base?view=guide", label = "Wiki проекта", icon = "📘", description = "Руководства, карта модулей, рабочие правила и планы." },
-  { category = "knowledge", order = 20, url = "/admin/knowledge-base?view=documents#docs%2Fknowledge-base%2FWORK_AREAS.md", label = "Рабочие направления", icon = "🗂️", description = "Где работать, читать правила и находить закрытые материалы." },
+  { category = "knowledge", order = 10, url = "/admin/knowledge-base?view=guide", label = "Wiki", icon = "📘", description = "Руководства, карта модулей, рабочие правила и планы." },
 ]
 parent = "admin"
 card = "docs/knowledge-base/modules/catalog/admin.project-knowledge.md"
@@ -1257,7 +1254,6 @@ owns_routes = ["*/health", "*/ready"]
 id = "operations.health"
 parent = "operations"
 card = "docs/knowledge-base/modules/catalog/operations.health.md"
-admin_catalog = [{ category = "knowledge", order = 0, url = "/admin/knowledge-base?view=documents#docs%2Fknowledge-base%2Fmodules%2Fcatalog%2Foperations.health.md", label = "Состояние и резервные копии", icon = "🛟", description = "Проверка сайта и ботов, версия на сервере, резервные копии и восстановление." }]
 depends_on = ["operations.database", "operations.proxy", "messaging.telegram.engine", "messaging.max"]
 reads_from = ["messaging.telegram.engine", "messaging.max"]
 owns_files = [

@@ -2,7 +2,7 @@
   color: var(--ed-color-ink, #17191e);
   background: #f3f5f7;
   --hub-line: #d7e5ee;
-  --hub-blue: #086c9f;
+  --hub-blue: #1262ee;
   --hub-blue-soft: #eaf6ff;
 }
 
@@ -94,40 +94,6 @@ button:not(:disabled) { cursor: pointer; }
 .hub-tabs button:hover { color: var(--hub-blue); }
 .hub-views { grid-area: views; display: flex; gap: 3px; white-space: nowrap; }
 .hub-views button[aria-pressed="true"] { border-color: #9dc8e1; background: var(--hub-blue-soft); }
-.hub-technical-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  column-span: all;
-}
-.hub-technical-nav a {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-  padding-inline: 10px;
-}
-.hub-technical-nav a[aria-current="page"] { background: var(--hub-blue-soft); }
-#hub-panel[data-layout="list"].hub-show-modules { column-count: 1; }
-.hub-module-items {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
-  gap: 8px;
-  padding: 0;
-  list-style: none;
-}
-#hub-panel[data-layout="list"] .hub-module-items { grid-template-columns: minmax(0, 1fr); }
-.hub-module-items li {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  padding: 10px;
-  background: #fff;
-  border: 1px solid var(--hub-line);
-  border-radius: 10px;
-  overflow-wrap: anywhere;
-}
-.hub-module-items small { color: var(--ed-color-text, #3f4b55); }
-.hub-module-items span { font-size: 13px; }
 #hub-panel[data-layout="list"] {
   display: block;
   column-count: var(--hub-list-columns, 1);
@@ -162,7 +128,7 @@ button:not(:disabled) { cursor: pointer; }
 }
 .hub-card {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 14px;
+  grid-template-columns: 34px minmax(0, 1fr);
   align-items: start;
   gap: 10px;
   height: 100%;
@@ -176,18 +142,21 @@ button:not(:disabled) { cursor: pointer; }
 }
 .hub-card:hover { border-color: #9dc8e1; box-shadow: 0 2px 6px #203f5312; }
 .hub-card-item { position: relative; }
-.hub-card-with-guide .hub-card { padding-inline-end: 85px; }
+.hub-card-with-guide .hub-card { padding-inline-end: 78px; }
 .hub-guide {
   position: absolute;
   inset: 5px 41px auto auto;
   display: grid;
   place-items: center;
   min-height: 36px;
-  min-width: 40px;
+  min-width: 32px;
   border-radius: 8px;
   color: var(--hub-blue);
-  font-size: 13px;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
 }
+.hub-guide:hover { background: var(--hub-blue-soft); }
 #hub-panel[data-layout="list"] .hub-guide { inset-block-start: 50%; transform: translateY(-50%); }
 .hub-favorite {
   position: absolute;
@@ -222,16 +191,6 @@ button:not(:disabled) { cursor: pointer; }
   color: var(--ed-color-text, #3f4b55);
   font-size: var(--ed-label-size, 14px);
   line-height: var(--ed-label-leading, 1.35);
-}
-.hub-card-chevron {
-  width: 12px;
-  height: 20px;
-  color: var(--hub-blue);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .hub-status { margin: 10px 0 4px; color: var(--ed-color-text, #3f4b55); }
 .hub-status:empty { margin: 0; }

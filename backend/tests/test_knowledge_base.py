@@ -54,7 +54,9 @@ def test_knowledge_base_lists_and_renders_documents() -> None:
     assert 'data-view="map"' in page.text
     assert 'data-view="documents"' in page.text
     assert 'data-admin-header-row' in page.text
-    assert 'href="/admin?section=technical"' in page.text
+    assert 'href="/admin"' in page.text
+    assert 'data-view="skills"' in page.text
+    assert 'sandbox="allow-scripts"' in page.text
     assert "/admin/static/admin-workspaces.js" in page.text
     assert "/admin/static/admin-workspaces.css" in page.text
     assert "/admin/static/admin-shell.js" not in page.text
@@ -215,7 +217,14 @@ def test_skills_catalog_is_private_and_serves_only_the_prepared_snapshot(tmp_pat
     url = "/admin/api/knowledge-base/skills-catalog"
 
     assert client.get(url).status_code == 401
+    assert client.get(url, params={"embedded": True}).status_code == 401
+    assert client.head(url, params={"embedded": True}).status_code == 401
     login(client)
+    unavailable = client.get(url, params={"embedded": True})
+    assert unavailable.status_code == 503
+    assert client.head(url, params={"embedded": True}).status_code == 503
+    assert "frame-ancestors 'self'" in unavailable.headers["content-security-policy"]
+    assert unavailable.headers["x-frame-options"] == "SAMEORIGIN"
     assert client.get(url).status_code == 503
 
     snapshot.write_text("<!doctype html><details><summary>Example skill</summary></details>", encoding="utf-8")
@@ -225,6 +234,15 @@ def test_skills_catalog_is_private_and_serves_only_the_prepared_snapshot(tmp_pat
     assert response.headers["cache-control"] == "no-store"
     assert "sandbox allow-scripts;" in response.headers["content-security-policy"]
     assert "allow-same-origin" not in response.headers["content-security-policy"]
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+    assert response.headers["x-frame-options"] == "DENY"
+    embedded = client.get(url, params={"embedded": True})
+    assert embedded.content == response.content
+    head = client.head(url, params={"embedded": True})
+    assert head.status_code == 200 and not head.content
+    assert head.headers["content-security-policy"] == embedded.headers["content-security-policy"]
+    assert embedded.headers["content-security-policy"] == response.headers["content-security-policy"].replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+    assert embedded.headers["x-frame-options"] == "SAMEORIGIN"
     assert url in client.get("/admin/knowledge-base").text
     assert all("skill-catalog" not in path for path in client.get("/admin/api/knowledge-base").json()["all_paths"])
 

@@ -3,10 +3,13 @@
   var tree=document.getElementById('wiki-tree'),article=document.getElementById('wiki-article'),loading=document.getElementById('wiki-loading'),search=document.getElementById('wiki-search'),count=document.getElementById('wiki-count'),sidebar=document.getElementById('wiki-sidebar'),menu=document.getElementById('wiki-menu'),overlay=document.getElementById('wiki-overlay'),filters=document.getElementById('wiki-filters'),documentStatus=document.getElementById('document-status'),implementationStatus=document.getElementById('implementation-status'),notice=document.getElementById('wiki-notice');
   var knownPaths=new Set(),currentPath='',currentModule='',currentView='map',searchTimer=0,catalogData=null,projectMap=null;
   var viewControls=Array.from(document.querySelectorAll('[data-view]')),panel=document.getElementById('wiki-panel');
-  var compact=matchMedia('(max-width:950px)');
+  var compact=matchMedia('(max-width:950px)'),skills=document.getElementById('wiki-skills'),skillsFrame=document.getElementById('wiki-skills-frame'),skillsStatus=document.getElementById('wiki-skills-status'),layout=document.querySelector('.wiki-layout'),searchWrap=document.getElementById('wiki-search-wrap');
+  var statusNames={current:'Актуален',draft:'Черновик',planned:'Запланирован',archived:'В архиве',implemented:'Реализован',in_development:'В разработке'};
+  function statusLabel(value){return statusNames[value]||value||'—'}
+  function showCount(label,total){count.textContent=String(total);count.title=label+': '+total;count.setAttribute('aria-label',count.title);count.dataset.label=label+':'}
   function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function hashValue(){try{return decodeURIComponent(location.hash.slice(1))}catch(e){return''}}
-  function requestedView(){var view=new URLSearchParams(location.search).get('view'),hash=hashValue();if(['map','documents','guide','plans','technical'].indexOf(view)>=0)return view;return hash&&!hash.endsWith('.md')?'map':'guide'}
+  function requestedView(){var view=new URLSearchParams(location.search).get('view'),hash=hashValue();if(['map','documents','guide','plans','technical','skills'].indexOf(view)>=0)return view;return hash&&!hash.endsWith('.md')?'map':'guide'}
   function closeMenu(){
     if(sidebar.classList.contains('open')&&sidebar.contains(document.activeElement)&&compact.matches)menu.focus();
     sidebar.classList.remove('open');overlay.hidden=true;menu.setAttribute('aria-expanded','false')
@@ -22,10 +25,12 @@
       if(selected)panel.setAttribute('aria-labelledby',button.id)
     });
     filters.hidden=currentView!=='map';
+    var showSkills=currentView==='skills';
+    searchWrap.hidden=showSkills;count.hidden=showSkills;menu.hidden=showSkills;layout.classList.toggle('wiki-skills-view',showSkills);sidebar.hidden=showSkills;skills.hidden=!showSkills;
     search.placeholder=currentView==='map'?'Название, функция или файл':'Название или текст'
   }
-  function setView(view,replace){currentView=view;currentPath='';currentModule='';syncViewControls();search.value='';clearNotice();setUrl(view,'',replace);renderView()}
-  function leaf(doc){return '<a class="wiki-link" data-path="'+esc(doc.path)+'" href="?view='+currentView+'#'+encodeURIComponent(doc.path)+'">'+esc(doc.title)+(doc.status?'<small>'+esc(doc.status)+'</small>':'')+(doc.match?'<span class="wiki-match">'+esc(doc.match)+'</span>':'')+'</a>'}
+  function setView(view,replace){clearTimeout(searchTimer);currentView=view;currentPath='';currentModule='';syncViewControls();search.value='';clearNotice();setUrl(view,'',replace);renderView()}
+  function leaf(doc){return '<a class="wiki-link" data-path="'+esc(doc.path)+'" href="?view='+currentView+'#'+encodeURIComponent(doc.path)+'">'+esc(doc.title)+(doc.status?'<small>'+esc(statusLabel(doc.status))+'</small>':'')+(doc.match?'<span class="wiki-match">'+esc(doc.match)+'</span>':'')+'</a>'}
   function branch(documents,depth){
     var leaves=[],groups={};
     documents.forEach(function(doc){var parts=doc.parts.slice(depth);if(parts.length<=1){leaves.push(doc);return}var key=parts[0];(groups[key]||(groups[key]=[])).push(doc)});
@@ -41,9 +46,9 @@
   function renderCatalog(data){
     knownPaths=new Set(data.all_paths||[]);var sections=filteredSections(data);
     var total=sections.reduce(function(sum,section){return sum+section.documents.length},0);
-    count.textContent=data.query?'Найдено: '+total:'Документов: '+total;
+    showCount(data.query?'Найдено':'Документов',total);
     tree.innerHTML=sections.map(function(section){return '<section class="wiki-section"><button type="button">'+esc(section.title)+'</button><div class="wiki-branch">'+branch(section.documents,0)+'</div></section>'}).join('')||'<p class="wiki-count">Ничего не найдено</p>';
-    Array.prototype.forEach.call(tree.querySelectorAll('.wiki-section>button'),function(button){button.onclick=function(){button.parentElement.classList.toggle('closed')}});markActive();
+    Array.prototype.forEach.call(tree.querySelectorAll('.wiki-section>button'),function(button){button.setAttribute('aria-expanded','true');button.onclick=function(){button.parentElement.classList.toggle('closed');button.setAttribute('aria-expanded',String(!button.parentElement.classList.contains('closed')))}});markActive();
   }
   function renderPlansIndex(data,map){
     knownPaths=new Set(data.all_paths||[]);var visiblePaths=new Set();
@@ -51,21 +56,22 @@
     var modules={};(map.modules||[]).forEach(function(module){modules[module.id]=module});var groups={};
     var allPlans=(map.plans||[]).concat(map.cross_project_plans||[]);
     allPlans.filter(function(plan){return visiblePaths.has(plan.path)}).forEach(function(plan){var key=plan.module_id||'cross-project';(groups[key]||(groups[key]=[])).push(plan)});
-    var total=Object.keys(groups).reduce(function(sum,key){return sum+groups[key].length},0);count.textContent=(data.query?'Найдено планов: ':'Планов: ')+total;
+    var total=Object.keys(groups).reduce(function(sum,key){return sum+groups[key].length},0);showCount(data.query?'Найдено планов':'Планов',total);
     tree.innerHTML=Object.keys(groups).sort(function(a,b){return(moduleLabel(modules[a]||{id:a})).localeCompare(moduleLabel(modules[b]||{id:b}),'ru')}).map(function(moduleId){var module=modules[moduleId],title=module?moduleLabel(module):'Общие планы';return '<section class="wiki-section"><button type="button">'+esc(title)+'</button><div class="wiki-branch">'+groups[moduleId].map(function(plan){return '<a class="wiki-link" data-path="'+esc(plan.path)+'" href="?view=plans#'+encodeURIComponent(plan.path)+'">'+esc(plan.title||plan.path)+(plan.date?'<small>'+esc(plan.date)+'</small>':'')+'</a>'}).join('')+'</div></section>'}).join('')||'<p class="wiki-count">Планов не найдено</p>';
-    Array.prototype.forEach.call(tree.querySelectorAll('.wiki-section>button'),function(button){button.onclick=function(){button.parentElement.classList.toggle('closed')}});markActive();
+    Array.prototype.forEach.call(tree.querySelectorAll('.wiki-section>button'),function(button){button.setAttribute('aria-expanded','true');button.onclick=function(){button.parentElement.classList.toggle('closed');button.setAttribute('aria-expanded',String(!button.parentElement.classList.contains('closed')))}});markActive();
     var requested=hashValue(),first=allPlans.find(function(plan){return visiblePaths.has(plan.path)});if(requested&&visiblePaths.has(requested))loadDocument(requested);else if(first)loadDocument(first.path);else{loading.textContent='Явных планов нет.';loading.hidden=false;article.hidden=true}
   }
-  function markActive(){Array.prototype.forEach.call(tree.querySelectorAll('[data-path]'),function(link){link.classList.toggle('active',link.getAttribute('data-path')===currentPath)});Array.prototype.forEach.call(tree.querySelectorAll('[data-module]'),function(link){link.classList.toggle('active',link.getAttribute('data-module')===currentModule)})}
+  function markActive(){Array.prototype.forEach.call(tree.querySelectorAll('[data-path],[data-module]'),function(link){var active=link.hasAttribute('data-path')?link.getAttribute('data-path')===currentPath:link.getAttribute('data-module')===currentModule;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')})}
   function loadCatalog(query,skipInitial){
-    return fetch('/admin/api/knowledge-base?q='+encodeURIComponent(query||''),{credentials:'same-origin'}).then(function(response){if(!response.ok)throw new Error('Не удалось загрузить каталог');return response.json()}).then(function(data){catalogData=data;renderCatalog(data);if(!query&&!skipInitial)openInitialDocument()}).catch(function(error){tree.innerHTML='<p class="wiki-error">'+esc(error.message)+'</p>'});
+    var requestedViewName=currentView;
+    return fetch('/admin/api/knowledge-base?q='+encodeURIComponent(query||''),{credentials:'same-origin'}).then(function(response){if(!response.ok)throw new Error('Не удалось загрузить каталог');return response.json()}).then(function(data){if(currentView!==requestedViewName)return;catalogData=data;renderCatalog(data);if(!query&&!skipInitial)openInitialDocument()}).catch(function(error){if(currentView===requestedViewName)tree.innerHTML='<p class="wiki-error">'+esc(error.message)+'</p>'});
   }
   function loadPlans(query){
     loading.hidden=false;loading.textContent='Загружаю планы…';article.hidden=true;
     return Promise.all([
       fetch('/admin/api/knowledge-base?q='+encodeURIComponent(query||''),{credentials:'same-origin'}).then(function(response){if(!response.ok)throw new Error('Не удалось загрузить документы');return response.json()}),
       fetch('/admin/api/project-map',{credentials:'same-origin'}).then(function(response){if(!response.ok)throw new Error('Карта временно недоступна');return response.json()})
-    ]).then(function(results){catalogData=results[0];projectMap=results[1];renderPlansIndex(catalogData,projectMap)}).catch(function(error){showNotice(error.message+'. Активные планы без карты не показываются.');currentView='documents';syncViewControls();setUrl('documents','',true);loadCatalog(query||'')});
+    ]).then(function(results){if(currentView!=='plans')return;catalogData=results[0];projectMap=results[1];renderPlansIndex(catalogData,projectMap)}).catch(function(error){if(currentView!=='plans')return;showNotice(error.message+'. Активные планы без карты не показываются.');currentView='documents';syncViewControls();setUrl('documents','',true);loadCatalog(query||'')});
   }
   function openInitialDocument(){
     var requested=hashValue();if(requested&&knownPaths.has(requested)){loadDocument(requested);return}
@@ -81,8 +87,8 @@
   }
   function bindArticleLinks(){Array.prototype.forEach.call(article.querySelectorAll('a[href]'),function(link){var href=link.getAttribute('href'),target=resolveInternal(href);if(target&&knownPaths.has(target)){link.href='?view=documents#'+encodeURIComponent(target)}else if(/^https?:/i.test(href)){link.target='_blank';link.rel='noopener'}})}
   function loadDocument(path){
-    if(!path)return;currentPath=path;loading.hidden=false;loading.textContent='Открываю документ…';article.hidden=true;markActive();
-    fetch('/admin/api/knowledge-base/document?path='+encodeURIComponent(path),{credentials:'same-origin'}).then(function(response){if(!response.ok)throw new Error(response.status===404?'Документ не найден':'Не удалось открыть документ');return response.json()}).then(function(data){currentPath=data.path;article.className='wiki-article';article.innerHTML=data.html;article.hidden=false;loading.hidden=true;document.title=data.title+' · Проект';bindArticleLinks();markActive();closeMenu();setUrl(currentView,currentPath,true);scrollTo(0,0)}).catch(function(error){loading.innerHTML='<div class="wiki-error">'+esc(error.message)+'</div>';loading.hidden=false});
+    if(!path)return;var requestedViewName=currentView;currentPath=path;loading.hidden=false;loading.textContent='Открываю документ…';article.hidden=true;markActive();
+    fetch('/admin/api/knowledge-base/document?path='+encodeURIComponent(path),{credentials:'same-origin'}).then(function(response){if(!response.ok)throw new Error(response.status===404?'Документ не найден':'Не удалось открыть документ');return response.json()}).then(function(data){if(currentView!==requestedViewName||currentPath!==path)return;currentPath=data.path;article.className='wiki-article';article.innerHTML=data.html;article.hidden=false;loading.hidden=true;document.title=data.title+' · Проект';bindArticleLinks();markActive();closeMenu();setUrl(currentView,currentPath,true);scrollTo(0,0)}).catch(function(error){if(currentView!==requestedViewName||currentPath!==path)return;loading.innerHTML='<div class="wiki-error">'+esc(error.message)+'</div>';loading.hidden=false});
   }
   function moduleLabel(module){return module.title||module.name||module.id}
   function moduleMatches(module,query){var values=[module.id,moduleLabel(module),module.summary,module.boundary,(module.capabilities||[]).join(' '),(module.truths||[]).join(' ')];['files','routes','tables','symbols'].forEach(function(key){(module[key]||[]).forEach(function(item){values.push(typeof item==='string'?item:JSON.stringify(item))})});return values.join(' ').toLocaleLowerCase('ru').indexOf(query)>=0}
@@ -94,12 +100,12 @@
   }
   function moduleTree(modules,parent,seen){
     var children=modules.filter(function(module){return(module.parent||null)===parent}).sort(function(a,b){return moduleLabel(a).localeCompare(moduleLabel(b),'ru')});
-    return children.map(function(module){if(seen.has(module.id))return'';var next=new Set(seen);next.add(module.id);var nested=moduleTree(modules,module.id,next);return '<div><button class="module-link'+(module.id===currentModule?' active':'')+'" type="button" data-module="'+esc(module.id)+'">'+esc(moduleLabel(module))+'<small>'+esc(module.implementation_status||'')+'</small></button>'+(nested?'<div class="module-children">'+nested+'</div>':'')+'</div>'}).join('');
+    return children.map(function(module){if(seen.has(module.id))return'';var next=new Set(seen);next.add(module.id);var nested=moduleTree(modules,module.id,next);return '<div><button class="module-link'+(module.id===currentModule?' active':'')+'" type="button" data-module="'+esc(module.id)+'">'+esc(moduleLabel(module))+'<small>'+esc(statusLabel(module.implementation_status))+'</small></button>'+(nested?'<div class="module-children">'+nested+'</div>':'')+'</div>'}).join('');
   }
   function renderModuleTree(){
     var modules=filteredModules(),ids=new Set(modules.map(function(module){return module.id}));var html=moduleTree(modules,null,new Set());
     modules.filter(function(module){return module.parent&&!ids.has(module.parent)}).forEach(function(module){html+=moduleTree(modules,module.parent,new Set())});
-    count.textContent='Модулей: '+modules.length;tree.innerHTML=html||'<p class="wiki-count">Модули не найдены</p>';markActive();
+    showCount('Модулей',modules.length);tree.innerHTML=html||'<p class="wiki-count">Модули не найдены</p>';markActive();
   }
   function list(items,formatter){if(!items||!items.length)return'';return '<ul>'+items.map(function(item){return '<li>'+formatter(item)+'</li>'}).join('')+'</ul>'}
   function textItem(item){if(typeof item==='string')return esc(item);return esc(item.path||item.name||item.qualname||item.id||JSON.stringify(item))}
@@ -109,7 +115,7 @@
   function renderModuleCard(id){
     var module=(projectMap.modules||[]).find(function(item){return item.id===id});if(!module)return;
     currentModule=id;var relations=relationBoxes(module),urls=(module.admin_urls||[]).concat(module.public_urls||[]),sources=module.sources||[];
-    var html='<div class="module-card"><header><div class="module-eyebrow">'+esc(module.id)+'</div><h1>'+esc(moduleLabel(module))+'</h1><p class="module-summary">'+esc(module.summary||'Описание пока не заполнено.')+'</p><div class="status-row"><span class="status-pill">Документ: '+esc(module.document_status||'—')+'</span><span class="status-pill">Реализация: '+esc(module.implementation_status||'—')+'</span></div>'+(module.card?'<a href="?view=documents#'+encodeURIComponent(module.card)+'" data-card-path="'+esc(module.card)+'">Открыть каноническую карточку</a>':'')+'</header>';
+    var html='<div class="module-card"><header><div class="module-eyebrow">'+esc(module.id)+'</div><h1>'+esc(moduleLabel(module))+'</h1><p class="module-summary">'+esc(module.summary||'Описание пока не заполнено.')+'</p><div class="status-row"><span class="status-pill">Документ: '+esc(statusLabel(module.document_status))+'</span><span class="status-pill">Реализация: '+esc(statusLabel(module.implementation_status))+'</span></div>'+(module.card?'<a href="?view=documents#'+encodeURIComponent(module.card)+'" data-card-path="'+esc(module.card)+'">Открыть каноническую карточку</a>':'')+'</header>';
     if(module.capabilities&&module.capabilities.length)html+='<section><h2>Что умеет</h2>'+list(module.capabilities,textItem)+'</section>';
     if(module.boundary)html+='<section><h2>Граница</h2><p>'+esc(module.boundary)+'</p></section>';
     if(module.truths&&module.truths.length)html+='<section><h2>Источники истины</h2>'+list(module.truths,textItem)+'</section>';
@@ -122,10 +128,12 @@
   }
   function loadProjectMap(){
     loading.hidden=false;loading.textContent='Загружаю карту системы…';article.hidden=true;
-    return fetch('/admin/api/project-map',{credentials:'same-origin'}).then(function(response){if(!response.ok)throw new Error('Карта временно недоступна');return response.json()}).then(function(data){projectMap=data;renderModuleTree();var requested=hashValue(),first=(data.modules||[])[0];if(!first){loading.textContent='В карте пока нет модулей.';return}renderModuleCard((data.modules||[]).some(function(module){return module.id===requested})?requested:first.id)}).catch(function(error){showNotice(error.message+'. Документы продолжают работать.');currentView='documents';syncViewControls();setUrl('documents','',true);loadCatalog('')});
+    return fetch('/admin/api/project-map',{credentials:'same-origin'}).then(function(response){if(!response.ok)throw new Error('Карта временно недоступна');return response.json()}).then(function(data){if(currentView!=='map')return;projectMap=data;renderModuleTree();var requested=hashValue(),first=(data.modules||[])[0];if(!first){loading.textContent='В карте пока нет модулей.';return}renderModuleCard((data.modules||[]).some(function(module){return module.id===requested})?requested:first.id)}).catch(function(error){if(currentView!=='map')return;showNotice(error.message+'. Документы продолжают работать.');currentView='documents';syncViewControls();setUrl('documents','',true);loadCatalog('')});
   }
   function renderView(){
-    article.hidden=true;loading.hidden=false;tree.innerHTML='';count.textContent='Загружаю…';
+    article.hidden=true;loading.hidden=false;tree.innerHTML='';count.textContent='…';delete count.dataset.label;
+    if(currentView==='skills'){closeMenu();loading.hidden=true;loadSkills();return;}
+    skillsFrame.removeAttribute('src');
     if(currentView==='map'){loadProjectMap();return}
     if(currentView==='plans'){filters.hidden=true;loadPlans('');return}
     if(currentView==='guide'){filters.hidden=true;loadCatalog('');return}
@@ -145,13 +153,24 @@
       next.focus()
     }
   });
-  addEventListener('popstate',function(){currentView=requestedView();syncViewControls();renderView()});
-  search.addEventListener('input',function(){clearTimeout(searchTimer);searchTimer=setTimeout(function(){if(currentView==='map'){renderModuleTree()}else if(currentView==='plans'){loadPlans(search.value.trim())}else{loadCatalog(search.value.trim())}},220)});
+  addEventListener('popstate',function(){clearTimeout(searchTimer);currentView=requestedView();syncViewControls();renderView()});
+  search.addEventListener('input',function(){if(currentView==='skills')return;if(compact.matches&&!sidebar.classList.contains('open'))openMenu();clearTimeout(searchTimer);searchTimer=setTimeout(function(){if(currentView==='map'){renderModuleTree()}else if(currentView==='plans'){loadPlans(search.value.trim())}else{loadCatalog(search.value.trim())}},220)});
   documentStatus.onchange=renderModuleTree;implementationStatus.onchange=renderModuleTree;
   menu.onclick=function(){
     if(sidebar.classList.contains('open')){closeMenu();return}
-    sidebar.classList.add('open');overlay.hidden=false;menu.setAttribute('aria-expanded','true');search.focus()
+    openMenu();search.focus()
   };
+  function openMenu(){sidebar.classList.add('open');overlay.hidden=false;menu.setAttribute('aria-expanded','true')}
+  function loadSkills(){
+    var url='/admin/api/knowledge-base/skills-catalog?embedded=true';
+    skillsFrame.hidden=true;skillsFrame.removeAttribute('src');skillsStatus.hidden=false;skillsStatus.textContent='Загружаю каталог…';
+    fetch(url,{method:'HEAD',credentials:'same-origin',cache:'no-store'}).then(function(response){
+      if(currentView!=='skills')return;
+      if(!response.ok){skillsStatus.textContent=response.status===503?'Каталог навыков ещё не загружен.':'Не удалось открыть каталог навыков.';return;}
+      skillsStatus.hidden=true;skillsFrame.hidden=false;skillsFrame.src=url;
+    }).catch(function(){if(currentView==='skills')skillsStatus.textContent='Не удалось открыть каталог навыков.'});
+  }
+  document.getElementById('wiki-skills-retry').onclick=loadSkills;
   overlay.onclick=closeMenu;
   compact.addEventListener('change',closeMenu);
   addEventListener('keydown',function(event){if(event.key==='Escape'&&sidebar.classList.contains('open'))closeMenu()});

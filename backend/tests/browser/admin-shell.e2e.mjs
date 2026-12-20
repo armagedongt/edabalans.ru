@@ -325,6 +325,7 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
     assert.equal(await catalog.getByRole("link", { name: /^CRM / }).count(), 0);
   }
   await selectCatalogSection("Проект похудения");
+  if (evidence) await page.screenshot({path: path.join(evidence, `hub-project-${width}.png`)});
   if (width === 390) {
     await catalog.getByRole("button", { name: "Избранное: CRM" }).click();
     await selectCatalogSection("Избранное");
@@ -345,15 +346,20 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
     ["Система рецептов", "/recipes", "_blank"],
   ]);
   assert.deepEqual(await catalog.locator(".hub-group h2").allTextContents(),
-    ["Клиенты", "Курсы", "Приложения", "Продукты и оплата", "Контент и привлечение"]);
+    ["Клиенты", "Курсы", "Приложения", "Продукты и оплата", "Контент и привлечение", "Документация и инструменты"]);
   const marketing = catalog.getByRole("heading", { name: "Контент и привлечение" }).locator("..");
   assert.equal(await marketing.getByRole("link", { name: /^Боты Telegram и MAX / }).count(), 1);
   const postEditor = marketing.getByRole("link", { name: /^Посты для ботов / });
   assert.equal(new URL(await postEditor.getAttribute("href")).pathname, "/admin/messaging/editor");
   assert.equal(await marketing.getByRole("link", { name: "Документация: Посты для ботов" }).getAttribute("href"),
     "/admin/knowledge-base?view=documents#docs%2Fknowledge-base%2Fmodules%2Ftelegram%2FMESSAGE_CONTENT_AUTHORING.md");
-  const mediaGuide = new URL(await marketing.getByRole("link", { name: /^Аудио и видео / }).getAttribute("href"));
-  assert.equal(decodeURIComponent(mediaGuide.hash), "#docs/knowledge-base/VOICE_TRANSCRIPTION_WORKFLOW.md");
+  assert.equal(await catalog.getByRole("link", { name: /^Аудио и видео / }).count(), 0);
+  assert.equal(await catalog.getByRole("link", { name: /^Как устроены курсы / }).count(), 0);
+  const blog = catalog.getByRole("heading", {name: "Курсы"}).locator("..").getByRole("link", {name: /^Блог /});
+  assert.equal(new URL(await blog.getAttribute("href")).hostname, new URL("https://похудение-это-есть.рф").hostname);
+  assert.equal(new URL(await blog.getAttribute("href")).pathname, "/blog");
+  assert.equal(await catalog.locator(".hub-card-chevron").count(), 0);
+  assert.equal(await crmGuide.textContent(), "?");
   const workspaceSwitch = header.locator(".admin-workspaces");
   await workspaceSwitch.locator("summary").click();
   assert.equal(await workspaceSwitch.getByRole("link", { name: "CRM" }).getAttribute("href"), "/admin/client-board/");
@@ -362,7 +368,8 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   assert.equal(await workspaceSwitch.getByRole("link", { name: "Админка" }).getAttribute("aria-current"), "page");
   await page.keyboard.press("Escape");
   assert.equal(await workspaceSwitch.getAttribute("open"), null);
-  assert.equal(await catalog.getByRole("link", { name: /^Брендбук / }).count(), 0);
+  assert.equal(await catalog.getByRole("link", { name: /^Брендбук / }).count(), 1);
+  assert.equal(await catalog.getByRole("link", { name: /^Библиотекарь / }).count(), 1);
   assert.equal(await cardsMode.getAttribute("aria-pressed"), "true");
   await listMode.click();
   assert.equal(await catalog.getAttribute("data-layout"), "list");
@@ -378,27 +385,12 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
   const externalProjects = catalog.getByRole("heading", { name: "Сторонние проекты" }).locator("..");
   await externalProjects.getByRole("link", { name: /^Сайт Щербаковой / }).waitFor();
   assert.equal(await crm.count(), 0);
-  await selectCatalogSection("Техническое");
-  await catalog.getByRole("link", { name: /^Брендбук / }).waitFor();
-  assert.equal(await catalog.getByRole("link", { name: /^Перенос кабинетов — письма / }).count(), 0);
-  const workAreas = new URL(await catalog.getByRole("link", { name: /^Рабочие направления / }).getAttribute("href"));
-  assert.equal(decodeURIComponent(workAreas.hash), "#docs/knowledge-base/WORK_AREAS.md");
-  assert.equal(await catalog.getByRole("link", { name: /^Сайт Щербаковой / }).count(), 0);
-  assert.equal(await listMode.getAttribute("aria-pressed"), "true");
-  await page.reload();
-  await catalog.getByRole("link", { name: /^Брендбук / }).waitFor();
-  assert.equal(await catalog.getByRole("link", { name: /^Перенос кабинетов — письма / }).count(), 0);
-  assert.equal(await catalog.getAttribute("data-layout"), "list");
-  await cardsMode.click();
-  assert.equal(await catalog.getAttribute("data-layout"), "cards");
-  assert.equal(await catalog.locator(".hub-grid").first().evaluate(node => getComputedStyle(node).display), "grid");
-  await catalog.getByRole("link", {name: "Без отдельного экрана"}).click();
-  await catalog.getByText("Служебное резервирование").waitFor();
-  assert.ok((await catalog.innerText()).includes("Внутренняя эксплуатация"));
-  assert.equal(await catalog.getByRole("link", {name: "Без отдельного экрана"}).getAttribute("aria-current"), "page");
-  await page.setViewportSize({width: 360, height: 740});
-  await page.waitForFunction(() => document.querySelector(".hub-header")?.hasAttribute("data-compact"));
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.equal(await catalog.getByRole("link", { name: /^Тайм-доска / }).count(), 1);
+  assert.equal(await catalog.getByRole("link", { name: /^Фильмотека / }).count(), 1);
+  await selectCatalogSection("Wiki");
+  await page.waitForURL(/\/admin\/knowledge-base\?view=guide/);
+  await page.goto(`http://127.0.0.1:${port}/admin?section=technical&view=modules`);
+  await page.waitForURL(/\/admin\/knowledge-base\?view=map/);
   await page.close();
 }
 
@@ -817,6 +809,7 @@ for (const [name, route] of Object.entries(integratedPages)) {
   const workAreas = "docs/knowledge-base/WORK_AREAS.md";
   for (const width of [360, 430, 480, 481, 680, 681, 768, 950, 951, 1440, 1904]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
+    let catalogReady = false;
     await page.route(/\/assets\/(?:brain-logo\.png|site-typography\.css(?:\?.*)?|fonts\/(?:manrope|unbounded)[^/?]+\.woff2)$/, route => {
       const pathName = new URL(route.request().url()).pathname.slice("/assets/".length);
       const filename = pathName === "brain-logo.png" ? "homepage-preview/favicon-no-outline.png" : pathName;
@@ -825,6 +818,9 @@ for (const [name, route] of Object.entries(integratedPages)) {
     });
     await page.route("**/admin/api/knowledge-base**", async route => {
       const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/skills-catalog")) {
+        return route.fulfill(catalogReady ? { status: 200, contentType: "text/html; charset=utf-8", body: "<h1>Проверочный каталог навыков</h1>", headers: {"content-security-policy": "sandbox allow-scripts; default-src 'none'; frame-ancestors 'self'", "x-frame-options": "SAMEORIGIN"} } : { status: 503, contentType: "text/plain", body: "Каталог навыков ещё не загружен." });
+      }
       if (url.pathname.endsWith("/document")) {
         const path = url.searchParams.get("path");
         const heading = path === overview ? "База знаний проекта" : "Что делает каждый раздел";
@@ -845,10 +841,10 @@ for (const [name, route] of Object.entries(integratedPages)) {
     const row = header.locator("[data-admin-header-row]");
     const modes = header.locator("[data-admin-sections]");
     assert.equal(await page.locator(".admin-sidebar").count(), 0);
-    assert.equal(await header.getByRole("link", { name: "Админка" }).getAttribute("href"), "/admin?section=technical");
+    assert.equal(await header.getByRole("link", { name: "Админка" }).getAttribute("href"), "/admin");
     await page.waitForFunction(() => document.querySelector("[data-admin-brand] img").naturalWidth > 0);
     await page.evaluate(() => document.fonts.ready);
-    assert.ok(await header.getByRole("link", { name: "Навыки" }).isVisible());
+    assert.equal(await header.locator("#wiki-mode-skills").count(), 1);
     assert.ok(await row.evaluate(node => node.scrollWidth <= node.clientWidth && node.offsetHeight <= 48));
     assert.ok(await row.evaluate(node =>
       Math.abs(node.getBoundingClientRect().left - document.querySelector(".wiki-layout").getBoundingClientRect().left) <= 1));
@@ -856,7 +852,7 @@ for (const [name, route] of Object.entries(integratedPages)) {
     if (width <= 950) {
       await modes.locator("summary", { hasText: "Документы" }).click();
       const tabs = header.getByRole("tab");
-      assert.equal(await tabs.count(), 5);
+      assert.equal(await tabs.count(), 6);
       for (const tab of await tabs.all()) assert.ok(await tab.isVisible());
       const choices = await modes.getByRole("tablist").boundingBox();
       assert.ok(choices && choices.x >= 0 && choices.x + choices.width <= width);
@@ -866,10 +862,10 @@ for (const [name, route] of Object.entries(integratedPages)) {
     await page.getByRole("heading", { name: "База знаний проекта" }).waitFor();
     const search = page.locator("#wiki-search");
     if (width <= 950) {
-      const toggle = header.getByRole("button", { name: "Поиск" });
+      const toggle = header.getByRole("button", { name: "Дерево документов" });
       assert.equal(await modes.getAttribute("open"), null);
       assert.equal(await modes.locator("summary").textContent(), "Как работать");
-      assert.ok(!await search.isVisible());
+      assert.ok(await search.isVisible());
       await toggle.click();
       await page.waitForFunction(() => document.activeElement?.id === "wiki-search");
       assert.equal(await toggle.getAttribute("aria-expanded"), "true");
@@ -882,10 +878,19 @@ for (const [name, route] of Object.entries(integratedPages)) {
       assert.ok(await search.isVisible());
     }
     await search.fill("рабочие");
-    await page.getByText("Найдено: 1").waitFor();
+    await page.locator("#wiki-count[title=\"Найдено: 1\"]").waitFor();
     await page.locator("#wiki-tree").getByRole("link", { name: /Рабочие направления/ }).click();
     await page.getByRole("heading", { name: "Что делает каждый раздел" }).waitFor();
     if (evidence) await page.screenshot({ path: path.join(evidence, `wiki-${width}.png`) });
+    if (width <= 950) await modes.locator("summary").click();
+    await header.getByRole("tab", {name: "Навыки"}).click();
+    await page.getByText("Каталог навыков ещё не загружен.").waitFor();
+    assert.equal(await page.locator("#wiki-skills-frame").getAttribute("sandbox"), "allow-scripts");
+    assert.ok(!await search.isVisible());
+    catalogReady = true;
+    await page.locator("#wiki-skills-retry").click();
+    await page.frameLocator("#wiki-skills-frame").getByRole("heading", {name: "Проверочный каталог навыков"}).waitFor();
+    if (evidence && [360,430,768,1440].includes(width)) await page.screenshot({path: path.join(evidence, `wiki-skills-${width}.png`)});
     await page.close();
   }
 }
