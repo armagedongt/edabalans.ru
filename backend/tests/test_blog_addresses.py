@@ -116,5 +116,10 @@ def test_confirmed_legacy_tilda_aliases_and_unknown_paths(authoring):
         assert response.status_code == 301
         assert response.headers["location"] == path + "?utm_source=legacy" + sep + fragment
         assert client.get(path).status_code == 200
+    personal = client.get("/jpn?token=example", follow_redirects=False)
+    assert personal.status_code == 307
+    assert personal.headers["location"] == "/blog/pochemu-yapontsy-hudye?token=example"
+    assert personal.headers["cache-control"] == "no-store"
+    assert personal.headers["x-robots-tag"] == "noindex, nofollow"
     for unknown in ("/intensiv/tpost/not-a-post", "/intensiv_old/tpost/not-a-post", "/articles/not-a-post", "/blog/not-a-post"):
         assert client.get(unknown, follow_redirects=False).status_code == 404
