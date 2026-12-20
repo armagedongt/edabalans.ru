@@ -332,9 +332,18 @@ def list_candidate_groups(db: Session, *, offset: int = 0, limit: int = 10) -> d
     groups = _candidate_components(db, pairs)
     item_ids = {item_id for group in groups[offset:offset + limit] for item_id in group["member_ids"]}
     rows = db.execute(
-        select(ContentItem, ContentSource).join(ContentSource, ContentSource.id == ContentItem.source_id).where(ContentItem.id.in_(item_ids))
+        select(ContentItem, ContentSource, ContentFamilyMembership.family_id)
+        .join(ContentSource, ContentSource.id == ContentItem.source_id)
+        .outerjoin(ContentFamilyMembership, ContentFamilyMembership.item_id == ContentItem.id)
+        .where(ContentItem.id.in_(item_ids))
     ).all() if item_ids else []
-    by_id = {item.id: _item_payload(db, item, source) for item, source in rows}
+    by_id = {
+        item.id: {
+            **_item_payload(db, item, source),
+            "effective_group_key": f"family:{family_id}" if family_id else f"singleton:{item.id}",
+        }
+        for item, source, family_id in rows
+    }
     page = []
     for group in groups[offset:offset + limit]:
         page.append({**group, "member_ids": [str(item_id) for item_id in group["member_ids"]], "items": [by_id[item_id] for item_id in group["member_ids"] if item_id in by_id]})

@@ -192,3 +192,22 @@ def test_item_note_survives_revision_and_archive_without_touching_source(catalog
     set_item_note(db, first.id, "")
     assert group_editorial(db, f"singleton:{first.id}")["item_notes"][0]["note"] == ""
     assert group_editorial(db, f"singleton:{second.id}")["item_notes"][0]["note"] == "different"
+
+
+def test_candidate_member_points_to_its_confirmed_group(catalog):
+    db, (first, second, third) = catalog
+    family = ContentFamily(family_key="existing")
+    db.add(family)
+    db.flush()
+    db.add_all([
+        ContentFamilyMembership(item_id=first.id, family_id=family.id),
+        ContentFamilyMembership(item_id=second.id, family_id=family.id),
+        ContentFamilyCandidate(pair_key="pair", left_item_id=first.id, right_item_id=third.id, method="test"),
+    ])
+    db.commit()
+    candidate = list_candidate_groups(db)["groups"][0]
+    assert {row["id"]: row["effective_group_key"] for row in candidate["items"]} == {
+        str(first.id): f"family:{family.id}", str(second.id): f"family:{family.id}",
+        str(third.id): f"singleton:{third.id}",
+    }
+    assert len(group_editorial(db, f"family:{family.id}")["item_notes"]) == 2
