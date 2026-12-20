@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="/assets/site-typography.css?v=20261018-brand-hero">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Каталог материалов · Похудение — это есть.рф</title>
+  <title>Библиотекарь · Похудение — это есть.рф</title>
   <link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg">
   <link rel="stylesheet" href="/admin/static/admin-workspaces.css">
   <link rel="stylesheet" href="/admin/static/content-catalog.css?v=20261220-workspace">
@@ -16,54 +16,71 @@
     <div data-admin-header-row>
       <div data-admin-identity>
         <a href="/admin" data-admin-brand aria-label="Админка">
-          <img src="/assets/brain-logo.png" alt="">
-          <span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span>
+          <img src="/assets/brain-logo.png" alt=""><span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span>
         </a>
-        <h1 data-admin-workspace="content">Каталог материалов</h1>
+        <h1 data-admin-workspace="content">Библиотекарь</h1>
       </div>
-      <div data-admin-tools></div>
+      <details class="admin-header-sections" data-admin-sections>
+        <summary>Все материалы</summary>
+        <nav class="hub-tabs" aria-label="Режим библиотеки" role="tablist">
+          <button type="button" data-mode="catalog" role="tab" aria-selected="true">Все материалы</button>
+          <button type="button" id="candidate-toggle" data-mode="candidates" role="tab" aria-selected="false">Возможные семьи</button>
+          <button type="button" data-mode="collections" role="tab" aria-selected="false">Подборки</button>
+        </nav>
+      </details>
+      <div data-admin-tools>
+        <button id="search-toggle" type="button" data-admin-icon title="Поиск" aria-label="Поиск" aria-expanded="false" aria-controls="filters"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#search"/></svg></button>
+        <button id="help-open" type="button" title="Как работать с Библиотекарем">?</button>
+        <button id="reviews-open" type="button">Решения <span id="review-count"></span></button>
+      </div>
     </div>
   </header>
   <div class="catalog-app">
+    <main class="catalog-main">
+      <div id="empty" class="empty">Выберите материал.</div>
+      <section id="editor" class="editor" hidden>
+        <div id="top-links" class="top-links"></div>
+        <label class="field text-field"><textarea id="text" aria-label="Текст материала" spellcheck="true"></textarea></label>
+        <div class="actions"><button id="save" class="primary" type="button">Сохранить</button><span id="save-state" role="status" aria-live="polite">Изменений нет</span></div>
+        <div id="removed-note" class="removed-note" hidden>В архиве</div>
+        <details id="metadata-section" class="metadata"><summary>Сведения о материале</summary><div id="metadata"></div></details>
+      </section>
+    </main>
     <aside class="catalog-sidebar">
       <header>
         <div class="catalog-summary" id="summary">Загрузка…</div>
-        <p>Семьи и единичные посты. По 10 элементов.</p>
-        <button id="candidate-toggle" class="candidate-toggle" type="button">Возможные семьи</button>
-        <form id="filters" class="filters">
-          <input id="search" type="search" placeholder="Поиск по заголовку или ID">
+        <form id="filters" class="filters" hidden>
+          <input id="search" type="search" placeholder="Заголовок или ID">
           <div class="filter-row">
             <select id="source" aria-label="Источник"><option value="">Все источники</option><option value="telegram">Telegram</option><option value="leadteh">Бот</option><option value="pikabu">Pikabu</option><option value="telegraph">Telegraph</option></select>
             <select id="shape" aria-label="Форма материала"><option value="all">Все формы</option><option value="families">Только семьи</option><option value="singletons">Только единичные</option></select>
+            <select id="purpose" aria-label="Назначение"><option value="">Все назначения</option><option value="ordinary_content">Обычный контент</option><option value="selling">Продающее</option><option value="navigation">Навигация</option><option value="technical">Техническое</option></select>
+            <select id="editorial-status" aria-label="Редакционный статус"><option value="active">Рабочие материалы</option><option value="removed">В архиве</option><option value="all">Все материалы</option></select>
           </div>
-          <select id="purpose" aria-label="Назначение"><option value="">Все назначения</option><option value="ordinary_content">Обычный контент</option><option value="selling">Продающее</option><option value="navigation">Навигация</option><option value="technical">Техническое</option></select>
-          <select id="editorial-status" aria-label="Редакционный статус"><option value="active">Рабочие материалы</option><option value="removed">Убранные материалы</option><option value="all">Рабочие и убранные</option></select>
-          <button type="submit">Применить</button>
+          <button type="submit">Найти материалы</button><button id="source-search" type="button">Поиск источников и документов</button>
         </form>
+        <label id="deferred-filter" hidden><input id="deferred-only" type="checkbox"> Отложенные вопросы</label>
+        <label id="collection-choices" hidden>Подборка <select id="collection-list" aria-label="Фильтр по подборке"></select></label>
+        <div class="pager"><span id="page-label">—</span><select id="page-size" aria-label="Материалов за раз" title="Материалов за раз"><option>20</option><option>50</option></select></div>
       </header>
-      <nav id="group-list" class="group-list" aria-label="Материалы"></nav>
-      <footer class="pager"><button id="prev" type="button">←</button><span id="page-label">—</span><button id="next" type="button">→</button></footer>
-    </aside>
-    <main class="catalog-main">
-      <div id="empty" class="empty">Выберите материал слева.</div>
-      <section id="editor" class="editor" hidden>
-        <div id="top-links" class="top-links"></div>
-        <div id="version-tabs" class="version-tabs"></div>
+      <div id="group-controls" hidden>
+        <div class="version-line"><h2 id="group-title">Версии</h2><div id="version-tabs" class="version-tabs"></div></div>
+        <div class="version-name-row"><label class="field variant-field"><span>Название версии</span><input id="variant" maxlength="120" placeholder="Например, короткая"></label><label class="primary-choice"><input id="main-version" type="checkbox"> Основная</label><label class="primary-choice bot-choice"><input id="bot-version" type="checkbox"> Для бота</label></div><div id="main-version-status" class="primary-status" hidden></div>
         <div id="candidate-panel" class="candidate-panel" hidden>
-          <strong>Возможная семья</strong>
-          <p>Оставьте галочки только у материалов, которые относятся к одной теме.</p>
-          <div id="candidate-checks" class="candidate-checks"></div>
-          <div class="candidate-actions"><button id="merge-candidate" class="primary" type="button">Объединить выбранные</button><button id="reject-candidate" type="button">Это не семья</button></div>
+          <strong>Возможная семья</strong><div id="candidate-checks" class="candidate-checks"></div>
+          <div class="candidate-actions"><button id="merge-candidate" class="primary" type="button">Объединить выбранные</button><button id="reject-candidate" type="button">Это не семья</button><button id="defer-candidate" type="button">Отложить</button></div>
         </div>
-        <label class="field title-field"><span>Заголовок</span><input id="title" maxlength="400"></label>
-        <label class="field variant-field"><span>Подпись версии</span><input id="variant" maxlength="120" placeholder="например: продающая или нейтральная"></label>
-        <label class="field text-field"><span>Текст</span><textarea id="text" spellcheck="true"></textarea></label>
-        <div id="removed-note" class="removed-note" hidden>Эта версия будет убрана из рабочей выдачи после сохранения.</div>
-        <div class="actions"><button id="save" class="primary" type="button">Сохранить изменения</button><button id="toggle-remove" class="danger" type="button">Убрать эту версию</button><span id="save-state" role="status" aria-live="polite">Изменений нет</span></div>
-        <details class="metadata"><summary>Метаданные материала</summary><div id="metadata"></div></details>
-      </section>
-    </main>
+        <div class="tag-tools">
+          <div class="tag-line"><strong>Теги</strong><div id="memberships"></div></div>
+          <div class="tag-add"><select id="tag-target" aria-label="Куда назначить тег"><option value="family">Весь материал</option><option value="item">Эта версия</option></select><select id="tag-select" aria-label="Назначить тег"><option value="">Выберите тег</option></select><button id="tag-add" type="button">Добавить</button></div>
+        </div>
+        <div class="version-notes"><label>Комментарий к версии<textarea id="version-comment" placeholder="Заметка" rows="1"></textarea></label><button id="save-note" type="button" aria-label="Сохранить комментарий" title="Сохранить комментарий">✓</button></div>
+      </div>
+      <nav id="group-list" class="group-list" aria-label="Материалы"></nav>
+      <button id="load-more" class="load-more" type="button" hidden>Показать ещё</button>
+    </aside>
   </div>
+  <dialog id="library-dialog"><div class="dialog-head"><h2 id="library-title"></h2><button id="library-close" type="button" aria-label="Закрыть">×</button></div><div id="library-results"></div></dialog>
   <script src="/admin/static/admin-workspaces.js" defer></script>
   <script src="/admin/static/content-catalog.js" defer></script>
 </body>
