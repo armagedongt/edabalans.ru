@@ -10,6 +10,11 @@
   const list = el("group-list"), editor = el("editor"), empty = el("empty");
   const groupControls = el("group-controls");
   const pageSize = el("page-size");
+  let selectionRequest = 0, selectionPending = false, displayedMode = null, displayedKey = null;
+  function setSelectionBusy(busy) {
+    selectionPending = busy;
+    for (const block of [editor, groupControls]) { block.inert = busy; block.setAttribute("aria-busy", String(busy)); }
+  }
 
   async function api(url, options = {}) {
     const response = await fetch(url, { credentials: "same-origin", ...options });
@@ -39,7 +44,7 @@
     button.append(title, snippet, meta); button.onclick = async () => {
       try {
         await selectGroup(group.key);
-        if(state.selectedKey===group.key && !editor.hidden && matchMedia("(max-width:950px)").matches)editor.scrollIntoView({block:"start"});
+        if(state.selectedKey===group.key && !selectionPending && !editor.hidden && matchMedia("(max-width:950px)").matches)editor.scrollIntoView({block:"start"});
       } catch(error){fail(error);}
     }; return button;
   }
@@ -55,7 +60,7 @@
   async function loadPage(append = false, preserveEditor = false) {
     const request = ++listRequest;
     const previousCount=preserveEditor?state.page?.groups.length||0:0,previousScroll=list.scrollTop;
-    if (!append) { state.offset = 0; list.innerHTML = '<div class="empty">Загрузка…</div>'; }
+    if (!append) { state.offset = 0; if(!preserveEditor){++selectionRequest;setSelectionBusy(true);} }
     else state.offset = state.page.groups.length;
     el("load-more").disabled = true;
     const status = el("deferred-only").checked ? "deferred" : "pending";
@@ -84,12 +89,12 @@
     el("load-more").textContent = `Ещё ${Math.min(PAGE_SIZE, Math.max(0,state.page.total-pageGroups.length))} материалов`;
     if (!pageGroups.length) {
       if(preserveEditor&&state.group)return;
-      state.selectedKey=null;state.group=null;groupEditorial=null;editor.hidden=true;groupControls.hidden=true;el("metadata-section").hidden=true;empty.hidden=false;empty.textContent="Ничего не найдено";return;
+      setSelectionBusy(false);state.selectedKey=null;state.group=null;groupEditorial=null;editor.hidden=true;groupControls.hidden=true;el("metadata-section").hidden=true;empty.hidden=false;empty.textContent="Ничего не найдено";return;
     }
     if (!append&&!preserveEditor) {
       const keys=pageGroups.map(row=>state.mode==="candidates"?row.id:row.key);
-      if(!keys.includes(state.selectedKey))state.selectedKey=keys[0];
-      await selectGroup(state.selectedKey,false);
+      const nextKey=keys.includes(state.selectedKey)?state.selectedKey:keys[0];
+      await selectGroup(nextKey,false);
     }
     renderListSelection();
   }
@@ -97,24 +102,40 @@
   function renderListSelection() { list.querySelectorAll(".group-card").forEach((button, index) => { const row = state.page.groups[index]; const active = (state.mode === "candidates" ? row.id : row.key) === state.selectedKey; button.classList.toggle("active", active); if (active) button.setAttribute("aria-current", "true"); else button.removeAttribute("aria-current"); }); }
   async function selectGroup(key, check = true) {
     if (check && !canLeave()) return;
-    state.dirty = false; state.selectedKey = key; groupEditorial = null; el("tag-target").value="family"; renderListSelection();
-    editor.hidden=true;groupControls.hidden=true;el("metadata-section").hidden=true;empty.hidden=false;empty.textContent="Открываю материал…";
-    if (state.mode === "candidates") {
-      state.group = state.page.groups.find((row) => row.id === key);
-      if (state.candidateSelectionKey !== key) {
-        state.candidateSelectionKey = key;
-        state.candidateSelection = new Set(state.group.items.map((item) => item.id));
+    if (check && !selectionPending && key===state.selectedKey && state.group) return;
+    const request=++selectionRequest, mode=state.mode;
+    setSelectionBusy(true);
+    if (editor.hidden) { empty.hidden=false; empty.textContent="Открываю материал…"; }
+    else setStatus("Открываю материал…");
+    try {
+      const group=mode==="candidates"
+        ? state.page.groups.find(row=>row.id===key)
+        : await api(`/admin/api/content/authoring/groups/${encodeURIComponent(key)}`);
+      if(request!==selectionRequest||mode!==state.mode)return;
+      if(!group?.items?.length)throw new Error("Материал недоступен");
+      const preferredStatus=mode==="catalog"?el("editorial-status").value:"active";
+      const item=group.items.find(row=>preferredStatus!=="all"&&row.editorial_status===preferredStatus)
+        ||group.items.find(row=>row.editorial_status==="active")||group.items[0];
+      const groupKey=mode==="candidates"?item.effective_group_key:key;
+      // Keep the entire previous editor mounted until both content and its controls are ready.
+      const [sets,metadata]=await Promise.all([
+        api(`${editorialBase}/collections`),
+        api(`${editorialBase}/group/${encodeURIComponent(groupKey)}`),
+      ]);
+      if(request!==selectionRequest||mode!==state.mode)return;
+      state.selectedKey=key;state.group=group;state.itemId=item.id;displayedMode=mode;displayedKey=key;
+      collections=sets;groupEditorial=metadata;el("tag-target").value="family";
+      if(mode==="candidates"&&state.candidateSelectionKey!==key){
+        state.candidateSelectionKey=key;state.candidateSelection=new Set(group.items.map(row=>row.id));
       }
-    }
-    else {
-      const group = await api(`/admin/api/content/authoring/groups/${encodeURIComponent(key)}`);
-      if(state.selectedKey!==key||state.mode==="candidates")return;
-      state.group=group;
-    }
-    const preferredStatus = state.mode === "catalog" ? el("editorial-status").value : "active";
-    state.itemId = state.group.items.find((item) => preferredStatus !== "all" && item.editorial_status === preferredStatus)?.id || state.group.items.find((item) => item.editorial_status === "active")?.id || state.group.items[0]?.id;
-    renderEditor();
-    loadEditorial(key).catch(error=>setStatus(error.message,true));
+      renderEditor();renderListSelection();
+    } catch(error) {
+      if(request===selectionRequest){
+        if(editor.hidden||displayedMode!==mode)throw error;
+        state.selectedKey=displayedKey;renderListSelection();
+        setStatus(`Не удалось открыть материал: ${error.message}`,true);
+      }
+    } finally { if(request===selectionRequest)setSelectionBusy(false); }
   }
   function topLink(label, href) { const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener"; a.textContent = label; return a; }
   function renderEditor() {
@@ -209,7 +230,7 @@
   }
   function currentItem() { return state.group.items.find((row) => row.id === state.itemId); }
   async function save() {
-    if (state.saving || !state.dirty) return; state.saving = true; el("save").disabled = true; setStatus("Сохраняю…");
+    if (selectionPending || state.saving || !state.dirty) return; state.saving = true; el("save").disabled = true; setStatus("Сохраняю…");
     const item = currentItem();
     const title=firstParagraph(el("text").value);
     if(!title||title.length>400){setStatus("Первый абзац должен содержать заголовок длиной до 400 символов",true);el("save").disabled=false;state.saving=false;return;}
@@ -250,6 +271,7 @@
   el("filters").onsubmit = (event) => { event.preventDefault(); if (!canLeave()) return; state.offset = 0; state.selectedKey = null; loadPage().catch(fail); };
   async function switchMode(mode) {
     if (!canLeave()) return;
+    ++selectionRequest;setSelectionBusy(true);
     state.mode=mode;state.offset=0;state.selectedKey=null;
     document.querySelectorAll("[data-mode]").forEach(button=>button.setAttribute("aria-selected",String(button.dataset.mode===mode)));
     el("collection-choices").hidden=mode!=="collections";el("deferred-filter").hidden=mode!=="candidates";
@@ -275,7 +297,7 @@
     const groupKey=state.mode==="candidates"?item.effective_group_key:key;
     if(!groupKey)return;
     const [sets,metadata]=await Promise.all([api(`${editorialBase}/collections`),api(`${editorialBase}/group/${encodeURIComponent(groupKey)}`)]);
-    if(state.selectedKey!==key||state.itemId!==item.id)return;
+    if(selectionPending||state.selectedKey!==key||state.itemId!==item.id)return;
     collections=sets;groupEditorial=metadata;renderEditorial();renderVersionNotes(currentItem());
   }
   function membershipTarget(kind){return kind==="family"?(groupEditorial?.group_key?.startsWith("family:")?groupEditorial.group_key.slice(7):null):currentItem().id;}
@@ -289,8 +311,7 @@
     const select=el("tag-select"),kind=el("tag-target").value,targetId=groupEditorial?membershipTarget(kind):null;
     select.replaceChildren(new Option("Выберите тег",""));
     if(targetId)for(const collection of collections){if(!groupEditorial.collections.some(m=>m.collection_id===collection.id&&m.target.kind===kind&&m.target.id===targetId))select.append(new Option(collection.title,collection.id));}
-    if(targetId)select.append(new Option("Создать тег…","__new_tag__"));
-    select.disabled=!targetId;el("tag-add").disabled=!targetId;
+    select.disabled=!targetId;el("tag-add").disabled=!targetId;el("tag-create").disabled=!targetId;
   }
   function renderEditorial(){
     const container=el("memberships");container.replaceChildren();
@@ -325,12 +346,12 @@
     }
   }
   el("tag-target").onchange=renderTagOptions;
-  el("tag-add").onclick=async()=>{
+  async function assignTag(create=false){
     let id=el("tag-select").value;const kind=el("tag-target").value;
-    if(!id||!groupEditorial)return;
+    if((!create&&!id)||!groupEditorial||selectionPending)return;
     const targetId=membershipTarget(kind),key=state.selectedKey;
     try{
-      if(id==="__new_tag__"){
+      if(create){
         const title=prompt("Название нового тега")?.trim();if(!title)return;
         let collection=collections.find(c=>c.title.toLocaleLowerCase("ru")===title.toLocaleLowerCase("ru"));
         if(!collection){const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(title.toLocaleLowerCase("ru")));const tagKey="tag-"+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("").slice(0,32);collection=await api(`${editorialBase}/collections/${tagKey}`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,parent_id:null})});}
@@ -339,7 +360,9 @@
       if(state.selectedKey!==key||!groupEditorial)return;
       await setMembership(id,kind,targetId,true);
     }catch(error){setStatus(error.message,true);}
-  };
+  }
+  el("tag-add").onclick=()=>assignTag();
+  el("tag-create").onclick=()=>assignTag(true);
   function actionButton(label,action){const button=document.createElement("button");button.type="button";button.textContent=label;button.onclick=()=>Promise.resolve(action()).catch(e=>{setStatus(e.message,true);});return button;}
   async function savePreference(destination,clear=false){
     if(!groupEditorial)return;
@@ -363,10 +386,10 @@
   async function loadReviews(){const rows=await api("/admin/api/library/reviews?status=pending&limit=100");el("review-count").textContent=rows.length;return rows;}
   el("reviews-open").onclick=async()=>{el("library-title").textContent="Решения";dialog.showModal();result.replaceChildren();for(const row of await loadReviews()){const article=document.createElement("article"),title=document.createElement("h3");title.textContent=row.title;article.append(title);if(row.details?.reason){const reason=document.createElement("p");reason.textContent=row.details.reason;article.append(reason);}for(const [label,status] of [["Решено","resolved"],["Снять","dismissed"]]){const button=document.createElement("button");button.textContent=label;button.onclick=async()=>{const note=prompt("Какое решение принято?");if(note===null)return;await api(`/admin/api/library/reviews/${encodeURIComponent(row.review_key)}/decision`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({status,decision:{owner_note:note}})});dialog.close();loadReviews();};article.append(button);}result.append(article);}};
   el("source-search").onclick=async()=>{const query=el("search").value.trim();if(!query)return;el("library-title").textContent="Источники и документы";dialog.showModal();result.replaceChildren();const data=await api(`/admin/api/library/search?q=${encodeURIComponent(query)}&contour=all&limit=50`);for(const row of data.results){const b=document.createElement("button");b.className="library-result";b.textContent=row.title+" · "+row.source;b.onclick=async()=>{const detail=await api(`/admin/api/library/read?uri=${encodeURIComponent(row.uri)}`);el("library-title").textContent=detail.title;result.textContent=detail.text||"";};result.append(b);}};
-  el("help-open").onclick=()=>{el("library-title").textContent="Как работать с Библиотекарем";result.replaceChildren();const steps=["Выберите материал в списке справа, затем нужную версию.","Редактируйте текст слева. Первый абзац — заголовок. Нажмите Сохранить.","В тегах выберите, относится ли метка только к этому варианту или ко всему материалу. Тег назначается кнопкой Добавить, снимается крестиком.","Фильтр Подборки показывает материалы с выбранным тегом. Поиск открывается в верхней шапке.","Выберите вариант и отметьте Основная рядом с названием. Другие варианты можно оставить запасными. Если для рассылки нужна другая редакция, выберите её и поставьте галочку Для бота.","Крестик рядом с версией убирает её в архив. Стрелка возврата восстанавливает. Оставьте комментарий и нажмите галочку.","Во вкладке Возможные семьи отметьте варианты и объедините, отклоните или отложите вопрос."];const ol=document.createElement("ol");for(const step of steps){const li=document.createElement("li");li.textContent=step;ol.append(li);}result.append(ol);dialog.showModal();};
+  el("help-open").onclick=()=>{el("library-title").textContent="Как работать с Библиотекарем";result.replaceChildren();const steps=["Выберите материал в списке справа, затем нужную версию.","Редактируйте текст слева. Первый абзац — заголовок. Нажмите Сохранить.","В тегах выберите, относится ли метка только к этому варианту или ко всему материалу. Тег назначается кнопкой Добавить, снимается крестиком.","Подборки в верхней шапке открывают список материалов выбранного тега. Новый тег создаётся кнопкой Создать тег, существующий — через выбор и Добавить. Поиск открывается в верхней шапке.","Выберите вариант и отметьте Основная рядом с названием. Другие варианты можно оставить запасными. Если для рассылки нужна другая редакция, выберите её и поставьте галочку Для бота.","Крестик рядом с версией убирает её в архив. Стрелка возврата восстанавливает. Оставьте комментарий и нажмите галочку.","Во вкладке Возможные семьи отметьте варианты и объедините, отклоните или отложите вопрос."];const ol=document.createElement("ol");for(const step of steps){const li=document.createElement("li");li.textContent=step;ol.append(li);}result.append(ol);dialog.showModal();};
   document.addEventListener("keydown", (event) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); save(); } });
   window.addEventListener("beforeunload", (event) => { if (state.dirty) { event.preventDefault(); event.returnValue = ""; } });
-  function fail(error) { empty.hidden = false; editor.hidden = true; groupControls.hidden=true;el("metadata-section").hidden=true; empty.textContent = `Ошибка: ${error.message}`; }
+  function fail(error) { setSelectionBusy(false); empty.hidden = false; editor.hidden = true; groupControls.hidden=true;el("metadata-section").hidden=true; empty.textContent = `Ошибка: ${error.message}`; }
   Promise.all([loadSummary(), loadPage()]).catch(fail);
   loadReviews().catch(()=>{});
 })();
