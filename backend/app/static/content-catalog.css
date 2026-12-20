@@ -132,3 +132,5 @@ button,input,select,textarea{font:inherit}
 @media (min-width:951px) and (max-width:1150px){.version-name-row{flex-wrap:wrap}.version-name-row .variant-field{flex-basis:100%}.version-name-row .primary-choice{flex:1}}
 
 .bot-choice input{accent-color:#1a73e8}.bot-mark{align-self:center;font-size:10px;color:#0757a8;padding:0 3px;font-weight:650}.pinned-status{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.primary-status .pinned-status+ .pinned-status{border-left:1px solid var(--line);padding-left:5px}.tag-add select[hidden]+select{flex:1}
+
+@media (max-width:430px){.catalog-header [data-admin-header-row]{flex-wrap:wrap}.catalog-header [data-admin-tools] #reviews-open{padding-inline:3px}}
