@@ -41,7 +41,7 @@ class AuthoringItemUpdate(BaseModel):
 class CandidateDecision(BaseModel):
     candidate_id: str = Field(min_length=1, max_length=80)
     pair_keys: list[str] = Field(min_length=1, max_length=500)
-    action: str = Field(pattern="^(merge|reject)$")
+    action: str = Field(pattern="^(merge|reject|defer|restore)$")
     selected_ids: list[uuid.UUID] = Field(default_factory=list, max_length=500)
 
 
@@ -112,15 +112,19 @@ def authoring_groups(
     shape: str = Query(default="all", pattern="^(all|families|singletons)$"),
     purpose: str = Query(default="", max_length=64),
     editorial_status: str = Query(default="active", pattern="^(active|removed|all)$"),
+    collection_id: uuid.UUID | None = None,
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=10, ge=1, le=50),
     _: str = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
-    return list_authoring_groups(
-        db, q=q, source=source, shape=shape, purpose=purpose,
-        editorial_status=editorial_status, offset=offset, limit=limit
-    )
+    try:
+        return list_authoring_groups(
+            db, q=q, source=source, shape=shape, purpose=purpose,
+            editorial_status=editorial_status, collection_id=collection_id, offset=offset, limit=limit
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.get("/authoring/groups/{group_key}")
@@ -156,12 +160,13 @@ def update_authoring_item(
 
 @router.get("/authoring/candidates")
 def authoring_candidates(
+    status: str = Query(default="pending", pattern="^(pending|deferred)$"),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=10, ge=1, le=50),
     _: str = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
-    return list_candidate_groups(db, offset=offset, limit=limit)
+    return list_candidate_groups(db, status=status, offset=offset, limit=limit)
 
 
 @router.post("/authoring/candidates/decision")

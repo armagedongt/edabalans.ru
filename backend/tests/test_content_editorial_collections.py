@@ -5,7 +5,7 @@ import pytest
 
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://test:test@127.0.0.1:5432/test")
 
-from app.content_authoring_service import RevisionConflict, decide_candidate_group, list_authoring_groups, list_candidate_groups
+from app.content_authoring_service import RevisionConflict, authoring_summary, decide_candidate_group, list_authoring_groups, list_candidate_groups
 from app.content_editorial_service import (
     collection_members, group_editorial, list_collections, save_collection,
     set_membership, set_preference, set_item_note,
@@ -156,6 +156,11 @@ def test_editorial_dto_round_trip(catalog):
         assert client.put(path, json=payload).status_code == 200
         members = client.get(path).json()
         group = members[0]["group_key"]
+        filtered = client.get(f"{prefix}/authoring/groups", params={"collection_id": collection.json()["id"], "limit": 1})
+        assert filtered.json()["groups"][0]["key"] == group
+        assert filtered.json()["total"] == 1
+        assert client.get(f"{prefix}/authoring/groups", params={"collection_id": str(uuid.uuid4())}).status_code == 404
+        assert client.get(f"{prefix}/authoring/candidates", params={"status": "deferred"}).json()["total"] == 0
         path = f"{prefix}/editorial/group/{group}"
         preference = {"destination": "bot", "version_id": str(first.latest_version_id)}
         assert client.put(f"{path}/preferences", json=preference).status_code == 200
@@ -211,3 +216,113 @@ def test_candidate_member_points_to_its_confirmed_group(catalog):
         str(third.id): f"singleton:{third.id}",
     }
     assert len(group_editorial(db, f"family:{family.id}")["item_notes"]) == 2
+
+
+def test_collection_filter_resolves_distinct_groups_before_filters_and_paging(catalog):
+    db, (first, second, third) = catalog
+    family = ContentFamily(family_key="selected-family")
+    alternate_source = ContentSource(platform="leadteh", account_key="bot", display_name="Bot", canonical_url="")
+    db.add_all([family, alternate_source])
+    db.flush()
+    second.source_id = alternate_source.id
+    second.purpose = "case"
+    db.add_all([
+        ContentFamilyMembership(item_id=first.id, family_id=family.id),
+        ContentFamilyMembership(item_id=second.id, family_id=family.id),
+    ])
+    db.commit()
+    collection_id = uuid.UUID(save_collection(db, "pilot", "Pilot", None)["id"])
+    set_membership(db, collection_id, "item", first.id, True)
+    group_key = f"family:{family.id}"
+    only_item = list_authoring_groups(db, collection_id=collection_id)
+    assert only_item["total"] == 1
+    assert only_item["groups"][0]["key"] == group_key
+    assert only_item["groups"][0]["manifestations"] == 2
+    set_membership(db, collection_id, "family", family.id, True)
+    set_membership(db, collection_id, "item", third.id, True)
+    page1 = list_authoring_groups(db, collection_id=collection_id, limit=1)
+    page2 = list_authoring_groups(db, collection_id=collection_id, offset=1, limit=1)
+    assert page1["total"] == page2["total"] == 2
+    assert {page1["groups"][0]["key"], page2["groups"][0]["key"]} == {group_key, f"singleton:{third.id}"}
+    assert page1["groups"][0]["snippet"] == "original"
+    result = list_authoring_groups(db, collection_id=collection_id, source="leadteh", purpose="case", q=second.title)
+    assert result["total"] == 1 and result["groups"][0]["key"] == group_key
+    assert result["groups"][0]["manifestations"] == 2
+    assert list_authoring_groups(db, collection_id=collection_id, q=second.title)["total"] == 1
+    assert list_authoring_groups(db, collection_id=collection_id, purpose="case")["total"] == 1
+    assert list_authoring_groups(db, collection_id=collection_id, source="leadteh")["total"] == 1
+    assert list_authoring_groups(db, collection_id=collection_id, shape="singletons")["total"] == 1
+    second.editorial_status = "removed"
+    db.commit()
+    assert list_authoring_groups(db, collection_id=collection_id, source="leadteh")["total"] == 0
+    assert list_authoring_groups(db, collection_id=collection_id, source="leadteh", editorial_status="removed")["total"] == 1
+    with pytest.raises(LookupError):
+        list_authoring_groups(db, collection_id=uuid.uuid4())
+
+
+def test_candidate_defer_restore_is_persistent_and_filtered_before_paging(catalog):
+    db, (first, second, third) = catalog
+    fourth = ContentItem(source_id=third.source_id, external_id="4", catalog_key="4",
+                         canonical_url="", title="Other")
+    db.add(fourth)
+    db.flush()
+    db.add_all([
+        ContentFamilyCandidate(pair_key="pair-a", left_item_id=first.id, right_item_id=second.id, method="test"),
+        ContentFamilyCandidate(pair_key="pair-b", left_item_id=third.id, right_item_id=fourth.id, method="test"),
+    ])
+    db.commit()
+    original = list_candidate_groups(db, limit=1)
+    assert original["total"] == 2
+    group = original["groups"][0]
+    decision = {"candidate_id": group["id"], "pair_keys": group["pair_keys"], "selected_ids": []}
+    assert decide_candidate_group(db, **decision, action="defer") == {"status": "deferred"}
+    db.expire_all()
+    assert authoring_summary(db)["candidate_groups"] == 1
+    assert authoring_summary(db)["deferred_candidate_groups"] == 1
+    assert list_candidate_groups(db, offset=0, limit=1)["total"] == 1
+    assert list_candidate_groups(db, offset=1, limit=1)["groups"] == []
+    deferred = list_candidate_groups(db, status="deferred", limit=1)
+    assert deferred["total"] == 1 and deferred["groups"][0]["id"] == group["id"]
+    assert deferred["groups"][0]["status"] == "deferred"
+    with pytest.raises(RevisionConflict):
+        decide_candidate_group(db, **decision, action="reject")
+    db.rollback()
+    assert decide_candidate_group(db, **decision, action="restore") == {"status": "pending"}
+    assert list_candidate_groups(db)["total"] == 2
+    assert list_candidate_groups(db, status="deferred")["total"] == 0
+    assert db.get(ContentFamilyCandidate, group["pair_keys"][0]).decided_at is None
+
+
+def test_candidate_defer_restore_api_moves_entire_current_component(catalog):
+    from fastapi.testclient import TestClient
+    from app.auth import require_admin
+    from app.database import get_db
+    from app.main import app
+
+    db, (first, second, third) = catalog
+    db.add(ContentFamilyCandidate(pair_key="pair-a", left_item_id=first.id, right_item_id=second.id, method="test"))
+    db.commit()
+    stale = list_candidate_groups(db)["groups"][0]
+    db.add(ContentFamilyCandidate(pair_key="pair-b", left_item_id=second.id, right_item_id=third.id, method="test"))
+    db.commit()
+    app.dependency_overrides[require_admin] = lambda: "editor"
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        client = TestClient(app)
+        path = "/admin/api/content/authoring/candidates"
+        decision = {"candidate_id": stale["id"], "pair_keys": stale["pair_keys"], "action": "defer"}
+        assert client.post(f"{path}/decision", json=decision).status_code == 409
+        group = client.get(path).json()["groups"][0]
+        assert group["pair_keys"] == ["pair-a", "pair-b"]
+        decision.update(candidate_id=group["id"], pair_keys=group["pair_keys"])
+        assert client.post(f"{path}/decision", json=decision).json() == {"status": "deferred"}
+        assert client.get(path).json()["total"] == 0
+        deferred = client.get(path, params={"status": "deferred"}).json()
+        assert deferred["total"] == 1 and deferred["groups"][0]["pair_keys"] == group["pair_keys"]
+        decision["action"] = "restore"
+        assert client.post(f"{path}/decision", json=decision).json() == {"status": "pending"}
+        assert client.get(path, params={"status": "deferred"}).json()["total"] == 0
+        assert client.get(path).json()["groups"][0]["pair_keys"] == group["pair_keys"]
+    finally:
+        app.dependency_overrides.pop(require_admin, None)
+        app.dependency_overrides.pop(get_db, None)

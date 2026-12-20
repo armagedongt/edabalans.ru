@@ -90,7 +90,23 @@ API (все операции требуют действующих прав ад
 Состав семей, версии и выборки обычного каталога не создаются из тегов.
 В выдаче предполагаемых семей каждый вариант содержит `effective_group_key`
 с его действующей подтверждённой группой для чтения редакционных заметок и тегов.
-Ключ кандидата отдельно используется для решения merge/reject.
+Ключ кандидата отдельно используется для решения merge/reject, defer/restore.
+GET `/admin/api/content/authoring/groups?collection_id=<uuid>` возвращает
+обычный постраничный список групп с фильтрами q, source, shape, purpose и
+editorial_status. Прямые отметки материала и семьи разрешаются в действующий
+ключ группы. Total считает уникальные группы после фильтрации, до пагинации.
+Список передаёт сводку и краткий текст, подробности одной группы читаются
+при её выборе.
+
+GET `/admin/api/content/authoring/candidates?status=pending|deferred`
+(по умолчанию pending) фильтрует очередь на сервере до пагинации.
+В `/authoring/summary` доступны candidate_groups и deferred_candidate_groups.
+POST `/authoring/candidates/decision` с прежним candidate_id, pair_keys,
+selected_ids=[] и action=defer или restore сохраняет состояние пар
+в существующей таблице, ответ status=deferred или pending.
+Окончательные решения merge/reject выполняются из pending. Изменившаяся
+группа требует повторного чтения; отложенная группа возвращается к рассмотрению
+без потери исходных пар. Дополнительная миграция для этого не нужна.
 
 Для подготовленной внешней подборки команда
 `python backend/scripts/review_editorial_collection_manifest.py <manifest.json>`

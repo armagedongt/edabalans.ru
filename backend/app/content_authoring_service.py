@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.content_editorial_service import EditorialConflict, merge_editorial_groups
+from app.content_editorial_service import EditorialConflict, collection_members, merge_editorial_groups
 from app.models import (
     ContentFamily,
     ContentFamilyCandidate,
@@ -115,15 +115,18 @@ def authoring_summary(db: Session) -> dict:
     active = [row for row in rows if row[0].editorial_status == "active"]
     families = {row[2].family_id for row in active if row[2]}
     family_items = sum(1 for row in active if row[2])
-    pending_pairs = db.scalars(
-        select(ContentFamilyCandidate).where(ContentFamilyCandidate.status == "pending")
+    open_pairs = db.scalars(
+        select(ContentFamilyCandidate).where(ContentFamilyCandidate.status.in_(("pending", "deferred")))
     ).all()
+    pending_pairs = [pair for pair in open_pairs if pair.status == "pending"]
+    deferred_pairs = [pair for pair in open_pairs if pair.status == "deferred"]
     return {
         "manifestations": len(active),
         "removed": len(rows) - len(active),
         "families": len(families),
         "singletons": len(active) - family_items,
         "candidate_groups": len(_candidate_components(db, pending_pairs)),
+        "deferred_candidate_groups": len(_candidate_components(db, deferred_pairs)),
         "by_source": dict(
             sorted(
                 (key, sum(1 for item, source, _ in active if source.platform == key))
@@ -141,22 +144,21 @@ def list_authoring_groups(
     shape: str = "all",
     purpose: str = "",
     editorial_status: str = "active",
+    collection_id: uuid.UUID | None = None,
     offset: int = 0,
     limit: int = 10,
 ) -> dict:
     grouped: dict[str, list[tuple[ContentItem, ContentSource]]] = defaultdict(list)
-    working_rows = _working_rows(db)
-    latest_ids = {item.latest_version_id for item, _, _ in working_rows if item.latest_version_id}
-    versions = {
-        version.id: version
-        for version in db.scalars(
-            select(ContentItemVersion).where(ContentItemVersion.id.in_(latest_ids))
-        ).all()
-    } if latest_ids else {}
-    for item, src, membership in working_rows:
+    collection_keys = (
+        {member["group_key"] for member in collection_members(db, collection_id)}
+        if collection_id is not None else None
+    )
+    for item, src, membership in _working_rows(db):
         if editorial_status != "all" and item.editorial_status != editorial_status:
             continue
         key = f"family:{membership.family_id}" if membership else f"singleton:{item.id}"
+        if collection_keys is not None and key not in collection_keys:
+            continue
         grouped[key].append((item, src))
     needle = q.strip().casefold()
     result = []
@@ -173,20 +175,27 @@ def list_authoring_groups(
         if needle and not any(needle in f"{row[0].title} {row[0].external_id}".casefold() for row in members):
             continue
         members.sort(key=lambda row: (_date_key(row[0].published_at), row[0].title))
-        first, first_source = members[0]
-        version = versions.get(first.latest_version_id)
+        first, _ = members[0]
         result.append({
             "key": key,
             "title": first.title,
-            "snippet": _snippet(version.text_content if version else ""),
+            "latest_version_id": first.latest_version_id,
             "is_family": is_family,
             "manifestations": len(members),
             "sources": sorted({_source_label(src, item) for item, src in members}),
             "sales_levels": sorted({item.sales_level for item, _ in members}),
             "published_at": max((item.published_at for item, _ in members if item.published_at), key=_date_key, default=None),
         })
-    result.sort(key=lambda row: (_date_key(row["published_at"]), row["title"]), reverse=True)
-    return {"total": len(result), "offset": offset, "limit": limit, "groups": result[offset:offset + limit]}
+    result.sort(key=lambda row: (_date_key(row["published_at"]), row["title"], row["key"]), reverse=True)
+    page = result[offset:offset + limit]
+    latest_ids = {row["latest_version_id"] for row in page if row["latest_version_id"]}
+    texts = dict(db.execute(
+        select(ContentItemVersion.id, ContentItemVersion.text_content)
+        .where(ContentItemVersion.id.in_(latest_ids))
+    ).all()) if latest_ids else {}
+    for row in page:
+        row["snippet"] = _snippet(texts.get(row.pop("latest_version_id"), ""))
+    return {"total": len(result), "offset": offset, "limit": limit, "groups": page}
 
 
 def get_authoring_group(db: Session, group_key: str) -> dict | None:
@@ -327,8 +336,10 @@ def _candidate_components(db: Session, pairs: list[ContentFamilyCandidate]) -> l
     return sorted(result, key=lambda row: row["id"])
 
 
-def list_candidate_groups(db: Session, *, offset: int = 0, limit: int = 10) -> dict:
-    pairs = db.scalars(select(ContentFamilyCandidate).where(ContentFamilyCandidate.status == "pending")).all()
+def list_candidate_groups(db: Session, *, status: str = "pending", offset: int = 0, limit: int = 10) -> dict:
+    if status not in {"pending", "deferred"}:
+        raise ValueError("invalid candidate status")
+    pairs = db.scalars(select(ContentFamilyCandidate).where(ContentFamilyCandidate.status == status)).all()
     groups = _candidate_components(db, pairs)
     item_ids = {item_id for group in groups[offset:offset + limit] for item_id in group["member_ids"]}
     rows = db.execute(
@@ -346,7 +357,7 @@ def list_candidate_groups(db: Session, *, offset: int = 0, limit: int = 10) -> d
     }
     page = []
     for group in groups[offset:offset + limit]:
-        page.append({**group, "member_ids": [str(item_id) for item_id in group["member_ids"]], "items": [by_id[item_id] for item_id in group["member_ids"] if item_id in by_id]})
+        page.append({**group, "status": status, "member_ids": [str(item_id) for item_id in group["member_ids"]], "items": [by_id[item_id] for item_id in group["member_ids"] if item_id in by_id]})
     return {"total": len(groups), "offset": offset, "limit": limit, "groups": page}
 
 
@@ -358,16 +369,29 @@ def decide_candidate_group(
     action: str,
     selected_ids: list[uuid.UUID],
 ) -> dict:
-    pending = db.scalars(
-        select(ContentFamilyCandidate).where(
-            ContentFamilyCandidate.pair_key.in_(pair_keys),
-            ContentFamilyCandidate.status == "pending",
-        ).with_for_update()
+    if action not in {"merge", "reject", "defer", "restore"}:
+        raise ValueError("invalid candidate action")
+    source_status = "deferred" if action == "restore" else "pending"
+    open_pairs = db.scalars(
+        select(ContentFamilyCandidate)
+        .where(ContentFamilyCandidate.status.in_(("pending", "deferred")))
+        .order_by(ContentFamilyCandidate.pair_key)
+        .with_for_update()
     ).all()
-    components = _candidate_components(db, pending)
+    source_pairs = [pair for pair in open_pairs if pair.status == source_status]
+    components = _candidate_components(db, source_pairs)
     group = next((row for row in components if row["id"] == candidate_id and row["pair_keys"] == sorted(pair_keys)), None)
     if not group:
         raise RevisionConflict("candidate is already resolved or changed")
+    selected_keys = set(pair_keys)
+    pending = [pair for pair in source_pairs if pair.pair_key in selected_keys]
+    if action in {"defer", "restore"}:
+        status = "deferred" if action == "defer" else "pending"
+        for pair in pending:
+            pair.status = status
+            pair.decided_at = None
+        db.commit()
+        return {"status": status}
     now = datetime.now(timezone.utc)
     if action == "reject":
         for pair in pending:
