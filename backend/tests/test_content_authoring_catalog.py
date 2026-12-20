@@ -246,8 +246,10 @@ def test_server_editor_keeps_metadata_below_text_and_has_save_controls() -> None
     html = (static / "content-catalog.html").read_text(encoding="utf-8")
     js = (static / "content-catalog.js").read_text(encoding="utf-8")
     assert html.index('id="text"') < html.index('class="metadata"')
-    for marker in ("Сохранить изменения", "Возможные семьи", "Убрать эту версию"):
+    for marker in ('id="save"', "Возможные семьи", 'id="main-version"', 'id="bot-version"'):
         assert marker in html
+    assert "Скрыть версию из рабочего списка" in js
+    assert "Вернуть в рабочий список" in js
     assert "expected_revision" in js
     assert "state.candidateSelection" in js
     assert "Сначала сохраните изменения в тексте" in js

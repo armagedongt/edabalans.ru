@@ -594,7 +594,8 @@ for (const [name, route] of Object.entries(integratedPages)) {
     if (name === "content") {
       const header = page.locator("[data-admin-header]");
       await header.locator(".admin-workspaces").waitFor();
-      await header.getByRole("heading", { name: "Каталог материалов" }).waitFor();
+      await header.getByRole("heading", { name: "Библиотекарь" }).waitFor();
+      await header.getByRole("button", { name: "Поиск", exact: true }).click();
       await page.locator("#filters #search").waitFor();
       assert.equal(await page.locator(".admin-shell-nav").count(), 0);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
