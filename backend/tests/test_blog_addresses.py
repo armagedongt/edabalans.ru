@@ -49,7 +49,8 @@ def test_renamed_article_keeps_published_draft_history_and_internal_key(authorin
     assert after == before
     for path in ("/blog/articles/" + key, "/articles/" + key, "/blog/" + key):
         response = client.get(path, follow_redirects=False)
-        assert response.status_code == 404 and "location" not in response.headers
+        assert response.status_code == 301
+        assert response.headers["location"] == "/blog/" + article.slug
 
 
 def test_every_article_has_one_final_address_and_service_routes_survive(authoring):
@@ -67,11 +68,13 @@ def test_every_article_has_one_final_address_and_service_routes_survive(authorin
         assert BLOG_PUBLIC_URL + "/" + article.slug + "</loc>" in sitemap.text
         assert 'href="/blog/articles/' not in page.text
         assert 'href="/articles/' not in page.text
-        assert client.get("/blog/articles/" + article.document_key, follow_redirects=False).status_code == 404
+        alias = client.get("/blog/articles/" + article.document_key, follow_redirects=False)
+        assert alias.status_code == 301 and alias.headers["location"] == "/blog/" + article.slug
     assert client.get("/blog/robots.txt").status_code == 200
     assert client.get("/blog/author/sergey-vorontsov").status_code == 200
     assert client.get("/blog/assets/blog.css").status_code == 200
-    assert client.get("/jpn", follow_redirects=False).status_code == 404
+    jpn = client.get("/jpn", follow_redirects=False)
+    assert jpn.status_code == 301 and jpn.headers["location"] == "/blog/pochemu-yapontsy-hudye"
 
 
 @pytest.mark.parametrize("slug", ["author", "media", "assets", "reader", "fonts", "drafts", "articles", "favicon-tests"])
@@ -92,3 +95,26 @@ def test_saved_article_links_use_final_paths_without_touching_external_sources()
     assert 'href="/blog/pochemu-yapontsy-hudye"' in result
     assert 'href="https://example.org/articles/skolko-vremeni-nuzhno-na-pohudenie"' in result
     assert 'href="https://pikabu.ru/story/post_13277231"' in result
+
+
+def test_confirmed_legacy_tilda_aliases_and_unknown_paths(authoring):
+    client, _ = authoring
+    for old, target in {
+        "/starts": "/blog/plan-pohudeniya",
+        "/blog/tri-oshibki-pohudeniya": "/blog/glavnye-oshibki-pohudeniya",
+        "/articles/tri-oshibki-v-nachale-pohudeniya": "/blog/glavnye-oshibki-pohudeniya",
+        "/30-rastenij": "/blog/pravilo-30-rasteniy",
+        "/blits": "/blog/11-sovetov-hudeyushchim",
+        "/vzveshivania": "/blog/vesy-instrukciya-po-primeneniyu",
+        "/skorost_pohudeniya": "/blog/sroki-pohudeniya",
+        "/intensiv/tpost/hbfozma3y1-pravilo-30-ti-rastenii": "/blog/pravilo-30-rasteniy",
+        "/intensiv_old/tpost/fpvaefo9e1-kak-formiruyutsya-privichki-i-pravilo-1": "/blog/formirovanie-privychek",
+        "/intensiv/tpost/jajp12c7j1-prosto-kladite-lozhku-na-stol": "/intensive#block-2",
+    }.items():
+        response = client.get(old + "?utm_source=legacy", follow_redirects=False)
+        path, sep, fragment = target.partition("#")
+        assert response.status_code == 301
+        assert response.headers["location"] == path + "?utm_source=legacy" + sep + fragment
+        assert client.get(path).status_code == 200
+    for unknown in ("/intensiv/tpost/not-a-post", "/intensiv_old/tpost/not-a-post", "/articles/not-a-post", "/blog/not-a-post"):
+        assert client.get(unknown, follow_redirects=False).status_code == 404

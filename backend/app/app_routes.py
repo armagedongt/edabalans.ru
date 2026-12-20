@@ -1136,6 +1136,39 @@ def intensive_onepage_asset(asset_name: str) -> FileResponse:
     return public_asset(STATIC_DIR / "intensive" / ("onepage" + asset_name))
 
 
+def _legacy_public_redirect(request: Request, target: str, fragment: str = "") -> RedirectResponse:
+    personal = bool(set(request.query_params) & {"i", "token", "visitor_transfer", "source_context", "browser_context"})
+    headers = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"} if personal else None
+    return RedirectResponse(urlunsplit(("", "", target, request.url.query, fragment)), status_code=307 if personal else 301, headers=headers)
+
+
+@router.get("/master-klass", include_in_schema=False)
+@router.get("/podgotovka2", include_in_schema=False)
+def legacy_public_landing(request: Request) -> RedirectResponse:
+    target = "/" if request.url.path == "/master-klass" else "/podgotovka"
+    return _legacy_public_redirect(request, target)
+
+
+@router.get("/intensiv", include_in_schema=False)
+@router.get("/intensiv_1", include_in_schema=False)
+@router.get("/intensive_pohodenye", include_in_schema=False)
+@router.get("/intensiv_old", include_in_schema=False)
+@router.get("/intensiv_d1", include_in_schema=False)
+@router.get("/intensiv_d2", include_in_schema=False)
+@router.get("/intensiv_d3", include_in_schema=False)
+@router.get("/intensiv_d4", include_in_schema=False)
+def legacy_intensive_page(request: Request) -> RedirectResponse:
+    path = request.url.path
+    destinations = {
+        "/intensiv_d1": ("/intensive", "block-1"),
+        "/intensiv_d2": ("/intensive", "block-2"),
+        "/intensiv_d3": ("/intensive", "block-2"),
+        "/intensiv_d4": ("/intensive", "block-3"),
+    }
+    target, fragment = destinations.get(path, ("/intensive", ""))
+    return _legacy_public_redirect(request, target, fragment)
+
+
 @router.get("/intensive", include_in_schema=False)
 @router.get("/intensive/", include_in_schema=False)
 def intensive_onepage(
@@ -1154,6 +1187,7 @@ def intensive_onepage(
         query = urlencode([(key, value) for key, value in request.query_params.multi_items()
                            if key not in {"i", "token"}])
         response = RedirectResponse("/intensive" + ("?" + query if query else ""), status_code=303)
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
         attach_personal_browser(db, request, response, settings.app_auth_secret, supplied_token)
         set_session(response, request, settings.app_auth_secret, token_row.user_id, token_row.platform)
     else:
@@ -1185,6 +1219,7 @@ def intensive_onepage(
             identified=identified,
             reading_account=reading_account,
             homepage_offer=homepage_offer,
+            canonical_url=public_site_origin() + "/intensive" if not request.query_params else None,
         ))
     response.headers["Cache-Control"] = "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"

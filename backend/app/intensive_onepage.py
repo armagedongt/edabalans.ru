@@ -236,7 +236,7 @@ def hero_title(title: str) -> str:
     return escape(title)
 
 
-def page(*, identified: bool = False, reading_account: str = "", homepage_offer: bool = False):
+def page(*, identified: bool = False, reading_account: str = "", homepage_offer: bool = False, canonical_url: str | None = None):
     source = SOURCE.read_text(encoding='utf-8')
     revision = hashlib.sha256(source.encode('utf-8')).hexdigest()[:12]
     title, body, toc = render_article(source, homepage_offer=homepage_offer)
@@ -245,8 +245,11 @@ def page(*, identified: bool = False, reading_account: str = "", homepage_offer:
         for key, label, _ in GROUPS
     )
     menu = render_site_menu('<a href="/">Мастер-класс</a><a href="/blog">Блог</a>', toc, article=True)
+    indexing = (f'<link rel="canonical" href="{escape(canonical_url, quote=True)}">'
+                if canonical_url and not identified and not reading_account
+                else '<meta name="robots" content="noindex,nofollow">')
     return f'''<!doctype html><html lang="ru"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">{indexing}
 <title>{escape(title)} — Бесплатный интенсив</title>
 <link rel="icon" type="image/png" href="/favicon.png?v=20260910a">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260910a">

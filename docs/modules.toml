@@ -335,7 +335,7 @@ owns_files = [
   "work/blog-seo-workbench-20261004/**",
   "work/blog-canonical-library/**",
 ]
-owns_routes = ["*/blog", "*/blog/*", "*/robots.txt", "*/sitemap.xml", "*/admin/api/blog/articles*"]
+owns_routes = ["*/blog", "*/blog/*", "*/articles/*", "*/jpn", "*/starts", "*/30-rastenij", "*/blits", "*/vzveshivania", "*/skorost_pohudeniya", "*/intensiv/tpost/*", "*/intensiv_old/tpost/*", "*/robots.txt", "*/sitemap.xml", "*/admin/api/blog/articles*"]
 
 [[modules]]
 id = "platform.knowledge"
@@ -480,7 +480,7 @@ owns_routes = [
   "*/preview/homepage-tilda-shell*",
   "*/preview/homepage-reviews-wall*",
   "*/preview/direct-intensive*",
-  "*/landing/direct/*", "*/podgotovka",
+  "*/landing/direct/*", "*/podgotovka", "*/podgotovka2", "*/master-klass",
   "*/site-header.js",
   "*/api/public/video-analytics", "*/api/public/homepage-analytics",
   "*/api/admin/public-homepage-analytics", "*/public-site-assets/*",
@@ -693,7 +693,7 @@ owns_files = [
   "docs/INTENSIVE_PAGES.md",
   "backend/migrations/versions/20260822_0010_intensive_restart_guard.py",
 ]
-owns_routes = ["*/intensive*", "*/admin/api/intensive*", "*/admin/api/editorial/intensive*"]
+owns_routes = ["*/intensive*", "*/intensiv", "*/intensiv_1", "*/intensiv_old", "*/intensiv_d*", "*/admin/api/intensive*", "*/admin/api/editorial/intensive*"]
 depends_on = ["platform.content"]
 reads_from = ["platform.web_design", "platform", "products.public-site", "products.masterclass.course", "platform.content"]
 

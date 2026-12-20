@@ -7,12 +7,12 @@ import json
 import mimetypes
 import re
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from app.article_markup import article_plain_text, markdown_to_article_html
 from pydantic import BaseModel, Field, model_validator
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
 from app.blog_content import (
     BLOG_CATEGORIES,
@@ -22,6 +22,7 @@ from app.blog_content import (
     blog_seo_title,
     card_html,
     load_blog_catalog,
+    public_blog_aliases,
     insert_inline_related,
     related_cards_html,
     render_article_body,
@@ -30,6 +31,7 @@ from app.blog_content import (
 from app.blog_draft_routes import optional_blog_admin, owner_cards_html, PRIVATE_HEADERS
 from app.blog_draft_service import public_payload, published_card_overrides, published_description_overrides, published_markdown_overrides, render_article
 from app.site_menu import render_site_menu
+from app.site_links import public_site_origin
 from app.database import get_db
 from app.blog_responsive_media import apply_responsive_images, derivative_files
 from app.blog_reader_context import recognize_reader, reader_context
@@ -346,12 +348,12 @@ def favicon_test_page(variant: str) -> HTMLResponse:
     return response
 
 
-def blog_article(slug: str, db: Session = Depends(get_db)) -> HTMLResponse:
+def blog_article(slug: str, request: Request, db: Session = Depends(get_db)) -> Response:
     catalog = _public_catalog(db)
     card_overrides = published_card_overrides(db)
     article = catalog.by_slug(slug)
     if article is None:
-        raise HTTPException(status_code=404, detail="article not found")
+        return redirect_blog_alias(request)
     published = public_payload(db, article.document_key)
     markdown = (
         published["markdown"] if published is not None
@@ -439,9 +441,12 @@ def blog_article(slug: str, db: Session = Depends(get_db)) -> HTMLResponse:
 
 @router.get("/sitemap.xml", include_in_schema=False)
 @router.get("/blog/sitemap.xml", include_in_schema=False)
-def blog_sitemap() -> Response:
+def blog_sitemap(request: Request) -> Response:
     catalog = load_blog_catalog()
     locations = [BLOG_PUBLIC_URL, BLOG_PUBLIC_URL + _author()["path"], *(f"{BLOG_PUBLIC_URL}/{article.slug}" for article in catalog.published)]
+    if request.url.path == "/sitemap.xml":
+        origin = public_site_origin()
+        locations = [origin + "/", origin + "/intensive", *locations]
     items = "".join(f"<url><loc>{escape(location)}</loc></url>" for location in locations)
     xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{items}</urlset>'
     response = Response(xml, media_type="application/xml")
@@ -451,8 +456,9 @@ def blog_sitemap() -> Response:
 
 @router.get("/robots.txt", include_in_schema=False)
 @router.get("/blog/robots.txt", include_in_schema=False)
-def blog_robots() -> PlainTextResponse:
-    value = f"User-agent: *\nAllow: /\nSitemap: {BLOG_PUBLIC_URL}/sitemap.xml\n"
+def blog_robots(request: Request) -> PlainTextResponse:
+    origin = public_site_origin() if request.url.path == "/robots.txt" else BLOG_PUBLIC_URL
+    value = f"User-agent: *\nAllow: /\nSitemap: {origin}/sitemap.xml\n"
     response = PlainTextResponse(value)
     response.headers["Cache-Control"] = "public, max-age=3600"
     return response
@@ -494,6 +500,40 @@ def blog_media(media_name: str) -> FileResponse:
     response = FileResponse(media_path, media_type=media_type)
     response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return response
+
+
+TILDA_INTENSIVE_FEED_SECTIONS = {
+    "knian4e971-vash-novii-plan-pohudeniya": "block-3",
+    "a75rtx6go1-chto-nado-pomenyat-v-pitanii-chtobi-luc": "block-1",
+    "pxukhjlca1-kak-vesti-dnevnik-pitaniya-bez-kalorii": "block-2",
+    "5kegfp3o71-primeri-realnih-dnevnikov": "block-2",
+    "jajp12c7j1-prosto-kladite-lozhku-na-stol": "block-2",
+}
+
+
+@router.get("/articles/{key}", include_in_schema=False)
+@router.get("/blog/articles/{key}", include_in_schema=False)
+@router.get("/jpn", include_in_schema=False)
+@router.get("/starts", include_in_schema=False)
+@router.get("/30-rastenij", include_in_schema=False)
+@router.get("/blits", include_in_schema=False)
+@router.get("/vzveshivania", include_in_schema=False)
+@router.get("/skorost_pohudeniya", include_in_schema=False)
+@router.get("/intensiv/tpost/{key}", include_in_schema=False)
+@router.get("/intensiv_old/tpost/{key}", include_in_schema=False)
+def redirect_blog_alias(request: Request) -> RedirectResponse:
+    path = request.url.path.rstrip("/")
+    target = public_blog_aliases(load_blog_catalog()).get(path)
+    if not target and path.startswith(("/intensiv/tpost/", "/intensiv_old/tpost/")):
+        section = TILDA_INTENSIVE_FEED_SECTIONS.get(path.rsplit("/", 1)[-1])
+        if section:
+            target = "/intensive#" + section
+    if not target or target == path:
+        raise HTTPException(status_code=404, detail="article not found")
+    url = urlsplit(target)
+    personal = bool(set(request.query_params) & {"i", "token", "visitor_transfer", "source_context", "browser_context"})
+    headers = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"} if personal else None
+    return RedirectResponse(urlunsplit(("", "", url.path, request.url.query, url.fragment)), status_code=307 if personal else 301, headers=headers)
 
 
 # Register the article segment after sitemap/robots and the other service routes.

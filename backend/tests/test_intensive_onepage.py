@@ -44,6 +44,19 @@ def test_public_article_archive_and_assets():
         assert '<!--' not in page.text
         assert 'ПЕРЕД ПУБЛИКАЦИЕЙ' not in page.text
         assert page.headers['cache-control'] == 'no-store'
+        from app.site_links import public_site_origin
+        assert 'name="robots" content="noindex,nofollow"' not in page.text
+        assert f'<link rel="canonical" href="{public_site_origin()}/intensive">' in page.text
+        assert 'name="robots" content="noindex,nofollow"' in client.get('/intensive?utm_source=test').text
+        assert 'rel="canonical"' not in client.get('/intensive?utm_source=test').text
+        for legacy, target in {'/intensiv': '/intensive', '/intensiv_1': '/intensive', '/intensive_pohodenye': '/intensive', '/intensiv_old': '/intensive', '/master-klass': '/', '/podgotovka2': '/podgotovka'}.items():
+            redirect = client.get(legacy + '?utm_source=old', follow_redirects=False)
+            assert redirect.status_code == 301 and redirect.headers['location'] == target + '?utm_source=old'
+        day = client.get('/intensiv_d2?utm_source=old', follow_redirects=False)
+        assert day.status_code == 301 and day.headers['location'] == '/intensive?utm_source=old#block-2'
+        private = client.get('/intensiv?i=example', follow_redirects=False)
+        assert private.status_code == 307 and private.headers['location'] == '/intensive?i=example'
+        assert private.headers['cache-control'] == 'no-store' and private.headers['x-robots-tag'] == 'noindex, nofollow'
         assert client.get('/intensive/').text == page.text
         archive = client.get('/intensive/archive')
         assert archive.content.count(BROWSER_ERROR_SCRIPT) == 1
@@ -162,6 +175,8 @@ def test_personal_entry_strips_both_code_aliases_before_analytics_and_retains_at
             client.cookies.clear()
             entry = client.get(f'/intensive?{key}={token}&utm_source=yandex&yclid=123&from=tg', follow_redirects=False)
             assert entry.status_code == 303
+            assert entry.headers['x-robots-tag'] == 'noindex, nofollow'
+            assert 'name="robots" content="noindex,nofollow"' in client.get('/intensive').text
             assert token not in entry.headers['location']
             assert 'utm_source=yandex&yclid=123&from=tg' in entry.headers['location']
             assert 'HttpOnly' in entry.headers['set-cookie']

@@ -282,6 +282,15 @@ def test_blog_is_indexable_and_sitemap_lists_all_articles() -> None:
     assert sitemap.headers["content-type"].startswith("application/xml")
     assert sitemap.text.count("<url>") == len(load_blog_catalog().published) + 2
     assert "/blog/med-polza-i-vred" in sitemap.text
+    from app.site_links import public_site_origin
+    origin = public_site_origin()
+    root = client.get("/sitemap.xml")
+    assert root.status_code == 200
+    assert root.text.count("<url>") == sitemap.text.count("<url>") + 2
+    assert f"<loc>{origin}/</loc>" in root.text
+    assert f"<loc>{origin}/intensive</loc>" in root.text
+    assert "<loc>" + origin + "/intensive</loc>" not in sitemap.text
+    assert f"Sitemap: {origin}/sitemap.xml" in client.get("/robots.txt").text
 
 
 def test_every_published_article_and_declared_media_is_served() -> None:

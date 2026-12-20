@@ -448,15 +448,52 @@ def render_article_body(catalog: BlogCatalog, article: BlogArticle, *, mastercla
     return add_heading_anchors(rewrite_blog_links(rendered, catalog))
 
 
-def rewrite_blog_links(rendered: str, catalog: BlogCatalog) -> str:
-    """Resolve links inside saved text without changing immutable body revisions."""
+TILDA_BLOG_ALIASES = {
+    "/jpn": "11927800",
+    "/starts": "11401696",
+    "/30-rastenij": "tilda-49745867",
+    "/blits": "tilda-49734795",
+    "/vzveshivania": "tilda-67280331",
+    "/skorost_pohudeniya": "13277231",
+}
+ARCHIVED_BLOG_SUCCESSORS = {
+    "tri-oshibki-pohudeniya": "d1baceb9e2b6b72013b6",
+    "tri-oshibki-v-nachale-pohudeniya": "d1baceb9e2b6b72013b6",
+}
+TILDA_FEED_ALIASES = {
+    "fpvaefo9e1-kak-formiruyutsya-privichki-i-pravilo-1": "habits-formation-and-one-percent",
+    "amkbo7kgg1-zachem-nuzhni-trenirovki-krome-pohudeni": "amkbo7kgg1",
+    "hbfozma3y1-pravilo-30-ti-rastenii": "tilda-49745867",
+    "x5ykn0tjc1-tri-glavnie-oshibki-v-nachale-pohudeniy": "d1baceb9e2b6b72013b6",
+}
+
+
+def public_blog_aliases(catalog: BlogCatalog) -> dict[str, str]:
     paths = {}
     for article in catalog.published:
         for key in {article.slug, article.document_key}:
             for prefix in ("/articles/", "/blog/articles/", "/blog/"):
                 paths[prefix + key] = BLOG_PUBLIC_PATH + "/" + article.slug
-        if article.source_id == "11927800":
-            paths["/jpn"] = BLOG_PUBLIC_PATH + "/" + article.slug
+    for key, source_id in ARCHIVED_BLOG_SUCCESSORS.items():
+        article = catalog.by_source_id(source_id)
+        if article:
+            for prefix in ("/articles/", "/blog/articles/", "/blog/"):
+                paths[prefix + key] = BLOG_PUBLIC_PATH + "/" + article.slug
+    for path, source_id in TILDA_BLOG_ALIASES.items():
+        article = catalog.by_source_id(source_id)
+        if article:
+            paths[path] = BLOG_PUBLIC_PATH + "/" + article.slug
+    for slug, source_id in TILDA_FEED_ALIASES.items():
+        article = catalog.by_source_id(source_id)
+        if article:
+            for prefix in ("/intensiv/tpost/", "/intensiv_old/tpost/"):
+                paths[prefix + slug] = BLOG_PUBLIC_PATH + "/" + article.slug
+    return paths
+
+
+def rewrite_blog_links(rendered: str, catalog: BlogCatalog) -> str:
+    """Resolve links inside saved text without changing immutable body revisions."""
+    paths = public_blog_aliases(catalog)
     public_host = urlsplit(BLOG_PUBLIC_ORIGIN).hostname
     hosts = {public_host, "edabalans.ru", "blog." + public_host}
 

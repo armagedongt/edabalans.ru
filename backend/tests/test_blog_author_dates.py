@@ -143,10 +143,10 @@ def test_bad_publication_timestamp_is_rejected(value, field):
         validate_blog_catalog(replace(catalog, articles=(first, *catalog.articles[1:])))
 
 
-def test_japanese_article_legacy_link_is_removed_without_redirect(authoring):
+def test_japanese_article_legacy_link_redirects_to_published_article(authoring):
     client, _ = authoring
     response = client.get('/jpn', follow_redirects=False)
     article = client.get('/blog/pochemu-yapontsy-hudye')
-    assert response.status_code == 404
-    assert 'location' not in response.headers
+    assert response.status_code == 301
+    assert response.headers['location'] == '/blog/pochemu-yapontsy-hudye'
     assert article.status_code == 200
