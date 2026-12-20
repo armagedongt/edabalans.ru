@@ -10,18 +10,30 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Редактор материала</title>
   <link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg">
-  <link rel="stylesheet" href="/admin/static/admin-shell.css?v=20261018-brand-hero">
-  <link rel="stylesheet" href="/admin/static/course-material-editor.css?v=20261018-typography">
+  <link rel="stylesheet" href="/admin/static/admin-workspaces.css">
+  <link rel="stylesheet" href="/admin/static/course-material-editor.css?v=20261220-workspace">
   <link rel="stylesheet" href="/assets/article-typography.css?v=20261018-typography">
   <link rel="stylesheet" href="/assets/article-note.css">
   <link rel="stylesheet" href="/assets/course-visual.css?v=20261018-brand-hero">
   <link rel="stylesheet" href="/course-assets/masterclass/article-components.css">
 </head>
-<body>
+<body class="course-admin-page">
+  <header class="bar course-admin-header product-workspace" data-admin-header>
+    <div class="bar-inner" data-admin-header-row>
+      <div data-admin-identity>
+        <a href="/admin" aria-label="Админка" data-admin-brand><img src="/assets/brain-logo.png" alt=""><span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span></a>
+        <h1 data-admin-workspace="admin">Курсы</h1>
+      </div>
+      <div data-admin-tools aria-label="Навигация редактора">
+        <a class="control" href="/lk">Личный кабинет</a>
+        <button type="button" data-course-logout>Выйти</button>
+      </div>
+    </div>
+  </header>
   <main class="editor-shell">
     <header class="editor-head">
       <div>
-        <a href="/admin/courses/masterclass-21/structure">← Структура Мастер-класса</a>
+        <a data-course-return href="/admin/courses/masterclass-21/structure">← Структура Мастер-класса</a>
         <p class="eyebrow" id="material-meta">Материал Мастер-класса</p>
         <h1 id="material-title">Загрузка…</h1>
         <p id="file-path" class="file-path"></p>
@@ -58,7 +70,25 @@
     </details>
   </main>
   <script src="/course-assets/masterclass/article-components.js"></script>
-  <script src="/admin/static/admin-shell.js"></script>
-  <script src="/admin/static/course-material-editor.js"></script>
+  <script src="/admin/static/admin-workspaces.js"></script>
+  <script>
+(() => {
+  const client = new URLSearchParams(location.search).get("user");
+  if (client) {
+    for (const link of document.querySelectorAll("[data-admin-brand], .admin-workspaces a")) {
+      const target = new URL(link.href);
+      if (target.origin === location.origin && (target.pathname === "/admin" || target.pathname.startsWith("/admin/") || target.pathname === "/finance")) {
+        if (!target.searchParams.has("user")) target.searchParams.set("user", client);
+        link.href = target.pathname + target.search + target.hash;
+      }
+    }
+  }
+  document.querySelector("[data-course-logout]").addEventListener("click", async () => {
+    await fetch("/admin/api/logout", { method: "POST", credentials: "same-origin" });
+    location.replace("/admin");
+  });
+})();
+  </script>
+  <script src="/admin/static/course-material-editor.js?v=20261220-workspace"></script>
 </body>
 </html>

@@ -1,9 +1,10 @@
 (function(){
   'use strict';
   var match=location.pathname.match(/\/materials\/([^/]+)\/editor/),stepId=match?decodeURIComponent(match[1]):'',state=null,dirty=false;
+  document.querySelector('[data-course-return]').href='/admin/courses/masterclass-21/structure'+location.search;
   var source=document.querySelector('#source'),status=document.querySelector('#status'),error=document.querySelector('#error'),notice=document.querySelector('#notice');
   function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-  function api(url,options){return fetch(url,options).then(function(response){return response.json().catch(function(){return{detail:'Ошибка сервера'}}).then(function(payload){if(!response.ok)throw Object.assign(Error(typeof payload.detail==='string'?payload.detail:JSON.stringify(payload.detail)),{status:response.status});return payload})})}
+  function api(url,options){return fetch(url,options).then(function(response){if(response.status===401)location.replace("/admin?next="+encodeURIComponent(location.pathname+location.search));return response.json().catch(function(){return{detail:'Ошибка сервера'}}).then(function(payload){if(!response.ok)throw Object.assign(Error(typeof payload.detail==='string'?payload.detail:JSON.stringify(payload.detail)),{status:response.status});return payload})})}
   function showError(value){error.hidden=false;error.textContent=value&&value.message||String(value)}
   function clearMessages(){error.hidden=true;notice.hidden=true}
   function announce(text){notice.hidden=false;notice.textContent=text}

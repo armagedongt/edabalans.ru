@@ -14,7 +14,7 @@
     "test:intensive-menu-progress": "node intensive-menu-progress.e2e.mjs",
     "test:strength-entry": "node strength-entry-loading.e2e.mjs && node strength-future-plans.e2e.mjs && node strength-guided-start.e2e.mjs",
     "test:strength-editor": "node strength-editor.e2e.mjs",
-    "test:admin-shell": "node --test ../admin-login.test.cjs && node admin-shell.e2e.mjs && node admin-loading.e2e.mjs",
+    "test:admin-shell": "node --test ../admin-login.test.cjs && node admin-shell.e2e.mjs && node admin-loading.e2e.mjs && node course-admin-workspace.e2e.mjs",
     "test:blog-draft-authoring": "node blog-draft-authoring.e2e.mjs",
     "test:course-shell": "node course-shell.e2e.mjs",
     "test:account-theme": "node account-theme.e2e.mjs",

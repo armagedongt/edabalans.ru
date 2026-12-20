@@ -8,18 +8,49 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Редактор структуры курсов</title>
   <link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg">
-  <link rel="stylesheet" href="/admin/static/course-structure-editor.css?v=20261018-typography">
-  <link rel="stylesheet" href="/admin/static/admin-shell.css?v=20261018-brand-hero">
+  <link rel="stylesheet" href="/admin/static/course-structure-editor.css?v=20261220-workspace">
+  <link rel="stylesheet" href="/admin/static/admin-workspaces.css">
 </head>
-<body>
+<body class="course-admin-page">
+  <header class="bar course-admin-header product-workspace" data-admin-header>
+    <div class="bar-inner" data-admin-header-row>
+      <div data-admin-identity>
+        <a href="/admin" aria-label="Админка" data-admin-brand><img src="/assets/brain-logo.png" alt=""><span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span></a>
+        <h1 data-admin-workspace="admin">Курсы</h1>
+      </div>
+      <div data-admin-tools aria-label="Навигация редактора">
+        <a class="control" href="/lk">Личный кабинет</a>
+        <button type="button" data-course-logout>Выйти</button>
+      </div>
+    </div>
+  </header>
   <main class="shell">
-    <p><a href="/admin">← Админка</a></p>
+    <p><a data-course-return href="/admin">← Админка</a></p>
     <h1>Редактор структуры курсов</h1>
     <section id="course-list"><p>Загрузка…</p></section>
   </main>
-  <script src="/admin/static/admin-shell.js" defer></script>
+  <script src="/admin/static/admin-workspaces.js"></script>
   <script>
-    fetch('/admin/api/courses').then(function(response){return response.json().then(function(data){if(!response.ok)throw new Error(data.detail||'Не удалось загрузить курсы');return data})}).then(function(data){document.querySelector('#course-list').innerHTML=data.courses.map(function(course){var publication=course.materials_total==null?'':(' · опубликовано '+course.materials_published+' из '+course.materials_total+' · '+(course.ready?'курс открыт':course.launch_ready?'ждёт все материалы':'запуск выключен'));return '<section class="course-card"><div><strong>'+course.name+'</strong><small>'+course.units+' '+course.unit_name+' · редакция '+course.version+publication+'</small></div><a class="button" href="'+course.editor_url+'">Открыть редактор</a></section>'}).join('')}).catch(function(error){document.querySelector('#course-list').innerHTML='<p class="error">'+error.message+'</p>'})
+(() => {
+  const client = new URLSearchParams(location.search).get("user");
+  if (client) {
+    for (const link of document.querySelectorAll("[data-admin-brand], .admin-workspaces a")) {
+      const target = new URL(link.href);
+      if (target.origin === location.origin && (target.pathname === "/admin" || target.pathname.startsWith("/admin/") || target.pathname === "/finance")) {
+        if (!target.searchParams.has("user")) target.searchParams.set("user", client);
+        link.href = target.pathname + target.search + target.hash;
+      }
+    }
+  }
+  document.querySelector("[data-course-logout]").addEventListener("click", async () => {
+    await fetch("/admin/api/logout", { method: "POST", credentials: "same-origin" });
+    location.replace("/admin");
+  });
+})();
+  </script>
+  <script>
+    document.querySelector('[data-course-return]').href='/admin'+location.search;
+    fetch('/admin/api/courses').then(function(response){if(response.status===401)location.replace('/admin?next='+encodeURIComponent(location.pathname+location.search));return response.json().then(function(data){if(!response.ok)throw new Error(data.detail||'Не удалось загрузить курсы');return data})}).then(function(data){document.querySelector('#course-list').innerHTML=data.courses.map(function(course){var publication=course.materials_total==null?'':(' · опубликовано '+course.materials_published+' из '+course.materials_total+' · '+(course.ready?'курс открыт':course.launch_ready?'ждёт все материалы':'запуск выключен'));return '<section class="course-card"><div><strong>'+course.name+'</strong><small>'+course.units+' '+course.unit_name+' · редакция '+course.version+publication+'</small></div><a class="button" href="'+course.editor_url+'">Открыть редактор</a></section>'}).join('');document.querySelectorAll('#course-list a').forEach(function(link){link.search=location.search})}).catch(function(error){document.querySelector('#course-list').innerHTML='<p class="error">'+error.message+'</p>'})
   </script>
 </body>
 </html>

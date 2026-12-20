@@ -421,7 +421,7 @@ for (const [width, listColumns] of [[390, 1], [768, 2], [1024, 3], [1440, 4], [1
 
 for (const width of [360, 430, 759, 761, 768, 1440]) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
-  await page.goto(`http://127.0.0.1:${port}/admin/courses`);
+  await page.goto(`http://127.0.0.1:${port}/crm`);
   await page.getByRole("link", { name: "Финансовая модель" }).waitFor();
   assert.ok(await page.locator(".admin-brand img").evaluate((node) => node.complete && node.naturalWidth > 0));
   assert.equal(await page.getByText("Служебное", { exact: true }).count(), 1);
@@ -586,9 +586,6 @@ const integratedPages = {
   crm: "/crm",
   content: "/admin/content",
   library: "/admin/library",
-  courses: "/admin/courses",
-  course: "/admin/courses/masterclass-21/structure",
-  materialEditor: "/admin/courses/masterclass-21/materials/day-01-article-02/editor",
 };
 for (const [name, route] of Object.entries(integratedPages)) {
   for (const width of [360, 430, 768, 1440]) {
