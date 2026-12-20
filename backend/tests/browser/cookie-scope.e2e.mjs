@@ -13,6 +13,7 @@ try {
     await context.route('**/*', async route => {
       const request = route.request();
       const url = new URL(request.url());
+      if (url.hostname === 'mc.yandex.ru') return route.fulfill({contentType:'application/javascript', body:''});
       if (url.pathname === '/fixture-session') return route.fulfill({contentType:'text/html', body:'Session fixture', headers:{'Set-Cookie':'edabalans_account_session=test-session; Path=/; Secure; HttpOnly; SameSite=Lax'}});
       if (url.pathname === '/cookie-notice.js') return route.fulfill({contentType:'application/javascript', body:notice});
       if (url.pathname === '/browser-journey.js') return route.fulfill({contentType:'application/javascript', body:journey});
@@ -36,6 +37,7 @@ try {
     await page.locator('[data-cookie-dismiss]').click();
     await page.waitForFunction(() => window.EdabalansCookieNotice.accepted());
     await acceptedPage;
+    if (origin !== primary) assert.equal(await page.locator('script[src*="mc.yandex.ru"]').count(), 0);
     for (const path of ['/blog','/blog/example','/intensive','/lk','/apps/masterclass-course.html']) {
       await page.goto(origin+path);
       if (path.startsWith('/blog') || path === '/intensive') {
@@ -62,5 +64,47 @@ try {
     assert(!navigations.at(-1).cookies.includes('edabalans_account_session'));
     await context.close();
   }
+  const metrika = await browser.newContext();
+  await metrika.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.hostname === 'mc.yandex.ru') return route.fulfill({contentType:'application/javascript', body:''});
+    if (url.pathname === '/cookie-notice.js') return route.fulfill({contentType:'application/javascript', body:notice});
+    if (url.pathname === '/browser-journey.js') return route.fulfill({contentType:'application/javascript', body:journey});
+    if (url.pathname === '/api/public/browser-journey') return route.fulfill({json:{context:'stable-browser', transfer:'signed-transfer'}});
+    const ownerPanel = url.pathname === '/blog' && url.searchParams.get('page') === '2' ? '<section class="owner-panel">Drafts</section>' : '';
+    return route.fulfill({contentType:'text/html', body:'<!doctype html><script src="/cookie-notice.js" defer></script><body>Fixture'+ownerPanel+'</body>'});
+  });
+  const landing = await metrika.newPage();
+  await landing.goto(primary+'/?utm_source=max&utm_medium=messenger');
+  await landing.locator('[data-cookie-notice]:visible').waitFor();
+  assert.equal(await landing.locator('script[src*="mc.yandex.ru"]').count(), 0);
+  await landing.locator('[data-cookie-dismiss]').click();
+  await landing.waitForFunction(() => window.ym?.a?.length === 2);
+  const events = await landing.evaluate(() => Array.from(window.ym.a, call => Array.from(call)));
+  assert.equal(events[0][0], 97331502);
+  assert.equal(events[0][1], 'init');
+  assert.deepEqual(events[0][2], {defer:true, clickmap:false, trackLinks:false, accurateTrackBounce:true, webvisor:false});
+  assert.equal(events[1][1], 'hit');
+  assert.equal(events[1][2], primary+'/?utm_source=max&utm_medium=messenger');
+  await landing.evaluate(() => { window.EdabalansCookieNotice.boot(document); window.EdabalansCookieNotice.accept(); });
+  assert.equal(await landing.evaluate(() => window.ym.a.length), 2);
+  for (const [path, referer, expected] of [
+    ['/blog', primary+'/', true], ['/blog/example', 'https://www.google.com/', true], ['/blog/author/sergey-vorontsov', '', true],
+    ['/blog/example?token=private', '', false], ['/blog?q=private', '', false], ['/blog?page=2', '', false],
+    ['/blog/example', primary+'/lk?token=private', false], ['/intensive', '', false],
+    ['/preview/homepage-release-candidate', '', false], ['/lk', '', false],
+  ]) {
+    const page = await metrika.newPage();
+    await page.goto(primary+path, referer ? {referer} : {});
+    await page.waitForFunction(() => window.EdabalansCookieNotice?.accepted());
+    assert.equal(await page.locator('script[src*="mc.yandex.ru"]').count(), Number(expected), path);
+    if (expected) {
+      const hit = await page.evaluate(() => Array.from(window.ym.a[1]));
+      assert.equal(hit[2], primary+path);
+      assert.equal(hit[3].referer, referer);
+    }
+    await page.close();
+  }
+  await metrika.close();
   console.log('cookie scope: shared public consent/context, root paths, host-only account session and two-root isolation PASS');
 } finally { await browser.close(); }

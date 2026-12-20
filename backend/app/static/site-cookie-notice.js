@@ -7,10 +7,8 @@
   const ACCEPTED_EVENT = "edabalans:cookie-accepted";
   const MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
   const ownerScript = document.currentScript;
-  const SHARED_COOKIE_ROOTS = [
-    "edabalans.ru",
-    "xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai"
-  ];
+  const PUBLIC_SITE_HOST = "xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai";
+  const SHARED_COOKIE_ROOTS = ["edabalans.ru", PUBLIC_SITE_HOST];
 
   function cookieRoot() {
     const hostname = window.location.hostname.toLowerCase();
@@ -26,6 +24,49 @@
     return document.cookie.split(";").some((part) => (
       part.trim() === `${COOKIE_NAME}=${COOKIE_VALUE}`
     ));
+  }
+
+  const METRIKA_COUNTER = 97331502;
+  const METRIKA_ATTRIBUTES = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "yclid", "gclid", "alias"];
+  const METRIKA_ALLOWED_QUERY = new Set([...METRIKA_ATTRIBUTES, "page", "category"]);
+  let metrikaStarted = false;
+
+  function publicAnalyticsPath(path) {
+    return path === "/" || /^\/blog(?:\/[a-z0-9-]+|\/author\/sergey-vorontsov)?\/?$/.test(path);
+  }
+
+  function safeMetrikaUrl(url) {
+    const clean = new URL(url.origin + url.pathname);
+    for (const key of METRIKA_ATTRIBUTES) {
+      if (url.searchParams.has(key)) clean.searchParams.set(key, url.searchParams.get(key));
+    }
+    return clean.href;
+  }
+
+  function startPublicMetrika() {
+    if (metrikaStarted || transferPending || !cookieAccepted()) return;
+    if (location.protocol !== "https:" || location.hostname !== PUBLIC_SITE_HOST || !publicAnalyticsPath(location.pathname)) return;
+    if (document.querySelector(".owner-panel")) return;
+    const page = new URL(location.href);
+    const referrer = document.referrer ? new URL(document.referrer) : null;
+    // The SDK can also read raw location/referrer. Never load it on private or unrecognised query URLs.
+    if ([...page.searchParams.keys()].some(key => !METRIKA_ALLOWED_QUERY.has(key)) || page.hash.includes("=")) return;
+    if (referrer && ([...referrer.searchParams.keys()].some(key => !METRIKA_ALLOWED_QUERY.has(key)) ||
+      (referrer.origin === page.origin && !publicAnalyticsPath(referrer.pathname) && referrer.pathname !== "/intensive" && referrer.pathname !== "/intensive/"))) return;
+    const initialized = window["yaCounter" + METRIKA_COUNTER] ||
+      Array.from(window.ym?.a || []).some(call => Number(call[0]) === METRIKA_COUNTER && call[1] === "init");
+    if (initialized) return;
+    metrikaStarted = true;
+    window.ym = window.ym || function () { (window.ym.a = window.ym.a || []).push(arguments); };
+    window.ym.l = window.ym.l || Date.now();
+    if (!document.querySelector('script[src*="mc.yandex.ru/metrika/tag.js"]')) {
+      const script = document.createElement("script");
+      script.async = true;
+      script.src = "https://mc.yandex.ru/metrika/tag.js";
+      document.head.appendChild(script);
+    }
+    window.ym(METRIKA_COUNTER, "init", {defer: true, clickmap: false, trackLinks: false, accurateTrackBounce: true, webvisor: false});
+    window.ym(METRIKA_COUNTER, "hit", safeMetrikaUrl(page), {referer: referrer ? safeMetrikaUrl(referrer) : ""});
   }
 
   function rememberAcceptance() {
@@ -131,6 +172,7 @@
     const scope = root && typeof root.querySelector === "function" ? root : document;
     const existing = scope.querySelector("[data-cookie-notice]");
     if (cookieAccepted()) {
+      startPublicMetrika();
       if (existing) {
         existing.hidden = true;
         existing.dataset.cookieReady = "true";
@@ -152,6 +194,8 @@
     notice.dataset.cookieReady = "true";
     return notice;
   }
+
+  document.addEventListener(ACCEPTED_EVENT, startPublicMetrika);
 
   window.EdabalansCookieNotice = Object.freeze({
     accepted: cookieAccepted,
