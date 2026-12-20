@@ -383,6 +383,7 @@ owns_files = [
   "backend/app/static/site-typography.css", "backend/app/static/fonts/**",
   "docs/knowledge-base/SITE_TYPOGRAPHY.md",
   "docs/plans/WEB_DESIGN_MOTION.md",
+  "docs/prototypes/intensive-motion-demo.html",
 ]
 sources = [
   { path = "backend/app/static/ui-icons/lucide.svg", role = "runtime", shared = true, consumers = ["admin.control", "platform.commerce", "products", "products.strength", "products.masterclass.course"] },
