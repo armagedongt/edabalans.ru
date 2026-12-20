@@ -591,6 +591,16 @@ for (const [name, route] of Object.entries(integratedPages)) {
   for (const width of [360, 430, 768, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(`http://127.0.0.1:${port}${route}`);
+    if (name === "content") {
+      const header = page.locator("[data-admin-header]");
+      await header.locator(".admin-workspaces").waitFor();
+      await header.getByRole("heading", { name: "Каталог материалов" }).waitFor();
+      await page.locator("#filters #search").waitFor();
+      assert.equal(await page.locator(".admin-shell-nav").count(), 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.close();
+      continue;
+    }
     await page.locator(".admin-shell-nav").getByRole("link", { name: "Доска клиентов", exact: true }).waitFor();
     if (name === "crm" && width === 1440) {
       await page.locator(".crm-people-table tbody tr[data-user-id='u3']").waitFor();
