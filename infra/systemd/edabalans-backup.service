@@ -8,7 +8,7 @@ Wants=network-online.target
 Type=oneshot
 EnvironmentFile=/root/.config/edabalans/s3.env
 # On rollback to an older checkout, retain the original independent DB backup.
-ExecStart=/usr/bin/flock /var/lock/edabalans-deploy.lock /bin/bash -c 'if test -f /opt/edabalans/infra/scripts/backup-server-point.py; then exec /usr/bin/flock /run/lock/edabalans-site-recovery.lock /usr/bin/python3 /opt/edabalans/infra/scripts/backup-server-point.py --prune-shared; else exec /opt/edabalans/infra/scripts/backup-postgres.sh; fi'
+ExecStart=/usr/bin/flock /var/lock/edabalans-deploy.lock /bin/bash -c 'if test -f /opt/edabalans/infra/scripts/backup-server-jobs.sh; then exec /bin/bash /opt/edabalans/infra/scripts/backup-server-jobs.sh; elif test -f /opt/edabalans/infra/scripts/backup-server-point.py; then exec /usr/bin/flock /run/lock/edabalans-site-recovery.lock /usr/bin/python3 /opt/edabalans/infra/scripts/backup-server-point.py --prune-shared; else exec /opt/edabalans/infra/scripts/backup-postgres.sh; fi'
 StateDirectory=edabalans-site-recovery
 StateDirectoryMode=0700
 User=root
