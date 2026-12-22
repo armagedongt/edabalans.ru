@@ -1373,6 +1373,13 @@ depends_on = ["platform.auth", "platform.crm", "messaging.telegram.attribution",
 reads_from = ["platform.web_design", "messaging.telegram.attribution", "messaging.max", "platform.crm", "platform.commerce", "products.intensive", "admin.control"]
 
 [[modules]]
+id = "marketing.ord"
+parent = "marketing"
+card = "docs/knowledge-base/modules/catalog/marketing.ord.md"
+reads_from = ["platform.content"]
+owns_files = ["docs/knowledge-base/VK_ORD_OPERATIONS.md"]
+
+[[modules]]
 id = "planned.telegram-quiz"
 parent = "planned"
 card = "docs/knowledge-base/modules/catalog/planned.telegram-quiz.md"
