@@ -86,7 +86,7 @@ def test_anonymous_board_write_is_denied():
 def test_membership_and_new_blank_cards_commit_in_one_revision():
     client, factory = make_client()
     a, b = [row["code"] for row in BASE_STRENGTH_EXERCISES[:2]]
-    existing = {"exercise_id": a, "note": "Сохранённая заметка", "sets": [{"plan_weight": 35, "rpe": 8}]}
+    existing = {"exercise_id": a, "note": "Сохранённая заметка", "sets": [{"plan_weight": 35, "rpe": ""}]}
     workouts = [{"session_id": key, "workout_type": 1, "session_number": number, "date": date,
                  "exercises": [deepcopy(existing)]}
                 for number, (key, date) in enumerate([("draft-a", ""), ("draft-b", ""), ("dated", "2026-12-03")], 1)]
@@ -97,7 +97,7 @@ def test_membership_and_new_blank_cards_commit_in_one_revision():
         db.commit()
     login(client)
     additions = [{"session_id": key, "exercise_id": b, "roles": ["warmup", "work"]}
-                 for key in ("draft-a", "draft-b")]
+                 for key in ("draft-a", "draft-b", "dated")]
     body = {"action": "saveWorkoutTypes", "target_user_id": uid, "version": 1, "workout_types": TYPES,
             "template_exercises": [{"workout_type": 1, "exercise_ids": [a, b]},
                                    {"workout_type": 2, "exercise_ids": []}],

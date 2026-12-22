@@ -2219,11 +2219,6 @@ function sameDayTemplateSessions(type){
   });
 }
 
-function todayTemplateTarget(type){
-  var candidates=sameDayTemplateSessions(type),selected=currentWorkout().sessions[app.selectedIndex];
-  return candidates.includes(selected)?selected:candidates.length===1?candidates[0]:null;
-}
-
 function offerToContinueToday(type,fromTemplate=false){
   var candidates=sameDayTemplateSessions(type);
   if(!candidates.length)return false;
@@ -2727,6 +2722,7 @@ function buildWorkoutModel(raw){
       [],
 
     sessions:sessions,
+    futurePlans:raw.future_exercise_plans||[],
     version:Number(raw.version || 0)
   };
 
@@ -2780,7 +2776,7 @@ function loadClient(user){
   return getWorkoutType(user,0,'initial').then(function(first){
     if(generation!==clientLoadGeneration)return;
     app.templates=(first.workout_types.length?first.workout_types:[1,2,3].map(function(id){return {workout_type:id,title:'Шаблон '+id,active:true,sort_order:id};})).sort(function(a,b){return Number(a.sort_order)-Number(b.sort_order);});
-    app.globalWorkout={sessions:first.sessions || []};app.version=first.version;app.accountCatalog=copyCatalog(first.catalog);
+    app.globalWorkout={sessions:first.sessions || []};app.futureExercisePlans=first.futurePlans;rememberQueueBaselines(app.globalWorkout.sessions);app.version=first.version;app.accountCatalog=copyCatalog(first.catalog);
     app.templateCatalogIds=first.templateCatalogIds;
     app.journalPendingIds=new Set(app.globalWorkout.sessions.filter(function(session){return !session.exercises.some(StrengthJournalModel.hasFact);}).map(function(session){return session.session_id;}));
     app.journalFocusSession=null;
@@ -3207,6 +3203,9 @@ function flushSessionSave(timerKey){
 
       var createdSession = app.creatingSession && String(app.creatingSession) === String(body.session.session_id || '');
       var session=syncPersistedSession(body,result.session);
+      if(result.workout)applyFutureQueueSnapshot(result.workout,body.session.date?body.session.session_id:null,body.session);
+      else if(session&&futureQueueSession(session))app.queueBaselines?.set(session.session_id,cloneValue(body.session));
+      if(body.session.date||body.session.deleted)app.queueBaselines?.delete(body.session.session_id);
       app.version = Number(result.version || app.version);
       if(createdSession){
         app.creatingSession = false;
@@ -3230,8 +3229,8 @@ function flushSessionSave(timerKey){
       if(!app.saving)showSavedStatus();
       renderSavingOnly();
       renderManagerSavingOnly();
-      if(createdSession){
-        render();
+      if(createdSession||result.workout){
+        renderWithoutViewportJump();
       }else if(session && Boolean(workoutDisplayNumber(session))!==Boolean(session.number&&StrengthJournalModel.sessionHasRecord(session))){
         app.workoutNumbersDirty=true;
         refreshWorkoutNumbersWhenIdle();
@@ -3458,7 +3457,8 @@ function appendTemplateSession(type,catalog=sessionTemplateCatalog(type),queuedP
 function addExercisesToDays(type,items,target,allUndated=true){
   var changes=[];
   currentWorkout().sessions.forEach(function(day){
-    if(Number(day.workoutType)!==Number(type)||(day!==target&&(!allUndated||day.date)))return;
+    if(Number(day.workoutType)!==Number(type)||(day!==target&&(!allUndated||day.date||day.dateUnknown||
+      (day.source||'app')!=='app'||guidedSessionHasFact(day)||day.guidedOpenedAt!=null||day.guidedFinishedAt!=null)))return;
     items.forEach(function(item){
       var id=item.exercise_id,removed=day.removedExerciseIds||[];
       if(findExercise(day,id)||(day!==target&&removed.includes(id)))return;
@@ -4307,6 +4307,127 @@ function guidedModal(){
     '</div>'+(app.modal.error?'<p role="alert">'+esc(app.modal.error)+'</p>':''));
 }
 
+function exerciseHasPlan(exercise){
+  return exercise.sets.some(set=>!blank(set.planWeight)||!blank(set.planReps));
+}
+
+function futureQueueSession(day){
+  return !day.guidedPreview&&!day.date&&!day.dateUnknown&&(day.source||'app')==='app'&&
+    day.guidedOpenedAt==null&&day.guidedFinishedAt==null&&!guidedSessionHasFact(day)&&
+    day.queuedPlan;
+}
+
+function projectGuidedPlans(day){
+  const pending=currentWorkout().sessions.filter(futureQueueSession).sort((a,b)=>
+    a.createdAt.localeCompare(b.createdAt)||(a.number||0)-(b.number||0));
+  for(const exercise of day.exercises){
+    const planned=pending.map(session=>findExercise(session,exercise.id)).find(item=>item&&exerciseHasPlan(item));
+    if(planned){
+      const hadPlan=exerciseHasPlan(exercise);
+      exercise.sets=cloneValue(planned.sets);
+      for(const field of ['note','coachNote'])exercise[field]=[...new Set([hadPlan?'':exercise[field],planned[field]].filter(Boolean))].join('\n');
+      exercise.progressionEvidence=planned.progressionEvidence||'';exercise.planCleared=false;
+    }else{
+      const detached=(app.futureExercisePlans||[]).find(plan=>plan.exercise_id===exercise.id&&!plan.note_only);
+      if(detached){
+        exercise.sets=detached.sets.map((set,index)=>({set_number:index+1,role:set.role||'work',
+          planWeight:set.plan_weight??'',planReps:set.plan_reps??'',factWeight:'',factReps:'',rpe:'',completed:false}));
+        exercise.note=[...new Set([exercise.note,detached.note].filter(Boolean))].join('\n');
+        exercise.coachNote=[...new Set([exercise.coachNote,detached.coach_note].filter(Boolean))].join('\n');
+        exercise.progressionEvidence=detached.progression_evidence||'';exercise.planCleared=false;
+      }
+    }
+    const note=(app.futureExercisePlans||[]).find(plan=>plan.exercise_id===exercise.id&&plan.note_only);
+    if(note){
+      exercise.note=[...new Set([exercise.note,note.note].filter(Boolean))].join('\n');
+      exercise.coachNote=[...new Set([exercise.coachNote,note.coach_note].filter(Boolean))].join('\n');
+    }
+  }
+}
+
+function rememberQueueBaselines(sessions){
+  app.queueBaselines=new Map(sessions.filter(futureQueueSession).map(day=>[day.session_id,sessionPayload(day)]));
+}
+
+function pendingSessionWrites(id){
+  return Object.values(app.sessionSaveQueues).flatMap(queue=>queue.pending)
+    .filter(body=>body.session.session_id===id&&!body.session.deleted);
+}
+
+function hasPendingSessionEdit(id){
+  return pendingSessionWrites(id).length>0||Object.keys(app.saveTimers).some(key=>key.endsWith('|'+id));
+}
+
+function rebaseQueueExercises(local,saved,baseline){
+  if(!baseline)return;
+  const prior=new Map(baseline.exercises.map(exercise=>[exercise.exercise_id,exercise]));
+  const edits=sessionPayload(local);
+  for(const exercise of local.exercises){
+    const base=prior.get(exercise.id),current=edits.exercises.find(item=>item.exercise_id===exercise.id);
+    let canonical=saved.exercises.find(item=>item.id===exercise.id);
+    if(!canonical&&!base){saved.exercises.push(cloneValue(exercise));continue;}
+    if(!canonical)continue;
+    for(const [field,key] of [['note','note'],['coachNote','coach_note'],['planCleared','plan_cleared'],['progressionEvidence','progression_evidence']]){
+      if(base?current[key]!==base[key]:current[key])canonical[field]=exercise[field];
+    }
+    const fields=[['role','role'],['planWeight','plan_weight'],['planReps','plan_reps'],
+      ['factWeight','fact_weight'],['factReps','fact_reps'],['rpe','rpe'],['completed','completed']];
+    if(base&&current.sets.length!==base.sets.length){
+      canonical.sets.length=Math.min(canonical.sets.length,current.sets.length);
+      while(canonical.sets.length<current.sets.length)canonical.sets.push(cloneValue(exercise.sets[canonical.sets.length]));
+    }
+    for(let i=0;i<exercise.sets.length;i++){
+      const before=base?.sets[i],changed=current.sets[i],target=canonical.sets[i];
+      if(!target)continue;
+      for(const [field,key] of fields){
+        if(before?changed[key]!==before[key]:!blank(changed[key])&&changed[key]!==false)target[field]=exercise.sets[i][field];
+      }
+    }
+  }
+  for(const id of local.removedExerciseIds||[]){
+    if((baseline.removed_exercise_ids||[]).includes(id))continue;
+    saved.exercises=saved.exercises.filter(exercise=>exercise.id!==id);
+    if(!saved.removedExerciseIds.includes(id))saved.removedExerciseIds.push(id);
+  }
+}
+
+function applyFutureQueueSnapshot(raw,skipId,sent){
+  if(!raw)return;
+  const model=buildWorkoutModel(raw),sessions=currentWorkout().sessions;
+  let changed=JSON.stringify(app.futureExercisePlans||[])!==JSON.stringify(model.futurePlans);
+  app.futureExercisePlans=model.futurePlans;
+  for(const saved of model.sessions){
+    const local=sessions.find(day=>day.session_id===saved.session_id);
+    if(!local||(local.session_id!==skipId&&(local.date||!futureQueueSession(local)&&!futureQueueSession(saved))))continue;
+    const canonical=cloneValue(sessionPayload(saved));
+    const baseline=sent?.session_id===saved.session_id?sent:app.queueBaselines?.get(saved.session_id);
+    if(hasPendingSessionEdit(saved.session_id))rebaseQueueExercises(local,saved,baseline);
+    changed=changed||sessionChanged(sessionPayload(local).exercises,canonical.exercises)||
+      sessionChanged(local.removedExerciseIds,canonical.removed_exercise_ids);
+    local.exercises=saved.exercises;
+    local.removedExerciseIds=saved.removedExerciseIds;
+    local.queuedPlan=saved.queuedPlan;
+    app.queueBaselines?.set(saved.session_id,canonical);
+    pendingSessionWrites(saved.session_id).forEach(body=>{body.session=sessionPayload(local);});
+  }
+  if(changed){app.undoStack=[];app.redoStack=[];}
+}
+
+function journalWritesPending(){
+  return app.saveRequests>0||Object.keys(app.saveTimers).length>0||
+    Object.keys(app.sessionSaveQueues).length>0||app.templateSaveRunning||app.templateSavePending||
+    app.managerSaveRunning||app.managerSavePending;
+}
+
+async function settleJournalWrites(){
+  const generation=clientLoadGeneration;
+  while(journalWritesPending()){
+    if(generation!==clientLoadGeneration||app.saveError)return false;
+    await new Promise(resolve=>setTimeout(resolve,50));
+  }
+  return generation===clientLoadGeneration&&!app.saveError;
+}
+
 function guidedPlan(index,model,preservePlan,date){
   const sessions=currentWorkout().sessions;
   const day=sessions[index];
@@ -4314,6 +4435,7 @@ function guidedPlan(index,model,preservePlan,date){
     session!==day&&guidedPlanSource(session,date||day.date)
   ).sort(StrengthJournalModel.compareTemplateSessions).reverse();
   day.exercises.forEach(exercise=>{
+    if(preservePlan&&exerciseHasPlan(exercise))return;
     const item=catalogItemById(exercise.id)||app.accountCatalog.find(entry=>entry.exercise_id===exercise.id);
     const settings=item?.training;
     let rows=[];
@@ -4322,7 +4444,7 @@ function guidedPlan(index,model,preservePlan,date){
         const request=model.cardRequest(sessions,index,exercise.id,settings);
         const result=model.recommend(request.input);
         rows=model.planApplication(request,result).rows;
-        if(!preservePlan&&result.changed.length&&rows.some(Boolean))exercise.progressionEvidence=request.evidence;
+        if(result.changed.length&&rows.some(Boolean))exercise.progressionEvidence=request.evidence;
       }catch(error){}
     }
     const history=previous.map(session=>findExercise(session,exercise.id)).filter(Boolean);
@@ -4338,7 +4460,7 @@ function guidedPlan(index,model,preservePlan,date){
         if(fact)row={w:blank(fact.factWeight)?fact.planWeight:fact.factWeight,r:fact.factReps};
         else if(Number(set.planReps)>0)return;
         else if(plan)row={w:plan.planWeight,r:plan.planReps};
-        else if(set.role!=='warmup'&&minimum>0&&Number.isFinite(minimum))row={w:set.planWeight,r:minimum};
+        else if(set.role!=='warmup')row={w:set.planWeight,r:minimum>0&&Number.isFinite(minimum)?minimum:10};
       }
       if(!row)return;
       if(!preservePlan||blank(set.planWeight))set.planWeight=row.w;
@@ -4733,7 +4855,7 @@ window.addEventListener('resize',function(){
   if(frame)ST.alignTutorialHeader(frame);
 });
 function journalFutureDraft(day){
-  return !day.queuedPlan&&!day.date&&!day.dateUnknown&&(day.source==='app'||day.number===null)&&!day.exercises.some(function(exercise){
+  return !day.date&&!day.dateUnknown&&(day.source==='app'||day.number===null)&&!day.exercises.some(function(exercise){
     return StrengthJournalModel.hasFact(exercise)||exercise.sets.some(function(set){return set.completed;});
   });
 }
@@ -4761,8 +4883,12 @@ async function dateDraftWithQueuedPlans(day,date){
     if(!result.workout)throw new Error('Не удалось обновить очередь планов.');
     rememberUndo();
     app.version=Number(result.version);
-    var sessions=buildWorkoutModel(result.workout).sessions;
+    var model=buildWorkoutModel(result.workout),sessions=model.sessions;
+    const redistributed=day.queuedPlan;
+    app.futureExercisePlans=model.futurePlans;
     app.globalWorkout.sessions=sessions;
+    rememberQueueBaselines(sessions);
+    if(redistributed){app.undoStack=[];app.redoStack=[];}
     Object.keys(app.workouts).forEach(function(key){
       app.workouts[key].sessions=sessions.filter(function(session){return session.workoutType===Number(key);});
     });
@@ -5315,13 +5441,13 @@ function restoreTemplateBoard(snapshot){
   if(selected>=0)app.selectedIndex=selected;else selectLatestTemplateSession();
   applyTemplateBoardLists(snapshot.lists,false);
 }
-function applyTemplateBoardLists(lists,remember,stay,target){
+function applyTemplateBoardLists(lists,remember,stay){
   if(remember!==false)rememberBoardChange();
   app.catalogEditEpoch++;
   var catalog=templateBoardCatalog(),before=templateBoardLists(),changes=[];
   Object.keys(lists).forEach(function(type){
     var order=lists[type],added=order.filter(function(id){return !(before[type]||[]).includes(id);});
-    changes.push(...addExercisesToDays(type,catalog.filter(function(item){return added.includes(item.exercise_id);}),target));app.workouts[type].catalog=copyCatalog(catalog).map(function(item,index){var position=order.indexOf(String(item.exercise_id));item.active=position>=0;item.sort_order=position>=0?position+1:order.length+index+1;return item;});
+    changes.push(...addExercisesToDays(type,catalog.filter(function(item){return added.includes(item.exercise_id);})));app.workouts[type].catalog=copyCatalog(catalog).map(function(item,index){var position=order.indexOf(String(item.exercise_id));item.active=position>=0;item.sort_order=position>=0?position+1:order.length+index+1;return item;});
   });
   queueTemplateSave(changes);if(!stay)render();
 }
@@ -5367,7 +5493,7 @@ function mountTemplateBoard(){
   var disposeDrag=StrengthTemplateBoard.mount(board,function(from,to,id,before){
     if(hasSaveConflict())return;
     var lists=StrengthTemplateBoard.move(templateBoardLists(),from,to,id,before);
-    if(lists){app.boardFocus={type:Number(to),id:id};applyTemplateBoardLists(lists,true,false,todayTemplateTarget(to));}
+    if(lists){app.boardFocus={type:Number(to),id:id};applyTemplateBoardLists(lists,true,false);}
   });
   var resizeFrame=0,viewport=window.visualViewport;
   function fitSearch(){var field=board.querySelector('[data-board-search],[data-board-custom]');if(field)field.scrollIntoView({block:'nearest',inline:'nearest'});}
@@ -5431,7 +5557,9 @@ function flushTemplateSave(){
   if(MANAGED_TARGET)body.target_user_id=MANAGED_TARGET;
   postApi(body).then(function(result){
     if(generation!==clientLoadGeneration)return;
-    app.version=Number(result.version || app.version);app.templateSaveRunning=false;app.templateFailureReported=false;app.saveError='';app.saving=!!app.templateSavePending || Object.keys(app.saveTimers).length>0 || app.saveRequests>0;
+    app.version=Number(result.version || app.version);
+    if(result.workout)applyFutureQueueSnapshot(result.workout);
+    app.templateSaveRunning=false;app.templateFailureReported=false;app.saveError='';app.saving=!!app.templateSavePending || Object.keys(app.saveTimers).length>0 || app.saveRequests>0;
     if(!app.saving)showSavedStatus();
     renderSavingOnly();flushTemplateSave();flushManagerSave();Object.keys(app.sessionSaveQueues).forEach(flushSessionSave);
   }).catch(function(error){if(generation!==clientLoadGeneration)return;app.templateSaveRunning=false;var next=app.templateSavePending;app.templateSavePending=next||pending;if(next)next.workout_exercise_additions=(pending.workout_exercise_additions||[]).concat(next.workout_exercise_additions||[]);app.saving=false;app.saveError=String(error.message || error);if(!app.templateFailureReported)app.templateFailureReported=reportStrengthFailure('app-save',error);renderTemplateError();});
@@ -6799,6 +6927,7 @@ function flushManagerSave(){
   postApi(pending.catalogBody)
     .then(function(result){
       app.version = Number(result.version || app.version);
+      if(result.workout)applyFutureQueueSnapshot(result.workout);
     })
     .then(function(){
       app.managerSaveRunning = false;
@@ -7215,7 +7344,8 @@ window.ST = {
     if(value===null||(!value&&app.modal.type==='guidedDate')){document.getElementById('st-session-date-error').textContent='Введите существующую дату в формате дд.мм.гггг';field.focus();return;}
     ST.chooseWorkoutDate(value);
   },
-  openTemplates:function(){
+  openTemplates:async function(){
+    if(app.modal?.type!=='templates'&&journalWritesPending()&&!await settleJournalWrites())return;
     app.modal={type:'templates'};app.boardError='';app.boardSearchType=null;app.boardCustomType=null;app.boardSearchQuery='';app.boardScroll={left:0,top:0,pageY:0};
     var generation=clientLoadGeneration;
     if(typeof StrengthTemplateBoard==='undefined'){app.boardError='Не удалось загрузить редактор. Обновите страницу.';render();return;}
@@ -7237,7 +7367,7 @@ window.ST = {
     catalog.push({exercise_id:id,exercise_name:name,full_name:name,short_name:name,source:'custom',active:true,catalog_active:true,sort_order:catalog.length+1,
       energy_category:energy.energy_category,energy_unit:energy.energy_unit});
     app.boardCustomType=null;app.boardCustomName='';app.boardSearchType=null;app.boardSearchQuery='';
-    var additions=addExercisesToDays(type,[catalog[catalog.length-1]],todayTemplateTarget(type));
+    var additions=addExercisesToDays(type,[catalog[catalog.length-1]]);
     queueManagerSave(catalog,type,additions);if(app.templateSavePending)queueTemplateSave();render();
   },
   boardSearch:function(input){app.boardSearchQuery=input.value;var results=input.parentNode.querySelector('[data-board-results]');if(results)results.innerHTML=templateBoardResults(Number(input.dataset.boardSearch),input.value);},
@@ -7245,7 +7375,7 @@ window.ST = {
     if(!templateBoardReady()||hasSaveConflict()||!templateBoardCatalog().some(function(item){return item.exercise_id===id&&item.catalog_active!==false&&(item.source==='base'||item.source==='custom');}))return;
     var lists=templateBoardLists();if(!lists[type]||lists[type].includes(id))return;
     if(consumeClipboard)app.boardClipboard=null;
-    lists[type].push(id);app.boardSearchQuery='';app.boardFocus=consumeClipboard?{type:type,id:id}:{type:type,search:true};applyTemplateBoardLists(lists,true,false,todayTemplateTarget(type));
+    lists[type].push(id);app.boardSearchQuery='';app.boardFocus=consumeClipboard?{type:type,id:id}:{type:type,search:true};applyTemplateBoardLists(lists,true,false);
   },
   boardRemove:function(type,id){
     if(!templateBoardReady()||hasSaveConflict())return;
@@ -7987,26 +8117,22 @@ window.ST = {
       const next=nextGuidedSession(type,date,items);
       if(!items.length&&next===undefined){ST.openTemplates();return;}
       const source=sessions[next];
-      const hasPreparedPlan=source?.queuedPlan&&source.exercises.some(exercise=>exercise.sets.some(set=>
-        !blank(set.planReps)||!blank(set.planWeight)));
-      let model=null;
-      if(!hasPreparedPlan){
-        let timeout;
-        model=await Promise.race([
-          import('/assets/strength-progression-model.mjs?v=20261121-repeat-facts').catch(()=>null),
-          new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),2500);})
-        ]).finally(()=>clearTimeout(timeout));
-      }
-      if(generation!==clientLoadGeneration||app.modal!==modal)return;
       const index=source?sessions.length:appendTemplateSession(type,items,true);
       if(source)sessions.push({...cloneValue(source),session_id:newSessionId(),number:null,date:''});
       const day=sessions[index];
       day.guidedPreview=true;
       day.guidedSourceId=source?.session_id;
       app.guidedPreviewId=day.session_id;
-      if(!hasPreparedPlan){
+      if(!source||futureQueueSession(source))projectGuidedPlans(day);
+      if(day.exercises.some(exercise=>!exerciseHasPlan(exercise))){
+        let timeout;
+        const model=await Promise.race([
+          import('/assets/strength-progression-model.mjs?v=20261121-repeat-facts').catch(()=>null),
+          new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),2500);})
+        ]).finally(()=>clearTimeout(timeout));
+        if(generation!==clientLoadGeneration||app.modal!==modal){discardGuidedPreview();return;}
         day.date=date;
-        try{guidedPlan(index,model,!!source);}
+        try{guidedPlan(index,model,true);}
         finally{day.date='';}
       }
       ST.openWorkoutOverview(index,{dataset:{}});
@@ -9045,7 +9171,11 @@ window.ST = {
   },
 
 
-  closeModal:function(){
+  closeModal:async function(){
+    if(app.modal?.type==='templates'&&journalWritesPending()){
+      const modal=app.modal;
+      if(!await settleJournalWrites()||app.modal!==modal)return;
+    }
     var resume=app.modal?.type==='continueToday'?app.modal:null;
     var overview=app.modal?.type==='workoutOverview'?app.modal:null;
     var info=app.modal?.type==='exerciseInfo'?app.modal:null;

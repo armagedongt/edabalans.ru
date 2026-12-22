@@ -1965,6 +1965,9 @@ def strength_payload(db: Session, state: StrengthState, user_id: uuid.UUID, work
         "sets": sets,
         "version": state.version,
     }
+    if not catalog_only:
+        from app.strength_templates import queue_plans
+        result["future_exercise_plans"] = queue_plans(state.hidden_exercises or [])
     if include_templates:
         active_types = [int(item["workout_type"]) for item in types if item.get("active") is not False]
         result["template_catalog_ids"] = {
@@ -2144,7 +2147,13 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 reconcile_pending_alert(db, user.id, requested_session_id)
                 payload = {"ok": True, "session": {"session_id": requested_session_id, "deleted": True}, "version": state.version}
             else:
-                from app.strength_templates import future_workout, take_future_plans, workout_status
+                from app.strength_templates import (future_workout, queued_workout, queue_plans, store_queue_plans,
+                                                    reconcile_exercise_queue, take_future_plans, workout_status, valid_exercise_row)
+                if "exercises" in session and (not isinstance(session["exercises"], list) or any(
+                    not valid_exercise_row(exercise) or not isinstance(exercise.get("note", ""), str)
+                    for exercise in session["exercises"]
+                )):
+                    raise ValueError("INVALID_EXERCISE")
 
                 all_numbers = [int(w.get("session_number") or 0) for w in workouts if isinstance(w, dict)]
                 existing = next((w for w in workouts if requested_session_id and str(w.get("session_id")) == requested_session_id), None)
@@ -2157,6 +2166,26 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                     if not existing or not future_workout(existing) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", str(date_value)):
                         raise ValueError("INVALID_SESSION")
                     datetime.strptime(date_value, "%Y-%m-%d")
+                queue_start = bool(date_value and (
+                    (existing and existing.get("queued_plan") is True and queued_workout(existing))
+                    or (existing is None and session.get("queued_plan") is True and session.get("guided_opened_at") is not None)
+                ) and future_workout({**session, "date": ""}))
+                if queue_start:
+                    prepared = session.get("exercises", (existing or {}).get("exercises", []))
+                    if not can_coach:
+                        previous_notes = {str(exercise["exercise_id"]): exercise.get("coach_note", "")
+                                          for exercise in (existing or {}).get("exercises", [])}
+                        prepared = [{**exercise, "coach_note": previous_notes.get(str(exercise["exercise_id"]), "")}
+                                    for exercise in prepared]
+                    if existing is None:
+                        workouts.append({"session_id": session_id, "workout_type": workout_type, "queued_plan": True,
+                                         "date": "", "source": "app", "exercises": [], "created_at": datetime.now(timezone.utc).isoformat()})
+                    workouts, detached = reconcile_exercise_queue(
+                        workouts, queue_plans(state.hidden_exercises or []), priority_id=session_id,
+                        started_exercises=prepared
+                    )
+                    state.hidden_exercises = store_queue_plans(state.hidden_exercises or [], detached)
+                    session["exercises"] = next(w["exercises"] for w in workouts if str(w["session_id"]) == session_id)
                 if exchange_future_plans:
                     configured_types = state.workout_types or [{"workout_type": value} for value in (1, 2, 3)]
                     if not any(t["workout_type"] == workout_type and t.get("active") is not False for t in configured_types):
@@ -2257,7 +2286,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                             exercise["progression_evidence"] = previous_exercise["progression_evidence"]
                     if "plan_cleared" not in exercise and "plan_cleared" in previous_exercise:
                         exercise["plan_cleared"] = previous_exercise["plan_cleared"]
-                    if not can_coach and not exchange_future_plans:
+                    if not can_coach and not exchange_future_plans and not queue_start:
                         exercise["coach_note"] = previous_exercise.get("coach_note", "")
                     elif "coach_note" in exercise:
                         if not isinstance(exercise["coach_note"], str) or len(exercise["coach_note"]) > 20000:
@@ -2276,6 +2305,17 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 item["status"] = workout_status(item.get("exercises", []))
                 workouts = [w for w in workouts if str(w.get("session_id")) != session_id]
                 workouts.append(item)
+                queue_created = existing is None and queued_workout(item)
+                queue_returned = bool(existing and existing.get("date") and queued_workout(item)
+                                      and existing.get("guided_opened_at") is not None)
+                if queue_created or queue_returned:
+                    workouts, detached = reconcile_exercise_queue(
+                        workouts, queue_plans(state.hidden_exercises or []),
+                        exercise_ids=[str(exercise["exercise_id"]) for exercise in item.get("exercises", [])],
+                        returned_id=session_id if queue_returned else None,
+                    )
+                    state.hidden_exercises = store_queue_plans(state.hidden_exercises or [], detached)
+                    item = next(w for w in workouts if str(w["session_id"]) == session_id)
                 state.workouts = workouts
                 state.version += 1
                 reconcile_pending_alert(db, user.id, session_id, item,
@@ -2286,7 +2326,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                         and body.get("restore_session_number") is not True):
                     record_client_completion(db, user, state, existing, item)
                 payload = {"ok": True, "session": item, "version": state.version}
-                if start_from_queue:
+                if start_from_queue or queue_start or queue_created or queue_returned:
                     payload["workout"] = strength_payload(db, state, user.id, workout_type)
         elif action == "saveExerciseSettings":
             workout_type = int(body.get("workout_type") or 0)
@@ -2304,9 +2344,9 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
             if int(expected_version) != int(state.version or 0):
                 raise ValueError("STRENGTH_STATE_CONFLICT")
             settings = [item for item in (state.hidden_exercises or [])
-                        if item.get("scope") in {"catalog", "energy"} or int(item.get("workout_type", 0)) != workout_type]
+                        if item.get("scope") in {"catalog", "energy", "future_exercise_plans"} or int(item.get("workout_type", 0)) != workout_type]
             settings.extend({**item, "workout_type": workout_type} for item in (body.get("exercises") or [])
-                            if item.get("scope") not in {"catalog", "energy"})
+                            if item.get("scope") not in {"catalog", "energy", "future_exercise_plans"})
             state.hidden_exercises = settings
             state.version += 1
             payload = {"ok": True, "version": state.version}
@@ -2323,6 +2363,13 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
             if int(expected_version) != int(state.version or 0):
                 raise ValueError("STRENGTH_STATE_CONFLICT")
             previous = state.workout_types or empty_strength_state(user.id).workout_types
+            if "template_exercises" in body:
+                previous_membership = {
+                    int(t["workout_type"]): [e["exercise_id"] for e in strength_payload(
+                        db, state, user.id, int(t["workout_type"]), catalog_only=True
+                    )["exercise_catalog"] if e["active"] and e.get("catalog_active") is not False]
+                    for t in previous if t.get("active") is not False
+                }
             state.workout_types = normalize_templates(body.get("workout_types"), previous, state.workouts or [],
                                                      body.get("restore_workout_types"))
             if "template_exercises" in body:
@@ -2350,6 +2397,9 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                 raise ValueError("STRENGTH_STATE_VERSION_REQUIRED")
             if int(expected_version) != int(state.version or 0):
                 raise ValueError("STRENGTH_STATE_CONFLICT")
+            previous_membership = {workout_type: [e["exercise_id"] for e in strength_payload(
+                db, state, user.id, workout_type, catalog_only=True
+            )["exercise_catalog"] if e["active"] and e.get("catalog_active") is not False]}
             incoming = body.get("exercises") or []
             if not isinstance(incoming, list) or len(incoming) > 250:
                 raise ValueError("INVALID_EXERCISE_CATALOG")
@@ -2463,6 +2513,23 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
             state.workouts = add_workout_exercises(
                 state.workouts or [], body["workout_exercise_additions"], strength_account_catalog(db, state)
             )
+        if (action == "saveWorkoutTypes" and "template_exercises" in body) or action == "saveExerciseCatalog":
+            from app.strength_templates import reconcile_exercise_queue, queue_plans, store_queue_plans
+            if action == "saveWorkoutTypes":
+                membership = {int(row["workout_type"]): list(row["exercise_ids"]) for row in body["template_exercises"]}
+                for type_id in previous_membership:
+                    membership.setdefault(type_id, [])
+            else:
+                membership = {workout_type: [row["exercise_id"] for row in sorted(normalized, key=lambda row: row["sort_order"])
+                                             if row["active"]]}
+            if previous_membership != membership:
+                state.workouts, detached = reconcile_exercise_queue(
+                    state.workouts or [], queue_plans(state.hidden_exercises or []),
+                    before=previous_membership, after=membership, catalogue=strength_account_catalog(db, state)
+                )
+                state.hidden_exercises = store_queue_plans(state.hidden_exercises or [], detached)
+            selected_type = next((kind for kind in membership if membership[kind]), 1)
+            payload["workout"] = strength_payload(db, state, user.id, selected_type)
         if admin_username and action in {"saveSession", "moveStrengthExercise", "saveExerciseSettings", "saveExerciseCatalog", "saveExerciseEnergy", "saveWorkoutTypes"} and payload.get("ok"):
             db.add(AdminAppEdit(
                 admin_username=admin_username,

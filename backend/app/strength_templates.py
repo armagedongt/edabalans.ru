@@ -103,6 +103,10 @@ def add_workout_exercises(workouts: list[dict], incoming: Any, catalog: list[dic
         workout = by_id.get(session_id)
         if workout is None:
             raise ValueError("STRENGTH_SESSION_NOT_FOUND")
+        if not future_workout(workout) or any(workout.get(key) is not None for key in (
+            "timer_started_at", "actual_duration_minutes", "guided_opened_at", "guided_finished_at"
+        )):
+            continue
         exercises = workout.get("exercises", [])
         if any(exercise.get("exercise_id") == exercise_id for exercise in exercises):
             continue
@@ -116,10 +120,18 @@ def add_workout_exercises(workouts: list[dict], incoming: Any, catalog: list[dic
                                             "sort_order": len(exercises) + 1, "note": "", "sets": sets}]
     return [by_id.get(str(workout.get("session_id")), workout) for workout in workouts]
 
+def valid_exercise_row(exercise: Any) -> bool:
+    return (isinstance(exercise, dict) and isinstance(exercise.get("exercise_id"), str)
+            and bool(exercise["exercise_id"].strip()) and isinstance(exercise.get("sets", []), list)
+            and all(isinstance(row, dict) for row in exercise.get("sets", [])))
+
+
 def future_workout(workout: dict) -> bool:
-    """Only undated app plans can supply the exercise queue."""
+    """Only undated app plans with valid exercise identities can supply the queue."""
+    exercises = workout.get("exercises", [])
     return (
-        not workout.get("date")
+        isinstance(exercises, list) and all(valid_exercise_row(exercise) for exercise in exercises)
+        and not workout.get("date")
         and (workout.get("source") or "app") == "app"
         and not workout.get("date_unknown")
         and not any(
@@ -137,6 +149,208 @@ def has_future_plan(exercise: dict) -> bool:
         for row in exercise.get("sets", [])
         for key in ("plan_weight", "plan_reps")
     )
+
+
+# Detached plans have no workout assignment. They share the versioned account
+# document with template settings, so a template edit and queue update commit together.
+PLAN_QUEUE_SCOPE = "future_exercise_plans"
+
+
+def queued_workout(workout: dict) -> bool:
+    return future_workout(workout) and not any(workout.get(key) is not None for key in (
+        "timer_started_at", "actual_duration_minutes", "guided_opened_at", "guided_finished_at"
+    )) and workout.get("queued_plan") is True
+
+
+def eligible_legacy_plan(workout: dict, workouts: list[dict]) -> bool:
+    """Recognize only recent, nonempty legacy drafts on an explicit template edit."""
+    if not future_workout(workout) or not any(has_future_plan(e) for e in workout.get("exercises", [])):
+        return False
+    if any(workout.get(key) is not None for key in (
+        "timer_started_at", "actual_duration_minutes", "guided_opened_at", "guided_finished_at"
+    )):
+        return False
+    recorded = [w for w in workouts if w.get("workout_type") == workout.get("workout_type")
+                and (w.get("date") or not future_workout(w)) and w is not workout
+                and not w.get("date_unknown") and w.get("source") != "model_example_at_owner_request"]
+    last_number = max((int(w.get("session_number") or 0) for w in recorded), default=0)
+    if workout.get("session_number") and last_number:
+        return int(workout["session_number"]) > last_number
+    if not recorded:
+        return True
+    newest = max(str(w.get("created_at") or w.get("date") or "") for w in recorded)
+    return bool(workout.get("created_at") and str(workout["created_at"]) > newest)
+
+
+def queue_plans(settings: list[dict]) -> list[dict]:
+    return deepcopy(next((row.get("plans", []) for row in settings
+                          if row.get("scope") == PLAN_QUEUE_SCOPE and not row.get("workout_type")), []))
+
+
+def store_queue_plans(settings: list[dict], plans: list[dict]) -> list[dict]:
+    return [row for row in settings if row.get("scope") != PLAN_QUEUE_SCOPE] + (
+        [{"scope": PLAN_QUEUE_SCOPE, "plans": plans}] if plans else [])
+
+
+def _note_text(value: Any) -> str:
+    if isinstance(value, str):
+        return value
+    if value is None:
+        return ""
+    import json
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _merge_notes(*values: Any) -> str:
+    return "\n".join(dict.fromkeys(text for value in values if (text := _note_text(value))))
+
+
+def _plan_card(exercise: dict) -> dict:
+    return {"exercise_id": str(exercise["exercise_id"]), "sets": deepcopy(exercise.get("sets", [])),
+            "note": _note_text(exercise.get("note")), "coach_note": _note_text(exercise.get("coach_note")),
+            **({"progression_evidence": exercise["progression_evidence"]} if exercise.get("progression_evidence") else {})}
+
+
+def _blank_card(exercise: dict) -> dict:
+    blank = {**exercise, "sets": [
+        {"set_number": index, "role": row.get("role", "work"),
+         "plan_weight": "", "plan_reps": "", "fact_weight": "", "fact_reps": "", "rpe": "", "completed": False}
+        for index, row in enumerate(exercise.get("sets", []), 1)
+    ]}
+    blank.pop("progression_evidence", None)
+    if has_future_plan(exercise):
+        for key in ("note", "coach_note"):
+            if key in blank:
+                blank[key] = ""
+    return blank
+
+
+def _assign_notes(exercise: dict, local: dict, incoming: dict, deferred) -> None:
+    for key in ("note", "coach_note"):
+        merged = _merge_notes(local.get(key, ""), incoming.get(key, ""))
+        if key == "coach_note" and len(merged) > 20000:
+            # Keep the existing instruction intact and carry any surplus to the next slot.
+            first = _note_text(local.get(key))
+            cut = min(len(first), 20000) if first else 20000
+            if cut < len(merged):
+                deferred.append({"exercise_id": str(exercise["exercise_id"]), "sets": [],
+                                 "note_only": True, "coach_note": merged[cut:].lstrip("\n")})
+            merged = merged[:cut]
+        if merged or key in exercise:
+            exercise[key] = merged
+
+
+def _apply_plan(exercise: dict, plan: dict, original: dict | None, deferred) -> dict:
+    note_source = exercise if original is None else original
+    result = {**exercise, "sets": deepcopy(plan["sets"])}
+    _assign_notes(result, {} if has_future_plan(note_source) else note_source, plan, deferred)
+    result.pop("progression_evidence", None)
+    result.pop("plan_cleared", None)
+    if plan.get("progression_evidence"):
+        result["progression_evidence"] = plan["progression_evidence"]
+    return result
+
+
+def reconcile_exercise_queue(workouts: list[dict], detached: list[dict], *, before=None, after=None,
+                             catalogue=None, priority_id=None, started_exercises=None, exercise_ids=(),
+                             returned_id=None) -> tuple[list[dict], list[dict]]:
+    """Allocate queued plans by exercise, preserving dated/factual records and manual composition.
+
+    Membership changes are applied only to actual prepared, unstarted drafts.
+    Detached surplus plans remain in their original per-exercise sequence.
+    """
+    from collections import defaultdict, deque
+
+    previous = before or {}
+    current = after or {}
+    affected = set(exercise_ids)
+    changed_types = {type_id for type_id in set(previous) | set(current)
+                     if previous.get(type_id, []) != current.get(type_id, [])}
+    for type_id in changed_types:
+        affected.update(set(previous.get(type_id, [])) ^ set(current.get(type_id, [])))
+    if priority_id is not None:
+        affected.update(str(exercise["exercise_id"]) for exercise in started_exercises or [])
+    adopted = []
+    for workout in workouts:
+        if changed_types and not workout.get("queued_plan") and eligible_legacy_plan(workout, workouts) and (
+            int(workout.get("workout_type") or 0) in changed_types
+            or any(str(e["exercise_id"]) in affected for e in workout.get("exercises", []))
+        ):
+            workout = {**workout, "queued_plan": True}
+        adopted.append(workout)
+    workouts = adopted
+    pending = sorted((w for w in workouts if queued_workout(w)),
+                     key=lambda w: (str(w.get("created_at") or ""), int(w.get("session_number") or 0)))
+    pools = defaultdict(deque)
+    notes = defaultdict(deque)
+    plan_sources = sorted(pending, key=lambda workout: str(workout["session_id"]) != str(returned_id)) if returned_id else pending
+    for workout in plan_sources:
+        for exercise in workout.get("exercises", []):
+            code = str(exercise["exercise_id"])
+            type_id = int(workout.get("workout_type") or 0)
+            if has_future_plan(exercise):
+                pools[code].append(_plan_card(exercise))
+            elif (code in previous.get(type_id, []) and code not in current.get(type_id, [])
+                  and (exercise.get("note") or exercise.get("coach_note"))):
+                notes[code].append({**_plan_card(exercise), "note_only": True})
+    for plan in detached:
+        (notes if plan.get("note_only") else pools)[str(plan["exercise_id"])].append(deepcopy(plan))
+
+    names = {str(item["exercise_id"]): item["exercise_name"] for item in (catalogue or [])}
+    # Keep untouched exercises and historical workouts byte-for-byte unchanged.
+    by_id = {}
+    for workout in pending:
+        type_id = int(workout.get("workout_type") or 0)
+        existing = {str(e["exercise_id"]): e for e in workout.get("exercises", [])}
+        if workout.get("session_id") == priority_id:
+            exercises = deepcopy(started_exercises or [])
+        elif type_id in current and previous.get(type_id, []) != current[type_id]:
+            order = [code for code in current[type_id] if code not in workout.get("removed_exercise_ids", [])]
+            order += [code for code in existing if code not in previous.get(type_id, []) and code not in order]
+            exercises = []
+            for code in order:
+                source = existing.get(code)
+                if source is None:
+                    # Inherit the available plan's set shape; absent history defaults to four work sets.
+                    source = {"exercise_id": code, "exercise_name": names.get(code, code), "note": "",
+                              "sets": deepcopy(pools[code][0]["sets"]) if pools[code] else [
+                                  {"set_number": n, "role": "work"} for n in range(1, 5)]}
+                    source = _blank_card(source)
+                exercises.append(source)
+            exercises = [{**exercise, "sort_order": number} for number, exercise in enumerate(exercises, 1)]
+        else:
+            exercises = list(existing.values())
+        by_id[str(workout["session_id"])] = {**workout, "exercises": exercises}
+
+    ordered = list(by_id.values())
+    if priority_id is not None:
+        ordered.sort(key=lambda workout: str(workout["session_id"]) != str(priority_id))
+    for workout in ordered:
+        is_started = str(workout["session_id"]) == str(priority_id)
+        original = next((w for w in pending if str(w["session_id"]) == str(priority_id)), {}) if is_started else {}
+        original_cards = {str(e["exercise_id"]): e for e in original.get("exercises", [])}
+        exercises = []
+        for exercise in workout["exercises"]:
+            code = str(exercise["exercise_id"])
+            if code not in affected:
+                exercises.append(exercise)
+                continue
+            plan = pools[code].popleft() if pools[code] else None
+            if plan is not None:
+                exercise = _apply_plan(exercise, plan, original_cards.get(code) if is_started else None, notes[code])
+            elif not is_started:
+                exercise = _blank_card(exercise)
+            if notes[code]:
+                extra = notes[code].popleft()
+                exercise = {**exercise}
+                _assign_notes(exercise, exercise, extra, notes[code])
+            # Started exercises with no queued plan keep the client's calculated plan.
+            exercises.append(exercise)
+        workout["exercises"] = exercises
+    remainder = [plan for code, plans in pools.items() for plan in plans if code in affected]
+    remainder += [plan for code, plans in notes.items() for plan in plans if code in affected]
+    remainder += [deepcopy(plan) for plan in detached if str(plan["exercise_id"]) not in affected]
+    return [by_id.get(str(workout.get("session_id")), workout) for workout in workouts], remainder
 
 
 def take_future_plans(workouts: list[dict], draft: dict, catalogue: list[dict], workout_type: int) -> tuple[list[dict], list[dict]]:
