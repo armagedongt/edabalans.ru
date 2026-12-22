@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -58,6 +59,35 @@ def publish(path, folder, work):
     local_checksum = work / f"{latest.name}.sha256"
     local_checksum.write_text(f"{checksum}  {latest.name}\n", encoding="ascii")
     os.replace(local_checksum, STATE / local_checksum.name)
+    point = os.environ.get("EDABALANS_BACKUP_POINT")
+    if point:
+        remote = f"{BUCKET.rsplit('/', 1)[0]}/server-points/objects/{folder}/{checksum}.zip"
+        receipt = STATE / f"point-object-{folder}-{checksum}.json"
+        if receipt.is_file():
+            recorded = json.loads(receipt.read_text())
+            # Never trust a stale local receipt if the remote object is absent.
+            head = subprocess.run([
+                "docker", "run", "--rm", "-e", "AWS_ACCESS_KEY_ID",
+                "-e", "AWS_SECRET_ACCESS_KEY", "-e", "AWS_DEFAULT_REGION",
+                "amazon/aws-cli:latest", "--endpoint-url", os.environ["S3_ENDPOINT"],
+                "s3api", "head-object", "--bucket", BUCKET.split('/')[2],
+                "--key", remote.split('/', 3)[3], "--output", "json",
+            ], capture_output=True, text=True)
+            if head.returncode == 0:
+                current = json.loads(head.stdout)
+                if current.get("ContentLength") == latest.stat().st_size and current.get("StorageClass") in {"COLD", "STANDARD_IA", "NEARLINE"}:
+                    print("POINT_OBJECT " + json.dumps(recorded), flush=True)
+                    return
+        os.link(latest, path)
+        s3(work, f"/backup/{path.name}", remote, "--storage-class", "STANDARD_IA")
+        verification = work / "verification.zip"
+        s3(work, remote, "/backup/verification.zip")
+        if digest(verification) != checksum:
+            raise RuntimeError("S3 verification checksum mismatch")
+        recorded = {"key": remote.split('/', 3)[3], "sha256": checksum, "bytes": latest.stat().st_size, "role": folder}
+        receipt.write_text(json.dumps(recorded), encoding="utf-8")
+        print("POINT_OBJECT " + json.dumps(recorded), flush=True)
+        return
     if marker.exists() and marker.read_text().strip() == checksum:
         return
     remote = f"{BUCKET}/server/{folder}/{path.name}"

@@ -27,6 +27,12 @@ export AWS_ACCESS_KEY_ID="${S3_ACCESS_KEY_ID}"
 export AWS_SECRET_ACCESS_KEY="${S3_SECRET_ACCESS_KEY}"
 export AWS_DEFAULT_REGION="${S3_REGION}"
 
+point="${EDABALANS_BACKUP_POINT:-}"
+if [[ -n "$point" && ! "$point" =~ ^server-points/(daily|weekly)/[0-9]{8}T[0-9]{6}Z$ ]]; then
+    echo "Invalid backup point prefix" >&2
+    exit 2
+fi
+prefix="${point:+$point/}postgres"
 declare -A backup_keys=()
 for database in "${DATABASES[@]}"; do
     listed_keys="$(
@@ -38,12 +44,12 @@ for database in "${DATABASES[@]}"; do
             --endpoint-url "${S3_ENDPOINT}" \
             s3api list-objects-v2 \
             --bucket "${BACKUP_BUCKET}" \
-            --prefix "postgres/${database}-" \
+            --prefix "${prefix}/${database}-" \
             --query 'Contents[].Key' \
             --output text
     )"
     while IFS= read -r key; do
-        if [[ "${key}" =~ ^postgres/${database}-[0-9]{8}T[0-9]{6}Z\.dump(\.sha256)?$ ]]; then
+        if [[ "${key}" =~ ^${prefix}/${database}-[0-9]{8}T[0-9]{6}Z\.dump(\.sha256)?$ ]]; then
             backup_keys["${key}"]=1
         fi
     done <<< "${listed_keys//$'\t'/$'\n'}"
@@ -51,7 +57,7 @@ done
 
 backup_timestamp=""
 for key in "${!backup_keys[@]}"; do
-    if [[ ! "${key}" =~ ^postgres/edabalans-([0-9]{8}T[0-9]{6}Z)\.dump$ ]]; then
+    if [[ ! "${key}" =~ ^${prefix}/edabalans-([0-9]{8}T[0-9]{6}Z)\.dump$ ]]; then
         continue
     fi
     candidate="${BASH_REMATCH[1]}"
@@ -60,7 +66,7 @@ for key in "${!backup_keys[@]}"; do
     fi
     complete=true
     for database in "${DATABASES[@]}"; do
-        dump_key="postgres/${database}-${candidate}.dump"
+        dump_key="${prefix}/${database}-${candidate}.dump"
         if [[ -z "${backup_keys[${dump_key}]:-}" || -z "${backup_keys[${dump_key}.sha256]:-}" ]]; then
             complete=false
             break
@@ -91,7 +97,7 @@ cleanup() {
 trap cleanup EXIT
 
 for database in "${DATABASES[@]}"; do
-    dump_key="postgres/${database}-${backup_timestamp}.dump"
+    dump_key="${prefix}/${database}-${backup_timestamp}.dump"
     restore_path="${RESTORE_DIR}/$(basename "${dump_key}")"
     checksum_key="${dump_key}.sha256"
 

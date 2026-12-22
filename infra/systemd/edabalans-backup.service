@@ -1,12 +1,16 @@
 [Unit]
-Description=Back up Edabalans PostgreSQL to Yandex Object Storage
+Description=Back up Edabalans to Yandex Object Storage
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/opt/edabalans/infra/scripts/backup-postgres.sh
+EnvironmentFile=/root/.config/edabalans/s3.env
+# On rollback to an older checkout, retain the original independent DB backup.
+ExecStart=/usr/bin/flock /var/lock/edabalans-deploy.lock /bin/bash -c 'if test -f /opt/edabalans/infra/scripts/backup-server-point.py; then exec /usr/bin/flock /run/lock/edabalans-site-recovery.lock /usr/bin/python3 /opt/edabalans/infra/scripts/backup-server-point.py --prune-shared; else exec /opt/edabalans/infra/scripts/backup-postgres.sh; fi'
+StateDirectory=edabalans-site-recovery
+StateDirectoryMode=0700
 User=root
 Group=root
 UMask=0077

@@ -22,6 +22,11 @@ export AWS_DEFAULT_REGION="${S3_REGION}"
 
 install -d -m 700 "${BACKUP_DIR}"
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
+point="${EDABALANS_BACKUP_POINT:-}"
+if [[ -n "$point" && ! "$point" =~ ^server-points/(daily|weekly)/[0-9]{8}T[0-9]{6}Z$ ]]; then
+    echo "Invalid backup point prefix" >&2
+    exit 2
+fi
 created_files=()
 
 cleanup() {
@@ -35,6 +40,11 @@ cd "${PROJECT_DIR}"
 
 upload_backup() {
     local prefix="$1" backup_name="$2" file
+    local -a storage_class=()
+    if [[ -n "$point" ]]; then
+        prefix="$point/$prefix"
+        storage_class=(--storage-class STANDARD_IA)
+    fi
     (
         cd "${BACKUP_DIR}"
         sha256sum "${backup_name}" > "${backup_name}.sha256"
@@ -48,7 +58,7 @@ upload_backup() {
             amazon/aws-cli:latest \
             --endpoint-url "${S3_ENDPOINT}" \
             s3 cp "/backup/${file}" "s3://${BACKUP_BUCKET}/${prefix}/${file}" \
-            --only-show-errors
+            --only-show-errors "${storage_class[@]}"
     done
     echo "Backup uploaded: s3://${BACKUP_BUCKET}/${prefix}/${backup_name}"
 }
@@ -75,6 +85,8 @@ if [[ "${backend_snapshot}" == yes ]]; then
     docker compose exec -T backend python -m app.timeboard_snapshot > "${backup_path}"
     if [[ -s "${backup_path}" ]]; then
         upload_backup postgres/timeboard "${backup_name}"
+    elif [[ -n "$point" ]]; then
+        echo "POINT_EMPTY timeboard"
     fi
 fi
 

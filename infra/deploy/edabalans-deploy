@@ -62,6 +62,10 @@ fi
 readonly PREVIOUS_SHA="${previous_sha}"
 deployment_started=false
 deployment_succeeded=false
+legacy_site_timers=()
+for timer in edabalans-site-recovery-{daily,weekly}.timer; do
+    if systemctl is-enabled --quiet "$timer"; then legacy_site_timers+=("$timer"); fi
+done
 read -r migration_deploy startup_data_deploy backend_changed telegram_changed caddy_changed compose_changed < <(
     git show "${TARGET_SHA}:infra/deploy/classify-deploy-impact" \
         | bash -s -- "${APP_DIR}" "${PREVIOUS_SHA}" "${TARGET_SHA}"
@@ -123,6 +127,10 @@ fi
 rollback() {
     local exit_code="$?"
     trap - EXIT
+
+    if [[ "${deployment_started}" == "true" && "${deployment_succeeded}" != "true" ]] && ((${#legacy_site_timers[@]})); then
+        systemctl enable --now "${legacy_site_timers[@]}" || echo "Could not restore former site backup timers" >&2
+    fi
 
     if [[ "${deployment_started}" == "true" && "${deployment_succeeded}" != "true" ]]; then
         if [[ "${migration_deploy}" == "true" ]]; then
@@ -328,20 +336,17 @@ EDABALANS_WATCHDOG_LOCK_FILE=/run/edabalans-telegram-watchdog-deploy-verify.lock
     /usr/local/sbin/edabalans-telegram-watchdog
 systemctl is-active --quiet edabalans-telegram-watchdog.timer
 
-site_recovery_first_install=false
-if ! systemctl is-enabled --quiet edabalans-site-recovery-daily.timer ||
-   ! systemctl is-enabled --quiet edabalans-site-recovery-weekly.timer; then
-    site_recovery_first_install=true
-fi
-for unit in edabalans-site-recovery@.service edabalans-site-recovery-{daily,weekly}.timer; do
+# The point service includes the original PostgreSQL and site-recovery tasks.
+# Deploy its timer before retiring the overlapping site timers. The service
+# falls back to the original DB script if an older checkout is restored.
+for unit in edabalans-backup.service edabalans-backup.timer; do
     install -m 0644 "${APP_DIR}/infra/systemd/${unit}" "/etc/systemd/system/${unit}"
 done
 systemctl daemon-reload
-systemctl enable --now edabalans-site-recovery-{daily,weekly}.timer
-systemctl is-active --quiet edabalans-site-recovery-daily.timer
-systemctl is-active --quiet edabalans-site-recovery-weekly.timer
-if [[ "${site_recovery_first_install}" == true ]]; then
-    systemctl start --no-block edabalans-site-recovery@{daily,weekly}.service
+systemctl enable --now edabalans-backup.timer
+systemctl is-active --quiet edabalans-backup.timer
+if ((${#legacy_site_timers[@]})); then
+    systemctl disable --now "${legacy_site_timers[@]}"
 fi
 
 printf '%s\n' "${TARGET_SHA}" > "${DEPLOY_STATE_DIR}/last-successful-sha.tmp"
