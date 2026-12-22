@@ -19,7 +19,16 @@ const exercise=id=>({exercise_id:id,exercise_name:id,active:true,source:'base',e
 const draft=(session_id,session_number,date='',plan=12)=>({
   session_id,session_number,date,plan,workout_type:1,exercises:catalogue[1],
 });
-const scenarios=[
+const queueAudit=process.env.STRENGTH_QUEUE_AUDIT;
+const scenarios=queueAudit?[{
+  label:'edited upper takes pull plan from lower before date confirmation',width:queueAudit==='editor'?1440:390,
+  expected:'upper-mixed',exerciseQueue:true,editor:queueAudit==='editor',drafts:[
+    {...draft('upper-mixed',null),queued_plan:true,created_at:today+'T10:00:00Z',
+      perExercise:{pull:{weight:'',reps:''}}},
+    {...draft('lower-planned',null),workout_type:2,exercises:['pull'],queued_plan:true,
+      created_at:today+'T11:00:00Z',plan:9,weight:77},
+  ]
+}]:[
   {label:'incomplete',width:320, expected:null, active:'incomplete', legacy:true},
   {label:'reuse',width:1440, expected:'valid', drafts:[draft('valid',7)]},
   {label:'an unfinished opening keeps its chosen date after midnight',width:390, expected:'overnight', overnight:true, drafts:[
@@ -57,6 +66,7 @@ const scenarios=[
 const browser=await chromium.launch();
 try{
   for(const scenario of scenarios){
+    if(scenario.editor){catalogue[1]=['bench'];catalogue[2]=['squat','press','pull'];}
     const rows=[
       draft('historical',1,'',8),
       {...draft('historical-undated',null,'',8),created_at:yesterday+'T11:00:00Z'},
@@ -68,11 +78,20 @@ try{
         fact:true,source:'model_example_at_owner_request'},
       ...(scenario.drafts||[]),
     ];
+    if(scenario.editor)rows.find(day=>day.session_id==='upper-mixed').exercises=['bench'];
     const mobile=scenario.width<900;
     const page=await browser.newPage({viewport:{width:scenario.width,height:900},timezoneId:'Europe/Moscow',deviceScaleFactor:2,
       isMobile:mobile,hasTouch:mobile});
     const writes=[],errors=[];
     let energyReads=0;
+    const workoutPayload=(type,initial,version)=>({selected_type:type,version,workout_types:templates,
+      ...(initial&&scenario.type!==3?{template_catalog_ids:catalogue}:{}),
+      exercise_catalog:[...new Set(Object.values(catalogue).flat())].map(id=>({...exercise(id),active:catalogue[type].includes(id)})),
+      sessions:rows.map(({exercises,fact,plan,weight,perExercise,...day})=>({source:'app',...day,guided_opened_at:day.session_id===scenario.active?opened:null})),
+      session_exercises:rows.flatMap(day=>day.exercises.map((id,i)=>({...exercise(id),session_id:day.session_id,sort_order:i+1}))),
+      sets:rows.flatMap(day=>day.exercises.map(id=>({session_id:day.session_id,exercise_id:id,set_number:1,
+        plan_weight:day.perExercise?.[id]?.weight??day.weight??(day.plan===''?'':30),plan_reps:day.perExercise?.[id]?.reps??day.plan??8,
+        fact_weight:day.fact&&id==='bench'?32:'',fact_reps:day.fact&&id==='bench'?(day.session_id==='example'?25:9):''})))});
     page.on('pageerror',error=>errors.push(error.message));
     await page.clock.setFixedTime(new Date(today+'T12:00:00Z'));
     await page.route(origin+'/**',async route=>{
@@ -84,6 +103,13 @@ try{
         if(request.method()==='POST'){
           const body=request.postDataJSON();
           writes.push(body);
+          if(scenario.editor&&body.action==='saveWorkoutTypes'){
+            for(const item of body.template_exercises)catalogue[item.workout_type]=item.exercise_ids;
+            const target=rows.find(day=>day.session_id==='upper-mixed');
+            target.exercises=[...catalogue[1]];
+            target.perExercise.pull={weight:77,reps:9};
+            return route.fulfill({json:{ok:true,version:writes.length+1,workout:workoutPayload(1,true,writes.length+1)}});
+          }
           return route.fulfill({json:{ok:true,version:writes.length+1,session:body.session}});
         }
         const action=url.searchParams.get('action');
@@ -91,14 +117,7 @@ try{
         if(action==='getWorkoutEnergy'){energyReads++;return route.fulfill({json:{ok:true}});}
         const type=Number(url.searchParams.get('type'))||1;
         if(scenario.type===type&&type>=3)return route.fulfill({status:503,json:{ok:false,error:'Тестовый сбой каталога'}});
-        const workout={selected_type:type,version:1,workout_types:templates,
-          ...(url.searchParams.has('initial')&&scenario.type!==3?{template_catalog_ids:catalogue}:{}),
-          exercise_catalog:Object.values(catalogue).flat().map(id=>({...exercise(id),active:catalogue[type].includes(id)})),
-          sessions:rows.map(({exercises,fact,plan,weight,...day})=>({source:'app',...day,guided_opened_at:day.session_id===scenario.active?opened:null})),
-          session_exercises:rows.flatMap(day=>day.exercises.map((id,i)=>({...exercise(id),session_id:day.session_id,sort_order:i+1}))),
-          sets:rows.flatMap(day=>day.exercises.map(id=>({session_id:day.session_id,exercise_id:id,set_number:1,
-            plan_weight:day.weight??(day.plan===''?'':30),plan_reps:day.plan??8,fact_weight:day.fact&&id==='bench'?32:'',
-            fact_reps:day.fact&&id==='bench'?(day.session_id==='example'?25:9):''})))};
+        const workout=workoutPayload(type,url.searchParams.has('initial'),writes.length+1);
         return route.fulfill({json:{ok:true,user,workout}});
       }
       if(!url.pathname.startsWith('/assets/'))return route.fulfill({status:404});
@@ -112,6 +131,22 @@ try{
     await page.goto(origin+'/training');
     const toolbar=page.locator('.st-session-toolbar');
     await toolbar.waitFor();
+    if(scenario.editor){
+      await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
+      const upper=page.locator('[data-board-column="1"]');
+      await upper.getByRole('button',{name:'Добавить упражнение',exact:false}).click();
+      await upper.locator('[data-board-search]').fill('pull');
+      await upper.locator('[data-board-add-id="pull"]').click();
+      await page.waitForFunction(()=>document.querySelector('#st-template-board-status')?.textContent==='Сохранено');
+      await page.getByRole('button',{name:'Вернуться к тренировкам'}).click();
+      await page.locator('[data-workout-id="upper-mixed"]').click();
+      const pull=page.locator('.st-workout-overview article[data-exercise-id="pull"]');
+      assert.equal(await pull.locator('input[data-field="planWeight"]').inputValue(),'77','the saved plan appears immediately, without reloading');
+      assert.equal(await pull.locator('input[data-field="planReps"]').inputValue(),'9');
+      assert.deepEqual(errors,[]);
+      await page.close();
+      continue;
+    }
     assert.equal(await page.locator('#strength-app').getAttribute('data-journal-mode'),'training');
     assert.equal(await page.locator('[data-journal-mode-choice="exercise"]').count(),scenario.manager?1:0);
     assert.equal(await page.locator('.st-journal-settings-actions .st-progression-toggle').count(),scenario.manager?1:0);
@@ -171,6 +206,12 @@ try{
     await preview.waitFor();
     assert.equal(writes.length,0);
     assert.equal(await page.locator('.st-date-modal').count(),0);
+    if(scenario.exerciseQueue){
+      const pull=preview.locator('article[data-exercise-id="pull"]');
+      assert.equal(await pull.locator('input[data-field="planWeight"]').inputValue(),'77','the next exercise plan is visible before a date is chosen');
+      assert.equal(await pull.locator('input[data-field="planReps"]').inputValue(),'9');
+      assert.equal(writes.length,0,'preview does not consume any plan');
+    }
     if(scenario.legacy){
       await preview.getByRole('button',{name:'Закрыть',exact:true}).click();
       await preview.waitFor({state:'detached'});
@@ -230,7 +271,11 @@ try{
     assert.deepEqual(start.session.exercises.map(item=>item.exercise_id),exercises);
     if(scenario.expected){
       assert.equal(start.session.session_id,scenario.expected);
-      if(savedDraft.plan)assert(start.session.exercises.every(item=>item.sets[0].plan_reps===savedDraft.plan));
+      if(scenario.exerciseQueue){
+        const pull=start.session.exercises.find(item=>item.exercise_id==='pull');
+        assert.equal(pull.sets[0].plan_weight,77);
+        assert.equal(pull.sets[0].plan_reps,9);
+      }else if(savedDraft.plan)assert(start.session.exercises.every(item=>item.sets[0].plan_reps===savedDraft.plan));
       if(savedDraft.weight)assert(start.session.exercises.every(item=>item.sets[0].plan_weight===savedDraft.weight));
     }
     else assert(!rows.some(day=>day.session_id===start.session.session_id));
