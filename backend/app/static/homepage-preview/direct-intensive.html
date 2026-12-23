@@ -180,7 +180,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
     maxLabel:'MAX',
     telegramNote:'Только с VPN',
 
-    links:{telegramAlias:'ya',maxAlias:'ya',apiUrl:appOrigin+'/api/messaging/start-link',telegramUrl:'https://t.me/Fitness_Talks_bot/channel?startapp=ya',maxUrl:'https://max.ru/id230409966750_bot?startapp=ya'},
+    links:{telegramAlias:'ya',maxAlias:'BMB6Y',apiUrl:appOrigin+'/api/messaging/start-link',telegramUrl:'https://t.me/Fitness_Talks_bot/channel?startapp=ya',maxUrl:'https://max.ru/id230409966750_bot?start=BMB6Y'},
     analytics:{counterId:97331502,viewEvent:'direct_intensive_view',telegramClickEvent:'intensive_telegram_click',maxClickEvent:'intensive_max_click',qrShownEvent:'direct_intensive_qr_shown',qrSelectedEvent:'direct_intensive_qr_selected'}
   };
 
@@ -241,7 +241,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
 
   const channelConfig={
     telegram:{apiMessenger:'tg',alias:CONTENT.links.telegramAlias,fallbackUrl:CONTENT.links.telegramUrl,allowedHost:'t.me',pathPrefix:'/Fitness_Talks_bot/channel',parameter:'startapp'},
-    max:{apiMessenger:'max',alias:CONTENT.links.maxAlias,fallbackUrl:CONTENT.links.maxUrl,allowedHost:'max.ru',pathPrefix:'/id230409966750_bot',parameter:'startapp'}
+    max:{apiMessenger:'max',alias:CONTENT.links.maxAlias,fallbackUrl:CONTENT.links.maxUrl,allowedHost:'max.ru',pathPrefix:'/id230409966750_bot',parameter:'start'}
   };
   const qrImage=(channel,url)=>{
     const image=root.querySelector(`[data-edb-qr="${channel}"] .edb-di-qr-code`);
