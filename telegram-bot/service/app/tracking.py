@@ -236,6 +236,17 @@ def link_tag_ids(session: Session, link_id: str) -> list[str]:
     return list(session.scalars(select(TrackingLinkTag.tag_id).where(TrackingLinkTag.tracking_link_id == link_id)))
 
 
+def is_first_bot_visit(session: Session, user_id: str) -> bool:
+    prior_bot_start = session.scalar(select(TrackingEvent.id).where(
+        TrackingEvent.user_id == user_id,
+        TrackingEvent.event_type.in_((
+            "start_first", "start_repeat", "start_maintenance",
+            "start_unknown", "start_expired_session",
+        )),
+    ).limit(1))
+    return prior_bot_start is None
+
+
 def assign_first_touch(
     session: Session,
     account: CrmMessengerAccount,
@@ -251,14 +262,7 @@ def assign_first_touch(
 ) -> tuple[bool, list[str]]:
     now = datetime.now(UTC)
     is_first = account.main_scenario_seen_at is None
-    prior_bot_start = session.scalar(select(TrackingEvent.id).where(
-        TrackingEvent.user_id == account.user_id,
-        TrackingEvent.event_type.in_((
-            "start_first", "start_repeat", "start_maintenance",
-            "start_unknown", "start_expired_session",
-        )),
-    ))
-    is_first_bot_visit = prior_bot_start is None
+    first_bot_visit = is_first_bot_visit(session, account.user_id)
     if is_first and mark_scenario_seen:
         account.main_scenario_seen_at = now
     assigned: list[str] = []
@@ -280,7 +284,7 @@ def assign_first_touch(
             metadata_json={
                 "payload_status": payload_status,
                 "raw_query": raw_query,
-                "is_first_bot_visit": is_first_bot_visit,
+                "is_first_bot_visit": first_bot_visit,
                 "source_bot": session.get(BotInstance, contact.bot_instance_id).username,
                 **(journey_context or {}),
             },

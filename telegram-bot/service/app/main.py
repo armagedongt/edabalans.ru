@@ -1379,9 +1379,10 @@ def process_update(update: dict, session: Session, *, telegram_source_trusted: b
                 pending_link, pending_alias, pending_query = resolve_pending_channel_touch(session, contact.telegram_user_id)
                 if pending_link:
                     link, alias, raw_query, payload_status = pending_link, pending_alias, pending_query, "known_channel_touch"
-            if not link:
-                from app.channel_entry import pending_entry
-                bridge_link, bridge_context = pending_entry(session, contact.telegram_user_id)
+            from app.channel_entry import CHANNEL_ARTICLE_START_ALIASES, pending_entry
+            channel_article_cta = link is not None and token in CHANNEL_ARTICLE_START_ALIASES
+            if not link or channel_article_cta:
+                bridge_link, bridge_context = pending_entry(session, contact.telegram_user_id, channel_article_cta=channel_article_cta)
                 if bridge_link:
                     link = bridge_link
                     alias = session.scalar(select(TrackingLinkAlias).where(TrackingLinkAlias.tracking_link_id == link.id,

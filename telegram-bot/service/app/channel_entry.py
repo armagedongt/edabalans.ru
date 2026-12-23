@@ -1,7 +1,10 @@
 """Server observations for the existing Telegram channel-entry path."""
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from sqlalchemy import select, or_
 from app.models import TrackingEvent, CrmMessengerAccount
+
+# Existing article CTAs in the channel continue a recent paid channel entry.
+CHANNEL_ARTICLE_START_ALIASES = frozenset({"BEF88", "BBBJR", "527c52b9-6c37-4fd8-95f5-eb213cd4dd14"})
 
 
 def latest_entry(session, telegram_id, messenger="telegram"):
@@ -33,7 +36,7 @@ def server_observation(session, *, telegram_id, kind, key, contact=None, details
     return metadata
 
 
-def pending_entry(session, telegram_id, messenger="telegram"):
+def pending_entry(session, telegram_id, messenger="telegram", *, channel_article_cta=False):
     entry = latest_entry(session, telegram_id, messenger)
     if not entry or not entry.tracking_link_id:
         return None, {}
@@ -46,4 +49,10 @@ def pending_entry(session, telegram_id, messenger="telegram"):
             TrackingLink.is_active.is_(True), TrackingLink.status == 'active'))
     if not link or link.status != 'active' or not link.is_active:
         return None, {}
+    if channel_article_cta:
+        opened_at = entry.occurred_at
+        if opened_at.tzinfo is None:
+            opened_at = opened_at.replace(tzinfo=UTC)
+        if (entry.metadata_json or {}).get('source') != 'yandex' or link.target_kind != 'channel_entry' or opened_at < datetime.now(UTC) - timedelta(days=7):
+            return None, {}
     return link, dict(entry.metadata_json or {})

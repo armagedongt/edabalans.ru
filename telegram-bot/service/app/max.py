@@ -54,7 +54,7 @@ from app.models import (
 from app.engine import advance_run, resume_callback
 from app.seed import WELCOME_CODE
 from app.start_router import execute_start_decision, inspect_start
-from app.tracking import canonical_tag, resolve_start_payload
+from app.tracking import canonical_tag, is_first_bot_visit, resolve_start_payload
 
 
 MAX_API_BASE = "https://platform-api2.max.ru"
@@ -968,6 +968,7 @@ def _assign_first_touch(
     mark_scenario_seen: bool = True,
 ) -> TrackingEvent:
     now = datetime.now(UTC)
+    first_bot_visit = is_first_bot_visit(session, account.user_id)
     if is_first and mark_scenario_seen:
         account.main_scenario_seen_at = now
     if is_first and link and not contact.first_source_token:
@@ -1014,6 +1015,7 @@ def _assign_first_touch(
             "messenger": "max",
             "payload_status": payload_status,
             "raw_query": raw_query,
+            "is_first_bot_visit": first_bot_visit,
             **journey_context,
             "source_bot": get_settings().max_bot_username,
             "max_delivery_status": "pending",
@@ -1152,9 +1154,10 @@ def _temporary_max_update(session: Session, update: dict, bot_username: str, sen
     session.add(UpdateReceipt(update_id=receipt_id, bot_instance_id=bot.id, update_type=f"max_{kind}"))
     if kind == "bot_started":
         link, alias, tag_ids, raw, status, journey = resolve_start_payload(session, payload)
-        if not link:
-            from app.channel_entry import pending_entry
-            bridge_link, bridge = pending_entry(session, account.platform_user_id, "max")
+        from app.channel_entry import CHANNEL_ARTICLE_START_ALIASES, pending_entry
+        channel_article_cta = link is not None and payload in CHANNEL_ARTICLE_START_ALIASES
+        if not link or channel_article_cta:
+            bridge_link, bridge = pending_entry(session, account.platform_user_id, "max", channel_article_cta=channel_article_cta)
             if bridge_link:
                 link = bridge_link
                 alias = session.scalar(select(TrackingLinkAlias).where(TrackingLinkAlias.tracking_link_id == link.id,

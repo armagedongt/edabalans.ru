@@ -524,6 +524,59 @@ def test_start_after_archived_channel_entry_uses_canonical_post(setup):
     assert start.metadata_json["raw_query"]["yclid"] == "source-fixture"
 
 
+@pytest.mark.parametrize("messenger", ["telegram", "max"])
+@pytest.mark.parametrize(("start_alias", "age_days", "source", "link_platform", "expect_paid"), [
+    ("BBBJR", 0, "yandex", "yandex", True),
+    ("BEF88", 0, "yandex", "yandex", True),
+    ("BBBJR", 8, "yandex", "yandex", False),
+    ("BBBJR", 0, "pikabu", "yandex", False),
+    ("BBBJR", 0, "yandex", "pikabu", True),
+    ("other99", 0, "yandex", "yandex", False),
+])
+def test_channel_article_cta_preserves_only_recent_direct_context(setup, messenger, start_alias, age_days, source, link_platform, expect_paid):
+    from datetime import UTC, datetime, timedelta
+    from app.models import TrackingLink, TrackingLinkAlias
+
+    session, sender = setup
+    paid = TrackingLink(token="yat123", platform=link_platform, placement="Канал", name="Канальный вход", target_kind="channel_entry")
+    cta = TrackingLink(token=start_alias, platform="telegram", placement="Пост", name="Пост", target_kind="bot_start")
+    session.add_all([paid, cta]); session.flush()
+    session.add_all([
+        TrackingLinkAlias(tracking_link_id=paid.id, token=paid.token, alias_kind="channel_entry"),
+        TrackingLinkAlias(tracking_link_id=cta.id, token=start_alias, alias_kind="short"),
+        TrackingEvent(tracking_link_id=paid.id, telegram_user_id="4101" if messenger == "telegram" else "5101",
+                      event_type="channel_entry_open", occurred_at=datetime.now(UTC) - timedelta(days=age_days),
+                      metadata_json={"messenger": messenger, "source": source,
+                                     "raw_query": {"yclid": "click-fixture", "utm_campaign": "direct-fixture"},
+                                     "journey_context": {"journey_id": "journey-fixture"}}),
+    ])
+    session.commit()
+    if messenger == "telegram":
+        main.process_update(tg(1404, f"/start {start_alias}"), session)
+    else:
+        event = max_event(1404)
+        event["payload"] = start_alias
+        run_max(session, sender, event)
+    start = session.scalar(select(TrackingEvent).where(TrackingEvent.event_type.in_(("start_maintenance", "start_first"))))
+    assert start.tracking_link_id == (paid.id if expect_paid else cta.id)
+    assert start.metadata_json["raw_query"] == ({"yclid": "click-fixture", "utm_campaign": "direct-fixture"} if expect_paid else {})
+    assert start.metadata_json.get("journey_id") == ("journey-fixture" if expect_paid else None)
+    assert start.metadata_json["is_first_bot_visit"] is True
+    if expect_paid:
+        from app.metrika import _conversion
+        assert _conversion(start)["Target"] == "bot_start"
+        if messenger == "telegram":
+            main.process_update(tg(1405, f"/start {start_alias}"), session)
+        else:
+            event = max_event(1405)
+            event["payload"] = start_alias
+            run_max(session, sender, event)
+        starts = session.scalars(select(TrackingEvent).where(TrackingEvent.event_type.in_(("start_maintenance", "start_first", "start_repeat"))).order_by(TrackingEvent.occurred_at)).all()
+        assert len(starts) == 2
+        assert starts[1].metadata_json["is_first_bot_visit"] is False
+        assert _conversion(starts[1]) is None
+
+
 def test_owned_channel_member_without_invite_is_observed_and_updates_known_account(setup,monkeypatch):
     from app.models import CrmMessengerAccount
     session,sender=setup
