@@ -307,6 +307,16 @@
   }
 
   function profileRows(user, row, group) {
+    const observed = user.marketing_observations || {};
+    const entry = observed.channel_entry;
+    const channel = entry ? row("Последний вход через канал", [entry.source === "yandex" ? "Яндекс.Директ" : entry.source,
+      entry.messenger === "max" ? "MAX" : "Telegram", entry.campaign, entry.ad && `Объявление: ${entry.ad}`, date(entry.at)].filter(Boolean).join(" · ")) : "";
+    const afterEntry = entry ? row("Действия после входа", [entry.subscription_at ? `Подписка ${date(entry.subscription_at)}` : "Подписка не зафиксирована",
+      entry.bot_start_at ? `Старт ${date(entry.bot_start_at)}` : "Старт не зафиксирован"].join(" · ")) : "";
+    const article = observed.article_observed_at || entry ? row(entry ? "Статья после входа" : "Статья (за всё время)", [date(observed.article_observed_at),
+      Number.isInteger(observed.article_viewed_percent) ? `Просмотрено до ${observed.article_viewed_percent}% текста` : "Процент неизвестен"].filter(Boolean).join(" · ")) : "";
+    const homepage = observed.homepage_observed_at || entry ? row(entry ? "Главная после входа" : "Главная (за всё время)", [date(observed.homepage_observed_at),
+      Number.isInteger(observed.homepage_scroll_percent) ? `Прокрутка до ${observed.homepage_scroll_percent}%` : "Глубина неизвестна"].filter(Boolean).join(" · ")) : "";
     return [
       group("Контакты", [
         ...(user.emails || []).map(x => row(x.email, [x.primary && "Основная", emailStatus[x.verification_status] || x.verification_status].filter(Boolean).join(" · "))),
@@ -322,7 +332,8 @@
       group("Источник и первое появление", [
         ...(user.first_seen_at ? [row("Первое появление", date(user.first_seen_at))] : []),
         ...(user.attribution || []).map(x => row(x.source || x.utm_source || x.event_type,
-          [x.utm_campaign, date(x.occurred_at)].filter(Boolean).join(" · "))),
+          [x.utm_campaign, x.utm_content && `Объявление: ${x.utm_content}`, date(x.occurred_at)].filter(Boolean).join(" · "))),
+        channel, afterEntry, article, homepage,
       ]),
       group("Теги", (user.tags || []).map(x => row(x.name, x.category))),
       group("Заметки", (user.notes || []).map(x => row(x.body, [x.author, date(x.created_at)].filter(Boolean).join(" · ")))),

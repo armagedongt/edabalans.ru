@@ -17,7 +17,7 @@ from app.database import Base, get_db
 from app.main import app
 from app.crm_history import EVIDENCE_SOURCE
 from app.models import (
-    AttributionEvent, ClientNote, DqsState, ImportBatch, LegacyImportRecord, MasterclassDayProgress,
+    AttributionEvent, ClientNote, CourseEvent, DqsState, ImportBatch, LegacyImportRecord, MasterclassDayProgress,
     MessengerAccount, OwnerPaymentNotification, Payment, Resource, TelegramTrackingEvent, User,
     UserAccess, UserEmail, UserPhone,
 )
@@ -364,7 +364,9 @@ def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
                              username="example_lead", source="test"),
             TelegramTrackingEvent(user_id=earlier.id, event_type="start_first", occurred_at=START),
             AttributionEvent(user_id=recent.id, event_type="first_seen", utm_source="example-source", occurred_at=START),
-            TelegramTrackingEvent(user_id=recent.id, event_type="intensive_onepage_end", occurred_at=START),
+            CourseEvent(user_id=recent.id, course_code="intensive", event_key="article-end",
+                        event_type="intensive_onepage_end", occurred_at=START),
+            TelegramTrackingEvent(user_id=earlier.id, event_type="homepage_observation", occurred_at=START),
             Payment(user_id=owner.id, source="robokassa", product_name_raw="Example", payment_status="paid",
                     amount=1500, paid_at=START),
             Payment(user_id=estimated.id, source="robokassa", product_name_raw="Example", payment_status="paid",
@@ -394,10 +396,11 @@ def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
         lead = first.json()[0]
         assert lead["id"] == recent_id
         assert lead["first_source"] == "example-source"
-        assert lead["stage"] == "Дочитал интенсив"
+        assert lead["stage"] == "Дошёл до конца статьи"
         assert lead["contacts"]["max"]["id"] == "recorded-recent"
         second = client.get(api + "/leads", params={"offset": 1}).json()
         assert [row["id"] for row in second] == [earlier_id, unknown_id]
+        assert second[0]["stage"] == "Открыл главную"
         assert second[-1]["first_bot_start"] is None
         owner_matches = client.get(api + "/leads", params={"buyer_kind": "all", "q": "Owner"}).json()
         assert [row["id"] for row in owner_matches] == [unknown_id]

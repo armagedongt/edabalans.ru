@@ -96,7 +96,9 @@ const server=createServer(async(req,res)=>{
   const id=url.pathname.split('/')[4];
   return reply({...people[id],emails:[{email:people[id]?.email,primary:true}],messengers:[],phones:[],notes:[],accesses:[],payments:[],tilda_transfer_letters:id===buyer?[{id:archivedLetter,status:'sent',sent_at:'2026-10-21T10:00:00Z'}]:[],
    observed_contacts:id===buyer?[{user_id:lead,platform:'telegram',username:'related_fixture'},{user_id:'unknown-fixture',platform:'max',username:'unlinked_fixture'}]:[],
-   browser_journey:id===buyer?[{event_type:'page_view',page_url:'https://example.test/fixture?other=hidden-fixture#fragment',raw_query:{utm_source:'fixture'}}]:[]});
+   browser_journey:id===buyer?[{event_type:'page_view',page_url:'https://example.test/fixture?other=hidden-fixture#fragment',raw_query:{utm_source:'fixture'}}]:[],
+   marketing_observations:id===lead?{channel_entry:{at:'2026-12-10T09:00:00Z',source:'yandex',messenger:'max',campaign:'rsya_article_202612',ad:'123456'},
+     article_observed_at:'2026-12-10T09:30:00Z',article_viewed_percent:64,homepage_observed_at:'2026-12-10T10:00:00Z',homepage_scroll_percent:35}:null});
  }
  if(url.pathname==='/admin/api/payments'){
   salesRequests.push(Object.fromEntries(url.searchParams));
@@ -450,6 +452,10 @@ try {
      await page.goto(url+'?filter=leads&user='+lead);
      await page.locator('.board-funnels[open]').waitFor();
      assert.equal(await page.locator('#detail .section-card').first().getAttribute('data-funnels'),'');
+     await page.getByText('Просмотрено до 64% текста',{exact:false}).waitFor();
+     await page.getByText('Прокрутка до 35%',{exact:false}).waitFor();
+     assert.ok(await page.getByText('Объявление: 123456',{exact:false}).isVisible());
+     assert.equal(await page.getByRole('link',{name:'Путь в маркетинге'}).getAttribute('href'),'/admin/marketing?user='+lead);
      await page.goto(url+'?view=sales');
      await page.locator('header.bar').getByRole('button',{name:'Уведомления: 1'}).click();
      const notifications=page.getByRole('dialog',{name:'Уведомления'});

@@ -43,7 +43,7 @@ from app.legacy_course_access import course_resource
 from app.legacy_upgrade_service import confirmed_offer_payload
 from app.masterclass_routes import build_offers, course_context_for_member, course_day_can_open
 from app.models import (
-    AccountSession, ClientNote, DqsState, MasterclassDayProgress, MasterclassEvent,
+    AccountSession, ClientNote, CourseEvent, DqsState, MasterclassDayProgress, MasterclassEvent,
     MasterclassStepProgress, MessengerAccount, OfferCheckout, OwnerPaymentNotification, Payment, Product,
     RecurringSubscription, Resource, TelegramTrackingEvent, User, UserAccess, UserEmail,
 )
@@ -445,9 +445,10 @@ def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
 
 LEAD_STAGES = (
     (("intensive_masterclass_click",), "Перешёл к мастер-классу"),
-    (("intensive_onepage_end",), "Дочитал интенсив"),
-    (("intensive_onepage_open", "intensive_onepage_reading_start", "intensive_day_1_open", "day_1_open"), "Открыл интенсив"),
-    (("site_home_open", "intensive_main_open", "intensive_home_open"), "Открыл главную"),
+    (("intensive_onepage_end",), "Дошёл до конца статьи"),
+    (("intensive_onepage_open", "intensive_onepage_reading_start", "intensive_onepage_progress"), "Открыл статью"),
+    (("intensive_day_1_open", "day_1_open", "intensive_main_open", "intensive_home_open"), "Открыл интенсив"),
+    (("site_home_open", "homepage_observation"), "Открыл главную"),
 )
 LEAD_EVENT_TYPES = {event for events, _ in LEAD_STAGES for event in events}
 
@@ -542,6 +543,11 @@ def leads(
             TelegramTrackingEvent.user_id, TelegramTrackingEvent.event_type,
         ).where(
             TelegramTrackingEvent.user_id.in_(person_ids), TelegramTrackingEvent.event_type.in_(LEAD_EVENT_TYPES),
+        ).distinct()):
+            stages[uid].add(event_type)
+        for uid, event_type in db.execute(select(CourseEvent.user_id, CourseEvent.event_type).where(
+            CourseEvent.user_id.in_(person_ids), CourseEvent.course_code == "intensive",
+            CourseEvent.event_type.in_(LEAD_EVENT_TYPES),
         ).distinct()):
             stages[uid].add(event_type)
     for row, uid in zip(rows, person_ids):

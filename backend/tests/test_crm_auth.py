@@ -1,5 +1,5 @@
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
@@ -20,7 +20,7 @@ from app.config import get_settings  # noqa: E402
 from app.database import Base  # noqa: E402
 from app.application_access_service import application_access_state, application_matrix_state, set_manual_application_start  # noqa: E402
 from app.crm_service import user_detail  # noqa: E402
-from app.models import AccountCredential, AdminAppEdit, ImportBatch, LegacyImportRecord, Payment, Resource, User, UserAccess, UserEmail  # noqa: E402
+from app.models import AccountCredential, AdminAppEdit, AttributionEvent, CourseEvent, ImportBatch, LegacyImportRecord, MessengerAccount, Payment, Resource, TelegramTrackingEvent, User, UserAccess, UserEmail  # noqa: E402
 
 get_settings.cache_clear()
 
@@ -117,6 +117,38 @@ def test_user_detail_opens_and_marks_an_unmapped_historical_tariff() -> None:
 
     assert detail is not None
     assert detail["payments"][0]["tariff"] == "Загружено · тариф не определён"
+
+
+def test_user_detail_reports_observed_article_and_homepage_and_ad():
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    now = datetime.now(timezone.utc)
+    with Session(engine) as db:
+        lead = User(display_name="Lead")
+        other = User(display_name="Other")
+        db.add_all([lead, other]); db.flush()
+        db.add_all([
+            AttributionEvent(user_id=lead.id,event_type="first_seen",utm_source="yandex",utm_campaign="rsya_article_202612",utm_content="123456"),
+            MessengerAccount(user_id=lead.id,platform="max",platform_user_id="987",source="test"),
+            MessengerAccount(user_id=other.id,platform="telegram",platform_user_id="987",source="test"),
+            TelegramTrackingEvent(telegram_user_id="987",event_type="channel_entry_open",metadata_json={"messenger":"max","source":"yandex","raw_query":{"utm_campaign":"rsya_article_202612","utm_content":"123456"}},occurred_at=now),
+            TelegramTrackingEvent(telegram_user_id="987",event_type="channel_entry_open",metadata_json={"messenger":"telegram","source":"other","raw_query":{"utm_content":"another-ad"}},occurred_at=now),
+            CourseEvent(user_id=lead.id,course_code="intensive",event_key="article-earlier",event_type="intensive_onepage_progress",details={"viewed_percent":100},occurred_at=now-timedelta(days=1)),
+            TelegramTrackingEvent(user_id=lead.id,event_type="homepage_observation",metadata_json={"scroll_percent":100},occurred_at=now-timedelta(days=1)),
+            CourseEvent(user_id=lead.id,course_code="intensive",event_key="article-view",event_type="intensive_onepage_progress",details={"viewed_percent":64},occurred_at=now),
+            CourseEvent(user_id=other.id,course_code="intensive",event_key="article-view",event_type="intensive_onepage_progress",details={"viewed_percent":100},occurred_at=now),
+            TelegramTrackingEvent(user_id=lead.id,event_type="homepage_observation",metadata_json={"scroll_percent":35},occurred_at=now),
+            TelegramTrackingEvent(user_id=other.id,event_type="homepage_observation",metadata_json={"scroll_percent":100},occurred_at=now),
+        ])
+        db.commit()
+        detail = user_detail(db,lead.id)
+        assert detail["attribution"][0]["utm_content"] == "123456"
+        assert detail["marketing_observations"]["article_viewed_percent"] == 64
+        assert detail["marketing_observations"]["homepage_scroll_percent"] == 35
+        assert detail["marketing_observations"]["channel_entry"]["source"] == "yandex"
+        assert detail["marketing_observations"]["channel_entry"]["ad"] == "123456"
+        assert detail["marketing_observations"]["article_observed_at"] is not None
+        assert detail["marketing_observations"]["homepage_observed_at"] is not None
 
 
 def test_user_detail_separates_server_account_from_tilda_snapshot() -> None:

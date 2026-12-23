@@ -4,9 +4,10 @@ import re
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Uuid, bindparam, case, distinct, exists, false, func, or_, select, text, update
+from sqlalchemy import Uuid, and_, bindparam, case, distinct, exists, false, func, or_, select, text, update
 from sqlalchemy.orm import Session
 from app.client_diary import PREFIX as TRAINING_NOTE_PREFIX, readable_note
 from app.browser_journey_service import observed_accounts
@@ -14,6 +15,7 @@ from app.payment_metrics import CONFIRMED_PAYMENT_STATUSES, coaching_payment_sum
 
 from app.models import (
     AttributionEvent,
+    CourseEvent,
     TelegramTrackingEvent,
     ClientNote,
     LegacyImportRecord,
@@ -538,6 +540,61 @@ def list_payments(
     ]
 
 
+def marketing_observations(db: Session, user_id: uuid.UUID, messengers: list[MessengerAccount]) -> dict:
+    entry_identities = [TelegramTrackingEvent.user_id == user_id]
+    entry_platform = TelegramTrackingEvent.metadata_json["messenger"].as_string()
+    for account in messengers:
+        if account.platform in ("telegram", "max") and account.platform_user_id:
+            same_platform = or_(entry_platform == "telegram", entry_platform.is_(None)) if account.platform == "telegram" else entry_platform == "max"
+            entry_identities.append(and_(TelegramTrackingEvent.user_id.is_(None),
+                TelegramTrackingEvent.telegram_user_id == account.platform_user_id, same_platform))
+    entry = db.scalar(select(TelegramTrackingEvent).where(
+        TelegramTrackingEvent.event_type == "channel_entry_open", or_(*entry_identities),
+    ).order_by(TelegramTrackingEvent.occurred_at.desc(), TelegramTrackingEvent.id.desc()).limit(1))
+    if entry:
+        from app.channel_entry_analytics import enrich_visits, utc
+
+        metadata = entry.metadata_json or {}
+        raw_query = metadata.get("raw_query") or {}
+        messenger = metadata.get("messenger", "telegram")
+        start = utc(entry.occurred_at)
+        visit = {"at": start.isoformat(), "user_id": str(user_id), "telegram_user_id": entry.telegram_user_id,
+                 "messenger": messenger}
+        enrich_visits(db, [visit], start, datetime.now(timezone.utc))
+        return {
+            "channel_entry": {"at": entry.occurred_at, "source": metadata.get("source"),
+                              "messenger": messenger, "campaign": raw_query.get("utm_campaign"),
+                              "ad": raw_query.get("utm_content"), "subscription_at": visit.get("subscription_observed_at"),
+                              "bot_start_at": visit.get("bot_start_at")},
+            "article_observed_at": visit.get("article_opened_at"),
+            "article_viewed_percent": visit.get("article_read_percent"),
+            "homepage_observed_at": visit.get("homepage_opened_at"),
+            "homepage_scroll_percent": visit.get("homepage_read_percent"),
+        }
+    reading = db.execute(select(CourseEvent.event_type, CourseEvent.details, CourseEvent.occurred_at).where(
+        CourseEvent.user_id == user_id, CourseEvent.course_code == "intensive",
+        CourseEvent.event_type.in_(("intensive_onepage_open", "intensive_onepage_reading_start",
+                                   "intensive_onepage_heading", "intensive_onepage_progress", "intensive_onepage_end")),
+    )).all()
+    browser = db.execute(select(TelegramTrackingEvent.event_type, TelegramTrackingEvent.metadata_json,
+                               TelegramTrackingEvent.occurred_at).where(
+        TelegramTrackingEvent.user_id == user_id,
+        TelegramTrackingEvent.event_type.in_(("homepage_observation", "browser_page", "site_home_open")),
+    )).all()
+    homepage = [row for row in browser if row.event_type != "browser_page"
+                or ((row.metadata_json or {}).get("page_url")
+                    and urlsplit(row.metadata_json["page_url"]).path in ("", "/"))]
+    viewed = [row.details.get("viewed_percent") for row in reading if row.details]
+    scroll = [row.metadata_json.get("scroll_percent") for row in homepage if row.metadata_json]
+    return {
+        "channel_entry": None,
+        "article_observed_at": max((row.occurred_at for row in reading), default=None),
+        "article_viewed_percent": max((value for value in viewed if type(value) is int and 0 <= value <= 100), default=None),
+        "homepage_observed_at": max((row.occurred_at for row in homepage), default=None),
+        "homepage_scroll_percent": max((value for value in scroll if type(value) is int and 0 <= value <= 100), default=None),
+    }
+
+
 def user_detail(db: Session, user_id: uuid.UUID) -> dict | None:
     user = db.get(User, user_id)
     if user is None or user.merged_into_user_id is not None:
@@ -878,11 +935,13 @@ def user_detail(db: Session, user_id: uuid.UUID) -> dict | None:
                 "source": item.source_raw,
                 "utm_source": item.utm_source,
                 "utm_campaign": item.utm_campaign,
+                "utm_content": item.utm_content,
                 "landing_url": item.landing_url,
                 "occurred_at": item.occurred_at,
             }
             for item in attribution
         ],
+        "marketing_observations": marketing_observations(db, user_id, messengers),
         "tags": [
             {"id": str(item["id"]), "name": item["name"], "category": item["category"]}
             for item in tags

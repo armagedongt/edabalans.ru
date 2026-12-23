@@ -998,7 +998,8 @@ function renderGeneralDetail(pane,user,previous){
      .filter(account=>account.platform==='telegram'||account.platform==='max')
      .map(account=>[account.platform,account.subscription_status])),
  };
- const leadInfo=section('В боте',leadFacts(facts).map(fact=>item(fact)).join(''));
+ const leadInfo=section('В боте',leadFacts(facts).map(fact=>item(fact)).join(''),
+   '<a class="control" href="/admin/marketing?user='+encodeURIComponent(user.id)+'">Путь в маркетинге</a>');
  const used=['first_seen_at','product_progress'];
  const groups={
    overview:(buyer?sections.source+leadInfo+funnelPanel(pane,p.id,false):
