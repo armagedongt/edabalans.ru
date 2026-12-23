@@ -373,12 +373,13 @@ def test_advertising_u_session_is_consumed_once_but_same_signed_visit_keeps_snap
     import uuid
     from datetime import timedelta
     client,engine,_=entry
-    link=create(client,destination='https://t.me/Fitness_Talks/123')
+    link=create(client,platform='yandex',destination='https://t.me/Fitness_Talks/123')
     payload='UadvertisingJourney'
+    attribution={'utm_source':'yandex','utm_campaign':'rsya_article_202612','utm_content':'123456','yclid':'click-one'}
     with Session(engine) as db:
         alias=db.scalar(select(TelegramTrackingLinkAlias).where(TelegramTrackingLinkAlias.tracking_link_id==link['id']))
         journey=TelegramTrackingSession(id=str(uuid.uuid4()),tracking_link_id=link['id'],alias_id=alias.id,
-            start_token_hash=hashlib.sha256(payload.encode()).hexdigest(),raw_query={'yclid':'click-one'},
+            start_token_hash=hashlib.sha256(payload.encode()).hexdigest(),raw_query=attribution,
             resolved_tag_ids=['existing-source-tag'],expires_at=datetime.now(timezone.utc)+timedelta(days=7))
         db.add(journey);db.commit();journey_id=journey.id
     data=signed_data(entry_code=payload)
@@ -386,14 +387,20 @@ def test_advertising_u_session_is_consumed_once_but_same_signed_visit_keeps_snap
         result=client.post('/apps/channel-bridge/verify',json={'init_data':data})
         assert result.status_code==200
         assert result.json()['destination']=='https://t.me/Fitness_Talks/123'
-        assert result.json()['source']=='pikabu'
+        assert result.json()['source']=='yandex'
     client.post('/apps/channel-bridge/event',json={'init_data':data,'event':'channel_open_requested'})
     with Session(engine) as db:
         assert db.get(TelegramTrackingSession,journey_id).consumed_at is not None
         event=db.scalar(select(TelegramTrackingEvent).where(TelegramTrackingEvent.event_type=='channel_entry_open'))
-        assert event.metadata_json['raw_query']=={'yclid':'click-one'}
+        assert event.metadata_json['raw_query']==attribution
         assert event.metadata_json['session_tag_ids']==['existing-source-tag']
         assert db.scalar(select(func.count()).select_from(TelegramTrackingEvent))==2
+    day=datetime.now(timezone.utc).astimezone(ZoneInfo('Europe/Moscow')).date().isoformat()
+    report=client.get('/admin/api/channel-links/report',params={'from':day,'to':day,'platform':'yandex'}).json()
+    assert len(report['visits'])==1
+    visit=report['visits'][0]
+    assert (visit['utm_campaign'],visit['utm_content'])==('rsya_article_202612','123456')
+    assert 'click-one' not in str(visit)
 
 
 def test_consumed_and_expired_advertising_sessions_cannot_attribute_a_new_signed_visit(entry):

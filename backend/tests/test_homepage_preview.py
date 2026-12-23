@@ -1665,7 +1665,9 @@ def test_direct_intensive_preview_is_a_t123_ready_noindex_landing() -> None:
     assert "https://go.похудение-это-есть.рф/legal/privacy" not in response.text
     assert "apiUrl:appOrigin+'/api/messaging/start-link'" in response.text
     assert "telegramUrl:'https://t.me/Fitness_Talks_bot/channel?startapp=ya'" in response.text
-    assert "maxUrl:'https://max.ru/id230409966750_bot?start=BMB6Y'" in response.text
+    assert "telegramAlias:'ya',maxAlias:'ya'" in response.text
+    assert "maxUrl:'https://max.ru/id230409966750_bot?startapp=ya'" in response.text
+    assert "pathPrefix:'/id230409966750_bot',parameter:'startapp'" in response.text
     assert "landing_variant:ACTIVE_VARIANT" in response.text
     assert "root.dataset.landingVariant=ACTIVE_VARIANT" in response.text
 

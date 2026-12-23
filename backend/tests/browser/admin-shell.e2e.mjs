@@ -112,11 +112,16 @@ const server = createServer(async (request, response) => {
   });
   const channelDestinations = {destination:"https://t.me/fixture",max_destination:"https://max.ru/fixture"};
   if (url.pathname === "/admin/api/channel-links") return json(response, {
-    platforms: {pikabu: "Пикабу"}, defaults: channelDestinations,
+    platforms: {pikabu: "Пикабу",yandex:"Яндекс.Директ"}, defaults: channelDestinations,
     links: [{...channelDestinations,id:"post-link", name:"Тестовый пост", code:"post-test",
       platform:"pikabu",permission_mode:"ab",url:"https://example.test/c?p=post-test",max_url:"https://example.test/c?p=post-test&m=max"}],
   });
-  if (url.pathname === "/admin/api/channel-links/report") return json(response, {platforms:[], links:[], visits:[]});
+  if (url.pathname === "/admin/api/channel-links/report") return json(response, {platforms:[], links:[], visits:[{
+    at:"2026-12-20T08:00:00Z", platform:"yandex", placement:"Реклама", messenger:"max",
+    user_id:"00000000-0000-4000-8000-000000000101", utm_campaign:"rsya_article_202612", utm_content:"123456",
+    order:"channel_then_bot", automatic_message_sent:null, article_message_at:null,
+    article_read_percent:80, homepage_opened_at:null, homepage_read_percent:null,
+  }]});
   if (url.pathname === "/finance") {
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     return response.end(readFileSync(path.join(staticRoot, "eda-finance.html")));
@@ -562,6 +567,9 @@ for (const width of [360, 1440]) {
   if (width <= 950) await sections.locator("summary").click();
   await sections.getByRole("tab", { name: "Ссылки на канал" }).click();
   await page.getByRole("button", { name: "Создать ссылку" }).waitFor();
+  const advertisingRow = page.getByRole("row").filter({hasText:"rsya_article_202612"});
+  assert.ok(await advertisingRow.getByText("Объявление: 123456").isVisible());
+  assert.equal(await advertisingRow.getByRole("link",{name:"CRM",exact:true}).getAttribute("href"),`/admin/client-board/?user=${client}`);
   assert.equal(new URL(page.url()).searchParams.get("view"), "links");
   const edit = page.getByRole("button", { name: "Настроить адреса: Тестовый пост" });
   await edit.click();

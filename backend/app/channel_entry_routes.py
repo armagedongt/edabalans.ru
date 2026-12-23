@@ -114,6 +114,9 @@ def channel_link_report(date_from: date = Query(alias='from'), date_to: date = Q
         visit['permission_variant'] = opened.get('permission_variant') or (
             'not_applicable' if visit['messenger'] == 'max' else 'ask' if opened.get('request_write_access') else 'skip')
         visit['configuration_version'] = opened.get('configuration_version')
+        attribution = opened.get('raw_query') or {}
+        visit['utm_campaign'] = attribution.get('utm_campaign')
+        visit['utm_content'] = attribution.get('utm_content')
         is_owner = (visit['messenger'], visit['telegram_user_id']) in owner_identities
         (owner_visits if is_owner else public_visits).append(visit)
     truncated = enrich_visits(db, public_visits, start, end) or truncated
