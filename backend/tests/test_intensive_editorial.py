@@ -81,7 +81,7 @@ def test_api_edits_the_fixed_original_and_reports_queued_before_runtime_matches(
     _, body, _ = render_article(changed)
     assert 'class="comparison comparison-unbalanced"' in body
     assert 'class="comparison comparison-balanced"' in body
-    assert 'aria-disabled="true"' in body
+    assert 'https://max.ru/id230409966750_bot?start=izlist' in body
 
 
 @pytest.mark.parametrize("bad_source", [
@@ -95,7 +95,7 @@ def test_invalid_intensive_source_does_not_write_to_github(client, bad_source):
     elif bad_source == "missing_marker":
         content = content.replace("<!-- intensive:reading:end -->", "", 1)
     elif bad_source == "invalid_channel_pair":
-        content = content.replace("> [Открыть MAX]()", "> [Telegram]()", 1)
+        content = content.replace("> [Telegram](https://t.me/Fitness_Talks)", "> [Telegram]()", 1)
     elif bad_source == "reordered_markers":
         content = content.replace("intensive:comparison-balanced:start", "TEMP", 1).replace(
             "intensive:comparison-balanced:end", "intensive:comparison-balanced:start", 1).replace(

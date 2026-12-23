@@ -545,6 +545,7 @@ def test_max_start_saves_identity_and_sends_intensive_link(tmp_path, monkeypatch
             "messenger": "max",
             "payload_status": "empty",
             "raw_query": {},
+            "is_first_bot_visit": True,
             "source_bot": "id230409966750_bot",
             "max_delivery_status": "sent",
             "max_message_id": "2",
@@ -967,8 +968,12 @@ def test_max_named_delivery_links_channel_and_queues_exact_target_once(tmp_path,
         ("iz1", 1, "Просто кладите ложку на стол", False),
         ("iz2", 2, "Правило 30-ти растений", True),
         ("iz3", 3, "Сколько времени нужно на похудение", True),
+        ("iz4", 4, "На 1% лучше", False),
+        ("iz5", 5, "Почему японцы худые", False),
+        ("izlist", 0, "Задания к инструкции", False),
     ],
 )
+@pytest.mark.parametrize("temporary_entry", [False, True])
 def test_max_assignment_route_sends_approved_post_without_an_extra_web_hop(
     tmp_path,
     monkeypatch,
@@ -976,8 +981,10 @@ def test_max_assignment_route_sends_approved_post_without_an_extra_web_hop(
     day_number,
     body_marker,
     expects_personal_link,
+    temporary_entry,
 ):
     client, engine, fake = make_client(tmp_path, monkeypatch)
+    monkeypatch.setattr(main_module.settings, "temporary_intensive_entry_enabled", temporary_entry)
 
     response = client.post(
         "/bot/max/webhook",
@@ -988,7 +995,10 @@ def test_max_assignment_route_sends_approved_post_without_an_extra_web_hop(
     assert response.json() == {"ok": True, "assignment_day": day_number}
     assert len(fake.sent) == 1
     assert fake.sent[0][0] == "901"
-    assert "Переслано из основного Telegram-канала" in fake.sent[0][1]
+    if day_number:
+        assert "Переслано из основного Telegram-канала" in fake.sent[0][1]
+    else:
+        assert all(f"?start=iz{number}" in fake.sent[0][1] for number in range(1, 6))
     assert body_marker in fake.sent[0][1]
     assert "{{" not in fake.sent[0][1]
     assert fake.sent[0][2] == {}

@@ -34,9 +34,12 @@ SOURCES = {
     "intensive_mid3_subscribed": "intensive-mid3-subscribed.md",
     "intensive_mid3_unsubscribed": "intensive-mid3-unsubscribed.md",
     "intensive_masterclass_pin": "intensive-masterclass-pin.md",
+    "max_forwarded_assignment_day0": "max-forwarded-assignment-day0.md",
     "max_forwarded_assignment_day1": "max-forwarded-assignment-day1.md",
     "max_forwarded_assignment_day2": "max-forwarded-assignment-day2.md",
     "max_forwarded_assignment_day3": "max-forwarded-assignment-day3.md",
+    "max_forwarded_assignment_day4": "max-forwarded-assignment-day4.md",
+    "max_forwarded_assignment_day5": "max-forwarded-assignment-day5.md",
 }
 
 VARIABLE_ALIASES = {

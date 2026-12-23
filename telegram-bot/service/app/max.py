@@ -67,9 +67,12 @@ DEFAULT_MAX_CHANNEL_URL = "https://max.ru/id230409966750_biz"
 DEFAULT_MAX_CONTACT_URL = "https://max.ru/u/f9LHodD0cOJjmbADdxMaO0UzEfR_55NRvOSwSuS3C6mWE5T27DPcpczbvEw"
 HTML_LINK_PATTERN = re.compile(r'<a\s+href="([^"]+)"([^>]*)>(.*?)</a>', re.IGNORECASE | re.DOTALL)
 MAX_ASSIGNMENT_ROUTES = {
+    "izlist": (0, "tpl_max_forwarded_assignment_day0"),
     "iz1": (1, "tpl_max_forwarded_assignment_day1"),
     "iz2": (2, "tpl_max_forwarded_assignment_day2"),
     "iz3": (3, "tpl_max_forwarded_assignment_day3"),
+    "iz4": (4, "tpl_max_forwarded_assignment_day4"),
+    "iz5": (5, "tpl_max_forwarded_assignment_day5"),
 }
 
 
@@ -1134,8 +1137,8 @@ def _temporary_max_update(session: Session, update: dict, bot_username: str, sen
     if kind not in {"bot_started", "message_callback"}:
         return None
     payload = str(update.get("payload") or "")
-    if kind == "bot_started" and payload.startswith("M"):
-        return None  # Account linking and credentials keep their own contract.
+    if kind == "bot_started" and (payload.startswith("M") or payload in MAX_ASSIGNMENT_ROUTES):
+        return None  # Directly requested service content keeps its own contract.
     message = update.get("message") or {}
     recipient = message.get("recipient") or {}
     if recipient.get("chat_type") not in {None, "dialog"}:

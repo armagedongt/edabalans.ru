@@ -76,7 +76,7 @@ EVENT_LABELS = {
     "intensive_onepage_progress": "Просмотр текста интенсива",
     "intensive_onepage_section": "Увидел раздел интенсива",
     "intensive_onepage_end": "Увидел конец интенсива",
-    "intensive_onepage_messenger_click": "Нажал кнопку канала в интенсиве",
+    "intensive_onepage_messenger_click": "Нажал кнопку мессенджера в статье",
     "page_progress": "Читал страницу",
     "video_engaged": "Начал смотреть видео",
     "video_progress": "Смотрел видео",
