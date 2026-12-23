@@ -383,5 +383,5 @@
 И давайте делать нашу страну чуточку легче, если вы понимаете, о чём я))
 
 > [!LINK] В строку
-> [Telegram](https://t.me/Fitness_Talks)
+> [Telegram](https://t.me/Fitness_Talks/260)
 > [Открыть MAX](https://max.ru/id230409966750_bot?start=izlist)
