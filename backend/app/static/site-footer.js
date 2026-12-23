@@ -89,6 +89,11 @@
     '.eb-footer a{color:inherit;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;border:0}',
     '.eb-footer a:hover{opacity:.72}',
     '.eb-footer a:focus-visible{outline:2px solid currentColor;outline-offset:3px}',
+    '.eb-footer.eb-footer--advertising{--eb-footer-gap:12px;color:#596574;font:400 11px/1.45 var(--ed-font-body,Manrope,Arial,sans-serif)}',
+    '.eb-footer--advertising .eb-footer__inner{padding:0 0 12px;text-align:center}',
+    '.eb-footer--advertising .eb-footer__inner:before,.eb-footer--advertising .eb-footer__inner:after{display:none}',
+    '.eb-footer--advertising p{margin:0}',
+    '.eb-footer--advertising a{text-underline-offset:2px}',
     '.eb-footer--private{color:var(--ed-app-muted,#7b8094);font-family:var(--ed-font-body, Manrope, Arial, sans-serif)}',
     '.eb-footer__row{display:grid;gap:3px;text-align:center;align-items:start}',
     '.eb-footer__row p{margin:0;font:inherit;color:inherit}',
@@ -317,6 +322,9 @@
   }
 
   function footerMarkup(mode) {
+    if (mode === 'advertising') return '<footer class="eb-footer eb-footer--advertising" aria-label="Подвал сайта"><div class="eb-footer__inner">' +
+      '<p>ИП Воронцов · ИНН 230409966750</p><p>Не является медицинской услугой.</p><p>' +
+      link(LINKS.privacy, 'Политика обработки персональных данных') + '</p></div></footer>';
     if (mode === 'private-app-inline') return appInlineMarkup();
     if (mode === 'private-two-line') return privateTwoLineMarkup();
     if (mode === 'private') return privateTwoLineMarkup();
@@ -353,7 +361,7 @@
 
   function modeFor(root, requestedMode) {
     var variant = requestedMode || root.getAttribute('data-edabalans-footer');
-    if (variant === 'private-app-inline' || variant === 'private-two-line' || variant === 'private-compact' || variant === 'private-legacy' || variant === 'public-adaptive' || PUBLIC_MOBILE.includes(variant)) return variant;
+    if (variant === 'advertising' || variant === 'private-app-inline' || variant === 'private-two-line' || variant === 'private-compact' || variant === 'private-legacy' || variant === 'public-adaptive' || PUBLIC_MOBILE.includes(variant)) return variant;
     if (requestedMode === 'private') return 'private';
     if (requestedMode === 'public') return 'public';
     return root.getAttribute('data-edabalans-footer') === 'private' ? 'private' : 'public';

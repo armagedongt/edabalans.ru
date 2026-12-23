@@ -225,7 +225,10 @@ try {
 
   for (const width of [360, 430, 768, 1440]) {
     const { context, page } = await landing({ viewport: { width, height: width < 900 ? 900 : 1000 } })
-    await page.locator('.eb-footer').waitFor()
+    await page.locator('.eb-footer--advertising').waitFor()
+    const footer = page.locator('.eb-footer--advertising')
+    if (JSON.stringify(await footer.locator('p').allTextContents()) !== JSON.stringify(['ИП Воронцов · ИНН 230409966750', 'Не является медицинской услугой.', 'Политика обработки персональных данных'])) throw new Error('Advertising footer text differs')
+    if (await footer.locator('a').count() !== 1 || !((await footer.locator('a').getAttribute('href')) || '').endsWith('/legal/privacy')) throw new Error('Advertising footer requires only the privacy link')
     const fit = await page.evaluate(() => {
       const root = document.querySelector('#edb-direct-intensive-v1')
       const accent = document.querySelector('.edb-di-hero-accent')

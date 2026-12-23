@@ -85,7 +85,7 @@
   #edb-direct-intensive-v1 .edb-di-qr-option:not([aria-selected="true"]) .edb-di-qr-code{filter:blur(4px) grayscale(1) contrast(.72);opacity:.68}
   #edb-direct-intensive-v1 .edb-di-qr-cover{position:absolute;inset:0;display:grid;place-items:center;padding:28px;background:rgba(244,250,254,.36);color:#233947;font:800 20px/1.25 var(--ed-font-body, Manrope, Arial, sans-serif);text-align:center;text-wrap:balance;backdrop-filter:blur(.5px);transition:opacity .18s ease}
   #edb-direct-intensive-v1 .edb-di-qr-option[aria-selected="true"] .edb-di-qr-cover{opacity:0;pointer-events:none}
-  #edb-direct-intensive-v1 .edb-di-disclaimer{margin:16px 0 0;text-align:center;font-size:var(--ed-label-size,14px)}
+  #edb-direct-intensive-v1 .edb-di-final-cta+.edb-di-final-cta{margin-top:0}
   #edb-direct-intensive-v1 [data-edabalans-site-footer]{--eb-footer-gutter:calc(var(--edb-page-gutter) * 2)}
 
 
@@ -152,7 +152,8 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
       reason:[{text:'Если худеть только на силе воли, конечно, она будет быстро заканчиваться! Поэтому…'}],
       accent:'Пора менять подход!',
       body:[[{text:'Научитесь, как с помощью изменения пищевых привычек и небольших перестановок в питании сделать похудение проще — чтобы силы воли понадобилось меньше!'}]],
-      finalCta:[{text:'Читайте мою подробную статью, как это сделать! 👇'}],
+      finalCta:[{text:'Читайте бесплатную инструкцию «Как сделать похудение проще».'}],
+      finalCtaDescription:[{text:'Три шага к комфортному похудению, которые вы зря игнорируете. Практические задания внутри.'}],
       ctaLeadLines:[],
       splitArrows:false,
       actionsMode:'inline',
@@ -192,7 +193,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
     : rich(point);
   const pointList=points.length?`<ul class="edb-di-list${CONTENT.listKind==='checks'?' edb-di-list--checks':''}">${points.map(point=>`<li class="edb-di-item">${pointContent(point)}</li>`).join('')}</ul>`:'';
   const afterList=paragraph(CONTENT.afterList,'edb-di-after-list');
-  const finalCta=paragraph(CONTENT.finalCta,'edb-di-final-cta');
+  const finalCta=paragraph(CONTENT.finalCta,'edb-di-final-cta')+paragraph(CONTENT.finalCtaDescription,'edb-di-final-cta');
   const HERO_HTML=`<span class="edb-di-hero-accent">${esc(CONTENT.accent)}</span>`;
   const plainOpening=`<h1 class="edb-di-section-lead edb-di-opening-heading">${esc(CONTENT.intro[0].text.trim())}</h1>${paragraph(CONTENT.intro.slice(1))}${paragraph(CONTENT.reason,'edb-di-offer')}`;
   const openingHtml=CONTENT.openingStyle==='plain'
@@ -220,7 +221,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
   const inlineTelegramNote=usesOriginalInlineActions?'только с VPN':CONTENT.telegramNote;
   root.dataset.landingVariant=ACTIVE_VARIANT;
   root.dataset.actionsMode=CONTENT.actionsMode||'sticky';
-  root.innerHTML=`<main class="edb-di-shell"><section class="edb-di-hero-stage">${openingHtml}${(CONTENT.body||[]).map(item=>paragraph(item,'edb-di-offer')).join('')}${paragraph(CONTENT.offer,'edb-di-offer')}${finalCta}</section>${pointList}${afterList}${ctaLead}<div class="edb-di-actions edb-di-actions--inline">${button('telegram',CONTENT.telegramLabel,CONTENT.links.telegramUrl,inlineTelegramNote,'primary',usesOriginalInlineActions?'below':'inside')}${button('max',CONTENT.maxLabel,CONTENT.links.maxUrl)}</div><section class="edb-di-qr" aria-label="QR-коды мессенджеров"><p class="edb-di-qr-intro">Если на компьютере нет мессенджера, отсканируйте QR-код телефоном.</p><div class="edb-di-qr-options" role="listbox" aria-label="Выберите мессенджер">${qrOption('telegram',CONTENT.telegramLabel,true)}${qrOption('max',CONTENT.maxLabel,false)}</div></section><p class="edb-di-disclaimer">Не медицинская услуга</p></main><div data-edabalans-site-footer></div><nav class="edb-di-sticky-actions" aria-label="Открыть интенсив в мессенджере">${button('telegram',CONTENT.telegramLabel,CONTENT.links.telegramUrl,CONTENT.telegramNote,'sticky')}${button('max',CONTENT.maxLabel,CONTENT.links.maxUrl,'','sticky')}</nav>`;
+  root.innerHTML=`<main class="edb-di-shell"><section class="edb-di-hero-stage">${openingHtml}${(CONTENT.body||[]).map(item=>paragraph(item,'edb-di-offer')).join('')}${paragraph(CONTENT.offer,'edb-di-offer')}${finalCta}</section>${pointList}${afterList}${ctaLead}<div class="edb-di-actions edb-di-actions--inline">${button('telegram',CONTENT.telegramLabel,CONTENT.links.telegramUrl,inlineTelegramNote,'primary',usesOriginalInlineActions?'below':'inside')}${button('max',CONTENT.maxLabel,CONTENT.links.maxUrl)}</div><section class="edb-di-qr" aria-label="QR-коды мессенджеров"><p class="edb-di-qr-intro">Если на компьютере нет мессенджера, отсканируйте QR-код телефоном.</p><div class="edb-di-qr-options" role="listbox" aria-label="Выберите мессенджер">${qrOption('telegram',CONTENT.telegramLabel,true)}${qrOption('max',CONTENT.maxLabel,false)}</div></section></main><div data-edabalans-site-footer data-edabalans-footer="advertising"></div><nav class="edb-di-sticky-actions" aria-label="Открыть интенсив в мессенджере">${button('telegram',CONTENT.telegramLabel,CONTENT.links.telegramUrl,CONTENT.telegramNote,'sticky')}${button('max',CONTENT.maxLabel,CONTENT.links.maxUrl,'','sticky')}</nav>`;
 
   let robots=document.head&&document.head.querySelector('meta[name="robots"]');
   if(!robots&&document.head){robots=document.createElement('meta');robots.name='robots';document.head.appendChild(robots)}

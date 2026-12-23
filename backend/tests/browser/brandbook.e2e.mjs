@@ -177,7 +177,7 @@ try {
       if(baseline.has(width))await screenshot(page,width+'-messenger-entry',messengerSection);
       const footerSection=page.locator('#footers');
       const currentSamples=footerSection.locator('#footer-current [data-footer-sample]');
-      assert.equal(await currentSamples.count(),3);
+      assert.equal(await currentSamples.count(),4);
       assert.equal(await footerSection.locator('#footer-alternatives iframe').count(),0);
       for(const sample of await currentSamples.all()){
         const mode=await sample.getAttribute('data-footer-sample');

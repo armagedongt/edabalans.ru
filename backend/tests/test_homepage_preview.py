@@ -1656,7 +1656,7 @@ def test_direct_intensive_preview_is_a_t123_ready_noindex_landing() -> None:
     assert "👇 и меняйтесь прямо сейчас 👇" in response.text
     assert "В нём вы узнаете:" not in response.text
     assert "Вы узнаете:" not in response.text
-    assert "Не медицинская услуга" in response.text
+    assert 'data-edabalans-footer="advertising"' in response.text
     assert "data-edabalans-site-footer" in response.text
     assert "footerScript.src = appOrigin + '/site-footer.js'" in response.text
     assert "telegramNote:'Только с VPN'" in response.text
@@ -1718,7 +1718,8 @@ def test_direct_intensive_preview_contains_controlled_copy_variants() -> None:
     assert "это не ваша личная черта как личности.'" in response.text
     assert "Это просто недостаток навыков, как жить в условиях похудения." in response.text
     assert "сделать похудение проще — чтобы силы воли понадобилось меньше!" in response.text
-    assert "Читайте мою подробную статью, как это сделать!" in response.text
+    assert "Читайте бесплатную инструкцию «Как сделать похудение проще»." in response.text
+    assert "Три шага к комфортному похудению, которые вы зря игнорируете. Практические задания внутри." in response.text
     assert "openingStyle:'hero-split'" in response.text
     assert "edb-di-hero-split" in response.text
     assert "splitArrows:false" in response.text
