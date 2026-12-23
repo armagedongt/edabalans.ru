@@ -1,5 +1,6 @@
 import hashlib
 import os
+import re
 
 import pytest
 
@@ -95,7 +96,8 @@ def test_invalid_intensive_source_does_not_write_to_github(client, bad_source):
     elif bad_source == "missing_marker":
         content = content.replace("<!-- intensive:reading:end -->", "", 1)
     elif bad_source == "invalid_channel_pair":
-        content = content.replace("> [Telegram](https://t.me/Fitness_Talks)", "> [Telegram]()", 1)
+        content, replacements = re.subn(r"(?m)^> \[Telegram\]\([^\n)]*\)$", "> [Telegram]()", content, count=1)
+        assert replacements == 1
     elif bad_source == "reordered_markers":
         content = content.replace("intensive:comparison-balanced:start", "TEMP", 1).replace(
             "intensive:comparison-balanced:end", "intensive:comparison-balanced:start", 1).replace(
