@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
@@ -79,6 +79,30 @@ def _with_source_context(target: str, source_context: str) -> str:
     ]
     query.append(("source_context", source_context))
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+
+
+def bind_homepage_visit(
+    db: Session, request: Request, settings: Settings, html: str
+) -> HTMLResponse:
+    token = request.query_params["i"]
+    row = access_token_row(db, token)
+    headers = {"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer"}
+    if row is None:
+        return HTMLResponse(html, headers=headers)
+    context = issue_checkout_source_context(settings.app_auth_secret, row)
+    # Pass only the signed checkout context to the page, never the reader token.
+    script = (
+        '<script>window.EdabalansCheckoutSourceContext="' + context + '";'
+        'const personalHomepageUrl = new URL(location.href);'
+        'personalHomepageUrl.searchParams.delete("i");'
+        'history.replaceState(history.state, "", personalHomepageUrl.href);</script>'
+    )
+    response = HTMLResponse(html.replace("</head>", script + "</head>", 1), headers=headers)
+    _record(db, request, row, event_type="personal_masterclass_link_open", destination="masterclass_site")
+    db.commit()
+    attach_personal_browser(db, request, response, settings.app_auth_secret, token)
+    recognize_reader(db, request, response, settings.app_auth_secret, token)
+    return response
 
 
 @router.get("/m/{token}", include_in_schema=False)

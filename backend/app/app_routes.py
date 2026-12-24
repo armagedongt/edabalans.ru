@@ -528,7 +528,11 @@ def homepage_release_candidate_preview(embed: str | None = Query(default=None),
 
 
 @router.get("/", include_in_schema=False)
-def public_homepage(db: Session = Depends(get_db)) -> HTMLResponse:
+def public_homepage(
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
     response = homepage_preview_response(
         STATIC_DIR / "homepage-preview" / "release-candidate.html", None, db,
     )
@@ -540,7 +544,12 @@ def public_homepage(db: Session = Depends(get_db)) -> HTMLResponse:
         'data-pricing-endpoint="/api/pricing/site/preview"',
         'data-pricing-endpoint="/api/pricing/site"',
     )
-    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+    response = HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+    if request.query_params.get("entry") == "bot" and request.query_params.get("i"):
+        from app.personal_tracking_routes import bind_homepage_visit
+
+        return bind_homepage_visit(db, request, settings, html)
+    return response
 
 
 @router.get("/preview/homepage-version/{version_id}", include_in_schema=False)

@@ -5,7 +5,7 @@ import hashlib
 import uuid
 from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
-from urllib.parse import quote, urlencode, urlsplit, urlunsplit
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -64,12 +64,11 @@ def personal_tracking_values(
         public_url=public_url,
     )
     token = intensive_token(str(row.id))
-    parts = urlsplit(tracking_base_url)
-    root = urlunsplit((parts.scheme, parts.netloc, "", "", "")).rstrip("/")
-    encoded = quote(token, safe="")
+    parts = urlsplit(intensive_url)
+    homepage = urlunsplit((parts.scheme, parts.netloc, "/", parts.query, ""))
     values = {
         "personal_intensive_url": intensive_url,
-        "personal_masterclass_url": f"{root}/m/{encoded}",
+        "personal_masterclass_url": homepage,
     }
     for day in range(1, 5):
         values[f"personal_intensive_day_{day}_url"] = intensive_access_url(
@@ -82,7 +81,7 @@ def personal_tracking_values(
         if post_number < 1 or post_number > 9_999_999:
             raise ValueError("invalid Telegram channel post number")
         values[f"personal_channel_post_{post_number}_url"] = (
-            f"{root}/p/{post_number}/{encoded}"
+            f"https://t.me/Fitness_Talks/{post_number}"
         )
     return values
 

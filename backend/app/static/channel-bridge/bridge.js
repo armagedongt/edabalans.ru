@@ -6,6 +6,7 @@
   const button = document.getElementById('open-post');
   const app = window.Telegram && window.Telegram.WebApp;
   let navigationRequested = false;
+  let verified = false;
   button.href = target;
 
   function record(event, granted) {
@@ -66,25 +67,41 @@
   button.addEventListener('click', function () {
     // Let the link navigate even if the Telegram SDK silently ignores a command.
     navigationRequested = true;
-    record('channel_open_requested');
+    if (verified) record('channel_open_requested');
   });
   app.ready();
 
-  const controller = new AbortController();
-  const timer = setTimeout(function () { controller.abort(); }, 3000);
-  fetch('/apps/channel-bridge/verify', {
-    method: 'POST',
-    credentials: 'omit',
-    cache: 'no-store',
-    referrerPolicy: 'no-referrer',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ init_data: app.initData }),
-    signal: controller.signal
-  }).then(function (response) {
-    if (!response.ok) throw Object.assign(new Error('Verification unavailable'), {status: response.status});
-    return response.json();
+  async function verify(timeout) {
+    const controller = new AbortController();
+    const timer = setTimeout(function () { controller.abort(); }, timeout);
+    try {
+      const response = await fetch('/apps/channel-bridge/verify', {
+        method: 'POST',
+        credentials: 'omit',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ init_data: app.initData }),
+        signal: controller.signal
+      });
+      if (!response.ok) throw Object.assign(new Error('Verification unavailable'), {status: response.status});
+      return await response.json();
+    } catch (error) {
+      if (!controller.signal.aborted) throw error;
+      throw Object.assign(new Error('Bridge verification timed out'), {status: 504});
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  verify(3000).catch(function (error) {
+    // The server reuses the first verified visit for the same signed launch.
+    if (error.status !== 504 || navigationRequested) throw error;
+    return verify(6000);
   }).then(function (data) {
+    if (navigationRequested) return;
     if (typeof data.destination !== 'string' || !/^https:\/\/t\.me\/Fitness_Talks\/[1-9][0-9]*$/.test(data.destination)) throw new Error('Unexpected destination');
+    verified = true;
     target = data.destination;
     button.href = target;
     const user = app.initDataUnsafe && app.initDataUnsafe.user;
@@ -92,10 +109,8 @@
     continueToChannel(data.request_write_access === true && !alreadyAllowed);
   }).catch(function (error) {
     if (!navigationRequested) {
-      const failure = controller.signal.aborted
-        ? Object.assign(new Error('Bridge verification timed out'), {status: 504}) : error;
-      window.EdabalansBrowserErrors?.report('bridge-open', failure, {surface: 'channel-bridge'});
+      window.EdabalansBrowserErrors?.report('bridge-open', error, {surface: 'channel-bridge'});
       status.textContent = 'Если канал не открылся, нажмите «Открыть канал».';
     }
-  }).finally(function () { clearTimeout(timer); });
+  });
 }());

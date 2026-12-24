@@ -46,6 +46,9 @@ async function run({ inTelegram = true, verify = 'ok', navigationError = false, 
     fetch: async (url, options) => {
       if (url.endsWith('/event')) {observations.push(JSON.parse(options.body)); if(analyticsFailure) throw new Error('Analytics offline'); return {ok:true};}
       calls.push(['verify', url, options]);
+      if (verify === 'timeout' && calls.filter(x => x[0] === 'verify').length === 1) {
+        return {ok: false, status: 504};
+      }
       if (verify === 'network') throw new Error('Offline');
       return { ok: verify !== 'unauthorized', json: async () => ({ destination: verify === 'wrong-target' ? 'https://example.com' : serverTarget, request_write_access: requestWriteAccess }) };
     }
@@ -133,6 +136,13 @@ test('ordinary browser retains a direct link without identifying or navigating a
   assert.equal(result.button.href, target);
 });
 
+test('a verification timeout retries the signed launch and closes desktop once', async () => {
+  const result = await run({verify: 'timeout', startParam: 'U-test'});
+  assert.equal(result.calls.filter(x => x[0] === 'verify').length, 2);
+  assert.deepEqual(result.calls.filter(x => x[0] === 'open'), [['open', target]]);
+  assert.equal(result.calls.filter(x => x === 'close').length, 1);
+});
+
 for (const verify of ['network', 'unauthorized', 'wrong-target']) {
   test(`${verify}: offers manual navigation without an automatic retry`, async () => {
     const result = await run({ verify });
@@ -140,6 +150,7 @@ for (const verify of ['network', 'unauthorized', 'wrong-target']) {
     assert.match(result.status.textContent, /Открыть канал/);
     result.listeners.click({ preventDefault() { assert.fail('Manual link was intercepted'); } });
     assert.equal(result.button.href, target);
+    assert.deepEqual(result.observations, []);
     assert.equal(result.calls.includes('close'), false);
   });
 }

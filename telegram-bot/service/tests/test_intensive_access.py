@@ -110,11 +110,10 @@ def test_personal_destinations_reuse_one_opaque_code(tmp_path):
         )
 
         intensive_code = parse_qs(urlparse(values["personal_intensive_url"]).query)["i"][0]
-        masterclass_code = urlparse(values["personal_masterclass_url"]).path.rsplit("/", 1)[-1]
-        post_code = urlparse(values["personal_channel_post_260_url"]).path.rsplit("/", 1)[-1]
-        assert intensive_code == masterclass_code == post_code
-        assert urlparse(values["personal_masterclass_url"]).netloc == "go.похудение-это-есть.рф"
-        assert urlparse(values["personal_channel_post_260_url"]).netloc == "go.похудение-это-есть.рф"
+        assert values["personal_masterclass_url"] == (
+            f"https://edabalans.ru/?i={intensive_code}&from=tg&entry=bot"
+        )
+        assert values["personal_channel_post_260_url"] == "https://t.me/Fitness_Talks/260"
         assert values["personal_intensive_url"] == (
             f"https://edabalans.ru/intensive?i={intensive_code}&from=tg&entry=bot"
         )
@@ -122,8 +121,8 @@ def test_personal_destinations_reuse_one_opaque_code(tmp_path):
             assert values[f"personal_intensive_day_{day}_url"] == (
                 f"https://edabalans.ru/intensive/day-{day}?i={intensive_code}&from=tg&entry=bot"
             )
-        assert values["personal_channel_post_732_url"].endswith(f"/p/732/{intensive_code}")
-        assert values["personal_channel_post_734_url"].endswith(f"/p/734/{intensive_code}")
+        assert values["personal_channel_post_732_url"] == "https://t.me/Fitness_Talks/732"
+        assert values["personal_channel_post_734_url"] == "https://t.me/Fitness_Talks/734"
         assert session.query(MessengerLinkToken).count() == 1
 
 

@@ -58,6 +58,23 @@ def issue(factory: sessionmaker[Session], platform: str) -> str:
         return token
 
 
+def test_direct_homepage_binds_checkout_and_reader_without_redirect():
+    client, factory = make_client()
+    token = issue(factory, "max")
+    response = client.get(f"/?i={token}&entry=bot&from=tg&utm_content=W1", follow_redirects=False)
+    assert response.status_code == 200
+    assert "no-store" in response.headers["cache-control"]
+    assert COOKIE in response.cookies
+    context = response.text.split('window.EdabalansCheckoutSourceContext="')[1].split('"')[0]
+    with factory() as db:
+        row = checkout_source_context_row(db, "test-secret", context)
+        event = db.scalar(select(AttributionEvent))
+        assert event.user_id == row.user_id
+        assert event.source_raw == "max"
+        assert event.utm_content == "W1"
+    assert client.get("/?i=bad&entry=bot").status_code == 200
+
+
 def test_personal_masterclass_link_records_trusted_platform() -> None:
     client, factory = make_client()
     token = issue(factory, "max")

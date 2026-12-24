@@ -77,7 +77,7 @@ def test_personalized_delivery_resolves_body_and_button_with_same_code(tmp_path)
         assert "{{personal_" not in str(configuration)
         intensive_url = rendered.body_source.removeprefix("Интенсив: ")
         intensive_code = parse_qs(urlparse(intensive_url).query)["i"][0]
-        masterclass_code = configuration["buttons"][0]["url"].rsplit("/", 1)[-1]
+        masterclass_code = parse_qs(urlparse(configuration["buttons"][0]["url"]).query)["i"][0]
         assert intensive_code == masterclass_code
         assert len(intensive_code) == 9
         assert intensive_url == f"https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/intensive?i={intensive_code}&from=tg&entry=bot"
@@ -124,7 +124,7 @@ def test_personalized_delivery_binds_links_to_max_contact(tmp_path):
         assert token.platform == "max"
         intensive_url = rendered.body_source.removeprefix("Интенсив: ")
         intensive_code = parse_qs(urlparse(intensive_url).query)["i"][0]
-        assert configuration["buttons"][0]["url"].endswith(intensive_code)
+        assert parse_qs(urlparse(configuration["buttons"][0]["url"]).query)["i"] == [intensive_code]
         assert intensive_url == f"https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/intensive?i={intensive_code}&from=max&entry=bot"
 
 
