@@ -849,7 +849,7 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
   padding-inline:7px;
   border-right:1px solid var(--st-accent-line);
   background:var(--st-accent-soft);
-  color:var(--st-accent);
+  color:#000;
   font-size:16px;
   white-space:nowrap;
 }
@@ -1320,8 +1320,10 @@ body > #strength-app:has(> .st-history-bottom-bar) > [data-edabalans-footer="pri
 #strength-app .st-overview-separator{flex:none;color:#718395;font-size:16px;font-weight:400}
 
 #strength-app .st-guided-workout-identity{display:flex;align-items:center;gap:8px;min-width:0}
+#strength-app .st-overview-identity .st-modal-title,
+#strength-app .st-guided-workout-identity strong{color:#000}
 #strength-app .st-guided-workout-identity strong{
-  flex:none;font:800 19px/1.2 var(--ed-font-body,Manrope,sans-serif);color:var(--st-text);
+  flex:none;font:800 19px/1.2 var(--ed-font-body,Manrope,sans-serif);
 }
 #strength-app .st-guided-workout-identity .st-overview-template-caption{flex:1}
 

@@ -131,7 +131,8 @@ for(const [width,mode,failure] of cases){
   const width=()=>axis.evaluate(node=>node.scrollWidth);
   await cards.first().waitFor();
   assert.equal(await dates.count(),72,'every date is available before its card mounts');
-  assert.equal(await dates.last().locator('.st-journal-date-text').inputValue(),'11 окт | Вс');
+  assert.equal(await dates.last().locator('.st-journal-date-text').inputValue(),'11 окт / Вс');
+  assert.equal(await dates.last().locator('.st-workout-number-label').evaluate(el=>getComputedStyle(el).color),'rgb(0, 0, 0)');
   assert(await cards.count()<await dates.count(),'the full journal has not been built');
   assert.equal(await oldest.count(),0,'distant exercise is deferred');
   const initialWidth=await width();
@@ -222,7 +223,7 @@ for(const [width,mode,failure] of cases){
    await toolbar.screenshot({path:out+'/header-'+mode+'-'+width+'.png'});
   }
   if(mode==='prefetched'){
-   assert.equal(await page.locator('.st-date-track .st-journal-date-text').last().inputValue(),'12 окт | Пн');
+   assert.equal(await page.locator('.st-date-track .st-journal-date-text').last().inputValue(),'12 окт / Пн');
    await selectJournalMode(page,'workouts');
    await page.waitForFunction(()=>['[data-axis="workouts"]','.st-history-bottom-bar'].every(selector=>{
     const node=document.querySelector(selector);
