@@ -136,6 +136,10 @@ for(const [width,mode,failure] of cases){
   assert.equal(await width(),initialWidth,'loading old cards keeps the horizontal extent');
   assert.equal(await axis.evaluate(node=>node.scrollLeft),0,'loading old cards keeps the scroll position');
   assert.equal(reads.length,readsBeforeScroll,'scrolling does not request strength data');
+  await page.goto('http://127.0.0.1:8823/training');
+  await cards.first().waitFor();
+  assert(await cards.count()<await dates.count(),'long history uses the window by default');
+  assert.equal(await width(),initialWidth);
   await page.goto('http://127.0.0.1:8823/training?journal_window=0');
   await cards.last().waitFor();
   assert.equal(await cards.count(),72,'the explicit switch restores the full render');

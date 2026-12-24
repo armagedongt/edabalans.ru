@@ -4015,6 +4015,8 @@ function renderClient(){
   if(rememberJournalPosition)rememberJournalPosition();
   root.dataset.journalView='unified';
   app.journalLayout=buildJournalLayout();
+  journalWindowEnabled=journalWindowOverride==='1'||(journalWindowOverride!=='0'&&
+    journalWindowDefault&&app.journalLayout.indices.length>=journalWindowThreshold);
   journalSlots=[];
   if(app.journalView!=='workouts'&&app.journalLayout.indices.indexOf(app.selectedIndex)<0){app.selectedIndex=app.journalLayout.indices.length?app.journalLayout.indices[app.journalLayout.indices.length-1]:-1;}
   root.dataset.compact=String(app.journalView==='exercise');
@@ -4173,8 +4175,9 @@ function renderJournalModeControls(){
 }
 
 const journalWindowOverride = new URLSearchParams(location.search).get('journal_window');
-const journalWindowDefault = false;
-const journalWindowEnabled = journalWindowOverride === '1' || (journalWindowOverride !== '0' && journalWindowDefault);
+const journalWindowDefault = true;
+const journalWindowThreshold = 24;
+let journalWindowEnabled = false;
 let journalSlots = [];
 
 const guidedOverride = new URLSearchParams(location.search).get('guided_start');
@@ -4678,16 +4681,14 @@ function renderWorkoutColumns(){
     if(!catalog.has(id))catalog.set(id,item);
   }
   const previousFacts=new Map();
-  if(!journalWindowEnabled){
-    const latestFact=new Map();
-    for(const day of sessions){
-      for(const exercise of day.exercises){
-        previousFacts.set(exercise,latestFact.get(String(exercise.id))||null);
-      }
-      for(const exercise of day.exercises){
-        if(exercise.sets.some(set=>!blank(set.factWeight)||!blank(set.factReps))){
-          latestFact.set(String(exercise.id),exercise);
-        }
+  const latestFact=new Map();
+  for(const day of sessions){
+    for(const exercise of day.exercises){
+      previousFacts.set(exercise,latestFact.get(String(exercise.id))||null);
+    }
+    for(const exercise of day.exercises){
+      if(exercise.sets.some(set=>!blank(set.factWeight)||!blank(set.factReps))){
+        latestFact.set(String(exercise.id),exercise);
       }
     }
   }
