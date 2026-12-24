@@ -1,5 +1,5 @@
 {
-  "package_version": "2.10.41-20261220",
+  "package_version": "2.10.42-20261224",
   "files": [
     {
       "path": "content/author-voice/skill/edabalans-neuroslop-auditor/SKILL.md",
@@ -63,7 +63,7 @@
     },
     {
       "path": "docs/knowledge-base/CONTENT_COLLABORATION_STANDARD.md",
-      "sha256": "cce09c44c431034f85e962f1543b4e9f8f54bd6e7e5eb0a536d578d3d04fc6e4"
+      "sha256": "1434c84d4ec5bfb88c90222ff282f8062774e93efc099d06b331e206a7492cf0"
     },
     {
       "path": "content/author-voice/platform-adaptation-v1.md",
