@@ -70,7 +70,12 @@ for(const [width,mode,failure] of cases){
    if(mode==='prefetched'||mode==='window'){
     const history=Array.from({length:mode==='window'?72:12},(_,i)=>({session_id:'scale-'+i,session_number:i+1,workout_type:2,date:mode==='window'?new Date(Date.UTC(2026,7,1+i)).toISOString().slice(0,10):'2026-10-'+String(i+1).padStart(2,'0')}));
     const workout={selected_type:type,version:1,workout_types:[{workout_type:1,title:manager?'Длинное название шаблона':'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.full_name,source:'base',active:true,sort_order:1,energy_category:'light',energy_unit:'reps'}],sessions:u.searchParams.has('catalog_only')?[]:history,session_exercises:history.map(session=>({session_id:session.session_id,exercise_id:guide.code,exercise_name:guide.full_name,sort_order:1})),sets:history.flatMap((session,i)=>Array.from({length:4},(_,n)=>({session_id:session.session_id,exercise_id:guide.code,set_number:n+1,plan_weight:i===0?100.25:60,plan_reps:i===0?100:10,fact_weight:i<11?(i===0?100.25:60):'',fact_reps:i<11?(i===0?100:10):'',rpe:i<11?8:''})))};
-    if(mixedHistory){
+    if(mode==='window'&&mixedHistory){
+     history.splice(47);
+     history.slice(0,23).forEach(session=>session.workout_type=1);
+     workout.session_exercises=workout.session_exercises.slice(0,47);
+     workout.sets=workout.sets.slice(0,47*4);
+    }else if(mixedHistory){
      history[0].date='2026-12-09';
      history[10].date='2026-12-10';
      history[10].workout_type=1;
@@ -144,6 +149,35 @@ for(const [width,mode,failure] of cases){
   await cards.last().waitFor();
   assert.equal(await cards.count(),72,'the explicit switch restores the full render');
   assert.equal(await width(),initialWidth,'both modes reserve the same horizontal space');
+  mixedHistory=true;
+  await page.goto('http://127.0.0.1:8823/training');
+  await cards.first().waitFor();
+  assert.equal(await dates.count(),24);
+  assert(await cards.count()<24,'the selected template uses progressive rendering at 24 workouts');
+  await page.locator('.st-template-select > summary').click();
+  await page.locator('.st-template-options').getByRole('button',{name:'Верх',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('.st-date-track [data-workout-header]').length===23);
+  assert.equal(await cards.count(),23,'all 23 workouts of the shorter template render immediately');
+  await selectJournalMode(page,'workouts');
+  assert.equal(await dates.count(),47);
+  assert(await cards.count()<47,'the combined view checks its own length');
+  await page.route('**/api/apps/strength**',async route=>{
+   if(route.request().method()!=='POST')return route.fallback();
+   const {session}=route.request().postDataJSON();
+   return route.fulfill({json:{ok:true,version:2,session}});
+  });
+  const field=(index,name)=>axis.locator('article[data-session-index="'+index+'"] [data-field="'+name+'"]').first();
+  await axis.evaluate(node=>{node.scrollLeft=0;});
+  const fact=field(11,'factWeight');
+  await fact.waitFor();
+  assert.equal(await field(30,'planWeight').count(),0,'the distant card is still deferred');
+  await fact.fill('50');
+  await fact.press('Tab');
+  assert(await field(12,'planWeight').evaluate(input=>input.classList.contains('plan-up')));
+  await axis.locator('[data-journal-slot][data-session-index="30"]').scrollIntoViewIfNeeded();
+  await field(30,'planWeight').waitFor({timeout:5000});
+  assert(await field(30,'planWeight').evaluate(input=>input.classList.contains('plan-up')),
+   'a deferred plan compares against the newly entered previous fact');
   assert.deepEqual(errors,[]);
   await context.close();
   continue;

@@ -4681,14 +4681,16 @@ function renderWorkoutColumns(){
     if(!catalog.has(id))catalog.set(id,item);
   }
   const previousFacts=new Map();
-  const latestFact=new Map();
-  for(const day of sessions){
-    for(const exercise of day.exercises){
-      previousFacts.set(exercise,latestFact.get(String(exercise.id))||null);
-    }
-    for(const exercise of day.exercises){
-      if(exercise.sets.some(set=>!blank(set.factWeight)||!blank(set.factReps))){
-        latestFact.set(String(exercise.id),exercise);
+  if(!journalWindowEnabled){
+    const latestFact=new Map();
+    for(const day of sessions){
+      for(const exercise of day.exercises){
+        previousFacts.set(exercise,latestFact.get(String(exercise.id))||null);
+      }
+      for(const exercise of day.exercises){
+        if(exercise.sets.some(set=>!blank(set.factWeight)||!blank(set.factReps))){
+          latestFact.set(String(exercise.id),exercise);
+        }
       }
     }
   }
