@@ -28,7 +28,7 @@ async function assertEqualExerciseTools(page){
  assert.deepEqual(tools,[tools[0],tools[0]],'Exercise info and remove buttons have equal bounds');
 }
 const managedClient='00000000-0000-4000-8000-000000000001';
-const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[360,430,768,1440,1919].map(width=>[width,'prefetched','']),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure]),[390,'manager',''],[390,'own-manager',''],[768,'window','']];
+const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[360,430,768,1440,1919].map(width=>[width,'prefetched','']),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure]),[390,'manager',''],[390,'own-manager',''],[768,'manager',''],[1440,'manager',''],[768,'window','']];
 for(const [width,mode,failure] of cases){
  const manager=mode==='manager'||mode==='own-manager';
  console.log('Strength entry case:',JSON.stringify({width,mode,failure}));
@@ -57,7 +57,7 @@ for(const [width,mode,failure] of cases){
   }});
   if(u.pathname==='/api/apps/strength'){
    assert.equal(route.request().method(),'GET','entry performs no writes');const action=u.searchParams.get('action');reads.push(Object.fromEntries(u.searchParams));
-   const user={user_id:'fixture',email:'example@example.test',can_coach:manager};
+   const user={user_id:'fixture',email:'example@example.test',can_coach:manager,can_calculate_progression:manager};
    if(action==='openUser')return route.fulfill({json:{ok:true,user}});
    if(action==='getWorkoutEnergy')return route.fulfill({json:{ok:true,version:1,
     rules:{categories:{light:{seconds:2.5,rest:120,met_points:0}},setup:5,transition:120,preparation:60,finish:60,
@@ -69,7 +69,7 @@ for(const [width,mode,failure] of cases){
    const type=u.searchParams.has('initial')?2:Number(u.searchParams.get('type'));
    if(mode==='prefetched'||mode==='window'){
     const history=Array.from({length:mode==='window'?72:12},(_,i)=>({session_id:'scale-'+i,session_number:i+1,workout_type:2,date:mode==='window'?new Date(Date.UTC(2026,7,1+i)).toISOString().slice(0,10):'2026-10-'+String(i+1).padStart(2,'0')}));
-    const workout={selected_type:type,version:1,workout_types:[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.full_name,source:'base',active:true,sort_order:1,energy_category:'light',energy_unit:'reps'}],sessions:u.searchParams.has('catalog_only')?[]:history,session_exercises:history.map(session=>({session_id:session.session_id,exercise_id:guide.code,exercise_name:guide.full_name,sort_order:1})),sets:history.flatMap((session,i)=>Array.from({length:4},(_,n)=>({session_id:session.session_id,exercise_id:guide.code,set_number:n+1,plan_weight:i===0?100.25:60,plan_reps:i===0?100:10,fact_weight:i<11?(i===0?100.25:60):'',fact_reps:i<11?(i===0?100:10):'',rpe:i<11?8:''})))};
+    const workout={selected_type:type,version:1,workout_types:[{workout_type:1,title:manager?'Длинное название шаблона':'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.full_name,source:'base',active:true,sort_order:1,energy_category:'light',energy_unit:'reps'}],sessions:u.searchParams.has('catalog_only')?[]:history,session_exercises:history.map(session=>({session_id:session.session_id,exercise_id:guide.code,exercise_name:guide.full_name,sort_order:1})),sets:history.flatMap((session,i)=>Array.from({length:4},(_,n)=>({session_id:session.session_id,exercise_id:guide.code,set_number:n+1,plan_weight:i===0?100.25:60,plan_reps:i===0?100:10,fact_weight:i<11?(i===0?100.25:60):'',fact_reps:i<11?(i===0?100:10):'',rpe:i<11?8:''})))};
     if(mixedHistory){
      history[0].date='2026-12-09';
      history[10].date='2026-12-10';
@@ -83,9 +83,9 @@ for(const [width,mode,failure] of cases){
     }
     return route.fulfill({json:{ok:true,user,workout}});
    }
-   return route.fulfill({json:{ok:true,user,workout:{selected_type:type,version:1,workout_types:[{workout_type:1,title:'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.name,short_name:guide.short_name,source:'base',active:true,sort_order:1,guide:guide.guide,media_url:guide.media_url}],sessions:u.searchParams.has('catalog_only')?[]:[{session_id:'last',session_number:7,workout_type:2,date:'2026-10-21'}],session_exercises:[{session_id:'last',exercise_id:guide.code,exercise_name:guide.name,sort_order:1}],sets:[{session_id:'last',exercise_id:guide.code,set_number:1,plan_weight:60,plan_reps:10}]}}});
+   return route.fulfill({json:{ok:true,user,workout:{selected_type:type,version:1,workout_types:[{workout_type:1,title:manager?'Длинное название шаблона':'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.name,short_name:guide.short_name,source:'base',active:true,sort_order:1,guide:guide.guide,media_url:guide.media_url}],sessions:u.searchParams.has('catalog_only')?[]:[{session_id:'last',session_number:7,workout_type:2,date:'2026-10-21'}],session_exercises:[{session_id:'last',exercise_id:guide.code,exercise_name:guide.name,sort_order:1}],sets:[{session_id:'last',exercise_id:guide.code,set_number:1,plan_weight:60,plan_reps:10}]}}});
   }
-  const pathname=u.pathname.replace(/^\/(assets\/)?/,'');const asset=new URL(pathname,root);if(!asset.href.startsWith(root.href))return route.abort();
+  const pathname=u.pathname.replace(/^\/(assets\/)?/,'');const asset=new URL(pathname==='brain-logo.png'?'homepage-preview/favicon-no-outline.png':pathname,root);if(!asset.href.startsWith(root.href))return route.abort();
   try{
    const body=pathname==='apps/strength.html'&&(mode==='prefetched'||mode==='window')
     ? '<script>window.EdabalansAppContext.nativeManager=true;</script>'+fragment
@@ -151,7 +151,7 @@ for(const [width,mode,failure] of cases){
   assert(!reads.some(r=>r.catalog_only==='1'),'opening the journal does not fetch another template catalogue');
   const toolbar=page.locator('.st-session-toolbar');
   assert.deepEqual(exerciseMedia,[],'opening the journal does not download exercise demonstrations');
-  if(manager){
+  if(manager&&width<=700){
    const account=page.locator('.st-journal-account .ed-client-button');
    await account.waitFor();
    const client=await account.boundingBox(),navigation=await toolbar.boundingBox();
@@ -164,8 +164,23 @@ for(const [width,mode,failure] of cases){
   }
   assert(await toolbar.locator('.st-journal-mode-mobile summary').isVisible());
   if(width>700){
-   assert.equal(await toolbar.locator('[data-journal-mode-choice]:visible').count(),mode==='prefetched'?3:2);
-   assert((await toolbar.locator('.st-guided-entry').boundingBox()).height>=38);
+   assert.equal(await toolbar.locator('[data-journal-mode-choice]:visible').count(),(mode==='prefetched'||manager)?3:2);
+   const play=toolbar.locator('.st-guided-entry');
+   const box=await play.boundingBox();
+   assert(box.height>=33&&box.height===box.width);
+   assert.equal(await play.locator('span').isVisible(),false);
+   assert.equal(await toolbar.locator('.st-template-select > summary:visible').count(),1);
+   assert.equal(await toolbar.locator('.st-types').count(),0);
+   assert.equal(await toolbar.locator('.st-desktop-zoom button:visible').count(),2);
+   assert(await toolbar.evaluate(node=>node.scrollWidth<=node.clientWidth+1),'desktop controls fit the available toolbar');
+   if(manager){
+    assert(await toolbar.locator('.st-progression-toggle').isVisible());
+    assert((await toolbar.locator('.st-top-email').boundingBox()).width<=208);
+    await toolbar.locator('.st-template-select > summary').click();
+    await page.screenshot({path:out+'/admin-picker-'+width+'.png',clip:{x:0,y:0,width,height:250}});
+    await toolbar.locator('.st-template-select > summary').click();
+   }
+   await toolbar.screenshot({path:out+'/header-'+mode+'-'+width+'.png'});
   }
   if(mode==='prefetched'){
    await selectJournalMode(page,'workouts');
@@ -192,7 +207,7 @@ for(const [width,mode,failure] of cases){
   console.error('Strength entry readiness failure:',JSON.stringify({width,mode,failure,errors,reads,snapshot}));throw error;
  }
  await page.locator('.ed-loading-screen').waitFor({state:'detached'});
- assert.equal(await page.locator('.st-types .st-type.active:visible,.st-template-select summary:visible').textContent(),'Низ');assert(await page.locator('[data-field=planWeight]').first().isVisible());
+ assert.equal(await page.locator('.st-template-select summary:visible').textContent(),'Низ');assert(await page.locator('[data-field=planWeight]').first().isVisible());
  assert.equal(reads.filter(r=>r.initial==='1').length,(failure==='initial-network'||failure==='initial-timeout')?2:1);assert.equal(reads.filter(r=>r.type==='2'&&!r.initial).length,0);
  assert.equal(await page.locator('#strength-app').evaluate(el=>getComputedStyle(el).visibility),'visible');
  if(failure==='catalog-failure'){
@@ -305,9 +320,14 @@ for(const [width,mode,failure] of cases){
    await page.evaluate(()=>ST.setScale(100));
    const header=await page.locator('.st-top').boundingBox();
    await page.locator('#strength-app .st-journal-mode-mobile summary').click();
-   await page.getByRole('button',{name:'Увеличить масштаб'}).click();
+   await page.locator('.st-journal-mode-mobile').getByRole('button',{name:'Увеличить масштаб'}).click();
    assert.equal(await page.locator('.st-scale-button').inputValue(),'105');
    await page.locator('#strength-app .st-journal-mode-mobile summary').click();
+   await page.locator('.st-desktop-zoom [data-journal-zoom="-5"]').click();
+   assert.equal(await page.locator('.st-scale-button').inputValue(),'100');
+   assert.equal(await page.locator('.st-journal-mode-mobile').getAttribute('open'),null);
+   await page.locator('.st-desktop-zoom [data-journal-zoom="5"]').click();
+   assert.equal(await page.locator('.st-scale-button').inputValue(),'105');
    assert.deepEqual(await page.locator('.st-top').boundingBox(),header,'the scale menu changes the journal without resizing the account header');
    assert.equal(await page.locator('.st-scale-button').isVisible(),false);
 
@@ -430,6 +450,16 @@ for(const [width,mode,failure] of cases){
     }
    }
   }
+ }
+ if(manager&&width>700){
+  const picker=page.locator('.st-template-select > summary');
+  const initial=await picker.boundingBox();
+  assert.equal(await picker.textContent(),'Низ');
+  await picker.click();
+  const title=page.locator('.st-template-options').getByRole('button',{name:'Длинное название шаблона',exact:true});
+  await title.click();
+  await page.waitForFunction(()=>document.querySelector('.st-template-select summary')?.textContent==='Длинное название шаблона');
+  assert.deepEqual(await picker.boundingBox(),initial,'template selection keeps the same position and size');
  }
  if(failure==='catalog-failure')assert.equal(reads.filter(r=>r.catalog_only==='1'&&r.type==='1').length,2);
  assert.deepEqual(errors,[]);

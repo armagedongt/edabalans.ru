@@ -69,6 +69,17 @@ const scenarios=queueAudit?[queueAudit==='editor'?editorScenario:queueAudit==='f
   {label:'catalogue unavailable before first workout',width:350,type:4,expected:null},
   queueScenario,fillScenario,concurrentScenario,editorScenario,
 ];
+async function assertFinishActions(page,width){
+  const actions=page.locator('.st-workout-time-finish .st-modal-actions button');
+  await actions.first().waitFor();
+  const bounds=await actions.evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().toJSON()));
+  assert.equal(bounds.length,3);
+  for(const [index,box] of bounds.entries()){
+    assert(box.height>=44&&box.x===bounds[0].x&&box.width===bounds[0].width);
+    if(index)assert(box.y-bounds[index-1].bottom>=12,'separate finish and cancellation targets');
+  }
+  if(evidence)await page.screenshot({path:path.join(evidence,'finish-'+width+'.png')});
+}
 const browser=await chromium.launch();
 try{
   for(const scenario of scenarios){
@@ -161,6 +172,7 @@ try{
     const toolbar=page.locator('.st-session-toolbar');
     await toolbar.waitFor();
     if(scenario.concurrent){
+      await toolbar.locator('.st-template-select > summary').click();
       await page.getByRole('button',{name:'Добавить тренировку: Верх',exact:true}).click();
       const todayDialog=page.getByRole('dialog',{name:'Сегодняшняя тренировка'});
       if(await todayDialog.isVisible())await todayDialog.getByRole('button',{name:'Новая тренировка',exact:true}).click();
@@ -423,6 +435,7 @@ try{
       await page.waitForFunction(()=>document.querySelector('.st-workout-overview #st-save-state')?.textContent.includes('Сохранено'));
       assert.equal(energyReads,currentEnergyReads,'saving a set uses the rules already loaded');
       await page.getByRole('button',{name:'Завершить',exact:true}).click();
+      await assertFinishActions(page,scenario.width);
       await page.getByRole('button',{name:'Отменить тренировку',exact:true}).click();
       await page.getByText('Введённые результаты и фактическое время будут удалены.',{exact:false}).waitFor();
       const savedCancellation=page.waitForResponse(response=>response.request().method()==='POST'&&
@@ -522,6 +535,7 @@ try{
       await fact.press('Tab');
       await savedFact;
       await page.getByRole('button',{name:'Завершить',exact:true}).click();
+      await assertFinishActions(page,scenario.width);
       const finished=page.waitForResponse(response=>response.request().method()==='POST'&&
         response.request().postDataJSON().session.guided_finished_at!=null);
       await page.getByRole('button',{name:'Без времени',exact:true}).click();
