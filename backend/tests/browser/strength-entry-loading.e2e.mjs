@@ -131,6 +131,7 @@ for(const [width,mode,failure] of cases){
   const width=()=>axis.evaluate(node=>node.scrollWidth);
   await cards.first().waitFor();
   assert.equal(await dates.count(),72,'every date is available before its card mounts');
+  assert.equal(await dates.last().locator('.st-journal-date-text').inputValue(),'11 окт | Вс');
   assert(await cards.count()<await dates.count(),'the full journal has not been built');
   assert.equal(await oldest.count(),0,'distant exercise is deferred');
   const initialWidth=await width();
@@ -221,6 +222,7 @@ for(const [width,mode,failure] of cases){
    await toolbar.screenshot({path:out+'/header-'+mode+'-'+width+'.png'});
   }
   if(mode==='prefetched'){
+   assert.equal(await page.locator('.st-date-track .st-journal-date-text').last().inputValue(),'12 окт | Пн');
    await selectJournalMode(page,'workouts');
    await page.waitForFunction(()=>['[data-axis="workouts"]','.st-history-bottom-bar'].every(selector=>{
     const node=document.querySelector(selector);
@@ -471,17 +473,23 @@ for(const [width,mode,failure] of cases){
      const footer=document.querySelector('[data-edabalans-footer="private"]');
      const bottomBar=document.querySelector('.st-history-bottom-bar');
      return {outerHeight:document.documentElement.scrollHeight,viewport:innerHeight,bodyWidth:document.body.clientWidth,windowWidth:innerWidth,
-      axisHeight:node.clientHeight,axisContent:node.scrollHeight,footerBottom:footer.getBoundingClientRect().bottom,barTop:bottomBar.getBoundingClientRect().top};
+      axisHeight:node.clientHeight,axisContent:node.scrollHeight,footerTop:footer.getBoundingClientRect().top,axisBottom:node.getBoundingClientRect().bottom,barTop:bottomBar.getBoundingClientRect().top};
     });
     assert(dimensions.outerHeight<=dimensions.viewport+1,'the journal does not scroll the outer page: '+JSON.stringify(dimensions));
     assert.equal(dimensions.bodyWidth,dimensions.windowWidth,'the journal uses the full viewport width');
     assert(dimensions.axisContent>dimensions.axisHeight,'the journal fixture has vertical content to scroll');
-    assert(dimensions.footerBottom<=dimensions.barTop+1,'footer and horizontal scrollbar stay in the viewport');
+    assert(dimensions.footerTop>=dimensions.axisBottom-1,'the footer starts below the visible journal');
+    assert(dimensions.axisBottom<=dimensions.barTop+1,'the horizontal scrollbar stays in the viewport');
     await axis.evaluate(node=>{node.scrollTop=0;});
     await axis.hover({position:{x:20,y:90}});
     await page.mouse.wheel(0,200);
     await page.waitForFunction(()=>document.querySelector('[data-axis]').scrollTop>0);
     assert.equal(await page.evaluate(()=>window.scrollY),0,'wheel scrolls the journal, not the page');
+    await axis.evaluate(node=>{node.scrollTop=node.scrollHeight;});
+    const footer=axis.locator('[data-edabalans-footer="private"]');
+    await footer.waitFor();
+    assert(await footer.evaluate(el=>el.getBoundingClientRect().bottom<=el.parentElement.getBoundingClientRect().bottom+1),
+     'the footer is reachable after the last row');
     if(view!=='exercise'){
      assert(await axis.evaluate(node=>Math.abs(node.querySelector('.st-date-viewport').getBoundingClientRect().top-node.getBoundingClientRect().top)<1),'dates remain fixed while the journal scrolls');
      assert(await axis.evaluate(node=>Math.abs(node.getBoundingClientRect().top-document.querySelector('.st-session-sticky').getBoundingClientRect().bottom-4)<1),'desktop gap between navigation and dates stays compact');

@@ -114,6 +114,7 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 #strength-app .st-modern-comment{margin:5px 0 0}
 #strength-app .st-modern-comment textarea{background:#fff;font-size:10px;line-height:17px;min-height:29px;padding:5px 6px}
 #strength-app .st-saving{position:fixed;z-index:25;right:12px;bottom:22px;padding:3px 6px;margin:0;background:rgba(255,255,255,.92);color:rgba(27,139,71,.8);font-size:14px;line-height:20px;max-width:calc(100vw - 24px);border:0;box-shadow:none}
+#strength-app .st-saving:empty{display:none}
 #strength-app .st-saving.loading{color:rgba(100,108,120,.75)}#strength-app .st-saving.error{z-index:27;color:rgba(191,40,40,.9)}
 .st-history-bottom-bar{position:fixed;bottom:0;left:0;right:0;height:17px;overflow-x:scroll;overflow-y:hidden;background:#fff;z-index:24;scrollbar-color:var(--st-accent) var(--st-accent-soft)}
 .st-stats-return{margin-bottom:12px}.st-stats-return button{min-height:36px;border:0;background:#fff;color:var(--st-accent);font:700 13px var(--ed-font-body,Manrope,Arial,sans-serif)}
@@ -431,7 +432,7 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 @media(max-width:900px){#strength-app .st-view-caption{display:none}}
 
 /* The dates, rows and actions share one day width in both history views. */
-#strength-app[data-journal-view="unified"]{--st-history-width:228px}
+#strength-app[data-journal-view="unified"]{--st-history-width:264px}
 @media(max-width:700px){#strength-app[data-journal-view="unified"]{--st-history-width:284px}}
 
 /* Both arrangements use the same exercise filter and original card geometry. */
@@ -824,7 +825,7 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 #strength-app [data-workout-header] .st-date-field .st-date-picker{width:19px}
 #strength-app [data-workout-header] .st-journal-date-text{
   padding-inline:2px 19px;
-  font-size:clamp(12px,1vw,14px)!important;
+  font-size:12px!important;
   cursor:pointer;
 }
 #strength-app :is(.st-date-cell,.st-history-date)[data-workout-header] .st-session-number{
@@ -1179,7 +1180,7 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 #strength-app[data-journal-header="mobile"] .st-date-track .st-session-number{flex:1 0 max-content;justify-content:flex-start}
 #strength-app[data-journal-header="mobile"] .st-date-track .st-workout-number-label{flex:none;padding-inline:5px}
 #strength-app[data-journal-header="mobile"] .st-date-track .st-workout-summary{flex:1;min-width:max-content;justify-content:space-evenly}
-#strength-app[data-journal-header="mobile"] .st-date-track .st-date-field{flex:0 1 88px;min-width:72px}
+#strength-app[data-journal-header="mobile"] .st-date-track .st-date-field{flex:0 1 105px;min-width:100px}
 #strength-app[data-journal-header="mobile"] .st-date-track .st-journal-date-text{padding-inline:3px 25px}
 #strength-app[data-journal-header="mobile"] .st-date-track .st-date-picker{width:24px}
 #strength-app[data-journal-header="mobile"] :is(.st-date-track,.st-guided-date-strip) .st-date-picker svg{width:18px;height:18px}
@@ -1286,7 +1287,7 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 
 
 #strength-app [data-axis].st-history-scroll{overflow:auto;touch-action:pan-x pan-y pinch-zoom}
-/* A standalone journal owns the viewport; its footer and scrollbar occupy real layout space. */
+/* The footer follows the last row, inside the journal scroll area. */
 html:root:has(body > #strength-app > .st-history-bottom-bar){scrollbar-gutter:auto}
 body > #strength-app:has(> .st-history-bottom-bar){
   box-sizing:border-box;height:100dvh;display:flex;flex-direction:column;
@@ -1298,6 +1299,13 @@ body > #strength-app:has(> .st-history-bottom-bar) .st-journal-canvas{
 body > #strength-app:has(> .st-history-bottom-bar) .st-session-sticky{flex:none}
 body > #strength-app:has(> .st-history-bottom-bar) [data-axis].st-history-scroll{flex:1;min-height:0}
 body > #strength-app:has(> .st-history-bottom-bar) > [data-edabalans-footer="private"]{flex:none}
+#strength-app [data-axis]:has(> [data-edabalans-footer]){
+  display:flex;flex-direction:column;
+}
+#strength-app [data-axis]:has(> [data-edabalans-footer]) > *{flex:none}
+#strength-app [data-axis] > [data-edabalans-footer]{
+  position:sticky;left:0;margin-block-start:auto;
+}
 @media(min-width:701px){
   body > #strength-app:has(> .st-history-bottom-bar){padding-bottom:17px}
   body > #strength-app:has(> .st-history-bottom-bar) > [data-edabalans-footer="private"][data-edabalans-footer-mounted="private-app-inline"]{padding-block-end:0}
@@ -1440,7 +1448,7 @@ body > #strength-app:has(> .st-history-bottom-bar) > [data-edabalans-footer="pri
 #strength-app .st-unified-overview .st-overview-header .st-overview-navigation{gap:6px}
 #strength-app .st-unified-overview > .st-guided-date-strip{padding-block:3px 5px}
 #strength-app .st-unified-overview .st-guided-date-strip .st-date-field{
-  flex:0 1 101px;min-width:80px;
+  flex:0 1 110px;min-width:98px;
 }
 #strength-app .st-unified-overview .st-guided-estimate{flex:1 1 108px;min-width:92px}
 #strength-app .st-unified-overview .st-guided-estimate .st-workout-summary{gap:8px}
@@ -1458,7 +1466,16 @@ body > #strength-app:has(> .st-history-bottom-bar) > [data-edabalans-footer="pri
   width:20px;height:20px;
 }
 #strength-app [data-workout-header] .st-date-field .st-journal-date-text{
-  padding-inline-end:30px;
+  padding-inline:2px 29px;
+}
+#strength-app .st-guided-date-strip .st-date-field .st-journal-date-text:not(:placeholder-shown){
+  font-size:12px;padding-inline:3px 32px;
+}
+@media(max-width:355px){
+  #strength-app .st-guided-date-strip .st-date-field .st-journal-date-text:not(:placeholder-shown){font-size:11px}
+}
+#strength-app[data-journal-header="mobile"] [data-workout-header] .st-date-field .st-journal-date-text:not(:placeholder-shown){
+  font-size:11px!important;
 }
 #strength-app[data-journal-header="desktop"] [data-workout-header] .st-date-picker svg{
   width:22px;height:22px;

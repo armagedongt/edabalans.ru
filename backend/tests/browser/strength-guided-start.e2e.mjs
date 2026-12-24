@@ -399,7 +399,7 @@ try{
       await page.locator('.st-guided-workout').waitFor();
       assert.equal(await template.count(),0);
       assert.equal(writes.length,1,'continuing after midnight reuses the saved workout without a new write');
-      assert.equal(await page.locator('.st-guided-workout .st-journal-date-text').inputValue(),'15 дек');
+      assert.equal(await page.locator('.st-guided-workout .st-journal-date-text').inputValue(),'15 дек | Вт');
       await page.getByRole('button',{name:'Завершить',exact:true}).click();
       const cancellation=page.waitForResponse(response=>response.request().method()==='POST'&&
         response.request().postDataJSON().session.guided_opened_at===null);

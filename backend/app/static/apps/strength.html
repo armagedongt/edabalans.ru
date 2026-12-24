@@ -1692,7 +1692,7 @@
 }
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261222-desktop-tools">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261225-weekday">
 <script src="/assets/strength-journal-model.js?v=20261215-stable-workout-order"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js?v=20261215-guided"></script>
@@ -4912,10 +4912,12 @@ function compactWorkoutDate(date){
   var parts=String(date||'').split('-');
   var months=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
   var month=months[Number(parts[1])-1];
-  return parts.length===3&&month?Number(parts[2])+' '+month:'';
+  if(parts.length!==3||!month)return '';
+  const day=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'][new Date(date+'T00:00:00Z').getUTCDay()];
+  return Number(parts[2])+' '+month+(day?' | '+day:'');
 }
 function journalDateField(index,session,compact=false){
-  return '<span class="st-date-field"><input class="st-journal-date-text" type="text" lang="ru" placeholder="'+(session.dateUnknown?'Без даты':'Дата')+'" maxlength="10" aria-label="Дата тренировки'+workoutNumberSuffix(session)+'" value="'+esc(compact?compactWorkoutDate(session.date):formatDate(session.date))+'" readonly onclick="ST.openDatePicker('+index+',event)">'+
+  return '<span class="st-date-field"><input class="st-journal-date-text" type="text" lang="ru" placeholder="'+(session.dateUnknown?'Без даты':'Дата')+'" maxlength="14" aria-label="Дата тренировки'+workoutNumberSuffix(session)+'" value="'+esc(compact?compactWorkoutDate(session.date):formatDate(session.date))+'" readonly onclick="ST.openDatePicker('+index+',event)">'+
     '<button class="st-date-picker" type="button" aria-label="Календарь тренировки'+workoutNumberSuffix(session)+'" onclick="ST.openDatePicker('+index+',event)">'+journalIcon('calendar')+'</button></span>';
 }
 function journalSendPlan(index,session){
