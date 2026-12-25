@@ -194,7 +194,7 @@ try {
   assert.equal(await page.locator('#account-app h1').evaluate(el=>getComputedStyle(el).color), 'rgb(17, 142, 216)')
   assert.deepEqual(counts, {session:1,html:1,css:1}, 'Prefetch and load share one request')
   await page.evaluate(() => EdabalansEmbed.load(document.getElementById('account-app')))
-  assert.deepEqual(counts, {session:1,html:1,css:1}, 'Internal reload reuses HTML/CSS without another frontend login')
+  assert.deepEqual(counts, {session:1,html:2,css:1}, 'Internal reload checks access to the fragment again and reuses shared CSS')
   assert.equal(await page.locator('#account-app h1').isVisible(), true)
   assert.deepEqual(errors, [])
   await page.close()

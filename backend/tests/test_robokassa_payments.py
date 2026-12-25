@@ -2026,6 +2026,23 @@ def test_personal_offer_changes_preview_and_checkout_by_one_thousand() -> None:
     app.dependency_overrides.clear()
 
 
+@pytest.mark.parametrize("amount", ["-1", "0", "0.001", "10000001"])
+def test_invalid_manual_amount_does_not_create_payment_or_grant_access(amount):
+    from app.models import Payment, UserAccess
+    from sqlalchemy import func
+
+    client, factory, _ = make_client()
+    response = client.post(
+        "/api/payments/robokassa/manual-checkout",
+        json={"accept_offer": True, "data_consent": True, "amount": amount, "email": "negative@example.test"},
+        headers={"Origin": "https://app.edabalans.ru"},
+    )
+    assert response.status_code == 422
+    with factory() as db:
+        for model in (Payment, UserAccess):
+            assert db.scalar(select(func.count()).select_from(model)) == 0
+
+
 def test_manual_payment_keeps_comment_without_creating_access_or_account() -> None:
     client, factory, key = make_client(test_mode=False)
 

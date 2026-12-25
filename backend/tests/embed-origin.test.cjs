@@ -62,6 +62,8 @@ test('selected account stays in its tab and scopes only same-site account APIs',
     await selected.context.fetch('/api/'+course+'/course');
     assert.equal(selected.requests.at(-1).options.headers.get('X-Edabalans-Account-User'),'00000000-0000-0000-0000-000000000002');
   }
+  await selected.context.fetch('/apps/strength.html');
+  assert.equal(selected.requests.at(-1).options.headers.get('X-Edabalans-Account-User'),'00000000-0000-0000-0000-000000000002');
   await own.context.fetch('/api/account-auth/account');
   assert.equal(own.requests[0].options,undefined);
   for(const path of ['https://other.example/api/account-auth/account','/api/public/browser-journey','/api/account-auth/login','/api/account-auth/logout']){
