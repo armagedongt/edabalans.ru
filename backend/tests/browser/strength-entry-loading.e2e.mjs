@@ -21,12 +21,6 @@ async function selectJournalMode(page,mode){
  if(!(await root.locator('[data-journal-mode-choice="'+mode+'"]:visible').count())&&await eye.isVisible())await eye.click();
  await root.locator('[data-journal-mode-choice="'+mode+'"]:visible').click();
 }
-async function assertSetAlignment(page){
- const gaps=await page.locator('.st-journal-canvas article').last().evaluate(card=>
-  [...card.querySelectorAll('.st-grid-labels,.st-grid-set')].map(row=>
-   row.getBoundingClientRect().right-row.lastElementChild.getBoundingClientRect().right));
- assert(gaps.length>1&&gaps.every(gap=>Math.abs(gap)<2),'RPE aligns with the right edge of each row '+JSON.stringify(gaps));
-}
 async function assertEqualExerciseTools(page){
  const card=page.locator('.st-journal-canvas article').last();
  const tools=await card.locator('.st-modern-tools :is(.st-exercise-info,.st-card-delete)').evaluateAll(buttons=>
@@ -244,7 +238,6 @@ for(const [width,mode,failure] of cases){
     'Exercise columns match the order of the shared date strip'
    );
    await assertEqualExerciseTools(page);
-   if(width>700)await assertSetAlignment(page);
    await days.first().locator('.st-workout-calories').waitFor({state:'attached'});
    if([360,1440].includes(width))await page.screenshot({path:out+'/workouts-newest-right-'+width+'.png'});
   }
@@ -290,7 +283,6 @@ for(const [width,mode,failure] of cases){
     await page.evaluate(value=>ST.setScale(value),scale);await page.waitForTimeout(100);
     metrics[scale]=await page.locator('#strength-app').evaluate(root=>{const box=root.getBoundingClientRect(),parent=root.parentElement.getBoundingClientRect(),axis=root.querySelector('[data-axis]'),frame=axis.getBoundingClientRect(),cards=[...axis.querySelectorAll('article')],card=cards.at(-1).getBoundingClientRect();return {width:box.width,left:box.left,parentWidth:parent.width,parentLeft:parent.left,cardWidth:card.width,cardHeight:card.height,capacity:frame.width/card.width,intersections:cards.map(c=>{const r=c.getBoundingClientRect();return Math.max(0,Math.min(r.right,frame.right)-Math.max(r.left,frame.left));}).filter(w=>w>0),visible:cards.filter(c=>{const r=c.getBoundingClientRect();return r.right>frame.left&&r.left<frame.right;}).length,overflow:document.documentElement.scrollWidth>innerWidth};});
     const m=metrics[scale];assert(Math.abs(m.width-m.parentWidth)<2&&Math.abs(m.left-m.parentLeft)<2,'zoom keeps the full available workspace after stylesheet prefetch');assert.equal(m.overflow,false,JSON.stringify({width,view,scale,m}));
-    if(width>700)await assertSetAlignment(page);
     if(scale===100&&width<=700){
      const fields=await page.locator('.st-history-row article').evaluateAll(cards=>{
       const historical=cards[0],latest=cards.at(-1),ctx=document.createElement('canvas').getContext('2d');

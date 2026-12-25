@@ -434,11 +434,6 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 /* The dates, rows and actions share one day width in both history views. */
 #strength-app[data-journal-view="unified"]{--st-history-width:264px}
 @media(max-width:700px){#strength-app[data-journal-view="unified"]{--st-history-width:284px}}
-@media(min-width:701px){
-  #strength-app[data-journal-header="desktop"] .st-history-column :is(.st-grid-set,.st-grid-labels){
-    grid-template-columns:20px minmax(0,1.25fr) minmax(0,1fr) 24px minmax(0,1.375fr) minmax(0,1.1fr) calc(1ch + 14px);
-  }
-}
 
 /* Both arrangements use the same exercise filter and original card geometry. */
 #strength-app .st-session-toolbar>.st-toolbar-side .st-view-toggle{display:grid;place-items:center;width:var(--st-tool-size);min-width:var(--st-tool-size);height:var(--st-tool-size);padding:4px;color:var(--st-accent);border-color:var(--st-accent-line)}
