@@ -35,7 +35,15 @@
       disclosures.forEach(function (button) {
         button.addEventListener('click', function () { setDisclosure(button, button.getAttribute('aria-expanded') !== 'true'); });
       });
-      panel.querySelectorAll('a').forEach(function (link) { link.addEventListener('click', function () { setOpen(false); }); });
+      panel.querySelectorAll('a').forEach(function (link) {
+        link.addEventListener('click', function () {
+          // Keep the link active until the browser follows it. Only in-page jumps need an immediate unlock.
+          if (link.hash && link.origin === location.origin && link.pathname === location.pathname && link.search === location.search) setOpen(false);
+        });
+      });
+      window.addEventListener('pageshow', function (event) {
+        if (event.persisted && toggle.getAttribute('aria-expanded') === 'true') setOpen(false);
+      });
       document.addEventListener('click', function (event) {
         if (!panel.contains(event.target) && !toggle.contains(event.target)) setOpen(false);
       });

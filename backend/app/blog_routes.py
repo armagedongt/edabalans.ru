@@ -434,7 +434,7 @@ def blog_article(slug: str, request: Request, db: Session = Depends(get_db)) -> 
         )),
     )
     if 'data-channel-origin="telegram"' not in body:
-        rendered = rendered.replace('</head>', '<link rel="stylesheet" href="/blog/assets/reader-subscription.css?v=20261019footer"></head>')
+        rendered = rendered.replace('</head>', '<link rel="stylesheet" href="/blog/assets/reader-subscription.css?v=20261226-reader"></head>')
         rendered = rendered.replace('</body>', render_reader_subscription(db, _template('reader-subscription.html')) + '<script src="/blog/assets/reader-subscription.js?v=20261019footer" defer></script></body>')
     return _html_response(apply_responsive_images(rendered, catalog.content_dir, catalog.allowed_media))
 

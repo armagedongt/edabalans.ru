@@ -26,6 +26,8 @@ const evidence = process.env.MENU_EVIDENCE_DIR;
         }
         if (name==='intensive' || width>=900) assert(await page.locator('.site-menu-toggle__label').isVisible());
         await page.evaluate(()=>window.scrollTo(0,300));
+        const header = page.locator('.reading-header');
+        const closedHeader = name === 'intensive' ? await header.boundingBox() : null;
         if (evidence) await page.screenshot({path:path.join(evidence,`${name}-${width}-closed.png`)});
         await toggle.click();
         await page.waitForFunction(()=>document.querySelector('[data-site-menu-toggle]').getAttribute('aria-expanded')==='true');
@@ -35,6 +37,12 @@ const evidence = process.env.MENU_EVIDENCE_DIR;
           return getComputedStyle(panel).visibility === 'visible' &&
             Math.round(button.getBoundingClientRect().width) === (width >= 900 ? 44 : name === 'homepage' ? 42 : 38);
         }, {width,name});
+        if (closedHeader) {
+          const openHeader = await header.boundingBox();
+          for (const key of ['x', 'y', 'width', 'height']) {
+            assert(Math.abs(openHeader[key] - closedHeader[key]) < 1, 'reading header moved: ' + key);
+          }
+        }
         assert(await panel.isVisible());
         assert.equal(await panel.getAttribute('aria-hidden'),'false');
         const expanded=page.locator('[data-site-menu-contents]');
@@ -81,6 +89,11 @@ const evidence = process.env.MENU_EVIDENCE_DIR;
         assert.equal(new URL(page.url()).hash,href);
         assert(!await page.evaluate(()=>document.documentElement.classList.contains('site-menu-open')));
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'no horizontal overflow');
+        if (name === 'intensive') {
+          await toggle.click();
+          await panel.locator('a[href="/blog"]').click();
+          await page.waitForURL('**/blog');
+        }
         assert.deepEqual(errors,[],name+' page errors');
         console.log('PASS',name,width);
         await context.close();

@@ -18,7 +18,12 @@ html[data-theme="dark"] .reader-channel-actions .reader-bot-max, html[data-theme
 .reader-channel-actions a:hover, .reader-channel-actions a:focus-visible { transform: translateY(-2px) rotate(-1deg); box-shadow: 0 13px 21px -10px rgba(0,46,78,.88); }
 #reader-popup { position: fixed; z-index: 45; inset: auto 22px 22px auto; margin: 0; padding: 0; max-height: calc(100dvh - 44px); overflow-y: auto; color: var(--text); width: min(360px, calc(100% - 32px)); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); background: var(--surface); }
 #reader-popup::backdrop { background: rgba(0,0,0,.4); }
-#reader-popup .reader-close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; font-size: 26px; }
+#reader-popup .reader-close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: var(--text); font-size: 0; cursor: pointer; }
+#reader-popup .reader-close::before, #reader-popup .reader-close::after {
+  content: ""; grid-area: 1 / 1; width: 18px; height: 2px; border-radius: 2px; background: currentColor;
+  transform: rotate(45deg);
+}
+#reader-popup .reader-close::after { transform: rotate(-45deg); }
 #reader-popup .blog-cta { margin: 0; padding: 24px; border: 0; border-radius: 14px; }
 html:has(#reader-popup[open]) { overflow: hidden; }
 #reader-popup :focus-visible, #reader-channel-inline :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
