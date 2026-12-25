@@ -11,7 +11,7 @@ const browser=await chromium.launch(),evidence=[];
 try{
 for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,768,1440]))for(const role of (['server','repeat'].includes(process.env.QA_FOCUS)?['user','owner','managed']:width===430?['user','owner','managed','deleted','stale-messenger']:['user','owner','managed'])){
  const admin=role!=='user',managed=role==='managed'||role==='deleted'||role==='stale-messenger';
- const page=await browser.newPage({viewport:{width,height:900}}),errors=[],writes=[];page.on('pageerror',error=>errors.push(error.message));
+ const page=await browser.newPage({viewport:{width,height:900}}),errors=[],writes=[],calculations=[];page.on('pageerror',error=>errors.push(error.message));
  let linkedPlatform=null,failState=false,deliveryCount=0,linkRequests=0,reads=0,oldRelease;
  const oldGate=new Promise(resolve=>{oldRelease=resolve;});
  let version=1,moduleHold=null,moduleRelease,failModule=false,saveHold=null,saveRelease,failSave=false;const state={sessions:[1,2,3].map(n=>({session_id:'s'+n,session_number:n,workout_type:1,date:'2026-10-'+String(n*7).padStart(2,'0')})),
@@ -30,6 +30,7 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
    if(data.action==='messengerState')return route.fulfill({json:failState?{ok:false,error:'Проверка недоступна'}:{ok:true,destination:linkedPlatform,recipient:{name:'Клиент Тест',username:'client_fixture',platform_user_id:'123'},require_link:!linkedPlatform,require_preferred:false,linked:{telegram:{linked:linkedPlatform==='telegram'},max:{linked:linkedPlatform==='max'}},bot_links:{telegram:'https://t.me/test_bot',max:'https://max.ru/test_bot'}}});
    if(data.action==='createMessengerLink'){linkRequests++;return route.fulfill({json:{ok:true,deep_link:'https://'+(data.platform==='telegram'?'t.me':'max.ru')+'/test_bot?start=synthetic',expires_at:new Date(Date.now()+900000).toISOString()}});}
    if(data.action==='calculateProgression'){
+    calculations.push({version:data.version,storedVersion:version,writes:writes.length});
     if(failModule)return route.abort();
     if(moduleHold)await moduleHold;
     const sessions=state.sessions.map(day=>({...day,number:day.session_number,exercises:state.session_exercises
@@ -73,6 +74,7 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
   if(!admin){
    await page.evaluate(()=>ST.calculateProgression(2,'bench-press'));
    assert.equal(writes.length,0);
+   assert.equal(calculations.length,0);
    await page.close();continue;
   }
   if(await page.locator('.st-progression-toggle').first().getAttribute('aria-pressed')==='false')
@@ -80,13 +82,17 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
   const trigger=card().locator('.st-progression-trigger');
   const fact=card().locator('[data-field=factWeight]').nth(1);
   const initial=await fact.inputValue();
+  const previous=page.locator('article[data-session-index="1"][data-exercise-id="bench-press"] [data-field=factReps]').nth(1);
+  await previous.fill('11');
+  await previous.dispatchEvent('input');
   await trigger.click();
   await page.waitForFunction(()=>document.querySelector('.st-progression-info')&&!document.body.innerText.includes('Рассчитываю…'));
   await page.waitForTimeout(1000);
-  assert.equal(writes.length,1);
+  assert.deepEqual(calculations,[{version:2,storedVersion:2,writes:1}]);
+  assert.equal(writes.length,2);
   assert.equal(await fact.inputValue(),initial);
-  const plan=writes[0].session.exercises[0];
-  assert.deepEqual(plan.sets.map(row=>row.plan_reps),[10,11,11,11]);
+  const plan=writes[1].session.exercises[0];
+  assert.equal(plan.sets[1].plan_reps,12);
   assert.equal(plan.sets[1].fact_weight,999);
   assert.deepEqual(errors,[]);
   evidence.push({width,role,server:true});await page.close();continue;
