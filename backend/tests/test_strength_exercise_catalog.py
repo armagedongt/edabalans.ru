@@ -19,8 +19,11 @@ NAMES = {
 
 
 def test_optimized_exercise_media_keeps_original_urls_available():
-    from pathlib import Path
-    from app.app_routes import BASE_STRENGTH_EXERCISES, strength_exercise_asset
+    from app.app_routes import BASE_STRENGTH_EXERCISES
+    from test_admin_apps import make_client, login
+
+    client, _ = make_client()
+    login(client)
 
     originals = [url for item in BASE_STRENGTH_EXERCISES for url in item.get("legacy_asset_urls", [])]
     retained = {
@@ -29,17 +32,16 @@ def test_optimized_exercise_media_keeps_original_urls_available():
     }
     assert retained.issubset(originals)
     for url in retained:
-        response = strength_exercise_asset(url.rsplit("/", 1)[-1])
-        assert Path(response.path).is_file()
+        response = client.get(url)
+        assert response.status_code == 200 and response.content
+        assert response.headers["cache-control"] == "private, no-store"
 
 
 def test_exercise_media_rejects_unknown_asset():
-    from fastapi import HTTPException
-    from app.app_routes import strength_exercise_asset
+    from test_admin_apps import make_client
 
-    with pytest.raises(HTTPException) as error:
-        strength_exercise_asset("unknown.webp")
-    assert error.value.status_code == 404
+    client, _ = make_client()
+    assert client.get("/assets/strength-exercises/unknown.webp").status_code == 404
 
 
 def session(number, exercise_id, note=""):

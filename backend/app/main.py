@@ -199,7 +199,8 @@ async def prevent_private_response_caching(request: Request, call_next):
                         "/api/masterclass/course", "/api/recipes/course", "/api/calories/course")) or (
         response.status_code in (401, 403, 409) and path.startswith(("/apps/", "/assets/"))
     ):
-        response.headers["Cache-Control"] = "private, no-store"
+        if "no-store" not in response.headers.get("Cache-Control", ""):
+            response.headers["Cache-Control"] = "private, no-store"
     return response
 
 

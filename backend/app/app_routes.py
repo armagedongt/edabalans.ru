@@ -2628,7 +2628,8 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
 
 
 @router.get("/api/apps/strength/energy-rules")
-def strength_energy_rules(db: Session = Depends(get_db)) -> JSONResponse:
+def strength_energy_rules(request: Request, db: Session = Depends(get_db)) -> JSONResponse:
+    require_product_asset(request, db, "strength")
     return JSONResponse(rules_payload(active_rules(db)), headers={"Cache-Control": "no-store"})
 
 

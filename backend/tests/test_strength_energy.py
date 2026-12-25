@@ -17,13 +17,13 @@ ADMIN_RULES = "/admin" + RULES
 
 def test_workout_rules_use_the_existing_versioned_store():
     client, _ = make_client()
+    assert client.get(RULES).status_code == 401
+    login(client)
     initial = client.get(RULES)
     assert initial.headers["Cache-Control"] == "no-store"
     original = initial.json()
     assert original["rules"]["recovery_percent"] == 10
     change = {"expected_version": original["version"], "rules": {**original["rules"], "recovery_percent": 15}}
-    assert client.put(ADMIN_RULES, json=change).status_code == 401
-    login(client)
     invalid = deepcopy(change)
     invalid["rules"]["recovery_percent"] = -1
     assert client.put(ADMIN_RULES, json=invalid).status_code == 422
