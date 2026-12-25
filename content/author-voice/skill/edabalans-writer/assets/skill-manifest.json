@@ -1,5 +1,5 @@
 {
-  "package_version": "2.10.43-20261225",
+  "package_version": "2.10.44-20261225",
   "files": [
     {
       "path": "content/author-voice/skill/edabalans-neuroslop-auditor/SKILL.md",
@@ -15,7 +15,7 @@
     },
     {
       "path": "content/author-voice/skill/edabalans-writer/SKILL.md",
-      "sha256": "902b3c57adc97740cfc4f34637c8d523349a77edf81eaaef379fa3ca186134ba"
+      "sha256": "9e240d27a895322ee6b3293dcc7b1ed4aae09660cec9def931f6c47306e6e80b"
     },
     {
       "path": "content/author-voice/authoring-work-profiles-v1.md",
@@ -27,7 +27,7 @@
     },
     {
       "path": "content/author-voice/writer-contract-v1.md",
-      "sha256": "3f0999dee77f6ff51e62b3c69392faf9e93f591e7272ae4be2f820b3bb3b378d"
+      "sha256": "09f240a01465fb57c1033c0c30f124c48398a60fa30ba06ded4fd0497315c0ec"
     },
     {
       "path": "docs/knowledge-base/ARTICLE_STANDARD.md",
@@ -59,7 +59,7 @@
     },
     {
       "path": "content/author-voice/README.md",
-      "sha256": "f1f2f4524241d6fe093a7060aaa9bf7b8f233edee6c784b350943861fb6ab3ed"
+      "sha256": "9a3c907d92b8c082153be8a0f91bc62510eed5ae43ee59dd28e5fb1b26c3f7f5"
     },
     {
       "path": "docs/knowledge-base/CONTENT_COLLABORATION_STANDARD.md",
@@ -100,6 +100,10 @@
     {
       "path": "content/author-voice/cases/legal-revision-residue.md",
       "sha256": "1064e1fe879a98ee9790fafa5f9f6b32763456351dd8b7863a46c4c33bb8bdb0"
+    },
+    {
+      "path": "content/author-voice/copywriting-review-v1.md",
+      "sha256": "fd45e7163aa27f764747cab7bd88d207d3e38602043077b60489fb3ae86df4bd"
     }
   ]
 }

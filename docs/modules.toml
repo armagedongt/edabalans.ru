@@ -222,6 +222,7 @@ owns_files = [
   "content/author-voice/article-component-router.md",
   "content/author-voice/authoring-work-profiles-v1.md",
   "content/author-voice/editing-modes-v1.md",
+  "content/author-voice/copywriting-review-v1.md",
   "content/author-voice/editorial-linking-v1.md",
   "content/author-voice/product-fact-router.md",
   "content/author-voice/marketing-thesis-bank-v1.md",
