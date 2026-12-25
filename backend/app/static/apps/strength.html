@@ -5260,13 +5260,29 @@ function mountJournalWindow(axis, slots, renderers){
   const viewport=axis.getBoundingClientRect();
   const marginX=axis.clientWidth*2,marginY=axis.clientHeight*2;
   const batch=[],pending=[];
-  for(const slot of slots){
-    const rect=slot.getBoundingClientRect();
-    if(rect.right>=viewport.left-marginX&&rect.left<=viewport.right+marginX&&
-       rect.bottom>=viewport.top-marginY&&rect.top<=viewport.top+axis.clientHeight+marginY){
-      batch.push(slot);
-    }else{
-      pending.push(slot);
+  const rows=axis.querySelectorAll('.st-history-row');
+  if(rows.length){
+    // All history rows share the same right-aligned columns. Measure their
+    // horizontal bounds once and the vertical bounds once per exercise.
+    const columns=Array.from(rows[0].children,cell=>cell.getBoundingClientRect());
+    for(const row of rows){
+      const bounds=row.getBoundingClientRect();
+      const near=bounds.bottom>=viewport.top-marginY&&bounds.top<=viewport.top+axis.clientHeight+marginY;
+      for(let index=0;index<row.children.length;index++){
+        const cell=row.children[index];
+        if(!cell.hasAttribute('data-journal-slot'))continue;
+        const column=columns[columns.length-row.children.length+index]||cell.getBoundingClientRect();
+        if(near&&column.right>=viewport.left-marginX&&column.left<=viewport.right+marginX)batch.push(cell);
+        else pending.push(cell);
+      }
+    }
+  }else{
+    // Workout stacks have independent card heights.
+    for(const slot of slots){
+      const rect=slot.getBoundingClientRect();
+      if(rect.right>=viewport.left-marginX&&rect.left<=viewport.right+marginX&&
+         rect.bottom>=viewport.top-marginY&&rect.top<=viewport.top+axis.clientHeight+marginY)batch.push(slot);
+      else pending.push(slot);
     }
   }
   if(!batch.length)return slots;
@@ -5360,13 +5376,16 @@ function bindJournalAxes(){
     if(target)position=(axis.scrollLeft+target.getBoundingClientRect().right-axis.getBoundingClientRect().right)/extent(axis);
   }
   let scrollTop=app.journalScrollTop[key]||0;
-  if(slots.length){
-    setAxisHeight();
-    positionAtWorkout();
-    axis.scrollLeft=extent(axis)*position;
-    axis.scrollTop=scrollTop;
-    fillWindow();
-    scrollTop=axis.scrollTop;
+  if(slots.length&&!app.scaleSaved&&root.dataset.journalHeader==='mobile'){
+    // A single real card is sufficient for the initial scale measurement.
+    const sample=slots[slots.length-1];
+    const id=Number(sample.dataset.journalSlot);
+    const card=document.createElement('template');
+    card.innerHTML=renderers[id]();
+    labelControlTitles(card.content);
+    sample.replaceWith(card.content);
+    renderers[id]=null;
+    slots.pop();
   }
   sizeJournal();
   positionAtWorkout();
