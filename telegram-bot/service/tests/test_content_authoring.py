@@ -38,6 +38,35 @@ from app.start_router import send_system_content
 from app.telegram import TelegramClient
 
 
+def test_content_list_excludes_only_leadteh_archive_copies(tmp_path, monkeypatch):
+    engine = make_engine(f"sqlite:///{tmp_path / 'list.sqlite'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        for code, origin, status in (
+            ("hidden", "leadteh", "archive_copy"),
+            ("working", "leadteh", "draft"),
+            ("other", "other", "archive_copy"),
+            ("unknown", None, "archive_copy"),
+            ("archived", "other", "archived"),
+        ):
+            session.add(ContentItem(code=code, title="Example", origin_system=origin, status=status))
+        session.commit()
+
+    def db_override():
+        with Session(engine) as session:
+            yield session
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, db_override)
+    client = authenticated_admin_client(monkeypatch)
+    for params in ({}, {"q": "Example"}):
+        response = client.get("/bot-api/content", params=params)
+        assert response.status_code == 200
+        assert {item["code"] for item in response.json()} == {"working", "other", "unknown"}
+    direct = client.get("/bot-api/content/hidden/authoring")
+    assert direct.status_code == 200
+    assert direct.json()["code"] == "hidden"
+
+
 def test_seed_gives_every_working_message_a_brief_and_writer_queue(tmp_path):
     engine = make_engine(f"sqlite:///{tmp_path / 'content.sqlite'}")
     Base.metadata.create_all(engine)

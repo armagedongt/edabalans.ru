@@ -1796,7 +1796,13 @@ def bot_map(sequence_code: str | None = None, module_code: str | None = None, ve
 
 @app.get("/bot-api/content", dependencies=[Depends(require_admin)])
 def list_content(q: str = "", session: Session = Depends(get_db)) -> list[dict]:
-    query = select(ContentItem).where(ContentItem.status != "archived").order_by(ContentItem.title)
+    query = select(ContentItem).where(
+        ContentItem.status != "archived",
+        or_(
+            ContentItem.status != "archive_copy",
+            ContentItem.origin_system.is_distinct_from("leadteh"),
+        ),
+    ).order_by(ContentItem.title)
     if q:
         query = query.where(ContentItem.title.ilike(f"%{q}%") | ContentItem.body_source.ilike(f"%{q}%"))
     usage_map = content_usages(session)
