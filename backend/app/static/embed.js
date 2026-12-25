@@ -11,7 +11,7 @@
     var nativeFetch = window.fetch.bind(window);
     window.fetch = function (input, options) {
       var url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, location.href);
-      var scoped = url.origin === APP_HOST && /^\/api\/(account|masterclass|calories|recipes|apps|access|payments)(\/|-|$)/.test(url.pathname);
+      var scoped = url.origin === APP_HOST && (url.pathname.startsWith('/apps/') || /^\/api\/(account|masterclass|calories|recipes|apps|access|payments)(\/|-|$)/.test(url.pathname));
       if (url.pathname.indexOf('/api/account-auth/') === 0 && ['/api/account-auth/session','/api/account-auth/account','/api/account-auth/legal-acceptances'].indexOf(url.pathname) < 0) scoped = false;
       if (!scoped) return nativeFetch(input, options);
       var headers = new Headers(options && options.headers || input.headers || {});
@@ -21,7 +21,6 @@
   }
   var STORAGE_IDENTITY = 'edabalans_identity_v1';
   var PUBLIC_ACCOUNT_URL = APP_HOST + '/lk' + (accountViewUser ? '?account_user=' + encodeURIComponent(accountViewUser) : '');
-  var appHtmlCache = {};
   var appHtmlRequests = {};
   var stylesheetRequests = {};
   var readyRequests = new WeakMap();
@@ -156,15 +155,12 @@
   function waitUntilReady(mount, request) { readyRequests.set(mount, request); }
 
   function appHtml(app) {
-    var sessionScoped = app === 'recipes';
-    if (!sessionScoped && appHtmlCache[app]) return Promise.resolve(appHtmlCache[app]);
     if (appHtmlRequests[app]) return appHtmlRequests[app];
-    appHtmlRequests[app] = fetch(APP_HOST + '/apps/' + app + '.html', {cache: sessionScoped ? 'no-store' : 'no-cache'}).then(function (response) {
+    appHtmlRequests[app] = fetch(APP_HOST + '/apps/' + app + '.html', {credentials:'include',cache:'no-store'}).then(function (response) {
+      if (response.status === 401) throw new Error('Войдите в личный кабинет.');
+      if (response.status === 403) throw new Error('Нет доступа к приложению. Проверьте доступ в личном кабинете.');
       if (!response.ok) throw new Error('Не удалось загрузить приложение');
       return response.text();
-    }).then(function (html) {
-      if (!sessionScoped) appHtmlCache[app] = html;
-      return html;
     }).finally(function () { delete appHtmlRequests[app]; });
     return appHtmlRequests[app];
   }
@@ -690,6 +686,10 @@
       });
   }
 
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted && document.querySelector("[data-edabalans-app]")) location.reload();
+  });
+
   function start(mounts) {
     mounts.forEach(load);
   }
@@ -722,7 +722,6 @@
     var max = window.WebApp;
     var hasMaxInitData = Boolean(max && max.initData);
     var maintenance = appCode === 'recipes' && mounts[0].hasAttribute('data-edabalans-maintenance');
-    prefetchAppHtml(appCode);
     if (hasTelegramInitData) {
       telegramMiniAppSession(appCode).then(function (telegramSession) {
         if (!telegramSession || !validEmail(telegramSession.email)) {

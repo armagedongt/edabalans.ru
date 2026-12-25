@@ -802,6 +802,8 @@ def test_calorie_course_reuses_masterclass_shell_with_stage_routes(monkeypatch):
 
     monkeypatch.setitem(PRODUCT_CONNECTIONS["calories"], "maintenance", False)
     client, _ = setup(course_ready=False)
+    assert client.get("/apps/calories-course.html").status_code == 409
+    monkeypatch.setattr("app.app_routes.application_manager", lambda request, db: "test-admin")
     fragment = client.get("/apps/calories-course.html")
     assert fragment.status_code == 200
     assert 'id="calories-course-app"' in fragment.text

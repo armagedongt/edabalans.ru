@@ -724,10 +724,70 @@ def homepage_mobile_preview_asset(asset_name: str) -> FileResponse:
     return response
 
 
+# Public launch pages, login, commerce and shared presentation keep their
+# existing routes. A protected fragment and its direct assets use the same gate.
+PRODUCT_FRAGMENTS = {
+    "strength": "strength", "strength-energy-guide": "strength",
+    "dqs": "dqs", "metabolism": "metabolism", "metabolism-visual-v2": "metabolism",
+    "recipes": "recipes", "recipes-part-1": "recipes", "recipes-part-2": "recipes",
+    "masterclass-course": "masterclass", "onboarding-questionnaire": "masterclass",
+    "closing-review": "masterclass", "calories-course": "calories", "recipes-course": "recipes-course",
+}
+PRODUCT_ASSETS = {
+    name: ("strength",) for name in (
+        "strength-journal.css", "strength-journal-model.js", "strength-template-board.js",
+        "strength-progression-model.mjs", "strength-energy.js", "strength-energy-guide.js",
+    )
+}
+PRODUCT_ASSETS["metabolism-basal.js"] = ("metabolism", "strength")
+PRIVATE_HEADERS = {"Cache-Control": "private, no-store"}
+
+
+def require_product_asset(request: Request, db: Session, *products: str) -> None:
+    from app.account_auth_routes import ACCOUNT_VIEW_HEADER
+
+    if not request.headers.get(ACCOUNT_VIEW_HEADER) and application_manager(request, db):
+        return
+    user = require_native_user(request, db)
+    for product in products:
+        try:
+            if product == "strength":
+                require_user_resource(db, user, ("strength", "ACCESS_STRENGTH"))
+                if not application_access_state(db, user.id, product)["start_open"]:
+                    continue
+            elif product == "dqs":
+                require_user_resource(db, user, "dqs")
+                require_dqs_revealed(db, user.id)
+            elif product == "metabolism":
+                require_metabolism_user(db, user)
+            elif product == "recipes":
+                require_user_resource(db, user, "recipes")
+            elif product == "recipes-course":
+                from app.recipe_course_routes import resolve_course_user
+                resolve_course_user(request, db)
+            elif product == "calories":
+                from app.calorie_course_routes import resolve_course_user
+                resolve_course_user(request, db, primary_email(db, user.id))
+            elif product == "masterclass":
+                from app.masterclass_routes import resolve_masterclass_user
+                resolve_masterclass_user(request, db, primary_email(db, user.id), get_settings())
+            else:
+                raise HTTPException(404, "Приложение не найдено")
+            return
+        except AppAccessError:
+            continue
+    raise HTTPException(403, "Нет доступа к приложению", headers=PRIVATE_HEADERS)
+
+
+def private_product_file(path: Path) -> FileResponse:
+    return FileResponse(path, headers=PRIVATE_HEADERS)
+
+
 @router.get("/apps/{app_code}.html", include_in_schema=False)
 def app_fragment(app_code: str, request: Request, db: Session = Depends(get_db)) -> Response:
     if app_code == "strength-energy-guide":
-        return FileResponse(STATIC_DIR / "strength-energy-guide.html", headers={"Cache-Control": "no-cache"})
+        require_product_asset(request, db, "strength")
+        return private_product_file(STATIC_DIR / "strength-energy-guide.html")
     if app_code == "metabolism-old":
         query = "?" + request.url.query if request.url.query else ""
         return RedirectResponse("/apps/metabolism.html" + query, status_code=307)
@@ -744,9 +804,8 @@ def app_fragment(app_code: str, request: Request, db: Session = Depends(get_db))
             actor = native_session_actor(request, db, touch=False)
             app_paused = actor is None or actor.id not in exceptions
         if not app_paused:
-            response = public_asset(STATIC_DIR / "apps" / "recipes.html")
-            response.headers["Cache-Control"] = "private, no-store"
-            return response
+            require_product_asset(request, db, "recipes")
+            return private_product_file(STATIC_DIR / "apps" / "recipes.html")
     if app_paused or PRODUCT_CONNECTIONS.get(product_code, {}).get("maintenance"):
         return HTMLResponse(
             '<link rel="stylesheet" href="/assets/app-shell.css?v=20261018-brand-hero">'
@@ -757,8 +816,11 @@ def app_fragment(app_code: str, request: Request, db: Session = Depends(get_db))
             headers={"Cache-Control": "private, no-store"} if app_paused else
             {"Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache"},
         )
+    product = PRODUCT_FRAGMENTS.get(app_code)
+    if product:
+        require_product_asset(request, db, product)
     if app_code == "masterclass-course":
-        return public_asset(STATIC_DIR / "masterclass-first-days-preview.html")
+        return private_product_file(STATIC_DIR / "masterclass-first-days-preview.html")
     if app_code == "recipes-course":
         template = (STATIC_DIR / "masterclass-first-days-preview.html").read_text(
             encoding="utf-8"
@@ -779,7 +841,7 @@ def app_fragment(app_code: str, request: Request, db: Session = Depends(get_db))
             template = template.replace(source, target)
         return HTMLResponse(
             template,
-            headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache"},
+            headers=PRIVATE_HEADERS,
         )
     if app_code == "calories-course":
         template = (STATIC_DIR / "masterclass-first-days-preview.html").read_text(
@@ -829,7 +891,7 @@ def app_fragment(app_code: str, request: Request, db: Session = Depends(get_db))
             template = template.replace(source, target)
         return HTMLResponse(
             template,
-            headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache"},
+            headers=PRIVATE_HEADERS,
         )
     if app_code == "video-player":
         return public_asset(
@@ -846,9 +908,9 @@ def app_fragment(app_code: str, request: Request, db: Session = Depends(get_db))
         }
         return HTMLResponse(
             embedded_ui_icons(names, "app-ui-", app_id=app_code) + template,
-            headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300"},
+            headers=PRIVATE_HEADERS,
         )
-    return public_asset(path)
+    return private_product_file(path) if product or app_code == "account" else public_asset(path)
 
 
 @router.get("/lk/install", include_in_schema=False)
@@ -942,22 +1004,25 @@ def max_app_entry() -> Response:
 
 
 @router.get("/apps/dqs-category-rules.js", include_in_schema=False)
-def dqs_category_rules() -> FileResponse:
-    return public_asset(STATIC_DIR / "apps" / "dqs-category-rules.js")
+def dqs_category_rules(request: Request, db: Session = Depends(get_db)) -> FileResponse:
+    require_product_asset(request, db, "masterclass", "dqs")
+    return private_product_file(STATIC_DIR / "apps" / "dqs-category-rules.js")
 
 
 @router.get("/apps/dqs-scoring.js", include_in_schema=False)
-def dqs_scoring() -> FileResponse:
-    return public_asset(STATIC_DIR / "apps" / "dqs-scoring.js")
+def dqs_scoring(request: Request, db: Session = Depends(get_db)) -> FileResponse:
+    require_product_asset(request, db, "dqs")
+    return private_product_file(STATIC_DIR / "apps" / "dqs-scoring.js")
 
 
 @router.get("/apps/dqs-tutorial/{slide}.png", include_in_schema=False)
-def dqs_tutorial_image(slide: Literal["top", "views", "entry"]) -> FileResponse:
-    return public_asset(STATIC_DIR / "apps" / "dqs-tutorial" / f"{slide}.png")
+def dqs_tutorial_image(slide: Literal["top", "views", "entry"], request: Request, db: Session = Depends(get_db)) -> FileResponse:
+    require_product_asset(request, db, "dqs")
+    return private_product_file(STATIC_DIR / "apps" / "dqs-tutorial" / f"{slide}.png")
 
 
 @router.get("/assets/strength-exercises/{asset_name}", include_in_schema=False)
-def strength_exercise_asset(asset_name: str) -> FileResponse:
+def strength_exercise_asset(asset_name: str, request: Request, db: Session = Depends(get_db)) -> FileResponse:
     allowed = {
         url.rsplit("/", 1)[-1]
         for item in BASE_STRENGTH_EXERCISES
@@ -966,14 +1031,15 @@ def strength_exercise_asset(asset_name: str) -> FileResponse:
     }
     if asset_name not in allowed:
         raise HTTPException(status_code=404, detail="exercise asset not found")
-    response = public_asset(STATIC_DIR / "strength-exercises" / asset_name)
+    require_product_asset(request, db, "strength")
+    response = private_product_file(STATIC_DIR / "strength-exercises" / asset_name)
     if asset_name.endswith(".webp"):
         response.headers["Content-Type"] = "image/webp"
     return response
 
 
 @router.get("/assets/strength-tutorial/{asset_path:path}", include_in_schema=False)
-def strength_tutorial_asset(asset_path: str) -> FileResponse:
+def strength_tutorial_asset(asset_path: str, request: Request, db: Session = Depends(get_db)) -> FileResponse:
     pages = {"index.html", "tutorial.css", "tutorial.js", "content.json"}
     images = {
         "top", "card", "copy", "paste", "toolbar", "new-date", "templates",
@@ -984,7 +1050,8 @@ def strength_tutorial_asset(asset_path: str) -> FileResponse:
     }
     if asset_path not in pages | {f"images/{name}.png" for name in images}:
         raise HTTPException(status_code=404, detail="tutorial asset not found")
-    return public_asset(STATIC_DIR / "strength-tutorial" / asset_path)
+    require_product_asset(request, db, "strength")
+    return private_product_file(STATIC_DIR / "strength-tutorial" / asset_path)
 
 
 @router.get("/assets/fonts/{font_name}", include_in_schema=False)
@@ -1030,7 +1097,7 @@ def homepage_tariff_cards() -> HTMLResponse:
 
 
 @router.get("/assets/{asset_name}", include_in_schema=False)
-def app_asset(asset_name: str) -> FileResponse:
+def app_asset(asset_name: str, request: Request, db: Session = Depends(get_db)) -> FileResponse:
     if asset_name == "browser-errors.js":
         return public_asset(STATIC_DIR / asset_name, stable_loader=True)
     if asset_name in {"strength.webmanifest", "account.webmanifest"}:
@@ -1057,6 +1124,9 @@ def app_asset(asset_name: str) -> FileResponse:
         "masterclass-discussion.js", "masterclass-discussion.css",
     }:
         raise HTTPException(status_code=404, detail="asset not found")
+    if asset_name in PRODUCT_ASSETS:
+        require_product_asset(request, db, *PRODUCT_ASSETS[asset_name])
+        return private_product_file(STATIC_DIR / asset_name)
     return public_asset(STATIC_DIR / asset_name)
 
 

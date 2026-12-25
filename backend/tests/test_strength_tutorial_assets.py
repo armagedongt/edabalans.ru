@@ -11,7 +11,8 @@ client = TestClient(app)
 BASE = "/assets/strength-tutorial/"
 
 
-def test_published_tutorial_and_all_illustrations_are_served() -> None:
+def test_published_tutorial_and_all_illustrations_are_served(monkeypatch) -> None:
+    monkeypatch.setattr("app.app_routes.application_manager", lambda request, db: "test-admin")
     for name, content_type in (
         ("index.html", "text/html"),
         ("tutorial.css", "text/css"),

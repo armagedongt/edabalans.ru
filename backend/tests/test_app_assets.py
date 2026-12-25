@@ -99,7 +99,8 @@ def test_stable_embed_loader_is_public() -> None:
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-cache"
     assert "data-edabalans-app" in response.text
-    assert "var appHtmlCache = {};" in response.text
+    assert "appHtmlCache" not in response.text
+    assert "cache:'no-store'" in response.text
 
 
 def test_public_cookie_notice_is_shared_persistent_and_limited_to_public_pages() -> None:
@@ -151,7 +152,8 @@ def test_public_cookie_notice_is_shared_persistent_and_limited_to_public_pages()
     assert "window.EdabalansCookieNotice.boot(document)" in tilda_loader
 
 
-def test_dqs_tutorial_serves_all_three_screenshots() -> None:
+def test_dqs_tutorial_serves_all_three_screenshots(monkeypatch) -> None:
+    monkeypatch.setattr("app.app_routes.application_manager", lambda request, db: "test-admin")
     for slide in ("top", "views", "entry"):
         response = client.get(f"/apps/dqs-tutorial/{slide}.png")
         assert response.status_code == 200
@@ -317,7 +319,8 @@ def test_intensive_and_blog_templates_declare_image_loading_strategy() -> None:
             assert 'decoding="async"' in image, f"{template.name}: {image}"
 
 
-def test_application_fragments_use_server_api() -> None:
+def test_application_fragments_use_server_api(monkeypatch) -> None:
+    monkeypatch.setattr("app.app_routes.application_manager", lambda request, db: "test-admin")
     for app_code in ("dqs", "strength", "metabolism"):
         response = client.get(f"/apps/{app_code}.html")
         assert response.status_code == 200
@@ -375,6 +378,7 @@ def test_application_fragments_use_server_api() -> None:
 
 
 def test_client_apps_share_design_tokens_account_link_and_single_footer(monkeypatch) -> None:
+    monkeypatch.setattr("app.app_routes.application_manager", lambda request, db: "test-admin")
     from app.product_catalog_service import PRODUCT_CONNECTIONS
 
     monkeypatch.setitem(PRODUCT_CONNECTIONS["recipes"], "maintenance", False)
@@ -460,6 +464,7 @@ def test_unknown_application_fragment_is_404() -> None:
 
 
 def test_maintenance_blocks_direct_product_interfaces_without_running_the_app(monkeypatch) -> None:
+    monkeypatch.setattr("app.app_routes.application_manager", lambda request, db: "test-admin")
     from app.product_catalog_service import PRODUCT_CONNECTIONS
 
     monkeypatch.setitem(PRODUCT_CONNECTIONS["calories"], "maintenance", True)
@@ -521,7 +526,8 @@ def test_shared_content_gallery_asset_is_public_without_captions() -> None:
     assert "figcaption" not in response.text
 
 
-def test_masterclass_fragments_and_shared_assets_are_public(monkeypatch) -> None:
+def test_masterclass_fragments_and_shared_assets_for_authorized_viewer(monkeypatch) -> None:
+    monkeypatch.setattr("app.app_routes.application_manager", lambda request, db: "test-admin")
     from app.product_catalog_service import PRODUCT_CONNECTIONS
 
     monkeypatch.setitem(PRODUCT_CONNECTIONS["recipes"], "maintenance", False)
@@ -783,6 +789,7 @@ def test_shared_typography_fonts_are_public_cacheable_and_allowlisted() -> None:
 
 
 def test_masterclass_first_day_article_and_image_layout_contract(monkeypatch) -> None:
+    monkeypatch.setattr("app.app_routes.application_manager", lambda request, db: "test-admin")
     from app.product_catalog_service import PRODUCT_CONNECTIONS
 
     monkeypatch.setitem(PRODUCT_CONNECTIONS["calories"], "maintenance", False)
@@ -1175,7 +1182,8 @@ def test_masterclass_nested_recipe_pages_stay_out_of_outline_and_return_to_paren
     assert "К подборке рецептов ←" in page
 
 
-def test_masterclass_media_uses_present_links_and_player_route() -> None:
+def test_masterclass_media_uses_present_links_and_player_route(monkeypatch) -> None:
+    monkeypatch.setattr("app.app_routes.application_manager", lambda request, db: "test-admin")
     course_html = client.get("/apps/masterclass-course.html").text
     assert "function directMp4(value)" in course_html
     assert "'/apps/video-player.html?src='" in course_html
@@ -1391,7 +1399,8 @@ def test_tilda_homepage_loader_is_public_and_uses_server_owned_page() -> None:
     assert "/preview/homepage-tilda-shell" not in client.get("/openapi.json").json()["paths"]
 
 
-def test_dqs_notifies_course_only_after_server_save() -> None:
+def test_dqs_notifies_course_only_after_server_save(monkeypatch) -> None:
+    monkeypatch.setattr("app.app_routes.application_manager", lambda request, db: "test-admin")
     response = client.get("/apps/dqs.html")
     rules = client.get("/apps/dqs-category-rules.js")
 
@@ -1416,7 +1425,8 @@ def test_tilda_origin_is_allowed_for_api_preflight() -> None:
     assert "authorization" in response.headers["access-control-allow-headers"].lower()
 
 
-def test_strength_application_loads_shared_journal_assets() -> None:
+def test_strength_application_loads_shared_journal_assets(monkeypatch) -> None:
+    monkeypatch.setattr("app.app_routes.application_manager", lambda request, db: "test-admin")
     response = client.get("/apps/strength.html")
     assert response.status_code == 200
     assert '<div id="strength-app">' in response.text
@@ -1431,7 +1441,8 @@ def test_strength_application_loads_shared_journal_assets() -> None:
         assert mime in asset.headers["content-type"]
 
 
-def test_strength_sender_mask_uses_a_served_svg() -> None:
+def test_strength_sender_mask_uses_a_served_svg(monkeypatch) -> None:
+    monkeypatch.setattr("app.app_routes.application_manager", lambda request, db: "test-admin")
     stylesheet = client.get("/assets/strength-journal.css")
     assert stylesheet.status_code == 200
     masks = set(re.findall(r"url\(['\"]?([^)'\"\s]+)", stylesheet.text))

@@ -192,6 +192,18 @@ async def browser_journey_cors(request: Request, call_next):
 
 
 @app.middleware("http")
+async def prevent_private_response_caching(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith(("/api/account", "/api/apps/", "/api/access/", "/admin/api/",
+                        "/api/masterclass/course", "/api/recipes/course", "/api/calories/course")) or (
+        response.status_code in (401, 403, 409) and path.startswith(("/apps/", "/assets/"))
+    ):
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@app.middleware("http")
 async def protect_blog_draft_responses(request: Request, call_next):
     response = await call_next(request)
     if request.url.path.startswith(("/admin/api/blog/articles", "/blog/drafts/")):
