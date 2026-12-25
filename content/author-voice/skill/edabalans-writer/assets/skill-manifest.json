@@ -1,5 +1,5 @@
 {
-  "package_version": "2.10.42-20261224",
+  "package_version": "2.10.43-20261225",
   "files": [
     {
       "path": "content/author-voice/skill/edabalans-neuroslop-auditor/SKILL.md",
@@ -15,7 +15,7 @@
     },
     {
       "path": "content/author-voice/skill/edabalans-writer/SKILL.md",
-      "sha256": "90923beb6514abaadccac30fcd1d869d8f893f609607d512bd9ee28431fdffbb"
+      "sha256": "902b3c57adc97740cfc4f34637c8d523349a77edf81eaaef379fa3ca186134ba"
     },
     {
       "path": "content/author-voice/authoring-work-profiles-v1.md",
@@ -23,11 +23,11 @@
     },
     {
       "path": "content/author-voice/editing-modes-v1.md",
-      "sha256": "50a8c39a2a9dad436b1f1837d6158d354c2088658dec30cb175cb0488c2ac3ac"
+      "sha256": "4c60f9115c7fa7e3ad0bff88deb6364d48f926a82483e4679c262426ef547c6a"
     },
     {
       "path": "content/author-voice/writer-contract-v1.md",
-      "sha256": "04e9f52448ac9d8807a3a238ad78a26c0ef0b3fcb96aebc9729c718831effb57"
+      "sha256": "3f0999dee77f6ff51e62b3c69392faf9e93f591e7272ae4be2f820b3bb3b378d"
     },
     {
       "path": "docs/knowledge-base/ARTICLE_STANDARD.md",
@@ -63,11 +63,11 @@
     },
     {
       "path": "docs/knowledge-base/CONTENT_COLLABORATION_STANDARD.md",
-      "sha256": "1434c84d4ec5bfb88c90222ff282f8062774e93efc099d06b331e206a7492cf0"
+      "sha256": "605e446a8c41e0e31304fee9b265fe2582f4d537ae699067556e86764d987fb1"
     },
     {
       "path": "content/author-voice/platform-adaptation-v1.md",
-      "sha256": "0e87b4c46a46def89587e1bfd808598137066024c05961095f7969489962c4d6"
+      "sha256": "83a610adb5c3ecea2ed6d373291d5ed08ca390b3c441a3f419312e515060d627"
     },
     {
       "path": "content/author-voice/pikabu-structure-adapter-v1.md",
