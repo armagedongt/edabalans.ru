@@ -4666,11 +4666,11 @@ function journalAddExercise(index){
   var number=workoutDisplayNumber(currentWorkout().sessions[index]);
   return '<button class="st-inline-add-exercise" data-add-session-index="'+index+'" onclick="ST.openSessionExercise('+index+')">＋ Добавить упражнение'+(number?' · №'+esc(number):'')+'</button>';
 }
-function renderJournalSlot(index, sets, renderCard){
+function renderJournalSlot(index, sets, renderCard, hasSets=sets>0){
   if(!journalWindowEnabled)return renderCard();
   const slot=journalSlots.push(renderCard)-1;
   return '<div class="st-history-column st-journal-slot" aria-hidden="true" data-journal-slot="'+slot+
-    '" data-session-index="'+index+'" style="--st-reserve-sets:'+sets+'"></div>';
+    '" data-session-index="'+index+'"'+(hasSets?' data-has-sets':'')+' style="--st-reserve-sets:'+sets+'"></div>';
 }
 function renderWorkoutColumns(){
   var sessions=currentWorkout().sessions,indices=app.journalLayout.indices;
@@ -4717,7 +4717,7 @@ function renderJournal(){
     row.indices.forEach(function(index){
       var exercise=sessions[index]&&findExercise(sessions[index],id);
       if(exercise&&(!app.allExercises||exercise.sets.some(StrengthJournalModel.performed))){
-        html+=renderJournalSlot(index,maxSets,()=>renderHistoryExercise(index,row.item,order,maxSets));
+        html+=renderJournalSlot(index,maxSets,()=>renderHistoryExercise(index,row.item,order,maxSets),exercise.sets.length>0);
       }
       else if(index>=0)html+='<div class="st-history-column st-history-gap" data-session-index="'+index+'"></div>';
       else html+=renderExercisePlaceholder(row.item);
@@ -5376,16 +5376,16 @@ function bindJournalAxes(){
     if(target)position=(axis.scrollLeft+target.getBoundingClientRect().right-axis.getBoundingClientRect().right)/extent(axis);
   }
   let scrollTop=app.journalScrollTop[key]||0;
-  if(slots.length&&!app.scaleSaved&&root.dataset.journalHeader==='mobile'){
+  const sample=!app.scaleSaved&&root.dataset.journalHeader==='mobile'&&slots.findLast(slot=>slot.hasAttribute('data-has-sets'));
+  if(sample){
     // A single real card is sufficient for the initial scale measurement.
-    const sample=slots[slots.length-1];
     const id=Number(sample.dataset.journalSlot);
     const card=document.createElement('template');
     card.innerHTML=renderers[id]();
     labelControlTitles(card.content);
     sample.replaceWith(card.content);
     renderers[id]=null;
-    slots.pop();
+    slots.splice(slots.indexOf(sample),1);
   }
   sizeJournal();
   positionAtWorkout();
