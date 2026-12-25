@@ -4428,7 +4428,18 @@ async function settleJournalWrites(){
   return generation===clientLoadGeneration&&!app.saveError;
 }
 
-function guidedPlan(index,model,preservePlan,date){
+async function requestProgression(body,generation){
+  const deadline=performance.now()+2500;
+  while(app.saving||Object.keys(app.sessionSaveQueues).length){
+    if(app.saveError||performance.now()>=deadline||generation!==clientLoadGeneration)
+      throw new Error('Дождитесь сохранения журнала и повторите расчёт.');
+    await new Promise(resolve=>setTimeout(resolve,40));
+  }
+  if(generation!==clientLoadGeneration)throw new Error('Выбран другой аккаунт.');
+  return postApi({...body,version:app.version});
+}
+
+function guidedPlan(index,plans,preservePlan,date){
   const sessions=currentWorkout().sessions;
   const day=sessions[index];
   const previous=sessions.filter(session=>
@@ -4438,15 +4449,9 @@ function guidedPlan(index,model,preservePlan,date){
     if(preservePlan&&exerciseHasPlan(exercise))return;
     const item=catalogItemById(exercise.id)||app.accountCatalog.find(entry=>entry.exercise_id===exercise.id);
     const settings=item?.training;
-    let rows=[];
-    if(model && settings){
-      try{
-        const request=model.cardRequest(sessions,index,exercise.id,settings);
-        const result=model.recommend(request.input);
-        rows=model.planApplication(request,result).rows;
-        if(result.changed.length&&rows.some(Boolean))exercise.progressionEvidence=request.evidence;
-      }catch(error){}
-    }
+    const proposal=plans?.[exercise.id];
+    const rows=proposal?.application.rows||[];
+    if(proposal?.result.changed.length&&rows.some(Boolean))exercise.progressionEvidence=proposal.request.evidence;
     const history=previous.map(session=>findExercise(session,exercise.id)).filter(Boolean);
     const minimum=Number(settings?.rep_range?.[0]);
     exercise.sets.forEach((set,i)=>{
@@ -7829,20 +7834,22 @@ window.ST = {
     var item=catalogItemById(id),state=app.progressionPanels[target.key];
     if(!state)state=app.progressionPanels[target.key]={settings:item && item.training?cloneValue(item.training):{mode:'',rep_range:['',''],load_step:'',time_step:5}};
     if(state.loading)return;
-    var sessionsAtStart=cloneValue(currentWorkout().sessions),settingsAtStart=cloneValue(state.settings);
+    const generation=clientLoadGeneration;
+    const fingerprint=JSON.stringify([currentWorkout().sessions,state.settings]);
     state.loading=true;state.error='';state.notice='';state.applied=false;state.canApply=false;state.result=null;renderWithoutViewportJump();
-    import('/assets/strength-progression-model.mjs?v=20261121-repeat-facts').then(function(model){
-      var currentIndex=currentWorkout().sessions.findIndex(function(session){return session.session_id===target.session.session_id;});
-      if(currentIndex<0 || app.progressionPanels[target.key]!==state)return;
-      state.request=model.cardRequest(sessionsAtStart,index,id,settingsAtStart);
-      var currentRequest=model.cardRequest(currentWorkout().sessions,currentIndex,id,state.settings);
-      if(currentRequest.fingerprint!==state.request.fingerprint){
+    requestProgression({action:'calculateProgression',mode:'manual',session_id:target.session.session_id,
+      exercise_id:id,settings:cloneValue(state.settings)},generation).then(function(response){
+      const currentIndex=currentWorkout().sessions.findIndex(session=>session.session_id===target.session.session_id);
+      if(currentIndex<0||app.progressionPanels[target.key]!==state||generation!==clientLoadGeneration)return;
+      if(response.version!==app.version||fingerprint!==JSON.stringify([currentWorkout().sessions,state.settings])){
         state.notice='Пока шёл расчёт, данные изменились. План не записан. Нажмите «Рассчитать прогрессию» ещё раз.';
         return;
       }
-      state.result=model.recommend(state.request.input);state.model=model;
-      state.application=model.planApplication(state.request,state.result);
-      state.canApply=state.application.rows.some(function(row){return !!row;});
+      const proposal=response.plans[id];
+      if(!proposal)throw new Error('Для упражнения нет настроек расчёта.');
+      state.request=proposal.request;state.result=proposal.result;state.application=proposal.application;
+      state.fingerprint=fingerprint;
+      state.canApply=state.application.rows.some(Boolean);
       if(state.canApply)ST.applyProgression(currentIndex,id);
     }).catch(function(error){if(app.progressionPanels[target.key]===state)reportStrengthFailure('app-action',error);state.error='Не удалось выполнить расчёт. Попробуйте ещё раз.';}).finally(function(){
       state.loading=false;
@@ -7858,8 +7865,7 @@ window.ST = {
     var target=progressionItem(index,id);if(!target)return;
     var state=app.progressionPanels[target.key];if(!state || !state.result || !state.canApply)return;
     try{
-      var request=state.model.cardRequest(currentWorkout().sessions,index,id,state.settings);
-      if(request.fingerprint!==state.request.fingerprint){
+      if(state.fingerprint!==JSON.stringify([currentWorkout().sessions,state.settings])){
         state.result=null;state.canApply=false;
         state.notice='Пока шёл расчёт, данные изменились. План не записан. Нажмите «Рассчитать прогрессию» ещё раз.';
         return;
@@ -8149,13 +8155,16 @@ window.ST = {
       if(!source||futureQueueSession(source))projectGuidedPlans(day);
       if(day.exercises.some(exercise=>!exerciseHasPlan(exercise))){
         let timeout;
-        const model=await Promise.race([
-          import('/assets/strength-progression-model.mjs?v=20261121-repeat-facts').catch(()=>null),
+        const response=await Promise.race([
+          requestProgression({action:'calculateProgression',mode:'guided',date,
+            exercises:day.exercises.filter(exercise=>!exerciseHasPlan(exercise)).map(exercise=>({
+              id:exercise.id,roles:exercise.sets.map(set=>set.role==='warmup'?'warmup':'work')
+            }))},generation).catch(()=>null),
           new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),2500);})
         ]).finally(()=>clearTimeout(timeout));
         if(generation!==clientLoadGeneration||app.modal!==modal){discardGuidedPreview();return;}
         day.date=date;
-        try{guidedPlan(index,model,true);}
+        try{guidedPlan(index,response?.version===app.version?response.plans:null,true);}
         finally{day.date='';}
       }
       ST.openWorkoutOverview(index,{dataset:{}});

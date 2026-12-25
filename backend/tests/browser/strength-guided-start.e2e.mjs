@@ -120,6 +120,11 @@ try{
         const request=route.request();
         if(request.method()==='POST'){
           const body=request.postDataJSON();
+          if(body.action==='calculateProgression'){
+            if(scenario.legacy||scenario.type===4)return route.abort();
+            if(scenario.type===3)return;
+            return route.fulfill({json:{ok:true,version:body.version,plans:{}}});
+          }
           writes.push(body);
           if(scenario.concurrent&&body.action==='saveSession'&&writes.length===1){
             await creationGate;
@@ -272,8 +277,6 @@ try{
     assert.equal(await page.getByRole('dialog',{name:'Начать новую тренировку?'}).count(),0);
     await page.getByRole('button',{name:'Начать новую тренировку',exact:true}).click();
     await template.waitFor();
-    if(scenario.legacy||type===4)await page.route('**/assets/strength-progression-model.mjs*',route=>route.abort());
-    if(type===3)await page.route('**/assets/strength-progression-model.mjs*',()=>{});
     await template.click();
     const preview=page.locator('[data-guided-preview]');
     await preview.waitFor();

@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createCases} from './fixtures/strength-progression-cases.mjs';
-import {recommend} from '../app/static/strength-progression-model.mjs';
-import {cardRequest,planApplication} from '../app/static/strength-progression-model.mjs';
+import {recommend} from './fixtures/strength-progression-model.mjs';
+import {cardRequest,planApplication} from './fixtures/strength-progression-model.mjs';
 import {readFileSync} from 'node:fs';
 const sample=id=>createCases().find(c=>c.id===id);
 

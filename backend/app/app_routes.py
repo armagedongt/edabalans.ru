@@ -736,7 +736,7 @@ PRODUCT_FRAGMENTS = {
 PRODUCT_ASSETS = {
     name: ("strength",) for name in (
         "strength-journal.css", "strength-journal-model.js", "strength-template-board.js",
-        "strength-progression-model.mjs", "strength-energy.js", "strength-energy-guide.js",
+        "strength-energy.js", "strength-energy-guide.js",
     )
 }
 PRODUCT_ASSETS["metabolism-basal.js"] = ("metabolism", "strength")
@@ -1110,7 +1110,7 @@ def app_asset(asset_name: str, request: Request, db: Session = Depends(get_db)) 
     if asset_name not in {
         "admin-workspaces.css", "admin-workspaces.js",
         "dqs-favicon.svg", "strength-favicon.svg", "metabolism-favicon.svg",
-        "strength-journal.css", "strength-journal-model.js", "strength-template-board.js", "strength-progression-model.mjs", "strength-energy.js", "strength-energy-guide.js", "metabolism-basal.js", "app-client-picker.mjs", "messenger-connection.mjs",
+        "strength-journal.css", "strength-journal-model.js", "strength-template-board.js", "strength-energy.js", "strength-energy-guide.js", "metabolism-basal.js", "app-client-picker.mjs", "messenger-connection.mjs",
         "strength.webmanifest", "strength-pwa-180.png", "strength-pwa-192.png", "strength-pwa-512.png",
         "account-pwa-512.png",
         "masterclass.js", "masterclass.css", "homepage-tariff-cards.js", "app-shell.css", "max-logo.png", "site-typography.css",
@@ -2106,6 +2106,14 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
         from app.account_auth_routes import ACCOUNT_VIEW_HEADER
         can_coach = bool(application_manager(request, db)) and not request.headers.get(ACCOUNT_VIEW_HEADER)
         user_payload = {"user_id": str(user.id), "email": primary_email(db, user.id), "display_name": user.display_name or "", "status": user.status, "can_coach": can_coach, "can_calculate_progression": can_coach}
+        if action == "calculateProgression":
+            from app.strength_progression import preview
+            if body.get("mode") not in {"manual", "guided"}:
+                raise HTTPException(422, "Неизвестный режим расчёта")
+            if body["mode"] == "manual" and not can_coach:
+                raise HTTPException(403, "Ручной расчёт доступен тренеру")
+            result = preview(state, strength_account_catalog(db, state), body, can_coach)
+            return JSONResponse(result, status_code=200 if result["ok"] else 409, headers=PRIVATE_HEADERS)
         if action == "openUser":
             payload = {"ok": True, "user": user_payload}
         elif action == "messengerState":

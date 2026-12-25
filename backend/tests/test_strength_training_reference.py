@@ -24,10 +24,6 @@ def test_training_reference_reaches_catalog_without_changing_user_workouts():
         assert (state.workouts, state.version) == before
 
 
-def test_progression_policy_asset_is_javascript_and_contains_no_user_history():
+def test_progression_policy_is_not_served_even_to_admin():
     client, _, _, _ = setup_history()
-    response = client.get('/assets/strength-progression-model.mjs')
-    assert response.status_code == 200
-    assert 'javascript' in response.headers['content-type']
-    assert 'export function recommend' in response.text
-    assert 'roles@example.test' not in response.text
+    assert client.get('/assets/strength-progression-model.mjs').status_code == 404
