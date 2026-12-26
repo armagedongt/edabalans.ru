@@ -1,6 +1,7 @@
 import json
 
 import httpx
+import pytest
 from sqlalchemy import func, select
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -11,6 +12,49 @@ from app.engine import advance_run, start_run
 from app.max import MaxClient
 from app.models import BotInstance, Contact, ContentItem, SequenceRun, SequenceStep
 from app.telegram import TelegramClient
+
+
+def test_funnel_posts_are_isolated_and_read_only(tmp_path, monkeypatch):
+    engine = make_engine(f"sqlite:///{tmp_path / 'funnel.sqlite'}")
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr(main.settings, "telegram_editor_channel_id", "-10011")
+    monkeypatch.setattr(main.settings, "admin_username", "pilot")
+    monkeypatch.setattr(main.settings, "admin_password", "local")
+    monkeypatch.setattr(main, "process_cross_messenger_telegram_update",
+                        lambda *args: pytest.fail("Unexpected bridge call"))
+
+    def database():
+        with Session(engine) as session:
+            yield session
+
+    monkeypatch.setitem(main.app.dependency_overrides, get_db, database)
+    client = TestClient(main.app)
+    url = "/bot-api/editor-pilot/source"
+    auth = ("pilot", "local")
+    first, second = "-1005989974968", "-1005781930531"
+    with Session(engine) as session:
+        def receive(channel, number, revision, body, trusted=True, edited=False):
+            event = "edited_channel_post" if edited else "channel_post"
+            return main.process_update({"update_id": revision, event: {
+                "chat": {"id": int(channel)}, "message_id": number, **body,
+            }}, session, telegram_source_trusted=trusted)
+
+        assert receive(first, 288, 1, {"text": "Первый"})["editor"] == "received"
+        assert receive(second, 288, 2, {"text": "Другой"})["editor"] == "received"
+        assert receive(first, 289, 3, {"caption": "Фото", "photo": [{"file_id": "photo"}]})["editor"] == "received"
+        updated = {"text": "Текст\n\nЖирный", "entities": [{"type": "bold", "offset": 7, "length": 6}]}
+        assert receive(first, 288, 4, updated, edited=True)["editor"] == "received"
+        assert receive(first, 288, 5, {"text": "Чужой"}, trusted=False)["editor"] == "unauthenticated"
+        assert receive(first, 288, 1, {"text": "Старый"})["editor"] == "duplicate"
+        assert session.scalar(select(func.count()).select_from(ContentItem)) == 0
+        assert session.scalar(select(func.count()).select_from(SequenceRun)) == 0
+    assert client.get(url, params={"channel_id": first}).status_code in (401, 403)
+    assert client.get(url, params={"channel_id": "-10012"}, auth=auth).status_code == 404
+    assert client.get(url, params={"channel_id": first}, auth=auth).json()["source"]["caption"] == "Фото"
+    data = client.get(url, params={"channel_id": first, "message_id": 288}, auth=auth).json()
+    assert data["revision"] == 4 and data["source"]["text"] == updated["text"]
+    assert data["source"]["entities"] == updated["entities"]
+    assert client.get(url, params={"channel_id": second}, auth=auth).json()["source"]["text"] == "Другой"
 
 
 def test_pilot_webhook_preview_apply_and_rollback(tmp_path, monkeypatch):
@@ -339,7 +383,6 @@ def test_telegram_media_retry_sends_saved_caption_after_editor_changes_attachmen
     monkeypatch.setattr(sender, "upload", upload)
     monkeypatch.setattr(sender, "send_html_message", send_text)
     initial = SimpleNamespace(body_source=caption, media_kind="photo", media_path=str(photo), telegram_file_id=None)
-    import pytest
     with pytest.raises(httpx.ReadTimeout):
         sender.send_content("42", initial, config)
 

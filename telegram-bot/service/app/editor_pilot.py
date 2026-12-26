@@ -25,6 +25,7 @@ from app.models import ContentItem, Sequence, SequenceStep, SequenceVersion
 from app.telegram import TelegramError
 
 PUBLIC_CHANNEL = "fitness_talks"
+FUNNEL_CHANNELS = frozenset({"-1005989974968", "-1005781930531"})
 DEFAULT_CHAIN = "pilot"
 DEFAULT_CHAIN_NAME = "Тестовая воронка"
 DEFAULT_STEP_NAMES = {1: "Старт", 2: "Продолжение"}
@@ -144,8 +145,12 @@ def chain_state(session: Session, code: str, position: int) -> dict:
 def receive(session: Session, update: dict, channel_id: str, *, trusted: bool) -> dict | None:
     """Consume matching editorial updates before the cross-messenger bridge."""
     post = update.get("edited_channel_post") or update.get("channel_post")
-    if not channel_id or not post or str((post.get("chat") or {}).get("id")) != channel_id:
+    if not channel_id or not post:
         return None
+    actual_channel = str((post.get("chat") or {}).get("id"))
+    if actual_channel != channel_id and actual_channel not in FUNNEL_CHANNELS:
+        return None
+    channel_id = actual_channel
     if not trusted:
         return {"ok": True, "editor": "unauthenticated"}
     message_id, revision = post.get("message_id"), update.get("update_id")
@@ -171,6 +176,20 @@ def parse_link(link: str) -> tuple[str, int]:
     if match is None:
         raise HTTPException(422, "Вставьте ссылку на конкретный пост Telegram.")
     return match["chat"].lower(), int(match["post"])
+
+
+def saved_post(session: Session, channel_id: str, message_id: int | None) -> dict:
+    """Return the latest received version, without running preview or delivery."""
+    if channel_id not in FUNNEL_CHANNELS:
+        raise HTTPException(404, "Канал не подключён к чтению воронок.")
+    query = select(PilotPost).where(PilotPost.channel_id == channel_id)
+    if message_id is not None:
+        query = query.where(PilotPost.message_id == message_id)
+    post = session.scalar(query.order_by(PilotPost.message_id.desc()).limit(1))
+    if post is None:
+        raise HTTPException(404, "Нет сохранённого события для этого поста.")
+    return {"channel_id": post.channel_id, "message_id": post.message_id,
+            "revision": post.revision, "source": post.source}
 
 
 def recent_posts(session: Session, channel_id: str) -> list[dict]:

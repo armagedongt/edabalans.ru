@@ -1646,6 +1646,14 @@ def _pilot_enabled() -> None:
         raise HTTPException(404)
 
 
+@app.get("/bot-api/editor-pilot/source", dependencies=[Depends(require_admin)])
+def editor_funnel_source(channel_id: str, message_id: int | None = Query(None, ge=1),
+                         session: Session = Depends(get_db)) -> dict:
+    if not settings.telegram_editor_channel_id:
+        raise HTTPException(404)
+    return editor_pilot.saved_post(session, channel_id, message_id)
+
+
 @app.get("/bot-api/editor-pilot", dependencies=[Depends(require_admin)])
 def editor_pilot_state(step: int = Query(1, ge=0, le=2**31 - 1), chain: str = editor_pilot.DEFAULT_CHAIN,
                        session: Session = Depends(get_db)) -> dict:
