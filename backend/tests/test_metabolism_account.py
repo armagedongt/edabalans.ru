@@ -147,7 +147,8 @@ def test_shared_questionnaire_assets_and_legacy_calculator_redirects():
         assert response.status_code == 307
         assert response.headers["location"] == current + query
         delivered = client.get(old + query)
-        assert delivered.status_code == 200
+        # A legacy alias keeps its redirect, but must not bypass the product gate.
+        assert delivered.status_code == (403 if current.startswith("/apps/") else 200)
         assert "metabolism-old-app" not in delivered.text
         assert delivered.url.path == current
 

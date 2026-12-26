@@ -17,7 +17,10 @@ await context.route('**/api/**', async route => {
   const requested = new URL(route.request().url());
   if (requested.origin === origin) return route.continue();
   const local = new URL(requested.pathname + requested.search, origin).toString();
-  const response = await route.fetch({url:local});
+  const response = await context.request.fetch(local, {
+    method: route.request().method(), data: route.request().postData() || undefined,
+    headers: {'Content-Type':'application/json'},
+  });
   return route.fulfill({response});
 });
 
@@ -30,14 +33,12 @@ try {
     ['Скачать печатный вариант', 'Открыть приложение'],
   );
   assert.equal(await page.locator('#dqs-copy-link').count(), 0);
-  assert.equal(
-    await page.locator('#dqs-print').getAttribute('href'),
-    'https://storage.yandexcloud.net/workcloud1/table_images/DQS_for_print.png',
-  );
   assert.match(
-    await page.locator('.dqs-material-note').textContent(),
-    /Ссылка продублируется вам в подключённый мессенджер/,
+    await page.locator('#dqs-print').getAttribute('href'),
+    /^https:\/\/xn-----jlceacr3bggd8ajed5a6kl\.xn--p1ai\/media\/reviews\/site-images-remaining-v1\/[a-f0-9]{64}\.webp$/,
   );
+  await page.locator('.dqs-material-note').waitFor({state:'attached'});
+  assert.equal((await context.request.get(origin+'/apps/dqs.html')).status(),403);
 
   let releaseReveal;
   let revealRequested = false;
@@ -45,6 +46,8 @@ try {
   await page.route(origin+'/api/masterclass/apps/dqs/reveal', async route => {
     revealRequested = true;
     await revealGate;
+    const opened=await route.fetch();
+    assert.equal(opened.status(),200);
     await route.fulfill({json:{ok:true,app_url:'https://edabalans.ru/dqs',telegram_link_status:'queued'}});
   });
   await page.route(origin+'/api/masterclass/events', route => route.fulfill({json:{ok:true,created:true}}));
@@ -55,6 +58,7 @@ try {
   assert(await page.locator('#dqs-panel').isHidden(),'DQS must stay closed until reveal succeeds');
   releaseReveal();
   await page.locator('#dqs-panel').waitFor({state:'visible'});
+  assert.equal((await context.request.get(origin+'/apps/dqs.html')).status(),200);
   assert.equal(
     await page.locator('#dqs-material-status').textContent(),
     'Постоянная ссылка отправлена в подключённый мессенджер. Закрепите сообщение, чтобы DQS всегда был под рукой.',

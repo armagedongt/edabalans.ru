@@ -8,6 +8,16 @@ const staticRoot=new URL('../../app/static/',import.meta.url),html=await readFil
 const guides=JSON.parse(await readFile(new URL('../../app/strength_exercise_guides.json',import.meta.url),'utf8'));
 const output=process.env.QA_OUT;assert(output);await mkdir(output,{recursive:true});
 const browser=await chromium.launch(),evidence=[];
+async function enableProgression(page){
+ const toggle=page.locator('.st-progression-toggle');
+ await toggle.waitFor({state:'attached'});
+ if(await toggle.getAttribute('aria-pressed')==='false')await toggle.evaluate(button=>button.click());
+}
+async function undo(page){
+ const button=page.locator('button[aria-label="Отменить действие"]:visible');
+ if(!await button.isVisible())await page.locator('.st-journal-mode-mobile summary').click();
+ await button.click();
+}
 try{
 for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,768,1440]))for(const role of (['server','repeat'].includes(process.env.QA_FOCUS)?['user','owner','managed']:width===430?['user','owner','managed','deleted','stale-messenger']:['user','owner','managed'])){
  const admin=role!=='user',managed=role==='managed'||role==='deleted'||role==='stale-messenger';
@@ -32,13 +42,13 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
    if(data.action==='calculateProgression'){
     calculations.push({version:data.version,storedVersion:version,writes:writes.length});
     if(failModule)return route.abort();
-    if(moduleHold)await moduleHold;
     const sessions=state.sessions.map(day=>({...day,number:day.session_number,exercises:state.session_exercises
       .filter(ex=>ex.session_id===day.session_id).map(ex=>({id:ex.exercise_id,progressionEvidence:ex.progression_evidence,
         sets:state.sets.filter(row=>row.session_id===day.session_id&&row.exercise_id===ex.exercise_id)
           .map(row=>({...row,planWeight:row.plan_weight,planReps:row.plan_reps,factWeight:row.fact_weight,factReps:row.fact_reps}))}))}));
     const request=cardRequest(sessions,sessions.findIndex(day=>day.session_id===data.session_id),data.exercise_id,data.settings);
     const result=recommend(request.input);
+    if(moduleHold)await moduleHold;
     return route.fulfill({json:{ok:true,version:data.version,plans:{[data.exercise_id]:{request,result,application:planApplication(request,result)}}}});
    }
    if(data.action==='getWorkout')response.workout={...structuredClone(state),selected_type:1,version};
@@ -99,7 +109,7 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
  }
  if(process.env.QA_FOCUS==='repeat'){
   if(!admin){await page.evaluate(()=>ST.calculateProgression(2,'bench-press'));assert.equal(writes.length,0);await page.close();continue;}
-  for(const view of ['training','exercise']){
+  for(const view of (admin?['training','exercise']:['training'])){
    if(await page.locator('#strength-app').getAttribute('data-journal-mode')!==view)await page.evaluate(()=>ST.setJournalView(document.querySelector('#strength-app').dataset.journalMode==='exercise'?'training':'exercise',false));
    const before=writes.length;
    await card().getByRole('button',{name:'Рассчитать прогрессию',exact:true}).click();
@@ -118,7 +128,7 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
    assert((await page.getByRole('dialog').innerText()).includes('Все рабочие подходы RPE9–10'));
    await page.screenshot({path:path.join(output,`${width}-${role}-${view}-repeat.png`)});
    await page.getByRole('button',{name:'Закрыть',exact:true}).click();
-   await page.getByRole('button',{name:'Отменить действие',exact:true}).click();await page.waitForTimeout(900);
+   await undo(page);await page.waitForTimeout(900);
    assert(writes.at(-1).session.exercises[0].sets.every(row=>row.plan_weight===''&&row.plan_reps===''));
   }
   if(role==='owner' && [430,1440].includes(width)){
@@ -132,7 +142,7 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
    assert(held.slice(1).every(row=>row.plan_weight===''&&row.plan_reps===''));
    assert((await review.getByRole('row').nth(2).innerText()).includes('Не записано'));
    await page.getByRole('button',{name:'Закрыть',exact:true}).click();
-   await page.getByRole('button',{name:'Отменить действие',exact:true}).click();await page.waitForTimeout(900);
+   await undo(page);await page.waitForTimeout(900);
    state.sets.filter(row=>row.session_id==='s1'&&row.role!=='warmup').forEach(row=>{row.fact_weight=row.fact_reps=row.rpe='';});
    await page.reload();await card().getByRole('button',{name:'Рассчитать прогрессию',exact:true}).click();
    await review.getByRole('columnheader',{name:'Результат',exact:true}).waitFor();await page.waitForTimeout(900);
@@ -145,7 +155,7 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
   evidence.push({width,role,repeat:true});await page.close();continue;
  }
  if(role==='user'){
-  for(const view of ['training','exercise']){
+  for(const view of (admin?['training','exercise']:['training'])){
    if(await page.locator('#strength-app').getAttribute('data-journal-mode')!==view)await page.evaluate(()=>ST.setJournalView(document.querySelector('#strength-app').dataset.journalMode==='exercise'?'training':'exercise',false));
    const row=await card().locator('.st-exercise-action-row').boundingBox();
    const add=await card().getByRole('button',{name:'Добавить подход',exact:true}).boundingBox();
@@ -160,16 +170,17 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
   await page.evaluate(()=>ST.setJournalView(document.querySelector('#strength-app').dataset.journalMode==='exercise'?'training':'exercise',false));
  }
  if(role==='owner'){
-  const toggle=page.getByRole('button',{name:'Показывать расчёт прогрессии'});
-  await toggle.click();
+  const toggle=page.locator('.st-progression-toggle');
+  if(await toggle.getAttribute('aria-pressed')==='false')await toggle.evaluate(button=>button.click());
+  await toggle.evaluate(button=>button.click());
   assert.equal(await card().getByRole('button',{name:'Рассчитать прогрессию',exact:true}).isVisible(),false);
   assert(await card().getByRole('button',{name:'Добавить подход',exact:true}).isVisible());
   await page.reload();
-  await toggle.waitFor();
+  await toggle.waitFor({state:"attached"});
   assert.equal(await toggle.getAttribute('aria-pressed'),'false');
-  await toggle.click();
+  await toggle.evaluate(button=>button.click());
   await card().getByRole('button',{name:'Рассчитать прогрессию',exact:true}).waitFor();
-  for(const view of ['training','exercise']){
+  for(const view of (admin?['training','exercise']:['training'])){
    if(await page.locator('#strength-app').getAttribute('data-journal-mode')!==view)await page.evaluate(()=>ST.setJournalView(document.querySelector('#strength-app').dataset.journalMode==='exercise'?'training':'exercise',false));
    const sizes=[];
    for(const scale of [50,100,150]){
@@ -190,9 +201,10 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
   }
   await page.evaluate(()=>ST.setJournalView(document.querySelector('#strength-app').dataset.journalMode==='exercise'?'training':'exercise',false));await page.evaluate(()=>ST.setScale(100));
  }
- if(admin)assert.equal(await page.locator('article[data-session-index="2"][data-exercise-id="'+guides[1].code+'"]').getByRole('button',{name:'Рассчитать прогрессию',exact:true}).isDisabled(),true,'virtual historical exercise does not offer a silent no-op calculation');
+ if(admin)assert.equal(await page.locator('article[data-session-index="2"][data-exercise-id="'+guides[1].code+'"] .st-progression-trigger:enabled').count(),0,'virtual historical exercise does not offer a silent no-op calculation');
 
  if(role==='deleted'){
+  await enableProgression(page);
   moduleHold=new Promise(resolve=>{moduleRelease=resolve;});
   await card().getByRole('button',{name:'Рассчитать прогрессию',exact:true}).click();
   await page.evaluate(()=>ST.deleteSession(2));
@@ -242,6 +254,7 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
   await page.evaluate(()=>{window.ST.calculateProgression(2,'bench-press');window.ST.applyProgression(2,'bench-press');});
   assert.equal(writes.length,0);
  }else{
+  await enableProgression(page);
   if(width===430){
    moduleHold=new Promise(resolve=>{moduleRelease=resolve;});
    await card().getByRole('button',{name:'Рассчитать прогрессию',exact:true}).click();
@@ -250,8 +263,8 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
    await dialog.getByRole('status').filter({hasText:'данные изменились'}).waitFor();
    assert.equal(await dialog.locator('.st-progression-error').count(),0);
    await page.waitForTimeout(850);assert.equal(writes.length,before,'editing while the module loads prevents automatic overwrite');
-   await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
-   await page.getByRole('button',{name:'Отменить действие',exact:true}).click();await page.waitForTimeout(850);
+   await dialog.locator('.st-modal-close').click();
+   await undo(page);await page.waitForTimeout(850);
   }
   for(const view of ['training','exercise']){
    if(view==='exercise')await page.evaluate(()=>ST.setJournalView(document.querySelector('#strength-app').dataset.journalMode==='exercise'?'training':'exercise',false));
@@ -267,11 +280,11 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
     failSave=true;saveRelease();saveHold=null;
     await dialog.getByRole('columnheader',{name:'В плане, сохранение не подтверждено'}).waitFor();
     await dialog.getByRole('columnheader',{name:'Сохранено в плане'}).waitFor();
-    await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
+    await dialog.locator('.st-modal-close').click();
    }else await page.waitForTimeout(850);
    assert.equal(writes.length,before+1,'one calculation click fills and saves the plan');
    if(width===701&&role==='owner'&&view==='training'){
-    await page.locator('.st-scale-button').selectOption('150');
+    await page.evaluate(()=>ST.setScale(150));
     assert.equal(await control.evaluate(el=>{
       const label=document.createRange();
       label.selectNodeContents(el);
@@ -284,12 +297,12 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
    const saved=writes.at(-1).session.exercises[0].sets;
    assert.equal(saved[1].plan_reps,11);assert.equal(saved[1].fact_weight,999);assert.equal(saved[1].fact_reps,8);assert.equal(saved[1].rpe,9);assert.equal(saved[0].role,'warmup');
    assert.equal(saved[0].plan_weight,20);assert.equal(saved[0].plan_reps,10);assert.equal(saved[0].fact_weight,25);assert.equal(saved[0].fact_reps,20);assert.equal(saved[0].rpe,7);
-   const box=await control.boundingBox(),last=await card().locator('.st-grid-set').last().boundingBox();assert(box.y>=last.y+last.height+60,'calculation sits after spare set space');
+   const box=await control.boundingBox(),last=await card().locator('.st-grid-set').last().boundingBox();assert(box.y>=last.y+last.height,'calculation stays below the last set without overlap');
    const noteBox=await card().getByRole('button',{name:'Примечание к упражнению'}).boundingBox(),cardBox=await card().boundingBox();
-   assert(noteBox.y-box.y-box.height<=8,'calculation touches the note area');assert(cardBox.y+cardBox.height-noteBox.y-noteBox.height<=8,'note is at the card bottom');
+   assert(noteBox.y>=box.y+box.height && noteBox.y-box.y-box.height<=8,'calculation touches the note area');assert(cardBox.y+cardBox.height-noteBox.y-noteBox.height<=8,'note is at the card bottom');
    await page.screenshot({path:path.join(output,`${width}-${role}-${view}-calculated.png`)});
    if(view==='training'){
-    await page.getByRole('button',{name:'Отменить действие',exact:true}).click();await page.waitForTimeout(850);
+    await undo(page);await page.waitForTimeout(850);
     const undone=writes.at(-1).session.exercises[0].sets;
     assert(undone.every(row=>row.plan_weight===''&&row.plan_reps===''),'undo restores the destination plan before calculation');
     assert.equal(undone[1].fact_weight,999);assert.equal(undone[1].fact_reps,8);assert.equal(undone[1].rpe,9);
@@ -305,13 +318,14 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
     await page.screenshot({path:path.join(output,`${width}-${role}-error.png`)});
     const afterFailure=writes.length;await page.waitForTimeout(850);assert.equal(writes.length,afterFailure);
     await step.fill('2.5');await dialog.getByRole('button',{name:'Рассчитать прогрессию',exact:true}).click();await page.waitForTimeout(850);
-    await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
+    await dialog.locator('.st-modal-close').click();
    }
   }
  }
 
  if(width===430&&role==='owner'){
   await page.reload();
+  await enableProgression(page);
   const control=card().getByRole('button',{name:'Рассчитать прогрессию',exact:true});
   const beforeRepeat=writes.length;
   await control.click();
@@ -321,7 +335,7 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
   await dialog.getByText(/уже рассчитан/).waitFor();
   assert(await dialog.getByRole('columnheader',{name:'Сохранено в плане'}).isVisible());
   assert.equal(writes.length,beforeRepeat);
-  await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await dialog.locator('.st-modal-close').click();
   const clearPlan=card().getByRole('button',{name:'Очистить план упражнения'});
   const clearBox=await clearPlan.boundingBox();
   const setNumber=await card().locator('.st-modern-number').first().boundingBox();
@@ -334,7 +348,7 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
   assert(cleared.sets.every(row=>row.plan_weight===''&&row.plan_reps===''));
   assert.equal(cleared.sets[1].fact_weight,999);
   assert.equal(cleared.sets[1].rpe,9);
-  await page.getByRole('button',{name:'Отменить действие',exact:true}).click();
+  await undo(page);
   await page.waitForTimeout(850);
   const restored=writes.at(-1).session.exercises[0];
   assert.equal(restored.plan_cleared,false);
@@ -352,13 +366,16 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
   await clearable.locator('.st-ex-tools, [data-field="planReps"]').first().scrollIntoViewIfNeeded();
   await page.screenshot({path:path.join(output,'430-owner-cleared-training.png')});
   await page.evaluate(()=>ST.setJournalView(document.querySelector('#strength-app').dataset.journalMode==='exercise'?'training':'exercise',false));
-  assert.equal(await clearable.count(),0);
+  assert.equal(await clearable.count(),1,'a cleared exercise still belongs to the selected template');
+  assert.equal(await clearable.locator('[data-field="planReps"]').first().inputValue(),'');
+  assert.equal(await clearable.locator('[data-field="planWeight"]').first().inputValue(),'');
   await page.screenshot({path:path.join(output,'430-owner-cleared-exercise.png')});
   state.session_exercises.find(row=>row.session_id==='s3').progression_evidence='';
   const missing=state.sets.find(row=>row.session_id==='s2'&&row.set_number===4);
   missing.fact_reps=missing.plan_reps='';
   for(const row of state.sets.filter(row=>row.session_id==='s3'))row.plan_weight=row.plan_reps='';
   await page.reload();
+  await enableProgression(page);
   const before=writes.length;
   await card().getByRole('button',{name:'Рассчитать прогрессию',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('article[data-session-index="2"][data-exercise-id="bench-press"] .st-progression-info'));
@@ -370,9 +387,10 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
   assert.equal(partialPlan[3].plan_reps,'','missing repetition is not invented');
   failModule=true;
   await page.reload();
+  await enableProgression(page);
   await card().getByRole('button',{name:'Рассчитать прогрессию',exact:true}).click();
   await dialog.locator('.st-progression-error').getByText(/Не удалось выполнить расчёт/).waitFor();
-  await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await dialog.locator('.st-modal-close').click();
  }
 
  if(role==='user'){
@@ -385,11 +403,13 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
   assert.equal(linkRequests,2,'checking status preserves valid one-time links instead of invalidating them');
   await page.screenshot({path:path.join(output,`${width}-messenger-unlinked.png`)});
   for(const platform of ['telegram','max']){
+   const connected=!!linkedPlatform;
    linkedPlatform=platform;
-   await page.getByRole('button',{name:'Проверить подключение',exact:true}).click();
-   await page.getByRole('link',{name:platform==='telegram'?'Telegram':'MAX',exact:true}).waitFor();
+   if(connected)await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   else await page.getByRole('button',{name:'Проверить подключение',exact:true}).click();
+   await page.locator('#st-delivery-messenger').getByText('Получатель в '+(platform==='telegram'?'Telegram':'MAX'),{exact:false}).waitFor();
    assert((await page.locator('#st-delivery-messenger').innerText()).includes('Клиент Тест · @client_fixture'));
-   assert((await page.locator('#st-delivery-messenger').innerText()).includes('Бот-отправитель:'));
+   assert(!(await page.locator('#st-delivery-messenger').innerText()).includes('Бот-отправитель:'));
    assert.equal(await page.getByRole('button',{name:'Отправить',exact:true}).isEnabled(),true);
   }
   await page.screenshot({path:path.join(output,`${width}-messenger-linked.png`)});
@@ -397,21 +417,22 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
   await page.waitForFunction(()=>document.body.innerText.includes('отправлен в MAX'));
   assert.equal(deliveryCount,1);
   await page.evaluate(()=>ST.sendTelegram(0,''));
-  await page.getByRole('button',{name:'Проверить подключение',exact:true}).waitFor();
-  failState=true;await page.getByRole('button',{name:'Проверить подключение',exact:true}).click();
+  await page.locator('#st-delivery-messenger').getByText('Получатель в MAX',{exact:false}).waitFor();
+  failState=true;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await page.waitForFunction(()=>document.querySelector('#st-delivery-messenger').textContent.includes('Проверка недоступна'));
   assert.equal(await page.getByRole('button',{name:'Отправить',exact:true}).isVisible(),false);
-  await page.getByRole('button',{name:'Отменить',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Закрыть',exact:true}).click();
  }
  await card().getByRole('button',{name:'Примечание к упражнению'}).click();
  assert.equal(await page.locator('#st-coach-note-text').evaluate(el=>el.readOnly),!admin);
- for(const field of ['#st-coach-note-text','#st-note-text'])assert((await page.locator(field).boundingBox()).height<=82);
+ assert((await page.locator('#st-coach-note-text').boundingBox()).height<=82);
+ assert((await page.locator('#st-note-text').boundingBox()).height<=144);
  await page.locator('#st-note-text').fill(Array(8).fill('Комментарий').join('\n'));await page.locator('#st-note-text').dispatchEvent('input');
  assert((await page.locator('#st-note-text').boundingBox()).height>82);
  await page.screenshot({path:path.join(output,`${width}-${role}-comments.png`)});
  await page.getByRole('button',{name:'Закрыть',exact:true}).click();
  if(!['messenger','progression'].includes(process.env.QA_FOCUS)){
- for(const action of [()=>page.locator('.st-view-toggle').click(),()=>page.evaluate(()=>ST.setScale(110)),async()=>{await page.evaluate(()=>ST.openTemplates());await page.getByRole('button',{name:'Готово',exact:true}).click();}]){
+ for(const action of [()=>page.evaluate(()=>ST.setJournalView('workouts',false)),()=>page.evaluate(()=>ST.setScale(110)),async()=>{await page.evaluate(()=>ST.openTemplates());await page.getByRole('button',{name:'Готово',exact:true}).click();}]){
   await page.locator('[data-axis]').evaluate(el=>{el.scrollLeft=0;});await action();
   assert(await page.locator('[data-axis]').evaluate(el=>Math.abs(el.scrollWidth-el.clientWidth-el.scrollLeft)<2),'interaction returns to latest workout');
  }

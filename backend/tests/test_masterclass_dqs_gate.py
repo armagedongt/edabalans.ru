@@ -74,6 +74,10 @@ def test_day_four_dqs_step_waits_for_completed_tutorial():
         )
         db.commit()
 
+    assert client.get("/apps/dqs-category-rules.js").status_code == 200
+    assert client.get("/apps/dqs.html").status_code == 403
+    assert client.get("/apps/dqs-scoring.js").status_code == 403
+
     revealed = client.post(
         "/api/masterclass/apps/dqs/reveal",
         json={
@@ -84,6 +88,10 @@ def test_day_four_dqs_step_waits_for_completed_tutorial():
         },
     )
     assert revealed.status_code == 200
+    for path in ("/apps/dqs.html", "/apps/dqs-scoring.js", "/apps/dqs-tutorial/top.png"):
+        fragment = client.get(path)
+        assert fragment.status_code == 200
+        assert fragment.headers["Cache-Control"] == "private, no-store"
 
     opened = client.get(
         "/api/apps/dqs", params={"action": "openUser", "email": email}

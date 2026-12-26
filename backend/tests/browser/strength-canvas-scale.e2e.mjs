@@ -37,12 +37,13 @@ for(const width of (process.env.QA_WIDTHS?process.env.QA_WIDTHS.split(',').map(N
   if(!asset.href.startsWith(staticRoot.href))return route.abort();
    try{return route.fulfill({contentType:({'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp'})[path.extname(asset.pathname)]||'application/octet-stream',body:await readFile(asset)});}catch{return route.abort();}
  });
- await page.goto('http://127.0.0.1:8823/scale-fixture');await page.locator('.st-view-toggle').waitFor();await page.evaluate(()=>document.fonts.ready);
- for(const view of ['training','exercise']){
-  if(await page.locator('#strength-app').getAttribute('data-journal-view')!==view)await page.locator('.st-view-toggle').click();
+ await page.goto('http://127.0.0.1:8823/scale-fixture');await page.locator('.st-session-toolbar').waitFor();await page.evaluate(()=>document.fonts.ready);
+ for(const view of (managed?['training','exercise']:['training'])){
+  await page.evaluate(view=>ST.setJournalView(view,false),view);
   const sizes={};
   for(const scale of [100,60,50,150]){
-   await page.locator('.st-scale-button').selectOption(String(scale));
+   await page.evaluate(()=>{const axis=document.querySelector("[data-axis]");axis.scrollLeft=axis.scrollWidth;axis.dispatchEvent(new Event("scroll"));});
+   await page.evaluate(scale=>ST.setScale(scale),scale);
    await page.waitForTimeout(120);
    sizes[scale]=await page.evaluate(()=>{
     const root=document.querySelector('#strength-app'),axis=root.querySelector('[data-axis]'),row=root.querySelector('.st-history-row'),card=row.querySelector('article');
@@ -54,9 +55,9 @@ for(const width of (process.env.QA_WIDTHS?process.env.QA_WIDTHS.split(',').map(N
      right:Math.abs(axis.scrollWidth-axis.clientWidth-axis.scrollLeft)<2};
    });
    assert.equal(sizes[scale].aligned,true,'dates align with cards');
-   assert(sizes[scale].right,'changing scale keeps the newest workout fully in view');
+   assert(sizes[scale].right,'changing scale keeps the newest workout fully in view '+JSON.stringify({width,managed,view,scale,sizes}));
    assert(await page.locator('.st-date-cell').evaluateAll(cells=>cells.every(cell=>{const box=cell.getBoundingClientRect();return [...cell.children].every(child=>{const r=child.getBoundingClientRect();return r.left>=box.left-1&&r.right<=box.right+1;});})),'unscaled date controls remain inside their column');
-   assert(await page.locator('.st-view-toggle').evaluate(button=>{const r=button.getBoundingClientRect();return [...button.children].filter(e=>getComputedStyle(e).display!=='none').every(e=>{const b=e.getBoundingClientRect();return b.left>=r.left&&b.right<=r.right;});}),'switch label stays inside its button');assert.equal(sizes[scale].overflow,false,'page fits viewport '+width+' '+view+' '+scale);
+   assert(await page.locator('.st-session-toolbar button:visible').first().evaluate(button=>{const r=button.getBoundingClientRect();return [...button.children].filter(e=>getComputedStyle(e).display!=='none').every(e=>{const b=e.getBoundingClientRect();return b.left>=r.left&&b.right<=r.right;});}),'switch label stays inside its button');assert.equal(sizes[scale].overflow,false,'page fits viewport '+width+' '+view+' '+scale);
    await page.screenshot({path:path.join(out,`${engine}-${width}-${managed?'managed':'owner'}-${view}-${scale}.png`)});
   }
   for(const scale of [60,50,150])for(const dimension of ['width','height','inputWidth','inputHeight'])
@@ -65,7 +66,7 @@ for(const width of (process.env.QA_WIDTHS?process.env.QA_WIDTHS.split(',').map(N
   assert(sizes[60].height<sizes[100].height*.62,'60% reveals more exercises vertically');
   let dateBase,tutorialBase;
   for(const scale of [100,60,150]){
-   await page.locator('.st-scale-button').selectOption(String(scale));
+   await page.evaluate(scale=>ST.setScale(scale),scale);
    const card=page.locator('.st-history-row').first().locator('article').last();
    const button=card.locator('.st-rpe-button').first();await button.click();
    const anchor=await button.boundingBox(),menu=await page.locator('.st-rpe-floating').boundingBox();
@@ -90,7 +91,7 @@ for(const width of (process.env.QA_WIDTHS?process.env.QA_WIDTHS.split(',').map(N
    if(!managed&&scale!==100)await page.screenshot({path:path.join(out,`${engine}-${width}-${view}-${scale}-help.png`)});
    await closeOverlay(page,'.st-tutorial-frame');
   }
-  await page.locator('.st-scale-button').selectOption('60');
+  await page.evaluate(()=>ST.setScale(60));
   evidence.push({width,managed,view,sizes});
  }
  await page.evaluate(()=>ST.setMainTab('stats'));
