@@ -364,6 +364,7 @@ for(const [width,mode,failure] of cases){
     const rpe=card.querySelector('.st-grid-set .st-rpe-button');
     const date=document.querySelector('.st-date-track .st-journal-date-text');
     const bounds=card.getBoundingClientRect();
+    const rpeWidth=rpe.getBoundingClientRect().width;
     const rightGap=bounds.right-rpe.getBoundingClientRect().right;
     ST.setScale(140);
     const wideDate=document.querySelector('.st-date-track .st-journal-date-text');
@@ -371,9 +372,10 @@ for(const [width,mode,failure] of cases){
     const wideCard=document.querySelector('[data-axis] article:has(.st-grid-set)');
     const wideGap=wideCard.getBoundingClientRect().right-wideCard.querySelector('.st-rpe-button').getBoundingClientRect().right;
     ST.setScale(100);
-    return {width:bounds.width,rightGap,fontSize,wideGap,hasDate:!!date.value};
+    return {width:bounds.width,rpeWidth,rightGap,fontSize,wideGap,hasDate:!!date.value};
    });
    assert(Math.abs(geometry.width-228)<1,'desktop journal keeps its original column width');
+   assert(Math.abs(geometry.rpeWidth-25)<0.5,'desktop RPE has a 25px target at 100%');
    assert(geometry.rightGap<=8&&geometry.wideGap<=12,'RPE ends at the card padding at both scales');
    assert(geometry.hasDate&&geometry.fontSize>=15,'the date uses the available space on desktop');
    const header=await page.locator('.st-top').boundingBox();
