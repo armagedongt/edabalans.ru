@@ -54,7 +54,7 @@ def build_graph():
 
     def message(post, dest, family, buttons=None):
         node(post, "MESSAGE", POSTS[post], code(post), family_id=family, post_code=post,
-             link_preview=False, media_separate=True, buttons=buttons or [])
+             media_separate=True, buttons=buttons or [])
         edge(post, dest)
 
     delay("wait15", 900, "diary")

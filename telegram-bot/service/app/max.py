@@ -24,7 +24,7 @@ from app.account_credentials import encrypt_password, generate_password, passwor
 from app.config import get_settings
 from app.temporary_entry import BLOCKED_STATUSES, entry_decision, temporary_response
 from app.app_menu import APPS_PAYLOAD, app_request, send_menu
-from app.content_formatting import content_body_for_telegram, replace_template_values
+from app.content_formatting import blog_preview_url, content_body_for_telegram, replace_template_values
 from app.customer_lifecycle import stop_presale_runs_for_user, stop_runs_for_contact
 from app.masterclass_link import can_reassign_link_identity
 from app.intensive_access import (
@@ -375,10 +375,13 @@ class MaxClient:
                     "url": self._platform_url(str(url), assignments=assignments),
                 }])
             attachments.append({"type": "inline_keyboard", "payload": {"buttons": rows}})
+        preview = configuration.get("post_code") != "W1" and (
+            configuration.get("link_preview") or blog_preview_url(text_value, configuration)
+        )
         body: dict[str, Any] = {
             "text": text_value,
             "format": "html",
-            "disable_link_preview": bool(not configuration.get("link_preview", False)),
+            "disable_link_preview": not bool(preview),
         }
         if attachments:
             body["attachments"] = attachments

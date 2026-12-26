@@ -9,7 +9,16 @@ from typing import Any
 
 import httpx
 
-from app.content_formatting import content_body_for_telegram
+from app.content_formatting import blog_preview_url, content_body_for_telegram
+
+
+def _preview_options(body: str, configuration: dict) -> dict:
+    if configuration.get("post_code") == "W1":
+        return {"disable_web_page_preview": True}
+    url = blog_preview_url(body, configuration)
+    if url:
+        return {"link_preview_options": {"url": url}}
+    return {"disable_web_page_preview": not bool(configuration.get("link_preview", False))}
 
 
 class TelegramError(RuntimeError):
@@ -96,7 +105,7 @@ class TelegramClient:
     def _send_editor_media(self, chat_id: str, media: list[dict], caption: str, configuration: dict[str, Any]) -> str:
         # Resume the same delivery even if an editor has since changed the step.
         if configuration.get("editor_caption"):
-            return self.send_html_message(chat_id, configuration["editor_caption"])
+            return self.send_html_message(chat_id, configuration["editor_caption"], configuration=configuration)
         separate = len(caption.encode("utf-16-le")) // 2 > 1024
         if not configuration.get("media_message_id"):
             displayed_caption = "" if separate else caption
@@ -112,7 +121,7 @@ class TelegramClient:
                 configuration["editor_caption"] = caption
         else:
             message_id = configuration["media_message_id"]
-        return self.send_html_message(chat_id, caption) if separate else message_id
+        return self.send_html_message(chat_id, caption, configuration=configuration) if separate else message_id
 
     def _send_editor_album(self, chat_id: str, media: list[dict], caption: str) -> str:
         group = []
@@ -170,7 +179,9 @@ class TelegramClient:
             if not configuration.get("media_message_id"):
                 configuration["media_message_id"] = self.send_content(chat_id, media, {"buttons": []})
             content.telegram_file_id = media.telegram_file_id
-            return self.send_html_message(chat_id, rendered_body) if not configuration.get("buttons") else self.send_content(
+            if not configuration.get("buttons"):
+                return self.send_html_message(chat_id, rendered_body, configuration=configuration)
+            return self.send_content(
                 chat_id, SimpleNamespace(title=getattr(content,"title","Сообщение"), body_source=rendered_body, media_kind=None, media_path=None, telegram_file_id=None), configuration)
         reply_markup = self._reply_markup(configuration)
         common: dict[str, Any] = {"chat_id": chat_id}
@@ -204,18 +215,19 @@ class TelegramClient:
                     **common,
                     "text": text,
                     "parse_mode": "HTML",
-                    "disable_web_page_preview": not bool(configuration.get("link_preview", False)),
+                    **_preview_options(text, configuration),
                 },
             )
         return str(result["message_id"])
 
     def edit_content(self, chat_id: str, message_id: str, content: Any, configuration: dict[str, Any]) -> None:
+        body = content_body_for_telegram(content)
         payload: dict[str, Any] = {
             "chat_id": chat_id,
             "message_id": int(message_id),
-            "text": content_body_for_telegram(content),
+            "text": body,
             "parse_mode": "HTML",
-            "disable_web_page_preview": not bool(configuration.get("link_preview", False)),
+            **_preview_options(body, configuration),
         }
         reply_markup = self._reply_markup(configuration)
         if reply_markup:
@@ -229,12 +241,13 @@ class TelegramClient:
             if "message is not modified" not in str(exc).casefold():
                 raise
 
-    def send_html_message(self, chat_id: str, text: str, *, reply_to_message_id: str | None = None) -> str:
+    def send_html_message(self, chat_id: str, text: str, *, reply_to_message_id: str | None = None,
+                          configuration: dict | None = None) -> str:
         payload: dict[str, Any] = {
             "chat_id": chat_id,
             "text": text,
             "parse_mode": "HTML",
-            "disable_web_page_preview": True,
+            **_preview_options(text, configuration if configuration is not None else {"link_preview": False}),
         }
         if reply_to_message_id:
             payload["reply_parameters"] = {"message_id": int(reply_to_message_id)}

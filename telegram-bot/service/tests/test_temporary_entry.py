@@ -176,6 +176,7 @@ def test_max_first_days_share_graph_and_keep_channel_post(setup, monkeypatch, pa
         "opened": False, "finished": False, "read_percent": 0})
     messages = {post: {"id": 1, "body": '<a href="{{personal_intensive_url}}">Статья</a>'}
                 for post in POSTS}
+    messages["W11"]["body"] = '<a href="https://похудение-это-есть.рф/blog/12-prostyh-izmeneniy">Статья</a>'
     prepare(session, messages, "picture", load_source(session, WELCOME_CODE)["published"]["version"])
     set_live(session, LiveIn(enabled=True, confirm=True))
     for token, target in (("BEF88", "bot_start"), ("paid1", "channel_entry")):
@@ -203,6 +204,8 @@ def test_max_first_days_share_graph_and_keep_channel_post(setup, monkeypatch, pa
     assert run.status == "completed"
     assert [row[1].code for row in sender.sent[4:]] == [code(p) for p in ("W5", "W6N", "W9", "W10", "W11")]
     assert "utm_source=max" in sender.sent[-1][1].body_source
+    from app.content_formatting import blog_preview_url
+    assert "utm_content=W11" in blog_preview_url(sender.sent[-1][1].body_source, sender.sent[-1][2])
 
 
 def assert_invitation(session, sender, repeat=False):

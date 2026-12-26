@@ -488,6 +488,11 @@ def personalized_delivery(
         telegram_file_id=content.telegram_file_id,
     )
     config = _replace_configuration_values(configuration, values)
+    # The published first-days graph used a blanket False for every message.
+    # Treat that generated default as automatic without republishing the graph.
+    from app.onepage_campaign import CAMPAIGN
+    if config.get("campaign") == CAMPAIGN and post_code == "W11" and config.get("link_preview") is False:
+        config.pop("link_preview")
     if post_code:
         token = parse_qs(urlsplit(values["personal_intensive_url"]).query)["i"][0]
         attribution = dict(platform=platform, post_code=post_code, token=token)

@@ -7,6 +7,31 @@ import pytest
 from app.telegram import TelegramClient, TelegramError
 
 
+def test_blog_preview_targets_article_and_respects_navigation_and_opt_out():
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 7}})
+
+    client = TelegramClient("secret", httpx.MockTransport(handler))
+    article = "https://похудение-это-есть.рф/blog/12-prostyh-izmeneniy?utm_source=tg&amp;utm_content=W11"
+    content = SimpleNamespace(
+        body_source=f'<a href="https://t.me/Fitness_Talks">Канал</a> <a href="{article}">Статья</a>',
+        media_kind=None, media_path=None, telegram_file_id=None,
+    )
+    client.send_content("42", content, {})
+    client.edit_content("42", "7", content, {})
+    client.send_content("42", content, {"post_code": "W1"})
+    client.send_content("42", content, {"link_preview": False})
+    client.send_html_message("42", "https://example.test/blog/post", configuration={})
+    client.send_html_message("42", article.replace("&amp;", "&"))
+    for payload in sent[:2]:
+        assert payload["link_preview_options"]["url"] == article.replace("&amp;", "&")
+        assert "disable_web_page_preview" not in payload
+    assert all(payload["disable_web_page_preview"] for payload in sent[2:])
+
+
 def test_local_media_is_uploaded_and_file_id_is_reused(tmp_path):
     media = tmp_path / "clip.mp4"
     media.write_bytes(b"not-a-real-video")

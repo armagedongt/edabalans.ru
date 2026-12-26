@@ -187,6 +187,20 @@ def test_max_client_registers_webhook_subscription_with_secret_header_contract()
     }
 
 
+def test_max_blog_preview_and_navigation():
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"message": {"body": {"mid": "1"}}})
+
+    client = MaxClient("max-secret", httpx.MockTransport(handler))
+    content = SimpleNamespace(body_source='<a href="https://похудение-это-есть.рф/blog/12-prostyh-izmeneniy">Статья</a>')
+    for config in ({}, {"post_code": "W1"}, {"link_preview": False}):
+        client.send_content("901", content, config)
+    assert [payload["disable_link_preview"] for payload in sent] == [False, True, True]
+
+
 def test_max_client_sends_sequence_photo_and_link_button():
     captured = {}
 

@@ -132,6 +132,22 @@ def telegram_html_links(source: str) -> list[str]:
     return parser.links
 
 
+def blog_preview_url(source: str, configuration: dict) -> str | None:
+    """Select the actual article URL, including its delivery attribution."""
+    from app.intensive_access import SITE_HOSTS
+
+    if configuration.get("post_code") == "W1" or configuration.get("link_preview") is False:
+        return None
+    urls = telegram_html_links(source)
+    if not urls:
+        urls = re.findall(r'https://[^\s<>"\']+', source)
+    for url in urls:
+        parts = urlparse(url)
+        if parts.scheme == "https" and parts.netloc.lower() in SITE_HOSTS and parts.path.startswith("/blog/"):
+            return url
+    return None
+
+
 def template_value_for_source(value: str, source_format: str) -> str:
     return value
 
