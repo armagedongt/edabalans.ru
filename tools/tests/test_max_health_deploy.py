@@ -15,8 +15,8 @@ class MaxHealthDeploymentGateTests(unittest.TestCase):
     def run_gate(self, *, configured: str = "yes", discovery_failure: bool = False, failures: int = 0):
         source = (ROOT / "infra/deploy/edabalans-deploy").read_text(encoding="utf-8")
         start = source.index('max_configured="$(')
-        end = source.index("https://edabalans.ru/apps/masterclass-course.html", start)
-        gate = source[start:source.rfind("curl --fail", start, end)]
+        end = source.index("# Public entry stays available", start)
+        gate = source[start:end]
         # Shell functions replace external commands; the actual gate is unchanged.
         harness = "set -Eeuo pipefail\n" + f"""
 docker() {{

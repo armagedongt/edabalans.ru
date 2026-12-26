@@ -206,9 +206,19 @@ if [[ "${max_configured}" == "yes" ]]; then
         exit 1
     fi
 fi
+# Public entry stays available. A course fragment must require a session.
 curl --fail --silent --show-error --max-time 15 \
     --resolve edabalans.ru:443:127.0.0.1 \
-    https://edabalans.ru/apps/masterclass-course.html >/dev/null
+    https://edabalans.ru/lk >/dev/null
+course_headers="$(curl --silent --show-error --max-time 15 \
+    --resolve edabalans.ru:443:127.0.0.1 \
+    --dump-header - --output /dev/null \
+    https://edabalans.ru/apps/masterclass-course.html | tr -d '\r')"
+if ! grep -Eq '^HTTP/[^ ]+ 401( |$)' <<<"${course_headers}" ||
+   ! grep -Eqi '^cache-control:.*no-store' <<<"${course_headers}"; then
+    echo "Expected a non-cacheable 401 for anonymous masterclass access" >&2
+    exit 1
+fi
 curl --fail --silent --show-error --max-time 15 \
     --resolve edabalans.ru:443:127.0.0.1 \
     https://edabalans.ru/preview/homepage-mobile?theme=blue-rhythm >/dev/null

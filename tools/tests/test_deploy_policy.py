@@ -123,7 +123,9 @@ systemctl() { :; }
 install() { if [[ "$1" == '-d' ]]; then command install "$@"; fi; }
 curl() {
     if [[ "$*" == *'https://edabalans.ru/health'* && "$FAIL_HEALTH" == 1 ]]; then return 35; fi
-    if [[ "$*" == *'--write-out'* ]]; then printf 410; fi
+    if [[ "$*" == *'https://edabalans.ru/apps/masterclass-course.html'* ]]; then
+        printf 'HTTP/2 401\\r\\ncache-control: private, no-store\\r\\n'
+    elif [[ "$*" == *'--write-out'* ]]; then printf 410; fi
 }
 """
             deploy = stand_ins + deploy
@@ -233,7 +235,11 @@ install() {
         command install "$@"
     fi
 }
-curl() { if [[ "$*" == *'--write-out'* ]]; then printf 410; fi; return 0; }
+curl() {
+    if [[ "$*" == *'https://edabalans.ru/apps/masterclass-course.html'* ]]; then
+        printf 'HTTP/2 401\\r\\ncache-control: private, no-store\\r\\n'
+    elif [[ "$*" == *'--write-out'* ]]; then printf 410; fi
+}
 """
             deploy = "#!/usr/bin/env bash\n" + stand_ins + deploy
             (deployment / "edabalans-deploy").write_text(deploy, encoding="utf-8")
@@ -363,6 +369,30 @@ docker() {
                 )
                 self.assertEqual(exit_code, result.returncode, result.stderr)
                 self.assertIn(message, result.stdout + result.stderr)
+
+    @unittest.skipUnless(shutil.which("bash"), "deployment needs Bash")
+    def test_deploy_checks_public_entry_and_protected_course(self):
+        source = (REPOSITORY_ROOT / "infra/deploy/edabalans-deploy").read_text(encoding="utf-8")
+        start = source.index("# Public entry stays available")
+        gate = source[start:source.index("curl --fail", source.index("Expected a non-cacheable", start))]
+        for status, cache, entry, expected in (
+            (401, "private, no-store", 0, 0), (401, "private, no-cache", 0, 1),
+            (200, "private, no-store", 0, 1), (403, "private, no-store", 0, 1),
+            (500, "private, no-store", 0, 1), (401, "private, no-store", 22, 22),
+        ):
+            with self.subTest(status=status, cache=cache, entry=entry):
+                harness = f"""set -Eeuo pipefail
+curl() {{
+    case "$*" in
+        *https://edabalans.ru/lk*) return {entry} ;;
+        *https://edabalans.ru/apps/masterclass-course.html*)
+            printf 'HTTP/2 {status}\\r\\ncache-control: {cache}\\r\\n' ;;
+        *) return 99 ;;
+    esac
+}}
+{gate}"""
+                result = subprocess.run(["bash", "-s"], input=harness, text=True, capture_output=True)
+                self.assertEqual(expected, result.returncode, result.stderr)
 
     def test_deploy_smoke_checks_the_public_blog_boundary(self) -> None:
         source = (REPOSITORY_ROOT / "infra/deploy/edabalans-deploy").read_text(encoding="utf-8")
