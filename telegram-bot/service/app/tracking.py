@@ -181,7 +181,7 @@ def tracking_session_context(session: Session, row: TrackingSession) -> dict[str
 
 
 def resolve_start_payload(
-    session: Session, payload: str | None
+    session: Session, payload: str | None, *, platform: str = "tg"
 ) -> tuple[TrackingLink | None, TrackingLinkAlias | None, list[str], dict[str, str], str, dict[str, str]]:
     if not payload:
         return None, None, [], {}, "empty", {}
@@ -213,7 +213,7 @@ def resolve_start_payload(
         alias, _ = resolve_alias(session, "BEF88" if post == "259" else "BBBJR")
         link = active_link(session, alias)
         if link and link.target_kind == "bot_start" and link.route_kind == "root":
-            query = {"utm_source": "tg", "utm_medium": "ch", "utm_content": post}
+            query = {"utm_source": platform, "utm_medium": "ch", "utm_content": post}
             return link, alias, [], query, "known", {"channel_post": post}
         return None, None, [], {}, "unknown", {}
     link = active_link(session, alias)

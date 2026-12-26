@@ -352,6 +352,8 @@ def _record_subscription_check(
     ))
     if contact.user_id:
         platform = _contact_platform(session, contact)
+        if platform == "max" and subscribed is None:
+            return
         account = session.scalar(select(CrmMessengerAccount).where(
             CrmMessengerAccount.user_id == contact.user_id,
             CrmMessengerAccount.platform == platform,
@@ -360,7 +362,7 @@ def _record_subscription_check(
             previous_status = account.subscription_status
             account.subscription_status = "unknown" if subscribed is None else ("subscribed" if subscribed else "not_subscribed")
             account.subscription_checked_at = utcnow()
-            if subscribed is not None:
+            if subscribed is not None and platform == "telegram":
                 target_name = (
                     "Подписан"
                     if subscribed

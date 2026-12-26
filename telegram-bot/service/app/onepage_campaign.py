@@ -74,9 +74,11 @@ def reading_facts(session, contact):
 def before_message(session, run, contact, step, sender):
     from app.engine import _contact_platform, _record_subscription_check
     subscribed = None
-    if _contact_platform(session, contact) == "telegram":
+    platform = _contact_platform(session, contact)
+    if platform == "telegram" or (platform == "max" and step.step_key in {"types", "tasks"}):
         try:
-            subscribed = sender.subscription_status(contact.telegram_user_id)
+            check = sender.subscription_status if platform == "telegram" else sender.channel_membership
+            subscribed = check(contact.telegram_user_id)
         except Exception:
             subscribed = None
     _record_subscription_check(session, run, contact, step, subscribed)

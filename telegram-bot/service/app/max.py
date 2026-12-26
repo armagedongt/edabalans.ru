@@ -5,6 +5,7 @@ import hashlib
 import html
 import re
 import ssl
+import time
 import uuid
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
@@ -65,6 +66,9 @@ MAX_MESSAGE_TEXT_LIMIT = 4000
 MAX_ONE_SHOT_CALLBACK_PREFIX = "mx1"
 MAX_ONE_SHOT_VARIABLE_PREFIX = "max_one_shot:"
 DEFAULT_MAX_CHANNEL_URL = "https://max.ru/id230409966750_biz"
+MAX_CHANNEL_ID = -72081317831296
+ASSIGNMENT_POSTS = {"260": "izlist", "310": "iz1", "392": "iz2", "701": "iz3",
+                    "732": "iz4", "465": "iz5"}
 DEFAULT_MAX_CONTACT_URL = "https://max.ru/u/f9LHodD0cOJjmbADdxMaO0UzEfR_55NRvOSwSuS3C6mWE5T27DPcpczbvEw"
 HTML_LINK_PATTERN = re.compile(r'<a\s+href="([^"]+)"([^>]*)>(.*?)</a>', re.IGNORECASE | re.DOTALL)
 MAX_ASSIGNMENT_ROUTES = {
@@ -92,7 +96,7 @@ class MaxClient:
         self.channel_url = channel_url.strip()
         self.contact_url = contact_url.strip()
 
-    def _platform_url(self, value: str) -> str:
+    def _platform_url(self, value: str, *, assignments: bool = False) -> str:
         """Keep a MAX delivery inside MAX when shared copy contains Telegram URLs."""
         parsed = urlparse(value)
         if (parsed.hostname or "").casefold() not in {"t.me", "telegram.me"}:
@@ -102,12 +106,17 @@ class MaxClient:
             query = f"?{parsed.query}" if parsed.query else ""
             return f"https://max.ru/{self.bot_username}{query}"
         if first_path == "fitness_talks":
+            post = parsed.path.strip("/").partition("/")[2]
+            if assignments and self.bot_username and post in ASSIGNMENT_POSTS:
+                return f"https://max.ru/{self.bot_username}?start={ASSIGNMENT_POSTS[post]}"
+            if assignments and post in {"263", "734"}:
+                return value
             return self.channel_url
         if first_path == "fitnesssergey":
             return self.contact_url
         return value
 
-    def _platform_text(self, value: str) -> str:
+    def _platform_text(self, value: str, *, assignments: bool = False) -> str:
         """Localize shared Telegram/MAX HTML without changing its editorial copy."""
         def replace_link(match: re.Match[str]) -> str:
             href, attributes, label = match.groups()
@@ -115,10 +124,13 @@ class MaxClient:
             if "канал" in normalized_label and "max" in normalized_label:
                 href = self.channel_url
             else:
-                href = self._platform_url(html.unescape(href))
+                href = self._platform_url(html.unescape(href), assignments=assignments)
             return f'<a href="{html.escape(href, quote=True)}"{attributes}>{label}</a>'
 
+        value = value.replace(' | <a href="' + self.channel_url + '">Канал в MAX</a>', '')
         text_value = HTML_LINK_PATTERN.sub(replace_link, value)
+        text_value = text_value.replace("Telegram-канал", "Канал в MAX")
+        text_value = text_value.replace("в моём телеграм-канале", "в моём канале")
         text_value = text_value.replace("Основной тг-канал", "Основной канал в MAX")
         text_value = text_value.replace("мой Telegram-канал", "мой канал в MAX")
         text_value = text_value.replace(
@@ -296,13 +308,20 @@ class MaxClient:
             raise RuntimeError(result.get("message") or "MAX callback answer failed")
 
     def send_content(self, user_id: str, content: Any, configuration: dict[str, Any]) -> str:
+        assignments = configuration.get("post_code") in {"W6", "W6N", "W7", "W8"}
         text_value = self._compact_html(
-            self._platform_text(content_body_for_telegram(content))
+            self._platform_text(content_body_for_telegram(content), assignments=assignments)
         )
         attachments: list[dict[str, Any]] = []
         remote_image_url: str | None = None
         media_path = str(getattr(content, "media_path", "") or "")
         media_kind = str(getattr(content, "media_kind", "") or "")
+        if configuration.get("post_code") == "W9" and not media_path:
+            file_id = getattr(content, "telegram_file_id", None)
+            if media_kind != "photo" or not file_id:
+                raise RuntimeError("W9 requires its approved photo")
+            key = hashlib.sha256(file_id.encode()).hexdigest()
+            media_path = str(Path(get_settings().media_root) / f"first-days-{key}.jpg")
         if configuration.get("media_separate") and media_kind == "photo" and media_path and len(text_value) > 1024:
             if not configuration.get("media_message_id"):
                 image = SimpleNamespace(body_source="", media_kind=media_kind, media_path=media_path)
@@ -353,7 +372,7 @@ class MaxClient:
                 rows.append([{
                     "type": "link",
                     "text": button["text"],
-                    "url": self._platform_url(str(url)),
+                    "url": self._platform_url(str(url), assignments=assignments),
                 }])
             attachments.append({"type": "inline_keyboard", "payload": {"buttons": rows}})
         body: dict[str, Any] = {
@@ -364,12 +383,16 @@ class MaxClient:
         if attachments:
             body["attachments"] = attachments
         with self._client(120 if media_path or editor_media else 20) as client:
-            response = client.post(
-                f"{MAX_API_BASE}/messages",
-                params={"user_id": user_id},
-                headers={"Authorization": self.token},
-                json=body,
-            )
+            for delay in (1, 3, 6, None):
+                response = client.post(
+                    f"{MAX_API_BASE}/messages",
+                    params={"user_id": user_id},
+                    headers={"Authorization": self.token},
+                    json=body,
+                )
+                if delay is None or response.status_code != 400 or "attachment.not.ready" not in response.text:
+                    break
+                time.sleep(delay)
             if (
                 remote_image_url
                 and response.status_code == 400
@@ -440,9 +463,24 @@ class MaxClient:
         if payload.get("success") is not True:
             raise RuntimeError("MAX did not accept the webhook subscription")
 
+    def channel_membership(self, user_id: str) -> bool | None:
+        if self.channel_url != DEFAULT_MAX_CHANNEL_URL:
+            return None
+        with self._client() as client:
+            response = client.get(
+                f"{MAX_API_BASE}/chats/{MAX_CHANNEL_ID}/members",
+                params={"user_ids": user_id}, headers={"Authorization": self.token},
+            )
+            response.raise_for_status()
+            members = response.json().get("members")
+        if not isinstance(members, list):
+            return None
+        if not members:
+            return False
+        return True if any(isinstance(member, dict) and str(member.get("user_id")) == user_id
+                           for member in members) else None
+
     def subscription_status(self, _user_id: str) -> None:
-        # MAX has no Telegram-channel membership to check. Returning unknown
-        # selects the full in-bot material without creating subscription tags.
         return None
 
 
@@ -1158,15 +1196,18 @@ def _temporary_max_update(session: Session, update: dict, bot_username: str, sen
     account, _ = _ensure_identity(session, user)
     contact = _ensure_contact(session, bot, account, user)
     if entry_decision(session, contact) == "normal":
-        return None
+        from app.first_days import active
+        if kind != "bot_started" or not active(session):
+            return None
     receipt_id = _receipt_id(update)
     if session.get(UpdateReceipt, receipt_id):
         return {"ok": True, "duplicate": True}
     session.add(UpdateReceipt(update_id=receipt_id, bot_instance_id=bot.id, update_type=f"max_{kind}"))
     if kind == "bot_started":
-        link, alias, tag_ids, raw, status, journey = resolve_start_payload(session, payload)
+        link, alias, tag_ids, raw, status, journey = resolve_start_payload(session, payload, platform="max")
         from app.channel_entry import CHANNEL_ARTICLE_START_ALIASES, pending_entry
-        channel_article_cta = link is not None and payload in CHANNEL_ARTICLE_START_ALIASES
+        channel_post = journey.get("channel_post")
+        channel_article_cta = link is not None and (payload in CHANNEL_ARTICLE_START_ALIASES or bool(channel_post))
         if not link or channel_article_cta:
             bridge_link, bridge = pending_entry(session, account.platform_user_id, "max", channel_article_cta=channel_article_cta)
             if bridge_link:
@@ -1176,10 +1217,13 @@ def _temporary_max_update(session: Session, update: dict, bot_username: str, sen
                 tag_ids = list(bridge.get("session_tag_ids") or [])
                 raw = dict(bridge.get("raw_query") or {})
                 journey = dict(bridge.get("journey_context") or {})
+                if channel_post:
+                    journey["channel_post"] = channel_post
                 status = "known_channel_touch"
-        _assign_first_touch(session, account, contact, account.main_scenario_seen_at is None,
+        _assign_first_touch(session, account, contact, account.main_scenario_seen_at is None and not contact.first_source_token,
                             link, alias, tag_ids, raw, status, journey, receipt_id, "", mark_scenario_seen=False)
-    result = temporary_response(session, contact, sender, receipt_id, "max", public_url)
+    result = temporary_response(session, contact, sender, receipt_id, "max", public_url,
+                                explicit_start=kind == "bot_started")
     if kind == "message_callback":
         callback_id = str((update.get("callback") or {}).get("callback_id") or "")
         if callback_id:
@@ -1575,7 +1619,8 @@ def process_max_update(
     account, _ = _ensure_identity(session, user)
     contact = _ensure_contact(session, bot, account, user)
     is_first_scenario = account.main_scenario_seen_at is None
-    link, alias, session_tag_ids, raw_query, payload_status, journey_context = resolve_start_payload(session, str(update.get("payload") or ""))
+    link, alias, session_tag_ids, raw_query, payload_status, journey_context = resolve_start_payload(
+        session, str(update.get("payload") or ""), platform="max")
     intensive_token_id = str(uuid.uuid4())
     token = intensive_token(intensive_token_id)
     tracking_event = _assign_first_touch(

@@ -163,6 +163,48 @@ def run_max(session, sender, event):
     return process_max_update(session, event, bot_username="test_bot", intensive_public_url="https://edabalans.ru/intensive", sender=sender)
 
 
+@pytest.mark.parametrize("paid", [False, True])
+def test_max_first_days_share_graph_and_keep_channel_post(setup, monkeypatch, paid):
+    from app.first_days import POSTS, code, prepare
+    from app.graph_authoring import load_source
+    from app.onepage_campaign import LiveIn, set_live
+    from app.models import TrackingLink, TrackingLinkAlias
+    session, sender = setup
+    monkeypatch.setattr(sender, "pin_message", lambda *args: None)
+    monkeypatch.setattr(sender, "channel_membership", lambda user: False, raising=False)
+    monkeypatch.setattr("app.onepage_campaign.reading_facts", lambda *args: {
+        "opened": False, "finished": False, "read_percent": 0})
+    messages = {post: {"id": 1, "body": '<a href="{{personal_intensive_url}}">Статья</a>'}
+                for post in POSTS}
+    prepare(session, messages, "picture", load_source(session, WELCOME_CODE)["published"]["version"])
+    set_live(session, LiveIn(enabled=True, confirm=True))
+    for token, target in (("BEF88", "bot_start"), ("paid1", "channel_entry")):
+        link = TrackingLink(token=token, platform="telegram", placement="Канал", name="Канал",
+                            target_kind=target, route_kind="root")
+        session.add(link)
+        session.flush()
+        session.add(TrackingLinkAlias(tracking_link_id=link.id, token=token, alias_kind="short"))
+    if paid:
+        session.add(TrackingEvent(tracking_link_id=link.id, telegram_user_id="5101",
+                                  event_type="channel_entry_open", metadata_json={
+                                      "messenger": "max", "source": "yandex", "raw_query": {"yclid": "test"}}))
+    session.commit()
+    run_max(session, sender, {**max_event(10), "payload": "T259"})
+    run_max(session, sender, {**max_event(11), "payload": "T259"})
+    start = session.scalar(select(TrackingEvent).where(TrackingEvent.event_type == "start_first"))
+    assert start.metadata_json["channel_post"] == "259"
+    assert start.metadata_json["raw_query"] == ({"yclid": "test"} if paid else {
+        "utm_source": "max", "utm_medium": "ch", "utm_content": "259"})
+    assert [row[1].code for row in sender.sent] == [code("W1"), CIRCLE_CODE, code("W3"), code("W3")]
+    run = session.scalars(select(SequenceRun).where(SequenceRun.status == "active")).one()
+    for seconds in (900, 10800, 21600, 43200, 86400, 172800):
+        assert (run.next_action_at - run.started_at).total_seconds() == seconds
+        advance_run(session, run, sender)
+    assert run.status == "completed"
+    assert [row[1].code for row in sender.sent[4:]] == [code(p) for p in ("W5", "W6N", "W9", "W10", "W11")]
+    assert "utm_source=max" in sender.sent[-1][1].body_source
+
+
 def assert_invitation(session, sender, repeat=False):
     _, content, config = sender.sent[-1]
     assert content.code == CONTENT_CODE

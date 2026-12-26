@@ -273,6 +273,46 @@ def test_max_client_rewrites_shared_telegram_references_to_max():
     assert payload["attachments"][0]["payload"]["buttons"][0][0]["url"] == DEFAULT_MAX_CHANNEL_URL
 
 
+def test_first_days_assignment_links_and_channel_membership():
+    def handler(request):
+        assert request.url.params["user_ids"] == "901"
+        return httpx.Response(200, json={"members": [{"user_id": 901}]})
+
+    client = MaxClient("test", httpx.MockTransport(handler), bot_username="test_bot")
+    assert client.channel_membership("901") is True
+    for post, route in [(260, "izlist"), (310, "iz1"), (392, "iz2"), (701, "iz3"), (732, "iz4"), (465, "iz5")]:
+        url = f"https://t.me/Fitness_Talks/{post}"
+        assert client._platform_url(url, assignments=True) == f"https://max.ru/test_bot?start={route}"
+        assert client._platform_url(url) == DEFAULT_MAX_CHANNEL_URL
+    video = "https://t.me/Fitness_Talks/734"
+    assert client._platform_url(video, assignments=True) == video
+    steps = "https://t.me/Fitness_Talks/263"
+    assert client._platform_url(steps, assignments=True) == steps
+
+
+def test_max_w9_photo_before_text(tmp_path, monkeypatch):
+    import hashlib
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "media_root", str(tmp_path))
+    file_id = "approved"
+    image = tmp_path / f"first-days-{hashlib.sha256(file_id.encode()).hexdigest()}.jpg"
+    image.write_bytes(b"photo")
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"message": {"body": {"mid": str(len(sent))}}})
+
+    client = MaxClient("test", httpx.MockTransport(handler))
+    monkeypatch.setattr(client, "upload_local_media", lambda kind, path: {"token": path.name})
+    content = SimpleNamespace(body_source="Т" * 1500, media_kind="photo", media_path=None, telegram_file_id=file_id)
+    config = {"post_code": "W9", "media_separate": True}
+    client.send_content("901", content, config)
+    assert sent[0]["attachments"][0]["payload"]["token"] == image.name
+    assert sent[1]["text"] == content.body_source and not sent[1].get("attachments")
+    assert config["media_message_id"] == "1"
+
+
 def test_every_approved_intensive_message_is_safe_after_max_localization():
     client = MaxClient("max-secret", bot_username="id230409966750_bot")
 

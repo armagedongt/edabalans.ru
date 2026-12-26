@@ -77,7 +77,7 @@ def pause_marketing(session: Session) -> int:
 def temporary_response(session: Session, contact: Contact, sender, receipt_id: str, platform: str, public_url: str,
                        *, explicit_start: bool = False) -> dict | None:
     decision = entry_decision(session, contact)
-    if platform == "telegram":
+    if platform in ("telegram", "max"):
         from app.first_days import active, code
         if active(session) and explicit_start and decision == "normal":
             from app.customer_lifecycle import stop_presale_runs_for_user
@@ -194,7 +194,7 @@ def send_temporary_entry(session: Session, contact: Contact, sender, receipt_id:
     from app.engine import personalized_delivery, _has_content_tag, _assign_content_tag
     from app.intensive_access import get_or_create_intensive_access_link
     from app.first_days import active, code
-    first_days = platform == "telegram" and active(session)
+    first_days = platform in ("telegram", "max") and active(session)
     item = session.scalar(select(ContentItem).where(ContentItem.code == (code("W3") if first_days else CONTENT_CODE)))
     navigation = (session.scalar(select(ContentItem).where(ContentItem.code == code("W1")))
                   if first_days else navigation_content(session, platform))
