@@ -374,7 +374,8 @@ def test_telegram_media_retry_sends_saved_caption_after_editor_changes_attachmen
         sent.append("photo")
         return {"message_id": 7}
 
-    def send_text(chat_id, text):
+    def send_text(chat_id, text, *, configuration):
+        assert configuration["media_message_id"] == "7"
         sent.append(text)
         if len(sent) == 2:
             raise httpx.ReadTimeout("text delivery timed out")
