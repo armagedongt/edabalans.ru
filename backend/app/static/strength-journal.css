@@ -432,7 +432,7 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 @media(max-width:900px){#strength-app .st-view-caption{display:none}}
 
 /* The dates, rows and actions share one day width in both history views. */
-#strength-app[data-journal-view="unified"]{--st-history-width:264px}
+#strength-app[data-journal-view="unified"]{--st-history-width:228px}
 @media(max-width:700px){#strength-app[data-journal-view="unified"]{--st-history-width:284px}}
 
 /* Both arrangements use the same exercise filter and original card geometry. */
@@ -825,7 +825,7 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 #strength-app [data-workout-header] .st-date-field .st-date-picker{width:19px}
 #strength-app [data-workout-header] .st-journal-date-text{
   padding-inline:2px 19px;
-  font-size:12px!important;
+  font-size:12px;
   cursor:pointer;
 }
 #strength-app :is(.st-date-cell,.st-history-date)[data-workout-header] .st-session-number{
@@ -1479,8 +1479,38 @@ body > #strength-app:has(> .st-history-bottom-bar) > [data-edabalans-footer="pri
 #strength-app[data-journal-header="mobile"] [data-workout-header] .st-date-field .st-journal-date-text:not(:placeholder-shown){
   font-size:11px!important;
 }
+#strength-app[data-journal-header="desktop"] .st-date-track > .st-date-cell{
+  zoom:min(1,var(--st-canvas-zoom,1));
+  flex-basis:calc(var(--st-history-width) * max(1,var(--st-canvas-zoom,1)));
+  width:calc(var(--st-history-width) * max(1,var(--st-canvas-zoom,1)));
+}
+#strength-app[data-journal-header="desktop"] .st-date-track > .st-date-cell > *{zoom:1}
+#strength-app[data-journal-header="desktop"] [data-workout-header] .st-date-field{
+  container-type:inline-size;
+  min-width:0;
+}
+#strength-app[data-journal-header="desktop"] [data-workout-header] .st-date-field .st-journal-date-text{
+  font-size:clamp(10px,calc((100cqi - 34px) / 5.8),16px);
+}
 #strength-app[data-journal-header="desktop"] [data-workout-header] .st-date-picker svg{
   width:22px;height:22px;
+}
+#strength-app[data-journal-header="desktop"][data-journal-mode="workouts"] .st-date-cell .st-workout-number-label{
+  padding-inline:3px;font-size:14px;min-width:0;
+}
+#strength-app[data-journal-header="desktop"][data-journal-mode="workouts"] .st-date-cell .st-workout-summary{gap:2px}
+#strength-app[data-journal-header="desktop"][data-journal-mode="workouts"] .st-date-cell .st-session-number{
+  gap:2px;padding-right:2px;
+}
+@container (width < 99px){
+  #strength-app[data-journal-header="desktop"] [data-workout-header] .st-date-field .st-journal-date-text{
+    padding-inline:1px 21px;
+    font-size:clamp(8px,calc((100cqi - 25px) / 6),12px);
+  }
+  #strength-app[data-journal-header="desktop"] [data-workout-header] .st-date-field .st-date-picker{
+    width:20px;right:1px;
+  }
+  #strength-app[data-journal-header="desktop"] [data-workout-header] .st-date-picker svg{width:18px;height:18px}
 }
 #strength-app .st-session-number .st-workout-summary:has(.st-estimate-caption){
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 5px;text-align:center;
