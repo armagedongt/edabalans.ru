@@ -55,31 +55,34 @@ fi
 
 # Keep the six-field deployment protocol for installed older poll/deploy
 # scripts. CI and the updated gate can explicitly request the extra profile.
-wiki_only=false
+wiki_backend=false
 if [[ "${EDABALANS_INCLUDE_WIKI_PROFILE:-0}" == "1" && "${backend_changed}" == true &&
-      "${telegram_changed}" == false && "${caddy_changed}" == false &&
+      "${caddy_changed}" == false &&
       "${compose_changed}" == false && "${migration_deploy}" == false &&
       "${startup_data_deploy}" == false ]]; then
     raw_changes="$(git -c core.quotepath=false -C "${REPOSITORY}" diff --raw --no-renames "${PREVIOUS_SHA}" "${TARGET_SHA}")"
     if [[ -n "${raw_changes}" ]]; then
-        wiki_only=true
+        wiki_backend=true
         while IFS=$'\t' read -r metadata path; do
             # Narrow fast path: existing regular Markdown files in the exact
             # Wiki document groups, not registry, generated, plans or data.
             if [[ ! "${metadata}" =~ ^:100644\ 100644\ [0-9a-f]+\ [0-9a-f]+\ M$ ]]; then
-                wiki_only=false
+                wiki_backend=false
                 break
             fi
             case "${path}" in
+                # These files belong only to the independently tested bot image.
+                telegram-bot/service/app/*.py|telegram-bot/service/tests/*.py)
+                    ;;
                 docs/knowledge-base/ARTICLE_STANDARD.md|docs/knowledge-base/EDITORIAL_VAULT.md|docs/knowledge-base/modules/masterclass/COURSE_STRUCTURE_CONTRACT.md|docs/knowledge-base/modules/masterclass/COURSE_VISUAL_SYSTEM.md)
-                    wiki_only=false ;;
+                    wiki_backend=false ;;
                 docs/knowledge-base/*.md|docs/runtime-health/README.md|docs/runtime-health/BROWSER_ERRORS.md)
                     ;;
                 docs/*.md)
-                    if [[ "${path}" == docs/*/* ]]; then wiki_only=false; fi ;;
-                *) wiki_only=false ;;
+                    if [[ "${path}" == docs/*/* ]]; then wiki_backend=false; fi ;;
+                *) wiki_backend=false ;;
             esac
-            if [[ "${wiki_only}" == false ]]; then break; fi
+            if [[ "${wiki_backend}" == false ]]; then break; fi
         done <<<"${raw_changes}"
     fi
 fi
@@ -92,6 +95,6 @@ printf '%s %s %s %s %s %s' \
     "${caddy_changed}" \
     "${compose_changed}"
 if [[ "${EDABALANS_INCLUDE_WIKI_PROFILE:-0}" == "1" ]]; then
-    printf ' %s' "${wiki_only}"
+    printf ' %s' "${wiki_backend}"
 fi
 printf '\n'

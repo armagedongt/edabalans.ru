@@ -517,8 +517,9 @@ curl() {{
         self.assertIn("bash infra/deploy/classify-deploy-impact", source)
         self.assertEqual(source.count("if: steps.impact.outputs.backend == 'true'"), 4)
         self.assertIn("Run Wiki documentation tests", source)
-        self.assertIn("if: steps.impact.outputs.wiki_only == 'true'", source)
-        self.assertEqual(source.count("steps.impact.outputs.wiki_only != 'true'"), 4)
+        self.assertIn("if: steps.impact.outputs.wiki_backend == 'true'", source)
+        self.assertEqual(source.count("steps.impact.outputs.wiki_backend != 'true'"), 4)
+        self.assertIn('diff --name-only -z "$IMPACT_BASE" "$GITHUB_SHA" -- docs/', source)
         self.assertEqual(source.count("if: steps.impact.outputs.telegram == 'true'"), 2)
         self.assertIn("if: steps.impact.outputs.migration == 'true'", source)
         self.assertIn(
@@ -586,6 +587,13 @@ curl() {{
         wiki_steps = [step(name) for name in verify_ci.WIKI_STEPS]
         wiki_job = {**job, "steps": wiki_steps}
         self.assertIsNone(verify((True, False, True), job_data=wiki_job))
+        mixed_job = {**job, "steps": wiki_steps + bot_steps}
+        self.assertIsNone(verify((True, True, True), job_data=mixed_job))
+        self.assertIn("Build Telegram service", verify((True, True, True), job_data=wiki_job))
+        self.assertIn("Run Telegram service tests", verify((True, True, True), job_data={**mixed_job, "steps": mixed_job["steps"][:-1]}))
+        self.assertIn("Run Wiki documentation tests", verify((True, True, True), job_data={**job, "steps": backend_steps[:1] + bot_steps}))
+        self.assertIn("Run backend tests", verify((True, True, False), job_data=mixed_job))
+        self.assertIsNone(verify((True, True, True), job_data={**job, "steps": backend_steps + bot_steps}))
         self.assertIn("Run backend tests", verify((True, False, False), job_data=wiki_job))
         self.assertIn("Run backend tests", verify((True, True, False), job_data=wiki_job))
         self.assertIn("Run Wiki documentation tests", verify((True, False, True), job_data={**job, "steps": wiki_steps[:1]}))
@@ -606,8 +614,15 @@ curl() {{
         with patch.object(verify_ci.subprocess, "check_output", side_effect=[b"classifier", b"false false true false false false true"]):
             self.assertEqual((True, False, True), verify_ci.classify(previous, target))
         with patch.object(verify_ci.subprocess, "check_output", side_effect=[b"classifier", b"false false true true false false true"]):
-            with self.assertRaises(ValueError):
-                verify_ci.classify(previous, target)
+            self.assertEqual((True, True, True), verify_ci.classify(previous, target))
+        for flags in (b"true false true true false false true", b"false true true true false false true",
+                      b"false false false true false false true", b"false false true true true false true",
+                      b"false false true true false true true"):
+            with self.subTest(flags=flags), patch.object(
+                verify_ci.subprocess, "check_output", side_effect=[b"classifier", flags]
+            ):
+                with self.assertRaises(ValueError):
+                    verify_ci.classify(previous, target)
 
     @unittest.skipUnless(shutil.which("bash"), "deploy classifier requires bash")
     def test_wiki_profile_requires_only_existing_regular_wiki_documents_in_actual_range(self) -> None:
@@ -620,9 +635,17 @@ curl() {{
                 "docs/knowledge-base/current.md", "docs/OPERATIONS.md",
                 "docs/knowledge-base/ARTICLE_STANDARD.md", "docs/plans/PLAN.md",
                 "backend/app/main.py", "docs/modules.toml", "content/blog/article.md",
+                "backend/app/static/site.js", "telegram-bot/service/app/seed.py",
+                "telegram-bot/service/requirements.txt", "compose.yaml", "infra/caddy/Caddyfile",
+                "infra/deploy/edabalans-deploy-poll", "backend/migrations/versions/one.py",
             ]
             for name in paths:
                 path = repo / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("original\n", encoding="utf-8")
+            bot = repo / "telegram-bot/service/app/logic.py"
+            test = repo / "telegram-bot/service/tests/test_logic.py"
+            for path in (bot, test):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("original\n", encoding="utf-8")
             base = self.commit(repo, "installed")
@@ -640,6 +663,12 @@ curl() {{
             docs = self.commit(repo, "Wiki documentation")
             self.assertEqual((False, False, True, False, False, False, True), profile(base, docs))
             self.assertEqual((False, False, True, False, False, False), self.classify(repo, base, docs))
+            for path in (bot, test):
+                path.write_text("updated\n", encoding="utf-8")
+            mixed = self.commit(repo, "bot and Wiki")
+            self.assertEqual((False, False, True, True, False, False, True), profile(base, mixed))
+            self.assertEqual((False, False, False, True, False, False, False), profile(docs, mixed))
+            self.assertEqual((False, False, True, True, False, False), self.classify(repo, base, mixed))
             (repo / paths[4]).write_text("runtime changed\n", encoding="utf-8")
             runtime = self.commit(repo, "runtime")
             (repo / paths[0]).write_text("next docs\n", encoding="utf-8")
@@ -649,7 +678,7 @@ curl() {{
             self.assertFalse(profile(base, next_docs)[6])
             for name in paths[2:]:
                 with self.subTest(path=name):
-                    self.git(repo, "checkout", "--detach", docs)
+                    self.git(repo, "checkout", "--detach", mixed)
                     (repo / name).write_text("changed file\n", encoding="utf-8")
                     changed = self.commit(repo, "excluded change")
                     self.assertFalse(profile(base, changed)[6])
