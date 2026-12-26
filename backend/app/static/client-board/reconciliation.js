@@ -65,7 +65,7 @@
     coaching_payments: "Оплаты сопровождения", ltv_rub: "Подтверждённая сумма",
     estimated_ltv_rub: "Оценочная сумма", total_ltv_rub: "Полная учтённая сумма",
     payments: "Платёжные записи", purchased_products: "Купленные продукты", accesses: "Выданные права",
-    observed_contacts: "Контакты, замеченные при оплате", browser_journey: "События в браузере",
+    observed_contacts: "Контакты, замеченные при оплате", browser_journey: "История переходов и сообщений",
     attribution: "Источники и переходы", tags: "Теги", notes: "Заметки", masterclass: "События и анкеты Мастер-класса",
   };
 
@@ -280,11 +280,33 @@
         const {exists, password_available, password_version, issued_via, created_at, updated_at} = value;
         value = {exists, password_available, password_version, issued_via, created_at, updated_at};
       }
-      if (key === "browser_journey" && Array.isArray(value)) {
-        value = value.map(({event_type, occurred_at, page_url, action, source_bot, raw_query}) => ({
-          event_type, occurred_at, page_url: typeof page_url === "string" ? page_url.split(/[?#]/, 1)[0] : page_url,
-          action, source_bot, utm_source: raw_query?.utm_source, utm_campaign: raw_query?.utm_campaign,
-        }));
+      if (key === "browser_journey" && Array.isArray(value) && value.length) {
+        const labels = {
+          visitor_state: "Связь с браузером", browser_page: "Открытие страницы", browser_action: "Действие на сайте",
+          start_first: "Первый старт бота", start_repeat: "Повторный старт бота", start_maintenance: "Старт во время обслуживания",
+          campaign_direct_sent: "Отправка сообщения", campaign_family_sent: "Отправка из серии",
+          campaign_skipped: "Пропуск", campaign_opportunity: "Условие продолжения",
+        };
+        const families = {
+          diary: "Дневник питания", two_types: "Два типа людей", finished_subscribed: "Статья дочитана, есть подписка",
+        };
+        const events = value.map(event => {
+          const query = event.raw_query || {};
+          const path = typeof event.page_url === "string" ? event.page_url.split(/[?#]/, 1)[0] : "";
+          const post = event.channel_post || (query.utm_medium === "ch" && query.utm_content);
+          const details = [
+            date(event.occurred_at), labels[event.event_type] || event.event_type,
+            event.source_bot, event.action, path,
+            post && `Пост канала №${post}`,
+            event.post_code && `Сообщение ${event.post_code}`,
+            !event.post_code && (families[event.family] || event.family),
+            query.utm_source, query.utm_campaign,
+            query.utm_content && query.utm_medium !== "ch" &&
+              (query.utm_medium === "bot" ? `Ссылка из сообщения ${query.utm_content}` : `Метка ${query.utm_content}`),
+          ].filter(Boolean);
+          return `<div class="board-history-record">${esc(details.join(" · "))}</div>`;
+        });
+        return [`<dt>${esc(title)}</dt><dd>${events.join("")}</dd>`];
       }
       if (value == null || value === "" || (Array.isArray(value) && !value.length)) return [];
       if (key === "observed_contacts" && Array.isArray(value)) {

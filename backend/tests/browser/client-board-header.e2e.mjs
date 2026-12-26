@@ -96,7 +96,14 @@ const server=createServer(async(req,res)=>{
   const id=url.pathname.split('/')[4];
   return reply({...people[id],emails:[{email:people[id]?.email,primary:true}],messengers:[],phones:[],notes:[],accesses:[],payments:[],tilda_transfer_letters:id===buyer?[{id:archivedLetter,status:'sent',sent_at:'2026-10-21T10:00:00Z'}]:[],
    observed_contacts:id===buyer?[{user_id:lead,platform:'telegram',username:'related_fixture'},{user_id:'unknown-fixture',platform:'max',username:'unlinked_fixture'}]:[],
-   browser_journey:id===buyer?[{event_type:'page_view',page_url:'https://example.test/fixture?other=hidden-fixture#fragment',raw_query:{utm_source:'fixture'}}]:[],
+   browser_journey:id===buyer?[
+     {event_type:'browser_page',raw_query:{utm_medium:'bot',utm_content:'W5',alias:'hidden-fixture'}},
+     {event_type:'campaign_family_sent',post_code:'W6N'},
+     {event_type:'campaign_direct_sent',post_code:'W3'},
+     {event_type:'campaign_skipped',family:'diary'},
+     {event_type:'campaign_opportunity',family:'finished_subscribed'},
+     {event_type:'start_maintenance',channel_post:'259',raw_query:{utm_content:'ad71'}},
+     {event_type:'page_view',page_url:'https://example.test/fixture?other=hidden-fixture#fragment',raw_query:{utm_source:'fixture'}}]:[],
    marketing_observations:id===lead?{channel_entry:{at:'2026-12-10T09:00:00Z',source:'yandex',messenger:'max',campaign:'rsya_article_202612',ad:'123456'},
      article_observed_at:'2026-12-10T09:30:00Z',article_viewed_percent:64,homepage_observed_at:'2026-12-10T10:00:00Z',homepage_scroll_percent:35}:null});
  }
@@ -313,7 +320,9 @@ try {
      assert.match(await additional.textContent(), /related_fixture/);
      assert.match(await additional.textContent(), /unlinked_fixture/);
      assert.match(await additional.textContent(), /https:\/\/example\.test\/fixture/);
-     assert.doesNotMatch(await additional.textContent(), /hidden-fixture|#fragment/);
+     const journey = await additional.textContent();
+     assert.doesNotMatch(journey, /hidden-fixture|#fragment/);
+     assert.match(journey, /Ссылка из сообщения W5.*Сообщение W6N.*Сообщение W3.*Пропуск · Дневник питания.*Условие продолжения · Статья дочитана, есть подписка.*Пост канала №259.*Метка ad71/s);
      await contactLink.click();
      await page.waitForURL(target=>target.searchParams.get('user')===lead);
      await page.locator('#detail').getByText(people[lead].display_name,{exact:true}).waitFor();
