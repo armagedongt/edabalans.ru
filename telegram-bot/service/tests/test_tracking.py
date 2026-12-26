@@ -57,6 +57,24 @@ def start_update(update_id: int, telegram_id: int, payload: str = "") -> dict:
     return {"update_id": update_id, "message": {"from": {"id": telegram_id, "first_name": "Test"}, "chat": {"id": telegram_id}, "text": text}}
 
 
+def test_channel_post_observation_records_proposals_without_sending(tmp_path, monkeypatch):
+    client, admin, engine = make_client(tmp_path, monkeypatch)
+    monkeypatch.setattr(main_module.settings, "telegram_channel_id", "@Fitness_Talks")
+    url = "https://похудение-это-есть.рф/blog/test?from=tg"
+    update = {"update_id": 771, "channel_post": {
+        "message_id": 9999, "chat": {"username": "Fitness_Talks"}, "caption": "🍯 " + url,
+        "caption_entities": [{"type": "url", "offset": 3, "length": len(url)},
+                             {"type": "text_link", "url": "https://t.me/Fitness_Talks_bot?start=BBBJR"},
+                             {"type": "text_link", "url": "https://t.me/Fitness_Talks/260"}]}}
+    with Session(engine) as session:
+        main_module.process_update(update, session)
+        main_module.process_update(update, session)
+        event = session.execute(select(TrackingEvent).where(TrackingEvent.event_type == "channel_post_observed")).scalar_one()
+        assert event.metadata_json["proposed_links"] == [
+            "https://похудение-это-есть.рф/blog/test?utm_source=tg&utm_medium=ch&utm_content=9999",
+            "https://t.me/Fitness_Talks_bot?start=T9999"]
+
+
 def test_first_touch_assigns_tags_once_and_unknown_code_is_safe(tmp_path, monkeypatch):
     client, admin, engine = make_client(tmp_path, monkeypatch)
     tags = admin.get("/bot-api/tags").json()

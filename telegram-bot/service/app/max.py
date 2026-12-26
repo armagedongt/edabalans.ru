@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 from json import JSONDecodeError
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import urlparse
 
@@ -302,6 +303,13 @@ class MaxClient:
         remote_image_url: str | None = None
         media_path = str(getattr(content, "media_path", "") or "")
         media_kind = str(getattr(content, "media_kind", "") or "")
+        if configuration.get("media_separate") and media_kind == "photo" and media_path and len(text_value) > 1024:
+            if not configuration.get("media_message_id"):
+                image = SimpleNamespace(body_source="", media_kind=media_kind, media_path=media_path)
+                configuration["media_message_id"] = self.send_content(user_id, image, {})
+                if not configuration["media_message_id"]:
+                    raise RuntimeError("MAX did not confirm the photo")
+            media_path = ""
         editor_media = configuration.get("editor_media") or []
         if editor_media:
             for entry in editor_media:

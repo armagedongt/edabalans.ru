@@ -74,14 +74,27 @@ def pause_marketing(session: Session) -> int:
     return len(runs)
 
 
-def temporary_response(session: Session, contact: Contact, sender, receipt_id: str, platform: str, public_url: str) -> dict | None:
+def temporary_response(session: Session, contact: Contact, sender, receipt_id: str, platform: str, public_url: str,
+                       *, explicit_start: bool = False) -> dict | None:
     decision = entry_decision(session, contact)
+    if platform == "telegram":
+        from app.first_days import active, code
+        if active(session) and explicit_start and decision == "normal":
+            from app.customer_lifecycle import stop_presale_runs_for_user
+            from app.start_router import send_system_content
+            stop_presale_runs_for_user(session, contact.user_id, reason="masterclass_owned")
+            from app.onepage_campaign import record_direct
+            message_id = send_system_content(session, contact, code("W4"), sender,
+                                             configuration={"post_code": "W4", "link_preview": False})
+            record_direct(session, contact, "owned", message_id, "W4")
+            session.commit()
+            return {"ok": True, "temporary_entry": True, "owned": True}
     if decision == "normal":
         return None
     if decision == "silent":
         session.commit()
         return {"ok": True, "temporary_entry": True, "excluded": True}
-    return send_temporary_entry(session, contact, sender, receipt_id, platform, public_url)
+    return send_temporary_entry(session, contact, sender, receipt_id, platform, public_url, explicit_start=explicit_start)
 
 
 def seed_temporary_entry(session: Session) -> None:
@@ -175,12 +188,16 @@ def navigation_content(session: Session, platform: str) -> ContentItem | None:
     return session.scalar(select(ContentItem).where(ContentItem.code == NAVIGATION_CODE))
 
 
-def send_temporary_entry(session: Session, contact: Contact, sender, receipt_id: str, platform: str, public_url: str) -> dict:
+def send_temporary_entry(session: Session, contact: Contact, sender, receipt_id: str, platform: str, public_url: str,
+                         *, explicit_start: bool = False) -> dict:
     from app.content_formatting import content_is_runtime_ready, replace_template_values
     from app.engine import personalized_delivery, _has_content_tag, _assign_content_tag
     from app.intensive_access import get_or_create_intensive_access_link
-    item = session.scalar(select(ContentItem).where(ContentItem.code == CONTENT_CODE))
-    navigation = navigation_content(session, platform)
+    from app.first_days import active, code
+    first_days = platform == "telegram" and active(session)
+    item = session.scalar(select(ContentItem).where(ContentItem.code == (code("W3") if first_days else CONTENT_CODE)))
+    navigation = (session.scalar(select(ContentItem).where(ContentItem.code == code("W1")))
+                  if first_days else navigation_content(session, platform))
     tag = session.scalar(select(CrmTag).where(CrmTag.code == POOL_CODE, CrmTag.status == "active"))
     navigation_tag = session.scalar(select(CrmTag).where(CrmTag.code == NAVIGATION_TAG_CODE))
     visited = set()
@@ -209,6 +226,13 @@ def send_temporary_entry(session: Session, contact: Contact, sender, receipt_id:
              or (previous.metadata_json or {}).get("article_message_id"))
         for previous in previous_deliveries
     )
+    # Permission-only invitations are not explicit Starts. They suppress a
+    # second welcome, but do not consume the first explicit launch.
+    already_started = any(
+        (previous.metadata_json or {}).get("delivery_status") == "sent"
+        and (previous.metadata_json or {}).get("explicit_start", True)
+        for previous in previous_deliveries
+    )
     first_navigation = next((previous for previous in previous_deliveries
                              if (previous.metadata_json or {}).get("navigation_message_id")), None)
     if first_navigation and not _has_content_tag(session, contact, navigation_tag.id):
@@ -226,7 +250,7 @@ def send_temporary_entry(session: Session, contact: Contact, sender, receipt_id:
         for content in (navigation, circle, item):
             if content:
                 validate_body("channel_permission_entry", content.body_source or "")
-    if repeat:
+    if repeat and not first_days:
         repeat_offer = session.scalar(select(ContentItem).where(ContentItem.code == REPEAT_OFFER_CODE))
         if not repeat_offer or repeat_offer.status != "published" or not content_is_runtime_ready(repeat_offer):
             raise RuntimeError("Repeat entry offer is not approved and ready")
@@ -236,7 +260,8 @@ def send_temporary_entry(session: Session, contact: Contact, sender, receipt_id:
     event = TrackingEvent(
         contact_id=contact.id, user_id=contact.user_id, telegram_user_id=contact.telegram_user_id,
         event_type="temporary_intensive_entry", deduplication_key=f"temporary_entry:{receipt_id}",
-        metadata_json={"messenger": platform, "delivery_status": "pending", "tag_id": tag.id, "repeat": repeat},
+        metadata_json={"messenger": platform, "delivery_status": "pending", "tag_id": tag.id, "repeat": repeat,
+                       **({"explicit_start": explicit_start} if first_days else {})},
     )
     session.add(event)
     # Keep the receipt and pool durable before sending. A lost API response must
@@ -245,14 +270,15 @@ def send_temporary_entry(session: Session, contact: Contact, sender, receipt_id:
     try:
         # Keep the user lock until the one-time navigation delivery is recorded.
         session.scalar(select(CrmUser).where(CrmUser.id == contact.user_id).with_for_update())
-        if not _has_content_tag(session, contact, navigation_tag.id):
+        if not (first_days and repeat) and not _has_content_tag(session, contact, navigation_tag.id):
             from app.onepage_campaign import before_direct,record_direct
             before_direct(session,contact,navigation.code,sender)
             nav_content, nav_config = personalized_delivery(session, contact, navigation, {
+                **({"post_code": "W1"} if first_days else {}),
                 "buttons": [{"text": "Перейти в канал", "url": "https://t.me/Fitness_Talks"}], "link_preview": False,
             })
             navigation_id = sender.send_content(contact.chat_id, nav_content, nav_config)
-            record_direct(session,contact,"entry_navigation",navigation_id)
+            record_direct(session,contact,"entry_navigation",navigation_id,"W1" if first_days else None)
             event.metadata_json = {**event.metadata_json, "navigation_message_id": str(navigation_id)}
             _assign_content_tag(session, contact, navigation_tag.id)
             session.commit()
@@ -267,7 +293,7 @@ def send_temporary_entry(session: Session, contact: Contact, sender, receipt_id:
                 from app.onepage_campaign import before_direct, record_direct
                 before_direct(session, contact, circle.code, sender)
                 circle_id = sender.send_content(contact.chat_id, circle, {"buttons": [], "link_preview": False})
-                record_direct(session, contact, "entry_circle", circle_id)
+                record_direct(session, contact, "entry_circle", circle_id, "W2" if first_days else None)
                 record_family(session, contact, "entry_circle", circle.code, circle_id)
                 event.metadata_json = {**event.metadata_json, "circle_message_id": str(circle_id)}
             session.commit()
@@ -278,17 +304,35 @@ def send_temporary_entry(session: Session, contact: Contact, sender, receipt_id:
             media_kind=None, media_path=None, telegram_file_id=None,
         )
         article_content, article_config = personalized_delivery(session, contact, article_content,
-            {"buttons": [] if repeat else [{"text": BUTTON_TEXT, "url": url}], "link_preview": False, "media_separate": True})
+            {"buttons": [] if repeat or first_days else [{"text": BUTTON_TEXT, "url": url}],
+             **({"post_code": "W3"} if first_days else {}), "link_preview": False, "media_separate": True})
         from app.onepage_campaign import before_direct,record_direct
         before_direct(session,contact,item.code,sender)
         message_id = sender.send_content(contact.chat_id, article_content, article_config)
-        record_direct(session,contact,"entry_article",message_id)
+        record_direct(session,contact,"entry_article",message_id,"W3" if first_days else None)
     except Exception:
         event.metadata_json = {**event.metadata_json, "delivery_status": "uncertain"}
         session.commit()
         raise
     event.metadata_json = {**event.metadata_json, "delivery_status": "sent", "message_id": str(message_id),
                            "article_message_id": str(message_id)}
+    if first_days and explicit_start and not already_started:
+        from app.engine import advance_run, start_run
+        # A manual Start supersedes the pending permission-only invitation.
+        for pending in session.scalars(select(SequenceRun).join(
+                SequenceVersion, SequenceVersion.id == SequenceRun.sequence_version_id).join(
+                Sequence, Sequence.id == SequenceVersion.sequence_id).where(
+                    Sequence.code == FOLLOWUP_CODE, SequenceRun.contact_id == contact.id,
+                    SequenceRun.status == "active")):
+            pending.status = "completed"
+            pending.finished_at = datetime.now(UTC)
+            pending.next_action_at = None
+        session.flush()
+        run = start_run(session, contact.id, "welcome_intensive")
+        if run.current_step_key == "wait15" and not run.context.get("first_days"):
+            run.started_at = event.occurred_at
+            run.context = {**run.context, "first_days": True, "delivery_intent": "explicit_exact"}
+            advance_run(session, run, sender)
     session.commit()
     return {"ok": True, "temporary_entry": True}
 

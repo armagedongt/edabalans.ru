@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import html
+import re
 import uuid
 from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -17,6 +19,32 @@ PURPOSE = "intensive_access"
 TOKEN_TTL = timedelta(days=100 * 365)
 PLATFORMS = {"telegram", "max"}
 SHORT_TOKEN_BODY_LENGTH = 8
+SITE_HOSTS = {"похудение-это-есть.рф", "xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai"}
+
+
+def post_link(url: str, *, platform: str, post_code: str, token: str) -> str:
+    """Keep the original destination and bind this visit to the recipient and post."""
+    parts = urlsplit(url)
+    if parts.scheme != "https" or parts.netloc.lower() not in SITE_HOSTS:
+        return url
+    if parts.path not in ("", "/", "/intensive", "/intensive/") and not parts.path.startswith("/blog/"):
+        return url
+    if not re.fullmatch(r"[A-Z][A-Z0-9]{0,9}", post_code):
+        raise ValueError("invalid post code")
+    source = "tg" if platform == "telegram" else "max"
+    params = dict(parse_qsl(parts.query, keep_blank_values=True))
+    params.update(i=token, **{"from": source, "entry": "bot", "utm_source": source,
+                              "utm_medium": "bot", "utm_content": post_code})
+    return urlunsplit(parts._replace(query=urlencode(params)))
+
+
+def mark_post_links(body: str, *, platform: str, post_code: str, token: str) -> str:
+    def replace(match):
+        url = html.unescape(match.group(2))
+        target = post_link(url, platform=platform, post_code=post_code, token=token)
+        return match.group(0) if target == url else match.group(1) + html.escape(target, quote=True)
+
+    return re.sub(r"""(\bhref\s*=\s*["'])(https://[^"'<>\s]+)""", replace, body)
 
 
 def intensive_token(token_id: str) -> str:

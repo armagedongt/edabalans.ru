@@ -15,7 +15,8 @@ from app.delivery_registry import validate_body
 from app.config import get_settings
 from app.content_formatting import TEMPLATE_VARIABLE, content_is_runtime_ready, replace_template_values
 from app.customer_lifecycle import stop_runs_for_contact
-from app.intensive_access import personal_tracking_values
+from app.intensive_access import mark_post_links, personal_tracking_values, post_link
+from urllib.parse import parse_qs, urlsplit
 
 
 logger = logging.getLogger(__name__)
@@ -443,7 +444,8 @@ def personalized_delivery(
     configuration: dict[str, Any],
 ) -> tuple[Any, dict[str, Any]]:
     body = content.body_source or ""
-    if not any(match.group(1).startswith("personal_") for match in TEMPLATE_VARIABLE.finditer(f"{body}\n{configuration}")):
+    post_code = configuration.get("post_code")
+    if not post_code and not any(match.group(1).startswith("personal_") for match in TEMPLATE_VARIABLE.finditer(f"{body}\n{configuration}")):
         return content, configuration
     if not contact.user_id:
         raise RuntimeError("Personal link requires a CRM user")
@@ -452,10 +454,11 @@ def personalized_delivery(
         int(match.group(1))
         for match in PERSONAL_CHANNEL_POST_TEMPLATE.finditer(source)
     }
+    platform = _contact_platform(session, contact)
     values = personal_tracking_values(
         session,
         user_id=contact.user_id,
-        platform=_contact_platform(session, contact),
+        platform=platform,
         public_url=get_settings().intensive_public_url,
         channel_post_numbers=channel_post_numbers,
     )
@@ -482,7 +485,15 @@ def personalized_delivery(
         media_path=content.media_path,
         telegram_file_id=content.telegram_file_id,
     )
-    return rendered, _replace_configuration_values(configuration, values)
+    config = _replace_configuration_values(configuration, values)
+    if post_code:
+        token = parse_qs(urlsplit(values["personal_intensive_url"]).query)["i"][0]
+        attribution = dict(platform=platform, post_code=post_code, token=token)
+        rendered.body_source = mark_post_links(rendered.body_source, **attribution)
+        for button in config.get("buttons", []):
+            if button.get("url"):
+                button["url"] = post_link(button["url"], **attribution)
+    return rendered, config
 
 
 def advance_run(
@@ -574,6 +585,7 @@ def advance_run(
                 delivery.attempt_count += 1
                 delivery.payload_snapshot = {
                     **(delivery.payload_snapshot or {}),
+                    "post_code": config.get("post_code"),
                     "target_contact_id": contact.id,
                     "target_platform": _contact_platform(session, contact),
                     "target_platform_user_id": contact.telegram_user_id,
@@ -703,7 +715,10 @@ def advance_run(
             run.status = "waiting"; run.context = context; break
         elif step.kind in {"CONDITION", "DB_READ"}:
             condition = config.get("condition") or config.get("key")
-            if condition == "campaign_telegram":
+            if condition and condition.startswith("first_days_"):
+                from app.first_days import evaluate
+                result = evaluate(session, run, contact, step, sender)
+            elif condition == "campaign_telegram":
                 result = _contact_platform(session, contact) == "telegram"
             elif condition in {"campaign_unopened", "campaign_needs_percent", "campaign_read"}:
                 facts, subscribed = before_message(session, run, contact, step, sender)

@@ -1078,6 +1078,7 @@ owns_files = [
   "telegram-bot/service/app/content_formatting.py",
   "telegram-bot/service/app/message_markdown.py",
   "telegram-bot/service/app/onepage_campaign.py",
+  "telegram-bot/service/app/first_days.py",
   "docs/knowledge-base/modules/telegram/ONEPAGE_CAMPAIGN.md",
   "telegram-bot/service/tests/test_message_markdown.py", "telegram-bot/service/tests/test_markdown_publication.py",
   "telegram-bot/service/app/account_credentials.py",

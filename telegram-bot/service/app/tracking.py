@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 import unicodedata
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
-from urllib.parse import parse_qsl, urlparse
+from urllib.parse import parse_qsl, urlencode, urlparse
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -45,6 +46,51 @@ def tracking_query_params(pairs: Iterable[tuple[str, str]]) -> dict[str, str]:
 
 def normalize_value(value: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", value).strip().casefold().split())
+
+
+def channel_destination(url: str, post: int) -> str:
+    """Propose a direct link for the channel editor, without rewriting a public post."""
+    from app.intensive_access import SITE_HOSTS
+    parts = urlparse(url)
+    if parts.scheme != "https":
+        return url
+    params = dict(parse_qsl(parts.query, keep_blank_values=True))
+    if parts.netloc.lower() == "t.me" and parts.path.lower() == "/fitness_talks_bot":
+        if params.get("start") not in {"BEF88", "BBBJR"}:
+            return url
+        params["start"] = f"T{post}"
+    elif parts.netloc.lower() in SITE_HOSTS and (parts.path in {"", "/"} or parts.path.startswith("/blog/")):
+        if "i" in params or "token" in params:
+            return url
+        if params.get("from") == "tg":
+            params.pop("from")
+        params.update(utm_source="tg", utm_medium="ch", utm_content=str(post))
+    else:
+        return url
+    return parts._replace(query=urlencode(params)).geturl()
+
+
+def observe_channel_post(session, post: dict, channel_id: str, update_id: str) -> None:
+    chat = post.get("chat") or {}
+    if not channel_id or not (str(chat.get("id")) == channel_id or
+            channel_id.startswith("@") and chat.get("username", "").casefold() == channel_id[1:].casefold()):
+        return
+    number = int(post["message_id"])
+    body = (post.get("text") or post.get("caption") or "").encode("utf-16-le")
+    links = []
+    for entity in post.get("entities") or post.get("caption_entities") or []:
+        url = entity.get("url")
+        if entity.get("type") == "url":
+            begin = entity["offset"] * 2
+            url = body[begin:begin + entity["length"] * 2].decode("utf-16-le")
+        if not url:
+            continue
+        marked = channel_destination(url, number)
+        if marked != url:
+            links.append(marked)
+    session.add(TrackingEvent(event_type="channel_post_observed",
+                deduplication_key=f"telegram:{update_id}:channel_post_observed",
+                metadata_json={"channel_post": str(number), "proposed_links": links}))
 
 
 def tag_code(name: str) -> str:
@@ -159,6 +205,16 @@ def resolve_start_payload(
         )
     alias, warning_suffix = resolve_alias(session, payload)
     if warning_suffix:
+        return None, None, [], {}, "unknown", {}
+    if alias is None and re.fullmatch(r"T[1-9][0-9]{0,9}", payload):
+        # A channel post uses the existing article entry, with its own source.
+        # Exact aliases always take precedence, including disabled ones.
+        post = payload[1:]
+        alias, _ = resolve_alias(session, "BEF88" if post == "259" else "BBBJR")
+        link = active_link(session, alias)
+        if link and link.target_kind == "bot_start" and link.route_kind == "root":
+            query = {"utm_source": "tg", "utm_medium": "ch", "utm_content": post}
+            return link, alias, [], query, "known", {"channel_post": post}
         return None, None, [], {}, "unknown", {}
     link = active_link(session, alias)
     return (link, alias, [], {}, "known", {}) if link else (None, None, [], {}, "unknown", {})

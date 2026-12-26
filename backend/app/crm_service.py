@@ -922,10 +922,14 @@ def user_detail(db: Session, user_id: uuid.UUID) -> dict | None:
              "page_url": (event.metadata_json or {}).get("page_url"),
              "action": (event.metadata_json or {}).get("action"),
              "source_bot": (event.metadata_json or {}).get("source_bot"),
-             "raw_query": (event.metadata_json or {}).get("raw_query", {})}
+             "raw_query": (event.metadata_json or {}).get("raw_query", {}),
+             "channel_post": (event.metadata_json or {}).get("channel_post"),
+             "post_code": (event.metadata_json or {}).get("post_code"),
+             "family": (event.metadata_json or {}).get("family")}
             for event in db.scalars(select(TelegramTrackingEvent).where(
                 TelegramTrackingEvent.user_id == user_id,
-                TelegramTrackingEvent.event_type.in_(("visitor_state", "browser_page", "browser_action", "start_first", "start_repeat")),
+                TelegramTrackingEvent.event_type.in_(("visitor_state", "browser_page", "browser_action", "start_first", "start_repeat",
+                    "start_maintenance", "campaign_direct_sent", "campaign_family_sent", "campaign_skipped", "campaign_opportunity")),
                 TelegramTrackingEvent.occurred_at >= datetime.now(timezone.utc) - timedelta(days=365),
             ).order_by(TelegramTrackingEvent.occurred_at.desc()).limit(200))
         ],

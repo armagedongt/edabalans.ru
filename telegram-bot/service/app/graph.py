@@ -182,6 +182,10 @@ def start_attribution_graph(session: Session) -> dict[str, Any]:
     active_navigation = navigation_content(session, "telegram")
     navigation_code = active_navigation.code if active_navigation else NAVIGATION_CODE
     enabled = get_settings().temporary_intensive_entry_enabled
+    from app.first_days import active, code
+    first_days = enabled and active(session)
+    if first_days:
+        navigation_code = code("W1")
     nodes.extend([
         node("temporary_gate", "condition", "Временный вход включён?", "TEMPORARY_INTENSIVE_ENTRY_ENABLED", 25, Включён=enabled),
         node("temporary_silent", "module_exit", "Не отправлять приглашение", "Блокировка или стоп-метка", 26),
@@ -191,9 +195,13 @@ def start_attribution_graph(session: Session) -> dict[str, Any]:
         node("temporary_pin", "action", "Закрепить навигацию", "Telegram: pin_message; MAX: без закрепления", 29),
         node("temporary_circle_seen", "condition", "Приветственный кружок уже получен?", "Успешная доставка семьи entry_circle", 30),
         node("temporary_circle", "message", "Старый приветственный кружок", "Исходный video_note, не конвертация обычного ролика", 30, CIRCLE_CODE),
-        node("temporary_article", "message", "Отправить текст статьи и кнопку", "Читать прямо сейчас; персональная ссылка", 30, CONTENT_CODE),
+        node("temporary_article", "message", "Приглашение к статье" if first_days else "Отправить текст статьи и кнопку",
+             "Первый Start запускает граф до 12 действий" if first_days else "Читать прямо сейчас; персональная ссылка",
+             30, code("W3") if first_days else CONTENT_CODE),
         node("temporary_video_seen", "condition", "Анонс уже успешно отправлялся?", "Общий user_id; доставка статьи или прежнего видео, не заглушки", 30),
-        node("temporary_repeat_article", "message", "Анонс с припиской о Мастер-классе, без кнопки", "Текст статьи; приписка из отдельного слота", 31, REPEAT_OFFER_CODE),
+        node("temporary_repeat_article", "message", "Только приглашение" if first_days else "Анонс с припиской о Мастер-классе, без кнопки",
+             "Без повторного запуска" if first_days else "Текст статьи; приписка из отдельного слота",
+             31, code("W3") if first_days else REPEAT_OFFER_CODE),
         node("temporary_exit", "module_exit", "Не запускать старые рассылки", "Пауза Welcome, продающих цепочек и broadcast", 29),
     ])
     next(edge for edge in edges if edge["id"] == "e05a")["target"] = "temporary_gate"
@@ -223,6 +231,14 @@ def start_attribution_graph(session: Session) -> dict[str, Any]:
         {"id": "temporary_stop", "source": "temporary_article", "target": "temporary_exit", "label": "Отправлено", "branch": "default"},
     ])
     from app.temporary_entry import FOLLOWUP_CODE
+    if first_days:
+        nodes.append(node("first_days_owned", "message", "Ссылка на статью и кабинет", "Уже купил", 32, code("W4")))
+        nodes.append(node("first_days_start", "module_exit", "Главная цепочка в боте",
+                          "Первый явный Start → welcome_intensive; повторный вход не запускает граф", 33))
+        next(edge for edge in edges if edge["id"] == "temporary_yes_1")["target"] = "first_days_owned"
+        next(edge for edge in edges if edge["id"] == "temporary_stop")["target"] = "first_days_start"
+        edges.append({"id": "first_days_buyer_exit", "source": "first_days_owned", "target": "exit_buyer",
+                      "label": "Без рассылки", "branch": "default"})
     followup = session.scalar(select(SequenceVersion).join(Sequence).where(
         Sequence.code == FOLLOWUP_CODE, SequenceVersion.status == "published"))
     if followup:

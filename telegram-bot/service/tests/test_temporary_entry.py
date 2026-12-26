@@ -59,6 +59,63 @@ def tg(n, text="/start"):
     return {"update_id": n, "message": {"message_id": n, "from": {"id": 4101}, "chat": {"id": 4101, "type": "private"}, "text": text}}
 
 
+@pytest.mark.parametrize(("opened", "finished", "subscribed", "expected"), [
+    (False, False, False, ["W5", "W6N"]),
+    (False, False, True, ["W5", "W6"]),
+    (True, False, True, ["W7"]),
+    (True, True, False, ["W8"]),
+    (True, True, True, []),
+    (True, True, None, []),
+])
+def test_approved_first_days(setup, monkeypatch, opened, finished, subscribed, expected):
+    from app.first_days import POSTS, code, prepare
+    from app.graph_authoring import load_source
+    from app.onepage_campaign import LiveIn, set_live
+    from app.models import TrackingLink, TrackingLinkAlias
+    from app.content_formatting import telegram_html_links
+    session, sender = setup
+    monkeypatch.setattr(sender, "pin_message", lambda *args: None)
+    monkeypatch.setattr(sender, "subscription_status", lambda user: subscribed, raising=False)
+    monkeypatch.setattr("app.onepage_campaign.reading_facts", lambda *args: {
+        "opened": opened, "finished": finished, "read_percent": 99 if finished else 0})
+    messages = {post: {"id": 1, "body": '<a href="{{personal_intensive_url}}">Статья</a>'}
+                for post in POSTS}
+    version = load_source(session, WELCOME_CODE)["published"]["version"]
+    prepare(session, messages, "picture", version)
+    set_live(session, LiveIn(enabled=True, confirm=True))
+    link = TrackingLink(token="BEF88", platform="telegram", placement="Канал",
+                        name="Канал", target_kind="bot_start", route_kind="root")
+    session.add(link)
+    session.flush()
+    session.add(TrackingLinkAlias(tracking_link_id=link.id, token=link.token, alias_kind="short"))
+    session.commit()
+    main.process_update(tg(1600, "/start T259"), session)
+    start = session.scalar(select(TrackingEvent).where(TrackingEvent.event_type == "start_maintenance"))
+    assert start.metadata_json["channel_post"] == "259"
+    assert [row[1].code for row in sender.sent] == [code("W1"), CIRCLE_CODE, code("W3")]
+    run = session.scalar(select(SequenceRun).where(SequenceRun.status == "active"))
+    assert run.context["delivery_intent"] == "explicit_exact"
+    assert main.onepage_campaign_status(session)["test_count"] == len(POSTS)
+    main.process_update(tg(1601, "/start T259"), session)
+    assert sender.sent[-1][1].code == code("W3")
+    assert len(sender.sent) == 4
+    for seconds in (900, 10800, 21600, 43200, 86400, 172800):
+        assert (run.next_action_at - run.started_at).total_seconds() == seconds
+        advance_run(session, run, sender)
+    assert run.status == "completed"
+    assert [row[1].code for row in sender.sent[4:]] == [code(p) for p in expected + ["W9", "W10", "W11"]]
+    for _, item, config in sender.sent[4:]:
+        params = parse_qs(urlparse(telegram_html_links(item.body_source)[0]).query)
+        assert params["utm_content"] == [config["post_code"]]
+        assert params["i"][0].startswith("E")
+    assert sender.sent[-3][1].media_kind == "photo"
+    assert sender.sent[-3][2]["media_separate"]
+    assert sender.sent[-1][1].code == code("W11")
+    if opened:
+        assert session.scalar(select(func.count()).select_from(TrackingEvent).where(
+            TrackingEvent.event_type == "campaign_skipped")) == 2
+
+
 def test_mini_app_permission_records_contact_without_starting_welcome(setup):
     session, sender = setup
     event = tg(900)

@@ -116,7 +116,7 @@ def _normalize_source(value: str | None) -> str:
         return "Пикабу"
     if folded == "max" or folded.startswith("max "):
         return "MAX"
-    if "telegram" in folded or "телеграм" in folded:
+    if folded == "tg" or "telegram" in folded or "телеграм" in folded:
         return "Telegram"
     return source
 
@@ -191,7 +191,10 @@ def _raw_query(event: Any) -> dict[str, str]:
     raw = metadata.get("raw_query")
     if not isinstance(raw, dict):
         return {}
-    return {str(key): str(value) for key, value in raw.items()}
+    query = {str(key): str(value) for key, value in raw.items()}
+    if metadata.get("channel_post"):
+        query.setdefault("utm_content", str(metadata["channel_post"]))
+    return query
 
 
 def _journey_context(event: Any) -> dict[str, str]:
@@ -256,6 +259,14 @@ def _event_detail(event: Any) -> str | None:
     if not isinstance(event, TelegramTrackingEvent) or not isinstance(event.metadata_json, dict):
         return None
     metadata = event.metadata_json
+    if metadata.get("channel_post"):
+        return "Пост канала №" + str(metadata["channel_post"])
+    if event.event_type in {"campaign_family_sent", "campaign_direct_sent", "campaign_skipped", "campaign_opportunity"}:
+        return str(metadata.get("post_code") or metadata.get("family") or "")
+    if event.event_type in {"browser_page", "browser_action"}:
+        query = _raw_query(event)
+        if query.get("utm_medium") in {"bot", "ch"} and query.get("utm_content"):
+            return f"{query['utm_content']} · {metadata.get('page_url', '')}"
     if event.event_type == "subscription_check":
         outcomes = {
             "already_subscribed": "уже подписан",

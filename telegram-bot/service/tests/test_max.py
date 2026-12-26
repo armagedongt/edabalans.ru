@@ -215,6 +215,24 @@ def test_max_client_sends_sequence_photo_and_link_button():
     assert payload["attachments"][1]["type"] == "inline_keyboard"
 
 
+def test_long_photo_post_is_sent_in_order_and_retry_reuses_photo():
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"message": {"body": {"mid": str(len(sent))}}})
+
+    content = SimpleNamespace(body_source="Т" * 1500, media_kind="photo",
+                              media_path="https://cdn.example.test/photo.jpg")
+    client = MaxClient("max-secret", httpx.MockTransport(handler))
+    config = {"media_separate": True}
+    assert client.send_content("901", content, config) == "2"
+    assert sent[0]["text"] == "" and sent[0]["attachments"][0]["type"] == "image"
+    assert sent[1]["text"] == content.body_source and "attachments" not in sent[1]
+    client.send_content("901", content, config)
+    assert len(sent) == 3 and "attachments" not in sent[2]
+
+
 def test_max_client_rewrites_shared_telegram_references_to_max():
     captured = {}
 

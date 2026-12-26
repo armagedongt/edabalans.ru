@@ -21,7 +21,8 @@ ENTRY_CODES = {
 
 def is_campaign_content(code):
     return code in {code for group in ENTRY_CODES.values() for code in group.values()} or bool(
-        re.fullmatch(r"tpl_nurture_(0[1-9]|[1-5][0-9]|60)_(tg_full|tg_channel|max_full)", code))
+        re.fullmatch(r"tpl_nurture_(0[1-9]|[1-5][0-9]|60)_(tg_full|tg_channel|max_full)", code)
+        or re.fullmatch(r"tpl_onepage_w(?:[1345]|6n?|[789]|1[01])_tg", code))
 
 
 def slot_hour(number):
@@ -42,7 +43,9 @@ def record_family(session, contact, family, content_code, message_id):
         telegram_user_id=contact.telegram_user_id, event_type="campaign_family_sent",
         deduplication_key=f"{CAMPAIGN}:family:{contact.user_id}:{family}",
         metadata_json={"campaign": CAMPAIGN, "family": family, "content_code": content_code,
-                       "message_id": str(message_id)}))
+                       "message_id": str(message_id),
+                       "post_code": content_code.removeprefix("tpl_onepage_").removesuffix("_tg").upper()
+                       if content_code and content_code.startswith("tpl_onepage_w") else None}))
     session.flush()
 
 
@@ -53,7 +56,11 @@ def reading_facts(session, contact):
     row = session.execute(text("""
         SELECT
           EXISTS(SELECT 1 FROM attribution_events WHERE user_id = :uid
-                 AND event_type = 'intensive_personal_link_open') AS opened,
+                 AND event_type = 'intensive_personal_link_open') OR
+          EXISTS(SELECT 1 FROM course_events WHERE user_id = :uid AND course_code = 'intensive'
+                 AND event_type = 'intensive_onepage_open') AS opened,
+          EXISTS(SELECT 1 FROM course_events WHERE user_id = :uid AND course_code = 'intensive'
+                 AND event_type = 'intensive_onepage_end') AS finished,
           COALESCE((SELECT MAX((details->>'viewed_percent')::int) FROM course_events
                     WHERE user_id = :uid AND course_code = 'intensive'
                     AND event_type IN ('intensive_onepage_progress','intensive_onepage_heading',
@@ -91,9 +98,9 @@ def before_direct(session, contact, code, sender):
     before_message(session,SimpleNamespace(id=None,context=context),contact,SimpleNamespace(step_key=code,configuration={}),sender)
 
 
-def record_direct(session, contact, family, message_id):
+def record_direct(session, contact, family, message_id, post_code=None):
     session.add(TrackingEvent(contact_id=contact.id,user_id=contact.user_id,telegram_user_id=contact.telegram_user_id,
-        event_type="campaign_direct_sent",metadata_json={"campaign":CAMPAIGN,"family":family,"message_id":str(message_id)}))
+        event_type="campaign_direct_sent",metadata_json={"campaign":CAMPAIGN,"family":family,"message_id":str(message_id),"post_code":post_code}))
 
 
 def campaign_version(session, code):
@@ -263,6 +270,16 @@ def prepare(session, body):
 
 
 def test_messages(session, platform):
+    from app.first_days import POSTS, code, build_graph, prepared
+    if prepared(session) and platform == "tg":
+        configs = {step["step_key"]: step["configuration"] for step in build_graph()["steps"]}
+        result = []
+        for post in POSTS:
+            item = session.scalar(select(ContentItem).where(ContentItem.code == code(post)))
+            if not item:
+                raise HTTPException(409, "Не подготовлен оригинал: " + code(post))
+            result.append((item, configs.get(post, {"post_code": post, "link_preview": False})))
+        return result
     group = ENTRY_CODES[platform]
     result = [(group[name], {"link_preview": False, "media_separate": True,
               "buttons": ([{"text": "Читать прямо сейчас", "url": "{{personal_intensive_url}}"}] if name=="first_video" else
@@ -315,16 +332,27 @@ def send_test(session, body, sender):
 
 def set_live(session, body):
     version = campaign_version(session, "welcome_intensive")
-    if not version or not campaign_version(session, "prepurchase_nurture"):
+    if not version:
+        raise HTTPException(409, "Сначала подготовьте граф")
+    first = session.scalar(select(SequenceStep).where(SequenceStep.sequence_version_id==version.id).order_by(SequenceStep.position).with_for_update())
+    if not first.configuration.get("first_days") and not campaign_version(session, "prepurchase_nurture"):
         raise HTTPException(409, "Сначала подготовьте оба графа")
-    if body.enabled:
+    if body.enabled and first.configuration.get("first_days"):
+        from app.first_days import POSTS, code
+        from app.content_formatting import content_is_runtime_ready
+        for key in [*(code(post) for post in POSTS), "tpl_entry_circle"]:
+            item = session.scalar(select(ContentItem).where(ContentItem.code == key))
+            if not item or not content_is_runtime_ready(item) or item.body_source == SKIP:
+                raise HTTPException(409, "Не готово сообщение: " + key)
+            if key == code("W9") and (item.media_kind != "photo" or not item.telegram_file_id):
+                raise HTTPException(409, "Не готово фото к «Второму животу»")
+    elif body.enabled:
         from app.content_formatting import content_is_runtime_ready
         for group in ENTRY_CODES.values():
             for name in ("navigation","first_video","repeat_video","owned"):
                 item=session.scalar(select(ContentItem).where(ContentItem.code==group[name]))
                 if not item or not content_is_runtime_ready(item) or (item.source_markdown or item.body_source or "").strip()==SKIP:
                     raise HTTPException(409,"Сначала опубликуйте обязательное входное сообщение: "+group[name])
-    first = session.scalar(select(SequenceStep).where(SequenceStep.sequence_version_id==version.id).order_by(SequenceStep.position).with_for_update())
     first.configuration = {**first.configuration, "campaign_live": body.enabled}
     session.commit()
     return {"ok": True, "live": body.enabled, "existing_pool_started": False}

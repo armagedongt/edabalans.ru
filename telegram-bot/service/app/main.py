@@ -1150,6 +1150,11 @@ def process_update(update: dict, session: Session, *, telegram_source_trusted: b
     if session.get(UpdateReceipt, receipt_id):
         return {"ok": True, "duplicate": True}
 
+    post = update.get("channel_post") or update.get("edited_channel_post")
+    if post and telegram_source_trusted:
+        from app.tracking import observe_channel_post
+        observe_channel_post(session, post, settings.telegram_channel_id.strip(), update_id)
+
     message = update.get("message")
     callback = update.get("callback_query")
     my_member = update.get("my_chat_member")
@@ -1380,7 +1385,8 @@ def process_update(update: dict, session: Session, *, telegram_source_trusted: b
                 if pending_link:
                     link, alias, raw_query, payload_status = pending_link, pending_alias, pending_query, "known_channel_touch"
             from app.channel_entry import CHANNEL_ARTICLE_START_ALIASES, pending_entry
-            channel_article_cta = link is not None and token in CHANNEL_ARTICLE_START_ALIASES
+            channel_post = journey_context.get("channel_post")
+            channel_article_cta = link is not None and (token in CHANNEL_ARTICLE_START_ALIASES or bool(channel_post))
             if not link or channel_article_cta:
                 bridge_link, bridge_context = pending_entry(session, contact.telegram_user_id, channel_article_cta=channel_article_cta)
                 if bridge_link:
@@ -1390,6 +1396,8 @@ def process_update(update: dict, session: Session, *, telegram_source_trusted: b
                     raw_query = dict(bridge_context.get("raw_query") or {})
                     session_tag_ids = list(bridge_context.get("session_tag_ids") or [])
                     journey_context = dict(bridge_context.get("journey_context") or {})
+                    if channel_post:
+                        journey_context["channel_post"] = channel_post
                     payload_status = "known_channel_touch"
             account = session.scalar(select(CrmMessengerAccount).where(CrmMessengerAccount.platform == "telegram", CrmMessengerAccount.platform_user_id == contact.telegram_user_id))
             maintenance_allowed = _maintenance_allows_contact(contact)
@@ -1409,7 +1417,8 @@ def process_update(update: dict, session: Session, *, telegram_source_trusted: b
                 sequence_code = link.target_sequence_code
             facts, decision, welcome_run = inspect_start(session, contact, is_first)
             if settings.temporary_intensive_entry_enabled:
-                result = temporary_response(session, contact, client(), receipt_id, "telegram", settings.intensive_public_url)
+                result = temporary_response(session, contact, client(), receipt_id, "telegram",
+                                            settings.intensive_public_url, explicit_start=True)
                 if result is not None:
                     return result
             if not maintenance_allowed:
@@ -1841,7 +1850,8 @@ def prepare_onepage_campaign(body: PrepareIn, session: Session = Depends(get_db)
 @app.get("/bot-api/onepage-campaign", dependencies=[Depends(require_admin)])
 def onepage_campaign_status(session: Session = Depends(get_db)) -> dict:
     from app.onepage_campaign import live, campaign_version, test_messages
-    prepared = all(campaign_version(session, code) for code in ("welcome_intensive", "prepurchase_nurture"))
+    from app.first_days import prepared as first_days_prepared
+    prepared = first_days_prepared(session) or all(campaign_version(session, code) for code in ("welcome_intensive", "prepurchase_nurture"))
     return {"ok":True, "prepared":prepared, "live":live(session),
             "test_count":len(test_messages(session, "tg")) if prepared else 0}
 
@@ -1937,7 +1947,13 @@ def publish_content(content_code: str, body: ContentPublishIn, session: Session 
     return authoring_payload(item, content_usages(session).get(item.code, []))
 
 
-def _sequence_rule(code: str) -> dict:
+def _sequence_rule(code: str, *, first_days: bool = False) -> dict:
+    if code == WELCOME_CODE and first_days:
+        return {
+            "start": "Первый Telegram Start после приглашения к статье. Все интервалы от входа.",
+            "stop": "Покупка, стоп или блокировка. Последнее сообщение — 12 действий через 48 часов.",
+            "next": "Следующая часть пока не запланирована.",
+        }
     if code == WELCOME_CODE:
         return {
             "start": "После первого входа отправляет кружок и персональный вход; День 1 уже доступен на сайте.",
@@ -1993,7 +2009,7 @@ def sequence_detail(sequence_code: str, session: Session = Depends(get_db)) -> d
     version = session.scalar(select(SequenceVersion).where(SequenceVersion.sequence_id == seq.id).order_by(SequenceVersion.version_no.desc()))
     rows = session.execute(select(SequenceStep, ContentItem).outerjoin(ContentItem, ContentItem.id == SequenceStep.content_item_id).where(SequenceStep.sequence_version_id == version.id).order_by(SequenceStep.position)).all()
     usage_map = content_usages(session)
-    return {"code":seq.code,"name":seq.name,"description":seq.description,"status":seq.status,"version":version.version_no,"rule":_sequence_rule(seq.code),"steps":[{"id":step.id,"key":step.step_key,"position":step.position,"kind":step.kind,"label":step.label,"delay_seconds":step.delay_seconds,"enabled":step.enabled,"configuration":step.configuration,"content":authoring_payload(content, usage_map.get(content.code, [])) if content else None} for step,content in rows]}
+    return {"code":seq.code,"name":seq.name,"description":seq.description,"status":seq.status,"version":version.version_no,"rule":_sequence_rule(seq.code, first_days=bool(rows and rows[0][0].configuration.get("first_days"))),"steps":[{"id":step.id,"key":step.step_key,"position":step.position,"kind":step.kind,"label":step.label,"delay_seconds":step.delay_seconds,"enabled":step.enabled,"configuration":step.configuration,"content":authoring_payload(content, usage_map.get(content.code, [])) if content else None} for step,content in rows]}
 
 
 @app.patch("/bot-api/content/{content_id}", dependencies=[Depends(require_admin)])

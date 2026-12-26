@@ -37,6 +37,16 @@ ADMIN_AUTH = ("admin@example.com", "test-admin-password")
 
 def test_normalize_source_recognizes_yandex_short_utm_value() -> None:
     assert marketing_service._normalize_source("ya") == "Яндекс"
+    assert marketing_service._normalize_source("tg") == "Telegram"
+
+
+def test_channel_post_does_not_replace_ad_creative():
+    event = TelegramTrackingEvent(event_type="start_maintenance", metadata_json={
+        "channel_post": "259", "raw_query": {"utm_source": "yandex", "utm_content": "ad71"}})
+    assert marketing_service._attribution_values(event, None)["creative"] == "ad71"
+    assert marketing_service._event_detail(event) == "Пост канала №259"
+    event.metadata_json = {"raw_query": {"utm_source": "tg", "utm_medium": "ch"}, "channel_post": "263"}
+    assert marketing_service._attribution_values(event, None)["creative"] == "263"
 
 
 def make_client() -> tuple[TestClient, sessionmaker]:
