@@ -77,6 +77,20 @@ def session_details(db, rows):
     return result
 
 
+def _first_visits(db, rows):
+    """For legacy rows, use earlier confirmed page visits rather than the mutable visitor state."""
+    browsers = {event.metadata_json.get("browser_id") for event, _ in rows
+                if event.event_type == "browser_page" and not event.user_id
+                and "returning" not in event.metadata_json}
+    browsers.discard(None)
+    if not browsers:
+        return {}
+    browser = Event.metadata_json["browser_id"].as_string()
+    return {key: utc(stamp) for key, stamp in db.execute(
+        select(browser, func.min(Event.occurred_at)).where(
+            Event.event_type == "browser_page", browser.in_(browsers)).group_by(browser))}
+
+
 def feed_items(db, feed, user_id, platform, since, until, q, cursor, limit):
     raw = Event.metadata_json["raw_query"]
     medium = raw["utm_medium"].as_string()
@@ -113,6 +127,7 @@ def feed_items(db, feed, user_id, platform, since, until, q, cursor, limit):
         query = query.where(or_(Event.occurred_at < time, and_(Event.occurred_at == time, Event.id < identifier)))
     rows = db.execute(query.order_by(Event.occurred_at.desc(), Event.id.desc()).limit(limit + 1)).all()
     sessions = session_details(db, [row[0] for row in rows[:limit]])
+    first_visits = _first_visits(db, rows[:limit])
     users = {e.user_id for e, _ in rows if e.user_id}
     origins = {}
     if users:
@@ -147,9 +162,11 @@ def feed_items(db, feed, user_id, platform, since, until, q, cursor, limit):
         if is_start:
             details["target_url"] = ("https://max.ru/id230409966750_bot" if messenger == "max"
                                      else "https://t.me/Fitness_Talks_bot")
+        first = first_visits.get(data.get("browser_id"))
+        returning = data.get("returning", first is not None and first < utc(event.occurred_at))
         items.append({"id": event.id, "event_type": event.event_type, "occurred_at": utc(event.occurred_at),
                       "user_id": str(event.user_id) if event.user_id else None, "user_name": name,
-                      "visitor_status": "known" if event.user_id else "returning" if data.get("returning") else "anonymous",
+                      "visitor_status": "known" if event.user_id else "returning" if returning else "anonymous",
                       "platform": messenger, "source": origin, "source_hint": data.get("referrer_host") or None,
                       "lead_source": origins.get(event.user_id), "post_code": code, "post_number": number,
                       "post_title": titles.get((messenger, number)) or ENTRY.get(code) or STEPS.get(code),

@@ -25,6 +25,21 @@ def feed(db, kind="site", uid=None, platform=None, cursor=None, limit=50):
     return feed_items(db, kind, uid, platform, None, None, "", cursor, limit)
 
 
+def test_legacy_browser_visits_are_not_identified_by_utm(db):
+    for index in range(2):
+        db.add(TelegramTrackingEvent(event_type="browser_page",
+            occurred_at=datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=index),
+            metadata_json={"browser_id": "old", "raw_query": {"utm_source": "tg", "utm_content": "123"}}))
+    db.flush()
+    assert [row["visitor_status"] for row in feed(db)["items"]] == ["returning", "anonymous"]
+    assert feed(db, limit=1)["items"][0]["user_id"] is None
+    db.add(TelegramTrackingEvent(event_type="browser_page", occurred_at=datetime(2026, 1, 2, tzinfo=UTC),
+        metadata_json={"browser_id": "old", "returning": False, "raw_query": {"utm_source": "max"}}))
+    db.flush()
+    assert feed(db, platform="max")["items"][0]["visitor_status"] == "anonymous"
+    assert feed(db, platform="tg", limit=1)["items"][0]["visitor_status"] == "returning"
+
+
 def test_returning_browser_and_progress(db):
     row = resolve_browser(db, "test-secret", None)
     sid = str(uuid4())
