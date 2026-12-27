@@ -1,6 +1,6 @@
 import os
 os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -91,8 +91,9 @@ def test_funnel_receipts_and_conditional_steps(db):
     for i, code in enumerate(("W5", "W6", "W6N", "W7", "W8", "W9", "W10", "W11")):
         db.execute(text("insert into tg_sequence_steps values(:code,:code,'{}',null,'v',1,'MESSAGE',:pos)"),
                    {"code": code, "pos": i})
-    for code in ("W1", "W2", "W3", "W3", "W4"):
-        db.add(TelegramTrackingEvent(user_id=user.id, event_type="campaign_direct_sent", occurred_at=datetime.now(UTC),
+    for index, code in enumerate(("W1", "W2", "W3", "W3", "W4")):
+        db.add(TelegramTrackingEvent(user_id=user.id, event_type="campaign_direct_sent",
+                                     occurred_at=datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=index),
                                      metadata_json={"post_code": code}))
     db.add(TelegramTrackingEvent(user_id=user.id, event_type="campaign_skipped",
                                  metadata_json={"run_id": "r", "family": "diary"}))
