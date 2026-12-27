@@ -36,7 +36,7 @@ const evidence = process.env.MENU_EVIDENCE_DIR;
           const panel = document.querySelector('[data-site-menu]');
           const button = document.querySelector('[data-site-menu-toggle]');
           return getComputedStyle(panel).visibility === 'visible' &&
-            Math.round(button.getBoundingClientRect().width) === (name === 'homepage' && width >= 900 ? 48 : width >= 900 || name === 'homepage' ? 44 : 38);
+            Math.round(button.getBoundingClientRect().width) === (width >= 900 || name === 'homepage' ? 44 : 38);
         }, {width,name});
         if (closedHeader) {
           const openHeader = await header.boundingBox();
@@ -59,7 +59,7 @@ const evidence = process.env.MENU_EVIDENCE_DIR;
         assert.equal(Math.round(box.width),width>=900?(name==='homepage'?440:400):width);
         const button=await toggle.boundingBox();
         assert(button.y>=0 && button.y+button.height<=60,'cross stays in blue band');
-        assert.equal(Math.round(button.width),name==='homepage' && width>=900?48:width>=900 || name==='homepage'?44:38);
+        assert.equal(Math.round(button.width),width>=900 || name==='homepage'?44:38);
         const inset = width - button.x - button.width;
         assert(inset >= 6 && inset <= 60, 'cross has an inset from the viewport edge');
         if (name==='homepage') {
