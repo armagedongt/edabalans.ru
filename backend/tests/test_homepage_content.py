@@ -111,7 +111,7 @@ def test_initial_homepage_keeps_the_accepted_html_without_client_content_fetch(c
     response = client.get("/preview/homepage-release-candidate")
     assert response.status_code == 200
     # Accepted shell includes analytics, shared frames and the reviewed lower-page rhythm.
-    assert hashlib.sha256(response.text.encode()).hexdigest() == "108e7a44c5264785d5adf75babe9281ac473bae8bef4ddd5de27d2259eec48b2"
+    assert hashlib.sha256(response.text.encode()).hexdigest() == "e9f21cd4b8e7f7b645840a32fab9fe35708b6896528b52cfe178b36b9bbdcaaf"
     assert response.text.count('id="reader-channel-homepage"') == 1
     for anchor in ("reviews-featured", "review-lyubov", "review-dasha", "review-sveta"):
         assert response.text.count(f'id="{anchor}"') == 1
@@ -293,5 +293,32 @@ def test_active_pre_shared_slot_payload_renders_without_republication(client, mo
     result = client.get('/preview/homepage-release-candidate')
     assert result.status_code == 200
     assert 'Предыдущая независимая карточка' not in result.text
-    assert 'Познакомьтесь с моим подходом поближе' in result.text
+    assert 'Если хотите познакомиться с моим подходом поближе' in result.text
     assert result.text.count('id="reader-channel-homepage"') == 1
+
+
+def test_release_defaults_preserve_edited_fields_and_legacy_schema(client):
+    from app import homepage_content_service as service
+
+    slots, digest = service.definitions()
+    assert digest == "b65bffd35026ebe3547f7548065fe99d7b800611c5fd2b0d33d354342028c539"
+    current = service.compile_homepage(source(client)["markdown"])
+    old = {slot["key"]: slot for slot in slots if "previousDefault" in slot}
+    for key, slot in old.items():
+        value = slot["previousDefault"]
+        if key == "hero-outro.a-05":
+            value = "Мой собственный призыв"
+        legacy = dict(slot)
+        if "previousComponents" in slot:
+            legacy["inlineComponents"] = slot["previousComponents"]
+        current["fragments"][key] = service.compile_inline(value, legacy)
+        current["markdown"] = service.SOURCE_SLOT.sub(
+            lambda match: match[0].replace(match[2], value, 1) if match[1] == key else match[0],
+            current["markdown"],
+        )
+    markdown, fragments = service.release_defaults(slots, current)
+    assert fragments["hero-outro.a-05"] == "Мой собственный призыв"
+    assert "Мой собственный призыв" in markdown
+    assert "100% возврат в первые 3 дня" in fragments["hero-outro.p-03"]
+    assert "профильных организаций в сфере питания" in fragments["method-proof.li-06"]
+    assert service.compile_homepage(markdown)["fragments"] == fragments

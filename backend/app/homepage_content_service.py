@@ -36,7 +36,14 @@ def definitions() -> tuple[list[dict], str]:
     mapping = json.loads((CONTENT_ROOT / "block-map.json").read_text(encoding="utf-8"))
     slots = mapping["textSlots"]
     # New fields with release defaults can render before the active editorial revision is updated.
-    required = [slot for slot in slots if not slot.get("seedDefault")]
+    required = []
+    for slot in slots:
+        if slot.get("seedDefault"):
+            continue
+        contract = {k: v for k, v in slot.items() if k not in ("previousDefault", "previousComponents")}
+        if "previousComponents" in slot:
+            contract["inlineComponents"] = slot["previousComponents"]
+        required.append(contract)
     digest = hashlib.sha256(json.dumps(required, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return [slot for slot in slots if slot["key"] not in mapping.get("sharedSlots", {})], digest
 
@@ -188,9 +195,33 @@ def missing_release_slots(slots: list[dict], fragments: dict) -> list[tuple[dict
     return [(slot, fields[slot["key"]]) for slot in missing]
 
 
+def release_defaults(slots: list[dict], payload: dict) -> tuple[str, dict]:
+    """Apply approved defaults only to unedited fields of an older revision."""
+    markdown = without_shared_slots(payload["markdown"])
+    fragments = dict(payload["fragments"])
+    previous = {slot["key"]: slot for slot in slots if "previousDefault" in slot}
+    seed = (CONTENT_ROOT / "homepage.md").read_text(encoding="utf-8")
+    fields = {match[1]: match[2] for match in SOURCE_SLOT.finditer(seed)}
+
+    def replace(match: re.Match[str]) -> str:
+        key, value = match.groups()
+        slot = previous.get(key)
+        if not slot or value != slot["previousDefault"]:
+            return match[0]
+        old = dict(slot)
+        if "previousComponents" in slot:
+            old["inlineComponents"] = slot["previousComponents"]
+        if fragments.get(key) != compile_inline(value, old):
+            return match[0]
+        fragments[key] = compile_inline(fields[key], slot)
+        return match[0].replace(value, fields[key], 1)
+
+    return SOURCE_SLOT.sub(replace, markdown), fragments
+
+
 def serialize_homepage(version: ManagedDocumentVersion) -> dict:
-    markdown = without_shared_slots(version.payload["markdown"])
     slots, _ = definitions()
+    markdown, _ = release_defaults(slots, version.payload)
     for slot, value in missing_release_slots(slots, version.payload["fragments"]):
         key = slot["key"]
         markdown = markdown.rstrip() + f"\n\n<!-- homepage:{key} -->\n{value}\n<!-- /homepage:{key} -->\n"
@@ -215,7 +246,7 @@ def render_homepage(db: Session, template: str) -> str:
     if (document.payload["schema_hash"] != schema_hash or len(keys) != len(set(keys))
             or set(keys) != {slot["key"] for slot in slots}):
         raise HTTPException(503, "Редакционная карта главной не соответствует шаблону")
-    fragments = dict(document.payload["fragments"])
+    _, fragments = release_defaults(slots, document.payload)
     for slot, value in missing_release_slots(slots, fragments):
         fragments[slot["key"]] = compile_inline(value, slot)
     approach_slot = "approach-article-link.aside-01"
@@ -226,7 +257,12 @@ def render_homepage(db: Session, template: str) -> str:
     template = TEMPLATE_SLOT.sub(lambda match: fragments[match.group(1)], template)
     if "{{READER_HOMEPAGE}}" in template:
         card = (Path(__file__).resolve().parent / "static/blog/reader-subscription.html").read_text(encoding="utf-8")
-        template = template.replace("{{READER_HOMEPAGE}}", render_reader_subscription(db, card, popup=False))
+        reader = render_reader_subscription(db, card, popup=False)
+        reader = reader.replace(
+            "Познакомьтесь с моим подходом поближе — читайте статью-инструкцию в моем канале ",
+            "Если хотите познакомиться с моим подходом поближе, читайте статью в моём канале ",
+        )
+        template = template.replace("{{READER_HOMEPAGE}}", reader)
     slots = {slot["originalSrc"]: slot for slot in image_definitions()}
     images = document.payload.get("images", {})
     def replace_image(match):

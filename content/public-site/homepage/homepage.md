@@ -7,7 +7,7 @@
 <!-- /homepage:hero-label.p-01 -->
 
 <!-- homepage:hero-title.h1-01 -->
-<span class="site-title__plain" data-homepage-field="line-1">По изменению</span><span class="site-title__plain" data-homepage-field="line-2">Питания <small>и</small></span><span class="site-title__accent" data-homepage-field="accent">Пищевых привычек</span>
+<span class="site-title__plain" data-homepage-field="line-1">Мастер-класс</span><span class="site-title__plain" data-homepage-field="line-2">По изменению питания<small></small></span><span class="site-title__accent" data-homepage-field="accent">и пищевых привычек</span>
 <!-- /homepage:hero-title.h1-01 -->
 
 <!-- homepage:hero-intro.p-01 -->
@@ -23,7 +23,7 @@
 <!-- /homepage:hero-outro.p-02 -->
 
 <!-- homepage:hero-outro.p-03 -->
-Гарантирую **100% возврат** в первые 3 дня, если вам не подойдёт мой подход.
+**100% возврат в первые 3 дня**, если вам не подойдёт мой подход.
 <!-- /homepage:hero-outro.p-03 -->
 
 <!-- homepage:hero-outro.p-04 -->
@@ -31,7 +31,7 @@
 <!-- /homepage:hero-outro.p-04 -->
 
 <!-- homepage:hero-outro.a-05 -->
-Выбрать тариф — начать прямо сейчас!
+Начать прямо сейчас
 <!-- /homepage:hero-outro.a-05 -->
 
 <!-- homepage:hero-outro.p-06 -->
@@ -213,7 +213,7 @@
 <!-- /homepage:method-proof.h2-01 -->
 
 <!-- homepage:method-proof.li-02 -->
-<span>Я не являюсь медицинским специалистом и не прикидываюсь им!</span>
+<span>Я не являюсь медицинским специалистом и не прикидываюсь им.</span>
 <!-- /homepage:method-proof.li-02 -->
 
 <!-- homepage:method-proof.li-03 -->
@@ -225,15 +225,15 @@
 <!-- /homepage:method-proof.li-04 -->
 
 <!-- homepage:method-proof.li-05 -->
-<span>Соответствующее образование — имеется. homepage_inline(button-1)</span>
+<span>Соответствующее homepage_inline(button-1) имеется.</span>
 <!-- /homepage:method-proof.li-05 -->
 
 <!-- homepage:method-proof.li-06 -->
-<span>Везде в Мастер-классе ссылки на современные рекомендации профильных организаций в сфере питания и научные исследования. homepage_inline(button-1)</span>
+<span>Ссылаюсь на рекомендации homepage_inline(button-1) и авторитетные научные исследования.</span>
 <!-- /homepage:method-proof.li-06 -->
 
 <!-- homepage:method-proof.p-07 -->
-Делаю так, чтобы вы перешли от чтения полезных советов к их применению и изменению своей жизни! Вот послушайте <span aria-hidden="true">👇</span>
+Короче, делаю так, чтобы вы перешли от чтения полезных советов к их применению и изменению своей жизни! <span aria-hidden="true">👇</span>
 <!-- /homepage:method-proof.p-07 -->
 
 <!-- homepage:reviews-voice-3.span-01 -->
@@ -259,7 +259,7 @@
 <!-- /homepage:pricing-trust.span-02 -->
 
 <!-- homepage:pricing-trust.span-03 -->
-<strong>Здоровые пищевые привычки на всю жизнь</strong> по цене 1–2 походов в ресторан. Или по цене пары платьев, которые висят в шкафу без дела уже пару лет.
+<strong>Здоровые пищевые привычки на всю жизнь</strong> по цене одного-двух походов в ресторан или по цене пары платьев, которые висят в шкафу без дела уже пару лет из-за отсутствия этих пищевых привычек.
 <!-- /homepage:pricing-trust.span-03 -->
 
 <!-- homepage:pricing-program.h3-01 -->
@@ -275,13 +275,13 @@
 <!-- /homepage:pricing-program.p-03 -->
 
 <!-- homepage:approach-article-link.aside-01 -->
-Хотите познакомиться с моим подходом поближе? Читайте статью <a href="https://похудение-это-есть.рф/intensive">«Как сделать похудение проще»</a>.
+Если хотите познакомиться с моим подходом поближе, читайте статью в моём канале <a href="https://похудение-это-есть.рф/intensive">«Как сделать похудение проще»</a>.
 <!-- /homepage:approach-article-link.aside-01 -->
 
 ## Что случилось с Аней
 
 <!-- homepage:anya-heading.span-01 -->
-ИСТОРИЯ
+Одна история в деталях:
 <!-- /homepage:anya-heading.span-01 -->
 
 <!-- homepage:anya-heading.span-02 -->
@@ -661,8 +661,12 @@
 <!-- /homepage:reviews-voice-more.p-04 -->
 
 <!-- homepage:reviews-wall-cta.a-01 -->
-Выбрать тариф
+Начать прямо сейчас
 <!-- /homepage:reviews-wall-cta.a-01 -->
+
+<!-- homepage:reviews-wall-cta.p-02 -->
+А если сомневаетесь, то просто напишите мне в личные сообщения по контактам ниже 👇
+<!-- /homepage:reviews-wall-cta.p-02 -->
 
 ## Бесплатный интенсив
 
@@ -815,11 +819,11 @@
 <!-- /homepage:inside.consultation-v2-title -->
 
 <!-- homepage:inside.consultation-v2-1 -->
-**До консультации** ознакомьтесь со всеми материалами Мастер-класса. Сделайте хотя бы пару заданий и ведите дневник питания по моей системе хотя бы пару недель. Так я смогу лучше подготовиться к консультации и подобрать рекомендации именно под ваше питание и привычки.
+**До консультации** ознакомьтесь со всеми материалами Мастер-класса и ведите дневник питания по моей системе хотя бы пару недель. Так я смогу подготовить по-настоящему персональный разбор вашего похудения.
 <!-- /homepage:inside.consultation-v2-1 -->
 
 <!-- homepage:inside.consultation-v2-2 -->
-**На консультации** изучу вашу анкету и ответы на задания, сведу данные из приложения по категориям и детально разберу весь ваш дневник. Отберу интересные фотографии, выпишу разные цитаты из дневника и соберу ситуации, которые стоит обсудить подробнее.
+**На консультации** изучу вашу анкету, сведу данные из приложения по категориям и детально разберу весь ваш дневник. Отберу интересные фотографии, выпишу разные цитаты из дневника и соберу ситуации, которые стоит обсудить подробнее.
 <!-- /homepage:inside.consultation-v2-2 -->
 
 <!-- homepage:inside.consultation-v2-3 -->

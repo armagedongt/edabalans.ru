@@ -864,10 +864,10 @@ def test_release_candidate_gives_a_hero_route_to_pricing_and_opens_mobile_outlin
     response = client.get("/preview/homepage-release-candidate")
 
     assert response.status_code == 200
-    assert 'class="hero-pricing-cta" href="#pricing" data-analytics-cta="pricing_hero">Выбрать тариф — начать прямо сейчас!</a>' in response.text
+    assert 'class="hero-pricing-cta" href="#pricing" data-analytics-cta="pricing_hero"><span class="cta-arrow" aria-hidden="true">→</span><span>Начать прямо сейчас</span></a>' in response.text
     assert '<a href="#approach-title">или читайте подробнее о моём подходе ниже</a>' in response.text
-    assert "<strong>100% возврат</strong>" in response.text
-    assert "<strong>Старт сразу после оплаты</strong>" in response.text
+    assert "<strong>100% возврат в первые 3 дня</strong>" in response.text
+    assert "<strong>Старт сразу после оплаты</strong>" not in response.text.split('class="hero-guarantee"', 1)[1].split("<template>", 1)[0]
     assert 'class="chain-block chain-block--pricing" id="pricing"' in response.text
     assert 'utm_content=homepage_approach' in response.text
     assert '<h1 id="faq-title" data-analytics-section="faq">Важные вопросы</h1>' in response.text
@@ -1917,5 +1917,7 @@ def test_homepage_navigation_links_directly_to_blog_on_desktop_and_menu():
     menu = html.split('class="site-menu-quick-links"', 1)[1].split('data-site-menu-contents', 1)[0]
     assert 'href="/blog">Блог</a>' in menu
     assert 'href="/blog/author/sergey-vorontsov">Об авторе</a>' in menu
-    desktop = html.split('class="desktop-nav"', 1)[1].split('</nav>', 1)[0]
-    assert 'href="/blog">Блог</a>' in desktop
+    assert 'class="desktop-header"' in html
+    assert html.count('data-site-menu-toggle') >= 1
+    assert 'href="#method-proof">07. О моём подходе</a>' in html
+    assert 'href="#voice-reviews">08. Голосовые отзывы</a>' in html

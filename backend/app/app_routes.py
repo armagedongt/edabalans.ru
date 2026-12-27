@@ -145,6 +145,10 @@ CATEGORY_COUNT = 17
 JSONP_CALLBACK = re.compile(r"^[A-Za-z_$][0-9A-Za-z_$]*$")
 HOMEPAGE_MOBILE_PREVIEW_ASSETS = {
     "anya-before-after.webp",
+    "anya-poster.webp",
+    "vsl-poster.webp",
+    "homepage-layout.css",
+    "homepage-layout.js",
     "crying-character.png",
     "direct-intensive-max-qr.svg",
     "direct-intensive-telegram-qr.svg",
@@ -305,8 +309,8 @@ def homepage_preview_response(template_path: Path, embed: str | None, db: Sessio
     template = render_homepage_menu(template)
     if embed == "tilda":
         template = template.replace(
-            '<body data-page-theme="blue-mist">',
-            '<body data-page-theme="blue-mist" data-tilda-homepage-embed="true">',
+            '<body data-page-theme="blue-mist"',
+            '<body data-page-theme="blue-mist" data-tilda-homepage-embed="true"',
             1,
         ).replace(
             'data-pricing-endpoint="/api/pricing/site/preview"',
@@ -475,8 +479,8 @@ def homepage_mobile_preview(embed: str | None = Query(default=None)) -> HTMLResp
     )
     if embed == "tilda":
         template = template.replace(
-            '<body data-page-theme="blue-mist">',
-            '<body data-page-theme="blue-mist" data-tilda-homepage-embed="true">',
+            '<body data-page-theme="blue-mist"',
+            '<body data-page-theme="blue-mist" data-tilda-homepage-embed="true"',
             1,
         ).replace(
             'data-pricing-endpoint="/api/pricing/site/preview"',

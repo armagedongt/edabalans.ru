@@ -1,7 +1,7 @@
 <link rel="stylesheet" href="/assets/site-typography.css?v=20261018-brand-hero">
 <style>html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent!important}body{padding:0}</style>
 <div id="modular-video-player" class="mvp" tabindex="0">
-  <video class="mvp__video mvp__video--preview" playsinline autoplay muted preload="auto"></video>
+  <video class="mvp__video mvp__video--preview" playsinline muted preload="none"></video>
 
   <div class="mvp__shade"></div>
 
@@ -408,7 +408,17 @@ html:root{scrollbar-gutter:auto}
   root.classList.toggle('mvp--seekable', seekEnabled);
   const previewVideo = root.querySelector('.mvp__video--preview');
   let video = previewVideo;
-  previewVideo.src = mediaPreset.previewSource;
+  const clickToPlay = playerQuery.get('manual') === '1' &&
+    ['homepage-vsl', 'anya-review'].includes(PLAYER_CONTEXT);
+  if (clickToPlay) {
+    root.style.setProperty('--accent','#27aff5');
+    root.style.setProperty('--accent-soft','rgba(39,175,245,.96)');
+    previewVideo.poster = PLAYER_CONTEXT === 'anya-review' ? 'anya-poster.webp' : 'vsl-poster.webp';
+  } else {
+    previewVideo.autoplay = true;
+    previewVideo.preload = 'auto';
+    previewVideo.src = mediaPreset.previewSource;
+  }
   previewVideo.volume = mediaPreset.volume ?? 1;
 
   /* Внешний плеер показывает плавный опережающий прогресс. Видео при этом
@@ -462,7 +472,7 @@ html:root{scrollbar-gutter:auto}
   const current = root.querySelector('.mvp__current');
   const duration = root.querySelector('.mvp__duration');
   const timeBox = root.querySelector('.mvp__time');
-  let passiveAutoplayAllowed = true;
+  let passiveAutoplayAllowed = !clickToPlay;
   let autoplayStart = null;
 
   function formatTime(value){
@@ -490,7 +500,10 @@ html:root{scrollbar-gutter:auto}
       root.querySelector('.mvp__duration').hidden = false;
     }
 
-    if (MODULES.autoplay) {
+    if (clickToPlay) {
+      soundCard.hidden = true;
+      bigPlay.hidden = false;
+    } else if (MODULES.autoplay) {
       previewVideo.muted = true;
       previewVideo.loop = true;
       soundCard.hidden = false;
@@ -530,7 +543,7 @@ html:root{scrollbar-gutter:auto}
       ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/></svg>'
       : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8c0-1.2 1.3-1.9 2.3-1.2l10.2 7.2c.9.6.9 1.9 0 2.5L9.3 20.5C8.3 21.2 7 20.5 7 19.3V4.8z"/></svg>';
 
-    bigPlay.hidden = !soundEngaged || playing;
+    bigPlay.hidden = (!clickToPlay && !soundEngaged) || playing;
     if (!playing && soundEngaged) showControls(false);
   }
 
@@ -589,7 +602,7 @@ html:root{scrollbar-gutter:auto}
     previewVideo.pause();
     previewVideo.autoplay = false;
     previewVideo.loop = false;
-    if (mediaPreset.source !== mediaPreset.previewSource) {
+    if (clickToPlay || mediaPreset.source !== mediaPreset.previewSource) {
       previewVideo.src = mediaPreset.source;
       previewVideo.load();
     } else {
@@ -614,6 +627,7 @@ html:root{scrollbar-gutter:auto}
   }
 
   bigPlay.addEventListener('click', ()=>{
+    if (clickToPlay && !soundEngaged) return enableSoundAndWatch();
     if (!soundEngaged) return;
     togglePlay();
   });
@@ -751,7 +765,7 @@ html:root{scrollbar-gutter:auto}
 
   function setFloatingPresentation(floating){
     root.classList.toggle('mvp--floating', floating);
-    if (!soundEngaged) soundCard.hidden = floating;
+    if (!soundEngaged && !clickToPlay) soundCard.hidden = floating;
   }
 
   window.addEventListener('message', (event)=>{

@@ -34,10 +34,18 @@
       .then(response => { if (!response.ok) throw new Error('reader context unavailable'); return response.json(); })
       .catch(() => ({show_subscription:!channelEntry}))
       .then(context => {
-        if (context.show_subscription === false) return;
-        if (typeof context.copy_html === 'string') homepage.querySelector('.reader-channel-copy').innerHTML = context.copy_html;
+        const articleLink = homepage.parentElement.querySelector('.approach-article-note');
+        if (articleLink) {
+          const known = context.recognized === true;
+          articleLink.hidden = !known;
+          homepage.hidden = known;
+          if (known) return;
+        } else if (context.show_subscription === false) return;
+        if (!articleLink && typeof context.copy_html === 'string') {
+          homepage.querySelector('.reader-channel-copy').innerHTML = context.copy_html;
+        }
         const footer = homepage.querySelector('.reader-channel-footer');
-        if (typeof context.footer_html === 'string') {
+        if (!articleLink && typeof context.footer_html === 'string') {
           footer.innerHTML = context.footer_html;
           footer.hidden = !context.footer_html;
         }

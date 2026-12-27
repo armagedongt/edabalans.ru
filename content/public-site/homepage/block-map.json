@@ -128,6 +128,30 @@
     },
     {
       "order": 90,
+      "id": "reviews-featured-heading",
+      "label": "Заголовок избранных отзывов",
+      "selector": "[data-homepage-block=\"reviews-featured-heading\"]",
+      "fields": [
+        "title"
+      ],
+      "width": "content",
+      "source": "backend/app/static/homepage-preview/release-candidate.html",
+      "analyticsSection": "reviews_featured",
+      "textSource": "public-site-homepage/homepage"
+    },
+    {
+      "order": 100,
+      "id": "reviews-featured",
+      "label": "Избранные фотоотзывы",
+      "selector": "[data-homepage-block=\"reviews-featured\"]",
+      "fields": [
+        "media"
+      ],
+      "width": "visual",
+      "source": "backend/app/static/homepage-preview/release-candidate.html"
+    },
+    {
+      "order": 110,
       "id": "inside",
       "label": "Как всё будет устроено",
       "selector": "[data-homepage-block=\"inside\"]",
@@ -140,7 +164,78 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 100,
+      "order": 120,
+      "id": "free-intensive",
+      "label": "Сомнения и бесплатный интенсив",
+      "selector": "[data-homepage-block=\"free-intensive\"]",
+      "fields": [
+        "title"
+      ],
+      "width": "content",
+      "source": "backend/app/static/homepage-preview/release-candidate.html",
+      "analyticsSection": "free_intensive",
+      "textSource": "public-site-homepage/homepage"
+    },
+    {
+      "order": 130,
+      "id": "approach-article-link",
+      "label": "Ссылка на подробный материал о подходе",
+      "selector": "[data-homepage-block=\"approach-article-link\"]",
+      "fields": [],
+      "width": "content",
+      "source": "backend/app/static/homepage-preview/release-candidate.html",
+      "textSource": "public-site-homepage/homepage"
+    },
+    {
+      "order": 140,
+      "id": "method-proof",
+      "label": "О подходе автора",
+      "selector": "[data-homepage-block=\"method-proof\"]",
+      "fields": [
+        "points",
+        "title"
+      ],
+      "width": "content",
+      "source": "backend/app/static/homepage-preview/release-candidate.html",
+      "analyticsSection": "method",
+      "textSource": "public-site-homepage/homepage"
+    },
+    {
+      "order": 150,
+      "id": "reviews-voice-1",
+      "label": "Голосовой отзыв 1",
+      "selector": "[data-homepage-block=\"reviews-voice-1\"]",
+      "fields": [
+        "author"
+      ],
+      "width": "content",
+      "source": "backend/app/static/homepage-preview/release-candidate.html",
+      "textSource": "public-site-homepage/homepage"
+    },
+    {
+      "order": 160,
+      "id": "reviews-voice-2",
+      "label": "Голосовой отзыв 2",
+      "selector": "[data-homepage-block=\"reviews-voice-2\"]",
+      "fields": [
+        "author"
+      ],
+      "width": "content",
+      "source": "backend/app/static/homepage-preview/release-candidate.html",
+      "textSource": "public-site-homepage/homepage"
+    },
+    {
+      "order": 170,
+      "id": "reviews-voice-3",
+      "label": "Голосовой отзыв Татьяны",
+      "selector": "[data-homepage-block=\"reviews-voice-3\"]",
+      "fields": [],
+      "width": "content",
+      "source": "backend/app/static/homepage-preview/release-candidate.html",
+      "textSource": "public-site-homepage/homepage"
+    },
+    {
+      "order": 180,
       "id": "before-after",
       "label": "До и после Мастер-класса",
       "selector": "[data-homepage-block=\"before-after\"]",
@@ -155,7 +250,7 @@
       "analyticsSection": "before_after"
     },
     {
-      "order": 110,
+      "order": 190,
       "id": "experience-proof",
       "label": "Опыт автора",
       "selector": "[data-homepage-block=\"experience-proof\"]",
@@ -168,89 +263,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 120,
-      "id": "approach-article-link",
-      "label": "Ссылка на подробный материал о подходе",
-      "selector": "[data-homepage-block=\"approach-article-link\"]",
-      "fields": [],
-      "width": "content",
-      "source": "backend/app/static/homepage-preview/release-candidate.html",
-      "textSource": "public-site-homepage/homepage"
-    },
-    {
-      "order": 130,
-      "id": "reviews-featured-heading",
-      "label": "Заголовок избранных отзывов",
-      "selector": "[data-homepage-block=\"reviews-featured-heading\"]",
-      "fields": [
-        "title"
-      ],
-      "width": "content",
-      "source": "backend/app/static/homepage-preview/release-candidate.html",
-      "analyticsSection": "reviews_featured",
-      "textSource": "public-site-homepage/homepage"
-    },
-    {
-      "order": 140,
-      "id": "reviews-voice-1",
-      "label": "Голосовой отзыв 1",
-      "selector": "[data-homepage-block=\"reviews-voice-1\"]",
-      "fields": [
-        "author"
-      ],
-      "width": "content",
-      "source": "backend/app/static/homepage-preview/release-candidate.html",
-      "textSource": "public-site-homepage/homepage"
-    },
-    {
-      "order": 150,
-      "id": "reviews-voice-2",
-      "label": "Голосовой отзыв 2",
-      "selector": "[data-homepage-block=\"reviews-voice-2\"]",
-      "fields": [
-        "author"
-      ],
-      "width": "content",
-      "source": "backend/app/static/homepage-preview/release-candidate.html",
-      "textSource": "public-site-homepage/homepage"
-    },
-    {
-      "order": 160,
-      "id": "reviews-featured",
-      "label": "Избранные фотоотзывы",
-      "selector": "[data-homepage-block=\"reviews-featured\"]",
-      "fields": [
-        "media"
-      ],
-      "width": "visual",
-      "source": "backend/app/static/homepage-preview/release-candidate.html"
-    },
-    {
-      "order": 170,
-      "id": "method-proof",
-      "label": "О подходе автора",
-      "selector": "[data-homepage-block=\"method-proof\"]",
-      "fields": [
-        "points",
-        "title"
-      ],
-      "width": "content",
-      "source": "backend/app/static/homepage-preview/release-candidate.html",
-      "analyticsSection": "method",
-      "textSource": "public-site-homepage/homepage"
-    },
-    {
-      "order": 180,
-      "id": "reviews-voice-3",
-      "label": "Голосовой отзыв Татьяны",
-      "selector": "[data-homepage-block=\"reviews-voice-3\"]",
-      "fields": [],
-      "width": "content",
-      "source": "backend/app/static/homepage-preview/release-candidate.html",
-      "textSource": "public-site-homepage/homepage"
-    },
-    {
-      "order": 190,
+      "order": 200,
       "id": "pricing-heading",
       "label": "Заголовок тарифов",
       "selector": "[data-homepage-block=\"pricing-heading\"]",
@@ -263,7 +276,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 200,
+      "order": 210,
       "id": "pricing-cards",
       "label": "Тарифные карточки",
       "selector": "[data-homepage-block=\"pricing-cards\"]",
@@ -280,7 +293,7 @@
       ]
     },
     {
-      "order": 210,
+      "order": 220,
       "id": "pricing-trust",
       "label": "Гарантии и условия доступа",
       "selector": "[data-homepage-block=\"pricing-trust\"]",
@@ -292,7 +305,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 220,
+      "order": 230,
       "id": "pricing-program",
       "label": "Программа по дням",
       "selector": "[data-homepage-block=\"pricing-program\"]",
@@ -306,7 +319,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 230,
+      "order": 240,
       "id": "consultation-summary",
       "label": "Как проходит консультация",
       "selector": "[data-homepage-block=\"consultation-summary\"]",
@@ -320,7 +333,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 240,
+      "order": 250,
       "id": "anya-heading",
       "label": "Заголовок истории Ани",
       "selector": "[data-homepage-block=\"anya-heading\"]",
@@ -334,7 +347,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 250,
+      "order": 260,
       "id": "anya-intro",
       "label": "Вводный текст истории Ани",
       "selector": "[data-homepage-block=\"anya-intro\"]",
@@ -346,7 +359,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 260,
+      "order": 270,
       "id": "anya-slider",
       "label": "Видеоистория Ани",
       "selector": "[data-homepage-block=\"anya-slider\"]",
@@ -357,7 +370,7 @@
       "source": "backend/app/static/homepage-preview/release-candidate.html"
     },
     {
-      "order": 270,
+      "order": 280,
       "id": "anya-outro",
       "label": "Текст после истории Ани",
       "selector": "[data-homepage-block=\"anya-outro\"]",
@@ -370,7 +383,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 280,
+      "order": 290,
       "id": "anya-cta",
       "label": "CTA после истории Ани",
       "selector": "[data-homepage-block=\"anya-cta\"]",
@@ -383,7 +396,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 290,
+      "order": 300,
       "id": "result",
       "label": "Исторический блок результата",
       "selector": "[data-homepage-block=\"result\"]",
@@ -393,7 +406,7 @@
       "status": "hidden"
     },
     {
-      "order": 300,
+      "order": 310,
       "id": "author",
       "label": "Об авторе",
       "selector": "[data-homepage-block=\"author\"]",
@@ -415,7 +428,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 310,
+      "order": 320,
       "id": "faq",
       "label": "Важные вопросы",
       "selector": "[data-homepage-block=\"faq\"]",
@@ -428,7 +441,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 320,
+      "order": 330,
       "id": "final-cta",
       "label": "Финальный выбор",
       "selector": "[data-homepage-block=\"final-cta\"]",
@@ -444,7 +457,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 330,
+      "order": 340,
       "id": "reviews-after-cat",
       "label": "Заголовок дополнительных отзывов",
       "selector": "[data-homepage-block=\"reviews-after-cat\"]",
@@ -458,7 +471,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 340,
+      "order": 350,
       "id": "reviews-voice-more",
       "label": "Дополнительные голосовые отзывы",
       "selector": "[data-homepage-block=\"reviews-voice-more\"]",
@@ -468,7 +481,7 @@
       "textSource": "public-site-homepage/homepage"
     },
     {
-      "order": 350,
+      "order": 360,
       "id": "reviews-wall",
       "label": "Полотно дополнительных отзывов",
       "selector": "[data-homepage-block=\"reviews-wall\"]",
@@ -480,7 +493,7 @@
       "analyticsSection": "reviews_wall"
     },
     {
-      "order": 360,
+      "order": 370,
       "id": "reviews-wall-cta",
       "label": "CTA после отзывов",
       "selector": "[data-homepage-block=\"reviews-wall-cta\"]",
@@ -488,19 +501,6 @@
       "width": "content",
       "source": "backend/app/static/homepage-preview/release-candidate.html",
       "analyticsCta": "pricing_after_reviews",
-      "textSource": "public-site-homepage/homepage"
-    },
-    {
-      "order": 370,
-      "id": "free-intensive",
-      "label": "Сомнения и бесплатный интенсив",
-      "selector": "[data-homepage-block=\"free-intensive\"]",
-      "fields": [
-        "title"
-      ],
-      "width": "content",
-      "source": "backend/app/static/homepage-preview/release-candidate.html",
-      "analyticsSection": "free_intensive",
       "textSource": "public-site-homepage/homepage"
     },
     {
@@ -551,7 +551,8 @@
         "</span>",
         "<span class=\"site-title__accent\" data-homepage-field=\"accent\">",
         "</span>"
-      ]
+      ],
+      "previousDefault": "<span class=\"site-title__plain\" data-homepage-field=\"line-1\">По изменению</span><span class=\"site-title__plain\" data-homepage-field=\"line-2\">Питания <small>и</small></span><span class=\"site-title__accent\" data-homepage-field=\"accent\">Пищевых привычек</span>"
     },
     {
       "key": "hero-intro.p-01",
@@ -578,7 +579,8 @@
       "key": "hero-outro.p-03",
       "block": "hero-outro",
       "tag": "p",
-      "requiredMarkup": []
+      "requiredMarkup": [],
+      "previousDefault": "Гарантирую **100% возврат** в первые 3 дня, если вам не подойдёт мой подход."
     },
     {
       "key": "hero-outro.p-04",
@@ -590,7 +592,8 @@
       "key": "hero-outro.a-05",
       "block": "hero-outro",
       "tag": "a",
-      "requiredMarkup": []
+      "requiredMarkup": [],
+      "previousDefault": "Выбрать тариф — начать прямо сейчас!"
     },
     {
       "key": "hero-outro.p-06",
@@ -898,7 +901,8 @@
       "requiredMarkup": [
         "<span>",
         "</span>"
-      ]
+      ],
+      "previousDefault": "<span>Я не являюсь медицинским специалистом и не прикидываюсь им!</span>"
     },
     {
       "key": "method-proof.li-03",
@@ -923,24 +927,32 @@
       "block": "method-proof",
       "tag": "li",
       "inlineComponents": {
-        "button-1": "<button class=\"method-proof__link\" type=\"button\" data-method-overlay-open=\"education\">Подробнее <svg class=\"method-proof__link-icon\" viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"M7 13 13 7M8 7h5v5\"/></svg></button>"
+        "button-1": "<button class=\"method-proof__link\" type=\"button\" data-method-overlay-open=\"education\">образование</button>"
       },
       "requiredMarkup": [
         "<span>",
         "</span>"
-      ]
+      ],
+      "previousDefault": "<span>Соответствующее образование — имеется. homepage_inline(button-1)</span>",
+      "previousComponents": {
+        "button-1": "<button class=\"method-proof__link\" type=\"button\" data-method-overlay-open=\"education\">Подробнее <svg class=\"method-proof__link-icon\" viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"M7 13 13 7M8 7h5v5\"/></svg></button>"
+      }
     },
     {
       "key": "method-proof.li-06",
       "block": "method-proof",
       "tag": "li",
       "inlineComponents": {
-        "button-1": "<button class=\"method-proof__link\" type=\"button\" data-method-overlay-open=\"sources\">Каких <svg class=\"method-proof__link-icon\" viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"M7 13 13 7M8 7h5v5\"/></svg></button>"
+        "button-1": "<button class=\"method-proof__link\" type=\"button\" data-method-overlay-open=\"sources\">профильных организаций в сфере питания</button>"
       },
       "requiredMarkup": [
         "<span>",
         "</span>"
-      ]
+      ],
+      "previousDefault": "<span>Везде в Мастер-классе ссылки на современные рекомендации профильных организаций в сфере питания и научные исследования. homepage_inline(button-1)</span>",
+      "previousComponents": {
+        "button-1": "<button class=\"method-proof__link\" type=\"button\" data-method-overlay-open=\"sources\">Каких <svg class=\"method-proof__link-icon\" viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"M7 13 13 7M8 7h5v5\"/></svg></button>"
+      }
     },
     {
       "key": "method-proof.p-07",
@@ -949,7 +961,8 @@
       "requiredMarkup": [
         "<span aria-hidden=\"true\">",
         "</span>"
-      ]
+      ],
+      "previousDefault": "Делаю так, чтобы вы перешли от чтения полезных советов к их применению и изменению своей жизни! Вот послушайте <span aria-hidden=\"true\">👇</span>"
     },
     {
       "key": "reviews-voice-3.span-01",
@@ -997,7 +1010,8 @@
       "requiredMarkup": [
         "<strong>",
         "</strong>"
-      ]
+      ],
+      "previousDefault": "<strong>Здоровые пищевые привычки на всю жизнь</strong> по цене 1–2 походов в ресторан. Или по цене пары платьев, которые висят в шкафу без дела уже пару лет."
     },
     {
       "key": "pricing-program.h3-01",
@@ -1027,13 +1041,15 @@
       "requiredMarkup": [
         "<a href=\"https://похудение-это-есть.рф/intensive\">",
         "</a>"
-      ]
+      ],
+      "previousDefault": "Хотите познакомиться с моим подходом поближе? Читайте статью <a href=\"https://похудение-это-есть.рф/intensive\">«Как сделать похудение проще»</a>."
     },
     {
       "key": "anya-heading.span-01",
       "block": "anya-heading",
       "tag": "span",
-      "requiredMarkup": []
+      "requiredMarkup": [],
+      "previousDefault": "ИСТОРИЯ"
     },
     {
       "key": "anya-heading.span-02",
@@ -1603,7 +1619,8 @@
       "key": "reviews-wall-cta.a-01",
       "block": "reviews-wall-cta",
       "tag": "a",
-      "requiredMarkup": []
+      "requiredMarkup": [],
+      "previousDefault": "Выбрать тариф"
     },
     {
       "key": "free-intensive.h2-01",
@@ -1870,14 +1887,16 @@
       "block": "consultation-summary",
       "tag": "p",
       "requiredMarkup": [],
-      "seedDefault": true
+      "seedDefault": true,
+      "previousDefault": "**До консультации** ознакомьтесь со всеми материалами Мастер-класса. Сделайте хотя бы пару заданий и ведите дневник питания по моей системе хотя бы пару недель. Так я смогу лучше подготовиться к консультации и подобрать рекомендации именно под ваше питание и привычки."
     },
     {
       "key": "inside.consultation-v2-2",
       "block": "consultation-summary",
       "tag": "p",
       "requiredMarkup": [],
-      "seedDefault": true
+      "seedDefault": true,
+      "previousDefault": "**На консультации** изучу вашу анкету и ответы на задания, сведу данные из приложения по категориям и детально разберу весь ваш дневник. Отберу интересные фотографии, выпишу разные цитаты из дневника и соберу ситуации, которые стоит обсудить подробнее."
     },
     {
       "key": "inside.consultation-v2-3",
@@ -1889,6 +1908,13 @@
     {
       "key": "inside.consultation-v2-4",
       "block": "consultation-summary",
+      "tag": "p",
+      "requiredMarkup": [],
+      "seedDefault": true
+    },
+    {
+      "key": "reviews-wall-cta.p-02",
+      "block": "reviews-wall-cta",
       "tag": "p",
       "requiredMarkup": [],
       "seedDefault": true
