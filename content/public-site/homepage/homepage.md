@@ -167,7 +167,7 @@
 <!-- /homepage:experience-proof.p-01 -->
 
 <!-- homepage:experience-proof.li-02 -->
-Разобрал 600+ дневников питания!
+Разобрал 800 дневников питания!
 <!-- /homepage:experience-proof.li-02 -->
 
 <!-- homepage:experience-proof.li-03 -->

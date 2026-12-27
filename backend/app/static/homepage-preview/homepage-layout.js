@@ -2,7 +2,6 @@
  document.body.classList.add('homepage-layout');
  const find = selector => document.querySelector(selector);
  const all = selector => [...document.querySelectorAll(selector)];
- const menu = find('.site-menu-panel');
  document.addEventListener('DOMContentLoaded',()=>{
    const area=find('.eb-footer--public .eb-footer__preview-contacts');
    if (!area || area.children.length !== 2) return;
@@ -20,11 +19,38 @@
  const marker = find('.cta-marker');
  const pinned = find('.pinned-action');
 
+ const desktop = matchMedia('(min-width: 900px)');
+ const contacts = find('.homepage-header-contacts');
+ const topButton = find('.homepage-back-top');
+ const contactLinks = find('.homepage-contact-links');
+ for (const link of all('#mobile-contact-panel a')) contactLinks.append(link.cloneNode(true));
+ if (new URLSearchParams(location.search).get('header') === 'contents') {
+   document.body.dataset.header = 'contents';
+   menuButton.querySelector('.site-menu-toggle__label').textContent = 'Содержание';
+   menuButton.dataset.menuLabel = 'Открыть содержание';
+   menuButton.setAttribute('aria-label', menuButton.dataset.menuLabel);
+ }
+ document.addEventListener('click', event => {
+   if (!contacts.contains(event.target)) contacts.open = false;
+ });
+ document.addEventListener('keydown', event => {
+   if (event.key === 'Escape' && contacts.open) {
+     contacts.open = false;
+     contacts.querySelector('summary').focus();
+   }
+ });
+ topButton.addEventListener('click', () => {
+   window.scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+ });
+
  const cta = marker.querySelector('a');
  pinned.lastElementChild.textContent = cta.lastElementChild.textContent;
  function syncHeader(){
    const fixed=header.classList.contains('is-cta');
    const open=menuButton.getAttribute('aria-expanded')==='true';
+   header.inert = open;
+   if (open || !desktop.matches) contacts.open = false;
+   topButton.hidden = !desktop.matches || !fixed || open;
    brand.inert=fixed||open;
    pinned.inert=!fixed||open;
  }
@@ -35,6 +61,7 @@
     syncHeader();
  };
  new MutationObserver(syncHeader).observe(menuButton,{attributes:true,attributeFilter:['aria-expanded']});
+ desktop.addEventListener('change', syncHeader);
  window.addEventListener('scroll',stick,{passive:true});
  window.addEventListener('resize',stick);
  stick();
@@ -70,16 +97,6 @@
    hand.textContent='👉 ';
    label.prepend(hand);
  }
- const list = find('.site-menu-contents');
- const account = menu.querySelector('#mobile-account-panel');
- account.closest('.site-menu-disclosure').remove();
- menu.querySelector('a[href="/blog/author/sergey-vorontsov"]')?.remove();
- const tocButton = menu.querySelector('[data-site-menu-contents]');
- const tocTitle=document.createElement('h2');
- tocTitle.textContent='Содержание';
- tocButton.replaceWith(tocTitle);
- list.hidden=false;
-
  for (const card of all('.homepage-program__card')) {
    const media = card.querySelector('.homepage-program__media');
    const copy = card.querySelector('.homepage-program__copy');

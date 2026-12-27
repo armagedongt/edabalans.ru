@@ -43,3 +43,6 @@ html.site-menu-open,html.site-menu-open body{overflow:hidden!important;overscrol
 /* Let the menu reach the outer edge while preserving the frozen page width. */
 html.site-menu-open{scrollbar-gutter:auto}
 html.site-menu-open body{max-width:var(--site-menu-page-width)}
+
+.site-menu-outline-title{font:800 16px/1.35 var(--ed-font-body,Manrope,sans-serif);color:#17191e;margin:10px 10px 5px}
+.site-menu-outline-title+.site-menu-contents{padding-left:0}

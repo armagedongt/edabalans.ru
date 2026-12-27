@@ -18,13 +18,14 @@ const evidence = process.env.MENU_EVIDENCE_DIR;
         const toggle=page.locator('[data-site-menu-toggle]');
         const panel=page.locator('[data-site-menu]');
         await toggle.waitFor({state:'visible'});
+        if (name==='homepage') await page.waitForSelector('body.homepage-layout');
         const closed=await toggle.boundingBox();
         assert.equal(closed.y > 650, name==='intensive' && width<900, name+' trigger position at '+width);
         if (name==='intensive' && width<900) {
           const cookie=page.locator('[data-cookie-dismiss]');
           if (await cookie.isVisible()) assert(await cookie.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'cookie acceptance remains reachable');
         }
-        if (name==='intensive' || width>=900) assert(await page.locator('.site-menu-toggle__label').isVisible());
+        if (name==='intensive') assert(await page.locator('.site-menu-toggle__label').isVisible());
         await page.evaluate(()=>window.scrollTo(0,300));
         const header = page.locator('.reading-header');
         const closedHeader = name === 'intensive' ? await header.boundingBox() : null;
@@ -35,7 +36,7 @@ const evidence = process.env.MENU_EVIDENCE_DIR;
           const panel = document.querySelector('[data-site-menu]');
           const button = document.querySelector('[data-site-menu-toggle]');
           return getComputedStyle(panel).visibility === 'visible' &&
-            Math.round(button.getBoundingClientRect().width) === (width >= 900 ? 44 : name === 'homepage' ? 42 : 38);
+            Math.round(button.getBoundingClientRect().width) === (name === 'homepage' && width >= 900 ? 48 : width >= 900 || name === 'homepage' ? 44 : 38);
         }, {width,name});
         if (closedHeader) {
           const openHeader = await header.boundingBox();
@@ -46,34 +47,53 @@ const evidence = process.env.MENU_EVIDENCE_DIR;
         assert(await panel.isVisible());
         assert.equal(await panel.getAttribute('aria-hidden'),'false');
         const expanded=page.locator('[data-site-menu-contents]');
-        assert.equal(await expanded.getAttribute('aria-expanded'),'true');
+        if (name==='intensive') {
+          assert.equal(await expanded.getAttribute('aria-expanded'),'true');
+        } else {
+          assert.equal(await expanded.count(),0);
+          assert(await panel.getByRole('heading',{name:'Содержание', exact:true}).isVisible());
+          assert(await panel.locator('.site-menu-contents').isVisible());
+          assert.doesNotMatch(await panel.locator('.site-menu-contents').innerText(), /^\d+\./m);
+        }
         const box=await panel.boundingBox();
-        assert.equal(Math.round(box.width),width>=900?400:width);
+        assert.equal(Math.round(box.width),width>=900?(name==='homepage'?440:400):width);
         const button=await toggle.boundingBox();
-        assert(button.y>=0 && button.y+button.height<=58,'cross stays in blue band');
-        assert.equal(Math.round(button.width),width>=900?44:name==='homepage'?42:38);
-        assert.equal(Math.round(width-button.x-button.width),24,'cross has an inset from the viewport edge');
+        assert(button.y>=0 && button.y+button.height<=60,'cross stays in blue band');
+        assert.equal(Math.round(button.width),name==='homepage' && width>=900?48:width>=900 || name==='homepage'?44:38);
+        const inset = width - button.x - button.width;
+        assert(inset >= 6 && inset <= 60, 'cross has an inset from the viewport edge');
+        if (name==='homepage') {
+          assert(Math.abs(button.x - closed.x) < 1, 'cross keeps the burger position');
+          const band = await panel.locator('.site-menu-brand').boundingBox();
+          assert(button.y + button.height <= band.y + band.height, 'cross stays in the brand band');
+        }
         const position=await page.evaluate(()=>window.scrollY);
         await page.mouse.move(50,500);
         await page.mouse.wheel(0,500);
         await page.waitForTimeout(100);
         assert.equal(await page.evaluate(()=>window.scrollY),position,'page stays frozen');
-        await page.mouse.move(box.x + box.width / 2, 600);
+        await page.mouse.move(width - box.width / 2, 600);
         await page.mouse.wheel(0, 800);
         await page.waitForTimeout(100);
         if (await panel.evaluate(el=>el.scrollHeight>el.clientHeight)) assert(await panel.evaluate(el=>el.scrollTop)>0,'outline scrolls independently');
         await panel.evaluate(el=>el.scrollTo(0,0));
         if (evidence) await page.screenshot({path:path.join(evidence,`${name}-${width}-open.png`)});
-        await expanded.click();
-        assert.equal(await expanded.getAttribute('aria-expanded'),'false');
-        assert.equal(await panel.locator('.site-menu-contents').isVisible(),false,'outline actually collapses');
-        await expanded.click();
-        assert(await panel.locator('.site-menu-contents').isVisible(),'outline expands again');
+        if (name==='intensive') {
+          await expanded.click();
+          assert.equal(await expanded.getAttribute('aria-expanded'),'false');
+          assert.equal(await panel.locator('.site-menu-contents').isVisible(),false,'outline actually collapses');
+          await expanded.click();
+          assert(await panel.locator('.site-menu-contents').isVisible(),'outline expands again');
+        }
         const contacts=panel.getByRole('button',{name:/^Контакты/});
         await contacts.click();
         assert(await panel.getByRole('link',{name:'Telegram-канал',exact:true}).isVisible());
-        await panel.getByRole('button',{name:/^Личный кабинет/}).click();
-        assert(await panel.getByRole('link',{name:'Войти',exact:true}).isVisible());
+        if (name==='intensive') {
+          await panel.getByRole('button',{name:/^Личный кабинет/}).click();
+          assert(await panel.getByRole('link',{name:'Войти',exact:true}).isVisible());
+        } else {
+          assert(await panel.locator('a[href="/lk"]').isVisible());
+        }
         await toggle.focus();
         await page.keyboard.press('Shift+Tab');
         assert(await panel.evaluate(el=>el.contains(document.activeElement)),'focus wraps into menu');

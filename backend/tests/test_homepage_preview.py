@@ -872,7 +872,7 @@ def test_release_candidate_gives_a_hero_route_to_pricing_and_opens_mobile_outlin
     assert 'utm_content=homepage_approach' in response.text
     assert '<h1 id="faq-title" data-analytics-section="faq">Важные вопросы</h1>' in response.text
     assert "Полную программу по дням читайте после описания тарифов" in response.text
-    assert 'data-site-menu-contents aria-controls="mobile-toc-panel"' in response.text
+    assert 'class="site-menu-outline-title">Содержание</h2>' in response.text
     assert 'src="/public-site-assets/site-menu.js?v=20261018"' in response.text
 
 
@@ -1914,10 +1914,10 @@ def test_homepage_navigation_links_directly_to_blog_on_desktop_and_menu():
     response = client.get('/')
     assert response.status_code == 200
     html = response.text
-    menu = html.split('class="site-menu-quick-links"', 1)[1].split('data-site-menu-contents', 1)[0]
+    menu = html.split('class="site-menu-quick-links"', 1)[1].split('class="site-menu-outline-title"', 1)[0]
     assert 'href="/blog">Блог</a>' in menu
-    assert 'href="/blog/author/sergey-vorontsov">Об авторе</a>' in menu
+    assert 'href="/blog/author/sergey-vorontsov">Об авторе</a>' not in menu
     assert 'class="desktop-header"' in html
     assert html.count('data-site-menu-toggle') >= 1
-    assert 'href="#method-proof">07. О моём подходе</a>' in html
-    assert 'href="#voice-reviews">08. Голосовые отзывы</a>' in html
+    assert 'href="#method-proof">О моём подходе</a>' in html
+    assert 'href="#voice-reviews">Голосовые отзывы</a>' in html

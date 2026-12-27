@@ -42,7 +42,7 @@ try {
   if (output) await mkdir(output, { recursive: true });
   for (const width of [360, 430, 768, 899, 901, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(`${baseURL}/blog`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${baseURL}/admin/blog`, { waitUntil: 'domcontentloaded' });
     await page.locator('#owner-title').waitFor();
     assert.equal(await page.locator('.owner-card').count(), expectedCounts.all);
     for (const [filter, expected] of Object.entries(expectedCounts)) {

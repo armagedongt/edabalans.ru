@@ -401,12 +401,25 @@ def draft_media(
     )
 
 
+@router.get("/admin/blog", include_in_schema=False)
+def blog_editorial_catalog(
+    _: str = Depends(require_blog_admin),
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    template = (BLOG_DIR / "editorial-catalog.html").read_text(encoding="utf-8")
+    return HTMLResponse(
+        template.replace("<!-- BLOG_OWNER_PANEL -->", owner_cards_html(db)),
+        headers=PRIVATE_HEADERS,
+    )
+
+
 def owner_cards_html(db: Session) -> str:
     cards = []
-    for article in active_articles(db):
-        item = effective_article_payload(article)
+    catalog = load_blog_catalog()
+    for article in active_articles(db, catalog=catalog):
+        item = effective_article_payload(article, catalog=catalog)
         visibility = item["visibility"]
-        status, _ = publication_status(db, article)
+        status, _ = publication_status(db, article, catalog=catalog, payload=item)
         cards.append(
             '<article class="owner-card" '
             f'data-owner-visibility="{escape(visibility, quote=True)}" '

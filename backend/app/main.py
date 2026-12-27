@@ -207,7 +207,7 @@ async def prevent_private_response_caching(request: Request, call_next):
 @app.middleware("http")
 async def protect_blog_draft_responses(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith(("/admin/api/blog/articles", "/blog/drafts/")):
+    if request.url.path == "/admin/blog" or request.url.path.startswith(("/admin/api/blog/articles", "/blog/drafts/")):
         for name, value in BLOG_DRAFT_PRIVATE_HEADERS.items():
             response.headers[name] = value
     return response
@@ -325,6 +325,8 @@ app.include_router(personal_tracking_router)
 app.include_router(endurance_router)
 app.include_router(channel_bridge_router)
 app.include_router(channel_entry_router)
+# The explicit editorial catalog precedes the generic /admin/{section} route.
+app.include_router(blog_draft_router)
 app.include_router(crm_router)
 app.include_router(browser_errors_router)
 app.include_router(client_board_router)
@@ -352,7 +354,6 @@ app.include_router(product_catalog_router)
 app.include_router(recipe_router)
 app.include_router(calorie_course_router)
 app.include_router(recipe_course_router)
-app.include_router(blog_draft_router)
 app.include_router(blog_router)
 app.include_router(brand_router)
 app.include_router(public_video_analytics_router)

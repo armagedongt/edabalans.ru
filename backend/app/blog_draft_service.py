@@ -22,6 +22,7 @@ from app.article_markup import markdown_to_article_html, canonical_image_src
 from app.site_links import relative_media_url
 from app.blog_content import (
     BLOG_CATEGORIES,
+    BlogCatalog,
     SLUG_RE,
     add_heading_anchors,
     default_content_dir,
@@ -278,8 +279,13 @@ def _existing_catalog_article(slug: str):
     return catalog, article
 
 
-def _git_seed_payload(slug: str) -> dict:
-    catalog, article = _existing_catalog_article(slug)
+def _git_seed_payload(slug: str, *, catalog: BlogCatalog | None = None) -> dict:
+    if catalog is None:
+        catalog, article = _existing_catalog_article(slug)
+    else:
+        article = catalog.by_document_key(slug)
+        if article is None:
+            raise HTTPException(404, "Материал не найден")
     markdown = (catalog.content_dir / "articles" / article.body_file).read_text(encoding="utf-8")
     markdown, cta_count = BLOG_CTA_RE.subn("", markdown)
     if cta_count != 1:
@@ -339,14 +345,13 @@ def _git_seed_payload(slug: str) -> dict:
     }
 
 
-def ensure_existing_article(db: Session, slug: str) -> ManagedDocumentVersion:
-    _existing_catalog_article(slug)
+def ensure_existing_article(db: Session, slug: str, *, catalog: BlogCatalog | None = None) -> ManagedDocumentVersion:
     return ensure_seed_document(
         db,
         document_type=DOCUMENT_TYPE,
         document_key=slug,
         schema_version=SCHEMA_VERSION,
-        payload=_git_seed_payload(slug),
+        payload=_git_seed_payload(slug, catalog=catalog),
     )
 
 
@@ -385,11 +390,11 @@ def markdown_media_from_saved(slug: str, payload: dict) -> list[dict]:
             and relative_media_url(item.get("url", "")) in image_aliases("blog:" + slug, item["name"])]
 
 
-def effective_article_payload(version: ManagedDocumentVersion) -> dict:
+def effective_article_payload(version: ManagedDocumentVersion, *, catalog: BlogCatalog | None = None) -> dict:
     """Refresh manifest-owned fields without discarding a saved body revision."""
     if not _manifest_managed(version.payload):
         return version.payload
-    seed = _git_seed_payload(version.document_key)
+    seed = _git_seed_payload(version.document_key, catalog=catalog)
     if version.version_no == 1 and version.created_by == "system-seed":
         return seed
     seed["markdown"] = version.payload["markdown"]
@@ -408,11 +413,15 @@ def effective_article_payload(version: ManagedDocumentVersion) -> dict:
     return seed
 
 
-def publication_status(db: Session, version: ManagedDocumentVersion) -> tuple[str, int | None]:
+def publication_status(
+    db: Session, version: ManagedDocumentVersion, *,
+    catalog: BlogCatalog | None = None, payload: dict | None = None,
+) -> tuple[str, int | None]:
     published = _published_article(db, version.document_key)
     if published is not None:
-        payload = effective_article_payload(version)
-        defaults = _git_seed_payload(version.document_key)
+        if payload is None:
+            payload = effective_article_payload(version, catalog=catalog)
+        defaults = _git_seed_payload(version.document_key, catalog=catalog)
         allowed_cards = {item["name"] for item in defaults["media"]}
         published_card = published.payload.get("card", defaults["card"])
         published_fit = published.payload.get("card_fit", defaults["card_fit"])
@@ -523,11 +532,18 @@ def article_versions(db: Session, slug: str) -> list[ManagedDocumentVersion]:
     return version_history(db, DOCUMENT_TYPE, slug)
 
 
-def active_articles(db: Session) -> list[ManagedDocumentVersion]:
-    catalog = load_blog_catalog()
-    for article in catalog.published:
-        ensure_existing_article(db, article.document_key)
+def active_articles(db: Session, *, catalog: BlogCatalog | None = None) -> list[ManagedDocumentVersion]:
+    if catalog is None:
+        catalog = load_blog_catalog()
     allowed = [article.document_key for article in catalog.published]
+    existing = set(db.scalars(select(ManagedDocumentVersion.document_key).where(
+        ManagedDocumentVersion.document_type == DOCUMENT_TYPE,
+        ManagedDocumentVersion.is_active.is_(True),
+        ManagedDocumentVersion.document_key.in_(allowed),
+    )))
+    for key in allowed:
+        if key not in existing:
+            ensure_existing_article(db, key, catalog=catalog)
     return list(
         db.scalars(
             select(ManagedDocumentVersion)

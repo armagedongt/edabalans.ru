@@ -4,7 +4,7 @@
   var menu = document.querySelector('[data-site-menu-toggle]');
   if (search) {
     search.querySelector('summary').addEventListener('click', function () {
-      if (!search.open && menu && menu.getAttribute('aria-expanded') === 'true') menu.click();
+      if (!search.open && menu && !search.closest('[data-site-menu]') && menu.getAttribute('aria-expanded') === 'true') menu.click();
     });
     search.addEventListener('toggle', function () {
       if (search.open) search.querySelector('input').focus();

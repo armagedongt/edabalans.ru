@@ -31,7 +31,7 @@ def test_shared_contents_follow_public_revision_and_replace_legacy_controls():
         header = re.search(r'<header class="site-header.*?</header>', baseline.text, re.S).group(0)
         assert 'data-site-menu-toggle' in header
         assert 'aria-label="Открыть меню"' in header
-        assert 'href="/blog/author/sergey-vorontsov">Об авторе</a>' in header
+        assert 'href="/blog/author/sergey-vorontsov">Об авторе</a>' not in header
         assert 'site-menu-toggle--article' in baseline.text
         assert 'id="reader-sheet"' not in baseline.text and '{{READER_' not in baseline.text
         with Session(engine) as db:
@@ -49,8 +49,8 @@ def test_shared_contents_follow_public_revision_and_replace_legacy_controls():
         assert 'Черновик' not in panel and '<опасный>' not in panel
         assert 'class="toc-mobile"' not in html and 'class="toc-dock"' not in html
         menu = html.split('data-site-menu role="dialog"', 1)[1]
-        assert menu.index('href="/">Мастер-класс') < menu.index('Содержание статьи')
-        assert menu.index('>Контакты</button>') < menu.index('Содержание статьи')
+        assert menu.index('href="/">Узнать о Мастер-классе') < menu.index('Содержание</h2>')
+        assert menu.index('>Контакты</button>') < menu.index('Содержание</h2>')
         with Session(engine) as db:
             current = ensure_existing_article(db, slug)
             short = update_text(db, slug=slug, markdown='## Короткий раздел\n\nТекст.', expected_version=current.version_no, admin='test')
@@ -64,7 +64,7 @@ def test_shared_contents_follow_public_revision_and_replace_legacy_controls():
             plain = update_text(db, slug=slug, markdown='Обычный текст без подзаголовков.', expected_version=current.version_no, admin='test')
             publish_article(db, slug=slug, expected_version=plain.version_no, admin='test')
         plain_html = client.get('/blog/' + public_slug(slug)).text
-        assert re.search(r'<div class="site-menu-disclosure" hidden>\s*<button[^>]*data-site-menu-contents', plain_html)
+        assert 'id="mobile-toc-panel"' not in plain_html
         profile = client.get('/blog/author/sergey-vorontsov').text
         assert 'id="reader-sheet"' not in profile and '{{READER_' not in profile
         for name in ('reader-navigation.css', 'reader-navigation.js'):
@@ -84,4 +84,4 @@ def test_blog_menu_reuses_curated_recommendations_without_article_contents():
     assert re.findall(r'href="/blog/([^"]+)"', panel) == slugs
     assert 'Рекомендую начать с этих статей' in menu
     assert 'site-menu-toggle--article' not in html
-    assert 'href="/">Мастер-класс</a>' in menu
+    assert 'href="/">Узнать о Мастер-классе</a>' in menu

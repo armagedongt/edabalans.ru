@@ -300,7 +300,7 @@ sources = [
 
 [[modules]]
 id = "platform.blog"
-admin_catalog = [{ category = "marketing", hub_category = "courses", order = 30, url = "/blog", hub_url = "https://похудение-это-есть.рф/blog", label = "Блог", icon = "✍️", description = "Публичные статьи и закрытая редакция материалов на модерации." }]
+admin_catalog = [{ category = "marketing", hub_category = "courses", order = 30, url = "/admin/blog", hub_url = "https://похудение-это-есть.рф/blog", label = "Блог", icon = "✍️", description = "Редакция блога, черновики и материалы на модерации." }]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.blog.md"
 depends_on = [
@@ -336,7 +336,7 @@ owns_files = [
   "work/blog-seo-workbench-20261004/**",
   "work/blog-canonical-library/**",
 ]
-owns_routes = ["*/blog", "*/blog/*", "*/articles/*", "*/jpn", "*/starts", "*/30-rastenij", "*/blits", "*/vzveshivania", "*/skorost_pohudeniya", "*/intensiv/tpost/*", "*/intensiv_old/tpost/*", "*/robots.txt", "*/sitemap.xml", "*/admin/api/blog/articles*"]
+owns_routes = ["*/admin/blog", "*/blog", "*/blog/*", "*/articles/*", "*/jpn", "*/starts", "*/30-rastenij", "*/blits", "*/vzveshivania", "*/skorost_pohudeniya", "*/intensiv/tpost/*", "*/intensiv_old/tpost/*", "*/robots.txt", "*/sitemap.xml", "*/admin/api/blog/articles*"]
 
 [[modules]]
 id = "platform.knowledge"

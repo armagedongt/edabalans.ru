@@ -93,14 +93,16 @@ def test_blog_home_is_public_and_uses_manifest_cards() -> None:
     assert 'src="/cookie-notice.js"' in response.text
     assert "/blog/assets/blog.css" in response.text
     assert 'href="/intensive">Бесплатный интенсив</a>' in response.text
-    assert 'href="/">Мастер-класс</a>' in response.text
+    assert 'href="/">Узнать о Мастер-классе</a>' in response.text
     assert '>Главная</a>' not in response.text
     assert 'class="brand-icon"' not in response.text
     assert 'class="nav-intensive"' not in response.text
     public_header = response.text.split('<header class="site-header site-header--public blog-header">', 1)[1].split("</header>", 1)[0]
-    assert public_header.index('>Блог</a>') < public_header.index('>Мастер-класс</a>')
-    assert public_header.index('>Мастер-класс</a>') < public_header.index('>Бесплатный интенсив</a>')
-    assert public_header.index('>Бесплатный интенсив</a>') < public_header.index('id="mobile-contact-panel"')
+    assert public_header.index('href="/lk"') < public_header.index('>Бесплатный интенсив</a>')
+    assert public_header.index('>Бесплатный интенсив</a>') < public_header.index('>Узнать о Мастер-классе</a>')
+    assert public_header.index('>Узнать о Мастер-классе</a>') < public_header.index('id="mobile-contact-panel"')
+    assert '>Об авторе</a>' not in public_header
+    assert 'id="reader-top"' in response.text
     assert 'aria-controls="mobile-contact-panel"' in response.text
     assert 'href="#contacts">Контакты</a>' not in response.text
     assert 'href="https://t.me/FitnessSergey"' in response.text
@@ -143,7 +145,7 @@ def test_blog_article_has_toc_cta_metadata_and_related_cards() -> None:
     ) in response.text
     assert 'site-menu-toggle--article' in response.text
     assert 'aria-label="Открыть меню"' in response.text
-    assert 'Содержание статьи' in response.text
+    assert 'class="site-menu-outline-title">Содержание</h2>' in response.text
     assert 'class="toc-mobile"' not in response.text
     assert 'class="toc-dock"' not in response.text
     assert 'data-component="blog-cta"' in response.text
@@ -160,7 +162,7 @@ def test_blog_article_has_toc_cta_metadata_and_related_cards() -> None:
     assert 'loading="eager" decoding="async" fetchpriority="high"' in article_hero
     assert 'loading="lazy" decoding="async"' in response.text
     assert 'href="/intensive">Бесплатный интенсив</a>' in response.text
-    assert 'href="/">Мастер-класс</a>' in response.text
+    assert 'href="/">Узнать о Мастер-классе</a>' in response.text
     assert '>Главная</a>' not in response.text
     assert 'class="brand-icon"' not in response.text
     assert 'class="nav-intensive"' not in response.text

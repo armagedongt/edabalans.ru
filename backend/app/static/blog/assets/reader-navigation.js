@@ -9,7 +9,8 @@
   });
   var links = Array.from(document.querySelectorAll('[data-site-menu] .site-menu-contents a'));
   var headings = links.map(function (link) {
-    return document.getElementById(link.getAttribute('href').slice(1));
+    var href = link.getAttribute('href');
+    return href.startsWith('#') ? document.getElementById(href.slice(1)) : null;
   }).filter(Boolean);
   function onScroll() {
     bottom.classList.toggle('reader-scrolled', window.scrollY > 300);

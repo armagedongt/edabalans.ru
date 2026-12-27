@@ -960,7 +960,9 @@ def test_owner_catalog_is_private_and_public_catalog_stays_git_backed(authoring)
     internal = _real_package(visibility="internal")
     internal["title"] = "Служебная редакция — не публичный канон"
     assert _put(client, internal).status_code == 200
-    owner_page = client.get("/blog")
+    owner_page = client.get("/admin/blog")
+    assert "Редакция блога" not in client.get("/blog").text
+    assert "Редакция блога" not in client.get("/blog/").text
     assert owner_page.status_code == 200
     assert "Редакция блога" in owner_page.text
     assert "data-owner-visibility=\"internal\"" in owner_page.text
@@ -970,6 +972,8 @@ def test_owner_catalog_is_private_and_public_catalog_stays_git_backed(authoring)
     assert PUBLIC_SLUG in sitemap.text
 
     app.dependency_overrides[optional_blog_admin] = lambda: None
+    app.dependency_overrides.pop(require_blog_admin)
+    assert client.get("/admin/blog").status_code == 401
     public_page = _catalog_page(client, SLUG)
     assert "Редакция блога" not in public_page.text
     assert internal["title"] not in public_page.text

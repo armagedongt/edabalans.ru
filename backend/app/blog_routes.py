@@ -28,7 +28,7 @@ from app.blog_content import (
     render_article_body,
     split_blog_metadata,
 )
-from app.blog_draft_routes import optional_blog_admin, owner_cards_html, PRIVATE_HEADERS
+
 from app.blog_draft_service import public_payload, published_card_overrides, published_description_overrides, published_markdown_overrides, render_article
 from app.site_menu import render_site_menu
 from app.site_links import public_site_origin
@@ -122,15 +122,17 @@ def _template(name: str, search_query: str = "", *, menu_outline: str | None = N
         if menu_outline is None:
             menu_outline = _recommended_outline(load_blog_catalog())
         menu = render_site_menu(
-            '<a href="/blog">Блог</a><a href="/">Мастер-класс</a>'
-            '<a href="/intensive">Бесплатный интенсив</a>', menu_outline,
+            '<a href="/lk"><span>Личный кабинет<span class="menu-account-suffix"> Мастер-класса</span></span></a>'
+            '<a href="/intensive">Бесплатный интенсив</a><a href="/">Узнать о Мастер-классе</a>',
+            menu_outline,
+            after_contacts='<a href="/blog">Блог</a>',
+            fixed_outline=True,
+            panel_tools=(BLOG_DIR / "header-tools.html").read_text(encoding="utf-8"),
             article=article_menu,
             toggle_label="Меню",
-            outline_label=None if article_menu else "Рекомендую начать с этих статей",
+            outline_label="Содержание" if article_menu else "Рекомендую начать с этих статей",
         )
         toggle, panel = menu.split('  <aside', 1)
-        contact_links = re.search(r'id="mobile-contact-panel" hidden>(.*?)</div>', menu, re.S).group(1)
-        header = header.replace("<!-- BLOG_HEADER_CONTACT_LINKS -->", contact_links)
         header = header.replace("<!-- BLOG_SITE_MENU_TOGGLE -->", toggle)
         header = header.replace("<!-- BLOG_SITE_MENU_PANEL -->", '  <aside' + panel)
         template = template.replace("<!-- BLOG_HEADER -->", header)
@@ -216,7 +218,6 @@ def blog_home(
     page: str = "1",
     category: str = "all",
     q: str = Query(default="", max_length=200),
-    identity: str | None = Depends(optional_blog_admin),
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
     catalog = _public_catalog(db)
@@ -296,6 +297,7 @@ def blog_home(
     ) if starter_cards else ""
     rendered = (
         _template("index.html", q, menu_outline=_recommended_outline(catalog))
+        .replace("{{READER_NAVIGATION}}", _template("reader-navigation.html"))
         .replace("<!-- BLOG_STARTER -->", starter)
         .replace("{{CATALOG_CANONICAL}}", escape(canonical, quote=True))
         .replace("{{CATALOG_TITLE}}", escape(title))
@@ -316,13 +318,10 @@ def blog_home(
                 for article in selected[(active_page - 1) * BLOG_PAGE_SIZE:active_page * BLOG_PAGE_SIZE]
             ),
         )
-        .replace("<!-- BLOG_OWNER_PANEL -->", owner_cards_html(db) if identity else "")
     )
     response = _html_response(apply_responsive_images(rendered, catalog.content_dir, catalog.allowed_media))
     if q:
         response.headers["X-Robots-Tag"] = "noindex, follow"
-    if identity:
-        response.headers.update(PRIVATE_HEADERS)
     return response
 
 
