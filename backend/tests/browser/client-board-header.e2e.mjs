@@ -115,6 +115,18 @@ const server=createServer(async(req,res)=>{
   })));
  }
  if(url.pathname.endsWith('/payment-products')||url.pathname.endsWith('/resources'))return reply([]);
+ if(url.pathname==='/admin/api/crm/journeys'){
+  const personal=url.searchParams.get('user_id');
+  const event={id:'fixture',occurred_at:'2026-12-27T06:10:20Z',direction:'page',platform:'tg',
+    post_title:'Пост <тест>',target_url:'/blog?i=private-fixture',active_seconds:30,depth_percent:50};
+  return reply({items:[personal?{...event,user_id:personal,user_name:'Тест'}:{...event,visitor_status:'returning'}],next_cursor:null});
+ }
+ if(url.pathname==='/admin/api/crm/journeys/'+buyer+'/funnels'){
+  return reply({user_id:buyer,runs:[{title:'Цепочка',version:8,platform:'tg',steps:[
+    {code:'W1',title:'Приветствие',stage:'entry',status:'sent',links:[{url:'/blog?i=private-fixture',clicked:true}]},
+    ...Array.from({length:24},()=>({status:'empty'}))
+  ]}]});
+ }
  if(url.pathname==='/admin/api/navigation')return reply({modules:[{admin_catalog:[{category:'clients',order:10,url:board,label:'Доска клиентов',hub_label:'CRM',icon:'☷'}]}]});
  if(url.pathname.startsWith('/admin/api/')||url.pathname.startsWith(board+'api/'))return reply([]);
  const fonts={'manrope-cyrillic.woff2':'fonts/manrope-cyrillic-v1.woff2','manrope-latin.woff2':'fonts/manrope-latin-v1.woff2'};
@@ -164,6 +176,22 @@ try {
     await head.getByRole('button',{name:'Обновить'}).waitFor();
     const nav=page.getByRole('navigation',{name:'Разделы карточки'});
     await nav.waitFor();
+    if(width===390||width===1440){
+     await head.getByRole('button',{name:'Переходы',exact:true}).click();
+     const feed=page.getByRole('dialog',{name:'Переходы'});
+     await feed.getByText('Повторный визит · человек не определён').waitFor();
+     assert.match(await feed.innerText(),/09:10:20/);
+     assert.equal(await feed.locator('.journey-row a').getAttribute('href'),new URL('/blog',url).href);
+     await feed.getByRole('button',{name:'Каналы'}).click();
+     await feed.locator('.journey-row').waitFor();
+     await page.keyboard.press('Escape');
+     await nav.getByRole('button',{name:'Воронки и переходы'}).click();
+     const card=page.locator('#detail [data-journeys]');
+     await card.locator('[data-progress-step="1"]').click();
+     assert.equal(await card.locator('[data-progress-step]').count(),25);
+     assert.match(await card.locator('.progress-tip').innerText(),/Переход подтверждён/);
+     await nav.getByRole('button',{name:'Обзор'}).click();
+    }
     if(width===1440){
      const count=lettersRequested.length;
      const leadCount=await page.locator('#lead-count').textContent();
