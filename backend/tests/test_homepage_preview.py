@@ -1064,7 +1064,8 @@ def test_release_candidate_mounts_the_existing_account_offers_module_for_buyers(
     assert "`${publicAppHost}/embed.js`" in response.text
     assert "ownedOffers.hidden = true;" in response.text
     assert "pricingList.hidden = true;" in response.text
-    assert "pricingIntro.hidden = true;" in response.text
+    assert 'class="edb-pricing-intro" data-homepage-block="pricing-heading" data-block-width="wide" hidden' in response.text
+    assert "pricingIntro.hidden = false;" not in response.text
     assert 'class="edb-pricing-list" data-homepage-block="pricing-cards" data-homepage-field="catalog" data-block-width="wide" hidden' in response.text
     assert 'class="edb-pricing-assurances" data-homepage-block="pricing-trust" data-homepage-field="text" data-block-width="content" hidden' in response.text
     assert 'class="edb-pricing-details" data-homepage-block="pricing-program" data-homepage-field="links" data-block-width="content" hidden' in response.text

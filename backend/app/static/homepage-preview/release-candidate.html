@@ -3113,7 +3113,7 @@
   </div>
 
   <section class="edb-pricing-phone" aria-labelledby="edb-pricing-title">
-    <header class="edb-pricing-intro" data-homepage-block="pricing-heading" data-block-width="wide">
+    <header class="edb-pricing-intro" data-homepage-block="pricing-heading" data-block-width="wide" hidden>
       <div class="edb-pricing-kicker" id="edb-pricing-title" data-homepage-field="text" data-analytics-section="pricing"><!-- homepage-slot:pricing-heading.div-01 --></div>
     </header>
     <aside class="edb-pricing-intensive-offer" hidden aria-live="polite">
@@ -3447,7 +3447,6 @@
         // catalogue are mutually exclusive surfaces: a retry must never leave both
         // of them visible on the same homepage.
         ownedOffers.hidden = true;
-        pricingIntro.hidden = false;
         intensiveOffer.hidden = true;
         pricingList.hidden = true;
         pricingAssurances.hidden = true;
