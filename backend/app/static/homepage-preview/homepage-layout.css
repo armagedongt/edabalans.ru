@@ -804,12 +804,8 @@ html.site-menu-open .homepage-layout .desktop-header {transform:translateY(-100%
    box-shadow:0 3px 12px #20324921;
  }
  .homepage-layout .desktop-header::before {
-   right:auto;width:calc(var(--header-brand-width) + clamp(24px,3.5vw,54px));
-   background:linear-gradient(100deg,#ff4745,#ff6940 44%,#f4bd36 64%,#27aff5 98%);
- }
- .homepage-layout[data-header="diagonal"] .desktop-header::before {
-   width:var(--header-brand-width);
-   background:linear-gradient(100deg,#ff4745,#ff6940 52%,#f4bd36);
+   right:auto;width:var(--header-brand-width);
+   background:#ff6940;
    clip-path:polygon(0 0,100% 0,calc(100% - 24px) 100%,0 100%);
  }
  .homepage-layout .desktop-header .desktop-wordmark,.homepage-layout .desktop-header.is-cta .desktop-wordmark,

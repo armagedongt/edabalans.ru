@@ -24,9 +24,6 @@
  const topButton = find('.homepage-back-top');
  const contactLinks = find('.homepage-contact-links');
  for (const link of all('#mobile-contact-panel a')) contactLinks.append(link.cloneNode(true));
- if (new URLSearchParams(location.search).get('header') === 'diagonal') {
-   document.body.dataset.header = 'diagonal';
- }
  document.addEventListener('click', event => {
    if (!contacts.contains(event.target)) contacts.open = false;
  });
