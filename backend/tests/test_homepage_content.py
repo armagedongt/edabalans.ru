@@ -318,6 +318,8 @@ def test_release_defaults_preserve_edited_fields_and_legacy_schema(client):
             current["markdown"],
         )
     markdown, fragments = service.release_defaults(slots, current)
+    assert fragments["experience-proof.li-02"] == "Разобрал 800 дневников питания!"
+    assert "Разобрал 800 дневников питания!" in markdown
     assert fragments["hero-outro.a-05"] == "Мой собственный призыв"
     assert "Мой собственный призыв" in markdown
     assert "100% возврат в первые 3 дня" in fragments["hero-outro.p-03"]

@@ -832,6 +832,7 @@
       "key": "experience-proof.li-02",
       "block": "experience-proof",
       "tag": "li",
+      "previousDefault": "Разобрал 600+ дневников питания!",
       "requiredMarkup": []
     },
     {
