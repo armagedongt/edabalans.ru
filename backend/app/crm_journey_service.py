@@ -229,7 +229,7 @@ def _run_rows(db, uid):
     if not inspect(db.connection()).has_table("tg_sequence_runs"):
         return []
     return db.execute(text("""
-        SELECT r.id, r.started_at, r.sequence_version_id, v.version_no, s.code, s.name, b.code AS bot_code
+        SELECT r.id, r.started_at, r.sequence_version_id, v.version_no, v.status AS version_status, s.code, s.name, b.code AS bot_code
         FROM tg_sequence_runs r
         JOIN tg_contacts c ON c.id = r.contact_id
         JOIN tg_bot_instances b ON b.id = c.bot_instance_id
@@ -319,9 +319,10 @@ def funnels(db, user_id):
         items = list(steps.values())
         if is_main:
             items.extend(_step(None, "Свободное место", "other") | {"status": "empty"}
-                         for _ in range(max(0, 25 - len(items))))
+                         for _ in range(max(0, 20 - len(items))))
         result.append({"id": run["id"], "code": run["code"], "title": run["name"],
-                       "version": run["version_no"], "platform": "max" if run["bot_code"] == "max" else "tg",
+                       "version": run["version_no"], "archived": run["version_status"] == "archived",
+                       "platform": "max" if run["bot_code"] == "max" else "tg",
                        "steps": items, "history": history if is_main else [],
                        "opened": True if is_main and opened else None,
                        "finished": True if is_main and "intensive_onepage_end" in reading else None})

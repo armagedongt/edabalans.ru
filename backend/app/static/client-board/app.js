@@ -396,7 +396,7 @@ function chooseFilter(next){
  for(const key of leadOptionKeys)leadOptions.delete(key);
  leadObserver.disconnect();
  selected=['leads','lead-attention'].includes(filter)?'':clients.find(matchesFilter)?.id||'';
- profileController?.abort();generalProfiles.clear();resetFunnelRequest();
+ profileController?.abort();generalProfiles.clear();
  q('#workspace').classList.remove('detail-open');
  boardUrl(false);
  if(filter==='leads'){
@@ -691,7 +691,7 @@ function progressStrip(id,label,steps){
    return '<button type="button" class="progress-step progress-'+state+'" data-progress-step="'+escapeHTML(step.number)+
      '" aria-label="'+escapeHTML(step.title)+'" aria-describedby="'+escapeHTML(description)+'" aria-expanded="false">'+
      '<span class="progress-number" aria-hidden="true">'+escapeHTML(step.number)+'</span></button><span class="progress-description" id="'+escapeHTML(description)+'">'+
-     escapeHTML([step.title,step.status||progressStates[state],...step.facts].join(' · '))+'</span>'+
+     escapeHTML(step.description||[step.title,step.status||progressStates[state],...step.facts].join(' · '))+'</span>'+
      (step.materials?'<template>'+step.materials+'</template>':'');
  }).join('');
  return '<div class="progress-strip"><div class="progress-scroll" role="group" aria-label="'+escapeHTML(label)+'">'+
@@ -722,9 +722,15 @@ function showProgressStep(step){
  const pinned=step.getAttribute('aria-expanded')==='true';
  const template=description.nextElementSibling;
  tip.textContent=description.textContent;
+ if(step.closest('[data-runs]')&&template?.tagName==='TEMPLATE'){
+   tip.replaceChildren(template.content.cloneNode(true));
+ }
  tip.classList.toggle('has-materials',pinned&&template?.tagName==='TEMPLATE');
- if(pinned&&template?.tagName==='TEMPLATE')tip.append(template.content.cloneNode(true));
+ if(pinned&&template?.tagName==='TEMPLATE'&&!step.closest('[data-runs]'))tip.append(template.content.cloneNode(true));
  tip.hidden=false;
+ if(step.closest('[data-runs]')){
+   tip.classList.toggle('above',bounds.top>tip.offsetHeight+55);
+ }
  const offset=center-strip.parentElement.getBoundingClientRect().left-tip.offsetWidth/2;
  tip.style.left=Math.max(0,Math.min(offset,strip.clientWidth-tip.offsetWidth))+'px';
 }
@@ -760,104 +766,6 @@ function bindProgressStrips(pane, previous){
    step.setAttribute('aria-expanded','true');
    showProgressStep(step);
  }
-}
-const deliveryStates={
- sent:['complete','Отправлено ботом'],failed:['late','Ошибка отправки'],retrying:['started','Повторяется отправка'],
- undeliverable:['late','Доставка недоступна'],pending:['open','Ожидает отправки'],
- skipped:['unknown','В квитанции отмечен пропуск'],
-};
-const runStates={
- active:'Активен',waiting:'Ожидает',paused:'На паузе',completed:'Завершён',stopped:'Остановлен',
- error:'Ошибка',branch_pending:'Ожидает перехода в другую цепочку',
-};
-const liveRunStates=new Set(['active','waiting','paused','branch_pending']);
-const botPlatforms={telegram:'Telegram',tg:'Telegram',max:'MAX'};
-let funnelRequest;
-function resetFunnelRequest(){
- funnelRequest?.controller.abort();
- funnelRequest=null;
-}
-function funnelStep(step,run,index){
- const recordedStep=run.current_step_key===step.step_key;
- const current=recordedStep&&liveRunStates.has(run.status);
- const delivery=step.deliveries.at(-1);
- let state='unknown';
- let status=step.enabled?'Квитанции нет':'Отключён в версии';
- if(delivery){
-   [state,status]=Object.hasOwn(deliveryStates,delivery.status)
-     ? deliveryStates[delivery.status] : ['unknown','Есть квитанция'];
- }else if(current&&step.enabled){
-   state='open';
-   status='Текущий шаг';
- }
- const facts=[];
- if(current&&status!=='Текущий шаг')facts.push('Текущий шаг');
- if(recordedStep&&!current)facts.push('Последний указанный шаг запуска');
- if(!delivery&&status!=='Квитанции нет')facts.push('Квитанции нет');
- for(const receipt of step.deliveries){
-   const platform=Object.hasOwn(botPlatforms,receipt.target_platform)?botPlatforms[receipt.target_platform]:'';
-   if(receipt.sent_at)facts.push('Отправка '+progressDate.format(new Date(receipt.sent_at))+(platform?' · '+platform:''));
-   if(receipt.status!=='sent'&&receipt.error_code)facts.push('Код ошибки '+receipt.error_code);
- }
- if(step.observed_clicks===null)facts.push('Точной привязки переходов нет');
- return {number:index+1,title:step.label||step.step_key,state,status,facts};
-}
-function funnelPanel(pane,id,openByDefault){
- const last=pane.querySelector('[data-funnels]');
- const open=last?.dataset.person===id?last.open:openByDefault;
- return '<details class="card section-card board-funnels" data-funnels data-person="'+escapeHTML(id)+'"'+(open?' open':'')+
-   '><summary>Воронки</summary><div data-funnel-content aria-live="polite"></div></details>';
-}
-async function requestFunnelRuns(id,signal){
- const response=await fetch('/bot-api/users/'+encodeURIComponent(id)+'/runs',{cache:'no-store',signal});
- if(response.status===401){
-   location.assign('/admin?'+new URLSearchParams({next:location.pathname+location.search}));
-   throw Error('Требуется вход администратора');
- }
- if(!response.ok)throw Error('Не удалось загрузить воронки');
- const data=await response.json();
- if(data.user_id!==id||!Array.isArray(data.runs))throw Error('Не удалось загрузить воронки');
- return data.runs;
-}
-function bindFunnelPanel(pane,id){
- const panel=pane.querySelector('[data-funnels]');
- if(!panel)return;
- const content=panel.querySelector('[data-funnel-content]');
- let loaded=false;
- async function load(){
-   if(!panel.open||!panel.isConnected||loaded)return;
-   loaded=true;
-   content.innerHTML='<p class="muted" role="status">Загружаю воронки…</p>';
-   if(funnelRequest?.id!==id){
-     resetFunnelRequest();
-     const controller=new AbortController();
-     funnelRequest={id,controller,promise:requestFunnelRuns(id,controller.signal)};
-   }
-   const request=funnelRequest;
-   try{
-     const runs=await request.promise;
-     if(!panel.isConnected||request.controller.signal.aborted)return;
-     content.innerHTML=runs.length?runs.map((run,index)=>{
-       const title=run.sequence_name||run.sequence_code||'Цепочка';
-       const status=Object.hasOwn(runStates,run.status)?runStates[run.status]:run.status;
-       const platform=Object.hasOwn(botPlatforms,run.platform)?botPlatforms[run.platform]:'';
-       const info=[platform,run.sequence_version!=null?'Версия '+run.sequence_version:'',status,
-         run.started_at?'Старт '+progressDate.format(new Date(run.started_at)):'',run.finished_at?'Окончание '+progressDate.format(new Date(run.finished_at)):''].filter(Boolean).join(' · ');
-       const steps=run.steps.map((step,i)=>funnelStep(step,run,i));
-       return '<section class="board-funnel-run"><h4>'+escapeHTML(title)+'</h4><p class="muted">'+escapeHTML(info)+'</p>'+
-         (progressStrip('bot-run-'+index,title,steps)||'<p class="muted">Шаги этой версии не найдены</p>')+'</section>';
-     }).join(''):'<p class="muted">Запусков воронок пока нет</p>';
-     bindProgressStrips(content);
-   }catch(error){
-     if(request.controller.signal.aborted||!panel.isConnected)return;
-     if(funnelRequest===request)funnelRequest=null;
-     loaded=false;
-     content.innerHTML='<p class="muted" role="alert">'+escapeHTML(error.message)+'</p><button class="control" type="button">Повторить</button>';
-     content.querySelector('button').addEventListener('click',load);
-   }
- }
- panel.addEventListener('toggle',load);
- if(panel.open)load();
 }
 function coursesPanel(p){
  const draft=accessDrafts.get(p.id);
@@ -998,12 +906,12 @@ function renderGeneralDetail(pane,user,previous){
      .filter(account=>account.platform==='telegram'||account.platform==='max')
      .map(account=>[account.platform,account.subscription_status])),
  };
- const leadInfo=section('В боте',leadFacts(facts).map(fact=>item(fact)).join(''),
+ const source=row?.first_source||user.attribution?.[0]?.source||user.attribution?.[0]?.utm_source;
+ const leadInfo=section('В боте',leadFacts(facts).map(fact=>item(fact)).join('')+(source?item('Источник',source):''),
    '<a class="control" href="/admin/marketing?user='+encodeURIComponent(user.id)+'">Путь в маркетинге</a>');
  const used=['first_seen_at','product_progress'];
  const groups={
-   overview:(buyer?sections.source+leadInfo+funnelPanel(pane,p.id,false):
-     funnelPanel(pane,p.id,true)+leadInfo+sections.source)+clientTagPanel(user)+notesPanel(p.id)+supplementaryPanel(user,used),
+   overview:leadInfo+sections.source+clientTagPanel(user)+notesPanel(p.id)+supplementaryPanel(user,used),
    journeys:'<section data-journeys></section>',
    course:sections.courses,
    access:accessPanel(p)+manualApplicationPanel(p)+offerPanel(p)+contactsPanel(p,user),
@@ -1016,7 +924,6 @@ function renderGeneralDetail(pane,user,previous){
  mountChat(pane,p.id);
  mountManualApplications(pane,p.id);
  mountCurrentOffers(pane,p.id);
- bindFunnelPanel(pane,p.id);
  if(tab==='journeys')window.BoardJourneys.mount(pane.querySelector('[data-journeys]'),p.id);
 }
 function renderDetail(){
@@ -1045,7 +952,7 @@ function renderDetail(){
  const paid=section('История оплат',p.payments.map(x=>item(x.title,dm(x.date),'<strong class="row-total">'+nfmt.format(x.amount)+' '+escapeHTML(x.currency==='RUB'?'₽':x.currency)+'</strong>')).join(''));
  const closeout=p.archived?section('В архиве','',archive):p.canClose&&!pending(p).length?section('Можно завершить','<p class="muted">Все дни пройдены. Можно убрать карточку из активных.</p>',archive):'';
  const modules={
-   overview:()=>finance+closeout+tasksPanel(p)+funnelPanel(pane,p.id,false)+notesPanel(p.id)+consultationPanel(p)+
+   overview:()=>finance+closeout+tasksPanel(p)+notesPanel(p.id)+consultationPanel(p)+
      clientTagPanel(user)+supplementaryPanel(user)+(p.archived||closeout?'':'<div class="archive-action">'+archive+'</div>'),
    journeys:()=>'<section data-journeys></section>',
    course:()=>coursesPanel(p),
@@ -1063,7 +970,6 @@ function renderDetail(){
  mountChat(pane,p.id);
  mountManualApplications(pane,p.id);
  mountCurrentOffers(pane,p.id);
- bindFunnelPanel(pane,p.id);
  if(tab==='journeys')window.BoardJourneys.mount(pane.querySelector('[data-journeys]'),p.id);
 }
 function say(text){
@@ -1076,7 +982,7 @@ async function openCard(id,focusTasks,fromRegistry=false){
  const changed=selected!==id;
  if(changed){
    if(!fromRegistry)registryReturn=null;
-   generalProfiles.clear();resetFunnelRequest();
+   generalProfiles.clear();
  }
  selected=id;
  if(focusTasks)tab='overview';
@@ -1464,8 +1370,7 @@ document.addEventListener('click',event=>{
   if(d.action==='archive'||d.action==='restore')showModal(d.action,d.action==='archive'?'Архивировать клиента':'Вернуть клиента', '<p class="subtitle">История платежей и заметок сохраняется.</p>');
   if(b.id==='refresh'){
     window.BoardCourseProgress?.reset();
-    resetFunnelRequest();
-    if(window.BoardReconciliation?.active||window.BoardRegister?.active)location.reload();
+    if(window.BoardReconciliation?.active||window.BoardRegister?.active||boardParams.get('view')==='journeys')location.reload();
     else if(filter==='leads')attempt(async()=>{
       const id=selected;
       const cardRefresh=refresh().then(()=>{
@@ -1574,7 +1479,7 @@ q('#dialog-form').addEventListener('submit',event=>{
   }finally{if(dialogVersion===version)buttons.forEach(button=>button.disabled=false);}
  });
 });
-if(!window.BoardReconciliation?.active && !window.BoardRegister?.active){
+if(!window.BoardReconciliation?.active && !window.BoardRegister?.active && boardParams.get('view')!=='journeys'){
  if(boardParams.get('view')==='registry'){
    peopleForm.elements.scope.value='registry';
    peopleForm.elements.q.value=boardParams.get('q')||'';

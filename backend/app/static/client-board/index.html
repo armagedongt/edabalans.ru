@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CRM</title><link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg"><link rel="stylesheet" href="/assets/site-typography.css"><link rel="stylesheet" href="/admin/client-board/static/styles.css?v=20261227-compact-board"><link rel="stylesheet" href="/admin/client-board/static/personal-offer.css?v=20261212-create-client"><link rel="stylesheet" href="/admin/client-board/static/register.css?v=20261212-create-client"><link rel="stylesheet" href="/admin/static/admin-workspaces.css?v=20261212-create-client"></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CRM</title><link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg"><link rel="stylesheet" href="/assets/site-typography.css"><link rel="stylesheet" href="/admin/client-board/static/styles.css?v=20261227-board-tables"><link rel="stylesheet" href="/admin/client-board/static/personal-offer.css?v=20261212-create-client"><link rel="stylesheet" href="/admin/client-board/static/register.css?v=20261212-create-client"><link rel="stylesheet" href="/admin/static/admin-workspaces.css?v=20261212-create-client"></head>
 <body>
 <header class="bar" data-admin-header>
   <div class="bar-inner" data-admin-header-row>
@@ -7,7 +7,7 @@
     <nav class="bar-actions" data-admin-tools aria-label="Рабочие разделы">
       <button type="button" class="control notification-trigger" data-admin-icon data-action="notifications" aria-label="Уведомления" title="Уведомления"><span data-icon="bell"></span><span id="notification-count" class="badge" hidden></span></button>
       <button type="button" class="control board-quick" data-action="offer-new" title="Персональная ссылка" aria-label="Персональная ссылка"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#external-link"/></svg><span class="tool-label">Ссылка</span></button>
-      <button type="button" class="control board-quick" id="board-journeys-open" aria-haspopup="dialog" aria-label="Переходы" title="Переходы"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#arrow-right"/></svg><span class="tool-label">Переходы</span></button>
+      <button type="button" class="control board-quick" id="board-journeys-open" aria-label="Переходы" title="Переходы"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#arrow-right"/></svg><span class="tool-label">Переходы</span></button>
       <a class="control board-quick" href="/admin/client-board/?view=sales" data-board-view="sales" aria-haspopup="dialog" aria-label="Продажи" title="Продажи"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chart-column"/></svg><span class="tool-label">Продажи</span></a>
       <a class="control board-quick" href="/admin/client-board/?view=reconciliation" data-board-view="reconciliation" aria-label="Непонятки" title="Непонятки"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg><span class="tool-label">Непонятки</span><span class="board-count" data-reconciliation-count hidden></span></a>
       <a class="control add-person" data-admin-terminal data-admin-icon href="/admin/client-board/?view=create" data-board-view="create" aria-label="Добавить человека" title="Добавить человека"><span data-icon="plus"></span></a>
@@ -33,10 +33,10 @@
     <section class="detail" id="detail" aria-label="Карточка клиента"></section>
   </div>
 </main>
-<dialog id="board-journeys" aria-labelledby="board-journeys-title">
-  <header class="dialog-title"><h2 id="board-journeys-title">Переходы</h2><form method="dialog"><button class="control" aria-label="Закрыть">×</button></form></header>
+<main id="board-journeys" hidden>
+  <div class="section-head"><h2>Переходы</h2><a class="control" href="/admin/client-board/">К списку клиентов</a></div>
   <div data-journeys></div>
-</dialog>
+</main>
 <main id="board-reconciliation" hidden></main>
 <main id="board-register" hidden></main>
 <dialog class="board-offer-dialog board-people-dialog" id="board-people-filters" aria-labelledby="board-people-title">
@@ -81,6 +81,6 @@
 <script src="/admin/client-board/static/chat.js"></script>
 <script src="/admin/client-board/static/course-progress.js"></script>
 <script src="/admin/client-board/static/lead-inbox.js?v=20261212-create-client"></script>
-<script src="/admin/client-board/static/journeys.js?v=20261227"></script>
-<script src="/admin/client-board/static/app.js?v=20261227-compact-board"></script>
+<script src="/admin/client-board/static/journeys.js?v=20261227-board-tables"></script>
+<script src="/admin/client-board/static/app.js?v=20261227-board-tables"></script>
 </body></html>

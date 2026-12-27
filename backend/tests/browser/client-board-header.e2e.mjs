@@ -67,7 +67,7 @@ const server=createServer(async(req,res)=>{
  if(req.method!=='GET')return reply({detail:'Просмотр без записи'},'application/json',405);
  if(url.pathname===`/admin/api/users/${registryPerson}/course-accesses`){courseReads.push(registryPerson);return reply({courses:[registryCourse]});}
  if(url.pathname===board+'api')return reply({clients:[roster],leadCount:1,today,paymentNotifications:[]});
- if(url.pathname===board+'api/leads')return reply([people[lead]]);
+ if(url.pathname===board+'api/leads')return reply([{...people[lead],first_source:'Telegram-канал · Органические упоминания',first_bot_start:'2026-09-27T11:37:44Z',subscriptions:{telegram:'subscribed'}}]);
  if(url.pathname==='/admin/api/users'){
   registrySearches.push(Object.fromEntries(url.searchParams));
   return reply(url.searchParams.get('offset')==='0' ? Array.from({length:26},(_,index)=>({id:`synthetic-${index}`,display_name:`Запись ${index+1}`})) : [people[registryPerson]]);
@@ -117,20 +117,39 @@ const server=createServer(async(req,res)=>{
  if(url.pathname.endsWith('/payment-products')||url.pathname.endsWith('/resources'))return reply([]);
  if(url.pathname==='/admin/api/crm/journeys'){
   const personal=url.searchParams.get('user_id');
-  const event={id:'fixture',occurred_at:'2026-12-27T06:10:20Z',direction:'page',platform:'tg',
-    post_title:'Пост <тест>',target_url:'/blog?i=private-fixture',active_seconds:30,depth_percent:50};
-  return reply({items:[personal?{...event,user_id:personal,user_name:'Тест'}:{...event,visitor_status:'returning'}],next_cursor:null});
+  const feed=url.searchParams.get('feed');
+  const data=[
+    {id:'fixture',occurred_at:'2026-12-27T06:10:20Z',direction:'page',platform:'tg',
+     post_title:'Пост <тест>',target_url:'/blog?i=private-fixture',active_seconds:30,depth_percent:50,
+     source:'Telegram',lead_source:'Органические упоминания',click_count:1},
+    {id:'two',occurred_at:'2026-12-26T14:10:10Z',direction:'out',platform:'max',post_number:258,
+     post_title:'Как хотеть сладкого чуть меньше',target_url:'/',active_seconds:65,depth_percent:44,click_count:3,
+     pages:[{target_url:'/',active_seconds:45,depth_percent:40},{target_url:'/blog',active_seconds:20,depth_percent:55}]},
+    {id:'three',occurred_at:'2026-12-26T10:00:00Z',direction:'in',event_type:'start_first',platform:'tg',
+     post_number:259,post_title:'Сделайте похудение проще',target_url:'https://t.me/Fitness_Talks_bot'}
+  ];
+  const platform=url.searchParams.get('platform');
+  const items=data.filter(row=>(!platform||row.platform===platform)&&(feed!=='site'||row.direction!=='in'))
+    .map((row,i)=>({...row,...personal||i?{user_id:personal||buyer,user_name:people[personal||buyer].display_name}:{visitor_status:'returning'}}));
+  return reply({items,next_cursor:null});
  }
- if(url.pathname==='/admin/api/crm/journeys/'+buyer+'/funnels'){
-  return reply({user_id:buyer,runs:[{title:'Цепочка',version:8,platform:'tg',steps:[
-    {code:'W1',title:'Приветствие',stage:'entry',status:'sent',links:[{url:'/blog?i=private-fixture',clicked:true}]},
-    ...Array.from({length:24},()=>({status:'empty'}))
-  ]}]});
+ if(url.pathname.endsWith('/funnels')){
+  const id=url.pathname.split('/').at(-2);
+  const names=['Навигация','Кружок','Приглашение к статье','Дневник питания','Два типа людей','Не надо всё и сразу!','Второй живот в подарок','Пирамида похудения','12 действий'];
+  const steps=names.map((title,i)=>({title,code:'W'+(i<3?i+1:i+2),stage:i<3?'entry':i<7?'day1':i===7?'day2':'day3',
+    status:i===3?'reminder':i===4||i===5?'skipped':i>6?'pending':'sent',
+    skip_confirmed:i===4||i===5,reason:i===4||i===5?'Статья открыта':null,
+    occurred_at:i<4||i===6?'2026-12-27T06:10:20Z':null,
+    links:i===0||i===2?[{url:'/blog?i=private-fixture',clicked:true}]:[]}));
+  return reply({user_id:id,runs:[
+    {title:'Основная воронка',version:8,platform:'tg',opened:true,steps:[...steps,...Array.from({length:11},()=>({status:'empty'}))]},
+    {title:'Первые четыре дня',archived:true,version:7,platform:'tg',steps:steps.slice(0,3)}
+  ]});
  }
  if(url.pathname==='/admin/api/navigation')return reply({modules:[{admin_catalog:[{category:'clients',order:10,url:board,label:'Доска клиентов',hub_label:'CRM',icon:'☷'}]}]});
  if(url.pathname.startsWith('/admin/api/')||url.pathname.startsWith(board+'api/'))return reply([]);
  const fonts={'manrope-cyrillic.woff2':'fonts/manrope-cyrillic-v1.woff2','manrope-latin.woff2':'fonts/manrope-latin-v1.woff2'};
- const relative=url.pathname===board?'client-board/index.html':url.pathname==='/assets/brain-logo.png'?'homepage-preview/favicon-no-outline.png':
+ const relative=url.pathname.endsWith('/telegram-plane.svg')?'intensive/assets/roadmap/telegram-plane.svg':url.pathname.endsWith('/max-logo.png')?'max-logo.png':url.pathname===board?'client-board/index.html':url.pathname==='/assets/brain-logo.png'?'homepage-preview/favicon-no-outline.png':
   fonts[path.basename(url.pathname)]||url.pathname.replace(/^\/(?:admin\/client-board\/static\/|admin\/static\/|assets\/)/,url.pathname.startsWith(board+'static/')?'client-board/':'');
  const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.mjs':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
  try{reply(await readFile(path.join(staticRoot,relative)),mime[path.extname(relative)]||'application/octet-stream');}
@@ -138,7 +157,7 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(resolve=>server.listen(Number(preview)||0,'127.0.0.1',resolve));
 const url='http://127.0.0.1:'+server.address().port+'/admin/client-board/';
-if(preview){console.log(url+'?user='+buyer);await new Promise(()=>{});}
+if(preview){console.log(url+'?user='+buyer+'&tab=journeys');await new Promise(()=>{});}
 const {chromium,webkit}=await import(process.env.PLAYWRIGHT_MODULE_URL||'playwright');
 const output=process.env.QA_OUT;
 if(output)await mkdir(output,{recursive:true});
@@ -189,18 +208,21 @@ try {
     }
     if(width===390||width===1440){
      await head.getByRole('button',{name:'Переходы',exact:true}).click();
-     const feed=page.getByRole('dialog',{name:'Переходы'});
+     const feed=page.locator('#board-journeys');
      await feed.getByText('Повторный визит · человек не определён').waitFor();
      assert.match(await feed.innerText(),/09:10:20/);
-     assert.equal(await feed.locator('.journey-row a').getAttribute('href'),new URL('/blog',url).href);
+     assert.equal(await feed.locator('.journey-row a').first().getAttribute('href'),new URL('/blog',url).href);
      await feed.getByRole('button',{name:'Каналы'}).click();
-     await feed.locator('.journey-row').waitFor();
-     await page.keyboard.press('Escape');
+     await feed.locator('.journey-row').first().waitFor();
+     await feed.getByRole('button',{name:'MAX',exact:true}).click();
+     await feed.getByText('Как хотеть сладкого чуть меньше').waitFor();
+     await page.goBack();
      await nav.getByRole('button',{name:'Воронки'}).click();
      const card=page.locator('#detail [data-journeys]');
-     await card.locator('[data-progress-step="1"]').click();
-     assert.equal(await card.locator('[data-progress-step]').count(),25);
-     assert.match(await card.locator('.progress-tip').innerText(),/Переход подтверждён/);
+     await card.locator('[data-progress-step="1"]').first().click();
+     assert.equal(await card.locator('[data-runs] section.card .progress-step').count(),20);
+     assert.equal(await card.locator('input[type=search]').count(),0);
+     assert.match(await card.locator('.progress-tip').first().innerText(),/Переход подтверждён/);
      await nav.getByRole('button',{name:'Обзор'}).click();
     }
     if(width===1440){
@@ -285,10 +307,9 @@ try {
      await page.goto(url+'?user='+registryPerson+'&from=registry&q=previous');
      await nav.waitFor();
      await page.locator('[data-filter=leads]').click();
-     const leadRuns=page.waitForResponse(response=>new URL(response.url()).pathname===`/bot-api/users/${lead}/runs`);
      await page.locator('#clients').getByText(people[lead].display_name,{exact:true}).click();
      await page.waitForURL(target=>target.searchParams.get('user')===lead);
-     await (await leadRuns).finished();
+     await page.getByText('В боте',{exact:true}).first().waitFor();
      assert.equal(new URL(page.url()).searchParams.has('from'),false);
      assert.notEqual(new URL(page.url()).searchParams.get('q'),'previous');
      await page.goto(url+'?user='+buyer+'&from=registry&q=ordinary#course-access');
@@ -499,8 +520,8 @@ try {
      assert(Math.abs(listTop-headerBottom)<1);
      await page.setViewportSize({width,height:900});
      await page.goto(url+'?filter=leads&user='+lead);
-     await page.locator('.board-funnels[open]').waitFor();
-     assert.equal(await page.locator('#detail .section-card').first().getAttribute('data-funnels'),'');
+     await page.getByText('В боте',{exact:true}).first().waitFor();
+     assert.equal(await page.locator('.board-funnels').count(),0);
      await page.getByText('Просмотрено до 64% текста',{exact:false}).waitFor();
      await page.getByText('Прокрутка до 35%',{exact:false}).waitFor();
      assert.ok(await page.getByText('Объявление: 123456',{exact:false}).isVisible());

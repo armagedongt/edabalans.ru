@@ -90,14 +90,14 @@ def test_funnel_receipts_and_conditional_steps(db):
         "create table tg_sequence_runs(id,contact_id,sequence_version_id,started_at)",
         "create table tg_contacts(id,user_id,bot_instance_id)",
         "create table tg_bot_instances(id,code)",
-        "create table tg_sequence_versions(id,sequence_id,version_no)",
+        "create table tg_sequence_versions(id,sequence_id,version_no,status)",
         "create table tg_sequences(id,code,name)",
         "create table tg_sequence_steps(step_key,label,configuration,content_item_id,sequence_version_id,enabled,kind,position)",
         "create table tg_content_items(id,code,body_source)",
         "create table tg_step_deliveries(run_id,step_key,status,sent_at,error_message)",
         "insert into tg_sequence_runs values('r','c','v','2026-01-01')",
         "insert into tg_bot_instances values('b','max')",
-        "insert into tg_sequence_versions values('v','s',8)",
+        "insert into tg_sequence_versions values('v','s',8,'published')",
         "insert into tg_sequences values('s','welcome_intensive','Главная')",
         "insert into tg_step_deliveries values('r','W6N','sent','2026-01-01 03:00:00',null)",
     ]:
@@ -114,7 +114,8 @@ def test_funnel_receipts_and_conditional_steps(db):
                                  metadata_json={"run_id": "r", "family": "diary"}))
     db.flush()
     result = funnels(db, user.id)[0]
-    assert len(result["steps"]) == 25
+    assert len(result["steps"]) == 20
+    assert result["archived"] is False
     assert [x["status"] for x in result["steps"][:5]] == ["sent", "sent", "sent", "skipped", "reminder"]
     assert result["steps"][4]["code"] == "W6N"
     assert [x["code"] for x in result["history"]] == ["W3", "W4"]
