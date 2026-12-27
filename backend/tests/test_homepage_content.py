@@ -111,7 +111,7 @@ def test_initial_homepage_keeps_the_accepted_html_without_client_content_fetch(c
     response = client.get("/preview/homepage-release-candidate")
     assert response.status_code == 200
     # Accepted shell includes analytics, shared frames and the reviewed lower-page rhythm.
-    assert hashlib.sha256(response.text.encode()).hexdigest() == "e8f08da2c6d5df2df937f6f72308e96adfce83e25ef60c88a9d3c5ddedee2806"
+    assert hashlib.sha256(response.text.encode()).hexdigest() == "942d6825c3b0b0b330b79c97b37d085382a919502caf374c61621ea4dc62629b"
     assert response.text.count('Разобрал 800 дневников питания!') == 1
     assert response.text.count('id="reader-channel-homepage"') == 1
     for anchor in ("reviews-featured", "review-lyubov", "review-dasha", "review-sveta"):
