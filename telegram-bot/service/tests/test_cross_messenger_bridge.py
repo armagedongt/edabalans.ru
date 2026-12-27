@@ -195,6 +195,30 @@ def test_telegram_practice_message_is_mirrored_once_with_its_reply_parent():
         assert delivery.status == "delivered"
 
 
+def test_channel_archive_failure_does_not_block_bridge(monkeypatch):
+    from app import channel_archive
+
+    def fail(*args):
+        raise RuntimeError("Archive unavailable")
+
+    monkeypatch.setattr(channel_archive, "_store", fail)
+    monkeypatch.setattr(main_module.settings, "telegram_channel_id", channel_archive.CHANNEL)
+    sender = FakeMaxSender()
+    monkeypatch.setattr(main_module, "bridge_max_client", sender)
+    with make_session() as session:
+        session.add(MessagingBridgePair(
+            key="archive-test", status="active", telegram_channel_id=channel_archive.CHANNEL,
+            max_channel_id="101", telegram_practice_chat_id="-10002", max_practice_chat_id="102",
+        ))
+        session.commit()
+        update = {"update_id": 101, "channel_post": {
+            "message_id": 20, "chat": {"id": int(channel_archive.CHANNEL)}, "text": "Практика дня",
+        }}
+        main_module.process_update(update, session)
+        main_module.process_update(update, session)
+        assert sender.sent == [("101", "Практика дня", None)]
+
+
 def test_telegram_channel_post_keeps_author_text_without_chat_label():
     with make_session() as session:
         pair = MessagingBridgePair(

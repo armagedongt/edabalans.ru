@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app import editor_pilot, main
+from app import channel_archive, editor_pilot, main
 from app.database import Base, get_db, make_engine
 from app.engine import advance_run, start_run
 from app.max import MaxClient
@@ -55,6 +55,55 @@ def test_funnel_posts_are_isolated_and_read_only(tmp_path, monkeypatch):
     assert data["revision"] == 4 and data["source"]["text"] == updated["text"]
     assert data["source"]["entities"] == updated["entities"]
     assert client.get(url, params={"channel_id": second}, auth=auth).json()["source"]["text"] == "Другой"
+
+
+def test_main_channel_history_and_search(tmp_path, monkeypatch):
+    engine = make_engine(f"sqlite:///{tmp_path / 'archive.sqlite'}")
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr(main.settings, "telegram_channel_id", "@Fitness_Talks")
+    monkeypatch.setattr(main.settings, "admin_username", "pilot")
+    monkeypatch.setattr(main.settings, "admin_password", "local")
+    monkeypatch.setattr(main, "process_cross_messenger_telegram_update", lambda *args: {"ok": True})
+
+    def database():
+        with Session(engine) as session:
+            yield session
+
+    monkeypatch.setitem(main.app.dependency_overrides, get_db, database)
+    client = TestClient(main.app)
+    url = "/bot-api/editor-pilot/channel"
+    auth = ("pilot", "local")
+    with Session(engine) as session:
+        session.add(BotInstance(code="test", username="test", display_name="Test", token_env_name="TEST"))
+        snapshot = {"channel_id": channel_archive.CHANNEL, "observed_at": "2026-12-27T09:00:00+03:00",
+                    "items": [{"message_id": 258, "url": "https://t.me/Fitness_Talks/258", "text": "Раньше"}]}
+        assert channel_archive.import_snapshot(session, snapshot) == 1
+        assert channel_archive.import_snapshot(session, snapshot) == 0
+        session.commit()
+        for revision, text, trusted, channel in [
+            (10, "Старый", True, channel_archive.CHANNEL),
+            (12, "Новый", True, channel_archive.CHANNEL),
+            (12, "Повтор", True, channel_archive.CHANNEL),
+            (11, "Опоздавший", True, channel_archive.CHANNEL),
+            (2, "После паузы", True, channel_archive.CHANNEL),
+            (13, "Чужой", True, "-10011"),
+            (14, "Подделка", False, channel_archive.CHANNEL),
+        ]:
+            post = {"chat": {"id": int(channel)}, "message_id": 258, "caption": text,
+                    "edit_date": 200 if revision == 2 else 100,
+                    "caption_entities": [{"type": "text_link", "offset": 0, "length": 2, "url": "https://example.test"}],
+                    "photo": [{"file_id": "photo"}], "reply_markup": {"inline_keyboard": [[{"text": "Кнопка", "url": "https://example.test/one"}]]}}
+            main.process_update({"update_id": revision, "edited_channel_post": post}, session,
+                                telegram_source_trusted=trusted)
+    assert client.get(url).status_code in (401, 403)
+    result = client.get(url, params={"message_id": 258}, auth=auth).json()
+    assert result["source"]["caption"] == "После паузы"
+    assert result["source"]["photo"] == [{"file_id": "photo"}]
+    assert [entry["revision"] for entry in result["history"]] == [2, 12, 11, 10, 0]
+    assert client.get(url, params={"message_id": 258, "revision": 0}, auth=auth).json()["origin"] == "public_snapshot"
+    assert client.get(url, params={"q": "КНОПКА"}, auth=auth).json()["items"][0]["message_id"] == 258
+    assert client.get(url, params={"q": "Старый"}, auth=auth).json()["items"] == []
+    assert client.get(url, params={"message_id": 999}, auth=auth).status_code == 404
 
 
 def test_pilot_webhook_preview_apply_and_rollback(tmp_path, monkeypatch):

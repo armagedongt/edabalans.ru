@@ -26,7 +26,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app import editor_channel_reader, editor_media, editor_pilot
+from app import channel_archive, editor_channel_reader, editor_media, editor_pilot
 from app.strength_delivery import router as strength_delivery_router
 from app.customer_lifecycle import reconcile_masterclass_presale_runs, stop_presale_runs_from_purchase_events, stop_runs_for_contact
 from app.database import Base, SessionLocal, engine, get_db
@@ -1138,6 +1138,7 @@ def process_update(update: dict, session: Session, *, telegram_source_trusted: b
     if editor_result is not None:
         return editor_result
     if telegram_source_trusted:
+        channel_archive.observe(session, update, settings.telegram_channel_id)
         cross_messenger_result = process_cross_messenger_telegram_update(session, update, bridge_max_client)
         if cross_messenger_result is not None:
             return cross_messenger_result
@@ -1644,6 +1645,19 @@ def _pilot_max_adapter() -> MaxClient:
 def _pilot_enabled() -> None:
     if not (settings.telegram_editor_channel_id or settings.telegram_mtproto_api_id or settings.telegram_mtproto_api_hash):
         raise HTTPException(404)
+
+
+@app.get("/bot-api/editor-pilot/channel", dependencies=[Depends(require_admin)])
+def editor_channel_archive(
+    q: str = Query("", max_length=160), message_id: int | None = Query(None, ge=1),
+    revision: int | None = Query(None, ge=0), limit: int = Query(30, ge=1, le=100),
+    before: int | None = Query(None, ge=1), session: Session = Depends(get_db),
+) -> dict:
+    if message_id is not None:
+        return channel_archive.read(session, message_id, revision)
+    if revision is not None:
+        raise HTTPException(422, "Для версии нужен номер поста.")
+    return channel_archive.search(session, q, before, limit)
 
 
 @app.get("/bot-api/editor-pilot/source", dependencies=[Depends(require_admin)])
