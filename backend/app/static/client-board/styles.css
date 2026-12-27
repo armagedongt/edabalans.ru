@@ -579,3 +579,28 @@ header.bar[data-admin-header] .admin-workspaces>summary h1{color:inherit}
   .contact-actions{grid-column:2}
   .contact-line > span{overflow-wrap:anywhere;white-space:normal}
 }
+
+#board-journeys {width:min(980px,calc(100% - 24px));max-height:90dvh;overflow:auto}
+[data-journeys] {min-width:0;overflow-wrap:anywhere}
+[data-journeys] .journey-tabs {margin:14px 0 8px}
+.journey-filter,.journey-pages {display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.journey-filter label {display:grid;gap:4px;flex:1 1 124px;min-width:0;margin:0;font-size:12px}
+.journey-filter :is(input,select) {box-sizing:border-box;width:100%;min-width:0;padding:7px;background:white;border:1px solid var(--blue-line);border-radius:8px;font:inherit;font-size:14px;color:var(--ink)}
+.journey-row {padding:12px 0;border-top:1px solid var(--line);line-height:1.55}
+.journey-row summary,.board-funnel-run summary {cursor:pointer;color:var(--blue)}
+.journey-pages {justify-content:space-between;margin-top:12px}
+.journey-stages {display:grid;grid-template-columns:repeat(var(--step-count),minmax(0,1fr));gap:2px;font-size:11px;color:var(--muted)}
+.journey-stages span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+[data-journeys] .progress-step.progress-error {background:#ffe3e0;color:#9e3326;border-color:#efb6af}
+[data-journeys] .progress-tip {overflow-wrap:anywhere}
+[data-journeys] .board-funnel-run {padding:12px 0}
+@media(max-width:430px){
+  header.bar[data-admin-header] .bar-inner [data-admin-tools] .notification-trigger {width:var(--admin-tool-height)}
+  header.bar[data-admin-header] .bar-inner [data-admin-tools] .board-quick {width:var(--admin-tool-height);min-width:0;padding:0;gap:0}
+  header.bar[data-admin-header] .bar-inner [data-admin-tools] .board-quick:has(.board-count) {position:relative}
+  header.bar[data-admin-header] .bar-inner [data-admin-tools] .board-count {position:absolute;inset:-4px -3px auto auto;min-width:14px;height:14px;font-size:9px}
+}
+@media(max-width:560px){
+  #workspace .person-tabs {grid-template-columns:repeat(4,minmax(0,1fr))}
+  #board-journeys {width:100%;max-width:none;max-height:100dvh;height:100dvh;border:0;border-radius:0}
+}

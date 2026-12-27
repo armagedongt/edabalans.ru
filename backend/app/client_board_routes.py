@@ -118,7 +118,7 @@ def board_page(request: Request, credentials=Depends(security)):
 
 @router.get("/static/{name}")
 def board_asset(
-    name: Literal["app.js", "chat.js", "course-progress.js", "lead-inbox.js", "styles.css", "reconciliation.js", "register.js", "register.css", "personal-offer.js", "personal-offer.css", "max-logo.png", "telegram-plane.svg", "manrope-cyrillic.woff2", "manrope-latin.woff2"],
+    name: Literal["app.js", "journeys.js", "chat.js", "course-progress.js", "lead-inbox.js", "styles.css", "reconciliation.js", "register.js", "register.css", "personal-offer.js", "personal-offer.css", "max-logo.png", "telegram-plane.svg", "manrope-cyrillic.woff2", "manrope-latin.woff2"],
     _: str = Depends(require_admin),
 ):
     paths = {

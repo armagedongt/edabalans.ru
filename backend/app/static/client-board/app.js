@@ -20,7 +20,7 @@ const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true">' + svgPaths[n
 document.querySelectorAll('[data-icon]').forEach(n => { n.innerHTML=icon(n.dataset.icon); });
 const base='/admin/client-board';
 const names = {tg:'Telegram',max:'MAX'};
-const tabs = {overview:'Обзор',course:'Курсы',access:'Доступы',payments:'Оплаты',materials:'Разборы и файлы',chat:'Чат с ботом'};
+const tabs = {overview:'Обзор',journeys:'Воронки и переходы',course:'Курсы',access:'Доступы',payments:'Оплаты',materials:'Разборы и файлы',chat:'Чат с ботом'};
 const q=s=>document.querySelector(s);
 const escapeHTML = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nfmt = new Intl.NumberFormat('ru-RU');
@@ -680,7 +680,7 @@ function tasksPanel(p){
   }).join(''):(signals?'':'<p class="muted">Открытых уведомлений нет</p>'))+history,'<button type="button" class="control" data-action="remind">'+icon('plus')+'Добавить</button>','tasks');
 }
 
-const progressStates={complete:'Завершён',started:'В работе',late:'В работе больше 48 часов',
+const progressStates={error:'Ошибка доставки',complete:'Завершён',started:'В работе',late:'В работе больше 48 часов',
  open:'Доступен к открытию',locked:'Закрыт',unknown:'Статус не зафиксирован'};
 const progressDate=new Intl.DateTimeFormat('ru-RU',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Moscow'});
 function progressStrip(id,label,steps){
@@ -771,7 +771,7 @@ const runStates={
  error:'Ошибка',branch_pending:'Ожидает перехода в другую цепочку',
 };
 const liveRunStates=new Set(['active','waiting','paused','branch_pending']);
-const botPlatforms={telegram:'Telegram',max:'MAX'};
+const botPlatforms={telegram:'Telegram',tg:'Telegram',max:'MAX'};
 let funnelRequest;
 function resetFunnelRequest(){
  funnelRequest?.controller.abort();
@@ -1004,6 +1004,7 @@ function renderGeneralDetail(pane,user,previous){
  const groups={
    overview:(buyer?sections.source+leadInfo+funnelPanel(pane,p.id,false):
      funnelPanel(pane,p.id,true)+leadInfo+sections.source)+clientTagPanel(user)+notesPanel(p.id)+supplementaryPanel(user,used),
+   journeys:'<section data-journeys></section>',
    course:sections.courses,
    access:accessPanel(p)+manualApplicationPanel(p)+offerPanel(p)+contactsPanel(p,user),
    payments:sections.payments,
@@ -1016,6 +1017,7 @@ function renderGeneralDetail(pane,user,previous){
  mountManualApplications(pane,p.id);
  mountCurrentOffers(pane,p.id);
  bindFunnelPanel(pane,p.id);
+ if(tab==='journeys')window.BoardJourneys.mount(pane.querySelector('[data-journeys]'),p.id);
 }
 function renderDetail(){
  const pane=q('#detail');
@@ -1045,6 +1047,7 @@ function renderDetail(){
  const modules={
    overview:()=>finance+closeout+tasksPanel(p)+funnelPanel(pane,p.id,false)+notesPanel(p.id)+consultationPanel(p)+
      clientTagPanel(user)+supplementaryPanel(user)+(p.archived||closeout?'':'<div class="archive-action">'+archive+'</div>'),
+   journeys:()=>'<section data-journeys></section>',
    course:()=>coursesPanel(p),
    access:()=>accessPanel(p)+manualApplicationPanel(p)+offerPanel(p)+contactsPanel(p,user),
    payments:()=>paid+(p.historicalSources?.length && window.BoardReconciliation
@@ -1061,6 +1064,7 @@ function renderDetail(){
  mountManualApplications(pane,p.id);
  mountCurrentOffers(pane,p.id);
  bindFunnelPanel(pane,p.id);
+ if(tab==='journeys')window.BoardJourneys.mount(pane.querySelector('[data-journeys]'),p.id);
 }
 function say(text){
   q('#toast').hidden=false;
