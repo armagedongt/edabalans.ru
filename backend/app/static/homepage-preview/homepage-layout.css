@@ -795,7 +795,7 @@ html.site-menu-open .homepage-layout .desktop-header {transform:translateY(-100%
  body.homepage-layout {
    --header-height:52px;
    --header-edge:clamp(16px,2.2vw,40px);
-   --header-brand-width:clamp(310px,33vw,440px);
+   --header-brand-width:clamp(275px,29vw,376px);
    --header-button:44px;
  }
  .homepage-layout .desktop-header,.homepage-layout .desktop-header.is-cta {
@@ -804,7 +804,7 @@ html.site-menu-open .homepage-layout .desktop-header {transform:translateY(-100%
    box-shadow:0 3px 12px #20324921;
  }
  .homepage-layout .desktop-header::before {
-   right:auto;width:calc(var(--header-brand-width) + clamp(24px,5vw,82px));
+   right:auto;width:calc(var(--header-brand-width) + clamp(24px,3.5vw,54px));
    background:linear-gradient(100deg,#ff4745,#ff6940 44%,#f4bd36 64%,#27aff5 98%);
  }
  .homepage-layout[data-header="diagonal"] .desktop-header::before {
@@ -822,7 +822,7 @@ html.site-menu-open .homepage-layout .desktop-header {transform:translateY(-100%
  .homepage-layout .desktop-header.is-cta .desktop-wordmark,.homepage-layout .desktop-header:not(.is-cta) .pinned-action {pointer-events:none}
  .homepage-layout .homepage-header-nav {
    display:flex;align-items:center;justify-content:center;flex:1;
-   padding-right:clamp(40px,30vw - 240px,316px);
+   padding-right:clamp(40px,34vw - 276px,360px);
    gap:clamp(16px,3vw,54px);color:white;white-space:nowrap;
    font:700 clamp(14px,1.3vw,17px)/1.4 var(--ed-font-body,Manrope,Arial,sans-serif);
  }
