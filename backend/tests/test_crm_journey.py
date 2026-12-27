@@ -1,0 +1,105 @@
+import os
+os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+from datetime import UTC, datetime
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.orm import Session
+
+from app.browser_journey_service import record_browser_event, resolve_browser
+from app.crm_journey_service import feed_items, funnels
+from app.database import Base
+from app.models import TelegramTrackingEvent, User
+
+
+@pytest.fixture
+def db():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        yield session
+
+
+def feed(db, kind="site", uid=None, platform=None, cursor=None, limit=50):
+    return feed_items(db, kind, uid, platform, None, None, "", cursor, limit)
+
+
+def test_returning_browser_and_progress(db):
+    row = resolve_browser(db, "test-secret", None)
+    sid = str(uuid4())
+    url = "https://похудение-это-есть.рф/blog/test?i=private"
+    record_browser_event(db, row, "browser_page", url, visit_id=sid, session_id=sid,
+                         attribution={"utm_source": "tg", "utm_medium": "ch", "utm_content": "1234"})
+    for seconds in (24, 11):
+        record_browser_event(db, row, "browser_progress", url, visit_id=sid, active_seconds=seconds,
+                             depth_percent=60)
+    record_browser_event(db, row, "browser_page", url, visit_id=str(uuid4()), session_id=sid)
+    db.flush()
+    pages = feed(db)["items"]
+    assert [item["visitor_status"] for item in pages] == ["returning", "anonymous"]
+    assert pages[1]["active_seconds"] == 24 and pages[1]["depth_percent"] == 60
+    assert "private" not in str(pages)
+    assert feed(db, "channel")["items"][0]["post_number"] == "1234"
+    assert not feed(db, "bot")["items"]
+
+
+def test_separate_platforms_and_personal_visits(db):
+    user = User(display_name="Test")
+    db.add(user)
+    db.flush()
+    row = resolve_browser(db, "test-secret", None)
+    row.user_id = user.id
+    sid = str(uuid4())
+    for i, path in enumerate(("/", "/blog/example")):
+        record_browser_event(db, row, "browser_page", "https://похудение-это-есть.рф"+path,
+                             visit_id=str(uuid4()), session_id=sid, active_seconds=10,
+                             attribution={"utm_source": "max", "utm_medium": "bot", "utm_content": "W3"} if not i else {})
+    db.add(TelegramTrackingEvent(user_id=user.id, event_type="start_repeat", occurred_at=datetime.now(UTC),
+        metadata_json={"channel_post": "123", "messenger": "max", "max_delivery_status": "sent", "raw_query": {"utm_source": "max"}}))
+    db.flush()
+    items = feed(db, "bot", user.id, "max")["items"]
+    assert [x["direction"] for x in items] == ["in", "out"]
+    assert items[1]["active_seconds"] == 20 and len(items[1]["pages"]) == 2
+    assert feed(db, "channel", user.id)["items"][0]["id"] == items[0]["id"]
+    assert feed(db, "bot", user.id, "tg")["items"] == []
+    first = feed(db, limit=1)
+    assert feed(db, cursor=first["next_cursor"])["items"][0]["id"] != first["items"][0]["id"]
+
+
+def test_funnel_receipts_and_conditional_steps(db):
+    user = User()
+    db.add(user)
+    db.flush()
+    for sql in [
+        "create table tg_sequence_runs(id,contact_id,sequence_version_id,started_at)",
+        "create table tg_contacts(id,user_id,bot_instance_id)",
+        "create table tg_bot_instances(id,code)",
+        "create table tg_sequence_versions(id,sequence_id,version_no)",
+        "create table tg_sequences(id,code,name)",
+        "create table tg_sequence_steps(step_key,label,configuration,content_item_id,sequence_version_id,enabled,kind,position)",
+        "create table tg_content_items(id,code,body_source)",
+        "create table tg_step_deliveries(run_id,step_key,status,sent_at,error_message)",
+        "insert into tg_sequence_runs values('r','c','v','2026-01-01')",
+        "insert into tg_bot_instances values('b','max')",
+        "insert into tg_sequence_versions values('v','s',8)",
+        "insert into tg_sequences values('s','welcome_intensive','Главная')",
+        "insert into tg_step_deliveries values('r','W6N','sent','2026-01-01 03:00:00',null)",
+    ]:
+        db.execute(text(sql))
+    db.execute(text("insert into tg_contacts values('c',:uid,'b')"), {"uid": user.id.hex})
+    for i, code in enumerate(("W5", "W6", "W6N", "W7", "W8", "W9", "W10", "W11")):
+        db.execute(text("insert into tg_sequence_steps values(:code,:code,'{}',null,'v',1,'MESSAGE',:pos)"),
+                   {"code": code, "pos": i})
+    for code in ("W1", "W2", "W3", "W3", "W4"):
+        db.add(TelegramTrackingEvent(user_id=user.id, event_type="campaign_direct_sent", occurred_at=datetime.now(UTC),
+                                     metadata_json={"post_code": code}))
+    db.add(TelegramTrackingEvent(user_id=user.id, event_type="campaign_skipped",
+                                 metadata_json={"run_id": "r", "family": "diary"}))
+    db.flush()
+    result = funnels(db, user.id)[0]
+    assert len(result["steps"]) == 25
+    assert [x["status"] for x in result["steps"][:5]] == ["sent", "sent", "sent", "skipped", "reminder"]
+    assert result["steps"][4]["code"] == "W6N"
+    assert [x["code"] for x in result["history"]] == ["W3", "W4"]
+    assert result["platform"] == "max"

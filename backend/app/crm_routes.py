@@ -829,6 +829,32 @@ class ReconciliationQuestionDecision(BaseModel):
     version: int = Field(ge=0)
 
 
+@router.get("/admin/api/crm/journeys")
+def admin_journeys(response: Response, feed: Literal["site", "bot", "channel"],
+                   user_id: uuid.UUID | None = None, platform: Literal["tg", "max"] | None = None,
+                   since: datetime | None = None, until: datetime | None = None,
+                   q: str = Query("", max_length=160), cursor: str | None = Query(None, max_length=100),
+                   limit: int = Query(50, ge=1, le=100), _: str = Depends(require_admin),
+                   db: Session = Depends(get_db)):
+    from app.crm_journey_service import feed_items
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return feed_items(db, feed, user_id, platform, since, until, q, cursor, limit)
+    except ValueError as exc:
+        raise HTTPException(422, "Invalid journey filter") from exc
+
+
+@router.get("/admin/api/crm/journeys/{user_id}/funnels")
+def admin_journey_funnels(user_id: uuid.UUID, response: Response, _: str = Depends(require_admin),
+                          db: Session = Depends(get_db)):
+    from app.crm_journey_service import funnels
+    from app.models import User
+    response.headers["Cache-Control"] = "private, no-store"
+    if not db.get(User, user_id):
+        raise HTTPException(404, "User not found")
+    return {"user_id": str(user_id), "runs": funnels(db, user_id)}
+
+
 @router.get("/admin/api/crm/reconciliation")
 def admin_reconciliation_questions(
     state: Literal["open", "deferred", "closed"] = "open",

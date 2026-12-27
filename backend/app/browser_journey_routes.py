@@ -22,7 +22,14 @@ class BrowserEventIn(BaseModel):
     transfer: str | None = Field(default=None, max_length=512)
     personal_token: str | None = Field(default=None, max_length=128)
     source_context: str | None = Field(default=None, max_length=160)
-    event: Literal["init", "page", "action"] = "init"
+    event: Literal["init", "page", "action", "progress"] = "init"
+    visit_id: str | None = Field(default=None, pattern=r"^[a-f0-9-]{36}$")
+    session_id: str | None = Field(default=None, pattern=r"^[a-f0-9-]{36}$")
+    active_seconds: int | None = Field(default=None, ge=0, le=86400)
+    depth_percent: int | None = Field(default=None, ge=0, le=100)
+    page_title: str = Field(default="", max_length=180)
+    referrer_host: str = Field(default="", max_length=255)
+    target_url: str = Field(default="", max_length=1500)
     page_url: str = Field(default="", max_length=1500)
     action: str | None = Field(default=None, max_length=80)
     accepted: bool = False
@@ -61,8 +68,13 @@ def browser_journey_event(body: BrowserEventIn, request: Request, response: Resp
     if body.accepted:
         row.metadata_json = {**row.metadata_json, "cookie_consent": "accepted-v1"}
     if body.accepted and body.event != "init":
-        record_browser_event(db, row, "browser_page" if body.event == "page" else "browser_action",
-                             body.page_url, attribution=body.attribution, action=body.action)
+        record_browser_event(db, row, {"page": "browser_page", "action": "browser_action",
+                                      "progress": "browser_progress"}[body.event],
+                             body.page_url, attribution=body.attribution, action=body.action,
+                             visit_id=body.visit_id, session_id=body.session_id,
+                             active_seconds=body.active_seconds, depth_percent=body.depth_percent,
+                             page_title=body.page_title, referrer_host=body.referrer_host,
+                             target_url=body.target_url)
     db.commit()
     browser_id = row.metadata_json["browser_id"]
     context = issue_context(settings.app_auth_secret, browser_id)

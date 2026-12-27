@@ -31,13 +31,42 @@
     document.cookie = 'edabalans_visitor=' + value + '; Max-Age=31536000; Path=/; SameSite=Lax' +
       (root ? '; Domain=' + root : '') + (location.protocol === 'https:' ? '; Secure' : '');
   }
+  const visitId = crypto.randomUUID();
+  let sessionId = visitId;
+  let activeMs = 0;
+  let started = null;
+  let depth = 0;
+  let referrer = '';
+  try { referrer = new URL(document.referrer).hostname; } catch (_) {}
+  function beginVisit() {
+    try {
+      const previous = JSON.parse(sessionStorage.getItem('edabalans_journey') || 'null');
+      if (previous && Date.now() - previous.at < 1800000 && !attribution.utm_source &&
+          referrer && allowed(referrer)) sessionId = previous.id;
+      sessionStorage.setItem('edabalans_journey', JSON.stringify({id: sessionId, at: Date.now()}));
+    } catch (_) {}
+    if (!document.hidden) started = performance.now();
+    measure();
+  }
+  function measure() {
+    if (!accepted() || document.hidden) return;
+    const height = document.documentElement.scrollHeight;
+    if (height) depth = Math.max(depth, Math.min(100, Math.round(100 * (window.scrollY + innerHeight) / height)));
+  }
+  function progress() {
+    if (!pageSent || !accepted() || started === null) return;
+    activeMs += performance.now() - started;
+    started = document.hidden ? null : performance.now();
+    try { sessionStorage.setItem('edabalans_journey', JSON.stringify({id: sessionId, at: Date.now()})); } catch (_) {}
+    void send('progress');
+  }
   let queue = Promise.resolve();
-  function send(event, action) {
-    const next = queue.then(() => perform(event, action));
+  function send(event, action, target) {
+    const next = queue.then(() => perform(event, action, target));
     queue = next.catch(() => {});
     return next;
   }
-  async function perform(event, action) {
+  async function perform(event, action, target) {
     const abort = new AbortController();
     const timeout = setTimeout(() => abort.abort(), 1500);
     try {
@@ -46,7 +75,10 @@
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({context, transfer: initialized ? '' : incoming, source_context: initialized ? '' : source,
           personal_token: initialized ? '' : personal, event, accepted: accepted(), page_url: location.origin + location.pathname,
-          attribution, action: action || null})
+          attribution, action: action || null, visit_id: visitId, session_id: sessionId,
+          active_seconds: Math.min(86400, Math.floor(activeMs / 1000)), depth_percent: depth,
+          page_title: document.title.slice(0, 180), referrer_host: referrer, target_url: target || ''}),
+        keepalive: event === 'progress' || event === 'action'
       });
       if (!response.ok) return;
       const result = await response.json();
@@ -65,6 +97,7 @@
   }
   async function page() {
     if (pageSent || !accepted()) return;
+    beginVisit();
     pageSent = Boolean(await send('page'));
   }
   const ready = send('init').then(page);
@@ -86,7 +119,15 @@
     if (transfer && target.origin !== location.origin && target.protocol === 'https:' && allowed(target.hostname)) {
       anchor.href = decorate(target.href);
     }
-    if (accepted()) void send('action', 'link:' + target.hostname + target.pathname.slice(0, 50));
+    if (accepted()) void send('action', 'link:' + target.hostname + target.pathname.slice(0, 50),
+      target.origin + target.pathname);
   }, true);
+  window.addEventListener('scroll', measure, {passive: true});
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) progress();
+    else if (pageSent && accepted()) { started = performance.now(); measure(); }
+  });
+  window.addEventListener('pagehide', progress);
+  setInterval(progress, 15000);
   setInterval(() => { void send('init'); }, 5 * 60 * 1000);
 })();

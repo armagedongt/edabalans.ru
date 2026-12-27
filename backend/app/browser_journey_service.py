@@ -180,15 +180,50 @@ def clean_page_url(value: str) -> str | None:
 
 
 def record_browser_event(db: Session, row: TelegramTrackingEvent, event_type: str,
-                         page_url: str, *, attribution: dict | None = None, action: str | None = None) -> None:
+                         page_url: str, *, attribution: dict | None = None, action: str | None = None,
+                         visit_id=None, session_id=None, active_seconds=None, depth_percent=None,
+                         page_title="", referrer_host="", target_url="") -> None:
     page = clean_page_url(page_url)
     if not page:
         return
     values = {key: str(value)[:255] for key, value in (attribution or {}).items()
               if key in {"utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "yclid", "alias"}}
+    browser_id = row.metadata_json["browser_id"]
+    key = f"visit:{browser_id}:{visit_id}" if visit_id else None
+    if key and event_type in ("browser_page", "browser_progress"):
+        previous = db.scalar(select(TelegramTrackingEvent).where(
+            TelegramTrackingEvent.deduplication_key == key).with_for_update())
+        if previous:
+            if previous.metadata_json.get("page_url") != page:
+                return
+            data = dict(previous.metadata_json)
+            for name, value in (("active_seconds", active_seconds), ("depth_percent", depth_percent)):
+                if value is not None:
+                    data[name] = max(data.get(name) or 0, value)
+            previous.metadata_json = data
+            return
+    if event_type == "browser_progress":
+        return
+    data = {"browser_id": browser_id, "page_url": page, "raw_query": values, "action": (action or "")[:80]}
+    if visit_id:
+        data.update(visit_id=visit_id, session_id=session_id)
+    if event_type == "browser_page":
+        if "has_visited" not in row.metadata_json:
+            seen = db.scalar(select(TelegramTrackingEvent.id).where(
+                TelegramTrackingEvent.event_type == "browser_page",
+                TelegramTrackingEvent.metadata_json["browser_id"].as_string() == browser_id
+            ).limit(1))
+            row.metadata_json = {**row.metadata_json, "has_visited": bool(seen)}
+        data.update(page_title=page_title, referrer_host=referrer_host, active_seconds=active_seconds,
+                    depth_percent=depth_percent, returning=bool(row.metadata_json.get("has_visited")))
+        row.metadata_json = {**row.metadata_json, "has_visited": True}
+        if session_id and visit_id == session_id:
+            data["entry_visit"] = True
+    elif target_url:
+        data["target_url"] = clean_page_url(target_url)
     db.add(TelegramTrackingEvent(id=str(uuid.uuid4()), user_id=row.user_id, event_type=event_type,
-        metadata_json={"browser_id": row.metadata_json["browser_id"], "page_url": page,
-                       "raw_query": values, "action": (action or "")[:80]}, occurred_at=_now()))
+        deduplication_key=key if event_type == "browser_page" else None,
+        metadata_json=data, occurred_at=_now()))
 
 
 def contact_snapshot(db: Session, row: TelegramTrackingEvent | None) -> dict | None:
