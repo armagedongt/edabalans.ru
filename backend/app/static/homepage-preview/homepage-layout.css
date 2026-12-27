@@ -821,8 +821,8 @@ html.site-menu-open .homepage-layout .desktop-header {transform:translateY(-100%
  .homepage-layout .desktop-header .desktop-wordmark {pointer-events:auto}
  .homepage-layout .desktop-header.is-cta .desktop-wordmark,.homepage-layout .desktop-header:not(.is-cta) .pinned-action {pointer-events:none}
  .homepage-layout .homepage-header-nav {
-   display:flex;align-items:center;justify-content:center;flex:1;
-   padding-right:clamp(40px,34vw - 276px,360px);
+   display:flex;align-items:center;justify-content:flex-start;flex:1;
+   padding-left:clamp(60px,7vw,114px);
    gap:clamp(16px,3vw,54px);color:white;white-space:nowrap;
    font:700 clamp(14px,1.3vw,17px)/1.4 var(--ed-font-body,Manrope,Arial,sans-serif);
  }
