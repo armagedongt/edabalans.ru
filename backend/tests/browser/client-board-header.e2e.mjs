@@ -176,6 +176,17 @@ try {
     await head.getByRole('button',{name:'Обновить'}).waitFor();
     const nav=page.getByRole('navigation',{name:'Разделы карточки'});
     await nav.waitFor();
+    await nav.getByRole('button',{name:'Разборы',exact:true}).waitFor();
+    await nav.getByRole('button',{name:'Воронки',exact:true}).waitFor();
+    const list=await page.locator('.list-card').evaluate(el=>{
+     const style=getComputedStyle(el);
+     return [style.borderTopWidth,style.paddingTop,style.backgroundColor];
+    });
+    assert.deepEqual(list,['0px','0px','rgba(0, 0, 0, 0)']);
+    if(width>=1000){
+     const sizes=await page.evaluate(()=>['[data-admin-brand]','[data-admin-identity] h1','.person-title h2'].map(selector=>getComputedStyle(document.querySelector(selector)).fontSize));
+     assert.deepEqual(sizes,['11px','16px','16px']);
+    }
     if(width===390||width===1440){
      await head.getByRole('button',{name:'Переходы',exact:true}).click();
      const feed=page.getByRole('dialog',{name:'Переходы'});
@@ -185,7 +196,7 @@ try {
      await feed.getByRole('button',{name:'Каналы'}).click();
      await feed.locator('.journey-row').waitFor();
      await page.keyboard.press('Escape');
-     await nav.getByRole('button',{name:'Воронки и переходы'}).click();
+     await nav.getByRole('button',{name:'Воронки'}).click();
      const card=page.locator('#detail [data-journeys]');
      await card.locator('[data-progress-step="1"]').click();
      assert.equal(await card.locator('[data-progress-step]').count(),25);
@@ -272,7 +283,8 @@ try {
      await page.locator('#detail').getByRole('button',{name:'К списку'}).click();
      await page.waitForURL(target=>target.searchParams.get('view')==='registry'&&target.searchParams.get('q')==='Общий реестр');
      await page.goto(url+'?user='+registryPerson+'&from=registry&q=previous');
-     await nav.waitFor();await page.locator('[data-filter=leads]').click();
+     await nav.waitFor();
+     await page.locator('[data-filter=leads]').click();
      const leadRuns=page.waitForResponse(response=>new URL(response.url()).pathname===`/bot-api/users/${lead}/runs`);
      await page.locator('#clients').getByText(people[lead].display_name,{exact:true}).click();
      await page.waitForURL(target=>target.searchParams.get('user')===lead);

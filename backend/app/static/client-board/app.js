@@ -20,7 +20,7 @@ const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true">' + svgPaths[n
 document.querySelectorAll('[data-icon]').forEach(n => { n.innerHTML=icon(n.dataset.icon); });
 const base='/admin/client-board';
 const names = {tg:'Telegram',max:'MAX'};
-const tabs = {overview:'Обзор',journeys:'Воронки и переходы',course:'Курсы',access:'Доступы',payments:'Оплаты',materials:'Разборы и файлы',chat:'Чат с ботом'};
+const tabs = {overview:'Обзор',journeys:'Воронки',course:'Курсы',access:'Доступы',payments:'Оплаты',materials:'Разборы',chat:'Чат с ботом'};
 const q=s=>document.querySelector(s);
 const escapeHTML = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nfmt = new Intl.NumberFormat('ru-RU');
@@ -431,7 +431,7 @@ function materialPanel(p){
       ?'<a class="control" href="'+base+'/api/'+p.id+'/materials/'+x.id+'/audio">Скачать</a>'
       :'<button type="button" class="control" data-action="material-open" data-record="'+x.id+'">Оригинал</button>')+
     '<button type="button" class="control" data-action="material-summary" data-record="'+x.id+'">Саммари</button></div>')).join('');
-  return section('Разборы и файлы',list||'<p class="muted">'+(files?'В карточке пока нет файлов':'Загружаю каталог…')+'</p>');
+  return section('Разборы',list||'<p class="muted">'+(files?'В карточке пока нет файлов':'Загружаю каталог…')+'</p>');
 }
 
 const accessDrafts=new Map();
@@ -1008,7 +1008,7 @@ function renderGeneralDetail(pane,user,previous){
    course:sections.courses,
    access:accessPanel(p)+manualApplicationPanel(p)+offerPanel(p)+contactsPanel(p,user),
    payments:sections.payments,
-   materials:section('Разборы и файлы','<p class="muted">Материалы в этой карточке пока не доступны.</p>'),
+   materials:section('Разборы','<p class="muted">Материалы в этой карточке пока не доступны.</p>'),
    chat:chatSection,
  };
  pane.innerHTML=personHeader(p,false)+groups[tab];
