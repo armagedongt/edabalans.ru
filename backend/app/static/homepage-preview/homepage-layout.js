@@ -102,12 +102,10 @@
    panel.className = 'topics-panel';
    const layout = () => {
      if (mobile.matches) {
-       copy.before(media);
        label.querySelector('strong').textContent = 'Некоторые темы по дням';
        label.before(panel);
        panel.append(label, topics);
      } else {
-       copy.after(media);
        label.querySelector('strong').textContent = originalLabel;
        panel.replaceWith(label, topics);
      }
