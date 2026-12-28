@@ -310,9 +310,14 @@ if [[ "${caddy_changed}" == "true" ]]; then
         echo "Caddy did not apply the intensive short link to the configured primary host" >&2
         exit 1
     fi
-    app_headers="$(curl --fail --silent --show-error --max-time 15 \
+    app_headers="$(curl --silent --show-error --max-time 15 \
         --dump-header - --output /dev/null \
         https://app.edabalans.ru/apps/masterclass-course.html | tr -d '\r')"
+    if ! grep -Eq '^HTTP/[^ ]+ 401( |$)' <<<"${app_headers}" ||
+       ! grep -Eqi '^cache-control:.*no-store' <<<"${app_headers}"; then
+        echo "Expected a non-cacheable 401 for anonymous access on the app host" >&2
+        exit 1
+    fi
     if ! grep -Fqi \
         "content-security-policy: frame-ancestors 'self' https://${site_domain}" \
         <<<"${app_headers}"; then

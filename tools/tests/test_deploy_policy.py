@@ -371,6 +371,32 @@ docker() {
                 self.assertIn(message, result.stdout + result.stderr)
 
     @unittest.skipUnless(shutil.which("bash"), "deployment needs Bash")
+    def test_app_host_requires_private_course_and_embedding_policy(self):
+        source = (REPOSITORY_ROOT / "infra/deploy/edabalans-deploy").read_text(encoding="utf-8")
+        start = source.index('    app_headers="$(curl')
+        gate = source[start:source.index("\nfi\n", start)]
+        policy = "content-security-policy: frame-ancestors 'self' https://example.test"
+        for status, cache, header, expected in (
+            (401, "private, no-store", policy, 0),
+            (401, "private", policy, 1),
+            (200, "private, no-store", policy, 1),
+            (500, "private, no-store", policy, 1),
+            (401, "private, no-store", "", 1),
+            (401, "private, no-store", policy + "\\r\\nx-frame-options: DENY", 1),
+        ):
+            with self.subTest(status=status, cache=cache, header=header):
+                harness = f"""set -Eeuo pipefail
+site_domain=example.test
+curl() {{
+    if [[ "$*" == *--fail* && {status} -ge 400 ]]; then return 22; fi
+    printf "HTTP/2 {status}\\r\\ncache-control: {cache}\\r\\n{header}\\r\\n"
+}}
+{gate}
+"""
+                result = subprocess.run(["bash", "-c", harness], capture_output=True, text=True)
+                self.assertEqual(result.returncode, expected, result.stderr)
+
+    @unittest.skipUnless(shutil.which("bash"), "deployment needs Bash")
     def test_deploy_checks_public_entry_and_protected_course(self):
         source = (REPOSITORY_ROOT / "infra/deploy/edabalans-deploy").read_text(encoding="utf-8")
         start = source.index("# Public entry stays available")
