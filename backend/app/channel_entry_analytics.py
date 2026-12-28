@@ -44,7 +44,7 @@ def enrich_visits(db, visits, start, end):
         if visit["user_id"]:
             by_account[visit["user_id"]].append(visit)
     for user_id, history in by_account.items():
-        history.sort(key=lambda item: (utc(datetime.fromisoformat(item["at"])), item["id"]))
+        history.sort(key=lambda item: (utc(datetime.fromisoformat(item["at"])), item.get("id", "")))
         paid = paid_by_user[user_id]
         bounds = [utc(datetime.fromisoformat(item["at"])) for item in history] + [end]
         for index, visit in enumerate(history):
@@ -79,7 +79,9 @@ def enrich_visits(db, visits, start, end):
             if start_event:
                 start_meta = start_event.metadata_json or {}
                 visit['channel_post'] = start_meta.get('channel_post')
-                visit['source_confirmed'] = (start_meta.get('channel_entry') or {}).get('event_id') == visit.get('opening_id')
+                opening_id = visit.get('opening_id')
+                visit['source_confirmed'] = bool(opening_id and
+                    (start_meta.get('channel_entry') or {}).get('event_id') == opening_id)
             joined = next((e for e in own if e.event_type == 'channel_membership'
                            and (e.metadata_json or {}).get('subscribed') is True), None)
             granted = next((e for e in own if e.event_type == 'channel_write_allowed'), None)
