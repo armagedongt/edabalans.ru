@@ -1653,7 +1653,7 @@ def _pilot_enabled() -> None:
 @app.get("/bot-api/editor-pilot/channel", dependencies=[Depends(require_admin)])
 def editor_channel_archive(
     q: str = Query("", max_length=160), message_id: int | None = Query(None, ge=1),
-    revision: int | None = Query(None, ge=0), limit: int = Query(30, ge=1, le=100),
+    revision: int | None = Query(None), limit: int = Query(30, ge=1, le=100),
     before: int | None = Query(None, ge=1), session: Session = Depends(get_db),
 ) -> dict:
     if message_id is not None:

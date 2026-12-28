@@ -106,6 +106,37 @@ def test_main_channel_history_and_search(tmp_path, monkeypatch):
     assert client.get(url, params={"message_id": 999}, auth=auth).status_code == 404
 
 
+def test_refresh_preserves_public_history_and_telegram_priority(tmp_path):
+    engine = make_engine(f"sqlite:///{tmp_path / 'refresh.sqlite'}")
+    Base.metadata.create_all(engine)
+    snapshot = {"channel_id": channel_archive.CHANNEL, "observed_at": "2026-12-27T09:00:00+03:00",
+                "items": [{"message_id": 265, "url": "https://t.me/Fitness_Talks/265", "text": "Раньше"}]}
+    with Session(engine) as session:
+        assert channel_archive.import_snapshot(session, snapshot) == 1
+        session.commit()
+        snapshot["observed_at"] = "2026-12-28T09:00:00+03:00"
+        snapshot["items"][0]["text"] = "Позже"
+        assert channel_archive.import_snapshot(session, snapshot, refresh=True) == 1
+        session.rollback()
+        assert channel_archive.read(session, 265, None)["revision"] == 0
+        assert channel_archive.import_snapshot(session, snapshot, refresh=True) == 1
+        session.commit()
+        assert channel_archive.import_snapshot(session, snapshot, refresh=True) == 0
+        assert channel_archive.read(session, 265, 0)["source"]["text"] == "Раньше"
+        assert channel_archive.read(session, 265, -1)["origin"] == "public_snapshot"
+        assert channel_archive.search(session, "Позже", None, 10)["items"][0]["revision"] == -1
+        assert channel_archive.search(session, "Раньше", None, 10)["items"] == []
+        snapshot["observed_at"] = "2026-12-26T09:00:00+03:00"
+        snapshot["items"][0]["text"] = "Старая копия"
+        assert channel_archive.import_snapshot(session, snapshot, refresh=True) == 0
+        channel_archive.observe(session, {"update_id": 2, "edited_channel_post": {
+            "message_id": 265, "chat": {"id": channel_archive.CHANNEL}, "text": "Из Telegram"
+        }}, channel_archive.CHANNEL)
+        snapshot["observed_at"] = "2026-12-29T09:00:00+03:00"
+        assert channel_archive.import_snapshot(session, snapshot, refresh=True) == 0
+        assert channel_archive.read(session, 265, None)["origin"] == "telegram"
+
+
 def test_pilot_webhook_preview_apply_and_rollback(tmp_path, monkeypatch):
     engine = make_engine(f"sqlite:///{tmp_path / 'pilot.sqlite'}")
     Base.metadata.create_all(engine)

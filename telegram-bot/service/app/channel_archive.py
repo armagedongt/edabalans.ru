@@ -8,7 +8,7 @@ import sys
 from datetime import UTC, datetime
 
 from fastapi import HTTPException
-from sqlalchemy import BigInteger, DateTime, JSON, String, Text, func, select
+from sqlalchemy import BigInteger, DateTime, JSON, String, Text, case, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -44,6 +44,8 @@ def _index(post: dict) -> str:
         for button in row:
             parts.extend([button.get("text"), button.get("url")])
     parts.extend(post.get("links", []))
+    for label, url in post.get("buttons", []):
+        parts.extend([label, url])
     return _search_key(" ".join(part for part in parts if isinstance(part, str)))
 
 
@@ -51,7 +53,7 @@ def _store(session: Session, number: int, revision: int, post: dict, received: d
     insert = sqlite_insert if session.get_bind().dialect.name == "sqlite" else pg_insert
     statement = insert(Revision).values(
         channel_id=CHANNEL, message_id=number, revision=revision,
-        event_time=(post.get("edit_date") or post.get("date") or 1) if revision else 0,
+        event_time=(post.get("edit_date") or post.get("date") or 1) if revision > 0 else 0,
         received_at=received, source=post, search_text=_index(post),
     ).on_conflict_do_nothing(index_elements=["channel_id", "message_id", "revision"])
     return bool(session.execute(statement).rowcount)
@@ -81,9 +83,15 @@ def _summary(row: Revision) -> dict:
         "message_id": row.message_id, "revision": row.revision,
         "received_at": row.received_at.isoformat(),
         "url": f"https://t.me/Fitness_Talks/{row.message_id}",
-        "origin": "telegram" if row.revision else "public_snapshot",
+        "origin": "telegram" if row.revision > 0 else "public_snapshot",
         "preview": (post.get("text") or post.get("caption") or post.get("poll", {}).get("question") or "")[:160],
     }
+
+
+def _revision_order():
+    # Telegram events win. Public snapshots have observation times only.
+    sequence = case((Revision.revision > 0, Revision.revision), else_=-Revision.revision)
+    return Revision.event_time.desc(), sequence.desc()
 
 
 def search(session: Session, query: str, before: int | None, limit: int) -> dict:
@@ -91,7 +99,7 @@ def search(session: Session, query: str, before: int | None, limit: int) -> dict
         Revision.message_id, Revision.revision,
         func.row_number().over(
             partition_by=Revision.message_id,
-            order_by=(Revision.event_time.desc(), Revision.revision.desc()),
+            order_by=_revision_order(),
         ).label("position"),
     ).where(Revision.channel_id == CHANNEL).subquery()
     statement = select(Revision).join(
@@ -109,21 +117,27 @@ def search(session: Session, query: str, before: int | None, limit: int) -> dict
 def read(session: Session, number: int, revision: int | None) -> dict:
     rows = session.scalars(select(Revision).where(
         Revision.channel_id == CHANNEL, Revision.message_id == number
-    ).order_by(Revision.event_time.desc(), Revision.revision.desc())).all()
+    ).order_by(*_revision_order())).all()
     chosen = next((row for row in rows if revision is None or row.revision == revision), None)
     if chosen is None:
         raise HTTPException(404, "Нет сохранённой копии поста.")
     return {**_summary(chosen), "source": chosen.source, "history": [_summary(row) for row in rows]}
 
 
-def import_snapshot(session: Session, snapshot: dict) -> int:
-    """Load a single historical baseline. Real events always take precedence."""
+def import_snapshot(session: Session, snapshot: dict, *, refresh: bool = False) -> int:
+    """Keep the original baseline and append newer public copies on explicit refresh."""
     if snapshot.get("channel_id") != CHANNEL or not isinstance(snapshot.get("items"), list):
         raise ValueError("Нужен снимок основного канала.")
     received = datetime.fromisoformat(snapshot["observed_at"])
     if not received.tzinfo:
         raise ValueError("Укажите часовой пояс снимка.")
     numbers = set()
+    latest = {}
+    if refresh:
+        rows = session.scalars(select(Revision).where(Revision.channel_id == CHANNEL)
+                               .order_by(*_revision_order()))
+        for row in rows:
+            latest.setdefault(row.message_id, row)
     added = 0
     for post in snapshot["items"]:
         number = post["message_id"]
@@ -132,16 +146,28 @@ def import_snapshot(session: Session, snapshot: dict) -> int:
         if post.get("url") != f"https://t.me/Fitness_Talks/{number}":
             raise ValueError("Адрес поста не соответствует каналу.")
         numbers.add(number)
-        added += _store(session, number, 0, post, received)
+        revision = 0
+        previous = latest.get(number)
+        if previous:
+            if previous.revision > 0 or previous.source == post:
+                continue
+            observed = previous.received_at
+            if not observed.tzinfo:
+                observed = observed.replace(tzinfo=UTC)
+            if received <= observed:
+                continue
+            revision = previous.revision - 1
+        added += _store(session, number, revision, post, received)
     return added
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Начальная загрузка публичного снимка из stdin")
+    parser.add_argument("--refresh", action="store_true", help="Append newer public copies without replacing events")
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
     with SessionLocal() as db:
-        count = import_snapshot(db, json.load(sys.stdin))
+        count = import_snapshot(db, json.load(sys.stdin), refresh=args.refresh)
         if args.apply:
             db.commit()
         else:
