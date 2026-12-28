@@ -350,6 +350,8 @@ def test_board_leads_include_owner_and_keep_roster_separate(tmp_path, monkeypatc
         db.add_all((owner, owner_telegram, owner_alias, recent, earlier, unknown, confirmed, estimated))
         db.flush()
         db.add_all((
+            MessengerAccount(user_id=owner.id, platform="telegram", platform_user_id=BOARD_OWNER_TELEGRAM_IDS[0],
+                             source="test"),
             UserEmail(user_id=owner.id, email_original=ACCOUNT_MANAGER_EMAIL, email_normalized=ACCOUNT_MANAGER_EMAIL,
                       source="test"),
             MessengerAccount(user_id=owner_telegram.id, platform="telegram", platform_user_id=BOARD_OWNER_TELEGRAM_IDS[1],
@@ -373,7 +375,7 @@ def test_board_leads_include_owner_and_keep_roster_separate(tmp_path, monkeypatc
                     amount=900, amount_is_estimated=True, paid_at=START - timedelta(days=1)),
         ))
         owner_id = str(owner.id)
-        owners = {str(owner.id), str(owner_telegram.id), str(owner_alias.id)}
+        owners = {str(owner.id), str(owner_telegram.id)}
         recent_id, earlier_id, unknown_id, confirmed_id = map(str, (recent.id, earlier.id, unknown.id, confirmed.id))
         db.commit()
 
@@ -389,7 +391,7 @@ def test_board_leads_include_owner_and_keep_roster_separate(tmp_path, monkeypatc
         with followup_store(write=True) as store:
             store.execute("INSERT INTO client_board_roster (user_id, mode) VALUES (?, ?)", (confirmed_id, "masterclass"))
         roster = client.get(api).json()
-        assert roster["leadCount"] == 6
+        assert roster["leadCount"] == 5
         assert [row["id"] for row in roster["clients"]] == [confirmed_id]
         first = client.get(api + "/leads", params={"limit": 1})
         assert first.headers["cache-control"] == "no-store"

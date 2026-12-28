@@ -109,8 +109,8 @@ def feed_items(db, feed, user_id, platform, since, until, q, cursor, limit):
     channel = Event.metadata_json["channel_post"].as_string().is_not(None)
     scope = {"site": page, "bot": or_(start, and_(page, medium == "bot")),
              "channel": or_(and_(start, channel), and_(page, medium == "ch"))}
-    from app.client_board_routes import board_owner_ids
-    owners = board_owner_ids(db)
+    from app.client_board_routes import telegram_owner_ids
+    owners = telegram_owner_ids(db)
     query = select(Event, User.display_name).outerjoin(User, User.id == Event.user_id).where(
         scope[feed], visible_event(), or_(Event.user_id.is_(None), Event.user_id.not_in(owners))
     )

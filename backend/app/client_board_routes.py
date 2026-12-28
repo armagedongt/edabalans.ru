@@ -207,7 +207,8 @@ def board_roster():
 BOARD_OWNER_TELEGRAM_IDS = ("446056103", "5677281049")
 
 
-def board_owner_ids(db):
+def board_owner_ids(db, telegram_ids=None):
+    ids = telegram_owner_ids(db) if telegram_ids is None else set(telegram_ids)
     aliases_path = storage_path().with_name("crm-board-owner-emails.txt")
     try:
         aliases = aliases_path.read_text(encoding="utf-8").splitlines()
@@ -215,8 +216,12 @@ def board_owner_ids(db):
         aliases = []
     owner_emails = {ACCOUNT_MANAGER_EMAIL}
     owner_emails.update(address.strip().lower() for address in aliases if address.strip())
-    ids = set(db.scalars(select(UserEmail.user_id).where(UserEmail.email_normalized.in_(owner_emails))))
-    ids.update(db.scalars(select(MessengerAccount.user_id).where(
+    ids.update(db.scalars(select(UserEmail.user_id).where(UserEmail.email_normalized.in_(owner_emails))))
+    return ids
+
+
+def telegram_owner_ids(db):
+    ids = set(db.scalars(select(MessengerAccount.user_id).where(
         MessengerAccount.platform == "telegram", MessengerAccount.platform_user_id.in_(BOARD_OWNER_TELEGRAM_IDS),
     )))
     # Include linked records on both sides of a merge. The visible lead is the
@@ -354,9 +359,10 @@ def payment_purpose_key(user_id: UUID, payment_id: UUID) -> str:
 @router.get("/api")
 def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
     roster = board_roster()
-    excluded_ids = board_owner_ids(db)
+    visible_owners = telegram_owner_ids(db)
+    excluded_ids = board_owner_ids(db, visible_owners)
     buyers = {uid: value for uid, value in seed_buyers(db, roster=roster).items() if uid not in excluded_ids}
-    lead_count = count_board_leads(db, buyers.keys(), excluded_ids)
+    lead_count = count_board_leads(db, (excluded_ids - visible_owners) | buyers.keys(), visible_owners)
     if not buyers:
         return reply({"clients": [], "leadCount": lead_count, "paymentNotifications": [], "today": datetime.now(MOSCOW).date().isoformat()})
     ids = list(buyers)
@@ -534,8 +540,10 @@ def leads(
     _: str = Depends(require_admin), db: Session = Depends(get_db),
 ):
     roster_ids = roster_lead_exclusions(db)
-    owner_ids = board_owner_ids(db)
-    excluded_ids = roster_ids - owner_ids if buyer_kind == "non_buyers" else set()
+    owner_ids = telegram_owner_ids(db)
+    excluded_ids = board_owner_ids(db, owner_ids) - owner_ids
+    if buyer_kind == "non_buyers":
+        excluded_ids.update(roster_ids - owner_ids)
     rows = list_users(
         db, query=q[:255], buyer_kind=buyer_kind, limit=min(limit, 26), offset=offset,
         product_code=product_code, tag_id=tag_id, first_seen_from=first_seen_from, first_seen_to=first_seen_to,
