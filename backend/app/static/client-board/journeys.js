@@ -15,6 +15,17 @@ window.BoardJourneys = (() => {
   const metric = (value, unit) => value == null ? 'Нет данных' : display(value) + unit;
   const get = (path, signal) => window.BoardReconciliation.fetchAdmin(path, 'GET', null, signal);
 
+  function sourceName(value) {
+    if (!value) return null;
+    const host = String(value).toLowerCase().replace(/^www\./, '');
+    const site = location.hostname.replace(/^admin\./, '');
+    if (host === site || host === 'edabalans.ru' || host === 'xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai'
+        || host === 'похудение-это-есть.рф' || host === 'go.' + site) return 'Сайт';
+    return ({'t.me':'Telegram', 'telegram':'Telegram', 'tg':'Telegram', 'max.ru':'MAX',
+      'max':'MAX', 'yandex.ru':'Яндекс', 'ya.ru':'Яндекс', 'google.com':'Google',
+      'pikabu.ru':'Пикабу', 'vk.com':'ВКонтакте', 'threads.com':'Threads'})[host] || value;
+  }
+
   function target(value, title) {
     if (!value) return display(title);
     try {
@@ -25,8 +36,12 @@ window.BoardJourneys = (() => {
       }
       url.hash = '';
       url.username = url.password = '';
+      const path = decodeURIComponent(url.pathname);
+      const host = sourceName(url.hostname);
+      const label = host === 'Сайт' ? (path === '/' ? 'Главная' : path) :
+        host + (path === '/' ? '' : ' · ' + path);
       return '<a href="' + escapeHTML(url.href) + '" target="_blank" rel="noopener noreferrer">' +
-        display(url.pathname === '/' ? 'Главная' : decodeURIComponent(url.pathname.slice(1))) + '</a>';
+        display(label) + '</a>';
     } catch {
       return display(title);
     }
@@ -49,7 +64,7 @@ window.BoardJourneys = (() => {
           : row.visitor_status === 'returning' ? 'Повторный визит · человек не определён' : 'Не определён');
       }
       const post = [row.post_number != null ? '№' + row.post_number : '', row.post_title || row.post_code].filter(Boolean).join(' · ');
-      const source = [platform(row.platform), row.source, row.utm_campaign, row.utm_content].filter(Boolean);
+      const source = [platform(row.platform), sourceName(row.source), row.utm_campaign, row.utm_content].filter(Boolean);
       const pages = row.pages || [];
       const duration = pages.length
         ? '<details><summary>' + metric(row.active_seconds, ' с') + '</summary><ol>' +
@@ -57,13 +72,13 @@ window.BoardJourneys = (() => {
         : metric(row.active_seconds, ' с');
       if (feed === 'site') {
         cells.push(target(row.target_url, row.page_title), display([...new Set(source)].join(' · ') || null),
-          display(row.lead_source), duration, metric(row.depth_percent, '%'));
+          display(sourceName(row.lead_source)), duration, metric(row.depth_percent, '%'));
       } else {
         cells.push(display(platform(row.platform)), display(entries[row.event_type] || directions[row.direction]),
           display(post || null), target(row.target_url, row.page_title), duration);
       }
       cells.push(display(row.click_count));
-      return '<tr class="journey-row">' + cells.map(cell => '<td>' + cell + '</td>').join('') + '</tr>';
+      return '<tr class="journey-row">' + cells.map(cell => '<td><div class="journey-cell">' + cell + '</div></td>').join('') + '</tr>';
     });
     return rows.length ? '<div class="journey-grid"><table><thead><tr>' +
       headers.map(label => '<th scope="col">' + label + '</th>').join('') +
@@ -101,9 +116,16 @@ window.BoardJourneys = (() => {
       if (groups.at(-1)?.name === stage) groups.at(-1).count++;
       else groups.push({name: stage, count: 1});
     }
+    const sent = steps.filter(step => step.status === 'sent' || step.status === 'reminder').length;
+    const skipped = steps.filter(step => step.status === 'skipped').length;
+    const visited = steps.filter(step => step.links?.some(link => link.clicked === true)).length;
+    const summary = ['Отправлено: ' + sent, 'Переходы по шагам: ' + visited, 'Пропущено: ' + skipped];
+    if (run.opened) summary.push('Статья открыта');
+    if (run.finished) summary.push('Статья дочитана');
     const history = (run.history || []).map(item => '<li>' + time(item.occurred_at) + ' · ' +
       display(item.title || item.code) + '</li>').join('');
     return '<section class="board-funnel-run"><h4>' + escapeHTML(title) + '</h4>' +
+      '<p class="journey-summary">' + summary.map(display).join(' · ') + '</p>' +
       '<div class="journey-stages" style="--step-count:' + data.length + '">' + groups.map(g => '<span title="' + escapeHTML(g.name) + '" style="grid-column:span ' + g.count +
         '">' + escapeHTML(g.count===1 ? g.name.replace('День ', 'Д') : g.name) + '</span>').join('') + '</div>' +
       (progressStrip('journey-' + index, title, data) || '<p>Нет данных о шагах</p>') +
@@ -167,6 +189,10 @@ window.BoardJourneys = (() => {
         const html = table(result.items, feed, Boolean(userId));
         if (events.dataset.rendered !== html || reset) {
           events.innerHTML = html;
+          events.querySelectorAll('.journey-cell').forEach(cell => {
+            const summary = cell.querySelector('summary');
+            cell.title = (summary || cell).textContent;
+          });
           events.dataset.rendered = html;
         }
         next = result.next_cursor || '';

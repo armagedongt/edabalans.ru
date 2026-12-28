@@ -191,9 +191,10 @@ def non_buyer_conditions(include_historical: bool):
     return conditions
 
 
-def count_board_leads(db: Session, excluded_ids: set[uuid.UUID]) -> int:
+def count_board_leads(db: Session, excluded_ids, owner_ids: set[uuid.UUID]) -> int:
     return db.scalar(select(func.count(User.id)).where(
-        User.merged_into_user_id.is_(None), User.id.not_in(excluded_ids), *non_buyer_conditions(True),
+        User.merged_into_user_id.is_(None), User.id.not_in(excluded_ids),
+        or_(User.id.in_(owner_ids), and_(*non_buyer_conditions(True))),
     )) or 0
 
 
@@ -210,6 +211,7 @@ def list_users(
     offset: int = 0,
     board_leads: bool = False,
     excluded_ids: set[uuid.UUID] | None = None,
+    board_owner_ids: set[uuid.UUID] | None = None,
 ) -> list[dict]:
     email, telegram, purchases, actual_ltv, estimated_ltv, first_purchase, last_purchase = _user_scalar_subqueries()
     initial_product_code = (
@@ -293,7 +295,7 @@ def list_users(
     ))
     buyer = or_(has_payment, historical_purchase) if include_historical else has_payment
     if compact:
-        buyer_column = false() if buyer_kind == "non_buyers" and not buyers_only else buyer
+        buyer_column = false() if buyer_kind == "non_buyers" and not buyers_only and not board_owner_ids else buyer
         stmt = (stmt.with_only_columns(User.id, User.display_name, email.label("email"),
                                       telegram.label("telegram"), buyer_column.label("buyer"))
                     .order_by(None).order_by(User.created_at.desc(), User.id.desc()))
@@ -331,7 +333,10 @@ def list_users(
         stmt = stmt.where(buyer)
     elif buyer_kind == "non_buyers":
         if compact:
-            stmt = stmt.where(*non_buyer_conditions(include_historical))
+            non_buyers = and_(*non_buyer_conditions(include_historical))
+            if board_leads and board_owner_ids:
+                non_buyers = or_(User.id.in_(board_owner_ids), non_buyers)
+            stmt = stmt.where(non_buyers)
         else:
             stmt = stmt.where(~buyer)
     if product_code: stmt = stmt.where(exists(select(Payment.id).join(Product, Product.id == Payment.product_id).where(Payment.user_id == User.id, Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES), Product.code == product_code)))

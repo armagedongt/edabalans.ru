@@ -212,6 +212,9 @@ try {
      await feed.getByText('Повторный визит · человек не определён').waitFor();
      assert.match(await feed.innerText(),/09:10:20/);
      assert.equal(await feed.locator('.journey-row a').first().getAttribute('href'),new URL('/blog',url).href);
+     assert.equal(await feed.locator('.journey-row a').first().innerText(),'/blog');
+     assert.ok(await feed.locator('.journey-cell').evaluateAll(cells=>cells.every(cell=>
+       cell.title && getComputedStyle(cell).whiteSpace==='nowrap')));
      await feed.getByRole('button',{name:'Каналы'}).click();
      await feed.locator('.journey-row').first().waitFor();
      await feed.getByRole('button',{name:'MAX',exact:true}).click();
@@ -222,6 +225,7 @@ try {
      await card.locator('[data-progress-step="1"]').first().click();
      assert.equal(await card.locator('[data-runs] section.card .progress-step').count(),20);
      assert.equal(await card.locator('input[type=search]').count(),0);
+     assert.match(await card.locator('.journey-summary').first().innerText(),/Статья открыта/);
      assert.match(await card.locator('.progress-tip').first().innerText(),/Переход подтверждён/);
      await nav.getByRole('button',{name:'Обзор'}).click();
     }

@@ -219,6 +219,16 @@ def board_owner_ids(db):
     ids.update(db.scalars(select(MessengerAccount.user_id).where(
         MessengerAccount.platform == "telegram", MessengerAccount.platform_user_id.in_(BOARD_OWNER_TELEGRAM_IDS),
     )))
+    # Include linked records on both sides of a merge. The visible lead is the
+    # surviving record, but older events may still refer to the original UUID.
+    if ids:
+        related = select(User.id).where(User.id.in_(ids)).cte(recursive=True)
+        related = related.union(
+            select(User.merged_into_user_id).join(related, User.id == related.c.id)
+            .where(User.merged_into_user_id.is_not(None)),
+            select(User.id).join(related, User.merged_into_user_id == related.c.id),
+        )
+        ids.update(db.scalars(select(related.c.id)))
     return ids
 
 
@@ -346,7 +356,7 @@ def dashboard(_: str = Depends(require_admin), db: Session = Depends(get_db)):
     roster = board_roster()
     excluded_ids = board_owner_ids(db)
     buyers = {uid: value for uid, value in seed_buyers(db, roster=roster).items() if uid not in excluded_ids}
-    lead_count = count_board_leads(db, excluded_ids | buyers.keys())
+    lead_count = count_board_leads(db, buyers.keys(), excluded_ids)
     if not buyers:
         return reply({"clients": [], "leadCount": lead_count, "paymentNotifications": [], "today": datetime.now(MOSCOW).date().isoformat()})
     ids = list(buyers)
@@ -524,14 +534,14 @@ def leads(
     _: str = Depends(require_admin), db: Session = Depends(get_db),
 ):
     roster_ids = roster_lead_exclusions(db)
-    excluded_ids = board_owner_ids(db)
-    if buyer_kind == "non_buyers":
-        excluded_ids.update(roster_ids)
+    owner_ids = board_owner_ids(db)
+    excluded_ids = roster_ids - owner_ids if buyer_kind == "non_buyers" else set()
     rows = list_users(
         db, query=q[:255], buyer_kind=buyer_kind, limit=min(limit, 26), offset=offset,
         product_code=product_code, tag_id=tag_id, first_seen_from=first_seen_from, first_seen_to=first_seen_to,
         masterclass_access=masterclass_access, accompaniment_status=accompaniment_status,
         include_historical=True, compact=True, board_leads=True, excluded_ids=excluded_ids,
+        board_owner_ids=owner_ids,
     )
     person_ids = [UUID(row["id"]) for row in rows]
     contacts = grouped(db, select(MessengerAccount).where(MessengerAccount.user_id.in_(person_ids)).order_by(
@@ -551,6 +561,7 @@ def leads(
         ).distinct()):
             stages[uid].add(event_type)
     for row, uid in zip(rows, person_ids):
+        row["owner"] = uid in owner_ids
         row["buyer"] = row["buyer"] or uid in roster_ids
         row["contacts"] = contact_payload(contacts[uid])
         row["subscriptions"] = {}

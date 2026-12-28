@@ -25,6 +25,58 @@ def feed(db, kind="site", uid=None, platform=None, cursor=None, limit=50):
     return feed_items(db, kind, uid, platform, None, None, "", cursor, limit)
 
 
+def test_owner_and_qa_are_excluded_before_pagination(db, monkeypatch, tmp_path):
+    from app.client_board_routes import BOARD_OWNER_TELEGRAM_IDS
+    from app.models import MessengerAccount
+
+    monkeypatch.setenv("TIMEBOARD_DB", str(tmp_path / "timeboard.sqlite3"))
+    owner, previous, client = User(), User(), User()
+    db.add_all([owner, previous, client])
+    db.flush()
+    previous.merged_into_user_id = owner.id
+    db.add(MessengerAccount(user_id=previous.id, platform="telegram",
+                            platform_user_id=BOARD_OWNER_TELEGRAM_IDS[0], source="test"))
+    for number, (user, raw) in enumerate((
+        (client, {}), (None, {}), (owner, {}), (previous, {}),
+        (None, {"utm_source": "codex", "utm_medium": "qa"}),
+    )):
+        db.add(TelegramTrackingEvent(user_id=user.id if user else None,
+            event_type="browser_page", occurred_at=datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=number),
+            metadata_json={"raw_query": raw, "browser_id": "shared", "session_id": "same"}))
+    db.flush()
+    first = feed(db, limit=1)
+    assert first["items"][0]["user_id"] is None
+    assert len(first["items"][0]["pages"]) == 1
+    second = feed(db, cursor=first["next_cursor"], limit=1)
+    assert second["items"][0]["user_id"] == str(client.id)
+    assert second["next_cursor"] is None
+    assert feed(db, uid=owner.id)["items"] == []
+    assert len(db.scalars(select(TelegramTrackingEvent)).all()) == 5
+
+
+def test_all_feeds_hide_owner_before_limit(db, monkeypatch, tmp_path):
+    from app.client_board_routes import BOARD_OWNER_TELEGRAM_IDS
+    from app.models import MessengerAccount
+
+    monkeypatch.setenv("TIMEBOARD_DB", str(tmp_path / "timeboard.sqlite3"))
+    owners = [User(), User()]
+    db.add_all(owners)
+    db.flush()
+    for number, (owner, account) in enumerate(zip(owners, BOARD_OWNER_TELEGRAM_IDS)):
+        db.add(MessengerAccount(user_id=owner.id, platform="telegram", platform_user_id=account, source="test"))
+        db.add(TelegramTrackingEvent(user_id=owner.id, event_type="start_first",
+            occurred_at=datetime(2026, 1, 2, tzinfo=UTC) + timedelta(seconds=number),
+            metadata_json={"channel_post": "259"}))
+    db.add(TelegramTrackingEvent(event_type="start_first", occurred_at=datetime(2026, 1, 1, tzinfo=UTC),
+                                 metadata_json={"channel_post": "259"}))
+    db.flush()
+    for kind in ("bot", "channel"):
+        result = feed(db, kind, limit=1)
+        assert result["items"][0]["user_id"] is None
+        assert result["next_cursor"] is None
+        assert feed(db, kind, owners[0].id)["items"] == []
+
+
 def test_legacy_browser_visits_are_not_identified_by_utm(db):
     for index in range(2):
         db.add(TelegramTrackingEvent(event_type="browser_page",

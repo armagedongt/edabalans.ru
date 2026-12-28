@@ -60,13 +60,19 @@ def page_data(event):
             "active_seconds": data.get("active_seconds"), "depth_percent": data.get("depth_percent")}
 
 
+def visible_event():
+    raw = Event.metadata_json["raw_query"]
+    return ~and_(func.coalesce(raw["utm_source"].as_string(), "") == "codex",
+                 func.coalesce(raw["utm_medium"].as_string(), "") == "qa")
+
+
 def session_details(db, rows):
     pairs = {(e.metadata_json.get("browser_id"), e.metadata_json.get("session_id"))
              for e in rows if e.metadata_json.get("session_id") and e.metadata_json.get("browser_id")}
     result = {}
     if not pairs:
         return result
-    query = select(Event).where(Event.event_type.in_(("browser_page", "browser_action")),
+    query = select(Event).where(visible_event(), Event.event_type.in_(("browser_page", "browser_action")),
         Event.metadata_json["session_id"].as_string().in_({key[1] for key in pairs}))
     for event in db.scalars(query.order_by(Event.occurred_at, Event.id)):
         data = event.metadata_json
@@ -88,7 +94,7 @@ def _first_visits(db, rows):
     browser = Event.metadata_json["browser_id"].as_string()
     return {key: utc(stamp) for key, stamp in db.execute(
         select(browser, func.min(Event.occurred_at)).where(
-            Event.event_type == "browser_page", browser.in_(browsers)).group_by(browser))}
+            visible_event(), Event.event_type == "browser_page", browser.in_(browsers)).group_by(browser))}
 
 
 def feed_items(db, feed, user_id, platform, since, until, q, cursor, limit):
@@ -103,7 +109,11 @@ def feed_items(db, feed, user_id, platform, since, until, q, cursor, limit):
     channel = Event.metadata_json["channel_post"].as_string().is_not(None)
     scope = {"site": page, "bot": or_(start, and_(page, medium == "bot")),
              "channel": or_(and_(start, channel), and_(page, medium == "ch"))}
-    query = select(Event, User.display_name).outerjoin(User, User.id == Event.user_id).where(scope[feed])
+    from app.client_board_routes import board_owner_ids
+    owners = board_owner_ids(db)
+    query = select(Event, User.display_name).outerjoin(User, User.id == Event.user_id).where(
+        scope[feed], visible_event(), or_(Event.user_id.is_(None), Event.user_id.not_in(owners))
+    )
     if user_id:
         query = query.where(Event.user_id == user_id)
     if platform:

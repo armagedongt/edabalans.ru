@@ -335,7 +335,7 @@ function drawLeads(){
    const name=person.display_name||person.email||person.telegram||'Без имени';
    const client=clients.find(row=>row.id===person.id);
    const p={id:person.id,contacts:person.contacts||{}};
-   const stage=client?(client.coaching?'Сопровождение':client.day?'День '+client.day+'/20':client.state):
+   const stage=person.owner?'Владелец':client?(client.coaching?'Сопровождение':client.day?'День '+client.day+'/20':client.state):
      (person.buyer?(person.tariff||'Покупатель'):person.stage||'Этап не зафиксирован');
    const amount=client?total(client):person.total;
    const last=person.buyer?(amount==null?'—':nfmt.format(amount)):(person.first_source||'—');

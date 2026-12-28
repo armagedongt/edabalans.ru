@@ -338,7 +338,7 @@ def test_dqs_ignores_out_of_range_calendar_days():
     state = DqsState(start_date="9999-12-31", days={"1": {"p": [1]}, "2": {"p": [1]}})
     assert actual_dqs_dates(state) == ["9999-12-31"]
 
-def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
+def test_board_leads_include_owner_and_keep_roster_separate(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{(tmp_path / 'lead-board.sqlite3').as_posix()}")
     Base.metadata.create_all(engine)
     monkeypatch.setenv("TIMEBOARD_DB", str(tmp_path / "timeboard.sqlite3"))
@@ -373,6 +373,7 @@ def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
                     amount=900, amount_is_estimated=True, paid_at=START - timedelta(days=1)),
         ))
         owner_id = str(owner.id)
+        owners = {str(owner.id), str(owner_telegram.id), str(owner_alias.id)}
         recent_id, earlier_id, unknown_id, confirmed_id = map(str, (recent.id, earlier.id, unknown.id, confirmed.id))
         db.commit()
 
@@ -388,7 +389,7 @@ def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
         with followup_store(write=True) as store:
             store.execute("INSERT INTO client_board_roster (user_id, mode) VALUES (?, ?)", (confirmed_id, "masterclass"))
         roster = client.get(api).json()
-        assert roster["leadCount"] == 3
+        assert roster["leadCount"] == 6
         assert [row["id"] for row in roster["clients"]] == [confirmed_id]
         first = client.get(api + "/leads", params={"limit": 1})
         assert first.headers["cache-control"] == "no-store"
@@ -399,11 +400,14 @@ def test_board_leads_count_owner_exclusion_and_order(tmp_path, monkeypatch):
         assert lead["stage"] == "Дошёл до конца статьи"
         assert lead["contacts"]["max"]["id"] == "recorded-recent"
         second = client.get(api + "/leads", params={"offset": 1}).json()
-        assert [row["id"] for row in second] == [earlier_id, unknown_id]
+        assert second[0]["id"] == earlier_id
+        assert {row["id"] for row in second[1:]} == owners | {unknown_id}
+        assert {row["id"] for row in second if row["owner"]} == owners
+        assert next(row for row in second if row["id"] == owner_id)["buyer"] is True
         assert second[0]["stage"] == "Открыл главную"
         assert second[-1]["first_bot_start"] is None
         owner_matches = client.get(api + "/leads", params={"buyer_kind": "all", "q": "Owner"}).json()
-        assert [row["id"] for row in owner_matches] == [unknown_id]
+        assert {row["id"] for row in owner_matches} == owners | {unknown_id}
         old_registry = client.get("/admin/api/users", params={"q": "Owner"}).json()
         new_registry = client.get("/admin/api/users", params={"q": "Owner", "compact": True, "include_historical": True}).json()
         assert {row["id"] for row in old_registry} == {row["id"] for row in new_registry}

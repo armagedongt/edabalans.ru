@@ -585,7 +585,12 @@ header.bar[data-admin-header] .admin-workspaces>summary h1{color:inherit}
 [data-journeys] :is(th,td):last-child{border-right:0}
 [data-journeys] tr:last-child td{border-bottom:0}
 [data-journeys] th{background:#edf3f8;color:var(--ink);font-weight:800;white-space:nowrap}
-[data-journeys] td:first-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+[data-journeys] td{white-space:nowrap;overflow-wrap:normal}
+[data-journeys] td:first-child{font-variant-numeric:tabular-nums}
+[data-journeys] .journey-cell{max-width:230px;overflow:hidden;text-overflow:ellipsis}
+[data-journeys] .journey-cell a{display:block;overflow:hidden;text-overflow:ellipsis}
+[data-journeys] .journey-cell:has(details[open]){max-width:none;overflow:visible}
+[data-journeys] .journey-summary{font-size:13px;margin:0 0 12px}
 [data-journeys] td a{color:var(--blue)}
 [data-journeys] .progress-tip{width:min(310px,100%);padding:12px 14px;line-height:1.55}
 [data-journeys] .progress-tip.above{top:auto;bottom:100%}
