@@ -1087,6 +1087,8 @@ owns_files = [
   "telegram-bot/service/app/customer_lifecycle.py", "telegram-bot/service/app/database.py",
   "telegram-bot/service/app/engine.py", "telegram-bot/service/app/formatting.py",
   "telegram-bot/service/app/delivery_registry.py", "telegram-bot/service/app/messenger_resolver.py",
+  "telegram-bot/service/app/channel_archive.py", "telegram-bot/service/app/channel_refresh.py",
+  "backend/migrations/versions/20261228_0060_channel_archive.py",
   "telegram-bot/service/app/editor_channel_reader.py", "telegram-bot/service/app/editor_media.py", "telegram-bot/service/app/editor_pilot.py", "telegram-bot/service/app/graph.py", "telegram-bot/service/app/graph_authoring.py", "telegram-bot/service/app/main.py",
   "telegram-bot/service/app/run_history.py",
   "telegram-bot/service/app/maintenance.py", "telegram-bot/service/app/masterclass_dispatch.py",
@@ -1111,7 +1113,7 @@ owns_tables = [
   "tg_sequence_versions", "tg_sequence_steps", "tg_sequence_edges", "tg_bot_routes",
   "tg_sequence_runs", "tg_step_deliveries", "tg_update_receipts", "tg_user_variables",
   "tg_editor_pilot_posts", "tg_editor_pilot_chains", "tg_editor_pilot_chain_steps",
-  "tg_editor_pilot_publication",
+  "tg_editor_pilot_publication", "tg_channel_archive_revisions",
 ]
 owns_routes = ["*/bot", "*/bot/*", "*/bot-api/*"]
 depends_on = ["platform.crm", "platform.commerce"]
