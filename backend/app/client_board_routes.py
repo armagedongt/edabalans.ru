@@ -227,11 +227,14 @@ def telegram_owner_ids(db):
     # Include linked records on both sides of a merge. The visible lead is the
     # surviving record, but older events may still refer to the original UUID.
     if ids:
-        related = select(User.id).where(User.id.in_(ids)).cte(recursive=True)
+        ancestors = select(User.id).where(User.id.in_(ids)).cte(recursive=True)
+        ancestors = ancestors.union(
+            select(User.merged_into_user_id).join(ancestors, User.id == ancestors.c.id)
+            .where(User.merged_into_user_id.is_not(None))
+        )
+        related = select(ancestors.c.id).cte(recursive=True)
         related = related.union(
-            select(User.merged_into_user_id).join(related, User.id == related.c.id)
-            .where(User.merged_into_user_id.is_not(None)),
-            select(User.id).join(related, User.merged_into_user_id == related.c.id),
+            select(User.id).join(related, User.merged_into_user_id == related.c.id)
         )
         ids.update(db.scalars(select(related.c.id)))
     return ids
