@@ -1379,6 +1379,13 @@ depends_on = ["platform.auth", "platform.crm", "messaging.telegram.attribution",
 reads_from = ["platform.web_design", "messaging.telegram.attribution", "messaging.max", "platform.crm", "platform.commerce", "products.intensive", "admin.control"]
 
 [[modules]]
+id = "marketing.advertising-law"
+parent = "marketing"
+card = "docs/knowledge-base/modules/catalog/marketing.advertising-law.md"
+reads_from = ["marketing.analytics", "marketing.ord", "platform.content"]
+owns_files = ["docs/knowledge-base/ADVERTISING_LAW.md"]
+
+[[modules]]
 id = "marketing.ord"
 parent = "marketing"
 card = "docs/knowledge-base/modules/catalog/marketing.ord.md"
