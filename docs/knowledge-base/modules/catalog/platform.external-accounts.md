@@ -9,6 +9,7 @@ implementation_status: implemented
 
 Перед подключением, проверкой или изменением аккаунта откройте
 [реестр внешних площадок и правила работы](../../EXTERNAL_ACCOUNTS.md).
+Для ВКонтакте откройте [подключение VK ID](../../EXTERNAL_ACCOUNTS.md#подключение-вконтакте).
 Для Threads и Instagram продолжайте по [инструкции Meta](../../META_SOCIAL_OPERATIONS.md).
 Переписки Instagram доступны Сергею в [разделе «Личное»](/admin/instagram-direct/).
 Для поиска по архиву достаточно действующего входа в админку.

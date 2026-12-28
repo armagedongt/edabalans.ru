@@ -46,6 +46,7 @@
 
 	# The webhook authenticates using its URL; keep that URL out of access logs.
 	log_skip /abricos-registration/hook/*
+	log_skip /admin/vk/callback
 	@abricos_registration {
 		host {$SITE_DOMAIN}
 		path /abricos-registration /abricos-registration/*

@@ -1,0 +1,72 @@
+import json
+import os
+import time
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+
+from app import vk_connection as vk
+from app.auth import admin_session_token
+from app.config import get_settings
+
+
+@pytest.fixture
+def client(monkeypatch, tmp_path):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "admin_username", vk.ACCOUNT_MANAGER_EMAIL)
+    monkeypatch.setattr(settings, "admin_password", "test-admin")
+    monkeypatch.setattr(settings, "vk_client_id", "123")
+    monkeypatch.setattr(settings, "vk_scopes", "groups")
+    monkeypatch.setattr(settings, "app_auth_secret", "test-secret")
+    monkeypatch.setattr(vk.tempfile, "gettempdir", lambda: str(tmp_path))
+    app = FastAPI()
+    app.include_router(vk.router)
+    return TestClient(app, base_url=vk.admin_site_origin(), follow_redirects=False)
+
+
+def login(client, seconds=100):
+    client.cookies.set(vk.ADMIN_COOKIE, admin_session_token(vk.ACCOUNT_MANAGER_EMAIL, int(time.time()) + seconds))
+
+
+def test_owner_only(client, monkeypatch):
+    for path in ("start", "callback"):
+        assert client.get("/admin/vk/" + path).status_code == 403
+    login(client)
+    assert client.get("/admin/vk/start?app=123", headers={"sec-fetch-site": "cross-site"}).status_code == 403
+    monkeypatch.setattr(get_settings(), "vk_scopes", "messages")
+    assert client.get("/admin/vk/start").status_code == 400
+    monkeypatch.setattr(get_settings(), "vk_client_id", "")
+    assert client.get("/admin/vk/start").status_code == 503
+    assert client.get("/admin/vk/callback").status_code == 400
+
+
+def test_access_callback(client, monkeypatch, tmp_path):
+    login(client)
+    start = client.get("/admin/vk/start")
+    assert start.status_code == 307
+    url = urlsplit(start.headers["location"])
+    args = parse_qs(url.query)
+    assert url.hostname == "id.vk.ru" and args["redirect_uri"] == [vk.CALLBACK]
+    assert "code_verifier" not in args and args["code_challenge_method"] == ["S256"]
+    params = {"state": args["state"][0], "code": "test-code", "device_id": "test-device"}
+    assert client.get("/admin/vk/callback", params=dict(params, state="wrong")).status_code == 400
+    login(client, 200)
+    assert client.get("/admin/vk/callback", params=params).status_code == 400
+    login(client)
+
+    def exchange(data):
+        assert data["client_id"] == "123" and data["code"] == "test-code"
+        assert data["redirect_uri"] == vk.CALLBACK
+        return {"user_id": 42, "access_token": "private-token", "state": data["state"]}
+
+    monkeypatch.setattr(vk, "exchange", exchange)
+    response = client.get("/admin/vk/callback", params=params)
+    assert response.status_code == 200 and "private-token" not in response.text
+    assert client.get("/admin/vk/callback", params=params).status_code == 400
+    stored = (tmp_path / "edabalans-vk-pending" / "pending").read_bytes()
+    assert b"private-token" not in stored
+    assert json.loads(vk.cipher().decrypt(stored))["response"]["user_id"] == 42

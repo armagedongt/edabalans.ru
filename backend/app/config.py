@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     admin_username: str = ""
     admin_password: str = ""
     app_auth_secret: str = ""
+    vk_client_id: str = ""
+    vk_scopes: str = ""
     tilda_webhook_token: str = ""
     allowed_origins: str = "https://похудение-это-есть.рф"
     smtp_host: str = ""
