@@ -11,6 +11,7 @@ from app.database import get_db
 from app.knowledge_library_service import (
     KnowledgeConflict,
     decide_review,
+    editorial_registry,
     knowledge_read,
     knowledge_search,
     library_summary,
@@ -75,6 +76,15 @@ class UsageWrite(BaseModel):
 class ReviewDecision(BaseModel):
     status: str = Field(pattern="^(resolved|dismissed)$")
     decision: dict = Field(default_factory=dict)
+
+
+@router.get("/editorial")
+def editorial(
+    q: str = Query(default="", max_length=500),
+    _: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    return editorial_registry(db, q)
 
 
 @router.get("/summary")

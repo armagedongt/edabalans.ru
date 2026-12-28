@@ -168,6 +168,7 @@ reads_from = ["platform", "platform.web_design", "products.masterclass.course", 
 writes_to = ["platform.commerce", "platform.knowledge"]
 admin_catalog = [
   { category = "marketing", order = 20, url = "/admin/content", label = "Каталог материалов", icon = "🗂️", description = "Материалы Telegram, Pikabu и рабочий каталог контента." },
+  { category = "marketing", order = 21, url = "/admin/editorial", label = "Редактура", icon = "✍️", description = "Источники, примеры, редакторская модель и черновики." },
 ]
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.content.md"
@@ -182,6 +183,7 @@ owns_files = [
   "content/article-components/**",
   "backend/app/static/content-catalog.css", "backend/app/static/content-catalog.html",
   "backend/app/static/content-catalog.js",
+  "backend/app/static/editorial.html", "backend/app/static/editorial.css", "backend/app/static/editorial.js",
   "backend/tests/test_content_catalog.py", "backend/tests/test_telegram_catalog.py",
   "backend/tests/test_content_authoring_catalog.py", "backend/tests/test_content_editorial_collections.py",
   "backend/tests/test_article_markup.py",

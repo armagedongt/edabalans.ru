@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<link rel="preload" href="/assets/fonts/manrope-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/manrope-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site-typography.css?v=20261018-brand-hero">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Редактура · Похудение — это есть.рф</title>
+  <link rel="icon" type="image/svg+xml" href="/admin/static/admin-favicon.svg">
+  <link rel="stylesheet" href="/admin/static/admin-workspaces.css">
+  <link rel="stylesheet" href="/admin/static/content-catalog.css?v=20261220-workspace">
+  <link rel="stylesheet" href="/admin/static/editorial.css">
+</head>
+<body class="catalog-workspace editorial">
+  <header class="catalog-header" data-admin-header>
+    <div data-admin-header-row>
+      <div data-admin-identity>
+        <a href="/admin" data-admin-brand aria-label="Админка">
+          <img src="/assets/brain-logo.png" alt=""><span>ПОХУДЕНИЕ<br>ЭТО ЕСТЬ.РФ</span>
+        </a>
+        <h1 data-admin-workspace="editorial">Редактура</h1>
+      </div>
+      <details class="admin-header-sections" data-admin-sections>
+        <summary>Источники</summary>
+        <nav class="hub-tabs" aria-label="Редактура" role="tablist">
+          <button role="tab" data-section="sources" aria-selected="true">Источники</button>
+          <button role="tab" data-section="examples" aria-selected="false">Примеры</button>
+          <button role="tab" data-section="model" aria-selected="false">Модель</button>
+          <button role="tab" data-section="drafts" aria-selected="false">Черновики</button>
+        </nav>
+      </details>
+      <div data-admin-tools><a href="/admin/content">Библиотекарь</a></div>
+    </div>
+  </header>
+  <main>
+    <aside aria-label="Темы"></aside>
+    <section id="registry">
+      <header>
+        <input type="search" maxlength="500" placeholder="Поиск по названию, теме и тексту" aria-label="Поиск по реестру">
+        <output aria-live="polite">Загрузка…</output>
+      </header>
+      <div class="scroll"><table><thead></thead><tbody></tbody></table></div>
+    </section>
+    <article hidden>
+      <header><button id="back">← К каталогу</button><nav aria-label="Материал"></nav></header>
+      <h2></h2>
+      <div id="text" aria-live="polite"></div>
+    </article>
+  </main>
+  <script src="/admin/static/admin-workspaces.js" defer></script>
+  <script src="/admin/static/editorial.js" defer></script>
+</body>
+</html>

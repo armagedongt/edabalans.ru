@@ -20,6 +20,7 @@ import app.knowledge_mcp as knowledge_mcp_module
 from app.knowledge_library_service import (
     KnowledgeConflict,
     decide_review,
+    editorial_registry,
     knowledge_read,
     knowledge_search,
     library_summary,
@@ -417,3 +418,21 @@ def test_bundle_import_is_guarded_atomic_and_idempotent(tmp_path, monkeypatch) -
         assert db.query(KnowledgeResourceVersion).count() == 2
         assert db.query(KnowledgeRelation).count() == 1
         assert db.query(KnowledgeReviewItem).count() == 1
+
+
+def test_editorial_registry_is_admin_only_and_searches_beyond_snippets():
+    assert TestClient(app).get("/admin/api/library/editorial").status_code == 401
+    with session_factory()() as db:
+        source = "editorial.source.youtube.test"
+        save_resource(db, **resource_payload(source, "А" * 800 + " конец"),
+                      metadata={"topics": ["ИИ"]})
+        save_resource(db, **resource_payload(source + ".guide"))
+        save_resource(db, **{**resource_payload("editorial.draft.private"), "access_level": "restricted_personal", "person_reference": "test"})
+        save_resource(db, **resource_payload("unrelated"))
+        save_relation(db, source_key=source + ".guide", target_key=source, relation_type="derived_from")
+        rows = {item["resource_key"]: item for item in editorial_registry(db, "конец")["items"]}
+        assert set(rows) == {source, source + ".guide"}
+        assert rows[source]["matched"] and "конец" not in rows[source]["snippet"]
+        assert rows[source]["topics"] == ["ИИ"]
+        assert rows[source + ".guide"]["relations"] == [{"key": source, "type": "derived_from"}]
+        assert rows[source + ".guide"]["collection"] == "guides"

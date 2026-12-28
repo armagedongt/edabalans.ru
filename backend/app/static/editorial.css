@@ -1,0 +1,88 @@
+.editorial main {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  background: white;
+}
+.editorial main:has(article:not([hidden])) {
+  grid-template-columns: 170px minmax(0, 1fr) minmax(400px, 42%);
+}
+.editorial aside, .editorial article, .editorial .scroll {overflow: auto}
+.editorial aside {padding: 14px 10px; border-right: 1px solid var(--line)}
+.editorial main button {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: inherit;
+  text-align: left;
+  padding: 8px;
+}
+.editorial aside button {display: block; width: 100%; overflow-wrap: anywhere}
+.editorial aside button[aria-pressed=true], .editorial tr.selected {background: var(--blue-soft)}
+.editorial #registry {display: flex; flex-direction: column; min-height: 0}
+.editorial main header, .editorial article nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.editorial #registry header {padding: 12px 16px}
+.editorial input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.editorial output {color: var(--muted); font-size: 13px}
+.editorial table {width: 100%; border-spacing: 0; table-layout: fixed; font-size: 14px}
+.editorial th, .editorial td {
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  padding: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.editorial th {position: sticky; top: 0; background: var(--bg); font-size: 13px; z-index: 1}
+.editorial td:first-child {padding: 0; font-weight: 600}
+.editorial td button {width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 10px}
+.editorial td button:hover, .editorial a, .editorial #back {color: #0757a8}
+.editorial tr:hover {background: var(--bg)}
+.editorial table.drafts {min-width: 1040px}
+.editorial .drafts :is(th,td):first-child {position: sticky; left: 0; background: white; width: 28%}
+.editorial .drafts th:first-child {z-index: 2; background: var(--bg)}
+.editorial .drafts tr.selected td:first-child {background: var(--blue-soft)}
+.editorial article {padding: 16px 24px; border-left: 1px solid var(--line); overflow-wrap: anywhere}
+.editorial article header {position: sticky; top: -16px; background: white; padding: 10px 0}
+.editorial article h2 {font-size: 21px; line-height: 1.35}
+.editorial #text {white-space: pre-wrap; line-height: 1.65}
+@media (max-width: 1250px) {
+  .editorial main:has(article:not([hidden])) {grid-template-columns: minmax(0,1fr)}
+  .editorial main:has(article:not([hidden])) :is(aside,#registry) {display: none}
+}
+@media (max-width: 850px) {
+  .editorial main {grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr)}
+  .editorial aside {display: flex; padding: 6px; border-bottom: 1px solid var(--line)}
+  .editorial aside button {width: auto; white-space: nowrap}
+  .editorial main:has(article:not([hidden])) {grid-template-rows: minmax(0,1fr)}
+  .editorial table:not(.drafts) {min-width: 850px}
+}
+
+.editorial table.sources, .editorial table.examples {min-width: 900px}
+.editorial table.model {min-width: 420px}
+.editorial article h3 {margin: 20px 0 0}
+.editorial article header button {padding: 0}
+.editorial article header nav button {color: #0757a8; text-decoration: underline}
+.editorial td a {display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis}
+.editorial td:has(button) {padding: 0}
+.editorial td button {white-space: nowrap}
+.editorial article header {z-index: 1}
+.editorial #text button {padding: 0; color: #0757a8; text-decoration: underline}
+.editorial .sources th:nth-child(1), .editorial .examples th:nth-child(1) {width: 32%}
+.editorial .sources th:nth-child(4), .editorial .sources th:nth-child(5) {width: 85px}
+.editorial .sources th:nth-child(6) {width: 110px}
+.editorial .drafts th:nth-child(4) {width: 75px}
+.editorial .drafts th:nth-child(6) {width: 110px}
+.editorial td button.expanded {white-space: normal; overflow-wrap: anywhere}

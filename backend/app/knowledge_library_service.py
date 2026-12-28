@@ -178,6 +178,90 @@ def _resource_payload(db: Session, resource: KnowledgeResource, include_text: bo
     return payload
 
 
+def editorial_registry(db: Session, query: str = "") -> dict:
+    """Read the editorial selection and its active links without loading full texts."""
+    resource = KnowledgeResource
+    version = KnowledgeResourceVersion
+    legacy_ai = "youtube-y0-xv7bnvvu-en-transcript"
+    needle = query.strip()
+    match = version.text_content.icontains(needle, autoescape=True) if needle else True
+    rows = db.execute(
+        select(resource.id, resource.resource_key, resource.title, resource.canonical_uri,
+               resource.metadata_json, resource.owner_module, resource.role, version.version_no,
+               version.provenance, resource.source_author, match, func.substr(version.text_content, 1, 500))
+        .join(version, version.id == resource.latest_version_id)
+        .where(
+            resource.contour == "editorial",
+            resource.access_level == "internal",
+            resource.state.not_in(["superseded", "decomposed_and_retired"]),
+            or_(
+                resource.metadata_json["editorial_collection"].as_string().in_(
+                    ["sources", "guides", "examples", "model", "index", "drafts"]
+                ),
+                resource.resource_key.startswith("editorial.source.youtube."),
+                resource.resource_key.startswith("editorial.reference."),
+                resource.resource_key.startswith("editorial.draft."),
+                resource.resource_key.in_([
+                    legacy_ai, "writer-copywriting-20-source", "editorial.workspace.index",
+                    "editorial.workspace.model", "editorial.workspace.cole-audit",
+                ]),
+                (resource.owner_module == "products.training")
+                & resource.resource_key.startswith("training.external.youtube."),
+            ),
+        ).order_by(resource.title, resource.resource_key)
+    )
+    items = {}
+    for uid, key, title, uri, metadata, owner, role, number, provenance, author, matched, text in rows:
+        collection = metadata.get("editorial_collection")
+        topics = metadata.get("topics") or []
+        if not isinstance(topics, list):
+            topics = [topics]
+        if owner == "products.training" and key.startswith("training.external.youtube."):
+            collection = collection or ("guides" if role == "derived" else "sources")
+            topics = ["тренировки", *topics]
+        elif key == legacy_ai:
+            collection, topics = "sources", ["ИИ"]
+        elif key == "writer-copywriting-20-source":
+            collection, topics = "guides", ["маркетинг"]
+        elif not collection:
+            if key.startswith("editorial.source.youtube."):
+                collection = "guides" if key.endswith(".guide") else "sources"
+            elif key.startswith("editorial.reference."):
+                collection = "examples"
+            elif key.startswith("editorial.draft."):
+                collection = "drafts"
+            else:
+                collection = "index" if key.endswith(".index") else "model"
+        source_url = provenance.get("source_url")
+        video_id = provenance.get("video_id")
+        if not source_url and isinstance(video_id, str) and re.fullmatch(r"[a-zA-Z0-9_-]{11}", video_id):
+            source_url = f"https://www.youtube.com/watch?v={video_id}"
+        items[uid] = {
+            "resource_key": key, "title": title, "version": number,
+            "canonical_uri": uri, "source_url": source_url,
+            "author": author, "matched": matched, "source_version": provenance.get("source_version"),
+            "snippet": _snippet(text, size=180), "collection": collection,
+            "topics": list(dict.fromkeys(t for t in topics if isinstance(t, str) and t.strip())),
+            "relations": [], "derived_from": provenance.get("derived_from"),
+            **{field: metadata.get(field) for field in (
+                "stage", "family_id", "telegram_url", "related_publication",
+                "format", "technique", "subject", "notes",
+                "related_publications", "formatted_url", "formatted_version",
+            )},
+        }
+    if items:
+        relation = KnowledgeRelation
+        links = db.execute(select(
+            relation.source_resource_id, relation.target_resource_id, relation.relation_type
+        ).where(
+            relation.status == "active", relation.source_resource_id.in_(items),
+            relation.target_resource_id.in_(items),
+        ))
+        for source, target, kind in links:
+            items[source]["relations"].append({"type": kind, "key": items[target]["resource_key"]})
+    return {"items": list(items.values())}
+
+
 def library_summary(db: Session) -> dict:
     resource_total = db.scalar(select(func.count()).select_from(KnowledgeResource)) or 0
     pending = db.scalar(

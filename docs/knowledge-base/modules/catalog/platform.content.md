@@ -5,6 +5,8 @@ document_status: current
 implementation_status: implemented
 ---
 
+
+В локальной версии [Редактура](../../../CONTENT_CATALOG.md#редактура) объединяет источники, примеры, модель и черновики для чтения.
 # Каталог материалов
 
 [Реакции и просмотры публикаций Telegram и MAX](CHANNEL_REACTIONS.md) —
