@@ -53,7 +53,9 @@ def test_access_callback(client, monkeypatch, tmp_path):
     assert start.status_code == 307
     url = urlsplit(start.headers["location"])
     args = parse_qs(url.query)
-    assert url.hostname == "id.vk.ru" and args["redirect_uri"] == [vk.CALLBACK]
+    assert url.hostname == "id.vk.ru"
+    assert args["redirect_uri"] == [vk.admin_site_origin() + "/admin/vk/callback"]
+    assert args["redirect_uri"][0].isascii()
     assert args["scope"] == [scopes]
     assert "code_verifier" not in args and args["code_challenge_method"] == ["S256"]
     params = {"state": args["state"][0], "code": "test-code", "device_id": "test-device"}
@@ -64,7 +66,7 @@ def test_access_callback(client, monkeypatch, tmp_path):
 
     def exchange(data):
         assert data["client_id"] == "123" and data["code"] == "test-code"
-        assert data["redirect_uri"] == vk.CALLBACK
+        assert data["redirect_uri"] == args["redirect_uri"][0]
         return {"user_id": 42, "access_token": "private-token", "state": data["state"]}
 
     monkeypatch.setattr(vk, "exchange", exchange)

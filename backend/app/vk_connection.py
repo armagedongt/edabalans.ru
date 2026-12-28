@@ -36,7 +36,7 @@ class PrivateCallbackRoute(APIRoute):
 
 
 router = APIRouter(prefix="/admin/vk", include_in_schema=False, route_class=PrivateCallbackRoute)
-CALLBACK = "https://admin.похудение-это-есть.рф/admin/vk/callback"
+CALLBACK = admin_site_origin() + "/admin/vk/callback"
 COOKIE = "__Host-vk-attempt"
 LIFETIME = 600
 ALLOWED_SCOPES = frozenset({
