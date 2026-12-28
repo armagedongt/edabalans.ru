@@ -179,6 +179,7 @@ owns_files = [
   "backend/tests/test_article_markup.py",
   "backend/tests/fixtures/telegram_channel_export.json",
   "docs/CONTENT_CATALOG.md", "docs/IMAGE_CATALOG.md", "tools/pikabu_collect.py",
+  "docs/knowledge-base/modules/catalog/CHANNEL_REACTIONS.md",
   "docs/knowledge-base/ARTICLE_STANDARD.md",
   "docs/knowledge-base/EDITORIAL_VAULT.md",
   "work/editorial-vault-completion/**",
