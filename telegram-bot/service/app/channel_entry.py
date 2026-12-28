@@ -3,21 +3,25 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select, or_
 from app.models import TrackingEvent, CrmMessengerAccount
 
-# Existing article CTAs in the channel continue a recent paid channel entry.
+# Existing article CTAs in the channel continue a recent explicit channel entry.
 CHANNEL_ARTICLE_START_ALIASES = frozenset({"BEF88", "BBBJR", "527c52b9-6c37-4fd8-95f5-eb213cd4dd14"})
 
 
-def latest_entry(session, telegram_id, messenger="telegram"):
-    return session.scalar(select(TrackingEvent).where(
+def latest_entry(session, telegram_id, messenger="telegram", *, explicit_only=False):
+    query = select(TrackingEvent).where(
         TrackingEvent.telegram_user_id == str(telegram_id),
         TrackingEvent.event_type == 'channel_entry_open',
-        TrackingEvent.tracking_link_id.is_not(None),
-        TrackingEvent.metadata_json['source'].as_string().is_not(None),
-        TrackingEvent.occurred_at >= datetime.now(UTC) - timedelta(days=365),
         or_(TrackingEvent.metadata_json['messenger'].as_string() == messenger,
             TrackingEvent.metadata_json['messenger'].as_string().is_(None)) if messenger == 'telegram'
         else TrackingEvent.metadata_json['messenger'].as_string() == messenger,
-    ).order_by(TrackingEvent.occurred_at.desc(), TrackingEvent.id.desc()))
+    )
+    if explicit_only:
+        query = query.where(
+            TrackingEvent.tracking_link_id.is_not(None),
+            TrackingEvent.metadata_json['source'].as_string().is_not(None),
+            TrackingEvent.occurred_at >= datetime.now(UTC) - timedelta(days=365),
+        )
+    return session.scalar(query.order_by(TrackingEvent.occurred_at.desc(), TrackingEvent.id.desc()).limit(1))
 
 
 def server_observation(session, *, telegram_id, kind, key, contact=None, details=None):
@@ -40,7 +44,7 @@ def server_observation(session, *, telegram_id, kind, key, contact=None, details
 
 
 def pending_entry(session, telegram_id, messenger="telegram", *, channel_article_cta=False):
-    entry = latest_entry(session, telegram_id, messenger)
+    entry = latest_entry(session, telegram_id, messenger, explicit_only=True)
     if not entry or not entry.tracking_link_id:
         return None, {}
     from app.models import TrackingLink, TrackingLinkAlias
