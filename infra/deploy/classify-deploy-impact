@@ -87,6 +87,28 @@ if [[ "${EDABALANS_INCLUDE_WIKI_PROFILE:-0}" == "1" && "${backend_changed}" == t
     fi
 fi
 
+# Only an existing, isolated server-side connector can skip UI tests.
+# Mixed ranges, new dependencies and changes to shared files always fail closed.
+api_only=false
+if [[ "${EDABALANS_INCLUDE_API_PROFILE:-0}" == 1 && "${backend_changed}" == true &&
+      "${wiki_backend}" == false && "${telegram_changed}" == false &&
+      "${compose_changed}" == false && "${caddy_changed}" == false &&
+      "${migration_deploy}" == false && "${startup_data_deploy}" == false ]]; then
+    api_only=true
+    raw_changes="$(git -c core.quotepath=false -C "${REPOSITORY}" diff --raw --no-renames "${PREVIOUS_SHA}" "${TARGET_SHA}")"
+    while IFS=$'\t' read -r metadata path; do
+        if [[ ! "${metadata}" =~ ^:100644\ 100644\ [0-9a-f]+\ [0-9a-f]+\ M$ ]]; then
+            api_only=false
+            break
+        fi
+        case "${path}" in
+            backend/app/vk_connection.py|backend/tests/test_vk_connection.py|docs/knowledge-base/EXTERNAL_ACCOUNTS.md|docs/knowledge-base/modules/catalog/platform.external-accounts.md)
+                ;;
+            *) api_only=false; break ;;
+        esac
+    done <<<"${raw_changes}"
+fi
+
 printf '%s %s %s %s %s %s' \
     "${migration_deploy}" \
     "${startup_data_deploy}" \
@@ -96,5 +118,8 @@ printf '%s %s %s %s %s %s' \
     "${compose_changed}"
 if [[ "${EDABALANS_INCLUDE_WIKI_PROFILE:-0}" == "1" ]]; then
     printf ' %s' "${wiki_backend}"
+fi
+if [[ "${EDABALANS_INCLUDE_API_PROFILE:-0}" == 1 ]]; then
+    printf ' %s' "${api_only}"
 fi
 printf '\n'

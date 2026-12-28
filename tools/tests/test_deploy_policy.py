@@ -545,6 +545,8 @@ curl() {{
         self.assertIn("Run Wiki documentation tests", source)
         self.assertIn("if: steps.impact.outputs.wiki_backend == 'true'", source)
         self.assertEqual(source.count("steps.impact.outputs.wiki_backend != 'true'"), 4)
+        self.assertEqual(source.count("steps.impact.outputs.api_only != 'true'"), 3)
+        self.assertNotIn("api_only", source.split("name: Run backend tests")[1].split("shell: bash")[0])
         self.assertIn('diff --name-only -z "$IMPACT_BASE" "$GITHUB_SHA" -- docs/', source)
         self.assertEqual(source.count("if: steps.impact.outputs.telegram == 'true'"), 2)
         self.assertIn("if: steps.impact.outputs.migration == 'true'", source)
@@ -645,10 +647,15 @@ start_changed_services
 
             def impact(base, head):
                 self.assertEqual((previous, target), (base, head))
-                return impact_flags
+                return (*impact_flags, False) if len(impact_flags) == 3 else impact_flags
 
             return verify_ci.verify(repository, previous, target, fetch=fetch, impact=impact)
 
+        isolated = (True, False, False, True)
+        api_job = {**job, "steps": backend_steps[:2]}
+        self.assertIsNone(verify(isolated, job_data=api_job))
+        self.assertIn("Run backend browser", verify((True, False, False), job_data=api_job))
+        self.assertIn("Run backend tests", verify(isolated, job_data={**job, "steps": backend_steps[:1]}))
         self.assertIsNone(verify((True, False, False)))
         self.assertIsNone(verify((False, False, False)))
         self.assertIn("deployed_base=" + previous, verify((True, True, False)))
@@ -684,20 +691,26 @@ start_changed_services
     def test_ci_classifier_uses_target_policy_and_rejects_bad_flags(self) -> None:
         previous, target = "a" * 40, "c" * 40
         with patch.object(verify_ci.subprocess, "check_output", side_effect=[b"classifier", b"false false true true false false\n"]) as run:
-            self.assertEqual((True, True, False), verify_ci.classify(previous, target))
+            self.assertEqual((True, True, False, False), verify_ci.classify(previous, target))
             self.assertEqual([
                 ((["git", "show", f"{target}:infra/deploy/classify-deploy-impact"],), {}),
-                ((["bash", "-s", "--", ".", previous, target],), {"input": b"classifier", "env": {**os.environ, "EDABALANS_INCLUDE_WIKI_PROFILE": "1"}}),
+                ((["bash", "-s", "--", ".", previous, target],), {"input": b"classifier", "env": {**os.environ, "EDABALANS_INCLUDE_WIKI_PROFILE": "1", "EDABALANS_INCLUDE_API_PROFILE": "1"}}),
             ], [(call.args, call.kwargs) for call in run.call_args_list])
         with patch.object(verify_ci.subprocess, "check_output", side_effect=[b"classifier", b"false false false unknown false false"]):
             with self.assertRaises(ValueError):
                 verify_ci.classify(previous, target)
 
         with patch.object(verify_ci.subprocess, "check_output", side_effect=[b"classifier", b"false false true false false false true"]):
-            self.assertEqual((True, False, True), verify_ci.classify(previous, target))
+            self.assertEqual((True, False, True, False), verify_ci.classify(previous, target))
         with patch.object(verify_ci.subprocess, "check_output", side_effect=[b"classifier", b"false false true true false false true"]):
-            self.assertEqual((True, True, True), verify_ci.classify(previous, target))
-        for flags in (b"true false true true false false true", b"false true true true false false true",
+            self.assertEqual((True, True, True, False), verify_ci.classify(previous, target))
+        with patch.object(verify_ci.subprocess, "check_output", side_effect=[b"classifier", b"false false true false false false false true"]):
+            self.assertEqual((True, False, False, True), verify_ci.classify(previous, target))
+        for flags in (b"false false true false false false true true",
+                      b"false false true true false false false true",
+                      b"false false true false true false false true",
+                      b"false false true false false true false true",
+                      b"true false true true false false true", b"false true true true false false true",
                       b"false false false true false false true", b"false false true true true false true",
                       b"false false true true false true true"):
             with self.subTest(flags=flags), patch.object(
@@ -705,6 +718,57 @@ start_changed_services
             ):
                 with self.assertRaises(ValueError):
                     verify_ci.classify(previous, target)
+
+    @unittest.skipUnless(shutil.which("bash"), "deploy classifier requires bash")
+    def test_api_profile_uses_the_entire_installed_range(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            self.git(repo, "init")
+            self.git(repo, "config", "user.email", "test@example.com")
+            self.git(repo, "config", "user.name", "Test")
+            paths = [
+                "backend/app/vk_connection.py", "backend/tests/test_vk_connection.py",
+                "docs/knowledge-base/EXTERNAL_ACCOUNTS.md",
+                "backend/app/main.py", "backend/app/config.py", "compose.yaml",
+                "infra/caddy/Caddyfile", "backend/app/static/apps/strength.html",
+                "backend/tests/browser/strength-entry-loading.e2e.mjs",
+                "backend/app/auth.py", "infra/deploy/edabalans-deploy-poll",
+                "telegram-bot/service/app/main.py", "backend/migrations/versions/one.py",
+            ]
+            for name in paths:
+                path = repo / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("original\n", encoding="utf-8")
+            base = self.commit(repo, "installed")
+
+            def profile(previous, target):
+                result = subprocess.run(
+                    ["bash", str(CLASSIFIER), str(repo), previous, target],
+                    check=True, capture_output=True, text=True,
+                    env={**os.environ, "EDABALANS_INCLUDE_WIKI_PROFILE": "1",
+                         "EDABALANS_INCLUDE_API_PROFILE": "1"},
+                ).stdout.split()
+                self.assertEqual(8, len(result))
+                return result[-1] == "true"
+
+            for name in paths[:3]:
+                (repo / name).write_text("updated\n", encoding="utf-8")
+            isolated = self.commit(repo, "isolated VK")
+            self.assertTrue(profile(base, isolated))
+            self.assertEqual((False, False, True, False, False, False), self.classify(repo, base, isolated))
+            for name in paths[3:]:
+                with self.subTest(path=name):
+                    self.git(repo, "checkout", "--detach", isolated)
+                    (repo / name).write_text("other change\n", encoding="utf-8")
+                    mixed = self.commit(repo, "mixed")
+                    self.assertFalse(profile(base, mixed))
+                    (repo / paths[0]).write_text("second VK edit\n", encoding="utf-8")
+                    next_vk = self.commit(repo, "new push")
+                    self.assertTrue(profile(mixed, next_vk))
+                    self.assertFalse(profile(base, next_vk))
+            self.git(repo, "checkout", "--detach", isolated)
+            (repo / paths[0]).unlink()
+            self.assertFalse(profile(base, self.commit(repo, "deleted route")))
 
     @unittest.skipUnless(shutil.which("bash"), "deploy classifier requires bash")
     def test_wiki_profile_requires_only_existing_regular_wiki_documents_in_actual_range(self) -> None:
