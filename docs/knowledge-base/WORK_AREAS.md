@@ -122,6 +122,15 @@ document_status: current
 [Карточка направления](modules/catalog/marketing.advertising-law.md)
 · [Как получить консультацию](ADVERTISING_LAW.md)
 
+### Управление внешними площадками через API
+
+Перед работой с аккаунтом проверьте, какие права уже выданы и что проверено
+на сервере. Здесь собраны входы для Threads, Instagram, ВКонтакте, Telegram,
+MAX и остальных площадок.
+[Подключения и правила](EXTERNAL_ACCOUNTS.md)
+· [Настройка Meta](META_SOCIAL_OPERATIONS.md)
+· [Карточка модуля](modules/catalog/platform.external-accounts.md)
+
 ### Реклама и аналитика
 
 Отчёты по источникам, ссылкам, этапам воронки и конверсиям. Кампаниями управляют
