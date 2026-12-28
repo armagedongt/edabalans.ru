@@ -1092,7 +1092,7 @@ def _go_response(token: str, request: Request, session: Session) -> Response:
     start_payload = alias.token
     requested_messenger = request.query_params.get("to", "").strip().lower()
     browser_context = (request.query_params.get("browser_context") or request.cookies.get("edabalans_visitor") or "")[:512]
-    if (query or browser_context) and link.target_kind == "bot_start":
+    if (query or browser_context) and link.target_kind in {"bot_start", "channel_entry"}:
         start_payload, tracking_row = create_tracking_session(session, link, alias, query)
         session.flush()
         session.add(TrackingEvent(tracking_link_id=link.id, alias_id=alias.id,
@@ -1104,6 +1104,9 @@ def _go_response(token: str, request: Request, session: Session) -> Response:
                 "source_bot": settings.max_bot_username if requested_messenger == "max" else settings.telegram_test_bot_username}))
     if link.target_kind == "channel_invite":
         destination = alias.telegram_invite_url
+    elif link.target_kind == "channel_entry":
+        messenger = "max" if requested_messenger == "max" else "telegram"
+        destination = _messenger_start_base(messenger, channel_entry=True) + start_payload
     elif requested_messenger == "max":
         if not settings.max_bot_username:
             raise HTTPException(409, "MAX-бот ещё не настроен")

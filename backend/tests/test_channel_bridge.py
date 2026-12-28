@@ -91,7 +91,7 @@ def test_short_entry_code_resolves_source_and_permission_mode(code, source):
     assert response.json() == {
         "destination": PREVIEW_POST_URL,
         "source": source,
-        "request_write_access": source is not None or code == "writepreview",
+        "request_write_access": False,
     }
 
 

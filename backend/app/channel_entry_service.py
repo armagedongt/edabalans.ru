@@ -22,6 +22,9 @@ from app.managed_documents import active_document, document_hash, publish_docume
 from app.models import ManagedDocumentVersion, MessengerAccount, TelegramTrackingEvent, TelegramTrackingLink, TelegramTrackingLinkAlias, TelegramTrackingSession
 
 DOCUMENT_TYPE = "channel-entry-link"
+PERMISSION_TYPE = "channel-entry-platform"
+POST_TYPE = "channel-entry-post"
+THREADS_PROFILE_ALIAS = "th01"
 MAX_DESTINATION = "https://max.ru/id230409966750_biz"
 MAX_DESTINATION_PATH = re.compile(r"(?:id230409966750_biz(?:/[A-Za-z0-9_-]{1,128})?|c/-[0-9]{1,20}/[A-Za-z0-9_-]{1,128})")
 PermissionMode = Literal["ask", "skip", "ab"]
@@ -40,7 +43,8 @@ class LinkIn(BaseModel):
     platform: str
     placement: str = Field(default="Профиль", min_length=1, max_length=255)
     destination: str = Field(default=DEFAULT_DESTINATION, max_length=2048)
-    request_write_access: bool = True
+    post_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,100}$")
+    request_write_access: bool = False
     permission_mode: PermissionMode | None = None
     max_destination: str = Field(default=MAX_DESTINATION, max_length=2048)
 
@@ -85,21 +89,92 @@ class LinkUpdateIn(LinkIn):
     expected_version: int = Field(ge=1)
 
 
+def platform_permission(db: Session, platform: str) -> dict:
+    doc = active_document(db, PERMISSION_TYPE, platform)
+    return {"mode": doc.payload["mode"] if doc else "skip", "version": doc.version_no if doc else 0}
+
+
+def set_platform_permission(db: Session, platform: str, mode: PermissionMode, version: int, admin: str) -> dict:
+    if platform not in PLATFORMS:
+        raise HTTPException(422, "Неизвестная площадка")
+    if version == 0:
+        payload = {"mode": mode}
+        db.add(ManagedDocumentVersion(document_type=PERMISSION_TYPE, document_key=platform,
+            schema_version=1, version_no=1, payload=payload, content_hash=document_hash(payload),
+            created_by=admin, is_active=True))
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            raise HTTPException(409, "Настройки площадки уже изменены") from exc
+        return platform_permission(db, platform)
+    publish_document(db, document_type=PERMISSION_TYPE, document_key=platform, schema_version=1,
+                     payload={"mode": mode}, expected_version=version, admin=admin)
+    return platform_permission(db, platform)
+
+
+def effective_mode(db: Session, settings: LinkIn) -> PermissionMode:
+    permission = platform_permission(db, settings.platform)
+    if permission["version"]:
+        return permission["mode"]
+    return settings.permission_mode or ("ask" if settings.request_write_access else "skip")
+
+
+def ensure_threads_profile_alias(db: Session, link: TelegramTrackingLink) -> None:
+    if link.token != "th" or db.scalar(select(TelegramTrackingLinkAlias.id).where(
+            TelegramTrackingLinkAlias.token == THREADS_PROFILE_ALIAS)):
+        return
+    if db.scalar(select(TelegramTrackingLink.id).where(TelegramTrackingLink.token == THREADS_PROFILE_ALIAS)):
+        return
+    db.add(TelegramTrackingLinkAlias(tracking_link_id=link.id, token=THREADS_PROFILE_ALIAS,
+                                     alias_kind="channel_entry", created_by="system-seed"))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if not db.scalar(select(TelegramTrackingLinkAlias.id).where(
+                TelegramTrackingLinkAlias.token == THREADS_PROFILE_ALIAS)):
+            raise
+
+
 def link_payload(db: Session, link: TelegramTrackingLink, username: str) -> dict:
     doc = active_document(db, DOCUMENT_TYPE, link.id)
     if not doc:
         raise HTTPException(404, "Настройки ссылки не найдены")
     settings = LinkIn.model_validate(doc.payload)
-    mode = settings.permission_mode or ("ask" if settings.request_write_access else "skip")
+    mode = effective_mode(db, settings)
+    short_code = link.token
+    if link.token == "th" and db.scalar(select(TelegramTrackingLinkAlias.id).where(
+            TelegramTrackingLinkAlias.token == THREADS_PROFILE_ALIAS,
+            TelegramTrackingLinkAlias.tracking_link_id == link.id,
+            TelegramTrackingLinkAlias.status == "active")):
+        short_code = THREADS_PROFILE_ALIAS
     return {"id": link.id, "code": link.token, "version": doc.version_no,
             **settings.model_dump(), "permission_mode": mode, "request_write_access": mode != "skip",
             "is_profile": link.token in PROFILE_CODES,
+            "short_url": f"https://edabalans.ru/r/{short_code}",
             "max_url": f"https://max.ru/{get_settings().max_bot_username.lstrip('@')}?startapp={link.token}",
             "url": f"https://t.me/{username.lstrip('@')}/channel?startapp={link.token}"}
 
 
 def create_link(db: Session, body: LinkIn, admin: str, *, code: str | None = None) -> TelegramTrackingLink:
-    code = code or ''.join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(6))
+    post_key = f"{body.platform}:{body.post_id}" if body.post_id else None
+    if post_key:
+        saved = active_document(db, POST_TYPE, post_key)
+        if saved:
+            existing = db.get(TelegramTrackingLink, saved.payload["link_id"])
+            if not existing or not existing.is_active:
+                raise HTTPException(409, "Ссылка поста в архиве")
+            return existing
+    if code is None:
+        for _ in range(12):
+            candidate = ''.join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(4))
+            if candidate != THREADS_PROFILE_ALIAS and not db.scalar(
+                    select(TelegramTrackingLinkAlias.id).where(TelegramTrackingLinkAlias.token == candidate)):
+                code = candidate
+                break
+        if not code:
+            raise HTTPException(409, "Не удалось подобрать свободный код")
     if (db.scalar(select(TelegramTrackingLink.id).where(TelegramTrackingLink.token == code))
             or db.scalar(select(TelegramTrackingLinkAlias.id).where(TelegramTrackingLinkAlias.token == code))):
         raise HTTPException(409, "Код ссылки уже занят")
@@ -107,6 +182,11 @@ def create_link(db: Session, body: LinkIn, admin: str, *, code: str | None = Non
                                placement=body.placement, target_kind="channel_entry", status="active", created_by=admin)
     db.add(row)
     db.add(TelegramTrackingLinkAlias(tracking_link_id=row.id, token=code, alias_kind="channel_entry", created_by=admin))
+    if post_key:
+        mapping = {"link_id": row.id}
+        db.add(ManagedDocumentVersion(document_type=POST_TYPE, document_key=post_key,
+            schema_version=1, version_no=1, payload=mapping, content_hash=document_hash(mapping),
+            created_by=admin, is_active=True))
     payload = body.model_dump()
     db.add(ManagedDocumentVersion(document_type=DOCUMENT_TYPE, document_key=row.id,
         schema_version=1, version_no=1, payload=payload, content_hash=document_hash(payload),
@@ -115,6 +195,10 @@ def create_link(db: Session, body: LinkIn, admin: str, *, code: str | None = Non
         db.commit()
     except IntegrityError as exc:
         db.rollback()
+        if post_key:
+            saved = active_document(db, POST_TYPE, post_key)
+            if saved:
+                return db.get(TelegramTrackingLink, saved.payload["link_id"])
         raise HTTPException(409, "Ссылка уже создана, обновите список") from exc
     return row
 
@@ -124,7 +208,12 @@ def update_link(db: Session, link_id: str, body: LinkUpdateIn, admin: str) -> Te
         TelegramTrackingLink.target_kind == "channel_entry").with_for_update())
     if not row:
         raise HTTPException(404, "Ссылка не найдена")
+    current = active_document(db, DOCUMENT_TYPE, row.id)
+    post_id = current.payload.get("post_id")
+    if post_id and (body.platform != row.platform or body.post_id not in (None, post_id)):
+        raise HTTPException(409, "Нельзя менять идентификатор поста или площадку")
     payload = body.model_dump(exclude={"expected_version"})
+    payload["post_id"] = post_id
     publish_document(db, document_type=DOCUMENT_TYPE, document_key=row.id, schema_version=1,
         payload=payload, expected_version=body.expected_version, admin=admin, commit=False)
     row.name, row.platform, row.placement = body.name, body.platform, body.placement
@@ -161,13 +250,18 @@ def resolve_entry(db: Session, code: str) -> tuple[TelegramTrackingLink | None, 
                 TelegramTrackingLink.is_active.is_(True)))
     doc = active_document(db, DOCUMENT_TYPE, row.id) if row else None
     if not row or not doc:
-        return None, {"destination": DEFAULT_DESTINATION, "max_destination": MAX_DESTINATION, "request_write_access": code == "writepreview"}
+        return None, {"destination": DEFAULT_DESTINATION, "max_destination": MAX_DESTINATION, "request_write_access": False}
     # Validate saved settings at the public boundary too; a corrupted document is not a redirect.
-    payload = LinkIn.model_validate(doc.payload).model_dump()
+    settings = LinkIn.model_validate(doc.payload)
+    payload = settings.model_dump()
+    payload["permission_mode"] = effective_mode(db, settings)
+    payload["request_write_access"] = payload["permission_mode"] != "skip"
     payload["configuration_version"] = doc.version_no
     if journey:
         prepared = db.scalar(select(TelegramTrackingEvent).where(
             TelegramTrackingEvent.deduplication_key == f"link_prepared:{journey.id}"))
+        alias = db.get(TelegramTrackingLinkAlias, journey.alias_id)
+        payload["entry_code"] = alias.token if alias else row.token
         payload["journey_id"] = journey.id
         payload["raw_query"] = dict(journey.raw_query or {})
         payload["session_tag_ids"] = list(journey.resolved_tag_ids or [])
@@ -192,6 +286,7 @@ def known_bot_contact(db: Session, telegram_id: str, username: str, messenger: s
 def record_observation(db: Session, *, init_data: str, telegram_id: str, kind: str,
                        granted: bool | None = None, username: str = "Fitness_Talks_bot", messenger: str = "telegram") -> dict:
     code = dict(parse_qsl(init_data)).get("start_param", "")
+    original_code = code
     if code in {"t", "n"}:
         code = "th"
     visit = hashlib.sha256(((messenger + ":") if messenger != "telegram" else "").encode() + init_data.encode()).hexdigest()
@@ -227,6 +322,8 @@ def record_observation(db: Session, *, init_data: str, telegram_id: str, kind: s
         return {"destination": meta["destination"], "source": meta.get("source"), "request_write_access": meta["request_write_access"]}
     if not current:
         metadata = {"messenger": messenger, "visit": visit, "code": row.token if row else (code if code in {"preview", "writepreview"} else None), "source": config.get("platform"),
+                    "entry_code": (opening.metadata_json.get("entry_code") if opening else config.get("entry_code", original_code))
+                    if row else None,
                     "placement": config.get("placement"), "destination": config["destination"],
                     "request_write_access": config["request_write_access"],
                     "known_contact": known_bot_contact(db, telegram_id, username, messenger),

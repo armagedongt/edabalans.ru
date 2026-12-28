@@ -5,7 +5,8 @@ from collections import defaultdict
 from urllib.parse import urlsplit
 from sqlalchemy import or_, select
 from app.public_homepage_analytics_routes import SECTION_IDS, SECTION_NAMES
-from app.models import CourseEvent, MessengerAccount, TelegramTrackingEvent
+from app.models import CourseEvent, MessengerAccount, Payment, TelegramTrackingEvent
+from app.payment_metrics import CONFIRMED_PAYMENT_STATUSES
 
 
 def utc(value):
@@ -24,12 +25,32 @@ def enrich_visits(db, visits, start, end):
     course = list(db.scalars(select(CourseEvent).where(CourseEvent.user_id.in_(user_ids),
         CourseEvent.course_code == 'intensive', CourseEvent.event_type.like('intensive_onepage_%'), CourseEvent.occurred_at >= start, CourseEvent.occurred_at < end,
     ).order_by(CourseEvent.occurred_at).limit(30001))) if user_ids else []
-    truncated = len(raw) > 30000 or len(course) > 30000
+    payments = list(db.execute(select(Payment.user_id, Payment.paid_at).where(
+        Payment.user_id.in_(user_ids), Payment.payment_status.in_(CONFIRMED_PAYMENT_STATUSES),
+        Payment.paid_at >= start, Payment.paid_at < end, Payment.paid_at_is_estimated.is_(False),
+        Payment.amount > 0).order_by(Payment.paid_at).limit(30001))) if user_ids else []
+    paid_by_user = defaultdict(list)
+    for uid, paid_at in payments[:30000]:
+        paid_by_user[str(uid)].append(utc(paid_at))
+    truncated = len(raw) > 30000 or len(course) > 30000 or len(payments) > 30000
     raw, course = raw[:30000], course[:30000]
     for visit in visits:
         account = accounts.get((visit.get('messenger','telegram'), visit['telegram_user_id']))
         if account:
             visit['user_id'] = str(account.user_id)
+    # A payment can appear in the chronology only once, even across messengers.
+    by_account = defaultdict(list)
+    for visit in visits:
+        if visit["user_id"]:
+            by_account[visit["user_id"]].append(visit)
+    for user_id, history in by_account.items():
+        history.sort(key=lambda item: (utc(datetime.fromisoformat(item["at"])), item["id"]))
+        paid = paid_by_user[user_id]
+        bounds = [utc(datetime.fromisoformat(item["at"])) for item in history] + [end]
+        for index, visit in enumerate(history):
+            first = bisect_left(paid, bounds[index])
+            last = bisect_left(paid, bounds[index + 1])
+            visit["observed_payments"] = [t.isoformat() for t in paid[first:last]]
     by_person = {}
     for visit in visits:
         by_person.setdefault((visit.get('messenger','telegram'),visit['telegram_user_id']), []).append(visit)
@@ -54,7 +75,11 @@ def enrich_visits(db, visits, start, end):
             reading = actor_reading[bisect_left(reading_times, lower):bisect_left(reading_times, upper)]
             messenger = visit.get('messenger','telegram')
             own = [e for e in matching if (e.metadata_json or {}).get('messenger','telegram') == messenger]
-            start_event = next((e for e in own if e.event_type.startswith('start_')), None)
+            start_event = next((e for e in own if e.event_type.startswith(('start_', 'max_start_')) or e.event_type == 'max_first_touch'), None)
+            if start_event:
+                start_meta = start_event.metadata_json or {}
+                visit['channel_post'] = start_meta.get('channel_post')
+                visit['source_confirmed'] = (start_meta.get('channel_entry') or {}).get('event_id') == visit.get('opening_id')
             joined = next((e for e in own if e.event_type == 'channel_membership'
                            and (e.metadata_json or {}).get('subscribed') is True), None)
             granted = next((e for e in own if e.event_type == 'channel_write_allowed'), None)

@@ -1877,24 +1877,33 @@
     const linksTable = (links, label) => `<div class="marketing-table-wrap"><table class="marketing-table channel-links-table" aria-label="${esc(label)}">
       <thead><tr><th>Площадка</th><th>Размещение</th><th>Код</th><th>Разрешение</th><th>Действия</th></tr></thead>
       <tbody>${links.map(row => `<tr>
-        <td>${esc(data.platforms[row.platform])}</td><td><b>${esc(row.is_profile ? row.placement : row.name)}</b></td>
+        <td>${esc(data.platforms[row.platform])}</td><td><b>${esc(row.is_profile ? row.placement : row.name)}</b>${row.post_id ? `<small>${esc(row.post_id)}</small>` : ''}</td>
         <td><code>${esc(row.code)}</code></td>
-        <td><select aria-label="Разрешение: ${esc(row.name)}" data-permission="${esc(row.id)}">
-          ${Object.entries(modes).map(([key,title]) => `<option value="${key}" ${key===row.permission_mode?'selected':''}>${title}</option>`).join('')}
-        </select></td>
+        <td>${esc(modes[row.permission_mode] || modes.skip)}</td>
         <td><div class="channel-link-actions">
+          ${row.short_url ? `<button type="button" class="admin-action alt" data-copy="${esc(row.short_url)}" title="Скопировать короткую ссылку">Короткая</button>` : ''}
           <button type="button" class="admin-action alt" data-copy="${esc(row.url)}" title="Скопировать ссылку Telegram">Telegram</button>
           <button type="button" class="admin-action alt" data-copy="${esc(row.max_url)}" title="Скопировать ссылку MAX">MAX</button>
           <button type="button" class="admin-action alt" data-edit="${esc(row.id)}" aria-label="Настроить адреса: ${esc(row.name)}" title="Настроить адреса">⚙</button>
         </div></td>
       </tr>`).join('') || '<tr><td colspan="5">Ссылок пока нет</td></tr>'}</tbody></table></div>`;
     root.innerHTML = `
+      <details class="channel-platform-permissions">
+        <summary>Запрос разрешения писать в Telegram</summary>
+        <div class="marketing-filters channel-link-form">
+          ${Object.entries(data.platforms).map(([code, label]) => `<label>${esc(label)}
+            <select data-permission="${esc(code)}" aria-label="Разрешение: ${esc(label)}">
+              ${Object.entries(modes).map(([mode,title]) => `<option value="${mode}" ${mode === (data.permissions?.[code]?.mode || 'skip') ? 'selected' : ''}>${title}</option>`).join('')}
+            </select></label>`).join('')}
+        </div>
+      </details>
       <details class="channel-profile-links"><summary>Ссылки для шапок профилей</summary>
         ${linksTable(data.links.filter(row=>row.is_profile), 'Ссылки для шапок профилей')}
       </details>
       <form id="channel-link-form" class="marketing-filters channel-link-form">
         <label>Площадка<select name="platform" required><option value="">Выбрать площадку</option>${options('')}</select></label>
         ${destinations(data.defaults)}
+        <label>Идентификатор поста<input name="post_id" required maxlength="100" pattern="[a-zA-Z0-9_-]+" autocomplete="off" placeholder="Например, post_123"></label>
         <label>Название поста<input name="name" required maxlength="255" placeholder="Например: Пост о ресторанах"></label>
         <button class="admin-action" type="submit">Создать ссылку</button>
       </form>
@@ -1916,7 +1925,7 @@
       <h3>Наблюдаемые пути после входа</h3>
       <p>Действия показаны до следующего входа этого человека или конца выбранного периода. Это хронология, а не доказательство причины покупки. Показаны фактически виденные блоки и глубина прокрутки главной; отсутствие события не доказывает отсутствие действия.</p>
       ${report.visits_truncated?'<p>Показаны первые500входов; сводные таблицы учитывают весь доступный срез.</p>':''}
-      <div class="marketing-table-wrap"><table class="marketing-table"><thead><tr><th>Вход</th><th>Площадка / пост</th><th>Пользователь</th><th>Порядок действий</th><th>Сообщение само</th><th>Материал выдан</th><th>Статья</th><th>Главная</th></tr></thead><tbody>${report.visits.map(v=>`<tr><td>${marketingDate(v.at)}</td><td>${esc(data.platforms[v.platform]||v.platform||'Не определён')}<small>${esc(v.placement||v.code)} · ${v.messenger==='max'?'MAX':'Telegram'}</small>${v.utm_campaign?`<small>Кампания: ${esc(v.utm_campaign)}</small>`:''}${v.utm_content?`<small>Объявление: ${esc(v.utm_content)}</small>`:''}</td><td>${v.user_id?`<a href="/admin/client-board/?user=${encodeURIComponent(v.user_id)}">CRM</a><a href="/admin/marketing?user=${encodeURIComponent(v.user_id)}">Путь</a>`:esc(v.telegram_user_id)}</td><td>${esc(orderLabels[v.order]||'Неизвестно')}</td><td>${v.automatic_message_sent===false?'Нет':v.automatic_message_sent===true?'Да':'Неизвестно'}</td><td>${v.article_message_at?marketingDate(v.article_message_at):'Не замечено'}</td><td>${v.article_read_percent===null?'Неизвестно':v.article_read_percent+'%'}<small>${v.article_opened_at?marketingDate(v.article_opened_at):''}</small></td><td>${v.homepage_opened_at?marketingDate(v.homepage_opened_at):'Не замечено'}<small>Глубина: ${v.homepage_read_percent == null ? 'неизвестна' : v.homepage_read_percent+'%'}</small><small>${esc(v.homepage_farthest_section?.name||'Блок не определён')}</small><small>${esc((v.homepage_seen_sections||[]).map(s=>s.name).join(', '))}</small></td></tr>`).join('')||'<tr><td colspan="8">Входов пока нет</td></tr>'}</tbody></table></div>
+      <div class="marketing-table-wrap"><table class="marketing-table"><thead><tr><th>Вход</th><th>Оплаты после входа</th><th>Площадка / пост</th><th>Пользователь</th><th>Порядок действий</th><th>Сообщение само</th><th>Материал выдан</th><th>Статья</th><th>Главная</th></tr></thead><tbody>${report.visits.map(v=>`<tr><td>${marketingDate(v.at)}${v.channel_post ? `<small>Пост №${esc(v.channel_post)} · ${v.source_confirmed ? "Связь подтверждена" : "По времени"}</small>` : ''}</td><td>${(v.observed_payments || []).map(marketingDate).join('<br>') || '—'}</td><td>${esc(data.platforms[v.platform]||v.platform||'Не определён')}<small>${esc(v.placement||v.code)} · ${v.messenger==='max'?'MAX':'Telegram'}</small>${v.utm_campaign?`<small>Кампания: ${esc(v.utm_campaign)}</small>`:''}${v.utm_content?`<small>Объявление: ${esc(v.utm_content)}</small>`:''}</td><td>${v.user_id?`<a href="/admin/client-board/?user=${encodeURIComponent(v.user_id)}">CRM</a><a href="/admin/marketing?user=${encodeURIComponent(v.user_id)}">Путь</a>`:esc(v.telegram_user_id)}</td><td>${esc(orderLabels[v.order]||'Неизвестно')}</td><td>${v.automatic_message_sent===false?'Нет':v.automatic_message_sent===true?'Да':'Неизвестно'}</td><td>${v.article_message_at?marketingDate(v.article_message_at):'Не замечено'}</td><td>${v.article_read_percent===null?'Неизвестно':v.article_read_percent+'%'}<small>${v.article_opened_at?marketingDate(v.article_opened_at):''}</small></td><td>${v.homepage_opened_at?marketingDate(v.homepage_opened_at):'Не замечено'}<small>Глубина: ${v.homepage_read_percent == null ? 'неизвестна' : v.homepage_read_percent+'%'}</small><small>${esc(v.homepage_farthest_section?.name||'Блок не определён')}</small><small>${esc((v.homepage_seen_sections||[]).map(s=>s.name).join(', '))}</small></td></tr>`).join('')||'<tr><td colspan="9">Входов пока нет</td></tr>'}</tbody></table></div>
       <p><a href="/admin/marketing">Полная аналитика и пути людей</a></p>`;
     const status = root.querySelector('#channel-form-status');
     const form = root.querySelector('#channel-link-form');
@@ -1957,13 +1966,21 @@
       }
     });
     root.querySelectorAll('[data-permission]').forEach(select => select.onchange = async () => {
-      const row = data.links.find(link => link.id === select.dataset.permission);
+      const platform = select.dataset.permission;
+      const previous = data.permissions?.[platform] || {mode:'skip', version:0};
       select.disabled = true;
       try {
-        Object.assign(row, await save(row, {permission_mode:select.value}));
-        status.textContent = `Режим сохранён для ${row.code}.`;
+        await api('/admin/api/channel-links/permissions/' + platform, {
+          method:'PUT', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({mode:select.value, expected_version:previous.version})
+        });
+        const open = profiles.open;
+        await channelLinks();
+        root.querySelector('.channel-profile-links').open = open;
+        root.querySelector('.channel-platform-permissions').open = true;
+        root.querySelector('#channel-form-status').textContent = 'Настройка сохранена для ' + data.platforms[platform] + '.';
       } catch (error) {
-        select.value = row.permission_mode;
+        select.value = previous.mode;
         status.textContent = error.message;
       } finally {
         select.disabled = false;

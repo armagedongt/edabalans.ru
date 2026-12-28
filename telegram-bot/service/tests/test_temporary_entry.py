@@ -196,6 +196,9 @@ def test_max_first_days_share_graph_and_keep_channel_post(setup, monkeypatch, pa
     assert start.metadata_json["channel_post"] == "259"
     assert start.metadata_json["raw_query"] == ({"yclid": "test"} if paid else {
         "utm_source": "max", "utm_medium": "ch", "utm_content": "259"})
+    if paid:
+        assert start.metadata_json["channel_entry"]["source"] == "yandex"
+        assert start.metadata_json["channel_entry"]["event_id"]
     assert [row[1].code for row in sender.sent] == [code("W1"), CIRCLE_CODE, code("W3"), code("W3")]
     run = session.scalars(select(SequenceRun).where(SequenceRun.status == "active")).one()
     for seconds in (900, 10800, 21600, 43200, 86400, 172800):
@@ -630,12 +633,14 @@ def test_start_after_archived_channel_entry_uses_canonical_post(setup):
 @pytest.mark.parametrize(("start_alias", "age_days", "source", "link_platform", "expect_paid"), [
     ("BBBJR", 0, "yandex", "yandex", True),
     ("BEF88", 0, "yandex", "yandex", True),
-    ("BBBJR", 8, "yandex", "yandex", False),
-    ("BBBJR", 0, "pikabu", "yandex", False),
+    ("BBBJR", 8, "yandex", "yandex", True),
+    ("BBBJR", 366, "yandex", "yandex", False),
+    ("BBBJR", 364, "threads", "threads", True),
+    ("BBBJR", 0, "pikabu", "yandex", True),
     ("BBBJR", 0, "yandex", "pikabu", True),
     ("other99", 0, "yandex", "yandex", False),
 ])
-def test_channel_article_cta_preserves_only_recent_direct_context(setup, messenger, start_alias, age_days, source, link_platform, expect_paid):
+def test_channel_article_cta_preserves_recent_external_context(setup, messenger, start_alias, age_days, source, link_platform, expect_paid):
     from datetime import UTC, datetime, timedelta
     from app.models import TrackingLink, TrackingLinkAlias
 
@@ -663,6 +668,9 @@ def test_channel_article_cta_preserves_only_recent_direct_context(setup, messeng
     assert start.tracking_link_id == (paid.id if expect_paid else cta.id)
     assert start.metadata_json["raw_query"] == ({"yclid": "click-fixture", "utm_campaign": "direct-fixture"} if expect_paid else {})
     assert start.metadata_json.get("journey_id") == ("journey-fixture" if expect_paid else None)
+    if expect_paid:
+        assert start.metadata_json["channel_entry"]["source"] == source
+        assert start.metadata_json["channel_entry"]["code"] == paid.token
     assert start.metadata_json["is_first_bot_visit"] is True
     if expect_paid:
         from app.metrika import _conversion

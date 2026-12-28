@@ -192,7 +192,7 @@ def _raw_query(event: Any) -> dict[str, str]:
     if not isinstance(raw, dict):
         return {}
     query = {str(key): str(value) for key, value in raw.items()}
-    if metadata.get("channel_post"):
+    if metadata.get("channel_post") and not metadata.get("channel_entry"):
         query.setdefault("utm_content", str(metadata["channel_post"]))
     return query
 

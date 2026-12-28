@@ -7,13 +7,14 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 from fastapi.security import HTTPBasicCredentials
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import admin_identity, require_admin, security
 from app.channel_entry_service import (DEFAULT_DESTINATION, MAX_DESTINATION, LinkIn, LinkUpdateIn,
     PLATFORMS, SOURCES, PermissionMode, create_link,
-    link_payload, resolve_entry, update_link)
+    ensure_threads_profile_alias, link_payload, platform_permission, resolve_entry, set_platform_permission, update_link)
 from app.config import Settings, get_settings
 from app.channel_entry_analytics import enrich_visits
 from app.database import get_db
@@ -34,12 +35,25 @@ def constructor_page(request: Request, credentials: HTTPBasicCredentials | None 
 @router.get('/admin/api/channel-links')
 def list_channel_links(_: str = Depends(require_admin), db: Session = Depends(get_db)):
     for code in SOURCES:
-        resolve_entry(db, code)
+        profile, _ = resolve_entry(db, code)
+        if code == "th" and profile:
+            ensure_threads_profile_alias(db, profile)
     rows = db.scalars(select(TelegramTrackingLink).where(
         TelegramTrackingLink.target_kind == 'channel_entry', TelegramTrackingLink.status == 'active',
         TelegramTrackingLink.is_active.is_(True)).order_by(TelegramTrackingLink.created_at.desc()))
-    return {'platforms': PLATFORMS, 'defaults': {'destination': DEFAULT_DESTINATION, 'max_destination': MAX_DESTINATION},
+    return {'platforms': PLATFORMS, 'permissions': {p: platform_permission(db, p) for p in PLATFORMS}, 'defaults': {'destination': DEFAULT_DESTINATION, 'max_destination': MAX_DESTINATION},
             'links': [link_payload(db, row, get_settings().telegram_test_bot_username) for row in rows]}
+
+
+class PlatformPermissionIn(BaseModel):
+    mode: PermissionMode
+    expected_version: int = Field(ge=0)
+
+
+@router.put('/admin/api/channel-links/permissions/{platform}')
+def update_permission(platform: str, body: PlatformPermissionIn, admin: str = Depends(require_admin),
+                      db: Session = Depends(get_db)):
+    return set_platform_permission(db, platform, body.mode, body.expected_version, admin)
 
 
 @router.post('/admin/api/channel-links')
@@ -82,7 +96,7 @@ def channel_link_report(date_from: date = Query(alias='from'), date_to: date = Q
             'link_id': event.tracking_link_id, 'code': meta.get('code'), 'platform': meta.get('source'),
             'placement': meta.get('placement'), 'messenger': meta.get('messenger','telegram'), 'telegram_user_id': event.telegram_user_id,
             'user_id': str(event.user_id) if event.user_id else None, 'events': []})
-        visit['events'].append({'kind': event.event_type, 'at': event.occurred_at.isoformat(), **meta})
+        visit['events'].append({'kind': event.event_type, 'at': event.occurred_at.isoformat(), **meta, 'event_id': str(event.id)})
     # The period selects entries, not callbacks from visits opened on an earlier day.
     visits = {key: visit for key, visit in visits.items()
               if any(e['kind'] == 'channel_entry_open' for e in visit['events'])}
@@ -106,7 +120,8 @@ def channel_link_report(date_from: date = Query(alias='from'), date_to: date = Q
     for visit in visits.values():
         opened = next(e for e in visit['events'] if e['kind'] == 'channel_entry_open')
         visit['configuration_link_id'] = visit['link_id']
-        visit['entry_code'] = visit['code']
+        visit['opening_id'] = opened['event_id']
+        visit['entry_code'] = opened.get('entry_code') or visit['code']
         if visit['link_id'] in replacements:
             visit['link_id'] = replacements[visit['link_id']]
             visit['code'] = current_codes[visit['link_id']]

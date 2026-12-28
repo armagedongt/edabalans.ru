@@ -179,7 +179,9 @@ https://go.похудение-это-есть.рф/B7K4PV
 
 Маршруты `GET /go/{token}` и совместимый `GET /r/{token}` реализованы в
 `telegram-bot/service/app/main.py`. Они разрешают alias, сохраняют `web_click` в
-`tg_tracking_events` и переводят только на настроенный Telegram bot/invite URL.
+`tg_tracking_events` и переводят на настроенный bot/invite URL или Mini App.
+Для channel_entry передаётся startapp, для bot_start — start. При наличии
+UTM или контекста браузера используется существующий одноразовый U.
 Произвольный внешний redirect из query не допускается.
 
 Если к `go.` пришли UTM, они сохраняются без догадок. Точные ручные правила

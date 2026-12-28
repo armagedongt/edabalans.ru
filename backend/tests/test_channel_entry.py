@@ -52,7 +52,7 @@ def test_constructor_has_stable_single_parameter_and_editable_permission(entry):
     url = urlsplit(row['url'])
     assert url.path == '/Fitness_Talks_bot/channel'
     assert parse_qs(url.query) == {'startapp': [row['code']]}
-    assert len(row['code']) == 6 and row['request_write_access'] is True
+    assert len(row['code']) == 4 and row['request_write_access'] is False
     changed = client.put('/admin/api/channel-links/' + row['id'], json={
         'name': 'Изменённое название', 'platform': 'pikabu', 'placement': 'Новый пост',
         'destination': 'https://t.me/Fitness_Talks/123', 'request_write_access': False,
@@ -160,7 +160,7 @@ def test_events_require_signature_opening_and_deduplicate_without_starting_bot(e
 
 def test_visit_keeps_target_and_mode_snapshot_after_edit(entry):
     client, engine, _ = entry
-    row = create(client)
+    row = create(client, request_write_access=True)
     data = signed_data(entry_code=row['code'])
     client.post('/apps/channel-bridge/verify',json={'init_data':data})
     changed = client.put('/admin/api/channel-links/' + row['id'],json={'name':'Другой пост','platform':'youtube',
@@ -176,7 +176,7 @@ def test_visit_keeps_target_and_mode_snapshot_after_edit(entry):
 
 def test_report_includes_people_without_bot_start_and_separates_unknown(entry):
     client, engine, _ = entry
-    row=create(client)
+    row=create(client, request_write_access=True)
     data=signed_data(entry_code=row['code'])
     client.post('/apps/channel-bridge/verify',json={'init_data':data})
     day=datetime.now(timezone.utc).astimezone(__import__('zoneinfo').ZoneInfo('Europe/Moscow')).date().isoformat()
@@ -277,7 +277,7 @@ def test_owners_stay_available_for_diagnostics_only(entry):
 
 def test_archived_duplicate_code_keeps_opening_and_history_on_one_post(entry):
     client, engine, _ = entry
-    original = create(client)
+    original = create(client, request_write_access=True)
     duplicate = create(client, request_write_access=False)
     verify = "/apps/channel-bridge/verify"
     old_data = signed_data(entry_code=duplicate["code"], user_id=1000)
@@ -446,8 +446,14 @@ def test_report_stops_each_link_at_next_entry_even_when_filtering_platform(entry
             opening.occurred_at = at+timedelta(minutes=index*10)
         user = User(status='active'); db.add(user); db.flush()
         db.add(MessengerAccount(user_id=user.id,platform='telegram',platform_user_id='1234567',source='test'))
+        from app.models import Payment
         db.add(TelegramTrackingEvent(user_id=user.id,telegram_user_id='1234567',event_type='start_first',
+            metadata_json={"channel_post": "259", "channel_entry": {"event_id": str(opening.id)}},
             occurred_at=at+timedelta(minutes=11)))
+        db.add(Payment(user_id=user.id, source="test", product_name_raw="Test", amount=100,
+                       payment_status="paid", paid_at=at+timedelta(minutes=13)))
+        db.add(Payment(user_id=user.id, source="test", product_name_raw="Test", amount=100,
+                       payment_status="pending", paid_at=at+timedelta(minutes=14)))
         db.add(CourseEvent(user_id=user.id,course_code='intensive',event_key='after-second',
             event_type='intensive_onepage_progress',details={'viewed_percent':90},occurred_at=at+timedelta(minutes=12)))
         db.commit()
@@ -456,6 +462,11 @@ def test_report_stops_each_link_at_next_entry_even_when_filtering_platform(entry
     rows = {row['link_id']:row for row in report['links']}
     assert rows[first['id']]['bot_starts'] == rows[first['id']]['article_read'] == 0
     assert rows[second['id']]['bot_starts'] == rows[second['id']]['article_read'] == 1
+    visits = {v["link_id"]: v for v in report["visits"]}
+    assert visits[first["id"]]["observed_payments"] == []
+    assert visits[second["id"]]["observed_payments"] == [(at+timedelta(minutes=13)).isoformat()]
+    assert visits[second["id"]]["channel_post"] == "259"
+    assert visits[second["id"]]["source_confirmed"] is True
     filtered = client.get('/admin/api/channel-links/report',params={**params,'platform':'pikabu'}).json()
     assert filtered['links'][0]['bot_starts'] == filtered['links'][0]['article_read'] == 0
 
@@ -513,3 +524,29 @@ def test_max_and_telegram_entries_with_same_numeric_id_remain_distinct(entry, de
     assert client.post("/apps/channel-bridge/max/event", json={"init_data":data,"event":"channel_permission_requested"}).status_code == 422
     assert client.post("/apps/channel-bridge/max/event", json={"init_data":data,"event":"channel_open_requested"}).status_code == 204
     assert client.post('/admin/api/channel-links', json={'name':'Bad','platform':'pikabu','max_destination':'https://max.ru/other'}).status_code == 422
+
+
+def test_platform_permission_and_post_id(entry):
+    client, _, _ = entry
+    post = create(client, post_id="post_123")
+    assert create(client, post_id="post_123")["id"] == post["id"]
+    other = create(client, post_id="post_124")
+    assert other["code"] != post["code"]
+    path = "/admin/api/channel-links/permissions/pikabu"
+    change = {"mode": "ask", "expected_version": 0}
+    assert client.put(path, json=change).status_code == 200
+    assert client.put(path, json=change).status_code == 409
+    new = create(client, post_id="post_125")
+    listing = client.get("/admin/api/channel-links").json()
+    rows = {r["id"]: r for r in listing["links"]}
+    for row in (post, other, new):
+        assert rows[row["id"]]["url"] == row["url"]
+        assert rows[row["id"]]["permission_mode"] == "ask"
+    assert client.put(path, json={"mode": "skip", "expected_version": 1}).status_code == 200
+    for code in (post["code"], "writepreview", "th01"):
+        data = signed_data(entry_code=code)
+        response = client.post("/apps/channel-bridge/verify", json={"init_data": data})
+        assert response.json()["request_write_access"] is False
+    profile = next(r for r in listing["links"] if r["code"] == "th")
+    assert profile["short_url"].endswith("/r/th01")
+    assert client.get("/admin/api/channel-links").status_code == 200

@@ -473,6 +473,11 @@ def test_channel_entry_landing_keeps_u_journey_and_qr_but_opens_miniapp(tmp_path
             session.add(link);session.flush()
             session.add(TrackingLinkAlias(tracking_link_id=link.id,token='ya',alias_kind='channel_entry'))
             session.commit()
+        target = 'max' if messenger == 'max' else 'tg'
+        direct = client.get('/r/ya', params={'to': target}, follow_redirects=False)
+        assert direct.headers['location'] == base + 'ya'
+        tagged = client.get('/r/ya', params={'to': target, 'yclid': 'short-test'}, follow_redirects=False)
+        assert tagged.headers['location'].startswith(base + 'U')
         result=client.post('/bot/public/start-link',json={'messenger':messenger,'alias':'ya','entry':'qr',
             'utm_source':'yandex','utm_campaign':'rsya_article_202612','utm_content':'123456',
             'yclid':'click-test','browser_context':'encrypted-browser'})
@@ -484,11 +489,11 @@ def test_channel_entry_landing_keeps_u_journey_and_qr_but_opens_miniapp(tmp_path
         assert redirect.status_code==307
         assert redirect.headers['location']==value['deep_link']
         with Session(engine) as session:
-            journey=session.scalar(select(TrackingSession))
+            journey=session.scalar(select(TrackingSession).where(TrackingSession.raw_query['yclid'].as_string() == 'click-test'))
             assert journey.raw_query['yclid']=='click-test'
             assert journey.raw_query['utm_campaign']=='rsya_article_202612'
             assert journey.raw_query['utm_content']=='123456'
-            prepared=session.scalar(select(TrackingEvent).where(TrackingEvent.event_type=='link_prepared'))
+            prepared = session.scalar(select(TrackingEvent).where(TrackingEvent.deduplication_key == f'link_prepared:{journey.id}'))
             assert prepared.metadata_json['browser_context']=='encrypted-browser'
             assert session.scalar(select(func.count()).select_from(SequenceRun))==0
     finally:

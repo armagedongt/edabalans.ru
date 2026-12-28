@@ -11,6 +11,9 @@ def latest_entry(session, telegram_id, messenger="telegram"):
     return session.scalar(select(TrackingEvent).where(
         TrackingEvent.telegram_user_id == str(telegram_id),
         TrackingEvent.event_type == 'channel_entry_open',
+        TrackingEvent.tracking_link_id.is_not(None),
+        TrackingEvent.metadata_json['source'].as_string().is_not(None),
+        TrackingEvent.occurred_at >= datetime.now(UTC) - timedelta(days=365),
         or_(TrackingEvent.metadata_json['messenger'].as_string() == messenger,
             TrackingEvent.metadata_json['messenger'].as_string().is_(None)) if messenger == 'telegram'
         else TrackingEvent.metadata_json['messenger'].as_string() == messenger,
@@ -49,10 +52,16 @@ def pending_entry(session, telegram_id, messenger="telegram", *, channel_article
             TrackingLink.is_active.is_(True), TrackingLink.status == 'active'))
     if not link or link.status != 'active' or not link.is_active:
         return None, {}
-    if channel_article_cta:
-        opened_at = entry.occurred_at
-        if opened_at.tzinfo is None:
-            opened_at = opened_at.replace(tzinfo=UTC)
-        if (entry.metadata_json or {}).get('source') != 'yandex' or link.target_kind != 'channel_entry' or opened_at < datetime.now(UTC) - timedelta(days=7):
-            return None, {}
-    return link, dict(entry.metadata_json or {})
+    if link.target_kind != "channel_entry":
+        return None, {}
+    metadata = dict(entry.metadata_json or {})
+    metadata["journey_context"] = {
+        **(metadata.get("journey_context") or {}),
+        "channel_entry": {
+            "event_id": str(entry.id), "source": metadata.get("source"),
+            "code": metadata.get("entry_code") or metadata.get("code") or link.token,
+            "placement": metadata.get("placement") or link.placement,
+            "destination": metadata.get("destination"), "opened_at": entry.occurred_at.isoformat(),
+        },
+    }
+    return link, metadata

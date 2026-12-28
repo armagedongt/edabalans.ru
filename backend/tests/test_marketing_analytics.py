@@ -47,6 +47,9 @@ def test_channel_post_does_not_replace_ad_creative():
     assert marketing_service._event_detail(event) == "Пост канала №259"
     event.metadata_json = {"raw_query": {"utm_source": "tg", "utm_medium": "ch"}, "channel_post": "263"}
     assert marketing_service._attribution_values(event, None)["creative"] == "263"
+    event.metadata_json = {"channel_post": "259", "channel_entry": {"source": "threads"}, "raw_query": {}}
+    assert marketing_service._attribution_values(event, None)["creative"] == "—"
+    assert marketing_service._event_detail(event) == "Пост канала №259"
 
 
 def make_client() -> tuple[TestClient, sessionmaker]:
