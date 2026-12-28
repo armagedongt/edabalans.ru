@@ -77,6 +77,9 @@ def media(request: Request, key: str):
         path = ROOT / key
         if not path.is_symlink() and path.is_file():
             for chat in snapshot():
+                avatar = chat.get("avatar")
+                if avatar and avatar["key"] == key and avatar["type"] in {"image/jpeg", "image/png"}:
+                    return FileResponse(path, headers=PRIVATE, media_type=avatar["type"])
                 for message in chat["messages"]:
                     for item in message["images"]:
                         if item and item["key"] == key and item["type"] in {"image/jpeg", "image/png", "video/mp4"}:
