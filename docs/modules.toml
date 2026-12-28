@@ -29,6 +29,13 @@ sources = [
 ]
 
 [[modules]]
+id = "platform.external-accounts"
+parent = "platform"
+card = "docs/knowledge-base/modules/catalog/platform.external-accounts.md"
+reads_from = ["platform.content", "messaging.telegram", "messaging.max", "messaging.telegram.attribution", "marketing.analytics", "marketing.ord"]
+owns_files = ["docs/knowledge-base/EXTERNAL_ACCOUNTS.md", "docs/knowledge-base/META_SOCIAL_OPERATIONS.md"]
+
+[[modules]]
 id = "platform.crm"
 reads_from = ["messaging.telegram.attribution", "platform.commerce", "products.masterclass.runtime", "products.masterclass.offers", "products.dqs", "admin.control", "operations.health"]
 admin_catalog = [{ category = "clients", order = 10, url = "/admin/client-board/", label = "Доска клиентов", hub_label = "CRM", icon = "☷", description = "Клиенты, лиды, продажи, история контактов и вопросы сверки.", guide = "docs/CRM_CLIENT_BOARD.md" }]
@@ -1377,6 +1384,13 @@ owns_routes = ["*/admin/marketing", "*/admin/api/marketing/*", "*/api/internal/m
 owns_tables = ["marketing_daily_reports"]
 depends_on = ["platform.auth", "platform.crm", "messaging.telegram.attribution", "messaging.max", "products.intensive"]
 reads_from = ["platform.web_design", "messaging.telegram.attribution", "messaging.max", "platform.crm", "platform.commerce", "products.intensive", "admin.control"]
+
+[[modules]]
+id = "marketing.advertising-law"
+parent = "marketing"
+card = "docs/knowledge-base/modules/catalog/marketing.advertising-law.md"
+reads_from = ["marketing.analytics", "marketing.ord", "platform.content"]
+owns_files = ["docs/knowledge-base/ADVERTISING_LAW.md"]
 
 [[modules]]
 id = "marketing.ord"

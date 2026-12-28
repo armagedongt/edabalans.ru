@@ -52,6 +52,8 @@
 | Какие уведомления существуют, от чего вызываются и что реально отправляли человеку | `knowledge-base/USER_NOTIFICATIONS.md` | `platform.content`; общий договор, оригиналы и доставка — у указанных владельцев |
 | Где искать изображения, как добавлять новые, сжимать и переиспользовать без дублей | [Контур изображений](IMAGE_CATALOG.md): сначала поиск через Библиотекаря, одна карточка и оригинал, подходящая версия, привязки и проверка. Upload сам не каталогизирует изображение. | `platform.content`; карточки и поиск — через `platform.knowledge` |
 | Что существует и как связано | Адресный поиск в `modules.toml`; для обзора владельцем — `generated/module-map.md` и «Рабочие направления» | registry; Markdown — производная |
+| Правила рекламы и разбор спорных случаев | [Правовые консультации](knowledge-base/modules/catalog/marketing.advertising-law.md) | `marketing.advertising-law` |
+| Управление внешними площадками через API | [Подключения и правила](knowledge-base/EXTERNAL_ACCOUNTS.md) · [Meta](knowledge-base/META_SOCIAL_OPERATIONS.md) | `platform.external-accounts` |
 | Маркировка рекламы Пикабу, ERID, акты и статистика через Excel | [Руководство VK ОРД](knowledge-base/VK_ORD_OPERATIONS.md) | `marketing.ord`; первоисточники в закрытом реестре |
 | Как соотносятся AGENTS, навыки, карта и Wiki | [Обзор базы знаний](knowledge-base/README.md) | навигатор базы знаний |
 | Что делает конкретный модуль | `knowledge-base/modules/catalog/<module_id>.md` | карточка модуля |
