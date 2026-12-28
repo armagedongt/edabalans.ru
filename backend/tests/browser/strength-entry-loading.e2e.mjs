@@ -525,6 +525,9 @@ for(const [width,mode,failure] of cases){
   const title=page.locator('.st-template-options').getByRole('button',{name:'Длинное название шаблона',exact:true});
   await title.click();
   await page.waitForFunction(()=>document.querySelector('.st-template-select summary')?.textContent==='Длинное название шаблона');
+  // The title changes before the catalogue finishes loading and redraws the toolbar.
+  await page.locator('.st-template-loading').waitFor({state:'detached'});
+  await picker.waitFor({state:'visible'});
   assert.deepEqual(await picker.boundingBox(),initial,'template selection keeps the same position and size');
  }
  if(failure==='catalog-failure')assert.equal(reads.filter(r=>r.catalog_only==='1'&&r.type==='1').length,2);
