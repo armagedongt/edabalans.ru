@@ -37,8 +37,9 @@ def test_owner_only(client, monkeypatch):
         assert client.get("/admin/vk/" + path).status_code == 403
     login(client)
     assert client.get("/admin/vk/start?app=123", headers={"sec-fetch-site": "cross-site"}).status_code == 403
-    monkeypatch.setattr(get_settings(), "vk_scopes", "messages")
-    assert client.get("/admin/vk/start").status_code == 400
+    for excluded in ("phone", "market", "pages", "email", "messages"):
+        monkeypatch.setattr(get_settings(), "vk_scopes", f"groups {excluded}")
+        assert client.get("/admin/vk/start").status_code == 400
     monkeypatch.setattr(get_settings(), "vk_client_id", "")
     assert client.get("/admin/vk/start").status_code == 503
     assert client.get("/admin/vk/callback").status_code == 400
@@ -46,11 +47,14 @@ def test_owner_only(client, monkeypatch):
 
 def test_access_callback(client, monkeypatch, tmp_path):
     login(client)
+    scopes = "wall groups photos friends stories docs video status notifications stats notes"
+    monkeypatch.setattr(get_settings(), "vk_scopes", scopes)
     start = client.get("/admin/vk/start")
     assert start.status_code == 307
     url = urlsplit(start.headers["location"])
     args = parse_qs(url.query)
     assert url.hostname == "id.vk.ru" and args["redirect_uri"] == [vk.CALLBACK]
+    assert args["scope"] == [scopes]
     assert "code_verifier" not in args and args["code_challenge_method"] == ["S256"]
     params = {"state": args["state"][0], "code": "test-code", "device_id": "test-device"}
     assert client.get("/admin/vk/callback", params=dict(params, state="wrong")).status_code == 400

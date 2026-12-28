@@ -39,6 +39,10 @@ router = APIRouter(prefix="/admin/vk", include_in_schema=False, route_class=Priv
 CALLBACK = "https://admin.похудение-это-есть.рф/admin/vk/callback"
 COOKIE = "__Host-vk-attempt"
 LIFETIME = 600
+ALLOWED_SCOPES = frozenset({
+    "wall", "groups", "photos", "friends", "stories", "docs", "video",
+    "status", "notifications", "stats", "notes",
+})
 HEADERS = {"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer",
            "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"}
 
@@ -81,7 +85,8 @@ def start(request: Request):
     if not app_id or not scope:
         return PlainTextResponse("Сначала укажите ID приложения и подтверждённые права ВК.",
                                  status_code=503, headers=HEADERS)
-    if not re.fullmatch(r"[1-9][0-9]{0,18}", app_id) or not scope.split() or not set(scope.split()) <= {"groups", "wall", "photos"}:
+    requested = scope.split()
+    if not re.fullmatch(r"[1-9][0-9]{0,18}", app_id) or not requested or not set(requested) <= ALLOWED_SCOPES:
         return PlainTextResponse("Проверьте ID приложения и права ВК.", status_code=400, headers=HEADERS)
     verifier = secrets.token_urlsafe(48)
     state = secrets.token_urlsafe(32)
