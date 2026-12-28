@@ -554,6 +554,62 @@ curl() {{
         )
         self.assertIn("Base.metadata.create_all(engine)", source)
 
+    @unittest.skipUnless(shutil.which("bash"), "deployment needs Bash")
+    def test_compose_only_does_not_force_caddy_restart(self):
+        source = (REPOSITORY_ROOT / "infra/deploy/edabalans-deploy").read_text(encoding="utf-8")
+        start = source.index("start_changed_services()")
+        function = source[start:source.index("\n}\n", start) + 2]
+        for caddy_diff, expected in ((0, 0), (1, 1)):
+            with self.subTest(caddy_diff=caddy_diff):
+                harness = f"""set -Eeuo pipefail
+PREVIOUS_SHA=old TARGET_SHA=new compose_changed=true caddy_changed=true
+git() {{ return {caddy_diff}; }}
+docker() {{ echo "$*"; }}
+{function}
+start_changed_services
+"""
+                result = subprocess.run(["bash", "-c", harness], capture_output=True, text=True, check=True)
+                self.assertEqual(expected, result.stdout.count("--force-recreate"))
+                self.assertIn("compose up -d --remove-orphans", result.stdout)
+
+    def test_poll_defers_without_reusing_ci_results(self):
+        target = "a" * 40
+        previous = "b" * 40
+        with tempfile.TemporaryDirectory() as directory:
+            argv = ["poll", "owner/project", previous, target, directory]
+            with patch.object(verify_ci.sys, "argv", argv), patch.object(verify_ci.time, "time", return_value=1000) as clock:
+                with patch.object(verify_ci, "verify") as verify:
+                    verify.return_value = "in progress"
+                    self.assertEqual(1, verify_ci.main())
+                    self.assertEqual(1, verify_ci.main())
+                    self.assertEqual(2, verify.call_count)
+                    argv[3] = "c" * 40
+                    verify.side_effect = verify_ci.RateLimited(1500)
+                    self.assertEqual(1, verify_ci.main())
+                    argv[3] = target
+                    clock.return_value = 1499
+                    self.assertEqual(1, verify_ci.main())
+                    self.assertEqual(3, verify.call_count)
+                    clock.return_value = 1500
+                    verify.side_effect = None
+                    verify.return_value = None
+                    self.assertEqual(0, verify_ci.main())
+                    self.assertEqual(4, verify.call_count)
+
+    def test_poll_only_defers_when_github_reports_exhausted_quota(self):
+        def run(*args, stderr, **kwargs):
+            stderr.write(response)
+            return subprocess.CompletedProcess(args, 22)
+
+        with patch.object(verify_ci.subprocess, "run", side_effect=run), patch.object(verify_ci.time, "time", return_value=1000):
+            for status, remaining, error in (
+                (403, 0, verify_ci.RateLimited), (429, 0, verify_ci.RateLimited),
+                (403, 1, subprocess.CalledProcessError), (500, 0, subprocess.CalledProcessError),
+            ):
+                response = f"HTTP/2 {status}\r\nx-ratelimit-remaining: {remaining}\r\nx-ratelimit-reset: 1500\r\n".encode()
+                with self.assertRaises(error):
+                    verify_ci.github_get("owner/project", "checks")
+
     def test_ci_requires_exact_target_success_for_every_affected_service(self) -> None:
         repository = "example/project"
         previous, target = "a" * 40, "c" * 40

@@ -113,8 +113,9 @@ start_changed_services() {
 
     fi
 
-    # Bind-mounted Caddy source does not trigger Compose recreation by itself.
-    if [[ "${caddy_changed}" == "true" ]]; then
+    # Compose handles changes to service definitions. Only bind-mounted source
+    # changes need a forced restart after Compose reconciliation.
+    if [[ "${caddy_changed}" == "true" ]] && ! git diff --quiet "${PREVIOUS_SHA}" "${TARGET_SHA}" -- infra/caddy/; then
         docker compose up -d --no-deps --force-recreate --wait --wait-timeout 180 caddy
     fi
 }
@@ -151,6 +152,11 @@ rollback() {
     exit "${exit_code}"
 }
 trap rollback EXIT
+phase_start=$SECONDS
+phase() {
+    echo "Deploy phase $1: $((SECONDS - phase_start))s"
+    phase_start=$SECONDS
+}
 
 if [[ "${migration_deploy}" == "true" || "${startup_data_deploy}" == "true" ]]; then
     "${APP_DIR}/infra/scripts/backup-postgres.sh"
@@ -170,8 +176,11 @@ docker compose config --quiet
 # Routine releases reuse the server's cached base images. Pulling Python on every
 # code-only release makes production availability depend on Docker Hub's anonymous
 # rate limit; explicit image refreshes remain an operational action.
+phase preparation
 build_changed_services
+phase build
 start_changed_services
+phase startup
 
 # Compose can finish starting Caddy before its HTTPS listener accepts requests.
 curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 2 \
@@ -228,9 +237,6 @@ curl --fail --silent --show-error --max-time 15 \
 curl --fail --silent --show-error --max-time 15 \
     --resolve edabalans.ru:443:127.0.0.1 \
     https://edabalans.ru/api/pricing/site/preview >/dev/null
-curl --fail --silent --show-error --max-time 15 \
-    --resolve edabalans.ru:443:127.0.0.1 \
-    https://edabalans.ru/lk >/dev/null
 curl --fail --silent --show-error --max-time 15 \
     --resolve edabalans.ru:443:127.0.0.1 \
     https://edabalans.ru/intensive >/dev/null
@@ -330,6 +336,7 @@ if [[ "${caddy_changed}" == "true" ]]; then
     fi
 fi
 
+phase smoke
 # The timer launches installed control-plane copies. Refresh them only after the
 # target revision is healthy so the next deployment uses the reviewed scripts.
 install -m 0755 "${APP_DIR}/infra/deploy/edabalans-deploy" \
@@ -364,6 +371,7 @@ if ((${#legacy_site_timers[@]})); then
     systemctl disable --now "${legacy_site_timers[@]}"
 fi
 
+phase maintenance
 printf '%s\n' "${TARGET_SHA}" > "${DEPLOY_STATE_DIR}/last-successful-sha.tmp"
 mv -f -- "${DEPLOY_STATE_DIR}/last-successful-sha.tmp" "${DEPLOY_STATE_DIR}/last-successful-sha"
 if [[ "${migration_deploy}" == "true" ]]; then

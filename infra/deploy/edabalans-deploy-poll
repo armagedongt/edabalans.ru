@@ -32,7 +32,7 @@ fi
 
 # Keep the verifier with the installed poll. The checkout can roll back to a
 # commit predating this guard after the new scripts have been installed.
-if python3 - "${REPOSITORY}" "${CURRENT_SHA}" "${TARGET_SHA}" <<'PY'
+if python3 - "${REPOSITORY}" "${CURRENT_SHA}" "${TARGET_SHA}" "${LAST_SUCCESSFUL_FILE%/*}" <<'PY'
 """Check CI coverage of the actual installed-to-target production range."""
 
 import json
@@ -40,6 +40,9 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+import time
+from pathlib import Path
 
 
 BACKEND_STEPS = (
@@ -51,17 +54,40 @@ WIKI_STEPS = ("Build backend", "Run Wiki documentation tests")
 TELEGRAM_STEPS = ("Build Telegram service", "Run Telegram service tests")
 
 
+class RateLimited(Exception):
+    pass
+
+
 def github_get(repository, path):
-    result = subprocess.run(
-        [
-            "curl", "--fail", "--silent", "--show-error", "--max-time", "20",
-            "--header", "Accept: application/vnd.github+json",
-            "--header", "X-GitHub-Api-Version: 2022-11-28",
-            f"https://api.github.com/repos/{repository}/{path}",
-        ],
-        check=True, capture_output=True, text=True,
-    )
-    return json.loads(result.stdout)
+    with tempfile.TemporaryFile() as headers:
+        result = subprocess.run(
+            [
+                "curl", "--fail", "--silent", "--show-error", "--max-time", "20",
+                "--header", "Accept: application/vnd.github+json",
+                "--header", "X-GitHub-Api-Version: 2022-11-28",
+                "--dump-header", "/dev/stderr",
+                f"https://api.github.com/repos/{repository}/{path}",
+            ],
+            stdout=subprocess.PIPE, stderr=headers,
+        )
+        if result.returncode == 22:
+            headers.seek(0)
+            response = headers.read().decode("latin1").splitlines()
+            status = next((line for line in reversed(response) if line.startswith("HTTP/")), "")
+            fields = {k.lower(): v.strip() for k, _, v in (line.partition(":") for line in response)}
+            if re.match(r"^HTTP/\S+ (403|429)\b", status) and fields.get("x-ratelimit-remaining") == "0":
+                reset = int(fields.get("x-ratelimit-reset", "0"))
+                if reset > time.time():
+                    raise RateLimited(reset)
+        result.check_returncode()
+        return json.loads(result.stdout)
+
+
+def quota_reset(state):
+    try:
+        return int(state.read_text(encoding="ascii"))
+    except FileNotFoundError:
+        return 0
 
 
 def classify(previous, target):
@@ -133,9 +159,20 @@ def verify(repository, previous, target, *, fetch=github_get, impact=classify):
 
 
 def main():
-    repository, previous, target = sys.argv[1:]
+    repository, previous, target, directory = sys.argv[1:]
+    state = Path(directory) / "github-quota-reset"
     try:
-        reason = verify(repository, previous, target)
+        deadline = quota_reset(state)
+        if deadline > time.time():
+            print(f"Waiting until {deadline} UTC epoch for a fresh GitHub check")
+            return 1
+        try:
+            reason = verify(repository, previous, target)
+        except RateLimited as error:
+            deadline = error.args[0]
+            state.write_text(str(deadline), encoding="ascii")
+            print(f"GitHub quota exhausted. Retry after {deadline} UTC epoch")
+            return 1
     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
         print(f"Cannot establish CI coverage for {target}: {error}", file=sys.stderr)
         return 2
