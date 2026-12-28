@@ -13,8 +13,9 @@ from urllib.request import HTTPRedirectHandler, Request as HTTPRequest, build_op
 
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.routing import APIRoute
+from starlette.datastructures import QueryParams
 
 from app.account_auth_routes import ACCOUNT_MANAGER_EMAIL, ACCOUNT_VIEW_HEADER
 from app.auth import ADMIN_COOKIE, session_admin
@@ -38,6 +39,7 @@ class PrivateCallbackRoute(APIRoute):
 router = APIRouter(prefix="/admin/vk", include_in_schema=False, route_class=PrivateCallbackRoute)
 CALLBACK = admin_site_origin() + "/admin/vk/callback"
 COOKIE = "__Host-vk-attempt"
+RETURN_COOKIE = "__Host-vk-return"
 LIFETIME = 600
 ALLOWED_SCOPES = frozenset({
     "wall", "groups", "photos", "friends", "stories", "docs", "video",
@@ -116,8 +118,51 @@ def save_pending(result: dict, app_id: str) -> None:
 
 @router.get("/callback")
 def callback(request: Request):
+    # A cross-site navigation can omit the Strict admin cookie. Finish the
+    # exchange only after a same-origin request restores the owner session.
+    if (ADMIN_COOKIE not in request.cookies and COOKIE in request.cookies
+            and request.url.hostname == urlsplit(admin_site_origin()).hostname
+            and ACCOUNT_VIEW_HEADER not in request.headers):
+        query = request.query_params
+        try:
+            attempt = json.loads(cipher().decrypt(request.cookies[COOKIE].encode(), ttl=LIFETIME))
+            if (not hmac.compare_digest(attempt["state"], query.get("state", ""))
+                    or any(len(query.getlist(k)) != 1 or not query[k] for k in ("state", "code", "device_id"))
+                    or "error" in query):
+                raise ValueError
+        except (InvalidToken, ValueError, TypeError):
+            return PlainTextResponse("Вход не подтверждён. Начните заново.", status_code=400, headers=HEADERS)
+        data = {k: query[k] for k in ("state", "code", "device_id")}
+        ticket = cipher().encrypt(json.dumps(data).encode()).decode()
+        if len(ticket) > 3800:
+            return PlainTextResponse("Слишком длинный ответ ВК.", status_code=400, headers=HEADERS)
+        nonce = secrets.token_urlsafe(24)
+        headers = {**HEADERS, "Content-Security-Policy":
+                   f"default-src 'none'; script-src 'nonce-{nonce}'; frame-ancestors 'none'; base-uri 'none'"}
+        response = HTMLResponse(
+            '<!doctype html><meta charset="utf-8"><title>Вход в VK</title>'
+            '<a href="/admin/vk/finish">Завершить вход</a>'
+            f'<script nonce="{nonce}">location.replace("/admin/vk/finish")</script>', headers=headers)
+        response.set_cookie(RETURN_COOKIE, ticket, max_age=60, secure=True, httponly=True, samesite="strict")
+        return response
+    return complete(request, request.query_params)
+
+
+@router.get("/finish")
+def finish(request: Request):
+    owner(request)
+    try:
+        ticket = request.cookies.get(RETURN_COOKIE, "")
+        data = json.loads(cipher().decrypt(ticket.encode(), ttl=60))
+    except (InvalidToken, ValueError, TypeError):
+        return PlainTextResponse("Вход не подтверждён. Начните заново.", status_code=400, headers=HEADERS)
+    response = complete(request, QueryParams(data))
+    response.delete_cookie(RETURN_COOKIE, secure=True, httponly=True, samesite="strict")
+    return response
+
+
+def complete(request: Request, query: QueryParams):
     session = owner(request)
-    query = request.query_params
     try:
         attempt = json.loads(cipher().decrypt(request.cookies.get(COOKIE, "").encode(), ttl=LIFETIME))
         if (attempt["app"] != get_settings().vk_client_id

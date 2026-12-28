@@ -76,3 +76,35 @@ def test_access_callback(client, monkeypatch, tmp_path):
     stored = (tmp_path / "edabalans-vk-pending" / "pending").read_bytes()
     assert b"private-token" not in stored
     assert json.loads(vk.cipher().decrypt(stored))["response"]["user_id"] == 42
+
+
+def test_cross_site_return_requires_original_owner_session(client, monkeypatch, tmp_path):
+    login(client)
+    original = client.cookies.get(vk.ADMIN_COOKIE)
+    start = client.get("/admin/vk/start")
+    args = parse_qs(urlsplit(start.headers["location"]).query)
+    params = {"state": args["state"][0], "code": "test-code", "device_id": "test-device"}
+    calls = []
+
+    def exchange(data):
+        calls.append(data)
+        return {"user_id": 42, "access_token": "private-token", "state": data["state"]}
+
+    monkeypatch.setattr(vk, "exchange", exchange)
+    client.cookies.delete(vk.ADMIN_COOKIE)
+    assert client.get("/admin/vk/callback", params=dict(params, state="wrong")).status_code == 400
+    page = client.get("/admin/vk/callback", params=params)
+    assert page.status_code == 200 and "/admin/vk/finish" in page.text
+    assert "test-code" not in page.text and "test-device" not in page.text
+    assert client.get("/admin/vk/finish").status_code == 403
+    login(client, 200)
+    assert client.get("/admin/vk/finish").status_code == 400
+    assert not calls
+    client.cookies.set(vk.ADMIN_COOKIE, original)
+    client.cookies.delete(vk.ADMIN_COOKIE)
+    assert client.get("/admin/vk/callback", params=params).status_code == 200
+    client.cookies.set(vk.ADMIN_COOKIE, original)
+    assert client.get("/admin/vk/finish").status_code == 200
+    assert len(calls) == 1 and calls[0]["code"] == "test-code"
+    assert client.get("/admin/vk/finish").status_code == 400
+    assert len(calls) == 1
