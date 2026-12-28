@@ -49,6 +49,7 @@ def create(client, **values):
 def test_constructor_has_stable_single_parameter_and_editable_permission(entry):
     client, engine, _ = entry
     row = create(client)
+    assert row["short_url"] == f"https://похудение-это-есть.рф/r/{row['code']}"
     url = urlsplit(row['url'])
     assert url.path == '/Fitness_Talks_bot/channel'
     assert parse_qs(url.query) == {'startapp': [row['code']]}
@@ -548,5 +549,5 @@ def test_platform_permission_and_post_id(entry):
         response = client.post("/apps/channel-bridge/verify", json={"init_data": data})
         assert response.json()["request_write_access"] is False
     profile = next(r for r in listing["links"] if r["code"] == "th")
-    assert profile["short_url"].endswith("/r/th01")
+    assert profile["short_url"] == "https://похудение-это-есть.рф/r/th01"
     assert client.get("/admin/api/channel-links").status_code == 200

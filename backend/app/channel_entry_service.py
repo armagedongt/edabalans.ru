@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.managed_documents import active_document, document_hash, publish_document
 from app.models import ManagedDocumentVersion, MessengerAccount, TelegramTrackingEvent, TelegramTrackingLink, TelegramTrackingLinkAlias, TelegramTrackingSession
+from app.site_links import public_site_origin
 
 DOCUMENT_TYPE = "channel-entry-link"
 PERMISSION_TYPE = "channel-entry-platform"
@@ -143,6 +144,10 @@ def link_payload(db: Session, link: TelegramTrackingLink, username: str) -> dict
         raise HTTPException(404, "Настройки ссылки не найдены")
     settings = LinkIn.model_validate(doc.payload)
     mode = effective_mode(db, settings)
+    origin = urlsplit(public_site_origin())
+    # The copied link should show the readable domain, including for IDNA configuration.
+    host = origin.hostname.encode("ascii").decode("idna")
+    public_origin = origin.geturl().replace(origin.hostname, host, 1)
     short_code = link.token
     if link.token == "th" and db.scalar(select(TelegramTrackingLinkAlias.id).where(
             TelegramTrackingLinkAlias.token == THREADS_PROFILE_ALIAS,
@@ -152,7 +157,7 @@ def link_payload(db: Session, link: TelegramTrackingLink, username: str) -> dict
     return {"id": link.id, "code": link.token, "version": doc.version_no,
             **settings.model_dump(), "permission_mode": mode, "request_write_access": mode != "skip",
             "is_profile": link.token in PROFILE_CODES,
-            "short_url": f"https://edabalans.ru/r/{short_code}",
+            "short_url": f"{public_origin}/r/{short_code}",
             "max_url": f"https://max.ru/{get_settings().max_bot_username.lstrip('@')}?startapp={link.token}",
             "url": f"https://t.me/{username.lstrip('@')}/channel?startapp={link.token}"}
 
