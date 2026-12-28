@@ -32,8 +32,9 @@ sources = [
 id = "platform.external-accounts"
 parent = "platform"
 card = "docs/knowledge-base/modules/catalog/platform.external-accounts.md"
-reads_from = ["platform.content", "messaging.telegram", "messaging.max", "messaging.telegram.attribution", "marketing.analytics", "marketing.ord"]
-owns_files = ["docs/knowledge-base/EXTERNAL_ACCOUNTS.md", "docs/knowledge-base/META_SOCIAL_OPERATIONS.md"]
+reads_from = ["platform.content", "messaging.telegram", "messaging.max", "messaging.telegram.attribution", "marketing.analytics", "marketing.ord", "admin.control", "platform.auth", "platform.web_design"]
+admin_catalog = [{ category = "external", order = 15, url = "/admin/instagram-direct/", label = "Instagram Direct", hub_section = "personal", icon = "💬", description = "Архив личных переписок и поиск по сообщениям.", guide = "docs/knowledge-base/META_SOCIAL_OPERATIONS.md" }]
+owns_files = ["docs/knowledge-base/EXTERNAL_ACCOUNTS.md", "docs/knowledge-base/META_SOCIAL_OPERATIONS.md", "backend/app/instagram_direct.py", "backend/app/static/instagram-direct.html", "backend/app/static/instagram-direct.js", "backend/scripts/prepare_instagram_direct.py", "backend/tests/test_instagram_direct.py"]
 
 [[modules]]
 id = "platform.crm"

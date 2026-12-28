@@ -17,7 +17,7 @@ implementation_status: implemented
 | Площадка | Что доступно сейчас | Рабочий вход |
 |---|---|---|
 | Threads | Сервер читает профиль Сергея, список публикаций и просмотры. На первой проверке публикаций не было. Ответы и отправка через API не проверены. | [Meta — Threads](META_SOCIAL_OPERATIONS.md#threads) |
-| Instagram | Профиль «Автор» добавлен в Meta, тестировщик принят. Для чтения Direct нужен ключ и проверка права на сообщения. | [Meta — Instagram](META_SOCIAL_OPERATIONS.md#instagram) |
+| Instagram | Проверено чтение Direct. Архив переписок открывается в разделе «Личное» только для Сергея. | [Instagram Direct](/admin/instagram-direct/) · [Порядок работы](META_SOCIAL_OPERATIONS.md#instagram) |
 | Telegram | Основной канал и бот. Бот обслуживает входы, сообщения, цепочки и рассылки. Для каждой отправки проверять роль и адресата. | [Telegram](modules/catalog/messaging.telegram.md) · [Входящие и рассылки](modules/telegram/INBOX_AND_BROADCASTS.md) |
 | MAX | Канал и бот. Действуют общий учёт контактов, доставка и отдельные правила проверки входа. | [MAX](modules/catalog/messaging.max.md) · [Вход и атрибуция](modules/max/START_AND_ATTRIBUTION.md) |
 | ВКонтакте | Задача — управление личным профилем, альбомами, фотографиями и записями. Действующий доступ VK API не подтверждён. | [Документация VK](https://dev.vk.com/ru/reference) |

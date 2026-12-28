@@ -49,6 +49,7 @@
 
 | Рабочий экран | Вход | Владелец и назначение |
 |---|---|---|
+| Instagram Direct | `/admin/instagram-direct/` | `platform.external-accounts`. В разделе «Личное» Сергей просматривает архив переписок и ищет сообщения. [Инструкция](knowledge-base/META_SOCIAL_OPERATIONS.md#просмотр-архива-direct). |
 | Админка | `/admin` | `admin.control`, каталог рабочих пространств. Состав и категории принадлежат `admin_catalog` в `modules.toml`, представление — `admin-hub.html/js/css`. |
 | CRM | `/admin/client-board/` | `platform.crm`, общий технический контур координирует МЕНЕДЖЕР. [Доска клиентов](CRM_CLIENT_BOARD.md) владеет рабочей карточкой, лидами, продажами, доступами, ссылками и «Непонятками». |
 | Дашборд клиента | `/admin/client-diary?view=apps` | `admin.control`, чат «Создать таблицу анализа клиента». Открывается из CRM с её UUID; [действующий экран и локальная передача](knowledge-base/modules/catalog/admin.control.md#дашборд-клиента). |

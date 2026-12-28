@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.auth import session_admin
+from app.instagram_direct import router as instagram_direct_router
 from app.crm_routes import router as crm_router
 from app.client_board_routes import router as client_board_router
 from app.content_routes import router as content_router
@@ -327,6 +328,7 @@ app.include_router(channel_bridge_router)
 app.include_router(channel_entry_router)
 # The explicit editorial catalog precedes the generic /admin/{section} route.
 app.include_router(blog_draft_router)
+app.include_router(instagram_direct_router)
 app.include_router(crm_router)
 app.include_router(browser_errors_router)
 app.include_router(client_board_router)
