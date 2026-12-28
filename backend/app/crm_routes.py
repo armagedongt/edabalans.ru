@@ -454,7 +454,7 @@ def admin_personal_page(
 @router.get("/admin/static/{asset_name}", include_in_schema=False)
 def admin_asset(
     request: Request,
-    asset_name: str = ApiPath(pattern="^((?:client-dashboard-workout-tags\\.mjs|client-dashboard-view\\.(?:mjs|css)|client-dashboard(?:-data|-bootstrap)?\\.(css|js))|pricing-tutorial-overview\\.png|admin-favicon\\.svg|admin\\.css|admin\\.js|admin-(?:hub|workspaces)\\.(css|js)|admin-shell\\.css|admin-shell\\.js|finance-facts\\.css|finance-facts\\.js|admin-session\\.css|admin-login\\.css|admin-login\\.js|marketing\\.css|knowledge-base\\.css|knowledge-base\\.js|knowledge-library\\.css|knowledge-library\\.js|course-structure-editor\\.css|course-structure-editor\\.js|course-material-editor\\.css|course-material-editor\\.js|product-catalog-editor\\.css|product-catalog-editor\\.js|content-catalog\\.css|content-catalog\\.js)$"),
+    asset_name: str = ApiPath(pattern="^((?:client-dashboard-workout-tags\\.mjs|client-dashboard-view\\.(?:mjs|css)|client-dashboard(?:-data|-bootstrap)?\\.(css|js))|pricing-tutorial-overview\\.png|admin-favicon\\.svg|admin\\.css|admin\\.js|admin-(?:hub|workspaces)\\.(css|js)|admin-shell\\.css|admin-shell\\.js|finance-facts\\.css|finance-facts\\.js|admin-session\\.css|admin-login\\.css|admin-login\\.js|marketing\\.css|knowledge-base\\.css|knowledge-base\\.js|knowledge-library\\.css|knowledge-library\\.js|course-structure-editor\\.css|course-structure-editor\\.js|course-material-editor\\.css|course-material-editor\\.js|product-catalog-editor\\.css|product-catalog-editor\\.js|editorial\\.css|editorial\\.js|content-catalog\\.css|content-catalog\\.js)$"),
     credentials: HTTPBasicCredentials | None = Depends(security),
 ) -> FileResponse:
     is_public_asset = asset_name.startswith("admin-login") or asset_name == "admin-favicon.svg"
@@ -482,6 +482,16 @@ def knowledge_base_page(
     if not admin_identity(request, credentials):
         return protected_file("admin-login.html")
     return protected_file("knowledge-base.html")
+
+
+@router.get("/admin/editorial", include_in_schema=False)
+def editorial_page(
+    request: Request,
+    credentials: HTTPBasicCredentials | None = Depends(security),
+) -> Response:
+    if not admin_identity(request, credentials):
+        return protected_file("admin-login.html")
+    return protected_file("editorial.html", request)
 
 
 @router.get("/admin/library", include_in_schema=False)

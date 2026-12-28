@@ -196,3 +196,14 @@ def test_changed_code_changes_html_version_without_restart(tmp_path, monkeypatch
     new_html = admin_assets.admin_file('crm.html').body
     assert old_html != new_html
     assert b'?v=old' not in new_html
+
+
+def test_editorial_page_and_assets_require_admin():
+    anonymous = TestClient(app)
+    assert 'data-admin-workspace="editorial"' not in anonymous.get("/admin/editorial").text
+    c = client()
+    assert 'data-admin-workspace="editorial"' in c.get("/admin/editorial").text
+    for name in ("editorial.css", "editorial.js"):
+        url = "/admin/static/" + name
+        assert anonymous.get(url).status_code == 401
+        assert c.get(url).status_code == 200
