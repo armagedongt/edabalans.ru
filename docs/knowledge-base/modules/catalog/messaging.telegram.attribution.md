@@ -56,9 +56,8 @@ implementation_status: implemented
 Короткие входы `ig/yt/th/pk/dz/vk/tt/ya/site` используют один `startapp`.
 Вкладка «Ссылки на канал» (`/admin/marketing?view=links`) хранит цель за кодом и режим разрешения за площадкой,
 а проверенные открытия и результаты сохраняются в tracking events.
-Короткий /r/ для channel_entry открывает Mini App. Кнопка «Короткая» в админке
-копирует [адрес на основном домене](../telegram/LINKS_AND_ATTRIBUTION.md)
-с сохранением кода места. Для Start и T учитывается
+Короткий /r/ для channel_entry открывает Mini App. [Оба домена](../telegram/LINKS_AND_ATTRIBUTION.md)
+принимают одинаковые коды. Админка копирует edabalans.ru. Для Start и T учитывается
 последний явный вход в том же мессенджере за 365 дней, исходный первый контакт
 сохраняется. Контракт событий и рекламного U-journey —
 [LINKS_AND_ATTRIBUTION](../telegram/LINKS_AND_ATTRIBUTION.md#канальные-ссылки-и-наблюдения-19102026).
