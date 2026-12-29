@@ -23,6 +23,7 @@ implementation_status: implemented
 [Карта отправок](../../PROJECT_IDENTITY.md) определяет ботов и адресатов.
 [Контент](platform.content.md) отвечает за оригиналы и редактуру.
 [Атрибуция](messaging.telegram.attribution.md) ведёт переходы в Telegram и MAX.
+[Статистика каналов](marketing.channel-metrics.md) отвечает за замеры и сверку с заказами.
 [Маркетинг](marketing.md) ведёт рекламу и аналитику.
 При изменении подключения обновите его строку в реестре и инструкцию владельца.
 Технические связи модуля зарегистрированы в [modules.toml](../../../modules.toml).
