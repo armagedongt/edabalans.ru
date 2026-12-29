@@ -436,3 +436,53 @@ def test_editorial_registry_is_admin_only_and_searches_beyond_snippets():
         assert rows[source]["topics"] == ["ИИ"]
         assert rows[source + ".guide"]["relations"] == [{"key": source, "type": "derived_from"}]
         assert rows[source + ".guide"]["collection"] == "guides"
+
+
+def test_editorial_draft_edit(monkeypatch):
+    from app.auth import require_admin
+    from app.database import get_db
+
+    factory = session_factory()
+    key = "editorial.draft.test"
+    path = "/admin/api/library/editorial/drafts/"
+    original = "Исходный текст"
+    payload = {"expected_version": 1, "text": "  Новая версия\n"}
+    with factory() as db:
+        save_resource(db, **{
+            **resource_payload(key, original), "state": "current", "role": "derived",
+            "metadata": {"editorial_collection": "drafts", "notes": "Заметка"},
+        })
+        save_resource(db, **resource_payload("editorial.source.youtube.test"))
+        save_resource(db, **{**resource_payload("editorial.draft.private"), "state": "current",
+                             "access_level": "restricted_personal", "person_reference": "test"})
+        save_resource(db, **{**resource_payload("editorial.draft.git"), "state": "current", "storage_kind": "git"})
+
+    def test_db():
+        with factory() as db:
+            yield db
+
+    client = TestClient(app, base_url="https://testserver")
+    monkeypatch.setitem(app.dependency_overrides, get_db, test_db)
+    assert client.put(path + key, json=payload).status_code == 401
+    monkeypatch.setitem(app.dependency_overrides, require_admin, lambda: "editor")
+    items = client.get("/admin/api/library/editorial").json()["items"]
+    assert [item["resource_key"] for item in items if item["editable"]] == [key]
+    for other in ("editorial.source.youtube.test", "editorial.draft.private", "editorial.draft.git", "missing"):
+        assert client.put(path + other, json=payload).status_code == 404
+    for invalid in ({"text": "Новый"}, {**payload, "title": "Новый заголовок"}, {**payload, "text": "  "}):
+        assert client.put(path + key, json=invalid).status_code == 422
+    saved = client.put(path + key, json=payload).json()
+    assert saved["version"] == 2 and saved["text"] == payload["text"]
+    assert client.put(path + key, json=payload).status_code == 409
+    assert client.put(path + key, json={"expected_version": 2, "text": original}).status_code == 409
+    assert client.put(path + key, json={**payload, "expected_version": 2}).json()["version"] == 2
+    with factory() as db:
+        resource = db.query(KnowledgeResource).filter_by(resource_key=key).one()
+        versions = db.query(KnowledgeResourceVersion).filter_by(resource_id=resource.id).order_by(
+            KnowledgeResourceVersion.version_no
+        ).all()
+        assert [version.text_content for version in versions] == [original, payload["text"]]
+        assert versions[1].created_by == "editor"
+        assert versions[0].provenance == {"origin": "stream"}
+        assert resource.metadata_json["notes"] == "Заметка"
+        assert resource.latest_version_id == versions[1].id

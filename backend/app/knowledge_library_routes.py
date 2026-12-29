@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.auth import require_admin
@@ -12,6 +12,7 @@ from app.knowledge_library_service import (
     KnowledgeConflict,
     decide_review,
     editorial_registry,
+    edit_draft,
     knowledge_read,
     knowledge_search,
     library_summary,
@@ -134,6 +135,29 @@ def get_task_context(
         db, topic=topic, task_type=task_type, product=product,
         surface=surface, limit=limit,
     )
+
+
+class DraftEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_version: int = Field(strict=True, ge=1)
+    text: str = Field(min_length=1, max_length=2_000_000)
+
+
+@router.put("/editorial/drafts/{key}")
+def put_draft(
+    key: str, body: DraftEdit, actor: str = Depends(require_admin), db: Session = Depends(get_db),
+) -> dict:
+    try:
+        return edit_draft(db, key, body.expected_version, body.text, actor)
+    except LookupError as exc:
+        db.rollback()
+        raise HTTPException(404, "draft unavailable") from exc
+    except KnowledgeConflict as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422, "invalid text") from exc
 
 
 @router.put("/resources")

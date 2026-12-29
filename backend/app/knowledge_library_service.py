@@ -178,6 +178,14 @@ def _resource_payload(db: Session, resource: KnowledgeResource, include_text: bo
     return payload
 
 
+def _editable_draft(key: str, metadata: dict, storage: str, state: str) -> bool:
+    collection = metadata.get("editorial_collection")
+    return (
+        storage == "database" and state in {"current", "unverified"}
+        and (collection == "drafts" or (not collection and key.startswith("editorial.draft.")))
+    )
+
+
 def editorial_registry(db: Session, query: str = "") -> dict:
     """Read the editorial selection and its active links without loading full texts."""
     resource = KnowledgeResource
@@ -188,7 +196,8 @@ def editorial_registry(db: Session, query: str = "") -> dict:
     rows = db.execute(
         select(resource.id, resource.resource_key, resource.title, resource.canonical_uri,
                resource.metadata_json, resource.owner_module, resource.role, version.version_no,
-               version.provenance, resource.source_author, match, func.substr(version.text_content, 1, 500))
+               version.provenance, resource.source_author, resource.storage_kind, resource.state,
+               match, func.substr(version.text_content, 1, 500))
         .join(version, version.id == resource.latest_version_id)
         .where(
             resource.contour == "editorial",
@@ -211,7 +220,7 @@ def editorial_registry(db: Session, query: str = "") -> dict:
         ).order_by(resource.title, resource.resource_key)
     )
     items = {}
-    for uid, key, title, uri, metadata, owner, role, number, provenance, author, matched, text in rows:
+    for uid, key, title, uri, metadata, owner, role, number, provenance, author, storage, state, matched, text in rows:
         collection = metadata.get("editorial_collection")
         topics = metadata.get("topics") or []
         if not isinstance(topics, list):
@@ -241,6 +250,7 @@ def editorial_registry(db: Session, query: str = "") -> dict:
             "canonical_uri": uri, "source_url": source_url,
             "author": author, "matched": matched, "source_version": provenance.get("source_version"),
             "snippet": _snippet(text, size=180), "collection": collection,
+            "editable": collection == "drafts" and _editable_draft(key, metadata, storage, state),
             "topics": list(dict.fromkeys(t for t in topics if isinstance(t, str) and t.strip())),
             "relations": [], "derived_from": provenance.get("derived_from"),
             **{field: metadata.get(field) for field in (
@@ -439,6 +449,52 @@ def knowledge_read(db: Session, uri: str) -> dict | None:
     return None
 
 
+def _append_version(
+    db: Session, resource: KnowledgeResource, current_version: int,
+    text: str, provenance: dict, created_by: str, *, reject_history: bool = False,
+) -> None:
+    content_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    existing = db.scalar(select(KnowledgeResourceVersion).where(
+        KnowledgeResourceVersion.resource_id == resource.id,
+        KnowledgeResourceVersion.content_hash == content_hash,
+    ))
+    if existing is None:
+        version = KnowledgeResourceVersion(
+            resource_id=resource.id, version_no=current_version + 1,
+            content_hash=content_hash, text_content=text, provenance=provenance,
+            created_by=created_by,
+        )
+        db.add(version)
+        db.flush()
+        resource.latest_version_id = version.id
+    elif existing.id != resource.latest_version_id and reject_history:
+        raise KnowledgeConflict("historical version")
+
+
+def edit_draft(db: Session, key: str, expected_version: int, text: str, actor: str) -> dict:
+    resource = db.scalar(select(KnowledgeResource).where(
+        KnowledgeResource.resource_key == key,
+        KnowledgeResource.contour == "editorial",
+        KnowledgeResource.access_level == "internal",
+    ).with_for_update())
+    if not resource or not resource.latest_version_id or not _editable_draft(
+        key, resource.metadata_json, resource.storage_kind, resource.state
+    ):
+        raise LookupError("draft unavailable")
+    current = db.get(KnowledgeResourceVersion, resource.latest_version_id)
+    if not current or current.version_no != expected_version:
+        raise KnowledgeConflict("version changed")
+    if not text.strip() or "\x00" in text:
+        raise ValueError("invalid text")
+    if text != current.text_content:
+        provenance = {**current.provenance, "editorial_edit": True, "previous_version": expected_version}
+        _append_version(db, resource, expected_version, text, provenance, actor, reject_history=True)
+        db.flush()
+    result = _resource_payload(db, resource, include_text=True)
+    db.commit()
+    return result
+
+
 def save_resource(
     db: Session,
     *,
@@ -516,20 +572,7 @@ def save_resource(
         resource.source_date = source_date
         resource.metadata_json = metadata or {}
 
-    content_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    existing = db.scalar(select(KnowledgeResourceVersion).where(
-        KnowledgeResourceVersion.resource_id == resource.id,
-        KnowledgeResourceVersion.content_hash == content_hash,
-    ))
-    if existing is None:
-        version = KnowledgeResourceVersion(
-            resource_id=resource.id, version_no=current_version + 1,
-            content_hash=content_hash, text_content=text, provenance=provenance,
-            created_by=created_by,
-        )
-        db.add(version)
-        db.flush()
-        resource.latest_version_id = version.id
+    _append_version(db, resource, current_version, text, provenance, created_by)
     if commit:
         db.commit()
     else:

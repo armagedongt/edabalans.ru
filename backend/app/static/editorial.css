@@ -86,3 +86,32 @@
 .editorial .drafts th:nth-child(4) {width: 75px}
 .editorial .drafts th:nth-child(6) {width: 110px}
 .editorial td button.expanded {white-space: normal; overflow-wrap: anywhere}
+
+.editorial article header[hidden] {display: none}
+.editorial article.editing, .editorial .editing #text {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.editorial .editing #text {flex: 1; gap: 10px}
+.editorial .editing textarea {
+  flex: 1;
+  min-height: 120px;
+  resize: none;
+  padding: 12px;
+  border: 1px solid #aebaca;
+  border-radius: 8px;
+  line-height: 1.65;
+  font-size: 16px;
+}
+.editorial .draft-actions {display: flex; gap: 8px; flex-wrap: wrap}
+.editorial #text :is(.edit-draft, .draft-actions button) {
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-decoration: none;
+}
+.editorial #text .edit-draft {margin-left: 12px}
+.editorial #text .draft-actions button:first-child {background: var(--blue-soft)}
+.editorial #text button:disabled {opacity: .55; cursor: wait}
+.editorial #text [role="status"] {color: #913c14}

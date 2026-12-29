@@ -85,9 +85,73 @@
 
   function formatted(item) {
     if (item.collection !== "drafts") return null;
-    const url = item.formatted_version === item.version && item.formatted_url
+    if (item.formatted_version != null && item.formatted_version !== item.version) return null;
+    const url = item.formatted_url && item.formatted_version === item.version
       ? item.formatted_url : item.telegram_url;
     return external(url, "Открыть");
+  }
+
+  function setEditing(active) {
+    reader.classList.toggle("editing", active);
+    find(".catalog-header").inert = topics.inert = find("#registry").inert = active;
+    find("article header").hidden = active;
+  }
+
+  function editDraft(item, data) {
+    const field = element("textarea", "");
+    field.setAttribute("aria-label", "Текст черновика");
+    field.value = data.text;
+    const message = element("div", "");
+    message.setAttribute("role", "status");
+    const save = button("Сохранить", async () => {
+      if (!field.value.trim()) {
+        message.textContent = "Введите текст черновика.";
+        return;
+      }
+      field.readOnly = save.disabled = cancel.disabled = true;
+      message.textContent = "Сохраняю…";
+      try {
+        const response = await fetch(api + "editorial/drafts/" + encodeURIComponent(item.resource_key), {
+          method: "PUT",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({expected_version: data.version, text: field.value}),
+        });
+        if (response.status === 409) {
+          const error = await response.json();
+          message.textContent = error.detail === "historical version"
+            ? "Этот текст уже есть в истории. Измените текст или отмените правку."
+            : "Версия изменилась. Скопируйте правки, отмените редактирование и откройте черновик заново.";
+          return;
+        }
+        if (!response.ok) {
+          message.textContent = response.status === 401
+            ? "Войдите в админку в другой вкладке и повторите сохранение."
+            : "Не удалось сохранить. Проверьте текст и повторите попытку.";
+          return;
+        }
+        const saved = await response.json();
+        item.version = saved.version;
+        item.snippet = saved.text.slice(0, 180);
+        setEditing(false);
+        open(item, saved);
+        load();
+      } catch {
+        message.textContent = "Связь прервалась. Скопируйте правки и проверьте текущую версию.";
+      } finally {
+        field.readOnly = save.disabled = cancel.disabled = false;
+      }
+    });
+    const cancel = button("Отменить", () => {
+      setEditing(false);
+      open(item, data);
+    });
+    const actions = element("div", "");
+    actions.className = "draft-actions";
+    actions.append(save, cancel);
+    setEditing(true);
+    body.replaceChildren(field, message, actions);
+    reader.scrollTop = 0;
+    field.focus();
   }
 
   function closeReader() {
@@ -100,7 +164,7 @@
     }
   }
 
-  async function open(item) {
+  async function open(item, snapshot) {
     const current = ++readNo;
     reader.hidden = false;
     reader.scrollTop = 0;
@@ -137,11 +201,23 @@
       if (link) navigation.append(link);
     }
     try {
-      const data = await get("read?uri=" + encodeURIComponent("knowledge://resource/" + item.resource_key));
+      const data = snapshot || await get("read?uri=" + encodeURIComponent("knowledge://resource/" + item.resource_key));
       if (current !== readNo) return;
+      if (item.collection === "drafts" && item.version !== data.version) {
+        item.version = data.version;
+        item.snippet = data.text.slice(0, 180);
+        open(item, data);
+        render();
+        return;
+      }
       const version = element("small", "Версия " + data.version);
       if (source && item.source_version) version.append(" · Разбор оригинала v" + item.source_version);
       body.replaceChildren(version);
+      if (item.editable && item.collection === "drafts") {
+        const edit = button("Редактировать", () => editDraft(item, data));
+        edit.className = "edit-draft";
+        body.append(edit);
+      }
       for (const line of (data.text || "Текст отсутствует").split("\n")) {
         if (line.startsWith("## ")) body.append(element("h3", line.slice(3)));
         else {
