@@ -77,8 +77,8 @@ const sampleModules = {
   telegram:{exists:true,has_access:true}
 };
 
-function json(response, payload) {
-  response.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+function json(response, payload, status = 200) {
+  response.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   response.end(JSON.stringify(payload));
 }
 
@@ -111,8 +111,15 @@ const server = createServer(async (request, response) => {
     totals: {matching_rows: 0, rows: 0},
   });
   const channelDestinations = {destination:"https://t.me/fixture",max_destination:"https://max.ru/fixture"};
+  if (url.pathname === "/admin/api/channel-links/permissions/pikabu" && request.method === "PUT") {
+    let raw = "";
+    for await (const chunk of request) raw += chunk;
+    const body = JSON.parse(raw);
+    if (body.expected_version !== 0 || body.mode !== "ask") return json(response, {detail:"Ошибка сохранения"}, 409);
+    return json(response, {mode:"ask", version:1});
+  }
   if (url.pathname === "/admin/api/channel-links") return json(response, {
-    platforms: {pikabu: "Пикабу",yandex:"Яндекс.Директ"}, defaults: channelDestinations,
+    platforms: {pikabu: "Пикабу",yandex:"Яндекс.Директ"}, defaults: channelDestinations, permissions:{},
     links: [{...channelDestinations,id:"post-link", name:"Тестовый пост", code:"post-test",
       platform:"pikabu",permission_mode:"ab",url:"https://example.test/c?p=post-test",max_url:"https://example.test/c?p=post-test&m=max"}],
   });
@@ -550,7 +557,7 @@ for (const [width, expectedParameterColumns] of [[360, 1], [430, 1], [760, 2], [
   await page.close();
 }
 
-for (const width of [360, 1440]) {
+for (const width of [360, 430, 768, 1440]) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   const client = "00000000-0000-4000-8000-000000000101";
   await page.goto(`http://127.0.0.1:${port}/admin/marketing?source=pikabu&user=${client}`);
@@ -567,6 +574,18 @@ for (const width of [360, 1440]) {
   if (width <= 950) await sections.locator("summary").click();
   await sections.getByRole("tab", { name: "Ссылки на канал" }).click();
   await page.getByRole("button", { name: "Создать ссылку" }).waitFor();
+  const ask = page.locator('[data-permission=pikabu][value=ask]');
+  const skip = page.locator('[data-permission=pikabu][value=skip]');
+  assert.ok(await skip.isChecked());
+  await page.locator('#channel-link-form [name=name]').fill("Название для проверки");
+  await ask.check();
+  await page.getByText("Настройка сохранена для Пикабу.").waitFor();
+  assert.equal(await page.locator('#channel-link-form [name=name]').inputValue(), "Название для проверки");
+  assert.equal(await page.locator('[data-mode-platform=pikabu]').textContent(), "Запрашивать");
+  await skip.check();
+  await page.getByText("Ошибка сохранения").waitFor();
+  assert.ok(await ask.isChecked());
+  assert.ok(await page.locator('[data-permission=yandex][value=skip]').isChecked());
   const advertisingRow = page.getByRole("row").filter({hasText:"rsya_article_202612"});
   assert.ok(await advertisingRow.getByText("Объявление: 123456").isVisible());
   assert.equal(await advertisingRow.getByRole("link",{name:"CRM",exact:true}).getAttribute("href"),`/admin/client-board/?user=${client}`);

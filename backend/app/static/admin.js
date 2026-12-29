@@ -1879,7 +1879,7 @@
       <tbody>${links.map(row => `<tr>
         <td>${esc(data.platforms[row.platform])}</td><td><b>${esc(row.is_profile ? row.placement : row.name)}</b>${row.post_id ? `<small>${esc(row.post_id)}</small>` : ''}</td>
         <td><code>${esc(row.code)}</code></td>
-        <td>${esc(modes[row.permission_mode] || modes.skip)}</td>
+        <td data-mode-platform="${esc(row.platform)}">${esc(modes[row.permission_mode] || modes.skip)}</td>
         <td><div class="channel-link-actions">
           ${row.short_url ? `<button type="button" class="admin-action alt" data-copy="${esc(row.short_url)}" title="Скопировать короткую ссылку">Короткая</button>` : ''}
           <button type="button" class="admin-action alt" data-copy="${esc(row.url)}" title="Скопировать ссылку Telegram">Telegram</button>
@@ -1888,15 +1888,19 @@
         </div></td>
       </tr>`).join('') || '<tr><td colspan="5">Ссылок пока нет</td></tr>'}</tbody></table></div>`;
     root.innerHTML = `
-      <details class="channel-platform-permissions">
-        <summary>Запрос разрешения писать в Telegram</summary>
-        <div class="marketing-filters channel-link-form">
-          ${Object.entries(data.platforms).map(([code, label]) => `<label>${esc(label)}
-            <select data-permission="${esc(code)}" aria-label="Разрешение: ${esc(label)}">
-              ${Object.entries(modes).map(([mode,title]) => `<option value="${mode}" ${mode === (data.permissions?.[code]?.mode || 'skip') ? 'selected' : ''}>${title}</option>`).join('')}
-            </select></label>`).join('')}
-        </div>
-      </details>
+      <section class="channel-platform-permissions" aria-labelledby="permission-heading">
+        <h3 id="permission-heading">Запрос разрешения писать в Telegram</h3>
+        ${Object.entries(data.platforms).map(([code, label]) => `
+          <div class="channel-permission-row" role="radiogroup" aria-label="${esc(label)}">
+            <strong>${esc(label)}</strong>
+            ${Object.entries(modes).map(([mode,title]) => `<label>
+              <input type="radio" name="permission-${esc(code)}" data-permission="${esc(code)}"
+                value="${mode}" ${mode === (data.permissions?.[code]?.mode || 'skip') ? 'checked' : ''}>
+              <span>${title}</span>
+            </label>`).join('')}
+          </div>`).join('')}
+        <p class="channel-permission-status" role="status"></p>
+      </section>
       <details class="channel-profile-links"><summary>Ссылки для шапок профилей</summary>
         ${linksTable(data.links.filter(row=>row.is_profile), 'Ссылки для шапок профилей')}
       </details>
@@ -1965,25 +1969,32 @@
         status.textContent = copyError;
       }
     });
-    root.querySelectorAll('[data-permission]').forEach(select => select.onchange = async () => {
-      const platform = select.dataset.permission;
+    const permissionStatus = root.querySelector('.channel-permission-status');
+    root.querySelectorAll('[data-permission]').forEach(input => input.onchange = async () => {
+      const platform = input.dataset.permission;
       const previous = data.permissions?.[platform] || {mode:'skip', version:0};
-      select.disabled = true;
+      const choices = [...input.closest('[role="radiogroup"]').querySelectorAll('input')];
+      const hadFocus = document.activeElement === input;
+      choices.forEach(choice => choice.disabled = true);
       try {
-        await api('/admin/api/channel-links/permissions/' + platform, {
+        const saved = await api('/admin/api/channel-links/permissions/' + platform, {
           method:'PUT', headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({mode:select.value, expected_version:previous.version})
+          body:JSON.stringify({mode:input.value, expected_version:previous.version})
         });
-        const open = profiles.open;
-        await channelLinks();
-        root.querySelector('.channel-profile-links').open = open;
-        root.querySelector('.channel-platform-permissions').open = true;
-        root.querySelector('#channel-form-status').textContent = 'Настройка сохранена для ' + data.platforms[platform] + '.';
+        data.permissions[platform] = saved;
+        data.links.filter(row => row.platform === platform).forEach(row => row.permission_mode = saved.mode);
+        root.querySelectorAll('[data-mode-platform]').forEach(cell => {
+          if (cell.dataset.modePlatform === platform) cell.textContent = modes[saved.mode];
+        });
+        permissionStatus.textContent = 'Настройка сохранена для ' + data.platforms[platform] + '.';
       } catch (error) {
-        select.value = previous.mode;
-        status.textContent = error.message;
+        choices.find(choice => choice.value === previous.mode).checked = true;
+        permissionStatus.textContent = error.message;
       } finally {
-        select.disabled = false;
+        choices.forEach(choice => choice.disabled = false);
+        if (hadFocus && document.activeElement === document.body) {
+          choices.find(choice => choice.checked).focus({preventScroll:true});
+        }
       }
     });
     root.querySelectorAll('[data-edit]').forEach(button => button.onclick = () => {
