@@ -102,7 +102,7 @@ def start(request: Request):
     return response
 
 
-def save_pending(result: dict, app_id: str) -> None:
+def save_pending(result: dict, app_id: str, device_id: str) -> None:
     # The operator verifies the account before promoting a key. Never replace a pending key.
     directory = Path(tempfile.gettempdir()) / "edabalans-vk-pending"
     directory.mkdir(mode=0o700, exist_ok=True)
@@ -110,7 +110,7 @@ def save_pending(result: dict, app_id: str) -> None:
         raise OSError("Private directory required")
     token_fields = ('user_id', 'access_token', 'refresh_token', 'expires_in', 'scope', 'token_type')
     details = {key: result[key] for key in token_fields if key in result}
-    data = cipher().encrypt(json.dumps({'app': app_id, 'response': details}).encode())
+    data = cipher().encrypt(json.dumps({'app': app_id, 'device_id': device_id, 'response': details}).encode())
     fd = os.open(directory / "pending", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     with os.fdopen(fd, "wb") as file:
         file.write(data)
@@ -180,7 +180,7 @@ def complete(request: Request, query: QueryParams):
         result = exchange(params)
         if result.get("state") != attempt["state"] or not result.get("access_token") or not result.get("user_id"):
             raise ValueError
-        save_pending(result, attempt["app"])
+        save_pending(result, attempt["app"], query["device_id"])
         response = PlainTextResponse("ВК вернул ключ. Нужна проверка профиля и прав.", headers=HEADERS)
     except (OSError, ValueError, TypeError, AttributeError):
         response = PlainTextResponse("Не удалось завершить вход через ВК.", status_code=502, headers=HEADERS)

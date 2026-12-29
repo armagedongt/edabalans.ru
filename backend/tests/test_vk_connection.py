@@ -47,6 +47,7 @@ def test_owner_only(client, monkeypatch):
 
 def test_access_callback(client, monkeypatch, tmp_path):
     login(client)
+    original = client.cookies.get(vk.ADMIN_COOKIE)
     scopes = "wall groups photos friends stories docs video status notifications stats notes"
     monkeypatch.setattr(get_settings(), "vk_scopes", scopes)
     start = client.get("/admin/vk/start")
@@ -62,7 +63,7 @@ def test_access_callback(client, monkeypatch, tmp_path):
     assert client.get("/admin/vk/callback", params=dict(params, state="wrong")).status_code == 400
     login(client, 200)
     assert client.get("/admin/vk/callback", params=params).status_code == 400
-    login(client)
+    client.cookies.set(vk.ADMIN_COOKIE, original)
 
     def exchange(data):
         assert data["client_id"] == "123" and data["code"] == "test-code"
@@ -75,7 +76,10 @@ def test_access_callback(client, monkeypatch, tmp_path):
     assert client.get("/admin/vk/callback", params=params).status_code == 400
     stored = (tmp_path / "edabalans-vk-pending" / "pending").read_bytes()
     assert b"private-token" not in stored
-    assert json.loads(vk.cipher().decrypt(stored))["response"]["user_id"] == 42
+    details = json.loads(vk.cipher().decrypt(stored))
+    assert details["response"]["user_id"] == 42
+    assert details["device_id"] == "test-device"
+    assert b"test-device" not in stored
 
 
 def test_cross_site_return_requires_original_owner_session(client, monkeypatch, tmp_path):
