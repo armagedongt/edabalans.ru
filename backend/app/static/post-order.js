@@ -281,8 +281,7 @@ function makeRow(slot, col, index, number, line) {
     move(col,index,col,next > index ? next + 1 : next);
     $('board').children[col].querySelector('[data-index="' + next + '"] .grip').focus();
   };
-  actions.append(grip);
-  const position = element('span','num',number === null ? '—' : number > 0 ? '+' + number : String(number));
+  actions.append(grip,element('span','num',number === null ? '—' : number > 0 ? '+' + number : String(number)));
   const group = view === 'channel' && pinGroup(slot);
   if (group) actions.append(pinMarker(group));
   if (card.notes.length) {
@@ -295,7 +294,7 @@ function makeRow(slot, col, index, number, line) {
   actions.append(button('⧉','Копировать ниже',() => edit(() => {
     column.splice(index + 1,0,{...slot,pin:false});
   }),'copy'));
-  row.append(position,title,button('×','Удалить карточку',() => edit(() => column.splice(index,1)),'delete'),actions);
+  row.append(title,button('×','Удалить карточку',() => edit(() => column.splice(index,1)),'delete'),actions);
   return row;
 }
 

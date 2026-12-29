@@ -23,7 +23,7 @@ article:hover{border-color:var(--accent)}
 article.pin{background:#203956;color:white;border:1px solid #203956}
 article.blank{border:2px dashed #bf6d0b;background:#ffdc80;color:#482e0a}
 article.blank .num,article.blank .grip,article.blank .actions button{color:#673c00}
-.actions .copy{font-size:25px;line-height:1;min-width:36px}
+.actions .copy{font-size:18px}
 .pin .actions button{color:#d9e7fa}
 .pin .actions button:hover{color:#203956}
 @media(min-width:761px){
@@ -107,24 +107,17 @@ html{scroll-padding-top:calc(var(--toolbar-height,50px) + 60px)}
 main{padding:10px clamp(8px,2vw,24px) 50px;max-width:1240px;margin-inline:auto}
 #status{font-size:13px;margin:0 0 8px;min-height:18px}
 #status.error{color:#a5252b}
-article{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto 1fr;align-items:start;gap:0 6px;cursor:default;padding:5px 6px 2px}
-#board article .num{border-radius:6px;color:#234d80;background:#dce9fb;font-size:13px;font-weight:750;line-height:22px;padding:0 5px;min-width:28px}
-#board article .title small:first-of-type{display:inline;margin-left:7px;font-size:12px;font-weight:700;color:#68429e;background:#eee6fb;border-radius:5px;padding:1px 5px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-#board article.pin .num{color:#193452;background:#cbe1fa}
-article>.num{grid-area:1/1;align-self:start;margin-top:1px}
-article .title{grid-area:1/2}
-article .actions{grid-area:2/1/3/4;align-self:end}
-article .actions .grip{margin-right:auto}
-article .actions .copy{margin-left:auto}
-article .title{font-size:14px;line-height:1.25;flex:0 0 auto;padding:3px 0 0;word-break:normal;overflow-wrap:break-word}
-article .title small{display:inline;font-weight:650;line-height:1.4;margin-left:7px}
+article{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:2px;cursor:default;padding:6px 9px 3px}
+article .title{font-size:14px;line-height:1.25;flex:0 0 auto;padding-right:25px;word-break:normal;overflow-wrap:break-word}
+article .title small{font-weight:550;line-height:1.25;margin-top:2px}
 .actions{display:flex;flex-direction:row;align-items:center;gap:4px;flex-wrap:wrap}
+.actions .num{margin-right:auto;white-space:nowrap}
 .actions button,.actions .grip{min-width:30px;min-height:28px;display:inline-grid;place-items:center}
 .actions .grip{cursor:grab;touch-action:none}
 .actions .grip:active{cursor:grabbing}
 .actions .note-count{font-size:13px;white-space:nowrap}
 .actions .review-icon{color:#9e5500;font-size:18px;margin:0}
-article>.delete{grid-area:1/3;border:0;background:transparent;color:#9e3941;font-size:27px;line-height:1;padding:0;width:32px;height:28px}
+article>.delete{position:absolute;top:0;right:2px;border:0;background:transparent;color:#9e3941;font-size:21px;padding:0;width:28px;height:28px}
 article.pin>.delete{color:#fff}
 article>.delete:hover{background:#ffe5e5;color:#ad293a}
 #noteList{padding-left:22px;overflow-wrap:anywhere}
