@@ -47,6 +47,9 @@ const scenarios=queueAudit?[queueAudit==='editor'?editorScenario:queueAudit==='f
   {label:'legacy rating without weight',width:390,oldRating:true},
   {label:'draft recovery client',width:390,recovery:true},
   {label:'draft recovery coach',width:1440,manager:true,recovery:true},
+  {label:'an open effort picker survives the start response',width:390,slowStart:true,rateDuringStart:true,expected:'slow',drafts:[
+    {...draft('slow',null),queued_plan:true}
+  ]},
   {label:'slow start cannot overwrite a quick return to queue',width:390,slowStart:true,expected:'slow',drafts:[
     {...draft('slow',null),queued_plan:true}
   ]},
@@ -96,7 +99,7 @@ async function assertFinishActions(page,width){
   const bounds=await actions.evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().toJSON()));
   assert.equal(bounds.length,3);
   for(const [index,box] of bounds.entries()){
-    assert(box.height>=44&&box.x===bounds[0].x&&box.width===bounds[0].width);
+    assert(box.height>=44&&box.x===bounds[0].x&&box.width===bounds[0].width,JSON.stringify(bounds));
     if(index)assert(box.y-bounds[index-1].bottom>=12,'separate finish and cancellation targets');
   }
   if(evidence)await page.screenshot({path:path.join(evidence,'finish-'+width+'.png')});
@@ -216,6 +219,9 @@ try{
       assert.equal(await score.textContent(),'7');
       await score.click();await page.getByRole('button',{name:'RPE 8',exact:true}).click();
       assert.equal(await score.textContent(),'7');
+      await score.click();
+      await page.getByRole('button',{name:'Закрыть без изменений',exact:true}).click();
+      assert.equal(await score.textContent(),'7');
       await score.click();await page.getByRole('button',{name:'RPE — без оценки',exact:true}).click();
       assert.equal(await score.textContent(),'—');
       assert.deepEqual(errors,[]);await page.close();continue;
@@ -232,7 +238,7 @@ try{
         ST.completeSet(index,'bench',0);
         const button=document.querySelector('article[data-session-index="'+index+'"][data-exercise-id="bench"] .st-rpe-button');
         button.click();
-        ST.setRpe(8);
+        document.querySelector('#st-efforts [aria-label="RPE 8"]').click();
         return Object.keys(localStorage).find(k=>k.startsWith('edabalans-strength-sets-v1:'));
       },sessionIndex);
       assert(key.includes((scenario.manager?'managed:':'self:')+'guided-fixture:'));
@@ -339,7 +345,7 @@ try{
       assert.deepEqual(await page.locator('.st-date-cell').first().evaluate(node=>{
         const style=getComputedStyle(node);
         return [style.borderTopLeftRadius,style.borderTopRightRadius,style.borderBottomLeftRadius,style.borderBottomRightRadius];
-      }),['8px','8px','8px','8px']);
+      }),Array(4).fill('11px'));
       const tools=await toolbar.evaluate(node=>{
         const bounds=selector=>node.querySelector(selector).getBoundingClientRect();
         const play=node.querySelector('.st-guided-entry');
@@ -355,7 +361,7 @@ try{
       assert(tools.play<=tools.toolbar+1&&tools.play>=tools.toolbar-8,JSON.stringify(tools));
       assert.equal(await toolbar.locator('.st-toolbar-add').count(),0);
       assert.equal(tools.active,scenario.label==='switch');
-      assert.equal(tools.playColor,tools.active?'rgb(186, 49, 70)':'rgb(49, 166, 94)');
+      assert.equal(tools.playColor,tools.active?'rgb(186, 49, 70)':'rgb(218, 244, 229)');
       assert.deepEqual(tools.squares,Array.from({length:4},()=>[44,44]));
       assert(tools.numberLabelsFit);
       const dateGap=await page.locator('.st-date-track > .st-date-cell').evaluateAll(cells=>
@@ -447,6 +453,21 @@ try{
     }else{
       await page.getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
     }
+    if(scenario.rateDuringStart){
+      const row=page.locator('.st-guided-workout .st-grid-set').first();
+      await row.locator('.st-set-done').click();
+      await row.locator('.st-rpe-button').click();
+      const choice=page.locator('#st-efforts [aria-label="RPE 8"]');
+      await choice.waitFor();
+      const updated=page.waitForRequest(r=>r.method()==='POST'&&r.postDataJSON().session?.exercises.some(e=>e.sets[0]?.fact_reps>0));
+      releaseCreation();assert((await saved).ok());
+      await updated;
+      const rated=page.waitForRequest(r=>r.method()==='POST'&&r.postDataJSON().session?.exercises.some(e=>e.sets[0]?.rpe===8));
+      await choice.click();
+      assert.equal(await row.locator('.st-rpe-button').textContent(),'8');
+      assert.equal((await rated).postDataJSON().session.session_id,'slow');
+      assert.deepEqual(errors,[]);await page.close();continue;
+    }
     if(scenario.slowStart){
       await page.locator('.st-guided-finish').click();
       await page.locator('.st-time-skip').click();
@@ -488,8 +509,14 @@ try{
       assert.deepEqual(start.session.exercises.map(ex=>ex.sets[0].plan_reps),scenario.progress?[13,8]:[9,8]);
       assert.equal(start.session.session_id,'partial-plan');
       assert(start.session.exercises.every(ex=>ex.sets[0].plan_weight===77));
+      await page.locator('.st-guided-workout .learn').click();
+      const tour=page.locator('#st-walk');
+      for(let step=0;step<4;step++)await tour.locator('.ed-primary-action').click();
+      assert.match(await tour.locator('p').innerText(),/Завершить.*Без времени/);
+      await tour.locator('.x').click();
       const first=page.locator('.st-guided-workout .st-grid-set').first();
       await first.locator('.st-rpe-button').click();
+      await page.locator('.st-effort-hint').getByRole('button',{name:'Заполнить'}).click();
       assert.equal(await page.locator('.st-rpe-floating').count(),0);
       assert(await first.locator('[data-field="factReps"]').evaluate(el=>document.activeElement===el));
       const kg=first.locator('[data-field="factWeight"]'),reps=first.locator('[data-field="factReps"]');
@@ -497,16 +524,19 @@ try{
       for(const count of ['','0']){
         await reps.fill(count);await reps.blur();
         await first.locator('.st-rpe-button').click();
+      await page.locator('.st-effort-hint').getByRole('button',{name:'Заполнить'}).click();
         assert.equal(await page.locator('.st-rpe-floating').count(),0);
         assert(await reps.evaluate(el=>document.activeElement===el));
       }
       await kg.fill('');await kg.blur();
       await reps.fill('8');await reps.blur();
       await first.locator('.st-rpe-button').click();
+      await page.locator('.st-effort-hint').getByRole('button',{name:'Заполнить'}).click();
       assert.equal(await page.locator('.st-rpe-floating').count(),0);
       assert(await kg.evaluate(el=>document.activeElement===el));
       await kg.fill(' ');await kg.blur();
       await first.locator('.st-rpe-button').click();
+      await page.locator('.st-effort-hint').getByRole('button',{name:'Заполнить'}).click();
       assert.equal(await page.locator('.st-rpe-floating').count(),0);
       await kg.fill('0');await kg.blur();
       await first.locator('.st-rpe-button').click();

@@ -24,7 +24,7 @@ const workout = {
   sets:[{session_id:'tutorial-test', exercise_id:guide.code, set_number:1, role:'work',
     plan_weight:20, plan_reps:10, fact_weight:20, fact_reps:10, rpe:8}]
 };
-const types = {'.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript',
+const types = {'.svg':'image/svg+xml','.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript',
   '.json':'application/json', '.png':'image/png', '.woff2':'font/woff2'};
 const browser = await chromium.launch(), evidence = [];
 try {
@@ -36,7 +36,7 @@ try {
       const url = new URL(route.request().url());
       if (url.pathname === '/tutorial-app') return route.fulfill({contentType:'text/html; charset=utf-8',
         body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><script>window.EdabalansIdentity={source:"native",email:"synthetic@example.test"};' +
-          'window.EdabalansAppContext={accountUrl:"/lk"};</script>' + appHtml});
+          'window.EdabalansAppContext={app:"strength",accountUrl:"/lk"};</script>' + appHtml});
       if (url.pathname === '/api/apps/strength') {
         const request = route.request();
         const data = request.method() === 'POST' ? request.postDataJSON() : Object.fromEntries(url.searchParams);
@@ -56,7 +56,31 @@ try {
     await page.goto(base + '/tutorial-app');
     await page.locator('article').first().waitFor();
     const before = await page.locator('article [data-field="planWeight"]').first().inputValue();
-    await page.getByRole('button', {name:'Как пользоваться', exact:true}).click();
+    await page.getByRole('button',{name:'Как пользоваться',exact:true}).click();
+    const tour=page.locator('#st-walk');
+    const advance=tour.locator('.ed-primary-action');
+    for(let i=1;i<=6;i++){
+      await page.waitForTimeout(210);
+      assert.equal(await tour.locator('output').innerText(),i+' из 6');
+      const box=await advance.boundingBox();
+      assert(box&&box.x>=0&&box.x+box.width<=width+1&&box.y+box.height<=page.viewportSize().height+1,'Next inside viewport at '+width+' step '+i);
+      if(i===1){
+        assert(await page.locator('.st-template-select').evaluate(e=>e.open));
+        await page.evaluate(()=>{
+          window.historyClicks=0;
+          document.querySelectorAll('button[onclick="ST.undo()"],button[onclick="ST.redo()"]').forEach(button=>{
+            button.addEventListener('click',()=>window.historyClicks++);
+          });
+        });
+        await page.keyboard.press('Control+z');
+        await page.keyboard.press('Control+y');
+        assert.equal(await page.evaluate(()=>window.historyClicks),0);
+      }
+      if(i===5)assert(await tour.locator('.view-sample').isVisible());
+      await page.screenshot({path:path.join(output,'tour-'+width+'-'+i+'.png')});
+      if(i<6)await advance.click();
+    }
+    await tour.locator('.full-help').click();
     const iframe = page.frameLocator('.st-tutorial-frame iframe');
     await iframe.locator('#lesson-title').filter({hasText:content.screens[0].title}).waitFor();
     assert.equal(await iframe.locator('select').count(), 0);
@@ -107,29 +131,61 @@ try {
     assert.equal(await page.locator('article [data-field="planWeight"]').first().inputValue(), before);
     await page.waitForFunction(() => document.activeElement?.matches('.st-help'));
     assert(await page.getByRole('button', {name:'Как пользоваться', exact:true}).evaluate(el => el === document.activeElement));
-    await page.getByRole('button', {name:'Как пользоваться', exact:true}).click();
+    await page.evaluate(()=>ST.openTutorial());
     await page.locator('.st-tutorial-frame').waitFor();
     await page.keyboard.press('Escape');
     await page.locator('.st-tutorial-frame').waitFor({state:'detached'});
-    await page.getByRole('button', {name:'Как пользоваться', exact:true}).click();
+    await page.evaluate(()=>ST.openTutorial());
     await iframe.locator('#next-top').click();
     await page.keyboard.press('Escape');
     await page.locator('.st-tutorial-frame').waitFor({state:'detached'});
-    await page.getByRole('button', {name:'Как пользоваться', exact:true}).click();
+    await page.evaluate(()=>ST.openTutorial());
     await iframe.locator('#next-top').click();
     await page.goBack();
     await page.locator('.st-tutorial-frame').waitFor({state:'detached'});
     if (width === 430) {
       await page.route(base + '/assets/strength-tutorial/content.json*', route => route.fulfill({status:503}));
-      await page.getByRole('button', {name:'Как пользоваться', exact:true}).click();
+      await page.evaluate(()=>ST.openTutorial());
       await iframe.locator('#tutorial-error').filter({hasText:'Не удалось загрузить'}).waitFor();
       assert(await iframe.locator('#next-top').isDisabled());
       await iframe.locator('#close-tutorial').click();
       await page.locator('.st-tutorial-frame').waitFor({state:'detached'});
     }
+    await page.locator('.st-session-number').last().click();
+    await page.locator('.st-overview-header .learn').click();
+    assert.equal(await tour.locator('strong').innerText(),'Дата и время');
+    assert(!(await tour.locator('.arr').isVisible()));
+    await advance.click();await advance.click();
+    assert.match(await tour.locator('p').innerText(),/два — поставьте 8.*9.*10/);
+    await page.waitForTimeout(250);
+    await page.screenshot({path:path.join(output,'rpe-help-'+width+'.png')});
+    await page.keyboard.press('Escape');
+    await tour.waitFor({state:'detached'});
+    assert(await page.locator('.st-overview-body').isVisible());
+    await page.locator('.st-overview-header .st-modal-close').click();
+    await page.locator('.st-overview-body').waitFor({state:'detached'});
     assert.equal(await page.evaluate(() => document.body.style.overflow), '');
     assert.deepEqual(writes, [], 'Reading help never writes workouts or sends messages');
     assert.deepEqual(errors, []);
+    if(width===360){
+      await page.route(base+'/api/apps/strength*',route=>{
+        const url=new URL(route.request().url());
+        if(route.request().method()==='POST')writes.push('unexpected');
+        return route.fulfill({json:{ok:true,version:1,user:{user_id:'empty',email:'synthetic@example.test'},
+          ...(url.searchParams.get('action')==='getWorkout'?{workout:{...workout,sessions:[],session_exercises:[],sets:[]}}:{})}});
+      });
+      await page.reload();await tour.waitFor();
+      assert.equal(await tour.locator('output').innerText(),'1 из 5');
+      for(let index=0;index<4;index++){
+        const title=await tour.locator('strong').innerText();
+        assert(!['Что я делал в прошлый раз?','План и результат'].includes(title));
+        await advance.click();
+      }
+      await tour.locator('.x').click();
+      await page.reload();await page.locator('.st-session-toolbar').waitFor();
+      await page.waitForTimeout(150);assert.equal(await tour.count(),0);
+      assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
+    }
     await page.close();
   }
   await writeFile(path.join(output, 'report.json'), JSON.stringify(evidence, null, 2));

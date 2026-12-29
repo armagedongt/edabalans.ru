@@ -232,7 +232,7 @@ try {
   assert.equal(await overview.getByRole('textbox',{name:'Факт вес'}).inputValue(),'12');
   await overview.getByRole('textbox',{name:'Факт повторения'}).fill('9');
   await overview.getByRole('button',{name:'RPE ',exact:true}).click();
-  await overview.getByRole('button',{name:'RPE 8',exact:true}).click();
+  await page.locator('#st-efforts').getByRole('button',{name:'RPE 8',exact:true}).click();
   await overview.getByRole('button',{name:/Подход 1: рабочий/}).click();
   assert.equal(await overview.locator('.st-progression,.st-clear-exercise-plan,.st-plan-label button,.st-fact-label button').count(),0);
   await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
@@ -252,7 +252,7 @@ try {
     Object.defineProperty(window,'visualViewport',{value:viewport,configurable:true});
   });
   await overview.getByRole('button',{name:'Примечание к упражнению',exact:true}).click();
-  const note=page.locator('.st-note-modal'),field=note.getByRole('textbox',{name:'Ваш комментарий'});
+  const note=page.locator('.st-note-modal'),field=note.getByRole('textbox',{name:'Комментарий клиента'});
   await page.keyboard.press('Shift+Tab');
   assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Сохранить');
   await field.fill('Первая строка\n'.repeat(30));

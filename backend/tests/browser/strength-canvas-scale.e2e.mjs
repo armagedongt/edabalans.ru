@@ -83,9 +83,13 @@ for(const width of (process.env.QA_WIDTHS?process.env.QA_WIDTHS.split(',').map(N
    const button=card.locator('.st-rpe-button').first();await button.click();
    const anchor=await button.boundingBox(),menu=await page.locator('.st-rpe-floating').boundingBox();
    assert(menu&&menu.x>=0&&menu.y>=0&&menu.x+menu.width<=width+1&&menu.y+menu.height<=1001,'RPE menu stays inside viewport');
-   assert(anchor.x+anchor.width/2>=menu.x-5&&anchor.x+anchor.width/2<=menu.x+menu.width+5,'RPE menu remains horizontally anchored to tapped approach');
-   assert(Math.min(Math.abs(menu.y-anchor.y-anchor.height),Math.abs(menu.y+menu.height-anchor.y))<=14*scale/100+2,'RPE menu opens beside the tapped approach');
+   if(await page.evaluate(()=>matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)').matches)){
+    assert(Math.min(Math.abs(menu.x-anchor.x-anchor.width),Math.abs(menu.x+menu.width-anchor.x))<=10,'RPE beside the tapped cell');
+   }else assert(Math.abs(menu.x+menu.width/2-width/2)<1,'Touch menu is centered');
    if(!managed&&scale!==100)await page.screenshot({path:path.join(out,`${engine}-${width}-${view}-${scale}-rpe.png`)});
+   await page.locator('#st-efforts [aria-label="Закрыть без изменений"]').click();
+   await page.locator('#st-efforts').waitFor({state:'detached'});
+
    await page.evaluate(()=>ST.openDatePicker(7));
    const modal=page.locator('.st-modal');await modal.waitFor();
    const bounds=await modal.boundingBox(),title=await modal.locator('.st-modal-title').boundingBox();
@@ -96,12 +100,12 @@ for(const width of (process.env.QA_WIDTHS?process.env.QA_WIDTHS.split(',').map(N
    if(!managed&&scale!==100)await page.screenshot({path:path.join(out,`${engine}-${width}-${view}-${scale}-date.png`)});
    await closeOverlay(page,'.st-modal');
    await page.locator('.st-help').click();
-   const tutorial=page.locator('.st-tutorial-frame iframe');await tutorial.contentFrame().locator('body').waitFor();
-   const tutorialWidth=await tutorial.evaluate(e=>e.contentWindow.innerWidth);
+   const tutorial=page.locator('#st-walk');await tutorial.waitFor();
+   const tutorialWidth=await tutorial.evaluate(e=>e.getBoundingClientRect().width);
    if(scale===100)tutorialBase=tutorialWidth;
    else assert(Math.abs(tutorialWidth-tutorialBase)<=1,'fullscreen help keeps its100% viewport');
    if(!managed&&scale!==100)await page.screenshot({path:path.join(out,`${engine}-${width}-${view}-${scale}-help.png`)});
-   await closeOverlay(page,'.st-tutorial-frame');
+   await page.keyboard.press('Escape');await tutorial.waitFor({state:'detached'});
   }
   await page.evaluate(()=>ST.setScale(60));
   evidence.push({width,managed,view,sizes});
