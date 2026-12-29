@@ -1252,6 +1252,37 @@ def legacy_intensive_page(request: Request) -> RedirectResponse:
     return _legacy_public_redirect(request, target, fragment)
 
 
+@router.get("/easy", include_in_schema=False)
+@router.get("/easy/", include_in_schema=False)
+def easy_article(request: Request) -> RedirectResponse:
+    """Expand a public Threads placement code without passing access credentials."""
+    attribution = {
+        key: value[:256]
+        for key, value in request.query_params.items()
+        if key in DIRECT_INTENSIVE_ATTRIBUTION_PRIORITY or key == "alias"
+    }
+    # Threads can normalize ?abcd to ?abcd= or append a click identifier.
+    codes = [
+        key for key, value in request.query_params.multi_items()
+        if not value and re.fullmatch(r"[a-z0-9]{4}", key)
+    ]
+    if len(codes) == 1 and not attribution:
+        attribution = {
+            "utm_source": "threads",
+            "utm_medium": "social",
+            "utm_campaign": "easy",
+            "utm_content": codes[0],
+        }
+    target = public_site_origin() + "/intensive"
+    if attribution:
+        target += "?" + urlencode(attribution)
+    return RedirectResponse(target, status_code=307, headers={
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
+        "X-Robots-Tag": "noindex, nofollow",
+    })
+
+
 @router.get("/intensive", include_in_schema=False)
 @router.get("/intensive/", include_in_schema=False)
 def intensive_onepage(

@@ -80,6 +80,36 @@ def test_public_article_archive_and_assets():
         app.dependency_overrides.clear()
 
 
+@pytest.mark.parametrize("host", ["edabalans.ru", "похудение-это-есть.рф"])
+def test_easy_article_public_redirect(host):
+    from app.site_links import public_site_origin
+
+    client, _ = make_client()
+    target = public_site_origin() + "/intensive"
+    try:
+        for path, query in (
+            ("/easy", ""),
+            ("/easy/", ""),
+            ("/easy?ab12", "?utm_source=threads&utm_medium=social&utm_campaign=easy&utm_content=ab12"),
+            ("/easy?ab12=&fbclid=ignored", "?utm_source=threads&utm_medium=social&utm_campaign=easy&utm_content=ab12"),
+            ("/easy?i=private&token=private&visitor_transfer=private&source_context=private", ""),
+            ("/easy?ab12&cd34", ""),
+            ("/easy?utm_source=other&utm_content=post7&token=private", "?utm_source=other&utm_content=post7"),
+        ):
+            response = client.get("https://" + host + path, follow_redirects=False)
+            assert response.status_code == 307
+            assert response.headers["location"] == target + query
+            assert "set-cookie" not in response.headers
+            assert response.headers["cache-control"] == "no-store"
+        page = client.get("https://" + host + "/easy?ab12", follow_redirects=True)
+        assert page.status_code == 200
+        assert 'data-intensive-identified="false"' in page.text
+        assert 'onepage-tracking.js' in page.text
+        assert 'cookie-notice.js' in page.text
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_homepage_approach_shows_three_offers_without_renumbering_article():
     client, _ = make_client()
     try:

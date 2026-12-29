@@ -709,7 +709,7 @@ owns_files = [
   "docs/INTENSIVE_PAGES.md",
   "backend/migrations/versions/20260822_0010_intensive_restart_guard.py",
 ]
-owns_routes = ["*/intensive*", "*/intensiv", "*/intensiv_1", "*/intensiv_old", "*/intensiv_d*", "*/admin/api/intensive*", "*/admin/api/editorial/intensive*"]
+owns_routes = ["*/easy", "*/easy/", "*/intensive*", "*/intensiv", "*/intensiv_1", "*/intensiv_old", "*/intensiv_d*", "*/admin/api/intensive*", "*/admin/api/editorial/intensive*"]
 depends_on = ["platform.content"]
 reads_from = ["platform.web_design", "platform", "products.public-site", "products.masterclass.course", "platform.content"]
 
