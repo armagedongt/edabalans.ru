@@ -1,5 +1,5 @@
 {
-  "package_version": "2.10.49-20261229",
+  "package_version": "2.10.50-20261229",
   "files": [
     {
       "path": "content/author-voice/skill/edabalans-neuroslop-auditor/SKILL.md",
@@ -15,7 +15,7 @@
     },
     {
       "path": "content/author-voice/skill/edabalans-writer/SKILL.md",
-      "sha256": "556185b73e36858dd9f55024998a3acb6627de9353aa477b8cd7931a6fccc661"
+      "sha256": "ab3cad0d78fa2131dc1767a543ba8353d6515e0a0b8d4120ceefac870f52f3dc"
     },
     {
       "path": "content/author-voice/authoring-work-profiles-v1.md",
@@ -27,7 +27,7 @@
     },
     {
       "path": "content/author-voice/writer-contract-v1.md",
-      "sha256": "59f6dbbc66f1e18c414cdb64bdd538b6a0154486f6fda2df5cdae3303fbbf4d2"
+      "sha256": "678bf67b2a79d69d348f5f20000ba57d0dcd1379ee90e369959837f074197719"
     },
     {
       "path": "docs/knowledge-base/ARTICLE_STANDARD.md",
@@ -51,7 +51,7 @@
     },
     {
       "path": "content/author-voice/author-task.schema.json",
-      "sha256": "de1eec8b5c9e64e4834f9444e083988f46550c3fa196562e0871b9297bc1ffb0"
+      "sha256": "8fe29842b0d99a31135aa44926cbb24f5df0c66d62e9b5b9f99e5a4f2f00c28b"
     },
     {
       "path": "content/author-voice/material-status-v1.md",
@@ -59,7 +59,7 @@
     },
     {
       "path": "content/author-voice/README.md",
-      "sha256": "9a3c907d92b8c082153be8a0f91bc62510eed5ae43ee59dd28e5fb1b26c3f7f5"
+      "sha256": "74855f00999fb2b6bcbbdbf027d51451e8ea64230775f139b1bdca2ce54f1cfb"
     },
     {
       "path": "docs/knowledge-base/CONTENT_COLLABORATION_STANDARD.md",
@@ -67,7 +67,7 @@
     },
     {
       "path": "content/author-voice/platform-adaptation-v1.md",
-      "sha256": "83a610adb5c3ecea2ed6d373291d5ed08ca390b3c441a3f419312e515060d627"
+      "sha256": "dbf89232d457b58d3228613b76f560206c34c3a1455cfacf900cb36d3953dc50"
     },
     {
       "path": "content/author-voice/pikabu-structure-adapter-v1.md",
@@ -103,7 +103,7 @@
     },
     {
       "path": "content/author-voice/copywriting-review-v1.md",
-      "sha256": "fd45e7163aa27f764747cab7bd88d207d3e38602043077b60489fb3ae86df4bd"
+      "sha256": "f432875a81d12d8290187a58ca3d83e013d5f1dcbfff1b81dc6fee77dab4ddee"
     }
   ]
 }

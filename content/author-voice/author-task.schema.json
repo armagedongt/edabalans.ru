@@ -97,7 +97,7 @@
     },
     "delivery_platform": {
       "description": "Редакционная площадка для выбора правил Писаря; не переключает транспорт или публикацию.",
-      "enum": ["telegram", "max", "pikabu", "website", "yandex_direct", "email"]
+      "enum": ["telegram", "max", "pikabu", "website", "yandex_direct", "email", "threads"]
     },
     "format_profile": {"enum": ["article", "course"]},
     "course_context": {
