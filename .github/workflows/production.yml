@@ -67,7 +67,7 @@ jobs:
           echo "telegram=$telegram" >> "$GITHUB_OUTPUT"
           echo "caddy=$caddy" >> "$GITHUB_OUTPUT"
           echo "compose=$compose" >> "$GITHUB_OUTPUT"
-          echo "wiki_backend=$wiki_backend api_only=$api_only" >> "$GITHUB_OUTPUT"
+          echo "wiki_backend=$wiki_backend" >> "$GITHUB_OUTPUT"
           echo "Impact: backend=$backend telegram=$telegram caddy=$caddy compose=$compose migration=$migration startup_data=$startup_data wiki_backend=$wiki_backend api_only=$api_only"
 
       - name: Test module inventory

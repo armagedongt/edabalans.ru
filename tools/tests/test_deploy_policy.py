@@ -540,6 +540,15 @@ curl() {{
         source = (REPOSITORY_ROOT / ".github/workflows/production.yml").read_text(encoding="utf-8")
 
         self.assertIn("id: impact", source)
+        fields = "migration startup_data backend telegram caddy compose wiki_backend api_only"
+        self.assertIn(f"read -r {fields} < <(", source)
+        for flag in fields.split():
+            with self.subTest(output=flag):
+                outputs = [
+                    line.strip() for line in source.splitlines()
+                    if f'echo "{flag}=' in line and "GITHUB_OUTPUT" in line
+                ]
+                self.assertEqual(outputs, [f'echo "{flag}=${flag}" >> "$GITHUB_OUTPUT"'])
         self.assertIn("bash infra/deploy/classify-deploy-impact", source)
         self.assertEqual(source.count("if: steps.impact.outputs.backend == 'true'"), 4)
         self.assertIn("Run Wiki documentation tests", source)
