@@ -176,6 +176,12 @@ try {
       });
       await page.reload();await tour.waitFor();
       assert.equal(await tour.locator('output').innerText(),'1 из 5');
+      // A late manager context must dismiss only the automatic introduction.
+      await page.locator('#strength-app').dispatchEvent('edabalans:client-picker-mounted');
+      await tour.waitFor({state:'detached'});
+      assert.equal(await page.locator('#strength-app').evaluate(el=>el.inert),false);
+      await page.reload();await tour.waitFor();
+      assert.equal(await tour.locator('output').innerText(),'1 из 5');
       for(let index=0;index<4;index++){
         const title=await tour.locator('strong').innerText();
         assert(!['Что я делал в прошлый раз?','План и результат'].includes(title));

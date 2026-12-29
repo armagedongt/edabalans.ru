@@ -792,7 +792,13 @@ try {
     const header = navigation.native.locator('#'+app+'-app')
     const switcher = header.getByRole('button',{name:'Выбрать приложение',exact:true})
     await switcher.waitFor()
-    if(app==='strength')assert.equal(await header.getByRole('dialog',{name:'Начать новую тренировку?'}).count(),0)
+    if(app==='strength'){
+      assert.equal(await header.getByRole('dialog',{name:'Начать новую тренировку?'}).count(),0)
+      const intro=navigation.native.getByRole('dialog',{name:'Как вести журнал',exact:true})
+      await intro.getByRole('button',{name:'Закрыть обучение',exact:true}).click()
+      await intro.waitFor({state:'detached'})
+      assert.equal(await header.evaluate(el=>el.inert),false)
+    }
     for(const width of [360,430,768,1440]){
       await navigation.native.setViewportSize({width,height:1000})
       const box=await switcher.boundingBox()
@@ -858,6 +864,7 @@ try {
   await managedStrength.native.locator('[data-app="strength"]').click()
   const wideToolbar=managedStrength.native.locator('.st-session-toolbar');
   await wideToolbar.getByRole('button',{name:'Выбрать приложение',exact:true}).click()
+  assert.equal(await managedStrength.native.locator('#st-walk').count(),0,'The manager can switch apps without the client intro')
   const strengthApps=managedStrength.native.getByRole('navigation',{name:'Приложения',exact:true});
   await strengthApps.getByRole('link',{name:'Силовые',exact:true}).waitFor();
   assert.equal(await managedStrength.native.getByRole('dialog',{name:'Приложения',exact:true}).count(),0);

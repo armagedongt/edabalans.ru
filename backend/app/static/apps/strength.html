@@ -2784,9 +2784,9 @@ function loadClient(user){
     offerSetDrafts();
     if(guidedEnabled&&guidedActive)closeGuidedWorkout(true);
     initialLoadCompleted=true;initialLoadResolve();refreshWorkoutEnergy();
-    if(!MANAGED_TARGET&&!app.canCoach&&!first.sessions?.length&&!guidedActive){
+    if(!MANAGED_TARGET&&!isAdminJournal()&&!app.canCoach&&!first.sessions?.length&&!guidedActive){
       requestAnimationFrame(()=>{
-        if(generation===clientLoadGeneration && !app.modal && app.mainTab==='training' &&
+        if(generation===clientLoadGeneration && !isAdminJournal() && !app.modal && app.mainTab==='training' &&
            !document.querySelector('dialog[open]') && root.isConnected && !walkSeen())journalTour(false,true);
       });
     }
@@ -9755,7 +9755,10 @@ function close(skip){if(!layer.id)return;menus();layer.disposer();strengthMotion
     else requestAnimationFrame(place);
   });
  owner.observe(page,{childList:true});owner.observe(page.parentElement,{childList:true});
- layer.disposer=()=>{fix.disconnect();owner.disconnect()};window.addEventListener('keydown',keys,true);window.addEventListener('resize',place);show(0)
+ // A manager's picker can arrive after the initial workout response.
+ function cancelClientIntro(){intro=false;close(true)}
+ if(intro)root.addEventListener('edabalans:client-picker-mounted',cancelClientIntro);
+ layer.disposer=()=>{fix.disconnect();owner.disconnect();root.removeEventListener('edabalans:client-picker-mounted',cancelClientIntro)};window.addEventListener('keydown',keys,true);window.addEventListener('resize',place);show(0)
 };
 root.addEventListener('click',e=>{
  const button=e.target.closest('.st-set-actions button');if(!button||button.disabled||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
