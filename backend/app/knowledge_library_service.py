@@ -178,10 +178,14 @@ def _resource_payload(db: Session, resource: KnowledgeResource, include_text: bo
     return payload
 
 
-def _editable_draft(key: str, metadata: dict, storage: str, state: str) -> bool:
+def _editable_draft(key: str, metadata: dict, storage: str, state: str, kind: str) -> bool:
     collection = metadata.get("editorial_collection")
+    if storage != "database":
+        return False
+    if state == "reference":
+        return kind == "editorial_draft" and collection == "drafts"
     return (
-        storage == "database" and state in {"current", "unverified"}
+        state in {"current", "unverified"}
         and (collection == "drafts" or (not collection and key.startswith("editorial.draft.")))
     )
 
@@ -197,7 +201,7 @@ def editorial_registry(db: Session, query: str = "") -> dict:
         select(resource.id, resource.resource_key, resource.title, resource.canonical_uri,
                resource.metadata_json, resource.owner_module, resource.role, version.version_no,
                version.provenance, resource.source_author, resource.storage_kind, resource.state,
-               match, func.substr(version.text_content, 1, 500))
+               resource.resource_kind, match, func.substr(version.text_content, 1, 500))
         .join(version, version.id == resource.latest_version_id)
         .where(
             resource.contour == "editorial",
@@ -220,7 +224,7 @@ def editorial_registry(db: Session, query: str = "") -> dict:
         ).order_by(resource.title, resource.resource_key)
     )
     items = {}
-    for uid, key, title, uri, metadata, owner, role, number, provenance, author, storage, state, matched, text in rows:
+    for uid, key, title, uri, metadata, owner, role, number, provenance, author, storage, state, kind, matched, text in rows:
         collection = metadata.get("editorial_collection")
         topics = metadata.get("topics") or []
         if not isinstance(topics, list):
@@ -250,7 +254,7 @@ def editorial_registry(db: Session, query: str = "") -> dict:
             "canonical_uri": uri, "source_url": source_url,
             "author": author, "matched": matched, "source_version": provenance.get("source_version"),
             "snippet": _snippet(text, size=180), "collection": collection,
-            "editable": collection == "drafts" and _editable_draft(key, metadata, storage, state),
+            "editable": collection == "drafts" and _editable_draft(key, metadata, storage, state, kind),
             "topics": list(dict.fromkeys(t for t in topics if isinstance(t, str) and t.strip())),
             "relations": [], "derived_from": provenance.get("derived_from"),
             **{field: metadata.get(field) for field in (
@@ -478,7 +482,7 @@ def edit_draft(db: Session, key: str, expected_version: int, text: str, actor: s
         KnowledgeResource.access_level == "internal",
     ).with_for_update())
     if not resource or not resource.latest_version_id or not _editable_draft(
-        key, resource.metadata_json, resource.storage_kind, resource.state
+        key, resource.metadata_json, resource.storage_kind, resource.state, resource.resource_kind
     ):
         raise LookupError("draft unavailable")
     current = db.get(KnowledgeResourceVersion, resource.latest_version_id)
@@ -487,7 +491,14 @@ def edit_draft(db: Session, key: str, expected_version: int, text: str, actor: s
     if not text.strip() or "\x00" in text:
         raise ValueError("invalid text")
     if text != current.text_content:
-        provenance = {**current.provenance, "editorial_edit": True, "previous_version": expected_version}
+        provenance = {
+            **current.provenance,
+            "origin": "admin.editorial",
+            "editorial_edit": True,
+            "previous_version": expected_version,
+        }
+        provenance.pop("sha256", None)
+        provenance.pop("source_file", None)
         _append_version(db, resource, expected_version, text, provenance, actor, reject_history=True)
         db.flush()
     result = _resource_payload(db, resource, include_text=True)

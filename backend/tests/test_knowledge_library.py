@@ -438,7 +438,11 @@ def test_editorial_registry_is_admin_only_and_searches_beyond_snippets():
         assert rows[source + ".guide"]["collection"] == "guides"
 
 
-def test_editorial_draft_edit(monkeypatch):
+@pytest.mark.parametrize(("state", "role"), [
+    ("current", "derived"), ("unverified", "derived"),
+    ("reference", "source"), ("reference", "derived"),
+])
+def test_editorial_draft_edit(monkeypatch, state, role):
     from app.auth import require_admin
     from app.database import get_db
 
@@ -449,10 +453,16 @@ def test_editorial_draft_edit(monkeypatch):
     payload = {"expected_version": 1, "text": "  Новая версия\n"}
     with factory() as db:
         save_resource(db, **{
-            **resource_payload(key, original), "state": "current", "role": "derived",
-            "metadata": {"editorial_collection": "drafts", "notes": "Заметка"},
+            **resource_payload(key, original), "state": state, "role": role, "resource_kind": "editorial_draft",
+            "metadata": {"editorial_collection": "drafts", "notes": "Заметка", "source_revision": 1},
+            "provenance": {"origin": "stream", "source_file": "draft.md", "sha256": "test", "derived_from": "test"},
         })
         save_resource(db, **resource_payload("editorial.source.youtube.test"))
+        save_resource(db, **{
+            **resource_payload("editorial.draft.original"),
+            "metadata": {"editorial_collection": "drafts"},
+        })
+        save_resource(db, **{**resource_payload("editorial.draft.implicit"), "resource_kind": "editorial_draft"})
         save_resource(db, **{**resource_payload("editorial.draft.private"), "state": "current",
                              "access_level": "restricted_personal", "person_reference": "test"})
         save_resource(db, **{**resource_payload("editorial.draft.git"), "state": "current", "storage_kind": "git"})
@@ -467,7 +477,8 @@ def test_editorial_draft_edit(monkeypatch):
     monkeypatch.setitem(app.dependency_overrides, require_admin, lambda: "editor")
     items = client.get("/admin/api/library/editorial").json()["items"]
     assert [item["resource_key"] for item in items if item["editable"]] == [key]
-    for other in ("editorial.source.youtube.test", "editorial.draft.private", "editorial.draft.git", "missing"):
+    for other in ("editorial.source.youtube.test", "editorial.draft.private", "editorial.draft.git",
+                  "editorial.draft.original", "editorial.draft.implicit", "missing"):
         assert client.put(path + other, json=payload).status_code == 404
     for invalid in ({"text": "Новый"}, {**payload, "title": "Новый заголовок"}, {**payload, "text": "  "}):
         assert client.put(path + key, json=invalid).status_code == 422
@@ -483,6 +494,12 @@ def test_editorial_draft_edit(monkeypatch):
         ).all()
         assert [version.text_content for version in versions] == [original, payload["text"]]
         assert versions[1].created_by == "editor"
-        assert versions[0].provenance == {"origin": "stream"}
+        assert versions[1].provenance["previous_version"] == 1
+        assert resource.state == state and resource.role == role
+        assert versions[0].provenance["source_file"] == "draft.md"
+        assert versions[0].provenance["sha256"] == "test"
+        assert versions[1].provenance["derived_from"] == "test"
+        assert "sha256" not in versions[1].provenance and "source_file" not in versions[1].provenance
+        assert resource.metadata_json["source_revision"] == 1
         assert resource.metadata_json["notes"] == "Заметка"
         assert resource.latest_version_id == versions[1].id
