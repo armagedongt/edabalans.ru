@@ -170,10 +170,12 @@
     if (section === "model") return [name, item.version];
     if (section === "examples") {
       const analysis = derivatives(item, "examples")[0];
-      const guide = links(item, "guides")[0];
+      const source = original(item) || item;
+      const guide = links(item, "guides")[0] || derivatives(source, "guides")[0];
       const post = item.format === "telegram_post" && external(item.telegram_url || item.source_url, "Пост");
+      if (item.stage) name.append(" · " + item.stage);
       return [name, post ? "Telegram" : item.format, item.technique || item.subject,
-        post || video(item) || openButton(item, "Текст"),
+        post || video(source) || openButton(source, "Текст"),
         openButton(analysis || item, "Разбор"), guide && openButton(guide, "Методичка")];
     }
     const guide = derivatives(item, "guides")[0];
@@ -184,7 +186,7 @@
   function render() {
     const rows = items.filter(item => item.collection === section ||
       (section === "model" && item.collection === "index"))
-      .filter(item => section !== "examples" || !original(item));
+      .filter(item => section !== "examples" || original(item)?.collection !== "examples");
     const labels = [...new Set(rows.flatMap(row => row.topics))].sort((a, b) => a.localeCompare(b, "ru"));
     topics.replaceChildren();
     for (const label of ["", ...labels]) {

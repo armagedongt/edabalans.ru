@@ -5,9 +5,10 @@ document_status: current
 implementation_status: implemented
 ---
 
-
-В локальной версии в меню рабочих пространств после CRM открывается «Редактура» (`/admin/editorial`). Экран ведёт `platform.content`, чтение материалов — `platform.knowledge`.
 # Единая административная оболочка
+
+В меню рабочих пространств после CRM открывается «Редактура» (`/admin/editorial`).
+Экран ведёт `platform.content`, чтение материалов — `platform.knowledge`.
 
 Рабочий каталог и его навигация описаны в [ADMIN_ARCHITECTURE](../../../ADMIN_ARCHITECTURE.md): «Wiki» — отдельный вход, у рабочей карточки знак вопроса ведёт к руководству владельца.
 
