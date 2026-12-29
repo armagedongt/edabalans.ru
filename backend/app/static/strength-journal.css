@@ -36,7 +36,12 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 #strength-app .st-session-exercise-result{display:block;width:100%;text-align:left;margin:4px 0;padding:9px;border:1px solid var(--st-line);border-radius:7px;background:#fff;color:var(--st-text)}
 .st-journal-empty-row{position:sticky;right:0;box-sizing:border-box;flex:none;width:var(--st-history-width);padding:12px;border:1px solid var(--st-line);border-radius:8px;color:var(--st-muted);font-size:12px}
 @media(max-width:700px){
- #strength-app[data-journal-view="unified"] .st-grid-set,#strength-app[data-journal-view="unified"] .st-grid-labels{grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) 24px minmax(0,1fr) minmax(0,1fr) 26px;column-gap:3px}
+ #strength-app[data-journal-view="unified"] .st-grid-set,#strength-app[data-journal-view="unified"] .st-grid-labels{
+   /* The plan edge anchors auto-fit. Keep the two original plan tracks
+      (20 + 24 + 26 + six 3px gaps), sharing the extra 4 screen px across facts. */
+   grid-template-columns:20px repeat(2,calc((100% - 88px) / 4)) 24px repeat(2,minmax(0,1fr)) calc(26px + 4px / var(--st-canvas-zoom,1));
+   column-gap:3px;
+ }
  #strength-app[data-journal-view="unified"] .st-grid-set input{font-size:16px;padding-inline:2px}
  #strength-app[data-journal-view="unified"] .st-grid-set .st-rpe-button{font-size:14px}
 }
@@ -298,8 +303,11 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 
 /* The set number is the role control; its hit area stays clear of the weight input. */
 #strength-app .st-grid-set,#strength-app .st-grid-labels{
-  grid-template-columns:20px calc(3ch + 12px) calc(2ch + 12px) 24px calc(3.3ch + 13.2px) calc(2.2ch + 13.2px) 25px;
+  grid-template-columns:20px calc(3ch + 11px) calc(2ch + 11px) 24px calc(3.3ch + 12.2px) calc(2.2ch + 12.2px) 29px;
   column-gap:2.5px;
+}
+@media (min-width:701px){
+  #strength-app .st-journal-canvas .st-grid-set input{padding-inline:3px}
 }
 #strength-app .st-grid-set .st-modern-number{position:relative;display:grid;place-items:center;box-sizing:border-box;width:20px;min-width:20px;height:30px;min-height:30px;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;font:800 12px/1 var(--ed-font-body,Manrope,Arial,sans-serif);cursor:pointer}
 #strength-app .st-grid-set .st-modern-number::before{content:'';position:absolute;box-sizing:border-box;width:18px;height:18px;border:1px solid currentColor;border-radius:50%;pointer-events:none}
@@ -655,7 +663,15 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 #strength-app .st-overview-exercise .st-modern-head{min-height:36px;padding:5px 8px}
 .st-overview-exercise .st-modern-title h3{margin:0;font:750 13px/1.3 var(--ed-font-body,Manrope,Arial,sans-serif);overflow-wrap:anywhere}
 #strength-app .st-overview-exercise .st-modern-editor{padding:5px 8px 8px}
-#strength-app[data-journal-view="unified"] .st-overview-exercise :is(.st-grid-set,.st-grid-labels){grid-template-columns:23px minmax(0,1fr) minmax(0,1fr) 28px minmax(0,1fr) minmax(0,1fr) 29px;gap:4px}
+#strength-app[data-journal-view="unified"] .st-overview-exercise :is(.st-grid-set,.st-grid-labels){
+  grid-template-columns:23px repeat(2,minmax(0,1fr)) 28px repeat(2,var(--st-fact-track,minmax(0,1fr))) var(--st-overview-rpe,33px);
+  gap:4px;
+}
+/* Preserve the original fact tracks. Fixed space = 23 + 28 + 29 + six 4px gaps. */
+#strength-app .st-guided-workout:not([data-guided-preview]){
+  --st-fact-track:calc((100% - 104px) / 4);
+  --st-overview-rpe:clamp(29px,calc(29px + 2 * (var(--st-fact-track) - 38px)),53px);
+}
 #strength-app .st-overview-exercise .st-grid-labels .st-fact-label{grid-column:5/7}
 #strength-app .st-overview-exercise .st-grid-labels>span:last-child{grid-column:7}
 .st-overview-exercise-tools{display:flex;flex:none;gap:4px}
@@ -705,6 +721,11 @@ html:root:has(#strength-app .st-overview-screen){scrollbar-gutter:auto}
 @media(max-width:700px){
  #strength-app .st-grid-set input{appearance:none;-webkit-appearance:none;margin:0;max-width:100%;min-inline-size:0}
  #strength-app[data-journal-view="unified"] .st-grid-set input:not(:focus){font-size:clamp(10px,calc(74px / var(--st-value-length,1)),16px)}
+ #strength-app[data-journal-view="unified"] .st-journal-canvas .st-grid-set input[data-field="factWeight"]:not(:focus),
+ #strength-app[data-journal-view="unified"] .st-guided-workout:not([data-guided-preview]) .st-grid-set input[data-field="planWeight"]:not(:focus){
+   padding-inline:1px;
+   font-size:clamp(10px,calc(60px / var(--st-value-length,1)),16px);
+ }
  #strength-app[data-journal-header="mobile"] .st-guide-header{flex-wrap:nowrap}
 }
 

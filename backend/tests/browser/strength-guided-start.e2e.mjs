@@ -347,6 +347,16 @@ try{
     await page.locator('.st-guided-workout').waitFor();
     assert.equal(await page.locator('.st-guided-workout .st-overview-template-caption').textContent(),templates[type-1].title);
     assert.equal(await page.locator('.st-guided-workout article').count(),exercises.length);
+    const sizes=await page.locator('.st-guided-workout .st-grid-set').first().evaluate(row=>{
+      const width=selector=>row.querySelector(selector).getBoundingClientRect().width;
+      const label=row.parentElement.querySelector('.st-grid-labels > span:last-child').getBoundingClientRect();
+      const button=row.querySelector('.st-rpe-button').getBoundingClientRect();
+      return {plan:width('[data-field="planWeight"]'),fact:width('[data-field="factWeight"]'),
+        rpe:width('.st-rpe-button'),row:row.getBoundingClientRect().width,
+        aligned:Math.abs(label.left-button.left)<0.5&&Math.abs(label.right-button.right)<0.5};
+    });
+    assert(sizes.aligned&&sizes.rpe>=43&&sizes.rpe<=53.5&&sizes.plan>=37.5,JSON.stringify(sizes));
+    assert(Math.abs(sizes.fact-(sizes.row-104)/4)<0.5,'enlarging RPE preserves the fact columns');
     assert.deepEqual(await page.locator('.st-guided-workout input[data-field="planReps"]').evaluateAll(
       fields=>fields.map(field=>field.value)),previewPlan);
     const start=writes[0];

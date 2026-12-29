@@ -290,6 +290,8 @@ for(const [width,mode,failure] of cases){
        fields:[...card.querySelector('.st-grid-set').querySelectorAll('input')].map(e=>{const s=getComputedStyle(e);ctx.font=s.font;return {value:e.value,font:s.font,text:ctx.measureText(e.value).width,available:parseFloat(s.width)-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)-parseFloat(s.borderLeftWidth)-parseFloat(s.borderRightWidth)};})}));
      });
      assert(Math.abs(fields[0].width-284)<1,'historical days keep readable narrow cards');
+     const rpe=await page.locator('.st-history-row article .st-rpe-button').first().boundingBox();
+     assert(Math.abs(rpe.width-30)<0.5,'phone RPE has a 30px target at 100%');
      assert(Math.abs(fields[1].width-fields[0].width)<1,'latest and historical days share the same width on the phone');
      for(const card of fields)for(const field of card.fields)assert(field.available>=field.text,'weight/repetitions fit without clipping: '+JSON.stringify(field));
      if(mobileLayout)assert.deepEqual(fields,mobileLayout,'eye changes gaps, not field proportions or fonts');else mobileLayout=fields;
@@ -375,7 +377,7 @@ for(const [width,mode,failure] of cases){
     return {width:bounds.width,rpeWidth,rightGap,fontSize,wideGap,hasDate:!!date.value};
    });
    assert(Math.abs(geometry.width-228)<1,'desktop journal keeps its original column width');
-   assert(Math.abs(geometry.rpeWidth-25)<0.5,'desktop RPE has a 25px target at 100%');
+   assert(Math.abs(geometry.rpeWidth-29)<0.5,'desktop RPE has a 29px target at 100%');
    assert(geometry.rightGap<=8&&geometry.wideGap<=12,'RPE ends at the card padding at both scales');
    assert(geometry.hasDate&&geometry.fontSize>=15,'the date uses the available space on desktop');
    const header=await page.locator('.st-top').boundingBox();
