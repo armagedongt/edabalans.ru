@@ -880,6 +880,15 @@ for (const [name, route] of Object.entries(integratedPages)) {
     await page.waitForFunction(() => document.querySelector("[data-admin-brand] img").naturalWidth > 0);
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await header.locator("#wiki-mode-skills").count(), 1);
+    const switcher = header.locator(".admin-workspaces");
+    await switcher.locator("summary").click();
+    assert.equal(await switcher.getByRole("link", {name: "Wiki", exact: true}).getAttribute("aria-current"), "page");
+    assert.equal(await switcher.getByRole("link", {name: "Боты"}).getAttribute("href"), "/admin/messaging");
+    assert.equal(await switcher.getByRole("link", {name: "Редактура"}).getAttribute("href"), "/admin/editorial");
+    const menuBox = await switcher.getByRole("navigation").boundingBox();
+    assert.ok(menuBox && menuBox.x >= 0 && menuBox.x + menuBox.width <= width);
+    await page.keyboard.press("Escape");
+    assert.equal(await switcher.getAttribute("open"), null);
     assert.ok(await row.evaluate(node => node.scrollWidth <= node.clientWidth && node.offsetHeight <= 48));
     assert.ok(await row.evaluate(node =>
       Math.abs(node.getBoundingClientRect().left - document.querySelector(".wiki-layout").getBoundingClientRect().left) <= 1));
