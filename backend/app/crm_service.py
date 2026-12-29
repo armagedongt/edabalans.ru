@@ -929,6 +929,7 @@ def user_detail(db: Session, user_id: uuid.UUID) -> dict | None:
              "source_bot": (event.metadata_json or {}).get("source_bot"),
              "raw_query": (event.metadata_json or {}).get("raw_query", {}),
              "channel_post": (event.metadata_json or {}).get("channel_post"),
+             "channel_source": ((event.metadata_json or {}).get("channel_entry") or {}).get("source"),
              "post_code": (event.metadata_json or {}).get("post_code"),
              "family": (event.metadata_json or {}).get("family")}
             for event in db.scalars(select(TelegramTrackingEvent).where(

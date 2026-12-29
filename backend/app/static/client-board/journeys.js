@@ -23,7 +23,9 @@ window.BoardJourneys = (() => {
         || host === 'похудение-это-есть.рф' || host === 'go.' + site) return 'Сайт';
     return ({'t.me':'Telegram', 'telegram':'Telegram', 'tg':'Telegram', 'max.ru':'MAX',
       'max':'MAX', 'yandex.ru':'Яндекс', 'ya.ru':'Яндекс', 'google.com':'Google',
-      'pikabu.ru':'Пикабу', 'vk.com':'ВКонтакте', 'threads.com':'Threads'})[host] || value;
+      'pikabu.ru':'Пикабу', 'vk.com':'ВКонтакте', 'threads.com':'Threads',
+      threads:'Threads', pikabu:'Пикабу', yandex:'Яндекс.Директ', website:'Сайт',
+      instagram:'Instagram', youtube:'YouTube', dzen:'Дзен', vk:'ВКонтакте', tiktok:'TikTok', other:'Другое'})[host] || value;
   }
 
   function target(value, title) {
@@ -55,7 +57,7 @@ window.BoardJourneys = (() => {
   function table(rows, feed, personal) {
     const headers = ['Дата и время', ...personal ? [] : ['Человек']];
     if (feed === 'site') headers.push('Страница', 'Источник визита', 'Источник лида', 'Время', 'Глубина', 'Переходы');
-    else headers.push('Мессенджер', 'Действие', 'Пост', 'Куда', 'Время', 'Переходы');
+    else headers.push('Источник', 'Мессенджер', 'Действие', 'Пост', 'Куда', 'Время', 'Переходы');
     const body = rows.map(row => {
       const cells = [time(row.occurred_at)];
       if (!personal) {
@@ -74,7 +76,8 @@ window.BoardJourneys = (() => {
         cells.push(target(row.target_url, row.page_title), display([...new Set(source)].join(' · ') || null),
           display(sourceName(row.lead_source)), duration, metric(row.depth_percent, '%'));
       } else {
-        cells.push(display(platform(row.platform)), display(entries[row.event_type] || directions[row.direction]),
+        const external = [sourceName(row.external_source), row.entry_code].filter(Boolean).join(' · ');
+        cells.push(display(external || null), display(platform(row.platform)), display(entries[row.event_type] || directions[row.direction]),
           display(post || null), target(row.target_url, row.page_title), duration);
       }
       cells.push(display(row.click_count));
@@ -83,6 +86,15 @@ window.BoardJourneys = (() => {
     return rows.length ? '<div class="journey-grid"><table><thead><tr>' +
       headers.map(label => '<th scope="col">' + label + '</th>').join('') +
       '</tr></thead><tbody>' + body.join('') + '</tbody></table></div>' : '';
+  }
+
+  function postSummary(stats) {
+    if (!stats?.length) return '';
+    const rows = stats.map(row => '<tr>' + [platform(row.platform), '№' + row.post_number, row.starts, row.people]
+      .map(value => '<td>' + display(value) + '</td>').join('') + '</tr>').join('');
+    return '<details class="section-card post-summary"><summary>Запуски бота по постам</summary>' +
+      '<div class="journey-grid"><table><thead><tr><th>Мессенджер</th><th>Пост</th>' +
+      '<th>Запуски</th><th>Человек</th></tr></thead><tbody>' + rows + '</tbody></table></div></details>';
   }
 
   function stepData(step, index, run) {
@@ -186,7 +198,7 @@ window.BoardJourneys = (() => {
       try {
         const result = await get(endpoint + '?' + params, controller.signal);
         if (!active() || controller.signal.aborted) return;
-        const html = table(result.items, feed, Boolean(userId));
+        const html = postSummary(result.post_stats) + table(result.items, feed, Boolean(userId));
         if (events.dataset.rendered !== html || reset) {
           events.innerHTML = html;
           events.querySelectorAll('.journey-cell').forEach(cell => {

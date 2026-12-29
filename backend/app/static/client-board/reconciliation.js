@@ -300,7 +300,8 @@
             post && `Пост канала №${post}`,
             event.post_code && `Сообщение ${event.post_code}`,
             !event.post_code && (families[event.family] || event.family),
-            query.utm_source, query.utm_campaign,
+            ({threads: "Threads", pikabu: "Пикабу", yandex: "Яндекс.Директ"})[event.channel_source]
+              || event.channel_source || query.utm_source, query.utm_campaign,
             query.utm_content && query.utm_medium !== "ch" &&
               (query.utm_medium === "bot" ? `Ссылка из сообщения ${query.utm_content}` : `Метка ${query.utm_content}`),
           ].filter(Boolean);

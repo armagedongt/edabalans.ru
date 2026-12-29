@@ -579,7 +579,15 @@ header.bar[data-admin-header] .admin-workspaces>summary h1{color:inherit}
 [data-journeys] .journey-platforms{width:fit-content;margin:0 0 10px}
 [data-journeys] .journey-platforms[hidden]{display:none}
 [data-journeys] .journey-platforms button{min-height:30px;font-size:12px}
-[data-journeys] .journey-grid{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+[data-journeys] .journey-grid{width:max-content;min-width:100%;border:1px solid var(--line);border-radius:8px}
+[data-journeys] .post-summary summary{cursor:pointer;color:var(--blue);font-weight:700;margin-bottom:8px}
+[data-journeys] .post-summary .journey-grid{width:100%;max-width:560px;min-width:0}
+[data-journeys] .post-summary :is(th,td){min-width:0;padding:8px 5px}
+[data-journeys] .post-summary :is(th,td):nth-child(n+3){text-align:right}
+@media(max-width:430px){
+  [data-journeys] .post-summary table{font-size:12px}
+  [data-journeys] .post-summary :is(th,td){padding:7px 3px}
+}
 [data-journeys] table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
 [data-journeys] :is(th,td){padding:9px 10px;vertical-align:top;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:76px}
 [data-journeys] :is(th,td):last-child{border-right:0}

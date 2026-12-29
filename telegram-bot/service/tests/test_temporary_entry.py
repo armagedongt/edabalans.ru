@@ -610,6 +610,28 @@ def test_permission_confirmed_by_server_keeps_bridge_source_without_automatic_we
     assert start.metadata_json['browser_context']=='encrypted-browser'
 
 
+def test_channel_post_keeps_external_source_without_utm(setup):
+    from app.models import TrackingLink, TrackingLinkAlias
+
+    session, _ = setup
+    external = TrackingLink(token="th01", platform="threads", placement="Канал",
+                            name="Threads", target_kind="channel_entry")
+    article = TrackingLink(token="BEF88", platform="telegram", placement="Канал",
+                           name="Канал", target_kind="bot_start", route_kind="root")
+    session.add_all([external, article])
+    session.flush()
+    session.add(TrackingLinkAlias(tracking_link_id=article.id, token=article.token, alias_kind="short"))
+    session.add(TrackingEvent(tracking_link_id=external.id, telegram_user_id="4101",
+                              event_type="channel_entry_open", metadata_json={"source": "threads", "raw_query": {}}))
+    session.commit()
+    main.process_update(tg(1402, "/start T259"), session)
+    start = session.scalar(select(TrackingEvent).where(TrackingEvent.event_type == "start_maintenance"))
+    assert start.metadata_json["channel_entry"]["source"] == "threads"
+    assert start.metadata_json["channel_post"] == "259"
+    assert start.metadata_json["channel_cta"] == {"platform": "tg", "code": "T259", "post": "259"}
+    assert start.metadata_json["raw_query"] == {}
+
+
 def test_start_after_archived_channel_entry_uses_canonical_post(setup):
     from app.models import TrackingLink, TrackingLinkAlias
     session, _ = setup

@@ -46,6 +46,9 @@ def source_data(event):
     content = str(raw.get("utm_content") or "")
     number = data.get("channel_post") or (content if medium == "ch" else None)
     code = content if medium == "bot" else None
+    if event.event_type in START:
+        entry = data.get("channel_entry") or {}
+        source = entry.get("source") or source
     referrer = data.get("referrer_host") or ""
     if not source and event.event_type in START:
         source = "MAX" if platform == "max" else "Telegram"
@@ -128,9 +131,22 @@ def feed_items(db, feed, user_id, platform, since, until, q, cursor, limit):
     if q.strip():
         term = q.strip()
         columns = [User.display_name, source, raw["utm_content"].as_string(), raw["utm_campaign"].as_string(),
+                   Event.metadata_json["channel_entry"]["source"].as_string(),
+                   Event.metadata_json["channel_entry"]["code"].as_string(),
                    Event.metadata_json["channel_post"].as_string(), Event.metadata_json["page_title"].as_string(),
                    Event.metadata_json["page_url"].as_string()]
         query = query.where(or_(*(column.icontains(term, autoescape=True) for column in columns)))
+    post_stats = []
+    if feed == "channel" and not user_id:
+        number = Event.metadata_json["channel_post"].as_string()
+        messenger = func.coalesce(Event.metadata_json["messenger"].as_string(), "telegram")
+        counts = query.where(start).with_only_columns(
+            messenger, number, func.count(), func.count(func.distinct(Event.user_id)),
+            maintain_column_froms=True,
+        ).group_by(messenger, number).order_by(func.count().desc(), messenger, number)
+        post_stats = [{"platform": "max" if app == "max" else "tg", "post_number": post,
+                       "starts": total, "people": people}
+                      for app, post, total, people in db.execute(counts)]
     if cursor:
         stamp, identifier = cursor.split("|")
         time = utc(datetime.fromisoformat(stamp))
@@ -159,6 +175,8 @@ def feed_items(db, feed, user_id, platform, since, until, q, cursor, limit):
         raw = data.get("raw_query") or {}
         messenger, origin, number, code = source_data(event)
         is_start = event.event_type in START
+        entry = data.get("channel_entry") or {}
+        external = origin if is_start and origin and origin.lower() not in ("tg", "telegram", "max") else None
         details = page_data(event)
         key = ((data.get("browser_id"), data.get("session_id")), event.user_id)
         trail = sessions.get(key, [])
@@ -179,12 +197,14 @@ def feed_items(db, feed, user_id, platform, since, until, q, cursor, limit):
                       "visitor_status": "known" if event.user_id else "returning" if returning else "anonymous",
                       "platform": messenger, "source": origin, "source_hint": data.get("referrer_host") or None,
                       "lead_source": origins.get(event.user_id), "post_code": code, "post_number": number,
+                      "external_source": external, "entry_code": entry.get("code") if is_start else None,
                       "post_title": titles.get((messenger, number)) or ENTRY.get(code) or STEPS.get(code),
                       "utm_campaign": raw.get("utm_campaign"), "utm_content": raw.get("utm_content"),
                       "direction": "in" if is_start else "page" if feed == "site" else "out",
                       "pages": pages, "click_count": clicks, **details})
     last = rows[limit - 1][0] if len(rows) > limit else None
-    return {"items": items, "next_cursor": f"{utc(last.occurred_at).isoformat()}|{last.id}" if last else None}
+    return {"items": items, "post_stats": post_stats,
+            "next_cursor": f"{utc(last.occurred_at).isoformat()}|{last.id}" if last else None}
 
 
 class Links(HTMLParser):

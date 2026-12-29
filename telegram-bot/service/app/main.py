@@ -1401,7 +1401,9 @@ def process_update(update: dict, session: Session, *, telegram_source_trusted: b
                     session_tag_ids = list(bridge_context.get("session_tag_ids") or [])
                     journey_context = dict(bridge_context.get("journey_context") or {})
                     if channel_post:
+                        # Keep the post link alongside the external acquisition snapshot.
                         journey_context["channel_post"] = channel_post
+                        journey_context["channel_cta"] = {"platform": "tg", "code": token, "post": channel_post}
                     payload_status = "known_channel_touch"
             account = session.scalar(select(CrmMessengerAccount).where(CrmMessengerAccount.platform == "telegram", CrmMessengerAccount.platform_user_id == contact.telegram_user_id))
             maintenance_allowed = _maintenance_allows_contact(contact)

@@ -77,6 +77,28 @@ def test_all_feeds_hide_owner_before_limit(db, monkeypatch, tmp_path):
         assert feed(db, kind, owners[0].id)["items"] == []
 
 
+def test_channel_origin_and_anonymous_post_counts(db):
+    user = User()
+    db.add(user)
+    db.flush()
+    for offset in range(2):
+        db.add(TelegramTrackingEvent(user_id=user.id, event_type="start_maintenance",
+            occurred_at=datetime(2026, 1, 2, tzinfo=UTC) + timedelta(seconds=offset),
+            metadata_json={"channel_post": "259", "raw_query": {},
+                           "channel_entry": {"source": "threads", "code": "th01"}}))
+    db.add(TelegramTrackingEvent(user_id=user.id, event_type="browser_page",
+        metadata_json={"raw_query": {"utm_source": "tg", "utm_medium": "ch", "utm_content": "259"}}))
+    db.flush()
+    result = feed_items(db, "channel", None, "tg", None, None, "threads", None, 1)
+    item = result["items"][0]
+    assert (item["external_source"], item["entry_code"], item["platform"], item["post_number"]) == (
+        "threads", "th01", "tg", "259")
+    assert result["post_stats"] == [{"platform": "tg", "post_number": "259", "starts": 2, "people": 1}]
+    assert feed(db, "channel")["post_stats"] == result["post_stats"]
+    assert feed(db, "channel", uid=user.id)["post_stats"] == []
+    assert feed(db, "bot")["items"][0]["external_source"] == "threads"
+
+
 def test_legacy_browser_visits_are_not_identified_by_utm(db):
     for index in range(2):
         db.add(TelegramTrackingEvent(event_type="browser_page",

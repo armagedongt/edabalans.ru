@@ -61,7 +61,9 @@ implementation_status: implemented
 Короткий /r/ для channel_entry открывает Mini App. [Оба домена](../telegram/LINKS_AND_ATTRIBUTION.md)
 принимают одинаковые коды. Админка копирует edabalans.ru. Для Start и T учитывается
 последний явный вход в том же мессенджере за 365 дней, исходный первый контакт
-сохраняется. Контракт событий и рекламного U-journey —
+сохраняется. Для Telegram при переходе из поста после внешнего входа
+channel_entry хранит источник, channel_post — номер, channel_cta — код T.
+Контракт событий и рекламного U-journey —
 [LINKS_AND_ATTRIBUTION](../telegram/LINKS_AND_ATTRIBUTION.md#канальные-ссылки-и-наблюдения-19102026).
 
 Для активной цепочки Telegram см. [согласованный граф](../telegram/ONEPAGE_CAMPAIGN.md)
