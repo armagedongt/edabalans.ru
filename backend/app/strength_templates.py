@@ -240,9 +240,19 @@ def _assign_notes(exercise: dict, local: dict, incoming: dict, deferred) -> None
             exercise[key] = merged
 
 
-def _apply_plan(exercise: dict, plan: dict, original: dict | None, deferred) -> dict:
+def _apply_plan(exercise: dict, plan: dict, original: dict | None, deferred, *, fill_preview: bool) -> dict:
     note_source = exercise if original is None else original
     result = {**exercise, "sets": deepcopy(plan["sets"])}
+    if original is not None and fill_preview:
+        # The preview may complete holes, but never override a prescribed value
+        # or transfer a suggestion to a different kind of set.
+        for saved, proposed in zip(result["sets"], exercise.get("sets", [])):
+            if (saved.get("role", "work") != proposed.get("role", "work")
+                    or saved.get("set_number") != proposed.get("set_number")):
+                continue
+            for field in ("plan_weight", "plan_reps"):
+                if saved.get(field) in ("", None) and proposed.get(field) not in ("", None):
+                    saved[field] = proposed[field]
     _assign_notes(result, {} if has_future_plan(note_source) else note_source, plan, deferred)
     result.pop("progression_evidence", None)
     result.pop("plan_cleared", None)
@@ -253,7 +263,7 @@ def _apply_plan(exercise: dict, plan: dict, original: dict | None, deferred) -> 
 
 def reconcile_exercise_queue(workouts: list[dict], detached: list[dict], *, before=None, after=None,
                              catalogue=None, priority_id=None, started_exercises=None, exercise_ids=(),
-                             returned_id=None) -> tuple[list[dict], list[dict]]:
+                             returned_id=None, fill_preview=False) -> tuple[list[dict], list[dict]]:
     """Allocate queued plans by exercise, preserving dated/factual records and manual composition.
 
     Membership changes are applied only to actual prepared, unstarted drafts.
@@ -332,12 +342,13 @@ def reconcile_exercise_queue(workouts: list[dict], detached: list[dict], *, befo
         exercises = []
         for exercise in workout["exercises"]:
             code = str(exercise["exercise_id"])
-            if code not in affected:
+            if code not in affected or (exercise.get("plan_cleared") is True and not has_future_plan(exercise)):
                 exercises.append(exercise)
                 continue
             plan = pools[code].popleft() if pools[code] else None
             if plan is not None:
-                exercise = _apply_plan(exercise, plan, original_cards.get(code) if is_started else None, notes[code])
+                exercise = _apply_plan(exercise, plan, original_cards.get(code, {}) if is_started else None,
+                                       notes[code], fill_preview=fill_preview)
             elif not is_started:
                 exercise = _blank_card(exercise)
             if notes[code]:

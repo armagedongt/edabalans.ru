@@ -53,13 +53,25 @@
       !hasFact(exercise)&&!sets.some(function(set){return set.completed;});
   }
   function workoutLayout(sessions){
-    function journalDate(session){
-      return session.date||(session.dateUnknown?'':'9999-12-31');
-    }
-    var indices=sessions.map(function(_,index){return index;}).sort(function(a,b){
-      var left=sessions[a],right=sessions[b];
-      return journalDate(left).localeCompare(journalDate(right))||compareSessions(left,right);
+    const indices=[],undated=[],queue=[],unknown=[];
+    sessions.forEach((day,i)=>{
+      if(day.date)indices.push(i);
+      else if(day.dateUnknown)unknown.push(i);
+      else if(day.number&&!day.queuedPlan)undated.push(i);
+      else queue.push(i);
     });
+    const byNumber=(a,b)=>compareSessions(sessions[a],sessions[b]);
+    indices.sort((a,b)=>sessions[a].date.localeCompare(sessions[b].date)||byNumber(a,b));
+    // Only insert between unambiguous numbered neighbours. A date always
+    // outranks the number when older records were entered out of order.
+    for(const i of undated.sort(byNumber)){
+      const n=Number(sessions[i].number);
+      const left=indices.findLastIndex(j=>Number(sessions[j].number)<n&&sessions[j].number);
+      const right=indices.findIndex(j=>Number(sessions[j].number)>n);
+      indices.splice(right>left?right:indices.length,0,i);
+    }
+    indices.unshift(...unknown.sort(byNumber));
+    indices.push(...queue.sort((a,b)=>String(sessions[a].createdAt||'').localeCompare(String(sessions[b].createdAt||''))||byNumber(a,b)));
     return {indices:indices,aligned:true};
   }
   function compareSessions(left,right){
@@ -109,12 +121,11 @@
     }
     var indices=sessions.map(function(_,index){return index;}).sort(function(a,b){return compareSessions(sessions[a],sessions[b]);});
     var allHistory=options.all&&focus<0;
+    if(focus<0&&(options.templateOnly||options.compact||allHistory))indices=workoutLayout(sessions).indices;
     if(options.templateOnly&&!options.all&&focus<0){
-      indices=indices.filter(function(index){return Number(sessions[index].workoutType)===Number(options.type);})
-        .sort(function(a,b){return compareTemplateSessions(sessions[a],sessions[b]);});
+      indices=indices.filter(index=>Number(sessions[index].workoutType)===Number(options.type));
     }
     if(allHistory)indices=indices.filter(function(index){return sessionHasRecord(sessions[index]);});
-    if(options.compact&&!options.templateOnly)indices.sort(function(a,b){return compareTemplateSessions(sessions[a],sessions[b]);});
     var aligned=options.compact!==true,maxRecords=0;
     rows.forEach(function(row){
       row.indices=indices.filter(function(index){

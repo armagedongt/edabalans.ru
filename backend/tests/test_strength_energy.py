@@ -118,11 +118,17 @@ def test_timer_round_trip_and_old_client_preservation():
     ended = started + 52 * 60 * 1000
     assert save(client, user_id, {**session, "timer_started_at": started}, 1)["ok"]
     assert save(client, user_id, {**session, "timer_finished_at": started - 1}, 2)["error"] == "INVALID_WORKOUT_TIMER"
-    assert save(client, user_id, {**session, "timer_finished_at": ended, "actual_duration_minutes": 52}, 2)["ok"]
+    assert save(client, user_id, {**session, "duration_source": "bad"}, 2)["error"] == "INVALID_WORKOUT_TIMER"
+    assert save(client, user_id, {**session, "timer_finished_at": ended, "actual_duration_minutes": 52,
+                                  "duration_source": "activity"}, 2)["ok"]
     assert save(client, user_id, session, 3)["ok"]
     result = client.get("/api/apps/strength", params={"action": "getWorkout", "target_user_id": user_id}).json()
     stored = result["workout"]["sessions"][0]
     assert (stored["timer_started_at"], stored["timer_finished_at"], stored["actual_duration_minutes"]) == (started, ended, 52)
+    assert stored["duration_source"] == "activity"
+    assert save(client, user_id, {**session, "actual_duration_minutes": 40, "duration_source": "confirmed"}, 4)["ok"]
+    result = client.get("/api/apps/strength", params={"action": "getWorkout", "target_user_id": user_id}).json()
+    assert result["workout"]["sessions"][0]["duration_source"] == "confirmed"
 
 
 
@@ -190,3 +196,12 @@ def test_guided_start_rejects_backdating_or_reusing_a_dated_workout_with_fact():
     assert {row["session_id"]: row["date"] for row in sessions} == {
         "role-session": saved["date"], "historical-plan": yesterday, "new-draft": today,
     }
+
+
+def test_strength_session_owner_guard_rejects_stale_tab_before_writing():
+    client, _, user_id, session = setup_history()
+    request = {"action": "saveSession", "target_user_id": user_id, "version": 1,
+               "workout_type": 1, "session": session, "expected_user_id": str(UUID(int=1))}
+    url = "/api/apps/strength"
+    assert client.post(url, json=request).json()["error"] == "STRENGTH_STATE_CONFLICT"
+    assert client.post(url, json={**request, "expected_user_id": user_id}).json()["ok"]

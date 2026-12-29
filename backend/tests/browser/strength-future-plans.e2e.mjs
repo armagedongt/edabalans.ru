@@ -83,7 +83,7 @@ try {
       }
       if(body.session.timer_started_at!=null||body.session.actual_duration_minutes!=null){
         const row=sessions.find(session=>session.session_id===body.session.session_id);
-        for(const key of ['timer_started_at','timer_finished_at','actual_duration_minutes'])row[key]=body.session[key];
+        for(const key of ['timer_started_at','timer_finished_at','actual_duration_minutes','duration_source'])row[key]=body.session[key];
         return route.fulfill({json:{ok:true,version,session:body.session}});
       }
       if(body.session.deleted){
@@ -327,7 +327,9 @@ try {
   await page.locator('.st-calendar-grid').waitFor();
   await page.getByRole('button',{name:'Статистика',exact:true}).click();
   await page.locator('.st-volume-stats').waitFor();
-  assert.match(await page.locator('.st-stats-summary').textContent(),/1 рабочих подходов480 кг/);
+  const summary=await page.locator('.st-stats-summary').textContent();
+  // 60×8 + 10×8 + 10×8 + 53×10 + 46×12, ignoring both warmups and the plan-only set.
+  assert.match(summary,/5 рабочих подходов1 с RPE 8–10RPE указан · 40%1\s?722 кг/);
   await page.getByRole('button',{name:'Анализ · Жим штанги',exact:true}).click();
   const analysis=page.getByRole('dialog',{name:'Анализ',exact:true});
   assert.match(await analysis.locator('.st-rep-records dl').textContent(),/8 повторений60.*10 повторений53.*12 повторений46/);
@@ -410,6 +412,7 @@ try {
   await timePanel.getByRole('button',{name:'Завершить и сохранить'}).click();
   await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
   assert.equal(writes.at(-1).session.actual_duration_minutes,50);
+  assert.equal(writes.at(-1).session.duration_source,'confirmed');
   assert.equal(writes.at(-1).session.timer_finished_at,Date.parse('2026-12-03T12:46:00Z'));
   await page.locator('.st-workout-overview').getByRole('button',{name:'Закрыть',exact:true}).click();
   const assertActualSummary=async()=>{

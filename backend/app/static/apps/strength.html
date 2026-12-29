@@ -1692,8 +1692,8 @@
 }
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261229-rpe">
-<script src="/assets/strength-journal-model.js?v=20261215-stable-workout-order"></script>
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261229-numbers">
+<script src="/assets/strength-journal-model.js?v=20261229-order"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js?v=20261215-guided"></script>
 <script src="/assets/metabolism-basal.js"></script>
@@ -1946,6 +1946,7 @@ function getApi(params){
 
 
 function postApi(body){
+  if(body.action==='saveSession'&&currentUserId())body.expected_user_id=currentUserId();
   var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},20000);
 
   if(MANAGED_TARGET){
@@ -2269,9 +2270,10 @@ function newSessionId(){
 }
 
 
-function rememberUndo(){
+function rememberUndo(action){
   if(!app.globalWorkout){ return; }
   app.undoStack.push({
+    action:action||'изменение тренировки',
     sessions:cloneValue(app.globalWorkout.sessions),
     selectedIndex:app.selectedIndex,
     workoutType:app.workoutType
@@ -2479,6 +2481,7 @@ function buildWorkoutModel(raw){
       createdAt:row.created_at||'',
       dateUnknown:row.date_unknown===true,
       actualDuration:row.actual_duration_minutes??null,
+      durationSource:row.duration_source??null,
       timerStartedAt:row.timer_started_at??null,
       timerFinishedAt:row.timer_finished_at??null,
       guidedOpenedAt:row.guided_opened_at??null,
@@ -2765,6 +2768,8 @@ function loadAdminUsers(){
 function loadClient(user){
   var generation=++clientLoadGeneration;
   guidedLoading=false;
+  app.saveRequests=0;
+  root.parentElement?.querySelector('.st-action-dialog[open]')?.close();
   app.guidedPreviewId=null;
   app.energySnapshot=null;app.energyError=false;app.energyLoad=null;
   Object.keys(app.saveTimers).forEach(function(key){clearTimeout(app.saveTimers[key]);});
@@ -2772,6 +2777,7 @@ function loadClient(user){
   app.modal=null;app.boardSearchType=null;app.boardSearchQuery='';app.boardScroll={left:0,top:0};app.boardError='';
   app.canCoach=user.can_coach===true;
   app.canCalculateProgression=user.can_calculate_progression===true;
+  app.undoStack=[];app.redoStack=[];app.clipboard=null;app.rpeMenu=null;app.setDraftIds=new Set();
   app.selectedUser=user;app.mode='loading';app.workouts={};app.templateLoads={};app.templateErrors={};app.progressionPanels={};app.boardUndoStack=[];app.boardRedoStack=[];app.boardRestoreTypes=[];app.boardClipboard=null;render();
   return getWorkoutType(user,0,'initial').then(function(first){
     if(generation!==clientLoadGeneration)return;
@@ -2794,7 +2800,12 @@ function loadClient(user){
       app.axisTargetSession=null;
       app.axisPositions.workouts=1;
     }
-    app.mode='client';initializeGuidedStart();render();initialLoadCompleted=true;initialLoadResolve();refreshWorkoutEnergy();
+    app.mode='client';
+    restoreGuidedActive();
+    render();
+    offerSetDrafts();
+    if(guidedEnabled&&guidedActive)closeGuidedWorkout(true);
+    initialLoadCompleted=true;initialLoadResolve();refreshWorkoutEnergy();
   }).catch(function(error){if(generation===clientLoadGeneration)showFatal(error);});
 }
 
@@ -2862,6 +2873,9 @@ function getWorkoutType(
   return getApi(params)
     .then(function(result){
 
+      if(user?.user_id&&result.user?.user_id&&String(result.user.user_id)!==String(user.user_id)){
+        throw strengthHttpError('Аккаунт изменился в другой вкладке. Обновите страницу.',409);
+      }
       var workout=buildWorkoutModel(result.workout);
       workout.initialType=Number(result.workout.selected_type || type || 1);
       workout.templateCatalogIds=result.workout.template_catalog_ids||{};
@@ -2900,7 +2914,10 @@ function sessionPayload(session){
   }
   if(session.exampleRestoreToken)result.example_restore_token=session.exampleRestoreToken;
   if(session.queuedPlan)result.queued_plan=true;
-  if(Object.hasOwn(session,'actualDuration'))result.actual_duration_minutes=session.actualDuration;
+  if(Object.hasOwn(session,'actualDuration')){
+    result.actual_duration_minutes=session.actualDuration;
+    result.duration_source=session.actualDuration==null?null:session.durationSource??null;
+  }
   if(Object.hasOwn(session,'timerStartedAt'))result.timer_started_at=session.timerStartedAt;
   if(Object.hasOwn(session,'timerFinishedAt'))result.timer_finished_at=session.timerFinishedAt;
 
@@ -2988,6 +3005,114 @@ function sessionPayload(session){
 }
 
 
+// Only numeric set values are recoverable. No text, credentials, deletion
+// instructions or request bodies are stored or replayed from the browser.
+const draftPrefix='edabalans-strength-sets-v1:';
+const draftFields=['planWeight','planReps','factWeight','factReps','rpe'];
+const draftLifetime=86400000;
+function draftScope(){
+  // A picker can mount after the journal. Keep the scope tied to the
+  // authenticated target, independent of changes to the toolbar.
+  const mode=MANAGED_TARGET?'managed:':new URLSearchParams(location.search).has('account_user')?'preview:':'self:';
+  return currentUserId()?draftPrefix+mode+encodeURIComponent(currentUserId())+':':'';
+}
+function setDraftRows(day){
+  return day.exercises.map(ex=>[String(ex.id),ex.sets.map(set=>[
+    set.role==='warmup'?'warmup':'work',...draftFields.map(key=>blank(set[key])?'':Number(set[key])),!!set.completed
+  ]),ex.planCleared===true]);
+}
+function rememberSetDraft(day){
+  if(!day?.session_id||day.guidedPreview||!draftScope())return;
+  try{
+    const rows=setDraftRows(day);
+    app.setDraftIds.add(day.session_id);
+    localStorage.setItem(draftScope()+encodeURIComponent(day.session_id),JSON.stringify({
+      expires:Date.now()+draftLifetime,version:app.version,date:day.date,rows,
+      opened:day.guidedOpenedAt,start:day.timerStartedAt,last:day.guidedLastFactAt
+    }));
+  }catch(error){/* The normal save queue remains available without storage. */}
+}
+function forgetSetDraft(id,confirmed){
+  if(!id||!draftScope()||!app.setDraftIds?.has(id))return;
+  try{
+    const key=draftScope()+encodeURIComponent(id);
+    const draft=JSON.parse(localStorage.getItem(key));
+    if(!draft)return;
+    if(confirmed&&JSON.stringify(draft.rows)!==JSON.stringify(setDraftRows(confirmed)))return;
+    localStorage.removeItem(key);
+    app.setDraftIds.delete(id);
+  }catch(error){}
+}
+function offerSetDrafts(){
+  const scope=draftScope(),pending=[];
+  if(!scope)return;
+  try{
+    for(const key of Object.keys(localStorage).filter(key=>key.startsWith(draftPrefix))){
+      let draft;
+      try{draft=JSON.parse(localStorage.getItem(key));}catch(error){}
+      if(!(draft?.expires>Date.now())){localStorage.removeItem(key);continue;}
+      if(!key.startsWith(scope))continue;
+      const day=currentWorkout().sessions.find(item=>scope+encodeURIComponent(item.session_id)===key);
+      if(!day)continue;
+      const rows=setDraftRows(day);
+      if(JSON.stringify(rows)===JSON.stringify(draft.rows)){localStorage.removeItem(key);continue;}
+      if(!Array.isArray(draft.rows)||rows.length!==draft.rows.length||!rows.every(([id,sets],i)=>{
+        const proposed=draft.rows[i]?.[1];
+        return draft.rows[i]?.[0]===id&&typeof draft.rows[i]?.[2]==='boolean'&&Array.isArray(proposed)&&proposed.length===sets.length&&sets.every((set,j)=>{
+          const row=proposed[j];
+          return Array.isArray(row)&&row.length===7&&row[0]===set[0]&&typeof row[6]==='boolean'&&
+            row.slice(1,6).every(v=>v===''||Number.isFinite(v))&&(row[5]===''||(row[5]>=1&&row[5]<=10));
+        });
+      }))continue;
+      pending.push({day,draft,key,rows});
+    }
+  }catch(error){return;}
+  if(!pending.length)return;
+  const generation=clientLoadGeneration,version=app.version;
+  const safe=pending.filter(({day,draft})=>draft.version===version&&draft.date===day.date);
+  if(safe.length!==pending.length){
+    const conflict=pending.filter(entry=>!safe.includes(entry));
+    const details=conflict.flatMap(({day,draft,rows})=>draft.rows.flatMap(([,sets],i)=>
+      sets.flatMap((row,j)=>{
+        const [,w,r,fw,fr,rpe]=row;
+        const old=rows[i][1][j];
+        if(JSON.stringify(old)===JSON.stringify(row))return [];
+        const pair=(weight,reps)=>(blank(weight)?'—':weight)+' × '+(blank(reps)?'—':reps);
+        return [(draft.date?formatDate(draft.date):'Без даты')+' · '+day.exercises[i].name+' №'+(j+1)+
+          ' · план '+pair(w,r)+' · факт '+pair(fw,fr)+' · RPE '+(rpe||'—')];
+      })));
+    showDeliveryNotice('Журнал изменился. Для сверки остались числа из черновика. '+details.join('. '),true);
+  }
+  if(!safe.length)return;
+  showEditorDialog('Восстановить несохранённые подходы?',
+    'На этом устройстве остались изменения в тренировках: '+safe.map(({day})=>templateTitle(day.workoutType)+' · '+(day.date?formatDate(day.date):'без даты')).join(', ')+'. Восстановить числа и отметки подходов?',
+    'Восстановить',()=>{
+      if(clientLoadGeneration!==generation||version!==app.version||hasSaveConflict())return;
+      rememberUndo('восстановление подходов');
+      for(const {day,draft,key} of safe){
+        const index=currentWorkout().sessions.indexOf(day);
+        if(index<0)continue;
+        try{if(JSON.stringify(draft)!==localStorage.getItem(key))continue;}catch(error){continue;}
+        day.exercises.forEach((exercise,i)=>exercise.sets.forEach((set,j)=>{
+          const row=draft.rows[i][1][j];
+          exercise.planCleared=draft.rows[i][2];
+          draftFields.forEach((field,k)=>set[field]=row[k+1]);
+          set.completed=row[6];
+        }));
+        // Recovery is not a new set. Keep the original timestamps of the edits.
+        if(day.session_id===guidedActive?.id&&draft.opened===day.guidedOpenedAt&&
+          Number.isSafeInteger(draft.start)&&Number.isSafeInteger(draft.last)&&
+          draft.start>=draft.opened&&draft.last>=draft.start&&draft.last<=Date.now()&&
+          draft.last>(day.guidedLastFactAt??0)){
+          day.timerStartedAt??=draft.start;
+          day.guidedLastFactAt=guidedActive.lastFact=draft.last;
+        }
+        scheduleSave(index);
+      }
+      renderWithoutViewportJump();
+    });
+}
+
 function scheduleSave(
   sessionIndex
 ){
@@ -3001,6 +3126,7 @@ function scheduleSave(
     return;
   }
 
+  rememberSetDraft(currentWorkout().sessions[sessionIndex]);
   var timerKey = [
     body.target_user_id || body.email || '',
     body.workout_type,
@@ -3049,6 +3175,7 @@ function saveSessionNow(
 
   if(body){
     if(restoreNumber){ body.restore_session_number = true; }
+    if(app.setDraftIds?.has(body.session.session_id))rememberSetDraft(currentWorkout().sessions[sessionIndex]);
     persistSessionBody(body);
   }
 
@@ -3170,8 +3297,11 @@ function syncPersistedSession(body,saved){
   }
 
   session.session_id = String(saved.session_id || session.session_id || '');
-  if(Object.hasOwn(saved,'session_number'))session.number=Number(saved.session_number)||null;
-  if(Object.hasOwn(saved,'date'))session.date=String(saved.date||'').substring(0,10);
+  // A later cancel, finish or date edit can already be waiting behind this response.
+  if(session.date===body.session.date){
+    if(Object.hasOwn(saved,'session_number'))session.number=Number(saved.session_number)||null;
+    if(Object.hasOwn(saved,'date'))session.date=String(saved.date||'').substring(0,10);
+  }
   session.createdAt=saved.created_at||session.createdAt||'';
   session.status = saved.status || session.status || '';
   session.workoutType = Number(saved.workout_type || body.workout_type || session.workoutType || app.workoutType);
@@ -3189,6 +3319,7 @@ function flushSessionSave(timerKey){
     return;
   }
 
+  var generation=clientLoadGeneration;
   var body = queue.pending.shift();
   queue.running = true;
   app.saveError = '';
@@ -3201,8 +3332,11 @@ function flushSessionSave(timerKey){
   postApi(body)
     .then(function(result){
 
+      if(generation!==clientLoadGeneration)return;
       var createdSession = app.creatingSession && String(app.creatingSession) === String(body.session.session_id || '');
       var session=syncPersistedSession(body,result.session);
+      if(body.session.deleted)forgetSetDraft(body.session.session_id);
+      else if(session&&!hasPendingSessionEdit(session.session_id))forgetSetDraft(session.session_id,session);
       if(result.workout)applyFutureQueueSnapshot(result.workout,body.session.date?body.session.session_id:null,body.session);
       else if(session&&futureQueueSession(session))app.queueBaselines?.set(session.session_id,cloneValue(body.session));
       if(body.session.date||body.session.deleted)app.queueBaselines?.delete(body.session.session_id);
@@ -3244,7 +3378,7 @@ function flushSessionSave(timerKey){
 
     })
     .catch(function(error){
-
+      if(generation!==clientLoadGeneration)return;
       app.saveRequests =
         Math.max(0,app.saveRequests-1);
 
@@ -3660,6 +3794,7 @@ function render(){
 
   if(app.mode==='client')discardClosedGuidedPreview();
   rememberModalFocus();
+  if(rememberJournalPosition)rememberJournalPosition();
   applyJournalScale();
   if(app.boardDispose&&(app.mode!=='client'||!app.modal||app.modal.type!=='templates')){app.boardDispose();app.boardDispose=null;}
 
@@ -3805,10 +3940,13 @@ function focusWorkoutOverview(modal){
   }
   button?.focus({preventScroll:true});
 }
+function mobileJournalLayout(){
+  return root.clientWidth<700||matchMedia('(hover: none) and (pointer: coarse)').matches;
+}
 function layoutJournalToolbar(){
   var separate=root.querySelector('.st-journal-account'),toolbar=root.querySelector('.st-session-toolbar');
   var header=root.querySelector('.st-top'),email=root.querySelector('.st-top-email');
-  var mobile=root.clientWidth<700||matchMedia('(hover: none) and (pointer: coarse)').matches;
+  var mobile=mobileJournalLayout();
   root.dataset.journalHeader=mobile?'mobile':'desktop';
   if(!separate||!toolbar||!header)return;
   var templates=toolbar.querySelector('.st-template-row');
@@ -4012,11 +4150,12 @@ function renderClient(){
   if(app.modal&&app.modal.type==='manager')app.modal={type:'templates'};
   applyJournalScale();
   syncScreenHistory();
-  if(rememberJournalPosition)rememberJournalPosition();
   root.dataset.journalView='unified';
   app.journalLayout=buildJournalLayout();
   journalWindowEnabled=journalWindowOverride==='1'||(journalWindowOverride!=='0'&&
-    journalWindowDefault&&app.journalLayout.indices.length>=journalWindowThreshold);
+    journalWindowDefault&&(app.journalLayout.indices.length>=journalWindowThreshold||
+      (mobileJournalLayout()&&app.journalLayout.indices.reduce((sum,i)=>
+        sum+currentWorkout().sessions[i].exercises.reduce((total,ex)=>total+ex.sets.length,0),0)>=1200)));
   journalSlots=[];
   if(app.journalView!=='workouts'&&app.journalLayout.indices.indexOf(app.selectedIndex)<0){app.selectedIndex=app.journalLayout.indices.length?app.journalLayout.indices[app.journalLayout.indices.length-1]:-1;}
   root.dataset.compact=String(app.journalView==='exercise');
@@ -4128,7 +4267,7 @@ function historyButtons(board,ready){
 }
 var journalModes={
   training:{title:'По шаблону',short:'Шабл',icon:'template'},
-  exercise:{title:'Без пробелов',short:'Сжато',icon:'compact'},
+  exercise:{title:'Сжато',short:'Сжато',icon:'compact'},
   workouts:{title:'По тренировкам',short:'Трен',icon:'dumbbell'}
 };
 function isAdminJournal(){
@@ -4192,20 +4331,13 @@ function restoreGuidedActive(){
   if(!guidedEnabled)return;
   const day=currentWorkout().sessions.filter(session=>session.guidedOpenedAt!=null&&
     session.guidedFinishedAt==null&&session.timerFinishedAt==null&&
-    (session.guidedLastFactAt!=null||
+    (session.guidedLastFactAt!=null||(session.date&&guidedSessionHasFact(session))||
       (!guidedSessionHasFact(session)&&session.date&&
         (session.queuedPlan||(!app.workouts[session.workoutType]&&!Object.hasOwn(app.templateCatalogIds,session.workoutType))||
           isNextGuidedSession(session)))))
     .sort((a,b)=>b.guidedOpenedAt-a.guidedOpenedAt)[0];
   if(day)guidedActive={id:day.session_id,lastFact:day.guidedLastFactAt};
   return day;
-}
-
-function initializeGuidedStart(){
-  const day=restoreGuidedActive();
-  if(guidedEnabled&&day?.guidedLastFactAt!=null&&Date.now()-day.guidedLastFactAt>=guidedIdleMs){
-    closeGuidedWorkout(true);
-  }
 }
 
 function guidedSessionHasFact(session){
@@ -4237,12 +4369,12 @@ function guidedTemplateCatalog(type,date){
   }))||[];
 }
 
-function nextGuidedSession(type,date,items){
+function nextGuidedSession(type,date,items,exactDate=false){
   const sessions=currentWorkout().sessions;
   const indices=templateSessionIndices(type).filter(index=>!sessions[index].guidedPreview&&sessions[index].source!=='model_example_at_owner_request');
   const pending=indices.filter(index=>{
     const day=sessions[index];
-    return !day.dateUnknown&&(!day.date||day.date===date||(day.queuedPlan&&day.date<date))&&day.timerFinishedAt==null&&
+    return !day.dateUnknown&&(!exactDate||day.date===date)&&(!day.date||day.date===date||(day.queuedPlan&&day.date<date))&&day.timerFinishedAt==null&&
       day.guidedFinishedAt==null&&!guidedSessionHasFact(day);
   });
   const queued=pending.filter(index=>sessions[index].queuedPlan&&sessions[index].exercises.length)
@@ -4278,7 +4410,7 @@ function resetGuidedOpening(day){
   day.guidedLastFactAt=null;
   day.guidedFinishedAt=null;
   day.clearGuidedStart=true;
-  if(day.guidedOriginalDate!==null)day.date=day.guidedOriginalDate;
+  if(day.guidedOriginalDate!=null)day.date=day.guidedOriginalDate;
   if(!day.date)day.number=null;
 }
 
@@ -4311,6 +4443,11 @@ function exerciseHasPlan(exercise){
   return exercise.sets.some(set=>!blank(set.planWeight)||!blank(set.planReps));
 }
 
+function needsGuidedPlan(exercise){
+  return !exercise.planCleared&&exercise.sets.some(set=>
+    set.role!=='warmup'&&(blank(set.planReps)||blank(set.planWeight)));
+}
+
 function futureQueueSession(day){
   return !day.guidedPreview&&!day.date&&!day.dateUnknown&&(day.source||'app')==='app'&&
     day.guidedOpenedAt==null&&day.guidedFinishedAt==null&&!guidedSessionHasFact(day)&&
@@ -4321,15 +4458,19 @@ function projectGuidedPlans(day){
   const pending=currentWorkout().sessions.filter(futureQueueSession).sort((a,b)=>
     a.createdAt.localeCompare(b.createdAt)||(a.number||0)-(b.number||0));
   for(const exercise of day.exercises){
-    const planned=pending.map(session=>findExercise(session,exercise.id)).find(item=>item&&exerciseHasPlan(item));
+    if(exercise.planCleared)continue;
+    const donor=pending.find(session=>findExercise(session,exercise.id)?.sets.some(set=>!blank(set.planWeight)||!blank(set.planReps)));
+    const planned=donor&&findExercise(donor,exercise.id);
     if(planned){
       const hadPlan=exerciseHasPlan(exercise);
+      exercise.planOrigin=donor.workoutType===day.workoutType?'Подготовленный план':'Из шаблона «'+templateTitle(donor.workoutType)+'»';
       exercise.sets=cloneValue(planned.sets);
       for(const field of ['note','coachNote'])exercise[field]=[...new Set([hadPlan?'':exercise[field],planned[field]].filter(Boolean))].join('\n');
       exercise.progressionEvidence=planned.progressionEvidence||'';exercise.planCleared=false;
     }else{
       const detached=(app.futureExercisePlans||[]).find(plan=>plan.exercise_id===exercise.id&&!plan.note_only);
       if(detached){
+        exercise.planOrigin='Из очереди планов упражнения';
         exercise.sets=detached.sets.map((set,index)=>({set_number:index+1,role:set.role||'work',
           planWeight:set.plan_weight??'',planReps:set.plan_reps??'',factWeight:'',factReps:'',rpe:'',completed:false}));
         exercise.note=[...new Set([exercise.note,detached.note].filter(Boolean))].join('\n');
@@ -4404,6 +4545,12 @@ function applyFutureQueueSnapshot(raw,skipId,sent){
     if(hasPendingSessionEdit(saved.session_id))rebaseQueueExercises(local,saved,baseline);
     changed=changed||sessionChanged(sessionPayload(local).exercises,canonical.exercises)||
       sessionChanged(local.removedExerciseIds,canonical.removed_exercise_ids);
+    if(isAdminJournal())for(const exercise of saved.exercises){
+      const prior=findExercise(local,exercise.id);
+      if(prior?.planOrigin&&prior.sets.length===exercise.sets.length&&exercise.sets.every((set,i)=>
+        String(set.planWeight)===String(prior.sets[i].planWeight)&&String(set.planReps)===String(prior.sets[i].planReps)))
+        exercise.planOrigin=prior.planOrigin;
+    }
     local.exercises=saved.exercises;
     local.removedExerciseIds=saved.removedExerciseIds;
     local.queuedPlan=saved.queuedPlan;
@@ -4446,7 +4593,7 @@ function guidedPlan(index,plans,preservePlan,date){
     session!==day&&guidedPlanSource(session,date||day.date)
   ).sort(StrengthJournalModel.compareTemplateSessions).reverse();
   day.exercises.forEach(exercise=>{
-    if(preservePlan&&exerciseHasPlan(exercise))return;
+    if(preservePlan&&!needsGuidedPlan(exercise))return;
     const item=catalogItemById(exercise.id)||app.accountCatalog.find(entry=>entry.exercise_id===exercise.id);
     const settings=item?.training;
     const proposal=plans?.[exercise.id];
@@ -4456,19 +4603,23 @@ function guidedPlan(index,plans,preservePlan,date){
     const minimum=Number(settings?.rep_range?.[0]);
     exercise.sets.forEach((set,i)=>{
       if(preservePlan&&!blank(set.planWeight)&&!blank(set.planReps))return;
-      let row=rows[i];
+      if(set.role==='warmup'&&blank(set.planWeight)&&blank(set.planReps))return;
+      let row=rows[i],origin='Расчёт прогрессии';
       if(!row){
         const sameSlot=history.map(item=>item.sets[i]).filter(item=>item?.role===set.role);
         const sameRole=history.flatMap(item=>item.sets.filter(old=>old.role===set.role));
         const fact=sameSlot.find(old=>Number(old.factReps)>0)||sameRole.find(old=>Number(old.factReps)>0);
         const plan=sameSlot.find(old=>Number(old.planReps)>0)||sameRole.find(old=>Number(old.planReps)>0);
-        if(fact)row={w:blank(fact.factWeight)?fact.planWeight:fact.factWeight,r:fact.factReps};
-        else if(Number(set.planReps)>0)return;
-        else if(plan)row={w:plan.planWeight,r:plan.planReps};
-        else if(set.role!=='warmup')row={w:set.planWeight,r:minimum>0&&Number.isFinite(minimum)?minimum:10};
+        if(fact){row={w:blank(fact.factWeight)?fact.planWeight:fact.factWeight,r:fact.factReps};origin='Предыдущий факт';}
+        else if(plan){row={w:plan.planWeight,r:plan.planReps};origin='Предыдущий план';}
+        else if(set.role!=='warmup'){row={w:set.planWeight,r:minimum>0&&Number.isFinite(minimum)?minimum:10};origin='Стартовые повторы';}
       }
       if(!row)return;
-      if(!preservePlan||blank(set.planWeight))set.planWeight=row.w;
+      if((blank(set.planWeight)&&!blank(row.w))||(blank(set.planReps)&&!blank(row.r))){
+        if(exerciseHasPlan(exercise)&&!exercise.planOrigin)exercise.planOrigin='Сохранённый план';
+        exercise.planOrigin=[...new Set([...(exercise.planOrigin||'').split(' · '),origin].filter(Boolean))].join(' · ');
+      }
+      if(!preservePlan||blank(set.planWeight))set.planWeight=row.w??'';
       if(!preservePlan||blank(set.planReps))set.planReps=row.r;
     });
   });
@@ -4483,22 +4634,35 @@ function trackGuidedFact(index, changed){
   guidedActive.lastFact=now;
 }
 
+function emptyGuidedWorkout(day){
+  return day.actualDuration==null&&!day.exercises.some(ex=>StrengthJournalModel.hasFact(ex)||ex.sets.some(set=>set.completed));
+}
+
 function closeGuidedWorkout(automatic,withoutDuration=false){
   const day=currentWorkout().sessions.find(session=>session.session_id===guidedActive?.id);
   if(!day||!guidedActive)return;
   const last=guidedActive.lastFact;
-  if(automatic&&(!last||Date.now()-last<guidedIdleMs||app.modal?.type==='workoutTime'))return;
-  if(last&&day.timerStartedAt!=null){
+  if(automatic&&(!last||Date.now()-last<guidedIdleMs||app.modal?.type==='workoutTime'||
+    root.parentElement?.querySelector('.st-action-dialog[open]')))return;
+  const empty=emptyGuidedWorkout(day);
+  if(empty){
+    day.timerStartedAt=day.timerFinishedAt=null;
+    resetGuidedOpening(day);
+  }else if(last&&day.timerStartedAt!=null){
     day.timerFinishedAt=last;
-    if(!withoutDuration)day.actualDuration??=Math.max(1,Math.min(1440,Math.round((last-day.timerStartedAt)/60000)));
+    if(!withoutDuration&&day.actualDuration==null){
+      day.actualDuration=Math.max(1,Math.min(1440,Math.round((last-day.timerStartedAt)/60000)));
+      day.durationSource='activity';
+    }
   }
-  day.guidedFinishedAt=Date.now();
+  if(!empty)day.guidedFinishedAt=Date.now();
   cancelPendingSaveForSession(day);
   saveSessionNow(currentWorkout().sessions.indexOf(day));
   const overview=app.modal?.returnOverview||app.modal;
   if(overview?.sessionId===day.session_id)app.modal=null;
   guidedActive=null;
   renderWithoutViewportJump();
+  if(empty)showDeliveryNotice('Тренировка без результатов возвращена в план.');
 }
 
 function renderJournalHeader(){
@@ -4958,6 +5122,18 @@ function journalExerciseTone(order,workoutType=app.workoutType){
   return '--st-ex-bg:'+tone+';--st-ex-line:'+tone;
 }
 
+function planHints(session,exercise,inOverview){
+  const hints=[];
+  if(isAdminJournal()){
+    if(exercise.planCleared)hints.push('План очищен');
+    else if(exercise.planOrigin)hints.push(exercise.planOrigin);
+    else if(exerciseHasPlan(exercise))hints.push(exercise.progressionEvidence?'Применялась прогрессия':'Сохранённый план');
+    if(inOverview&&(app.workouts[session.workoutType]||Object.hasOwn(app.templateCatalogIds,session.workoutType))&&
+      !sessionTemplateCatalog(session.workoutType).some(entry=>entry.exercise_id===exercise.id))hints.push('Вне текущего шаблона');
+  }
+  return hints;
+}
+
 function renderHistoryExercise(index,item,order,maxSets,inOverview=false,exercise,previous){
   var session=currentWorkout().sessions[index];
   if(exercise===undefined)exercise=exerciseForDisplay(session,item.exercise_id);
@@ -4970,13 +5146,15 @@ function renderHistoryExercise(index,item,order,maxSets,inOverview=false,exercis
     (unperformed?' data-exercise-skipped':'')+' data-session-index="'+index+'" data-exercise-id="'+id+'">';
   var name=exerciseNameHtml(item,exercise.name);
   var tools=!inOverview?journalExerciseTools(index,exercise.id):'';
+  const hints=planHints(session,exercise,inOverview);
+  const planHint=hints.length?' title="'+esc(hints.join(' · '))+'"':'';
   if(app.journalView==='exercise'&&!inOverview){
     html+=journalDate(index,session,exercise.id);
   }
   html+='<header class="st-modern-head"><div class="st-modern-title"><span class="st-exercise-number">'+(order+1)+'</span>'+(inOverview?'<h3>'+name+'</h3>':'<strong>'+name+'</strong>')+'</div>'+tools+'</header>'+
     '<section class="st-modern-editor"><div class="st-grid-labels">'+
     (inOverview?'':'<button type="button" class="st-clear-exercise-plan"'+data+' onclick="ST.clearExercisePlan('+args+')" aria-label="Очистить план упражнения" title="Очистить план упражнения" '+(emptyPlan?'disabled':'')+'>×</button>')+
-    '<span class="st-plan-label">'+(inOverview?'':renderCopyButton(exercise.id,index,false,'',emptyPlan))+'<span>План</span></span><span class="st-fact-label">'+(inOverview?'':renderCopyButton(exercise.id,index,true,'',!exerciseHasFact(exercise)))+'<span>Факт</span></span><span>RPE</span></div>';
+    '<span class="st-plan-label"'+planHint+'>'+(inOverview?'':renderCopyButton(exercise.id,index,false,'',emptyPlan))+'<span>План</span></span><span class="st-fact-label">'+(inOverview?'':renderCopyButton(exercise.id,index,true,'',!exerciseHasFact(exercise)))+'<span>Факт</span></span><span>RPE</span></div>';
   if(previous===undefined)previous=previousFactExercise(index,exercise.id);
   exercise.sets.forEach(function(set,setIndex){html+=renderModernSet(index,exercise,setIndex,set,previous);});
   html+=(inOverview?'':'<div class="st-history-set-space" style="height:calc('+Math.max(0,(maxSets-exercise.sets.length)*33)+'px * var(--st-row-scale,1))"></div>')+
@@ -5394,6 +5572,12 @@ function bindJournalAxes(){
   }
   sizeJournal();
   positionAtWorkout();
+  if(app.zoomAnchor){
+    const {left,top}=app.zoomAnchor;
+    position=left===null||!extent(axis)?1:(left-axis.clientWidth/2)/extent(axis);
+    scrollTop=top;
+    app.zoomAnchor=null;
+  }
   sync(position);
   axis.scrollTop=scrollTop;
   fillWindow();
@@ -5606,8 +5790,15 @@ function updateEditedSet(index,exercise,setIndex,field){
     if(row){
       var input=row.querySelector('input[data-field="'+field+'"]');if(input){input.value=set[field];sizeSetField(input);if(field.indexOf('plan')===0)input.className=planFieldTone(index,exercise.id,setIndex,field,set[field]);}
       var status=StrengthJournalModel.completion(set),label={neutral:'Заполнить факт по плану',done:'Выполнено',over:'Перевыполнено',under:'Недовыполнено'}[status];
+      if(field==='factReps'&&blank(set.rpe)){
+        const control=row.querySelector('.st-rpe-button');
+        control.textContent='—';control.className='st-rpe-button '+rpeClass('');
+        control.title='RPE';control.setAttribute('aria-label','RPE');
+      }
       var done=row.querySelector('.st-set-done');if(done){done.className='st-set-done '+status;done.title=label;done.setAttribute('aria-label',label);}
     }
+    if(isAdminJournal()&&field.startsWith('plan'))card.querySelector('.st-plan-label').title=
+      planHints(currentWorkout().sessions[index],exercise,card.classList.contains('st-overview-exercise')).join(' · ');
     var plan=card.querySelector('.st-plan-label button'),fact=card.querySelector('.st-fact-label button');
     if(plan && !plan.classList.contains('st-paste-offer'))plan.disabled=!exercise.sets.some(function(set){return !blank(set.planWeight)||!blank(set.planReps);});
     if(fact)fact.disabled=!exerciseHasFact(exercise);
@@ -6170,7 +6361,7 @@ function statsPeriod(){
 }
 
 var analyticsHelp={
-  work:['Рабочие подходы','Считаем подходы с фактическими повторами, типом «Рабочий» и RPE выше 7. Разминка, план и подходы без RPE в эту колонку не входят.'],
+  work:['Рабочие подходы','Считаем все рабочие подходы с выполненными повторами, даже без RPE. Тяжёлые — с RPE от 8 до 10. Разминка не входит.'],
   frequency:['В неделю','Число рабочих подходов с датой, делённое на число недель выбранного периода. Учитываются и недели без тренировок. По одному упражнению нельзя определить универсальный диапазон для роста мышцы: одна мышца работает в нескольких упражнениях.'],
   maximum:['Расчётный максимум ×8','8ПМ — оценка веса на восемь повторений. Для каждого занятия берётся наибольшая оценка среди рабочих подходов с 1–12 повторами, положительным внешним весом и RPE. Формула: вес × (30 + повторы + 10 − RPE) ÷ 38. Оранжевая точка — фактические 8 повторений с RPE 9–10, если в том же занятии не было более сильного результата на этом или большем весе.']
 };
@@ -6178,10 +6369,10 @@ function statsHelpButton(key){
   return '<button type="button" class="st-analytics-help" onclick="ST.openAnalyticsHelp(\''+key+'\')" aria-label="Что значит «'+analyticsHelp[key][0]+'»">'+journalIcon('help')+'</button>';
 }
 function workForStatistics(set){
-  return StrengthJournalModel.performed(set)&&set.role==='work'&&Number(set.rpe)>7&&Number(set.rpe)<=10;
+  return StrengthJournalModel.performed(set)&&set.role==='work';
 }
 function renderStatistics(){
-  var range=statsPeriod(),items=new Map(),firstDate='',sessions=0,total=0,volume=0;
+  var range=statsPeriod(),items=new Map(),firstDate='',sessions=0,total=0,volume=0,heavy=0,rated=0;
   currentWorkout().sessions.forEach(function(day){
     if(day.date?(day.date<range.from||day.date>range.to):Boolean(app.statsMonths||app.statsRange))return;
     var active=false;
@@ -6195,6 +6386,10 @@ function renderStatistics(){
       item.sessions++;
       performed.filter(workForStatistics).forEach(function(set){
         item.total++;total++;
+        if(!blank(set.rpe)&&Number(set.rpe)>=1&&Number(set.rpe)<=10){
+          rated++;
+          if(Number(set.rpe)>=8)heavy++;
+        }
         if(day.date)item.dated++;
         var weight=Number(set.factWeight),reps=Number(set.factReps);
         if(!external||blank(set.factWeight)||!Number.isFinite(weight)||weight<=0)return;
@@ -6218,7 +6413,7 @@ function renderStatistics(){
     return '<tr><th scope="row">'+esc(item.name)+'</th><td>'+item.sessions+'</td><td>'+item.total+'</td><td>'+(weeks>0?digits.format(item.dated/weeks):'—')+'</td><td>'+(item.best?digits.format(item.best.weight)+' кг × '+item.best.reps:'—')+'</td><td>'+link+'</td></tr>';
   }).join('');
   return '<section class="st-card st-volume-stats"><div class="st-stats-filters"><div class="st-volume-period" role="group" aria-label="Период">'+periods+'</div><div class="st-stats-range" role="group" aria-label="Свой период">'+dates+'</div></div>'+
-    '<div class="st-stats-summary"><span><strong>'+sessions+'</strong> тренировок</span><span><strong>'+total+'</strong> рабочих подходов</span><span><strong>'+digits.format(volume)+'</strong> кг · внешний вес × повторы</span><button type="button" class="st-modal-btn" onclick="ST.openAnalyticsCalendar()">'+journalIcon('calendar')+' Календарь</button></div>'+
+    '<div class="st-stats-summary"><span><strong>'+sessions+'</strong> тренировок</span><span><strong>'+total+'</strong> рабочих подходов</span><span><strong>'+heavy+'</strong> с RPE 8–10</span><span>RPE указан · <strong>'+(total?Math.round(100*rated/total)+'%':'—')+'</strong></span><span><strong>'+digits.format(volume)+'</strong> кг · внешний вес × повторы</span><button type="button" class="st-modal-btn" onclick="ST.openAnalyticsCalendar()">'+journalIcon('calendar')+' Календарь</button></div>'+
     (rows?'<table><thead><tr><th scope="col">Упражнение</th><th scope="col">Тренировки</th><th scope="col">Рабочие подходы '+statsHelpButton('work')+'</th><th scope="col">В неделю '+statsHelpButton('frequency')+'</th><th scope="col">Макс. вес</th><th scope="col">8ПМ '+statsHelpButton('maximum')+'</th></tr></thead><tbody>'+rows+'</tbody></table>':'<p>За этот период нет заполненных упражнений.</p>')+'</section>';
 }
 
@@ -6339,9 +6534,6 @@ function renderChart(history){
    MODALS
 ========================================================= */
 
-function removalTemplateType(day){
-  return app.allExercises||app.journalView==='workouts'?Number(day?.workoutType):app.workoutType;
-}
 function modalWorkout(){
   return currentWorkout().sessions.find(function(day){return day.session_id===app.modal.sessionId;});
 }
@@ -6432,9 +6624,9 @@ function renderDatePicker(modal){
 }
 
 function overviewNeighbour(day,step){
-  var sessions=currentWorkout().sessions.filter(function(session){
-    return session===day||(session.workoutType===day.workoutType&&StrengthJournalModel.sessionHasRecord(session));
-  }).sort(StrengthJournalModel.compareTemplateSessions);
+  const all=currentWorkout().sessions;
+  const sessions=StrengthJournalModel.workoutLayout(all).indices.map(i=>all[i]).filter(session=>
+    session===day||(!session.guidedPreview&&session.workoutType===day.workoutType&&StrengthJournalModel.sessionHasRecord(session)));
   return sessions[sessions.indexOf(day)+step];
 }
 function renderWorkoutOverview(index,overview,covered){
@@ -6457,10 +6649,10 @@ function renderWorkoutOverview(index,overview,covered){
       '<div class="st-overview-navigation" role="group" aria-label="Листать тренировки">'+
       '<button type="button" class="st-overview-icon" onclick="ST.stepOverview(-1)" '+(!overviewNeighbour(day,-1)?'disabled':'')+' aria-label="Предыдущая тренировка">'+journalIcon('back')+'</button>'+
       '<button type="button" class="st-overview-icon" onclick="ST.stepOverview(1)" '+(!overviewNeighbour(day,1)?'disabled':'')+' aria-label="Следующая тренировка">'+journalIcon('forward')+'</button></div>';
-  var actual='<button type="button" class="st-overview-actual" aria-label="Ввести фактическое время" aria-expanded="'+
+  var actual='<button type="button" class="st-overview-actual" title="'+(day.actualDuration==null?'Ввести фактическое время':day.durationSource==='activity'?'От первого до последнего ввода факта':day.durationSource==='confirmed'?'Время подтверждено':'Записанное время')+'" aria-label="Ввести фактическое время" aria-expanded="'+
     (covered&&app.modal?.type==='workoutTime'&&app.modal.timeEditor.mode==='manual')+'" aria-haspopup="dialog" onclick="ST.openOverviewActualTime()">'+
     journalIcon('edit')+(day.actualDuration==null?'<span>Факт времени</span>':
-       '<span>Факт '+esc(day.actualDuration)+' мин</span>')+'</button>';
+       '<span>'+(day.durationSource==='activity'?'По вводу ':'Факт ')+esc(day.actualDuration)+' мин</span>')+'</button>';
   return '<div class="st-modal-bg st-overview-screen"'+(covered?' inert':'')+'><section class="st-modal st-workout-overview st-unified-overview'+
     (guided?' st-guided-workout':'')+'"'+(preview?' data-guided-preview':'')+' role="dialog" aria-modal="true" aria-label="'+esc(title)+'">'+
     '<header class="st-overview-header st-modal-heading">'+heading+
@@ -6554,12 +6746,8 @@ function renderModal(){
     if(app.modal.returnOverview){
       return '<div class="st-modal-bg"><section class="st-modal" role="alertdialog" aria-modal="true" aria-label="Удалить упражнение"><header class="st-modal-heading"><div class="st-modal-title">'+esc(exercise.name)+'</div><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header><div class="st-modal-actions"><button type="button" class="st-modal-btn" onclick="ST.openExerciseMove()">Перенести в тренировку</button><button type="button" class="st-modal-btn st-remove-danger" onclick="ST.removeJournalDayExercise()">Удалить из тренировки</button></div><p class="st-removal-note">При переносе сохраняются подходы и примечания. Удаление убирает их из этой тренировки.</p></section></div>';
     }
-    var type=removalTemplateType(day);
-    var assigned=app.workouts[type]
-      ?templateBoardItems(type).some(function(item){return item.exercise_id===id;})
-      :app.templateCatalogIds[type]?.includes(id);
-    return '<div class="st-modal-bg"><section class="st-modal" role="dialog" aria-modal="true" aria-label="Удалить упражнение"><header class="st-modal-heading"><div class="st-modal-title">'+esc(exercise.name)+'</div><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header>'+
-      '<div class="st-removal-options"><button class="st-modal-btn st-remove-danger" onclick="ST.removeJournalDayExercise()" aria-label="Удалить из тренировки'+workoutNumberSuffix(day)+'">Удалить из тренировки</button><button class="st-modal-btn st-remove-template" onclick="ST.removeJournalTemplateExercise()" '+(assigned?'':'disabled')+'>Удалить из шаблона</button></div><p class="st-removal-note">При удалении из шаблона записи тренировок сохраняются. При удалении из тренировки удаляются её план, факт и примечания по этому упражнению.</p></section></div>';
+    return analyticsDialog('Удалить упражнение?', '<p class="st-removal-note">'+esc(exercise.name)+' · удалятся план, факт и примечания только в этой тренировке. Шаблон сохранится.</p>'+
+      '<div class="st-modal-actions"><button type="button" class="st-modal-btn" onclick="ST.closeModal()">Отмена</button><button type="button" class="st-modal-btn st-remove-danger" onclick="ST.removeJournalDayExercise()">Удалить из тренировки</button></div>');
   }
   if(app.modal&&app.modal.type==='deleteWorkout'){
     var day=modalWorkout();
@@ -7029,20 +7217,22 @@ function queueManagerSave(override,type,changes){
 ========================================================= */
 
 function removeExerciseFromWorkout(day,id){
-  rememberUndo();
+  rememberUndo('удаление упражнения');
   day.removedExerciseIds=(day.removedExerciseIds||[]).concat(id);
   day.exercises=day.exercises.filter(function(item){return item.id!==id;});
   scheduleSave(currentWorkout().sessions.indexOf(day));
   renderWithoutViewportJump();
 }
 
-function showDeliveryNotice(message,error){
+function showDeliveryNotice(message,error,overlay=false){
   var old=root.querySelector('.st-delivery-notice');if(old)old.remove();
   var notice=document.createElement('div');notice.className='st-delivery-notice'+(error?' error':'');
   notice.setAttribute('role',error?'alert':'status');
   var text=document.createElement('span');text.textContent=message;notice.appendChild(text);
   var close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Закрыть уведомление');close.onclick=function(){notice.remove();};notice.appendChild(close);
+  if(overlay)notice.style.zIndex='2147482002';
   root.appendChild(notice);
+  if(!error)setTimeout(()=>notice.remove(),3500);
 }
 
 window.ST = {
@@ -7102,6 +7292,7 @@ window.ST = {
     var input=form.elements.minutes;
     rememberUndo();
     day.actualDuration=input.value===''?null:input.valueAsNumber;
+    day.durationSource=day.actualDuration==null?null:'confirmed';
     if(draft.mode==='guidedFinish'){closeGuidedWorkout(false);return;}
     if(draft.mode==='finish')day.timerFinishedAt=draft.ended;
     if(modal.type==='workoutTime')app.modal=modal.returnOverview;
@@ -7158,6 +7349,12 @@ window.ST = {
     if(!Number.isFinite(value) || value<50 || value>150 || value%5!==0)return;
     var field=document.activeElement;
     if(field&&root.contains(field)&&field.matches('input,textarea'))field.blur();
+    const axis=root.querySelector('[data-axis]');
+    if(axis){
+      const ratio=value/app.scale;
+      const right=axis.scrollWidth-axis.clientWidth-axis.scrollLeft<=2;
+      app.zoomAnchor={left:right?null:(axis.scrollLeft+axis.clientWidth/2)*ratio,top:axis.scrollTop*ratio};
+    }
     app.scale=value;
     app.scaleSaved=true;
     app.axisTargetSession=null;
@@ -7771,7 +7968,7 @@ window.ST = {
         factWeight:'',factReps:'',rpe:''};
     });
     while(exercise.sets.length < 4){
-      exercise.sets.push({set_number:exercise.sets.length+1,planWeight:'',planReps:'',factWeight:'',factReps:'',rpe:''});
+      exercise.sets.push({set_number:exercise.sets.length+1,role:'work',planWeight:'',planReps:'',factWeight:'',factReps:'',rpe:''});
     }
     scheduleSave(app.selectedIndex);
     render();
@@ -7787,7 +7984,7 @@ window.ST = {
     var clip=app.clipboard,session=currentWorkout().sessions[Number(index)];
     if(!clip || clip.exerciseId!==String(id) || !session)return;
     var exercise=exerciseForDisplay(session,id);if(!exercise)return;
-    rememberUndo();materializeExercise(session,exercise);exercise.sets=StrengthJournalModel.pastePlan(exercise.sets,clip.sets);app.clipboard=null;scheduleSave(Number(index));render();
+    rememberUndo();materializeExercise(session,exercise);exercise.sets=StrengthJournalModel.pastePlan(exercise.sets,clip.sets);exercise.planCleared=false;exercise.planOrigin=clip.fromFact?'Скопирован факт':'Скопирован план';app.clipboard=null;scheduleSave(Number(index));render();
   },
 
 
@@ -7797,8 +7994,8 @@ window.ST = {
   if(!exercise || !exercise.sets[setIndex])return;
   var set=exercise.sets[setIndex];
   if(blank(set.planReps))return;
-  rememberUndo();materializeExercise(session,exercise);
-  if(StrengthJournalModel.completion(set)!=='neutral'){set.factWeight='';set.factReps='';set.completed=false;}
+  rememberUndo('изменение факта подхода');materializeExercise(session,exercise);
+  if(StrengthJournalModel.completion(set)!=='neutral'){set.factWeight='';set.factReps='';set.completed=false;set.rpe='';}
   else{set.factWeight=set.planWeight;set.factReps=set.planReps;set.completed=true;}
   trackGuidedFact(index,Number(set.factReps)>0);
   scheduleSave(index);renderWithoutViewportJump();
@@ -7808,7 +8005,7 @@ window.ST = {
   toggleSetRole:function(index,id,setIndex){
     var session=currentWorkout().sessions[index],exercise=exerciseForDisplay(session,id);
     if(!exercise || !exercise.sets[setIndex])return;
-    rememberUndo();materializeExercise(session,exercise);
+    rememberUndo('смена типа подхода');materializeExercise(session,exercise);
     exercise.sets[setIndex].role=exercise.sets[setIndex].role==='warmup'?'work':'warmup';
     scheduleSave(index);renderWithoutViewportJump();
   },
@@ -7884,7 +8081,7 @@ window.ST = {
         set.planWeight=row.w;set.planReps=row.r;
       });
       if(markGrowth)target.exercise.progressionEvidence=state.request.evidence;
-      if(changed)target.exercise.planCleared=false;
+      if(changed){target.exercise.planCleared=false;target.exercise.planOrigin='Расчёт прогрессии';}
       state.appliedSets=JSON.stringify(target.exercise.sets);
       state.applied=true;state.canApply=false;
       if(changed || markGrowth)scheduleSave(index);
@@ -7897,7 +8094,7 @@ window.ST = {
     if(!target || !target.exercise.sets.some(function(set){return !blank(set.planWeight)||!blank(set.planReps);}))return;
     rememberUndo();
     target.exercise.sets.forEach(function(set){set.planWeight='';set.planReps='';});
-    target.exercise.planCleared=true;
+    target.exercise.planCleared=true;target.exercise.planOrigin='';
     delete app.progressionPanels[target.key];
     scheduleSave(index);
     renderWithoutViewportJump();
@@ -7906,7 +8103,7 @@ window.ST = {
   addSet:function(id,index){
   index=index===undefined?app.selectedIndex:Number(index);
   var session=currentWorkout().sessions[index],exercise=exerciseForDisplay(session,id);if(!exercise)return;
-  rememberUndo();materializeExercise(session,exercise);exercise.sets.push({set_number:exercise.sets.length+1,planWeight:'',planReps:'',factWeight:'',factReps:'',rpe:'',completed:false});scheduleSave(index);renderWithoutViewportJump();
+  rememberUndo('добавление подхода');materializeExercise(session,exercise);exercise.sets.push({set_number:exercise.sets.length+1,role:'work',planWeight:'',planReps:'',factWeight:'',factReps:'',rpe:'',completed:false});scheduleSave(index);renderWithoutViewportJump();
 },
 
 
@@ -7916,7 +8113,7 @@ window.ST = {
   if(!exercise||exercise.sets.length<=1)return;
   var position=setIndex===undefined?exercise.sets.length-1:setIndex;
   if(!exercise.sets[position])return;
-  rememberUndo();materializeExercise(session,exercise);
+  rememberUndo('удаление подхода');materializeExercise(session,exercise);
   exercise.sets.splice(position,1);
   exercise.sets.forEach(function(set,i){set.set_number=i+1;});
   scheduleSave(index);renderWithoutViewportJump();
@@ -7963,19 +8160,23 @@ window.ST = {
   undo:function(){
     if(!app.undoStack.length){ return; }
     var before = cloneValue(currentWorkout().sessions);
-    app.redoStack.push({sessions:before,selectedIndex:app.selectedIndex,workoutType:app.workoutType});
-    restoreUndo(app.undoStack.pop());
+    const snapshot=app.undoStack.pop();
+    app.redoStack.push({sessions:before,selectedIndex:app.selectedIndex,workoutType:app.workoutType,action:snapshot.action});
+    restoreUndo(snapshot);
     persistUndoDelta(before);
     render();
+    showDeliveryNotice('Отменено · '+snapshot.action);
   },
 
   redo:function(){
     if(!app.redoStack.length){ return; }
     var before = cloneValue(currentWorkout().sessions);
-    app.undoStack.push({sessions:before,selectedIndex:app.selectedIndex,workoutType:app.workoutType});
-    restoreUndo(app.redoStack.pop());
+    const snapshot=app.redoStack.pop();
+    app.undoStack.push({sessions:before,selectedIndex:app.selectedIndex,workoutType:app.workoutType,action:snapshot.action});
+    restoreUndo(snapshot);
     persistUndoDelta(before);
     render();
+    showDeliveryNotice('Повторено · '+snapshot.action);
   },
 
   retrySave:function(){
@@ -8022,6 +8223,7 @@ window.ST = {
 
 
   deleteSession:function(index){
+    if(app.journalView!=='workouts')return;
     index=index===undefined?app.selectedIndex:Number(index);
     var session=currentWorkout().sessions[index];
     if(!session||app.creatingSession||!app.workouts[app.workoutType]||hasSaveConflict())return;
@@ -8033,9 +8235,10 @@ window.ST = {
     var session=app.modal&&app.modal.type==='deleteWorkout'&&modalWorkout();
     if(!session||app.creatingSession||hasSaveConflict())return;
     var sessions=currentWorkout().sessions;
-    rememberUndo();
+    rememberUndo('удаление тренировки');
     cancelPendingSaveForSession(session);
     sessions.splice(sessions.indexOf(session),1);
+    if(guidedActive?.id===session.session_id)guidedActive=null;
     app.modal=null;
     selectLatestTemplateSession();
     deleteSessionNow(session);
@@ -8046,7 +8249,7 @@ window.ST = {
   removeExerciseFromChessboard:function(index,id){
     var day=currentWorkout().sessions[index],exercise=day&&findExercise(day,id);
     if(!exercise||hasSaveConflict())return;
-    if(StrengthJournalModel.hasFact(exercise)||exercise.sets.some(function(set){return set.completed;})||
+    if(exerciseHasPlan(exercise)||StrengthJournalModel.hasFact(exercise)||exercise.sets.some(function(set){return set.completed;})||
       String(exercise.note||'').trim()||String(exercise.coachNote||'').trim()){
       ST.openExerciseRemoval(index,id);
       return;
@@ -8058,14 +8261,7 @@ window.ST = {
     var modal={type:'journalExerciseRemoval',sessionId:day.session_id,exerciseId:id,returnOverview:app.modal?.type==='workoutOverview'?app.modal:null};
     app.modal=modal;
     renderWithoutViewportJump();
-    root.querySelector('.st-removal-options button:not([disabled]),[role="alertdialog"] .st-modal-actions button')?.focus({preventScroll:true});
-    var type=removalTemplateType(day);
-    if(!modal.returnOverview&&!app.workouts[type]&&!Object.hasOwn(app.templateCatalogIds,type)&&
-        app.templates.some(function(template){return template.active!==false&&Number(template.workout_type)===type;})){
-      ensureTemplate(type).then(function(){
-        if(app.modal===modal&&app.workoutType!==type&&!app.allExercises)renderWithoutViewportJump();
-      }).catch(function(error){if(app.modal===modal)showDeliveryNotice(error.message,true);});
-    }
+    root.querySelector('.st-modal-actions button')?.focus({preventScroll:true});
   },
   removeJournalDayExercise:function(){
     var day=modalWorkout(),id=app.modal.exerciseId;
@@ -8073,19 +8269,6 @@ window.ST = {
     app.modal=app.modal.returnOverview||null;
     removeExerciseFromWorkout(day,id);
   },
-  removeJournalTemplateExercise:function(){
-    var modal=app.modal;
-    if(modal?.type!=='journalExerciseRemoval'||hasSaveConflict())return;
-    var day=modalWorkout();if(!day)return;
-    var type=removalTemplateType(day);
-    ensureJournalTemplates().then(function(){
-      if(app.modal!==modal||!templateBoardReady()||hasSaveConflict())return;
-      var lists=templateBoardLists();if(!lists[type]||!lists[type].includes(modal.exerciseId))return;
-      lists[type]=lists[type].filter(function(id){return id!==modal.exerciseId;});
-      app.modal=null;applyTemplateBoardLists(lists,false,true);renderWithoutViewportJump();
-    }).catch(function(error){showDeliveryNotice(error.message,true);});
-  },
-
   openSessionExercise:function(index){
     var day=currentWorkout().sessions[index];if(!day||hasSaveConflict())return;
     if(day.guidedPreview){warnWorkoutDate(index);return;}
@@ -8153,11 +8336,11 @@ window.ST = {
       day.guidedSourceId=source?.session_id;
       app.guidedPreviewId=day.session_id;
       if(!source||futureQueueSession(source))projectGuidedPlans(day);
-      if(day.exercises.some(exercise=>!exerciseHasPlan(exercise))){
+      if(day.exercises.some(needsGuidedPlan)){
         let timeout;
         const response=await Promise.race([
           requestProgression({action:'calculateProgression',mode:'guided',date,
-            exercises:day.exercises.filter(exercise=>!exerciseHasPlan(exercise)).map(exercise=>({
+            exercises:day.exercises.filter(needsGuidedPlan).map(exercise=>({
               id:exercise.id,roles:exercise.sets.map(set=>set.role==='warmup'?'warmup':'work')
             }))},generation).catch(()=>null),
           new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),2500);})
@@ -8192,7 +8375,18 @@ window.ST = {
     const sessions=currentWorkout().sessions;
     const preview=sessions.find(day=>day.session_id===app.guidedPreviewId);
     if(!preview?.guidedPreview)return;
-    const source=sessions.find(day=>day.session_id===preview.guidedSourceId);
+    let source=sessions.find(day=>day.session_id===preview.guidedSourceId);
+    // Keep an explicitly previewed queue entry. A calculated preview may be
+    // superseded by a real appointment that was not eligible until date selection.
+    if(!preview.guidedSourceId&&date!==todayKey()){
+      const type=preview.workoutType;
+      const match=sessions[nextGuidedSession(type,date,guidedTemplateCatalog(type,date),true)];
+      if(match?.date===date){
+        source=match;
+        preview.exercises=cloneValue(match.exercises);
+        guidedPlan(sessions.indexOf(preview),null,true,date);
+      }
+    }
     if(preview.guidedSourceId&&(!source||guidedSessionHasFact(source)||source.guidedFinishedAt!=null||source.timerFinishedAt!=null)){
       modal.error='Этот план уже изменён. Откройте шаблон заново.';
       renderWithoutViewportJump();
@@ -8210,7 +8404,7 @@ window.ST = {
       app.journalPendingIds.add(day.session_id);
       app.creatingSession=day.session_id;
     }
-    if(day.guidedOpenedAt==null||day.guidedOriginalDate===null)day.guidedOriginalDate=day.date;
+    if(day.guidedOpenedAt==null||day.guidedOriginalDate==null)day.guidedOriginalDate=day.date;
     day.date=date;
     day.guidedOpenedAt=Date.now();
     day.guidedLastFactAt=null;
@@ -8245,7 +8439,7 @@ window.ST = {
     if(app.modal?.type!=='workoutTime'||app.modal.timeEditor.mode!=='guidedFinish'||
         !day||day.session_id!==guidedActive?.id||hasSaveConflict())return;
     rememberUndo();
-    day.actualDuration=null;
+    day.actualDuration=null;day.durationSource=null;
     closeGuidedWorkout(false,true);
   },
   cancelGuidedWorkout:function(confirmed){
@@ -8253,7 +8447,7 @@ window.ST = {
     const day=modalWorkout();
     if(!day||day.session_id!==guidedActive?.id)return;
     const mode=app.modal.timeEditor.mode;
-    if(!confirmed&&mode==='guidedFinish'&&guidedSessionHasFact(day)){
+    if(!confirmed&&mode==='guidedFinish'&&!emptyGuidedWorkout(day)){
       app.modal.timeEditor.mode='guidedCancel';
       renderWithoutViewportJump();
       root.querySelector('.st-modal-actions button')?.focus({preventScroll:true});
@@ -8264,7 +8458,7 @@ window.ST = {
     day.exercises.forEach(exercise=>exercise.sets.forEach(set=>{
       set.factWeight='';set.factReps='';set.rpe='';set.completed=false;
     }));
-    day.actualDuration=null;
+    day.actualDuration=null;day.durationSource=null;
     day.timerStartedAt=null;
     day.timerFinishedAt=null;
     resetGuidedOpening(day);
@@ -8416,7 +8610,7 @@ window.ST = {
       return;
     }
 
-    rememberUndo();
+    rememberUndo(field.endsWith('Weight')?'изменение веса':'изменение повторов');
     materializeExercise(currentWorkout().sessions[index],ex);
 
     var previousValue=ex.sets[setIndex][field];
@@ -8427,6 +8621,12 @@ window.ST = {
       :
       Number(String(value).replace(',', '.'));
 
+    if(field==='factReps'&&!StrengthJournalModel.performed(ex.sets[setIndex])){
+      ex.sets[setIndex].rpe='';ex.sets[setIndex].completed=false;
+    }
+    if(field==='planWeight'||field==='planReps'){
+      ex.planCleared=false;ex.planOrigin='План изменён вручную';
+    }
     if((field==='factReps'||field==='factWeight')&&previousValue!==ex.sets[setIndex][field]){
       trackGuidedFact(index,Number(ex.sets[setIndex].factReps)>0);
     }
@@ -8458,6 +8658,12 @@ window.ST = {
 
     }
 
+    const set=findExercise(currentWorkout().sessions[index],id)?.sets[setIndex];
+    if(!set||(!StrengthJournalModel.performed(set)&&blank(set.rpe))){
+      event.currentTarget.closest('.st-grid-set')?.querySelector('[data-field="factReps"]')?.focus();
+      showDeliveryNotice('Сначала укажите повторы или нажмите галочку, если выполнили по плану.',false,true);
+      return;
+    }
     var rect =
       event.currentTarget
         .getBoundingClientRect();
@@ -8526,11 +8732,9 @@ window.ST = {
         m.id
       );
 
-    if(!ex){
-      return;
-    }
+    if(!ex?.sets[m.setIndex]||(value!==''&&!StrengthJournalModel.performed(ex.sets[m.setIndex])))return;
 
-    rememberUndo();
+    rememberUndo('изменение RPE');
     materializeExercise(currentWorkout().sessions[m.index],ex);
 
     ex.sets[

@@ -238,8 +238,8 @@ test('All hides empty workouts in both views and keeps plans, fact and notes',()
  assert.deepEqual(journalLayout(input).indices,[0,1,3,4,6,7]);
  input.compact=true;
  const layout=journalLayout(input);
- assert.deepEqual(layout.indices,[0,1,7,3,4,6]);
- assert.deepEqual(layout.rows.find(row=>row.item.exercise_id==='legs').indices,[7,4]);
+ assert.deepEqual(layout.indices,[0,1,3,4,6,7]);
+ assert.deepEqual(layout.rows.find(row=>row.item.exercise_id==='legs').indices,[4,7]);
  assert.deepEqual(layout.rows.find(row=>row.item.exercise_id==='press').indices,[0,3,6]);
  assert.deepEqual(layout.rows.find(row=>row.item.exercise_id==='curl').indices,[0,1,3,4]);
  assert.deepEqual(input.sessions,before,'hiding empty cards never changes the stored workouts');
@@ -343,4 +343,15 @@ test('compact template rows include actuals from other templates, including olde
   assert.deepEqual(compact.rows.map(row=>row.item.exercise_id),['press','curl']);
   assert.deepEqual(compact.rows.find(row=>row.item.exercise_id==='curl').indices,[1,3,0]);
   assert(!compact.indices.includes(4),'A plan for another template does not appear as a performance');
+});
+
+test('a missing date between two numbered days stays in place in all views when only reps change',()=>{
+ const input=journalFixture();
+ input.sessions=[35,36,37].map((number,i)=>({number,session_id:String(number),workoutType:1,
+   date:i===1?'':'2026-12-'+(10+i),exercises:[{id:'press',sets:[{planReps:8}]}]}));
+ for(const reps of [8,'',8]){
+   input.sessions[1].exercises[0].sets[0].factReps=reps;
+   assert.deepEqual(workoutLayout(input.sessions).indices,[0,1,2]);
+   for(const compact of [false,true])assert.deepEqual(journalLayout({...input,templateOnly:!compact,compact}).indices,[0,1,2]);
+ }
 });

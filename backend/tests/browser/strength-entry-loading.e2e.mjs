@@ -410,8 +410,16 @@ for(const [width,mode,failure] of cases){
    const otherTemplateCard=page.locator('.st-workout-stack > article[data-session-index="'+otherTemplateIndex+'"]');
    await otherTemplateCard.locator('.st-card-delete').click();
    const removal=page.getByRole('dialog',{name:'Удалить упражнение'});
-   await removal.locator('.st-remove-template:enabled').waitFor();
-   assert(reads.some(query=>query.catalog_only==='1'&&query.type==='1'),'opening a cross-template action loads its catalogue');
+   await removal.getByRole('button',{name:'Удалить из тренировки'}).waitFor();
+   assert.equal(await removal.getByRole('button',{name:'Удалить из шаблона'}).count(),0);
+   assert(!reads.some(query=>query.catalog_only==='1'&&query.type==='1'),'removing a workout exercise does not fetch another template');
+   await removal.getByRole('button',{name:'Закрыть',exact:true}).click();
+   const plannedIndex=await dates.locator('[data-workout-id="scale-11"]').locator('..').getAttribute('data-session-index');
+   const planned=page.locator('.st-workout-stack > article[data-session-index="'+plannedIndex+'"]');
+   assert.equal(await planned.locator('[data-field="factReps"]').first().inputValue(),'');
+   assert.equal(await planned.locator('[data-field="planReps"]').first().inputValue(),'10');
+   await planned.locator('.st-card-delete').click();
+   await removal.getByRole('button',{name:'Удалить из тренировки'}).waitFor();
    await removal.getByRole('button',{name:'Закрыть',exact:true}).click();
    async function expectOrangeMode(mode){
     const active=page.locator('.st-journal-mode-buttons .st-mode-tool[aria-pressed=true]');

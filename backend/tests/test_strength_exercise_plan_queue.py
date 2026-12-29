@@ -326,3 +326,38 @@ def test_corrupt_old_note_and_id_do_not_block_template_edit():
     restored, _ = reconcile_exercise_queue(updated, detached, before={LOWER: []}, after={LOWER: [DEADLIFT]})
     assert plan(by_id(restored, "valid"), DEADLIFT) == prescribed(40, 8)
     assert "Старое значение" in by_id(restored, "valid")["exercises"][0]["note"]
+
+
+def test_partial_plan_fills_only_missing_cells_and_respects_cleared_slots():
+    manual = session("first", UPPER, [card(BENCH, 0), card(LEG_PRESS, 77)])
+    manual["exercises"].append({**card(DEADLIFT), "plan_cleared": True})
+    donor = session("second", LOWER, [card(DEADLIFT, 80, 8)])
+    updated, detached = reconcile_exercise_queue(
+        [manual, donor], [], priority_id="first",
+        fill_preview=True, started_exercises=[card(BENCH, 45, 10), card(LEG_PRESS, 90, 8), manual["exercises"][-1]],
+    )
+    assert plan(by_id(updated, "first"), BENCH) == prescribed(0, 10)
+    assert plan(by_id(updated, "first"), LEG_PRESS) == prescribed(77, 8)
+    assert plan(by_id(updated, "first"), DEADLIFT)[-1] == ("work", "", "")
+    assert plan(by_id(updated, "second"), DEADLIFT) == prescribed(80, 8)
+    assert not detached
+
+
+@pytest.mark.parametrize("mismatch", [{"set_number": 3}, {"role": "warmup"}])
+def test_queue_does_not_fill_a_different_slot(mismatch):
+    first = session("first", UPPER, [card(BENCH, 77)])
+    proposal = card(BENCH, 90, 8)
+    proposal["sets"][1].update(mismatch)
+    updated, _ = reconcile_exercise_queue([first], [], priority_id="first", fill_preview=True, started_exercises=[proposal])
+    assert plan(by_id(updated, "first"), BENCH) == prescribed(77, "")
+
+
+def test_calendar_does_not_mix_partial_prescription_with_the_next_plan():
+    first = session("first", UPPER, [card(BENCH, 100)])
+    second = session("second", LOWER, [card(BENCH, 20, 20)], created="2026-12-01T11:00:00Z")
+    updated, detached = reconcile_exercise_queue(
+        [first, second], [], priority_id="second", started_exercises=second["exercises"],
+    )
+    assert plan(by_id(updated, "second"), BENCH) == prescribed(100, "")
+    assert plan(by_id(updated, "first"), BENCH) == prescribed(20, 20)
+    assert not detached

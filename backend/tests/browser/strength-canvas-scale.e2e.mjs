@@ -24,7 +24,7 @@ for(const width of (process.env.QA_WIDTHS?process.env.QA_WIDTHS.split(',').map(N
  const state={selected_type:1,version:1,workout_types:[{workout_type:1,title:'Верх',active:true,sort_order:1}],
   exercise_catalog:guides.map((g,i)=>({exercise_id:g.code,exercise_name:g.name,full_name:g.full_name,active:true,source:'base',sort_order:i+1,guide:g.guide})),
   sessions,session_exercises:sessions.flatMap(s=>guides.map((g,i)=>({session_id:s.session_id,exercise_id:g.code,exercise_name:g.name,sort_order:i+1}))),
-  sets:sessions.flatMap(s=>guides.flatMap(g=>Array.from({length:4},(_,i)=>({session_id:s.session_id,exercise_id:g.code,set_number:i+1,role:i?'work':'warmup',plan_weight:35,plan_reps:15,fact_weight:'',fact_reps:'',rpe:''}))))};
+  sets:sessions.flatMap(s=>guides.flatMap(g=>Array.from({length:4},(_,i)=>({session_id:s.session_id,exercise_id:g.code,set_number:i+1,role:i?'work':'warmup',plan_weight:35,plan_reps:15,fact_weight:35,fact_reps:15,rpe:''}))))};
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());if(url.hostname!=='127.0.0.1')return route.abort();
   if(['/scale-fixture','/training'].includes(url.pathname))return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#f5f5f7}main{max-width:1420px;margin:auto}</style><main><script>window.EdabalansIdentity={source:"native",email:"scale@example.test"};window.EdabalansAppContext='+JSON.stringify(managed?{mode:'admin',targetUserId:'fixture',accountUrl:'/lk'}:{accountUrl:'/lk'})+';</script>'+html+'</main>'});
@@ -64,6 +64,18 @@ for(const width of (process.env.QA_WIDTHS?process.env.QA_WIDTHS.split(',').map(N
    assert(Math.abs(sizes[scale][dimension]-sizes[100][dimension]*scale/100)<(dimension==='height'?4:2),`${engine} ${width} ${view} ${dimension} scales once at${scale}: ${JSON.stringify(sizes)}`);
   assert(sizes[60].capacity>sizes[100].capacity*1.6,'60% reveals more workouts horizontally');
   assert(sizes[60].height<sizes[100].height*.62,'60% reveals more exercises vertically');
+  const anchor=await page.evaluate(()=>{
+    ST.setScale(100);
+    const axis=document.querySelector('[data-axis]');
+    axis.scrollLeft=(axis.scrollWidth-axis.clientWidth)*.4;
+    axis.scrollTop=150;
+    const before=[axis.scrollLeft+axis.clientWidth/2,axis.scrollTop];
+    ST.setScale(125);
+    const after=document.querySelector('[data-axis]');
+    return [before,[after.scrollLeft+after.clientWidth/2,after.scrollTop]];
+  });
+  assert(anchor[0].every((v,i)=>Math.abs(anchor[1][i]-1.25*v)<=2),'zoom preserves both axes in the middle of history');
+  await page.evaluate(()=>{const axis=document.querySelector('[data-axis]');axis.scrollLeft=axis.scrollWidth;axis.scrollTop=0;});
   let dateBase,tutorialBase;
   for(const scale of [100,60,150]){
    await page.evaluate(scale=>ST.setScale(scale),scale);

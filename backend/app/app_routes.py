@@ -2036,6 +2036,7 @@ def strength_payload(db: Session, state: StrengthState, user_id: uuid.UUID, work
             "date_inferred": workout.get("date_inferred") is True,
             "date_unknown": workout.get("date_unknown") is True,
             "actual_duration_minutes": workout.get("actual_duration_minutes"),
+            "duration_source": workout.get("duration_source"),
             "timer_started_at": workout.get("timer_started_at"),
             "timer_finished_at": workout.get("timer_finished_at"),
             "guided_opened_at": workout.get("guided_opened_at"),
@@ -2234,9 +2235,16 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
             workout = strength_payload(db, state, user.id, int(body.get("workout_type") or 1))
             payload = {"ok": True, "workout": workout, "version": state.version}
         elif action == "saveSession":
+            # A different account may have signed in since the editor loaded.
+            if "expected_user_id" in body and body["expected_user_id"] != str(user.id):
+                raise ValueError("STRENGTH_STATE_CONFLICT")
             workout_type = int(body.get("workout_type") or 0)
             session = body.get("session") or {}
             actual_minutes = session.get("actual_duration_minutes")
+            if session.get("duration_source") not in (None, "confirmed", "activity"):
+                raise ValueError("INVALID_WORKOUT_TIMER")
+            if "actual_duration_minutes" in session and actual_minutes is None:
+                session["duration_source"] = None
             if actual_minutes is not None and (type(actual_minutes) is not int or not 1 <= actual_minutes <= 1440):
                 raise ValueError("Укажите фактическое время от 1 до 1440 минут")
             state = db.scalar(
@@ -2304,7 +2312,7 @@ async def strength_legacy(request: Request, db: Session = Depends(get_db)) -> JS
                                          "date": "", "source": "app", "exercises": [], "created_at": datetime.now(timezone.utc).isoformat()})
                     workouts, detached = reconcile_exercise_queue(
                         workouts, queue_plans(state.hidden_exercises or []), priority_id=session_id,
-                        started_exercises=prepared
+                        started_exercises=prepared, fill_preview=session.get("guided_opened_at") is not None
                     )
                     state.hidden_exercises = store_queue_plans(state.hidden_exercises or [], detached)
                     session["exercises"] = next(w["exercises"] for w in workouts if str(w["session_id"]) == session_id)

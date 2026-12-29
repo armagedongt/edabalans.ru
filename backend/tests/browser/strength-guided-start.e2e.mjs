@@ -34,6 +34,25 @@ const fillScenario={...queueScenario,label:'only missing exercise is calculated 
 const editorScenario={...queueScenario,width:390,editor:true};
 const concurrentScenario={label:'plan input during creation survives canonical queue response',width:1440,concurrent:true};
 const scenarios=queueAudit?[queueAudit==='editor'?editorScenario:queueAudit==='fill'?fillScenario:queueAudit==='concurrent'?concurrentScenario:queueScenario]:[
+  {label:'empty finish reopens the same queued plan',width:390,emptyFinish:true,expected:'prepared',drafts:[
+    {...draft('prepared',null),queued_plan:true},
+  ]},
+  {label:'future date resolves a prepared session instead of duplicating',width:390,resolveDate:true,expected:'tomorrow',date:'2026-12-17',
+    drafts:[{...draft('sooner',35,tomorrow,14),weight:75,queued_plan:true,created_at:today+'T08:00:00Z'},
+    {...draft('tomorrow',36,'2026-12-17',17),weight:92,queued_plan:true,created_at:today+'T09:00:00Z'}]},
+  {label:'fill missing reps without changing manual weight',width:390,partial:true,expected:'partial-plan',
+    drafts:[{...draft('partial-plan',36,'',''),weight:77,queued_plan:true}]},
+  {label:'progression fills only missing cells',width:390,partial:true,progress:true,expected:'partial-plan',
+    drafts:[{...draft('partial-plan',36,'',''),weight:77,queued_plan:true}]},
+  {label:'draft recovery client',width:390,recovery:true},
+  {label:'draft recovery coach',width:1440,manager:true,recovery:true},
+  {label:'slow start cannot overwrite a quick return to queue',width:390,slowStart:true,expected:'slow',drafts:[
+    {...draft('slow',null),queued_plan:true}
+  ]},
+  {label:'clear and blank warmup remain blank',width:390,cleared:true,expected:'cleared',drafts:[
+    {...draft('cleared',null,'',''),queued_plan:true},
+    {...draft('regular',null,'',9),exercises:['bench'],queued_plan:true,created_at:today+'T13:00:00Z'}
+  ]},
   {label:'incomplete',width:320, expected:null, active:'incomplete', legacy:true},
   {label:'reuse',width:1440, expected:'valid', drafts:[draft('valid',7)]},
   {label:'an unfinished opening keeps its chosen date after midnight',width:390, expected:'overnight', overnight:true, drafts:[
@@ -62,6 +81,7 @@ const scenarios=queueAudit?[queueAudit==='editor'?editorScenario:queueAudit==='f
     {...draft('first-queued',null,'',14),queued_plan:true,created_at:today+'T09:30:00Z',exercises:['bench'],removed_exercise_ids:['pull']},
   ]},
   {label:'switch',width:350, expected:null, active:'other'},
+  {label:'switch',width:390,expected:null,active:'other',weightOnly:true},
   {label:'play loads the other template for subsequent journal use',width:390,type:2,expected:'ready-second',drafts:[
     {...draft('ready-second',12),workout_type:2,exercises:catalogue[2],queued_plan:true,created_at:today+'T10:00:00Z'},
   ]},
@@ -100,22 +120,22 @@ try{
     const page=await browser.newPage({viewport:{width:scenario.width,height:900},timezoneId:'Europe/Moscow',deviceScaleFactor:2,
       isMobile:mobile,hasTouch:mobile});
     const writes=[],errors=[];
-    let energyReads=0,releaseCreation;
+    let energyReads=0,releaseCreation,switched=false;
     const creationGate=new Promise(resolve=>{releaseCreation=resolve;});
     const workoutPayload=(type,initial,version)=>({selected_type:type,version,workout_types:templates,
       ...(initial&&scenario.type!==3?{template_catalog_ids:catalogue}:{}),
       exercise_catalog:[...new Set(Object.values(catalogue).flat())].map(id=>({...exercise(id),active:catalogue[type].includes(id)})),
       sessions:rows.map(({exercises,fact,plan,weight,perExercise,...day})=>({source:'app',...day,guided_opened_at:day.guided_opened_at??(day.session_id===scenario.active?opened:null)})),
-      session_exercises:rows.flatMap(day=>day.exercises.map((id,i)=>({...exercise(id),session_id:day.session_id,sort_order:i+1}))),
-      sets:rows.flatMap(day=>day.exercises.map(id=>({session_id:day.session_id,exercise_id:id,set_number:1,
+      session_exercises:rows.flatMap(day=>day.exercises.map((id,i)=>({...exercise(id),session_id:day.session_id,sort_order:i+1,plan_cleared:scenario.cleared&&day.session_id==='cleared'&&id==='bench'}))),
+      sets:rows.flatMap(day=>day.exercises.map(id=>({session_id:day.session_id,exercise_id:id,set_number:1,role:scenario.cleared&&id==='pull'?'warmup':'work',
         plan_weight:day.perExercise?.[id]?.weight??day.weight??(day.plan===''?'':30),plan_reps:day.perExercise?.[id]?.reps??day.plan??8,
-        fact_weight:day.fact&&id==='bench'?32:'',fact_reps:day.fact&&id==='bench'?(day.session_id==='example'?25:9):''})))});
+        fact_weight:scenario.weightOnly&&day.session_id==='other'?50:day.fact&&id==='bench'?32:'',fact_reps:day.fact&&id==='bench'?(day.session_id==='example'?25:9):''})))});
     page.on('pageerror',error=>errors.push(error.message));
     await page.clock.setFixedTime(new Date(today+'T12:00:00Z'));
     await page.route(origin+'/**',async route=>{
       const url=new URL(route.request().url());
       if(url.pathname==='/training')return route.fulfill({contentType:'text/html; charset=utf-8',body:
-        '<meta name="viewport" content="width=device-width,initial-scale=1"><script>window.EdabalansIdentity={source:"native",email:"guided@example.test"};window.EdabalansAppContext={nativeManager:'+Boolean(scenario.manager)+'};</script>'+html});
+        '<meta name="viewport" content="width=device-width,initial-scale=1"><script>window.EdabalansIdentity={source:"native",email:"guided@example.test"};window.EdabalansAppContext='+JSON.stringify({nativeManager:!!scenario.manager,...(scenario.recovery&&scenario.manager?{mode:'admin',targetUserId:user.user_id}:{})})+';</script>'+html});
       if(url.pathname==='/api/apps/strength'){
         const request=route.request();
         if(request.method()==='POST'){
@@ -123,9 +143,17 @@ try{
           if(body.action==='calculateProgression'){
             if(scenario.legacy||scenario.type===4)return route.abort();
             if(scenario.type===3)return;
-            return route.fulfill({json:{ok:true,version:body.version,plans:{}}});
+            return route.fulfill({json:{ok:true,version:body.version,plans:scenario.progress?{
+              bench:{application:{rows:[{w:88,r:13}]},result:{changed:[0]},request:{evidence:[]}}
+            }:{}}});
           }
           writes.push(body);
+          if(scenario.slowStart&&body.action==='saveSession'&&writes.length===1){
+            await creationGate;
+            const source=rows.find(row=>row.session_id==='slow');
+            Object.assign(source,{date:today,session_number:36,guided_opened_at:body.session.guided_opened_at});
+            return route.fulfill({json:{ok:true,version:2,session:{...body.session,session_number:36},workout:workoutPayload(1,true,2)}});
+          }
           if(scenario.concurrent&&body.action==='saveSession'&&writes.length===1){
             await creationGate;
             rows.push({...body.session,workout_type:body.workout_type,exercises:body.session.exercises.map(item=>item.exercise_id),
@@ -163,7 +191,7 @@ try{
         const type=Number(url.searchParams.get('type'))||1;
         if(scenario.type===type&&type>=3)return route.fulfill({status:503,json:{ok:false,error:'Тестовый сбой каталога'}});
         const workout=workoutPayload(type,url.searchParams.has('initial'),writes.length+1);
-        return route.fulfill({json:{ok:true,user,workout}});
+        return route.fulfill({json:{ok:true,user:switched?{...user,user_id:'second-client'}:user,workout}});
       }
       if(!url.pathname.startsWith('/assets/'))return route.fulfill({status:404});
       const relative=url.pathname.slice('/assets/'.length);
@@ -176,6 +204,61 @@ try{
     await page.goto(origin+'/training');
     const toolbar=page.locator('.st-session-toolbar');
     await toolbar.waitFor();
+    if(scenario.recovery){
+      const sessionIndex=Number(await page.locator('.st-session-number[data-workout-id="partial"]').first().locator('..').getAttribute('data-session-index'));
+      assert.equal(await page.locator('.st-plan-label[title]').count()>0,!!scenario.manager);
+
+      if(!scenario.manager)await page.locator('#strength-app').dispatchEvent('edabalans:client-picker-mounted');
+
+      const key=await page.evaluate(index=>{
+        ST.changeField(index,'bench',0,'planWeight',77);
+        ST.completeSet(index,'bench',0);
+        ST.completeSet(index,'bench',0);
+        const button=document.querySelector('article[data-session-index="'+index+'"][data-exercise-id="bench"] .st-rpe-button');
+        button.click();
+        ST.setRpe(8);
+        return Object.keys(localStorage).find(k=>k.startsWith('edabalans-strength-sets-v1:'));
+      },sessionIndex);
+      assert(key.includes((scenario.manager?'managed:':'self:')+'guided-fixture:'));
+      await page.evaluate(key=>{
+        localStorage.setItem(key.replace('guided-fixture','second-client'),localStorage.getItem(key));
+        localStorage.removeItem(key);
+      },key);
+      await page.reload();await toolbar.waitFor();
+      const restore=page.getByRole('alertdialog',{name:'Восстановить несохранённые подходы?'});
+      assert.equal(await restore.count(),0,'another account never offers this draft');
+      await page.evaluate(key=>{
+        localStorage.setItem(key,localStorage.getItem(key.replace('guided-fixture','second-client')));
+      },key);
+      const idle=rows.find(row=>row.session_id==='partial');
+      if(!scenario.manager)Object.assign(idle,{guided_opened_at:opened,timer_started_at:opened,guided_last_fact_at:opened+60000});
+      await page.reload();await restore.waitFor();
+      if(!scenario.manager){
+        assert.equal(writes.length,0,"idle auto-finish must wait for the recovery decision");
+        delete idle.guided_opened_at;delete idle.timer_started_at;delete idle.guided_last_fact_at;
+      }
+      assert.equal(writes.length,0);
+      const saved=page.waitForResponse(r=>r.request().method()==='POST');
+      await restore.getByRole('button',{name:'Восстановить',exact:true}).click();
+      const restored=(await saved).request().postDataJSON();
+      assert.equal(restored.target_user_id,scenario.manager?user.user_id:undefined);
+      assert.equal(restored.expected_user_id,user.user_id);
+      assert.equal(restored.session.exercises.find(ex=>ex.exercise_id==='bench').sets[0].plan_weight,77);
+      const set=restored.session.exercises.find(ex=>ex.exercise_id==='bench').sets[0];
+      assert.deepEqual([set.fact_weight,set.fact_reps,set.rpe,set.completed],[77,8,8,true]);
+      if(!scenario.manager)assert.equal(restored.session.guided_last_fact_at,opened+60000);
+      await page.waitForFunction(k=>!localStorage.getItem(k),key);
+      await page.evaluate(k=>localStorage.setItem(k,localStorage.getItem(k.replace('guided-fixture','second-client'))),key);
+      await page.reload();await toolbar.waitFor();
+      assert.equal(await restore.count(),0);
+      await page.getByText(/Журнал изменился.*77/).waitFor();
+      switched=true;
+      await page.evaluate(()=>ST.reloadCurrent());
+      await page.getByText(/Аккаунт изменился в другой вкладке/).waitFor();
+      assert.equal(await toolbar.count(),0);
+      assert.equal(writes.length,1);
+      assert.deepEqual(errors,[]);await page.close();continue;
+    }
     if(scenario.concurrent){
       await toolbar.locator('.st-template-select > summary').click();
       await page.getByRole('button',{name:'Добавить тренировку: Верх',exact:true}).click();
@@ -267,6 +350,7 @@ try{
     if(scenario.label==='switch'){
       await page.getByRole('button',{name:'Продолжить тренировку',exact:true}).click();
       await page.locator('.st-guided-workout .st-overview-template-caption').getByText('Ноги',{exact:true}).waitFor();
+      if(scenario.weightOnly)assert.equal(await page.locator('.st-guided-workout [data-field="factWeight"]').first().inputValue(),'50');
       assert.equal(await template.count(),0);
       assert.equal(writes.length,0);
       assert.deepEqual(errors,[]);
@@ -343,6 +427,17 @@ try{
     }else{
       await page.getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
     }
+    if(scenario.slowStart){
+      await page.locator('.st-guided-finish').click();
+      await page.locator('.st-time-skip').click();
+      await page.locator('.st-guided-workout').waitFor({state:'detached'});
+      const reset=page.waitForRequest(r=>r.method()==='POST'&&r.postDataJSON().session?.guided_opened_at===null);
+      releaseCreation();assert((await saved).ok());
+      const returned=(await reset).postDataJSON().session;
+      assert.equal(returned.date,'');assert.equal(returned.session_number,null);
+      assert.equal(returned.session_id,'slow');
+      assert.deepEqual(errors,[]);await page.close();continue;
+    }
     assert((await saved).ok());
     await page.locator('.st-guided-workout').waitFor();
     assert.equal(await page.locator('.st-guided-workout .st-overview-template-caption').textContent(),templates[type-1].title);
@@ -358,11 +453,58 @@ try{
     assert(sizes.aligned&&sizes.rpe>=43&&sizes.rpe<=53.5&&sizes.plan>=37.5,JSON.stringify(sizes));
     assert(Math.abs(sizes.fact-(sizes.row-104)/4)<0.5,'enlarging RPE preserves the fact columns');
     assert.deepEqual(await page.locator('.st-guided-workout input[data-field="planReps"]').evaluateAll(
-      fields=>fields.map(field=>field.value)),previewPlan);
+      fields=>fields.map(field=>field.value)),scenario.resolveDate?['17','17']:previewPlan);
     const start=writes[0];
     assert.equal(start.workout_type,type);
     assert.equal(start.session.date,scenario.date||today);
     assert.deepEqual(start.session.exercises.map(item=>item.exercise_id),exercises);
+    if(scenario.cleared){
+      assert.equal(start.session.session_id,'cleared');
+      assert.equal(start.session.exercises[0].plan_cleared,true);
+      assert(start.session.exercises.every(ex=>ex.sets[0].plan_reps===''));
+      assert.deepEqual(errors,[]);await page.close();continue;
+    }
+    if(scenario.partial){
+      assert.deepEqual(start.session.exercises.map(ex=>ex.sets[0].plan_reps),scenario.progress?[13,8]:[9,8]);
+      assert.equal(start.session.session_id,'partial-plan');
+      assert(start.session.exercises.every(ex=>ex.sets[0].plan_weight===77));
+      const first=page.locator('.st-guided-workout .st-grid-set').first();
+      await first.locator('.st-rpe-button').click();
+      assert.equal(await page.locator('.st-rpe-floating').count(),0);
+      assert(await first.locator('[data-field="factReps"]').evaluate(el=>document.activeElement===el));
+      await first.locator('.st-set-done').click();
+      await first.locator('.st-rpe-button').click();
+      await page.locator('.st-rpe-floating').waitFor();
+      for(const unset of ['check','manual']){
+        await page.locator('.st-rpe-floating').getByRole('button',{name:'RPE 8',exact:true}).click();
+        assert.equal(await first.locator('.st-rpe-button').textContent(),'8');
+        if(unset==='check')await first.locator('.st-set-done').click();
+        else {
+          await first.locator('[data-field="factReps"]').fill('');
+          await first.locator('[data-field="factReps"]').blur();
+        }
+        assert.equal(await first.locator('.st-rpe-button').textContent(),'—');
+        if(unset==='check'){
+          await first.locator('.st-set-done').click();
+          await first.locator('.st-rpe-button').click();
+        }
+      }
+      assert.deepEqual(errors,[]);await page.close();continue;
+    }
+    if(scenario.emptyFinish){
+      await page.locator('.st-guided-finish').click();
+      const reset=page.waitForRequest(r=>r.method()==='POST'&&r.postDataJSON().session?.guided_opened_at===null);
+      await page.locator('.st-time-skip').click();
+      const returned=(await reset).postDataJSON().session;
+      assert.equal(returned.date,'');assert.equal(returned.guided_finished_at,null);
+      assert.deepEqual(returned.exercises,start.session.exercises);
+      await page.locator('.st-guided-entry').click();await template.click();
+      await preview.locator('[data-field="factReps"]').first().click();
+      const again=page.waitForRequest(r=>r.method()==='POST'&&r.postDataJSON().session?.guided_opened_at!=null);
+      await page.getByRole('button',{name:'Выбрать сегодня',exact:true}).click();
+      assert.equal((await again).postDataJSON().session.session_id,'prepared');
+      assert.deepEqual(errors,[]);await page.close();continue;
+    }
     if(scenario.expected){
       assert.equal(start.session.session_id,scenario.expected);
       if(scenario.exerciseQueue){
