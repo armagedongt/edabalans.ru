@@ -1669,7 +1669,7 @@
 }
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261230-journal">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261230-board">
 <script src="/assets/strength-journal-model.js?v=20261229-order"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js?v=20261215-guided"></script>
@@ -3777,6 +3777,7 @@ function applyJournalScale(){
 function render(){
 
   if(app.mode==='client')discardClosedGuidedPreview();
+  if(app.boardClipboard&&!templatePageOpen())app.boardClipboard=null;
   rememberModalFocus();
   if(rememberJournalPosition)rememberJournalPosition();
   applyJournalScale();
@@ -4265,15 +4266,10 @@ function canToggleJournalProgression(){
   return isAdminJournal()&&app.canCoach&&app.canCalculateProgression;
 }
 function renderAdminMobileModes(){
-  const compact=app.journalView==='exercise';
-  const templateMode=compact?'training':app.journalView==='training'?'exercise':'training';
-  const label=compact?'По шаблону':app.journalView==='training'?'Сжато':'По шаблону';
   return '<div class="st-admin-mobile-modes" role="group" aria-label="Режим журнала">'+
-    '<button type="button" class="st-mode-tool" data-mobile-journal-mode="templates" data-compact="'+compact+
-    '" aria-pressed="'+(app.journalView!=='workouts')+'" aria-label="'+label+'" title="'+label+
-    '" onclick="ST.setJournalView(\''+templateMode+'\',false,this)">'+journalIcon(compact?'compact':'template')+'</button>'+
-    '<button type="button" class="st-mode-tool" data-mobile-journal-mode="workouts" aria-pressed="'+(app.journalView==='workouts')+
-    '" aria-label="По тренировкам" title="По тренировкам" onclick="ST.setJournalView(\'workouts\',false,this)">'+journalIcon('dumbbell')+'</button></div>';
+    Object.entries(journalModes).map(([id,mode])=>'<button type="button" class="st-mode-tool" data-mobile-journal-mode="'+id+
+      '" aria-pressed="'+(app.journalView===id)+'" aria-label="'+mode.title+'" title="'+mode.title+
+      '" onclick="ST.setJournalView(this.dataset.mobileJournalMode,false,this)">'+journalIcon(mode.icon)+'</button>').join('')+'</div>';
 }
 function renderJournalModeControls(){
   function choices(mobile){
@@ -5272,10 +5268,11 @@ function renderWorkoutTimer(day){
     if(day.date===todayKey()&&day.actualDuration==null&&day.timerFinishedAt==null)controls=action('start','Начать тренировку');
     controls+=action('manual',day.actualDuration==null?'Ввести время':'Изменить время');
   }
-  return '<div class="st-workout-timer"><span>Фактическое <strong>'+actual+'</strong></span><div class="st-workout-time-actions">'+controls+'</div></div>';
+  return {actual:'<div class="st-recorded-time"><span>Фактическое время<strong>'+actual+'</strong></span></div>',
+    actions:controls?'<div class="st-workout-time-actions">'+controls+'</div>':''};
 }
 function renderWorkoutEnergy(day){
-  var snapshot=app.energySnapshot;
+  var snapshot=app.energySnapshot,timer=renderWorkoutTimer(day);
   var result=workoutEnergyEstimate(day,true);
   var actual=day.actualDuration??'';
   var estimate='—',more='';
@@ -5291,16 +5288,17 @@ function renderWorkoutEnergy(day){
     if(MANAGED_TARGET&&APP_CONTEXT.nativeManager)link.searchParams.set('app_user',MANAGED_TARGET);
     else if(MANAGED_TARGET){link.pathname='/admin/metabolism';link.searchParams.set('user',MANAGED_TARGET);}
     else if(accountUser)link.searchParams.set('account_user',accountUser);
-    more='<div class="st-energy-metrics"><span>MET <strong>'+esc(StrengthEnergy.fmt(result.met))+'</strong></span>'+
+    more='<div class="st-energy-metrics"><span title="Интенсивность нагрузки">MET <strong>'+esc(StrengthEnergy.fmt(result.met))+'</strong></span>'+
       '<span data-energy-difference'+(difference?'':' hidden')+'>Разница <strong>'+difference+'</strong></span></div>'+
-      (result.kcal?'<div class="st-energy-kcal"><strong>'+result.kcal.total+' ккал</strong><span>За занятие '+result.kcal.active+' ккал · восстановление '+result.kcal.recovery+' ккал</span></div>':
+      (result.kcal?'<div class="st-energy-kcal"><span>Расход за тренировку и восстановление</span><strong>'+result.kcal.total+' ккал</strong><span>За занятие <b>'+result.kcal.active+' ккал</b></span><span>Восстановление <b>'+result.kcal.recovery+' ккал</b></span>'+
+        (result.kcal.total!==result.kcal.active+result.kcal.recovery?'<small>Итог округляется отдельно, поэтому сумма может отличаться.</small>':'')+'</div>':
         (result.fact?'<p><a href="'+esc(link.pathname+link.search)+'">Заполнить антропометрию в калькуляторе метаболизма</a>, чтобы увидеть калории.</p>':''));
   }
   return '<section class="st-workout-energy" aria-label="Время и расход"'+(snapshot?' data-rules-version="'+snapshot.version+'"':'')+
     (result?.seconds==null?'':' data-estimate-seconds="'+result.seconds+'"')+'>'+
     '<div class="st-energy-heading"><h3>Время и расход</h3><button class="st-overview-icon" type="button" aria-label="Правила расчёта времени и расхода" aria-expanded="'+(app.modal?.energyHelp===true)+'" onclick="ST.toggleEnergyHelp()">'+journalIcon('help')+'</button></div>'+
-    '<div class="st-energy-metrics"><span data-energy-estimate>Расчёт '+(result?.fact?'по факту':'по плану')+' <strong>'+estimate+'</strong></span>'+
-    '</div>'+renderWorkoutTimer(day)+
+    '<div class="st-workout-timer"><div class="st-time-comparison"><span data-energy-estimate>'+(result?.fact?'По подходам':'По плану')+'<strong>'+estimate+'</strong></span>'+
+    timer.actual+'</div>'+timer.actions+'</div>'+
     '<div class="st-energy-outcome">'+more+(app.modal?.energyHelp&&snapshot?'<div class="st-energy-explanation">'+energyExplanation(snapshot)+'<p>Разница с фактическим временем отражает темп и паузы. По ней не нужно сокращать отдых.</p></div>':'')+'</div></section>';
 }
 function updateOpenWorkoutEnergy(){
@@ -5591,29 +5589,54 @@ function bindJournalAxes(){
   resizeJournal=function(){sizeJournal();sync(position);scheduleWindow();};
 }
 
+function boardExerciseRow(type,item){
+  const id=esc(item.exercise_id),name=esc(exerciseDisplayName(item,item.exercise_name));
+  const pending=app.boardClipboard?.from===type&&app.boardClipboard.id===String(item.exercise_id);
+  return '<div class="st-template-exercise" data-board-exercise="'+id+'"'+(pending?' data-pending="'+app.boardClipboard.mode+'"':'')+'>'+
+    '<button type="button" class="st-template-drag" data-board-handle aria-grabbed="false" aria-label="Переместить '+name+'" title="Перетащите или используйте стрелки">⋮⋮</button>'+
+    '<span>'+exerciseNameHtml(item,item.exercise_name)+'</span>'+
+    '<button type="button" class="st-exercise-info st-template-info" data-exercise-id="'+id+'" onclick="ST.openExerciseInfo(this.dataset.exerciseId,'+type+')" aria-label="Информация об упражнении '+name+'">i</button>'+
+    '<div class="st-row-actions">'+
+    ['copy','cut'].map(mode=>{
+      const label=mode==='cut'?'Вырезать':'Копировать';
+      const svg=mode==='cut'?'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8 8l12 12M8 16 20 4"/>':'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v13h2"/>';
+      return '<button type="button" class="st-template-'+mode+'" data-exercise-id="'+id+'" data-mode="'+mode+'" onclick="ST.boardPick('+type+',this.dataset.exerciseId,this.dataset.mode)" aria-label="'+(mode==='cut'?label:'Скопировать')+' упражнение" aria-pressed="'+(pending&&app.boardClipboard.mode===mode)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+svg+'</svg>'+label+'</button>';
+    }).join('')+
+    '<button type="button" class="st-template-remove" data-exercise-id="'+id+'" onclick="ST.boardRemove('+type+',this.dataset.exerciseId)" aria-label="Убрать из шаблона" title="Убрать из шаблона">×</button></div></div>';
+}
+function boardClipboardAction(type,items){
+  const clip=app.boardClipboard;
+  if(!clip)return '';
+  const name=esc(exerciseDisplayName(catalogItemById(clip.id)||{exercise_name:clip.id}));
+  const duplicate=items.some(item=>String(item.exercise_id)===clip.id);
+  const label=type===clip.from?(clip.mode==='cut'?'Выберите, куда перенести':'Выберите, куда скопировать'):duplicate?'Уже в шаблоне':'Вставить';
+  return '<div class="st-board-transfer"><button type="button" class="st-template-paste" onclick="ST.boardPaste('+type+')" '+(duplicate?'disabled':'')+'>'+label+'<small>'+name+'</small></button>'+
+    '<button type="button" onclick="ST.cancelBoardPick()" aria-label="Отменить выбор упражнения">×</button></div>';
+}
 function renderTemplateManager(){
   var active=app.templates.filter(function(t){return t.active!==false&&t.hidden!==true;}).concat(app.templates.filter(function(t){return t.active!==false&&t.hidden===true;}));
   var ready=typeof StrengthTemplateBoard!=='undefined'&&templateBoardReady();
-  var actions=historyButtons(true,ready)+'<div class="st-template-board-actions"><span id="st-template-board-status" role="status"></span><button class="st-modal-btn st-template-board-create" '+(!ready?'disabled':'')+' onclick="ST.addTemplate()">＋ Шаблон</button>'+
+  var actions='<button type="button" class="st-board-help" aria-label="Как редактировать шаблоны" onclick="ST.boardHelp()">'+journalIcon('help')+'</button>'+historyButtons(true,ready)+'<div class="st-template-board-actions"><span id="st-template-board-status" role="status"></span><button class="st-modal-btn st-template-board-create" '+(!ready?'disabled':'')+' onclick="ST.addTemplate()">＋ Шаблон</button>'+
     '</div>';
   var html='<section class="st-template-page" aria-label="Редактирование шаблонов">'+
-    renderInternalHeader('Редактирование шаблонов',{template:true,close:true,actions:actions})+
-    '<div class="st-history-setting"><strong>«История упражнений» в списке шаблонов</strong><button type="button" class="st-template-visibility" aria-pressed="'+historyTemplateVisible()+'" onclick="ST.toggleHistoryTemplate()">'+(historyTemplateVisible()?'Убрать из списка':'Добавить в список')+'</button></div>';
+    renderInternalHeader('Шаблоны',{template:true,close:true,actions:actions})+
+    '<div class="st-history-setting"><strong>История упражнений</strong><button type="button" class="st-template-visibility" aria-pressed="'+historyTemplateVisible()+'" onclick="ST.toggleHistoryTemplate()">'+(historyTemplateVisible()?'Убрать из списка':'Добавить в список')+'</button></div>';
   if(!ready){
     var retry=typeof StrengthTemplateBoard==='undefined'?'<button class="st-modal-btn" onclick="location.reload()">Обновить страницу</button>':'<button class="st-modal-btn" onclick="ST.openTemplates()">Повторить</button>';
     html+='<div class="st-template-board-loading" role="status">'+(app.boardError?esc(app.boardError)+' '+retry:'Загружаю состав шаблонов…')+'</div>';
   }else{
+    const clip=app.boardClipboard;
+    if(clip&&!templateBoardLists()[clip.from]?.includes(clip.id))app.boardClipboard=null;
     html+='<div class="st-template-board" aria-label="Состав шаблонов">';
     active.forEach(function(t,index){
       var id=Number(t.workout_type),items=templateBoardItems(id);
       var group=active.filter(function(item){return (item.hidden===true)===(t.hidden===true);}),position=group.indexOf(t);
       html+='<section class="st-template-column" data-board-column="'+id+'" data-template-hidden="'+(t.hidden===true)+'"><header class="st-template-column-head"><div class="st-template-column-tools st-template-order">'+
         '<button onclick="ST.moveTemplate('+id+',-1)" '+(position===0?'disabled':'')+' aria-label="Сдвинуть шаблон влево">←</button><button onclick="ST.moveTemplate('+id+',1)" '+(position===group.length-1?'disabled':'')+' aria-label="Сдвинуть шаблон вправо">→</button></div>'+
-        '<input aria-label="Название шаблона '+id+'" value="'+esc(t.title)+'" onchange="ST.renameTemplate('+id+',this.value)"><div class="st-template-column-tools"><button class="st-template-visibility" aria-pressed="'+(t.hidden!==true)+'" onclick="ST.toggleTemplateHidden('+id+')" aria-label="'+(t.hidden===true?'Показать':'Скрыть')+' шаблон '+id+'">'+(t.hidden===true?'Показать':'Скрыть')+'</button><button onclick="ST.removeTemplate('+id+')" aria-label="Удалить шаблон '+id+'">×</button></div></header>';
-      html+=templateColorPalette(id);
+        '<input aria-label="Название шаблона '+id+'" value="'+esc(t.title)+'" onchange="ST.renameTemplate('+id+',this.value)"><div class="st-template-column-tools">'+templateColorPalette(id)+'<button class="st-template-visibility" aria-pressed="'+(t.hidden!==true)+'" onclick="ST.toggleTemplateHidden('+id+')" aria-label="'+(t.hidden===true?'Показать':'Скрыть')+' шаблон '+id+'">'+(t.hidden===true?'Показать':'Скрыть')+'</button><button onclick="ST.removeTemplate('+id+')" aria-label="Удалить шаблон '+id+'">×</button></div></header>';
+      html+=boardClipboardAction(id,items);
       html+='<div class="st-template-exercises" data-board-list="'+id+'" aria-label="Упражнения · '+esc(t.title)+'">';
-      items.forEach(function(item){var ex=esc(item.exercise_id);html+='<div class="st-template-exercise" data-board-exercise="'+ex+'"><button type="button" class="st-template-drag" data-board-handle aria-grabbed="false" aria-label="Переместить '+esc(exerciseDisplayName(item,item.exercise_name))+'" title="Перетащите или используйте стрелки">⋮⋮</button><button type="button" class="st-template-copy" data-exercise-id="'+ex+'" onclick="ST.boardCopy(this.dataset.exerciseId)" aria-label="Скопировать упражнение" title="Скопировать упражнение">⧉</button><span>'+exerciseNameHtml(item,item.exercise_name)+'</span><button type="button" class="st-exercise-info st-template-info" data-exercise-id="'+ex+'" onclick="ST.openExerciseInfo(this.dataset.exerciseId,'+id+')" aria-label="Информация об упражнении '+esc(exerciseDisplayName(item,item.exercise_name))+'">i</button><button class="st-template-remove" data-exercise-id="'+ex+'" onclick="ST.boardRemove('+id+',this.dataset.exerciseId)" aria-label="Убрать из шаблона">×</button></div>';});
-      if(app.boardClipboard)html+='<button type="button" class="st-template-exercise st-template-paste" onclick="ST.boardPaste('+id+')" '+(items.some(function(item){return item.exercise_id===app.boardClipboard;})?'disabled':'')+'><span class="st-template-paste-icon" aria-hidden="true">⧉</span><span>Вставить: '+esc(exerciseDisplayName(catalogItemById(app.boardClipboard)||{exercise_name:app.boardClipboard}))+'</span></button>';
+      items.forEach(item=>{html+=boardExerciseRow(id,item);});
       html+='</div><div class="st-template-add">'+(app.boardCustomType===id?'<form onsubmit="event.preventDefault();ST.boardCreate('+id+',this)"><label>Своё упражнение<input class="st-template-search" data-board-custom="'+id+'" required maxlength="120" placeholder="Полное название упражнения" value="'+esc(app.boardCustomName||'')+'" oninput="ST.boardCustomName(this.value)"></label><div class="st-energy-fields">'+energyFields()+'</div><div class="st-template-create-actions"><button class="st-modal-btn st-modal-save ed-primary-action" type="submit">Добавить</button><button class="st-modal-btn" type="button" onclick="ST.boardCloseSearch()">Отмена</button></div></form>':app.boardSearchType===id?'<input class="st-template-search" data-board-search="'+id+'" aria-label="Найти упражнение для '+esc(t.title)+'" placeholder="Название упражнения" value="'+esc(app.boardSearchQuery)+'" oninput="ST.boardSearch(this)" onkeydown="if(event.key===\'ArrowDown\'){event.preventDefault();var first=this.parentNode.querySelector(\'[data-board-option]\');if(first)first.focus();}else if(event.key===\'Escape\'){event.stopPropagation();ST.boardCloseSearch();}"><div class="st-template-search-results" data-board-results="'+id+'">'+templateBoardResults(id,app.boardSearchQuery)+'</div>':'<button class="st-template-add-button" onclick="ST.boardOpenSearch('+id+')">＋ Добавить упражнение</button>')+'</div></section>';
 
     });
@@ -6283,8 +6306,10 @@ function templateColorIndex(type){
 function calendarTone(type,marker=false){return TEMPLATE_COLORS[templateColorIndex(type)][marker?2:1];}
 function templateColorPalette(type){
   const selected=templateColorIndex(type);
-  return '<div class="st-template-colors" role="group" aria-label="Цвет шаблона">'+
-    TEMPLATE_COLORS.map(([name,fill,ink],index)=>'<button type="button" aria-label="'+name+'" title="'+name+'" aria-pressed="'+(selected===index)+'" style="--st-template-fill:'+fill+';--st-template-ink:'+ink+'" onclick="ST.setTemplateColor('+type+','+index+')">'+(selected===index?'✓':'')+'</button>').join('')+'</div>';
+  const [name,fill,ink]=TEMPLATE_COLORS[selected];
+  return '<details class="st-board-color"><summary aria-label="Цвет шаблона. '+esc(name)+'" title="Цвет шаблона" style="--swatch:'+fill+';--ink:'+ink+'"><span></span>'+journalIcon('collapse')+'</summary>'+
+    '<div class="st-template-colors" role="group" aria-label="Цвет шаблона">'+
+    TEMPLATE_COLORS.map(([name,fill,ink],index)=>'<button type="button" aria-label="'+name+'" title="'+name+'" aria-pressed="'+(selected===index)+'" style="--st-template-fill:'+fill+';--st-template-ink:'+ink+'" onclick="ST.setTemplateColor('+type+','+index+')">'+(selected===index?'✓':'')+'</button>').join('')+'</div></details>';
 }
 var calendarStatusLabels={done:'Выполнена',started:'Начата',planned:'Запланирована'};
 function calendarWorkoutStatus(session){
@@ -6767,7 +6792,7 @@ function renderModal(){
     var dateSession=app.modal.type==='sessionDate'?modalWorkout():null;
     var dateHeading=app.modal.type==='guidedDate'?'Укажите дату тренировки':'Дата тренировки'+(dateSession?workoutNumberSuffix(dateSession):'');
     if(app.modal.type==='sessionDate'&&!dateSession)return '';
-    return '<div class="st-modal-bg"><form novalidate class="st-modal st-date-modal" role="dialog" aria-modal="true" aria-label="Дата тренировки" onsubmit="ST.saveDate(event)"><header class="st-modal-heading"><div class="st-modal-title">'+esc(dateHeading)+'</div><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header><div class="st-date-entry"><input id="st-session-date-text" type="text" inputmode="numeric" autocomplete="off" maxlength="10" aria-label="Дата в формате дд.мм.гггг" placeholder="дд.мм.гггг" value="'+esc(app.modal.dateDraft)+'" oninput="ST.changeDateDraft(this.value)"><button type="button" class="st-modal-btn st-date-today" onclick="ST.chooseWorkoutDate()">Выбрать сегодня</button></div><p id="st-session-date-error" class="st-date-error" role="alert">'+esc(app.modal.error||'')+'</p>'+renderDatePicker(app.modal)+'</form></div>';
+    return '<div class="st-modal-bg"><form novalidate class="st-modal st-date-modal" role="dialog" aria-modal="true" aria-label="Дата тренировки" onsubmit="ST.saveDate(event)"><header class="st-modal-heading"><div class="st-modal-title">'+esc(dateHeading)+'</div><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть">×</button></header><div class="st-date-entry"><input id="st-session-date-text" type="text" inputmode="numeric" autocomplete="off" maxlength="10" aria-label="Дата в формате дд.мм.гггг" placeholder="дд.мм.гггг" value="'+esc(app.modal.dateDraft)+'" oninput="ST.changeDateDraft(this.value)"><button type="button" class="st-modal-btn st-date-today" aria-label="Выбрать сегодня" onclick="ST.chooseWorkoutDate()">Сегодня</button></div><p id="st-session-date-error" class="st-date-error" role="alert">'+esc(app.modal.error||'')+'</p>'+renderDatePicker(app.modal)+'</form></div>';
   }
   if(app.modal && app.modal.type==='progression'){
     var target=progressionItem(app.modal.sessionIndex,app.modal.exerciseId);
@@ -7550,7 +7575,7 @@ app.axisTargetSession=null;renderWithoutViewportJump();
   },
   openTemplates:async function(){
     if(app.modal?.type!=='templates'&&journalWritesPending()&&!await settleJournalWrites())return;
-    app.modal={type:'templates'};app.boardError='';app.boardSearchType=null;app.boardCustomType=null;app.boardSearchQuery='';app.boardScroll={left:0,top:0,pageY:0};
+    app.boardClipboard=null;app.modal={type:'templates'};app.boardError='';app.boardSearchType=null;app.boardCustomType=null;app.boardSearchQuery='';app.boardScroll={left:0,top:0,pageY:0};
     var generation=clientLoadGeneration;
     if(typeof StrengthTemplateBoard==='undefined'){app.boardError='Не удалось загрузить редактор. Обновите страницу.';render();return;}
     render();
@@ -7575,29 +7600,55 @@ app.axisTargetSession=null;renderWithoutViewportJump();
     queueManagerSave(catalog,type,additions);if(app.templateSavePending)queueTemplateSave();render();
   },
   boardSearch:function(input){app.boardSearchQuery=input.value;var results=input.parentNode.querySelector('[data-board-results]');if(results)results.innerHTML=templateBoardResults(Number(input.dataset.boardSearch),input.value);},
-  boardAdd:function(type,id,consumeClipboard){
+  boardAdd:function(type,id){
     if(!templateBoardReady()||hasSaveConflict()||!templateBoardCatalog().some(function(item){return item.exercise_id===id&&item.catalog_active!==false&&(item.source==='base'||item.source==='custom');}))return;
     var lists=templateBoardLists();if(!lists[type]||lists[type].includes(id))return;
-    if(consumeClipboard)app.boardClipboard=null;
-    lists[type].push(id);app.boardSearchQuery='';app.boardFocus=consumeClipboard?{type:type,id:id}:{type:type,search:true};applyTemplateBoardLists(lists,true,false);
+    lists[type].push(id);app.boardSearchQuery='';app.boardFocus={type:type,search:true};applyTemplateBoardLists(lists,true,false);
   },
   boardRemove:function(type,id){
     if(!templateBoardReady()||hasSaveConflict())return;
     var lists=templateBoardLists();if(!lists[type]||!lists[type].includes(id))return;
     lists[type]=lists[type].filter(function(value){return value!==id;});applyTemplateBoardLists(lists);
   },
-  boardCopy:function(id){app.boardClipboard=id;renderWithoutViewportJump();},
-  boardPaste:function(type){if(app.boardClipboard)ST.boardAdd(type,app.boardClipboard,true);},
+  boardHelp:function(){journalTour(false,false,true);},
+  boardPick:function(from,id,mode){
+    if(!templateBoardReady()||hasSaveConflict()||!templateBoardLists()[from]?.includes(id))return;
+    const prev=app.boardClipboard;
+    app.boardClipboard=prev?.from===from&&prev.id===id&&prev.mode===mode?null:{from,id,mode};
+    renderWithoutViewportJump();
+    if(app.boardClipboard){
+      const choice=root.querySelector('[data-board-column="'+from+'"] .st-board-transfer');
+      choice?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+      choice?.querySelector('button:last-child')?.focus({preventScroll:true});
+    }
+  },
+  cancelBoardPick:function(){app.boardClipboard=null;renderWithoutViewportJump();},
+  boardPaste:function(type){
+    const clip=app.boardClipboard;
+    if(!clip||!templateBoardReady()||hasSaveConflict())return;
+    const lists=templateBoardLists(),{from,id,mode}=clip;
+    if(!lists[from]?.includes(id)||!lists[type]||lists[type].includes(id))return;
+    // A cut is only a selection until the destination accepts it. Save both columns together.
+    const next=mode==='cut'?StrengthTemplateBoard.move(lists,from,type,id,null):lists;
+    if(!next)return;
+    if(mode==='copy')next[type].push(id);
+    app.boardClipboard=null;app.boardFocus={type,id};applyTemplateBoardLists(next);
+  },
   boardUndo:function(){if(!app.boardUndoStack.length||hasSaveConflict())return;app.boardRedoStack.push(templateBoardSnapshot());restoreTemplateBoard(app.boardUndoStack.pop());},
   boardRedo:function(){if(!app.boardRedoStack.length||hasSaveConflict())return;app.boardUndoStack.push(templateBoardSnapshot());restoreTemplateBoard(app.boardRedoStack.pop());},
   setTemplateColor:function(id,index){
     const template=app.templates.find(item=>Number(item.workout_type)===id);
-    if(!template||!TEMPLATE_COLORS[index]||template.color_index===index)return;
+    if(!template||!TEMPLATE_COLORS[index])return;
+    if(template.color_index===index){
+      const palette=root.querySelector('[data-board-column="'+id+'"] .st-board-color');
+      if(palette){palette.open=false;palette.querySelector('summary').focus({preventScroll:true});}
+      return;
+    }
     rememberBoardChange();
     template.color_index=index;
     queueTemplateSave();
     renderWithoutViewportJump();
-    root.querySelector('[data-board-column="'+id+'"] .st-template-colors [aria-pressed="true"]')?.focus({preventScroll:true});
+    root.querySelector('[data-board-column="'+id+'"] .st-board-color summary')?.focus({preventScroll:true});
   },
   renameTemplate:function(id,value){var t=app.templates.find(function(t){return Number(t.workout_type)===id;});value=String(value).trim().slice(0,120)||'Шаблон '+id;if(t&&t.title!==value){rememberBoardChange();t.title=value;queueTemplateSave();var undo=root.querySelector('[onclick="ST.boardUndo()"]'),redo=root.querySelector('[onclick="ST.boardRedo()"]');if(undo)undo.disabled=false;if(redo)redo.disabled=true;}},
   alignTutorialHeader:function(frame){
@@ -9420,7 +9471,8 @@ document.addEventListener(
 
 
 document.addEventListener('click',function(event){
-  const dropdown=root.querySelector('.st-template-select[open],.st-journal-mode-mobile[open],.st-email-menu[open],.st-analysis-picker[open]');
+  if(document.getElementById('st-walk'))return;
+  const dropdown=root.querySelector('.st-template-select[open],.st-journal-mode-mobile[open],.st-email-menu[open],.st-analysis-picker[open],.st-board-color[open]');
   if(!root.isConnected||!dropdown||dropdown.contains(event.target))return;
   dropdown.open=false;
 },true);
@@ -9432,8 +9484,8 @@ root.addEventListener('click',function(event){
 });
 
 document.addEventListener('keydown',function(event){
-  if(app.startingDraft)return;
-  var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open],.st-journal-mode-mobile[open]');
+  if(app.startingDraft||document.getElementById('st-walk'))return;
+  var dropdown=root.querySelector('.st-template-select[open],.st-email-menu[open],.st-journal-mode-mobile[open],.st-board-color[open]');
   if(dropdown&&event.key==='Escape'){dropdown.open=false;dropdown.querySelector('summary').focus();return;}
   if(app.modal&&(app.modal.returnOverview||['journalExerciseRemoval','sessionDate','deleteWorkout','workoutOverview','calendarDay','statsDate','exerciseMove','analyticsHelp','analyticsCalendar','analysisDialog','confirmDelivery','note','continueToday','guidedTemplates','guidedDate'].includes(app.modal.type))){
     if(event.key==='Escape'){
@@ -9593,12 +9645,13 @@ const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const palette=['#bce3d6','#a8e1de','#fae6a3','#f7ccb4','#dfbde7','#ffa5a1','#f5f8fc'];
 return (anchor,current,apply)=>{
 const box=document.createElement('dialog');box.id='st-efforts';box.className='st-rpe-floating';box.setAttribute('aria-label','Оценка усилия');
-const values=blank(current)?[5,6,7,8,9,10,'×']:['',5,6,7,8,9,10,'×'];
-values.forEach((v,i)=>{
- const b=document.createElement('button');b.type='button';b.textContent=v===''?'—':v;b.className='st-rpe-option';
- b.setAttribute('aria-label',v==='×'?'Закрыть без изменений':v===''?'RPE — без оценки':'RPE '+v);b.title=v==='×'?'Закрыть без изменений':v===''?'RPE — без оценки':'RPE '+v;
- if(v==='×')b.innerHTML='<svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5 19 19M5 19 19 5"/></svg>';else b.style.background=palette[v===''?6:v-5];
- b.onclick=e=>{e.stopPropagation();leave(v==='×'?null:v)};box.append(b)
+const values=[5,6,7,8,9,10,'×'];
+values.forEach(v=>{
+ const b=document.createElement('button');b.type='button';b.textContent=v;b.className='st-rpe-option';
+ b.title=v==='×'?(blank(current)?'Закрыть':'Снять оценку RPE'):'RPE '+v;
+ b.setAttribute('aria-label',b.title);
+ if(v==='×')b.innerHTML='<svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5 19 19M5 19 19 5"/></svg>';else b.style.background=palette[v-5];
+ b.onclick=e=>{e.stopPropagation();leave(v==='×'?(blank(current)?null:''):v)};box.append(b)
 });
 const place=()=>{
  const r=anchor.getBoundingClientRect(),width=box.offsetWidth,height=box.offsetHeight;
@@ -9641,25 +9694,50 @@ if(!reduced())Array.from(box.children).forEach((el,i)=>el.animate([{opacity:0,tr
 
 const walkFlag='strength:journal-tour:seen';
 function walkSeen(){try{return localStorage.getItem(walkFlag)==='1'}catch{return true}}
-function journalTour(inside,intro){
+function journalComparison(){
+  // Same four visits in both examples, with room for the three latest columns.
+  const upper=['Жим','Тяга','Махи','Бицепс'],lower=['Присед','Выпады','Икры'];
+  const visits=[[4,upper,[3,3,2,2]],[7,upper,[4,3,2,3]],[10,lower,[4,3,2]],[14,upper,[4,4,3,2]]];
+  function column([day,names,counts]){
+    const legs=names===lower;
+    return '<div class="visit'+(legs?' lower':'')+'"><header>'+(legs?'Низ':'Верх')+' · '+day+' дек</header>'+
+      names.map((name,i)=>'<div class="visit-row"><span>'+(i+1)+'. '+name+'</span><span class="sets" aria-label="'+counts[i]+' подх.">'+
+        Array.from({length:counts[i]},(_,j)=>'<i>'+(j+1)+'</i>').join('')+'</span></div>').join('')+'</div>';
+  }
+  return [['По шаблону','Только «Верх»',visits.filter(v=>v[1]===upper)],['По тренировкам','Все по датам',visits.slice(-3)]]
+    .map(([title,hint,days])=>'<section><header><b>'+title+'</b>'+hint+'</header><div class="visits">'+days.map(column).join('')+'</div></section>').join('');
+}
+function journalTour(inside,intro,editor=false){
  const find=selector=>root.querySelector(selector);
  const page=root;
- if(document.getElementById('st-walk')||!find(inside?'.st-overview-header':'.st-session-toolbar'))return;
+ if(document.getElementById('st-walk')||!find(editor?'.st-template-page':inside?'.st-overview-header':'.st-session-toolbar'))return;
 const journalSteps=[
 ['.st-session-toolbar .st-help','Как вести журнал','Здесь вы найдёте план, запишете подходы и сможете сравнить результаты. Нажмите «?», чтобы пройти обучение ещё раз.'],
 ['.st-template-select summary','Где мой план?','Нажмите на название шаблона, чтобы посмотреть свои тренировки. Плюс рядом с названием добавит план на следующее занятие. Чтобы поменять упражнения или их порядок, выберите «Редактировать».'],
 ['.st-guided-entry','Как начать занятие?','Нажмите ▶ и выберите шаблон. Откроется ближайший план. Перед первым подходом выберите дату. Если свернёте занятие, нажмите красную кнопку с паузой, чтобы продолжить с того же места.'],
 ['.st-session-number','Что я делал в прошлый раз?','Каждый столбец — одно занятие. Листайте влево к прошлым датам. Нажмите номер рядом с датой, чтобы увидеть все упражнения, даже если позже убрали их из шаблона.'],
 ['.st-grid-set','План и результат','Слева — сколько запланировали, справа — сколько сделали. Если всё совпало, нажмите галочку. Если нет, впишите свой результат справа. Подробный пример откроется по «?» в тренировке после нажатия ▶.'],
-['.st-journal-mode-mobile summary','Какие занятия показать?','Ошиблись с весом? Левая стрелка отменит ввод, правая вернёт его. Лупы меняют масштаб.'],
+['.st-journal-mode-mobile summary','Какие занятия показать?','Справа от упражнения — номера подходов. Левая стрелка отменяет ввод, правая возвращает его. Лупы меняют масштаб.'],
 ['.ed-app-switch-button','Как вернуться в кабинет?','Нажмите «Личный кабинет», чтобы вернуться к своим материалам. Чтобы перейти в другое приложение, выберите его в этом списке.']
 ];
 function visible(selector){
 return [...document.querySelectorAll(selector)].filter(el=>{const r=el.getBoundingClientRect();return r.width&&r.height&&r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<innerHeight})
 }
 
+ const board=editor&&find('.st-template-board');
+ const origin=board&&[board.scrollLeft,board.scrollTop,window.scrollY];
+ const column=board&&[...board.querySelectorAll('[data-board-column]')].sort((a,b)=>Math.abs(a.getBoundingClientRect().left-board.getBoundingClientRect().left)-Math.abs(b.getBoundingClientRect().left-board.getBoundingClientRect().left))[0];
+ const boardSteps=[null,
+   ['.st-template-board-create','Как создать шаблон?','Нажмите «＋ Шаблон» и впишите название. Для каждого плана появится своя колонка. Листайте вбок, чтобы увидеть остальные.'],
+   ['.st-template-column-head','Название, цвет и порядок','Нажмите на название, чтобы его изменить. Под цветной кнопкой — десять оттенков. Стрелки двигают шаблон, а «Скрыть» убирает его из списка. Прошлые тренировки сохранятся.'],
+   ['.st-template-add','Как добавить упражнение?','Нажмите «Добавить упражнение» и начните вводить название. Если в списке нет нужного упражнения, можно создать своё.'],
+   ['[data-board-exercise]','Как перенести упражнение?','Чтобы оставить упражнение в обоих шаблонах, нажмите «Копировать». Чтобы перенести его, нажмите «Вырезать». Перейдите к другой колонке и нажмите «Вставить». До вставки упражнение остаётся на месте.'],
+   ['[data-board-handle]','Как поменять порядок?','Потяните за точки слева от названия. Новый порядок появится и в подготовленной тренировке без даты. Уже записанные занятия сохранят прежний порядок.'],
+   ['.st-history-controls','Как вернуть упражнение?','Крестик в строке убирает упражнение из шаблона. Нажмите левую стрелку вверху, чтобы отменить изменение. Правая вернёт его.']
+ ];
+ const boardTarget=s=>column?.querySelector(s)||find('.st-template-page '+s);
  const firstStep=intro&&!inside?0:1;
- const steps=inside?[
+ const steps=editor?boardSteps:inside?[
  ['.st-overview-header .learn','Как вести тренировку','По кнопке «?» можно повторить обучение. Нажмите её сейчас или выберите «Дальше».'],
  ['.st-guided-date-strip','Дата и время','1. Слева выберите дату занятия.\n2. В центре — оценка времени и расхода калорий.\n3. Справа укажите, сколько минут тренировались. При завершении можно выбрать «Без времени».'],
  ['.st-overview-exercise .st-grid-set','План и результат','В «Плане» указаны вес и число повторений. Сделали столько же? Нажмите галочку, и оба числа появятся в «Факте». Повторное нажатие очистит результат. Если вес или число повторений отличаются, впишите их справа.'],
@@ -9672,21 +9750,34 @@ return [...document.querySelectorAll(selector)].filter(el=>{const r=el.getBoundi
  // Keep stable step ids for the highlights, but count only available actions.
  const order=steps.map((_,i)=>i).filter(i=>{
    if(i<firstStep)return false;
+   if(editor)return !!boardTarget(steps[i][0]);
    if(inside)return !!find(steps[i][0]);
    if(i===2)return !!find('.st-guided-entry');
    if(i===3||i===4)return !!find(steps[i][0]);
    return true;
  });
  let cursor=0;
- const layer=document.createElement('div'),scroll=find(inside?'.st-overview-body':'[data-axis]'),old=scroll?.scrollTop,selected=document.activeElement;
+ const layer=document.createElement('div'),scroll=editor?null:find(inside?'.st-overview-body':'[data-axis]'),old=scroll?.scrollTop,selected=document.activeElement;
  if(scroll)scroll.scrollTop=0;page.inert=true;
  layer.id='st-walk';layer.role='dialog';layer.setAttribute('aria-modal','true');layer.setAttribute('aria-labelledby','walktitle');
- layer.innerHTML='<div class="dim"></div><div class="focus"></div><svg class="arr" viewBox="0 0 70 60"><path d="M56 56Q16 49 16 6m-10 13L16 6l12 10"/></svg><aside><div class="heading"><strong id="walktitle" tabindex="-1"></strong><button class="x" aria-label="Закрыть обучение">×</button></div><div class="view-sample" hidden><div><b>По шаблону</b><span>Только «Верх»</span></div><div class="days"><em>4 дек · Верх</em><em>10 дек · Верх</em></div><div><b>По тренировкам</b><span>Все занятия по датам</span></div><div class="days"><em>4 дек · Верх</em><em class="other">7 дек · Спина</em><em>10 дек · Верх</em></div></div><p></p><button class="full-help" hidden>Подробная инструкция</button><nav><button class="back" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><output aria-live="polite"></output><button class="ed-primary-action">Дальше</button></nav></aside>';
+ layer.innerHTML='<div class="dim"></div><div class="focus"></div><svg class="arr" viewBox="0 0 70 60"><path d="M56 56Q16 49 16 6m-10 13L16 6l12 10"/></svg><aside><div class="heading"><strong id="walktitle" tabindex="-1"></strong><button class="x" aria-label="Закрыть обучение">×</button></div><div class="view-sample" hidden></div><p></p><button class="full-help" hidden>Подробная инструкция</button><nav><button class="back" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><output aria-live="polite"></output><button class="ed-primary-action">Дальше</button></nav></aside>';
  document.body.append(layer);layer.addEventListener('click',e=>e.stopPropagation());let step=0;
  const q=s=>layer.querySelector(s),card=q('aside'),mark=q('.focus'),arrow=q('.arr'),next=q('.ed-primary-action'),back=q('.back');
+ // Outside handlers of the account switch and native menus must not dismiss a highlighted menu.
+ const shield=e=>{
+   if(!layer.contains(e.target))return;
+   const control=e.target.closest('button,.focus.start');
+   if(!control){e.stopImmediatePropagation();return;}
+   // The app switch captures outside clicks on document. Close it before a tour action.
+   if(find('.ed-anchored-app-switch .ed-app-switch-inline')){
+     find('.ed-anchored-app-switch button')?.onclick?.();
+   }
+ };
+ const guarded=['click'];
+ guarded.forEach(name=>window.addEventListener(name,shield,true));
  const prevent=e=>{if(!e.target.closest('aside'))e.preventDefault()};
  for(const event of ['wheel','touchmove'])layer.addEventListener(event,prevent,{passive:false});
- function menus(i=-1){if(inside)return;
+ function menus(i=-1){if(inside||editor)return;
  const template=find('.st-template-select'),settings=find('.st-journal-mode-mobile'),apps=find('.ed-anchored-app-switch');
  if(template)template.open=i===1;
  if(settings)settings.open=i===5;
@@ -9695,23 +9786,30 @@ return [...document.querySelectorAll(selector)].filter(el=>{const r=el.getBoundi
   if(button?.onclick && !!apps.querySelector('.ed-app-switch-inline')!==(i===6))button.onclick()
  }
 }
-function close(skip){if(!layer.id)return;menus();layer.disposer();strengthMotion.exitWalk(layer);window.removeEventListener('keydown',keys,true);window.removeEventListener('resize',place);page.inert=false;if(scroll)scroll.scrollTop=old;selected?.focus({preventScroll:true});if(intro)try{localStorage.setItem(walkFlag,'1')}catch{}}
+function close(skip){if(!layer.id)return;menus();layer.disposer();strengthMotion.exitWalk(layer);window.removeEventListener('keydown',keys,true);window.removeEventListener('resize',place);page.inert=false;if(scroll)scroll.scrollTop=old;if(origin&&board.isConnected){board.scrollLeft=origin[0];board.scrollTop=origin[1];window.scrollTo(window.scrollX,origin[2])}selected?.focus({preventScroll:true});if(intro)try{localStorage.setItem(walkFlag,'1')}catch{}}
  function place(){
  if(!layer.id)return;
  menus(step);const [selector,title,text]=steps[step];let targets=visible(selector),target=targets[0],message=text;
- if(!inside&&(step===3||step===4)){const filter=targets.filter(t=>{const r=t.getBoundingClientRect();return r.top>=(find('.st-session-toolbar')?.getBoundingClientRect().bottom||0)-1});target=filter.sort((a,b)=>{const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return Math.abs(x.top-y.top)<2?y.x-x.x:x.top-y.top})[0]}
+ if(editor)target=boardTarget(selector);
+ if(!editor&&!inside&&(step===3||step===4)){const filter=targets.filter(t=>{const r=t.getBoundingClientRect();return r.top>=(find('.st-session-toolbar')?.getBoundingClientRect().bottom||0)-1});target=filter.sort((a,b)=>{const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return Math.abs(x.top-y.top)<2?y.x-x.x:x.top-y.top})[0]}
  const desk=!!visible('.st-journal-mode-buttons').length;
- if(!inside&&step===3&&page.dataset.journalMode==='exercise')message='В каждой строке своя история упражнения. У соседних строк даты могут различаться. Нажмите номер у нужной даты, чтобы открыть всё занятие.';
- if(!inside&&step===5&&desk)message='Вид выберите вверху. Ошиблись с весом? Левая стрелка отменит ввод, правая вернёт его. Лупы меняют масштаб.';
- if(!inside&&step===5&&!desk&&find('[data-admin-journal]'))message='Вид выберите в верхней строке. Левая стрелка отменяет последнюю правку, правая возвращает её. Лупы меняют масштаб.';
- if(!inside&&step===1&&desk)message='Выберите шаблон, чтобы посмотреть занятия по нему. Зелёный плюс добавит план на следующую тренировку. Нажмите карандаш, чтобы изменить упражнения или их порядок.';
- if(!inside&&step===4&&page.dataset.journalMode==='exercise')message='В каждой карточке слева план, справа ваш результат. Нажмите галочку, если выполнили план. Иначе введите свой вес и повторы. Подробный пример — по «?» в тренировке через ▶.';
- if(!inside&&step===6&&!find('.ed-anchored-app-switch'))message='Нажмите на значок профиля, чтобы вернуться в личный кабинет. Там находятся ваши материалы и приложения.';
- if(!inside&&step===4&&!find('.st-guided-entry'))message='Слева — ваш план. Если сделали подход по плану, нажмите галочку. Вес и повторы скопируются в «Факт». Если сделали иначе, запишите результат справа. По номеру занятия можно открыть все упражнения.';
- if(!inside&&step===2&&find('.st-guided-entry[data-workout-active]'))message='У вас уже есть начатая тренировка. Нажмите красную кнопку с паузой, чтобы продолжить её. Когда закончите, нажмите «Завершить» и проверьте время.';
- q('.view-sample').hidden=inside||step!==5;
- if(!inside&&step===5&&find('[data-journal-mode-choice="exercise"]'))message='«Сжато» показывает историю каждого упражнения без пропусков. Даты в разных строках могут отличаться.\n'+message;
- q('.full-help').hidden=inside||cursor!==order.length-1;
+ if(!editor&&!inside&&step===3&&page.dataset.journalMode==='exercise')message='В каждой строке своя история упражнения. У соседних строк даты могут различаться. Нажмите номер у нужной даты, чтобы открыть всё занятие.';
+ if(!editor&&!inside&&step===1&&desk)message='Выберите шаблон, чтобы посмотреть занятия по нему. Зелёный плюс добавит план на следующую тренировку. Нажмите карандаш, чтобы изменить упражнения или их порядок.';
+ if(!editor&&!inside&&step===4&&page.dataset.journalMode==='exercise')message='В каждой карточке слева план, справа ваш результат. Нажмите галочку, если выполнили план. Иначе введите свой вес и повторы. Подробный пример — по «?» в тренировке через ▶.';
+ if(!editor&&!inside&&step===6&&!find('.ed-anchored-app-switch'))message='Нажмите на значок профиля, чтобы вернуться в личный кабинет. Там находятся ваши материалы и приложения.';
+ if(!editor&&!inside&&step===4&&!find('.st-guided-entry'))message='Слева — ваш план. Если сделали подход по плану, нажмите галочку. Вес и повторы скопируются в «Факт». Если сделали иначе, запишите результат справа. По номеру занятия можно открыть все упражнения.';
+ if(!editor&&!inside&&step===2&&find('.st-guided-entry[data-workout-active]'))message='У вас уже есть начатая тренировка. Нажмите красную кнопку с паузой, чтобы продолжить её. Когда закончите, нажмите «Завершить» и проверьте время.';
+ const sample=q('.view-sample');
+ sample.hidden=editor||inside||step!==5;
+ if(!sample.hidden){
+   if(!sample.childElementCount)sample.innerHTML=journalComparison();
+
+ }
+ if(!sample.hidden){
+   if(innerHeight<645)message='Справа — номера подходов.';
+   if(isAdminJournal())message='В режиме «Сжато» у каждого упражнения свой ряд дат без пропусков. '+message;
+ }
+ q('.full-help').hidden=editor||inside||cursor!==order.length-1;
  q('strong').textContent=title;q('p').textContent=message;q('output').textContent=(cursor+1)+' из '+order.length;next.textContent=cursor===order.length-1?'Понятно':'Дальше';back.disabled=cursor===0;
  if(inside&&step===2)target=targets.find(t=>t.querySelector('input')?.value!=='')||target;
  if(inside&&step===3)target=targets.find(t=>t.closest('.st-grid-set')?.querySelector('[data-field=factReps]')?.value)||target;
@@ -9723,15 +9821,16 @@ function close(skip){if(!layer.id)return;menus();layer.disposer();strengthMotion
    candidate?.scrollIntoView({block:'nearest',inline:'nearest'});
    target=visible(selector)[0]||candidate;
  }
- if(!target)target=find(inside?'.st-overview-header':'.st-session-toolbar');
+ if(!target&&!editor&&!inside&&step===5)target=find('.st-journal-mode-mobile summary');
+ if(!target)target=find(editor?'.st-template-board-heading':inside?'.st-overview-header':'.st-session-toolbar');
  if(!target){close(true);return}
- const dropdown=inside?null:visible(({1:'.st-template-options',5:'.st-journal-mode-options',6:'.ed-app-switch-inline'})[step]||'#not-a-menu')[0];
+ const dropdown=editor||inside?null:visible(({1:'.st-template-options',5:'.st-journal-mode-options',6:'.ed-app-switch-inline'})[step]||'#not-a-menu')[0];
  let trigger=target.getBoundingClientRect();
- const edit=!inside&&step===1&&desk?visible('.st-template-edit')[0]?.getBoundingClientRect():null;
+ const edit=!editor&&!inside&&step===1&&desk?visible('.st-template-edit')[0]?.getBoundingClientRect():null;
  if(edit)trigger=new DOMRect(trigger.left,trigger.top,edit.right-trigger.left,trigger.height);
  const r=dropdown?.getBoundingClientRect()||trigger,x=r.left,y=r.top,w=r.width,h=r.height,R=x+w,B=y+h,a=Math.min(w/2,h/2,10),center=x+w/2;
  const hole=({x,y,width:w,height:h},a=9,R=x+w,B=y+h)=>' M'+(x+a)+' '+y+'H'+(R-a)+'Q'+R+' '+y+' '+R+' '+(y+a)+'V'+(B-a)+'Q'+R+' '+B+' '+(R-a)+' '+B+'H'+(x+a)+'Q'+x+' '+B+' '+x+' '+(B-a)+'V'+(y+a)+'Q'+x+' '+y+' '+(x+a)+' '+y+'Z';
- const path='M0 0H'+innerWidth+'V'+innerHeight+'H0Z'+hole(r,a)+(dropdown?hole(trigger):'')+(!inside&&step===5&&desk?['.st-journal-mode-buttons','.st-history-controls'].map(s=>visible(s)[0]).filter(el=>el&&el!==target).map(el=>hole(el.getBoundingClientRect())).join(''):'');
+ const path='M0 0H'+innerWidth+'V'+innerHeight+'H0Z'+hole(r,a)+(dropdown?hole(trigger):'')+(!sample.hidden?(desk?['.st-journal-mode-buttons','.st-history-controls']:['.st-admin-mobile-modes']).map(s=>visible(s)[0]).filter(el=>el&&el!==target).map(el=>hole(el.getBoundingClientRect())).join(''):'');
  q('.dim').style.clipPath='path(evenodd,"'+path+'")';
  Object.assign(mark.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});mark.classList.toggle('start',step===0);mark.innerHTML=step===0?target.innerHTML:'';
  if(step===0){mark.setAttribute('role','button');mark.tabIndex=0;mark.setAttribute('aria-label','Перейти к обучению')}else{mark.removeAttribute('role');mark.removeAttribute('aria-label');mark.removeAttribute('tabindex')}
@@ -9739,26 +9838,35 @@ function close(skip){if(!layer.id)return;menus();layer.disposer();strengthMotion
  Object.assign(arrow.style,{left:(center-aw.width*(flip?54:16)/70)+'px',top:(B+7)+'px',transform:flip?'scaleX(-1)':''});
  const space=step?15:aw.height+10;
  const clamp=(n,max)=>Math.max(10,Math.min(max,n));
- card.style.maxHeight='';card.style.overflowY='';const available=Math.max(y-25,innerHeight-B-space-10);
+ card.style.maxHeight='';card.style.overflowY='';const below=innerHeight-B-space-12,above=y-space-12,available=Math.max(above,below);
  if(card.offsetHeight>available){card.style.maxHeight=Math.min(innerHeight-24,Math.max(165,available))+'px';card.style.overflowY='auto'}
  card.style.left=clamp(center-card.offsetWidth/2,innerWidth-card.offsetWidth-12)+'px';
- card.style.top=clamp(B+space+card.offsetHeight+12<=innerHeight?B+space:y-card.offsetHeight-15,innerHeight-card.offsetHeight-10)+'px';
+ card.style.top=clamp(card.offsetHeight<=below||below>=above?B+space:y-card.offsetHeight-space,innerHeight-card.offsetHeight-10)+'px';
  }
- function show(i){if(i>=order.length)return close(false);cursor=Math.max(0,i);step=order[cursor];place();requestAnimationFrame(()=>{if(layer.isConnected&&layer.id)place()});card.scrollTop=0;q('strong').focus({preventScroll:true});if(!matchMedia('(prefers-reduced-motion: reduce)').matches)card.animate([{opacity:.3,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],{duration:165})}
+ function show(i){if(i>=order.length)return close(false);cursor=Math.max(0,i);step=order[cursor];
+ if(editor){
+   const el=boardTarget(steps[step][0]);
+   el?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+   if(el&&!el.closest('.st-template-board-heading')){
+     const above=el.getBoundingClientRect().top-find('.st-template-board-heading').getBoundingClientRect().bottom-8;
+     if(above<0)window.scrollBy({top:above,behavior:'instant'});
+   }
+ }
+ place();requestAnimationFrame(()=>{if(layer.isConnected&&layer.id)place()});card.scrollTop=0;q('strong').focus({preventScroll:true});if(!matchMedia('(prefers-reduced-motion: reduce)').matches)card.animate([{opacity:.3,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],{duration:165})}
  function keys(e){
    if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)){
      e.preventDefault();e.stopImmediatePropagation();return;
    }
    if(e.key==="Tab"){e.stopImmediatePropagation();const items=[...layer.querySelectorAll("button:not(:disabled):not([hidden]),[tabindex=\"0\"]")];if(!items.includes(e.target)||e.shiftKey&&e.target===items[0]||!e.shiftKey&&e.target===items.at(-1)){e.preventDefault();(e.shiftKey?items.at(-1):items[0]).focus()}return}if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close(true)}else if(e.key==='Enter'&&e.target===mark)show(1)}
- q('.full-help').onclick=()=>{close(false);ST.openTutorial()};mark.onclick=()=>{if(!step)show(1)};q('.x').onclick=()=>close(true);next.onclick=()=>show(cursor+1);back.onclick=()=>show(cursor-1);const fix=new ResizeObserver(()=>{if(layer.isConnected&&layer.id)place()});fix.observe(find(inside?'.st-overview-header':'.st-session-toolbar'));const owner=new MutationObserver(()=>{
-    if(!page.isConnected||!find(inside?'.st-overview-header':'.st-session-toolbar'))close(true);
+ q('.full-help').onclick=()=>{close(false);ST.openTutorial()};mark.onclick=()=>{if(!step)show(1)};q('.x').onclick=()=>close(true);next.onclick=()=>show(cursor+1);back.onclick=()=>show(cursor-1);const fix=new ResizeObserver(()=>{if(layer.isConnected&&layer.id)place()});fix.observe(find(editor?'.st-template-board-heading':inside?'.st-overview-header':'.st-session-toolbar'));const owner=new MutationObserver(()=>{
+    if(!page.isConnected||!find(editor?'.st-template-board-heading':inside?'.st-overview-header':'.st-session-toolbar'))close(true);
     else requestAnimationFrame(place);
   });
  owner.observe(page,{childList:true});owner.observe(page.parentElement,{childList:true});
  // A manager's picker can arrive after the initial workout response.
  function cancelClientIntro(){intro=false;close(true)}
  if(intro)root.addEventListener('edabalans:client-picker-mounted',cancelClientIntro);
- layer.disposer=()=>{fix.disconnect();owner.disconnect();root.removeEventListener('edabalans:client-picker-mounted',cancelClientIntro)};window.addEventListener('keydown',keys,true);window.addEventListener('resize',place);show(0)
+ layer.disposer=()=>{guarded.forEach(name=>window.removeEventListener(name,shield,true));fix.disconnect();owner.disconnect();root.removeEventListener('edabalans:client-picker-mounted',cancelClientIntro)};window.addEventListener('keydown',keys,true);window.addEventListener('resize',place);show(0)
 };
 root.addEventListener('click',e=>{
  const button=e.target.closest('.st-set-actions button');if(!button||button.disabled||matchMedia('(prefers-reduced-motion: reduce)').matches)return;

@@ -10,10 +10,10 @@ const browser=await chromium.launch();const results=[];
 async function selectJournalMode(page,mode){
  const root=page.locator('#strength-app');
  if(await root.getAttribute('data-journal-mode')===mode)return;
- const tapMode=root.locator('.st-admin-mobile-modes:visible [data-mobile-journal-mode="'+(mode==='workouts'?'workouts':'templates')+'"]');
+ const tapMode=root.locator('.st-admin-mobile-modes:visible [data-mobile-journal-mode="'+mode+'"]');
  if(await tapMode.count()){
   await tapMode.click();
-  if(await root.getAttribute('data-journal-mode')!==mode)await tapMode.click();
+  assert.equal(await tapMode.getAttribute('aria-pressed'),'true');
   assert.equal(await root.getAttribute('data-journal-mode'),mode);
   return;
  }
@@ -266,7 +266,7 @@ for(const [width,mode,failure] of cases){
  if(mode==='prefetched'){
   let mobileLayout=null;
   if(width===360){
-   const button=page.locator('.st-admin-mobile-modes [data-mobile-journal-mode="templates"]');
+   const button=page.locator('.st-admin-mobile-modes [data-mobile-journal-mode="exercise"]');
    await button.press('Enter');
    assert(await button.evaluate(element=>document.activeElement===element),
     'Changing the view keeps focus on its upper-row button');

@@ -220,9 +220,11 @@ try{
       await score.click();await page.getByRole('button',{name:'RPE 8',exact:true}).click();
       assert.equal(await score.textContent(),'7');
       await score.click();
-      await page.getByRole('button',{name:'Закрыть без изменений',exact:true}).click();
+      assert.equal(await page.locator('#st-efforts button').count(),7);
+      assert.equal(await page.locator('#st-efforts').getByText('—',{exact:true}).count(),0);
+      await page.mouse.click(2,2);
       assert.equal(await score.textContent(),'7');
-      await score.click();await page.getByRole('button',{name:'RPE — без оценки',exact:true}).click();
+      await score.click();await page.getByRole('button',{name:'Снять оценку RPE',exact:true}).click();
       assert.equal(await score.textContent(),'—');
       assert.deepEqual(errors,[]);await page.close();continue;
     }
@@ -337,7 +339,7 @@ try{
     assert.equal(await page.locator('#strength-app').getAttribute('data-journal-mode'),'training');
     assert.equal(await page.locator('[data-journal-mode-choice="exercise"]').count(),scenario.manager?1:0);
     assert.equal(await page.locator('.st-journal-settings-actions .st-progression-toggle').count(),scenario.manager?1:0);
-    if(scenario.manager)assert.equal(await page.locator('.st-journal-account [data-mobile-journal-mode]').count(),2);
+    if(scenario.manager)assert.equal(await page.locator('.st-journal-account [data-mobile-journal-mode]').count(),3);
     assert.equal(await page.locator('#strength-app').getAttribute('data-journal-header'),mobile?'mobile':'desktop');
     assert.equal(await toolbar.locator(':scope > .st-history-controls').isVisible(),!mobile);
     assert.equal(await toolbar.locator('.st-template-edit').isVisible(),!mobile);
@@ -465,7 +467,21 @@ try{
       const rated=page.waitForRequest(r=>r.method()==='POST'&&r.postDataJSON().session?.exercises.some(e=>e.sets[0]?.rpe===8));
       await choice.click();
       assert.equal(await row.locator('.st-rpe-button').textContent(),'8');
-      assert.equal((await rated).postDataJSON().session.session_id,'slow');
+      const before=(await rated).postDataJSON().session;
+      assert.equal(before.session_id,'slow');
+      const ratedSet=before.exercises[0].sets[0];
+      const cleared=page.waitForResponse(r=>r.request().method()==='POST'&&r.request().postDataJSON().session?.session_id===before.session_id&&r.request().postDataJSON().session.exercises[0].sets[0].rpe==='');
+      await row.locator('.st-rpe-button').click();
+      await page.getByRole('button',{name:'Снять оценку RPE'}).click();
+      const after=(await cleared).request().postDataJSON().session.exercises[0].sets[0];
+      assert.equal(after.rpe,'');
+      assert.deepEqual([after.fact_weight,after.fact_reps],[ratedSet.fact_weight,ratedSet.fact_reps]);
+      const count=writes.length;
+      await row.locator('.st-rpe-button').click();
+      await page.locator('#st-efforts button:last-child').click();
+      assert.equal(await row.locator('.st-rpe-button').textContent(),'—');
+      await page.waitForTimeout(600); // One full 450 ms save debounce after dismissing an empty picker.
+      assert.equal(writes.length,count);
       assert.deepEqual(errors,[]);await page.close();continue;
     }
     if(scenario.slowStart){
@@ -699,11 +715,12 @@ try{
       await toolbar.locator('.st-journal-mode-mobile summary').click();
       await toolbar.locator('.st-journal-mode-mobile').getByRole('button',{name:'Повторить действие',exact:true}).click();
       assert(await page.getByRole('button',{name:'Начать новую тренировку',exact:true}).isVisible());
-      const templateMode=page.locator('.st-journal-account [data-mobile-journal-mode="templates"]');
-      await templateMode.click();
-      assert.equal(await templateMode.getAttribute('data-compact'),'true');
-      await templateMode.click();
-      assert.equal(await templateMode.getAttribute('data-compact'),'false');
+      for(const mode of ['exercise','training']){
+        const modeButton=page.locator('.st-journal-account [data-mobile-journal-mode="'+mode+'"]');
+        await modeButton.click();
+        assert.equal(await modeButton.getAttribute('aria-pressed'),'true');
+        assert.equal(await page.locator('#strength-app').getAttribute('data-journal-mode'),mode);
+      }
       await page.locator('.st-journal-account [data-mobile-journal-mode="workouts"]').click();
       assert.equal(await page.locator('#strength-app').getAttribute('data-journal-mode'),'workouts');
       const created=page.waitForResponse(response=>response.request().method()==='POST'&&response.request().postDataJSON().session.session_id!==start.session.session_id);
@@ -715,7 +732,7 @@ try{
       assert.equal(addedBody.workout_type,2);
       assert.deepEqual(added.exercises.map(item=>item.exercise_id),catalogue[2]);
       await page.locator('.st-date-track [data-workout-id="'+added.session_id+'"]').waitFor({state:'attached'});
-      await templateMode.click();
+      await page.locator('.st-journal-account [data-mobile-journal-mode="training"]').click();
       await page.locator('.st-date-track [data-workout-id="'+added.session_id+'"]').waitFor({state:'attached'});
     }
     if(evidence&&scenario.width===844){

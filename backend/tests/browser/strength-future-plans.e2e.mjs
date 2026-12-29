@@ -207,6 +207,15 @@ try {
   await draft.getByRole('textbox',{name:'Факт вес'}).click();
   const datePicker=page.getByRole('dialog',{name:'Дата тренировки',exact:true});
   await datePicker.waitFor();
+  const todayCell=datePicker.locator('[aria-current=date]');
+  const todayKey=await todayCell.getAttribute('data-workout-date');
+  assert.equal(await todayCell.evaluate(e=>getComputedStyle(e).borderTopColor),'rgb(229, 121, 70)');
+  const firstNextMonth=new Date(todayKey+'T00:00:00Z');
+  firstNextMonth.setUTCDate(1);firstNextMonth.setUTCMonth(firstNextMonth.getUTCMonth()+1);
+  await datePicker.locator('[data-date-step="1"]').click();
+  assert(await datePicker.locator('[data-workout-date="'+firstNextMonth.toISOString().slice(0,10)+'"]').isVisible());
+  await datePicker.locator('[data-date-step="-1"]').click();
+  assert.equal(await todayCell.getAttribute('data-workout-date'),todayKey);
   await page.locator('.st-modal-bg:not([inert])').click({position:{x:2,y:2}});
   await draft.waitFor();
   await draft.getByRole('button',{name:'RPE ',exact:true}).click();
@@ -397,6 +406,13 @@ try {
   await doneHeader.click();
   await page.getByRole('button',{name:'Время и расход',exact:true}).click();
   const timePanel=page.locator('.st-workout-timer');
+  const energyPanel=page.locator('.st-workout-energy');
+  await energyPanel.locator('.st-energy-kcal strong').waitFor();
+  const breakdown=await energyPanel.locator('.st-energy-kcal strong,.st-energy-kcal b').allTextContents();
+  assert.equal(breakdown.length,3);
+  const [energyTotal,energyActive,energyRecovery]=breakdown.map(v=>parseInt(v,10));
+  assert.equal(await energyPanel.locator('.st-energy-kcal small').count(),Number(energyTotal!==energyActive+energyRecovery));
+  const measured=await energyPanel.locator('[data-energy-estimate] strong').innerText();
   await timePanel.getByRole('button',{name:'Начать тренировку'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-workout-timer]'));
   await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
@@ -412,6 +428,8 @@ try {
   await timePanel.getByRole('button',{name:'Завершить и сохранить'}).click();
   await page.waitForFunction(()=>document.querySelector('#st-save-state')?.textContent.includes('Сохранено'));
   assert.equal(writes.at(-1).session.actual_duration_minutes,50);
+  assert.equal(await timePanel.locator('.st-recorded-time strong').innerText(),'50 мин');
+  assert.equal(await energyPanel.locator('[data-energy-estimate] strong').innerText(),measured);
   assert.equal(writes.at(-1).session.duration_source,'confirmed');
   assert.equal(writes.at(-1).session.timer_finished_at,Date.parse('2026-12-03T12:46:00Z'));
   await page.locator('.st-workout-overview').getByRole('button',{name:'Закрыть',exact:true}).click();

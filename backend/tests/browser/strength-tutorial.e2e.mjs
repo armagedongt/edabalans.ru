@@ -65,7 +65,9 @@ try {
       const box=await advance.boundingBox();
       assert(box&&box.x>=0&&box.x+box.width<=width+1&&box.y+box.height<=page.viewportSize().height+1,'Next inside viewport at '+width+' step '+i);
       if(i===1){
+        await page.mouse.click(4,4);
         assert(await page.locator('.st-template-select').evaluate(e=>e.open));
+        assert(await page.locator('.st-template-options').isVisible());
         await page.evaluate(()=>{
           window.historyClicks=0;
           document.querySelectorAll('button[onclick="ST.undo()"],button[onclick="ST.redo()"]').forEach(button=>{
@@ -76,7 +78,14 @@ try {
         await page.keyboard.press('Control+y');
         assert.equal(await page.evaluate(()=>window.historyClicks),0);
       }
-      if(i===5)assert(await tour.locator('.view-sample').isVisible());
+      if(i===5){
+        const preview=tour.locator('.view-sample');
+        assert(await preview.isVisible());
+        assert.deepEqual(await preview.locator('.visit').evaluateAll(nodes=>nodes.map(el=>el.querySelectorAll('.visit-row').length)),[4,4,4,4,3,4]);
+        assert(await preview.locator('.visit-row').evaluateAll(rows=>rows.every(r=>
+          ['12','123','1234'].includes(r.querySelector('.sets')?.textContent))));
+        assert(await preview.locator('.visit-row').evaluateAll(rows=>rows.every(r=>r.scrollWidth<=r.clientWidth+1)));
+      }
       await page.screenshot({path:path.join(output,'tour-'+width+'-'+i+'.png')});
       if(i<6)await advance.click();
     }

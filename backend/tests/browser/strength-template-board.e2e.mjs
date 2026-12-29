@@ -9,6 +9,15 @@ const adminHtml=await readFile(new URL('admin.html',root),'utf8');
 const guides=JSON.parse(await readFile(new URL('../../app/strength_exercise_guides.json',import.meta.url),'utf8')).slice(0,16);
 const ids=guides.map(g=>g.code),out=process.env.QA_OUT;assert(out);await mkdir(out,{recursive:true});
 const browser=await browserType.launch(),results=[];
+async function editTemplates(page){
+ const edit=page.locator('.st-template-edit');
+ if(await edit.isVisible())await edit.click();
+ else{
+  const summary=page.locator('.st-template-select summary');
+  if(!await summary.evaluate(el=>el.parentNode.open))await summary.click();
+  await page.locator('.st-template-edit-option').click();
+ }
+}
 async function open(width,managed=false,options={}){
  const context=await browser.newContext({viewport:{width,height:1000},hasTouch:width<=700}),page=await context.newPage();page.setDefaultTimeout(15000);
  if(options.sources)await page.clock.setFixedTime(new Date(2026,10,25,12));
@@ -73,18 +82,27 @@ async function open(width,managed=false,options={}){
  });
  await page.goto('http://127.0.0.1:8823'+(options.adminShell?'/admin/strength?user=fixture':'/template-board-fixture'));await page.locator('.st-session-toolbar [data-journal-mode-choice]').first().waitFor({state:'attached'});await page.evaluate(()=>document.fonts.ready);
  const journalToolbar=page.locator('.st-session-toolbar');
- const journalHeight=(await journalToolbar.boundingBox()).height;
- const journalNavigation=page.getByRole('navigation',{name:'Разделы тренировок'});
- assert.deepEqual(await journalNavigation.locator('button.st-icon-link').evaluateAll(links=>links.map(link=>link.getAttribute('aria-label'))),
-   ['Как пользоваться','Статистика']);
- if(managed&&!options.adminShell) await journalNavigation.getByRole('button',{name:'Выбрать приложение'}).waitFor();
- else assert.equal(await journalNavigation.locator('[data-ed-app-navigation]').count(),1);
- assert(await journalToolbar.getByRole('button',{name:'Новая тренировка'}).evaluate(button=>{
+ if(managed&&!options.adminShell&&!options.failRead&&!options.moduleFail&&width===430&&!options.sources){
+  await page.locator('.ed-app-switch-button').first().waitFor({state:'attached'});
+  await journalToolbar.locator('.st-help').click();
+  const walk=page.locator('#st-walk');
+  for(let n=0;n<6&&!await walk.locator('.full-help').isVisible();n++)await walk.locator('.ed-primary-action').click();
+  await page.locator('.ed-app-switch-inline').waitFor();
+  await page.mouse.click(1,1);
+  assert(await page.locator('.ed-app-switch-inline').isVisible());
+  await walk.locator('.ed-primary-action').click();
+  await walk.waitFor({state:'detached'});
+ }
+ const journalHeight=(await page.locator('.st-session-sticky').boundingBox()).height;
+ await journalToolbar.locator('.st-template-select summary').click();
+ const plus=journalToolbar.locator('.st-template-add-plan').first();
+ assert(await plus.evaluate(button=>{
    const box=button.getBoundingClientRect(),icon=button.querySelector('svg').getBoundingClientRect();
-   return Math.abs(box.x+box.width/2-icon.x-icon.width/2)<1&&Math.abs(box.y+box.height/2-icon.y-icon.height/2)<1;
+   return box.width>0&&Math.abs(box.x+box.width/2-icon.x-icon.width/2)<1&&Math.abs(box.y+box.height/2-icon.y-icon.height/2)<1;
  }),'the plus icon sits in the middle of its button');
+ await journalToolbar.locator('.st-template-select summary').click();
  if(width>=1000&&!options.adminShell){
-   assert(Math.abs((await journalToolbar.boundingBox()).y)<1,'desktop journal starts at its pinned edge');
+   assert(Math.abs((await page.locator('.st-session-sticky').boundingBox()).y)<1,'desktop journal starts at its pinned edge');
    if(managed){
      const trigger=journalToolbar.getByRole('button',{name:'Выбрать приложение',exact:true});
      await trigger.waitFor();
@@ -92,7 +110,7 @@ async function open(width,managed=false,options={}){
    }
  }
  assert.equal(await journalToolbar.locator('.st-types button').filter({hasText:/^История упражнений$/}).count(),0);
- await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();
+ await editTemplates(page);
  if(options.moduleFail)await page.getByRole('button',{name:'Обновить страницу',exact:true}).waitFor();
  else if(options.failRead)await page.getByText('SYNTHETIC_CATALOG_ERROR').waitFor();else await page.locator('[data-board-list="3"]').waitFor();
  return {page,context,writes,errors,journalHeight,get lists(){return structuredClone(lists);},get version(){return version;},
@@ -161,12 +179,58 @@ try{
   await page.waitForFunction(({type,id})=>document.activeElement?.dataset.exerciseId===id
     &&document.activeElement.closest('[data-board-list]')?.dataset.boardList===type,{type:'2',id:ids[6]});
 
+  const source=await entries(page,1),dest=await entries(page,2),prior=test.writes.length;
+  const help=header.locator('.st-board-help'),tour=page.locator('#st-walk');
+  await help.click();
+  for(let n=1;n<=6;n++){
+   assert.equal(await tour.locator('output').innerText(),n+' из 6');
+   if(n===4){
+    const focus=await tour.locator('.focus').boundingBox();
+    assert(focus.y>=(await header.boundingBox()).height-1,'transfer controls are below the toolbar');
+   }
+   await tour.locator('.ed-primary-action').click();
+  }
+  await tour.waitFor({state:'detached'});
+  const color=page.locator('[data-board-column="1"] .st-board-color');
+  assert.equal(await color.locator('button:visible').count(),0);
+  await color.locator('summary').click();
+  assert.equal(await color.locator('button:visible').count(),10);
+  await page.keyboard.press('Escape');
+  assert.equal(await color.locator('button:visible').count(),0);
+  await (await exerciseRow(page,1,ids[5])).locator('.st-template-cut').click();
+  assert(await page.locator('[data-board-column="2"] .st-template-paste').isDisabled());
+  await header.locator('.st-manager-back').click();
+  await page.waitForFunction(()=>history.state?.edStrengthScreen?.position===0);
+  await page.goForward();
+  await list(page,2).waitFor();
+  assert.equal(await page.locator('.st-template-paste').count(),0,'browser forward must not restore a pending cut');
+  await header.locator('.st-manager-back').click();
+  await editTemplates(page);
+  await list(page,2).waitFor();
+  assert.equal(await page.locator('.st-template-paste').count(),0);
+  assert.deepEqual(await entries(page,2),dest);
+  const cut=(await exerciseRow(page,1,ids[0])).locator('.st-template-cut');
+  await cut.click();
+  await page.locator('[data-board-column="1"] .st-board-transfer button:last-child').click();
+  await cut.click();
+  assert.equal(test.writes.length,prior);
+  assert.deepEqual(await entries(page,1),source);
+  await page.locator('[data-board-column="2"] .st-template-paste').click();await saved(page);
+  assert.equal(test.writes.length,prior+1);
+  assert.deepEqual(test.lists[1],source.slice(1));assert.deepEqual(test.lists[2],[...dest,ids[0]]);
+  await header.getByRole('button',{name:'Отменить изменение шаблонов'}).click();await saved(page);
+  assert.deepEqual(test.lists[1],source);assert.deepEqual(test.lists[2],dest);
+  await color.locator('summary').click();
+  await color.locator('button').nth(3).click();
+  await saved(page);
+  assert.equal(test.writes.at(-1).workout_types.find(t=>t.workout_type===1).color_index,3);
+  assert.equal(await color.locator('button:visible').count(),0);
   // Copy retains source, pastes once, and both buttons and keyboard undo/redo persist membership.
   const sourceBefore=await entries(page,1),destBefore=await entries(page,3);
   await (await exerciseRow(page,1,ids[0])).getByRole('button',{name:'Скопировать упражнение',exact:true}).click();
   assert.equal(await page.locator('.st-template-paste').count(),3);
   assert.equal(await page.locator('.st-template-add .st-template-paste').count(),0,'paste is an exercise row, outside the separate add area');
-  for(const type of [1,2,3])assert(await list(page,type).evaluate(el=>el.lastElementChild.classList.contains('st-template-paste')),'paste is the last row in each exercise list');
+  for(const type of [1,2,3])assert(await list(page,type).evaluate(el=>el.previousElementSibling.classList.contains('st-board-transfer')),'paste is accessible above the exercise list');
   assert(await page.locator('[data-board-column="1"] .st-template-paste').isDisabled(),'duplicate insertion is unavailable');
   const writesBeforeDuplicate=test.writes.length;await page.evaluate(()=>ST.boardPaste(1));
   assert.equal(test.writes.length,writesBeforeDuplicate);assert.equal(await page.locator('.st-template-paste').count(),3,'rejected paste retains the clipboard');
@@ -229,7 +293,7 @@ try{
    test.externalEdit();await (await exerciseRow(page,3,(await entries(page,3))[0])).locator('[data-board-handle]').focus();await page.keyboard.press('ArrowDown');
    await page.locator('#st-template-board-status.error').waitFor();const count=test.writes.length,actual=test.lists[3];
    await page.locator('#st-template-board-status').getByRole('button',{name:'Загрузить актуальное',exact:true}).click();await page.locator('.st-session-toolbar [data-journal-mode-choice]').first().waitFor({state:'attached'});
-   await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();await list(page,3).waitFor();
+   await editTemplates(page);await list(page,3).waitFor();
    assert.equal(test.writes.length,count,'loading actual state does not replay a stale template board');assert.deepEqual(await entries(page,3),actual);
    const deleteTemplate=page.getByRole('button',{name:'Удалить шаблон 3',exact:true});
    const confirmation=page.getByRole('alertdialog');
@@ -253,7 +317,7 @@ try{
   assert(test.writes.length>before);assert.deepEqual(test.errors,[]);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   const snapshot=test.lists,active=await page.locator('[data-board-list]').evaluateAll(lists=>lists.map(list=>Number(list.dataset.boardList)));
-  await page.reload();await page.locator('.st-session-toolbar [data-journal-mode-choice]').first().waitFor({state:'attached'});await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();await list(page,active.at(-1)).waitFor();
+  await page.reload();await page.locator('.st-session-toolbar [data-journal-mode-choice]').first().waitFor({state:'attached'});await editTemplates(page);await list(page,active.at(-1)).waitFor();
   for(const type of active)assert.deepEqual(await entries(page,type),snapshot[type]);
   results.push({width,managed,touch,version:test.version});await test.context.close();
  }
@@ -316,13 +380,13 @@ try{
   if(width===430)await other.locator('.st-template-add').tap({position:{x:2,y:2}});else await other.locator('.st-template-add').click({position:{x:2,y:2}});
   assert.equal(await page.locator('[data-board-search]').count(),0,'padding in another column is outside the active search');
   await column.getByRole('button',{name:'Добавить упражнение',exact:false}).click();
-  const heading=page.getByRole('heading',{name:'Редактирование шаблонов',exact:true});if(width===430)await heading.tap();else await heading.click();
+  const heading=page.locator('.st-history-setting strong');if(width===430)await heading.tap();else await heading.click();
   assert.equal(await page.locator('[data-board-search]').count(),0,'click outside the board dismisses search');
   if(await page.locator('dialog.ed-client-popup[open]').isVisible())await page.keyboard.press('Escape');
   await (await exerciseRow(page,1,'legacy-active')).getByRole('button',{name:'Убрать из шаблона',exact:true}).click();await saved(page);
   assert(!(await entries(page,1)).includes('legacy-active'));
   await page.reload();await page.locator('.st-session-toolbar [data-journal-mode-choice]').first().waitFor({state:'attached'});
-  await page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();await list(page,2).waitFor();
+  await editTemplates(page);await list(page,2).waitFor();
   assert.deepEqual((await entries(page,2)).slice(0,beforeCreation.length),beforeCreation,'existing order survives reloading after creation');
   assert.equal(await (await exerciseRow(page,2,created)).locator(':scope > span').evaluate(e=>e.firstChild.textContent.trim()),customName,'the entered name survives reloading');
   await page.evaluate(()=>ST.openExerciseStats('legacy-unused'));
@@ -337,8 +401,8 @@ try{
     await page.locator(body).waitFor();
     assert.equal(new URL(page.url()).searchParams.get('view'),view);
     assert.equal(await statistics.getByRole('button',{name:label,exact:true}).getAttribute('aria-current'),'page');
-    if(managed) await statistics.getByRole('button',{name:'Выбрать приложение'}).waitFor();
-    else assert.equal(await statistics.locator('[data-ed-app-navigation]').count(),1);
+    assert.equal(await statistics.locator('[data-ed-app-navigation],.ed-app-switch-button').count(),0);
+    assert(await statistics.getByRole('button',{name:'Вернуться к тренировкам'}).isVisible());
     assert(await statistics.evaluate(toolbar=>toolbar.scrollWidth<=toolbar.clientWidth+1),'internal header fits viewport');
     if(label==='Календарь'){
       const done=page.locator('[data-calendar-date="2026-11-20"]');
@@ -373,7 +437,9 @@ try{
  await adminPicker.getByRole('searchbox').waitFor();
  await adminPicker.getByRole('button',{name:'Закрыть',exact:true}).click();
  await adminEditor.page.getByRole('button',{name:'Вернуться к тренировкам',exact:true}).click();
- await adminEditor.page.locator('.admin-strength-toolbar').waitFor({state:'visible'});
+ await adminEditor.page.locator('.st-session-toolbar').waitFor();
+ await adminEditor.page.locator('.st-session-sticky').getByRole('button',{name:'Выбрать клиента'}).waitFor();
+ assert.equal(await adminEditor.page.locator('.admin-strength-toolbar').isVisible(),false);
  assert.deepEqual(adminEditor.errors,[]);
  await adminEditor.context.close();
  const failing=await open(430,false,{failRead:true});assert.equal(failing.writes.length,0,'incomplete catalogues cannot be saved as empty columns');
@@ -393,7 +459,7 @@ try{
   assert.deepEqual(await entries(long.page,1),[...ids.slice(1,13),ids[0],ids[13]]);await long.context.close();
   const options={moduleFail:true},missing=await open(430,false,options);assert.deepEqual(missing.errors,[]);assert.equal(missing.writes.length,0);
   options.moduleFail=false;await missing.page.getByRole('button',{name:'Обновить страницу',exact:true}).click();await missing.page.locator('.st-session-toolbar [data-journal-mode-choice]').first().waitFor({state:'attached'});
-  await missing.page.getByRole('button',{name:'Управление шаблонами',exact:true}).click();await list(missing.page,3).waitFor();await missing.context.close();
+  await editTemplates(missing.page);await list(missing.page,3).waitFor();await missing.context.close();
  }
  await writeFile(path.join(out,'results.json'),JSON.stringify(results,null,2));
 }catch(error){console.error(error);throw error;}finally{await browser.close();}

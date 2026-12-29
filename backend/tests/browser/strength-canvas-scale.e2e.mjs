@@ -87,7 +87,7 @@ for(const width of (process.env.QA_WIDTHS?process.env.QA_WIDTHS.split(',').map(N
     assert(Math.min(Math.abs(menu.x-anchor.x-anchor.width),Math.abs(menu.x+menu.width-anchor.x))<=10,'RPE beside the tapped cell');
    }else assert(Math.abs(menu.x+menu.width/2-width/2)<1,'Touch menu is centered');
    if(!managed&&scale!==100)await page.screenshot({path:path.join(out,`${engine}-${width}-${view}-${scale}-rpe.png`)});
-   await page.locator('#st-efforts [aria-label="Закрыть без изменений"]').click();
+   await page.keyboard.press('Escape');
    await page.locator('#st-efforts').waitFor({state:'detached'});
 
    await page.evaluate(()=>ST.openDatePicker(7));

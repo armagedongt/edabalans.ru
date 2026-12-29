@@ -1434,10 +1434,6 @@ body > #strength-app:has(> .st-history-bottom-bar) > [data-edabalans-footer="pri
   border:1px solid var(--st-accent-line);border-radius:8px;background:#fff;color:var(--st-accent);
 }
 #strength-app .st-admin-mobile-modes svg{width:24px;height:24px}
-#strength-app .st-admin-mobile-modes [data-mobile-journal-mode="templates"][aria-pressed=true]:not([data-compact=true]){
-  background:#dcf0fb;border-color:#80badb;color:#075985;
-}
-#strength-app .st-admin-mobile-modes :is([data-compact=true], [data-mobile-journal-mode="workouts"])[aria-pressed=true],
 #strength-app .st-session-toolbar[data-admin-journal] .st-journal-mode-buttons .st-mode-tool[aria-pressed=true]{
   background:#a64b18;border-color:#a64b18;color:#fff;
 }
@@ -1727,14 +1723,17 @@ body:has(:is(#st-efforts,.st-rating-copy)[open]){overflow:hidden}
 #strength-app .st-grid-set .st-set-done.over{background:#9760c1!important;color:white!important;border:0}
 #strength-app[data-journal-view="unified"] :is(.st-journal-canvas,.st-unified-overview) .st-grid-set:has(.st-set-done:is(.done,.over,.under)):has(+.st-grid-set .st-set-done:is(.done,.over,.under)){margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0}
 #strength-app[data-journal-view="unified"] :is(.st-journal-canvas,.st-unified-overview) .st-grid-set:has(.st-set-done:is(.done,.over,.under))+.st-grid-set:has(.st-set-done:is(.done,.over,.under)){margin-top:0;border-top-left-radius:0;border-top-right-radius:0}
-#st-walk .view-sample:not([hidden]){margin:8px 0 9px;display:grid;gap:6px;color:#40566a}
-#st-walk .view-sample>div{display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:4px}
-#st-walk .view-sample>div b{font-size:13px;color:#17364e}
-#st-walk .view-sample .days{justify-content:flex-start}
-#st-walk .days em{font-size:12px;font-style:normal;text-align:center;padding:6px 0;background:#e2f3ff;color:#175988;border-radius:7px;flex:0 0 calc((100% - 8px)/3);white-space:nowrap;letter-spacing:-.3px}
-#st-walk .days .other{background:#f0e9fb;color:#67518c}
-@media(max-width:365px){#st-walk .view-sample>div b,#st-walk .view-sample>div span,#st-walk .days em{font-size:11px}}
-@media(max-height:620px){#st-walk .view-sample:not([hidden]){margin:3px 0;gap:3px}#st-walk .days em{padding-block:3px}}
+#st-walk .view-sample:not([hidden]){margin:8px 0;display:grid;gap:9px;color:#496377}
+#st-walk .view-sample section>header{display:flex;align-items:center;justify-content:space-between;font-size:12px;margin-bottom:4px}
+#st-walk .view-sample b{font-size:13px;color:#19354b}
+#st-walk .visits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#st-walk .visit{--wash:#edf7ff;--tag:#cfeaff;--ink:#155982;background:var(--wash);border-radius:8px;padding:0 3px 3px}
+#st-walk .visit.lower{--wash:#fff3e9;--tag:#ffdfbf;--ink:#893c0d}
+#st-walk .visit header{background:var(--tag);color:var(--ink);border-radius:8px 8px 0 0;text-align:center;margin:0 -3px 2px;padding:3px 0;font-size:11px;font-weight:800}
+#st-walk .visit-row{display:flex;justify-content:space-between;align-items:center;height:17px;font-size:10px;font-weight:700;white-space:nowrap;letter-spacing:-.15px;color:#263e51}
+#st-walk .sets{display:flex;gap:1px}
+#st-walk .sets i{width:11px;line-height:14px;border-radius:3px;background:white;text-align:center;font-style:normal;color:var(--ink);font-size:10px}
+@media(max-width:365px){#st-walk aside:has(.view-sample:not([hidden])){padding-inline:10px}#st-walk .sets i{width:9px}#st-walk .visit-row{font-size:9.5px}}
 
 #strength-app .st-unified-overview .st-guided-date-strip .st-overview-actual span{white-space:normal!important;text-wrap:balance;min-width:0;margin-inline:auto;max-width:100%;padding-inline:3px;box-sizing:border-box;line-height:1.13}
 #strength-app .st-unified-overview .st-guided-date-strip .st-overview-actual span.empty-duration{display:grid;place-items:center;gap:1px}
@@ -1838,3 +1837,132 @@ body:has(:is(#st-efforts,.st-rating-copy)[open]){overflow:hidden}
 .st-rating-exit{position:fixed;inset:0;pointer-events:none;z-index:2147483599}
 .st-action-dialog.st-effort-hint .ed-primary-action{width:100%;background:#26afff;border-color:#26afff;color:white;font-weight:750}
 .st-action-dialog.st-effort-hint .st-modal-actions{display:block}
+
+/* Mobile admin: three direct destinations in the client row. */
+#strength-app[data-journal-header=mobile] .st-journal-account:has(.st-admin-mobile-modes)>:not(.st-admin-mobile-modes){flex:1 1 0;min-width:0;max-width:none}
+#strength-app .st-admin-mobile-modes{flex:none}
+#strength-app .st-admin-mobile-modes button.st-mode-tool[aria-pressed=true]{background:#a64b18;border-color:#a64b18;color:white}
+/* Date picker, including manual entry and a short month. */
+#strength-app .st-modal.st-date-modal{padding:15px;border:0;border-radius:18px;box-shadow:0 10px 32px #12345126;max-height:calc(100dvh - 26px);overflow-y:auto}
+#strength-app .st-date-modal .st-modal-heading{margin:0 0 12px;align-items:center}
+#strength-app .st-date-modal .st-modal-title{font:800 18px/1.3 var(--ed-font-body);color:#20394f}
+#strength-app .st-date-modal :is(.st-modal-close,.st-date-nav button){background:#fff;border:1px solid #bfdef0;border-radius:10px;width:38px;height:38px;display:grid;place-items:center;line-height:1;padding:0}
+#strength-app .st-date-modal .st-modal-close{color:#c14453;border-color:#f8c7cd}
+#strength-app .st-date-modal .st-date-nav{font-size:16px;color:#233c54;margin-block:12px 8px;grid-template-columns:38px 1fr 38px}
+#strength-app .st-date-entry input{text-align:center;border-radius:10px;color:#223951;border-color:#c9e2f1}
+#strength-app .st-date-entry .st-date-today{background:#26afff;border-color:#26afff;color:white;font:800 15px var(--ed-font-body);border-radius:10px}
+#strength-app .st-date-entry .st-date-today:hover{background:#109ce9}
+#strength-app .st-date-modal .st-date-days{gap:4px}
+#strength-app .st-date-days .st-date-weekday{color:#667c91;font-size:12px;font-weight:650}
+#strength-app .st-date-modal .st-date-days button{height:clamp(32px,5.6dvh,40px);font:650 14px var(--ed-font-body);border:1px solid transparent;letter-spacing:0;border-radius:8px;position:relative;display:grid;place-items:center;box-shadow:none;background:#fff;color:#243345}
+#strength-app .st-date-modal .st-editor-day-dots{position:absolute;bottom:2px;inset-inline:1px;overflow:hidden}
+#strength-app .st-date-modal .st-date-days button:is(:hover,:focus-visible):enabled{background:#e8f6ff}
+#strength-app .st-date-modal .st-date-days button[aria-current=date]:not([aria-pressed=true]){color:#ae421d;border-color:#e57946;background:#fff8f1}
+#strength-app .st-date-modal .st-date-days button[aria-pressed=true]:enabled{background:#0879b3;color:white}
+#strength-app .st-date-days [aria-pressed=true] .st-calendar-marker{outline:1px solid white;outline-offset:-1px}
+#strength-app .st-date-modal .st-calendar-legend{gap:6px 12px;padding-top:8px;border-top:1px solid #e8f1f7}
+/* Time, estimate, energy */
+#strength-app .st-workout-energy{padding:12px;gap:10px;background:white;border:0;border-radius:14px;box-shadow:var(--ed-app-content-panel-shadow,0 2px 6px #1c344b1f);color:#1e3549}
+#strength-app .st-energy-heading h3{margin:0;font:800 17px var(--ed-font-body)}
+#strength-app .st-energy-heading .st-overview-icon{width:38px;height:38px;border-radius:10px}
+#strength-app .st-workout-timer{display:grid;gap:8px}
+.st-time-comparison,.st-workout-energy .st-energy-kcal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.st-time-comparison>*,.st-workout-energy .st-energy-kcal{padding:9px 10px;border-radius:11px;background:#f2f6fa;font-size:12px;line-height:1.35;color:#465d71}
+.st-time-comparison .st-recorded-time{background:#e5f6ff}
+.st-time-comparison strong,.st-workout-energy .st-energy-kcal strong{display:block;color:#19384e;font-size:clamp(15px,4.2vw,18px);font-weight:800;line-height:1.35;margin-top:3px}
+#strength-app .st-workout-time-actions>*{flex:1}
+#strength-app .st-workout-time-actions .st-modal-btn{flex:1 1 auto;padding:8px 10px;min-height:40px;font:700 14px var(--ed-font-body);color:#0879b3;background:white;border:1px solid #b9dff3;border-radius:10px}
+#strength-app .st-workout-time-form .st-modal-btn[type=submit]{background:#26afff;border-color:#26afff;color:white}
+#strength-app .st-workout-time-form label{flex:1 0 100%;justify-content:space-between}
+#strength-app .st-workout-energy .st-energy-metrics{font-size:12px;justify-content:space-between;color:#52687d}
+.st-energy-outcome .st-energy-kcal{background:#f2f8fc;gap:4px 8px}
+.st-energy-outcome .st-energy-kcal>span{font-size:12px}
+.st-energy-outcome .st-energy-kcal>:is(:first-child,strong){grid-column:1/-1}
+.st-energy-outcome .st-energy-kcal strong{color:#077db5;font-size:21px;margin:0 0 2px}
+.st-energy-outcome .st-energy-kcal b{display:block;font-size:14px;color:#203e56}
+/* Template workspace */
+#strength-app .st-board-help,#strength-app .st-template-board-heading .st-manager-back{display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;color:#0879b3;border:1px solid #bddff3;background:white;border-radius:10px}
+.st-board-help svg{width:24px;height:24px}
+#strength-app .st-template-board-actions .st-template-board-create{background:#26afff;color:#fff;border:0;border-radius:10px;font-weight:800;min-height:40px}
+#strength-app .st-template-board{grid-auto-columns:minmax(302px,1fr);align-items:start}
+#strength-app .st-template-column{background:#f0f6fa;border:0;box-shadow:0 1px 5px #1c344b20}
+#strength-app .st-template-column-head{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;padding:9px;background:white;border:0}
+#strength-app .st-template-column-head input{grid-column:1/-1;grid-row:1;width:100%;font-size:16px;font-weight:750;color:#1b344a}
+#strength-app .st-template-column-head .st-template-column-tools{gap:5px}
+#strength-app .st-template-column-tools button,#strength-app .st-board-color summary,#strength-app .st-board-transfer button{display:grid;place-items:center;width:38px;height:38px;border:1px solid #c5e1f4;border-radius:9px;padding:0;color:#0879b3;background:white;cursor:pointer}
+#strength-app .st-template-column-tools .st-template-visibility{flex:auto;width:auto;font-size:13px;font-weight:650}
+#strength-app .st-template-column-tools:not(.st-template-order)>button:last-child,#strength-app .st-board-transfer button:last-child{color:#c74052;border-color:#facfd4;font-size:22px}
+#strength-app .st-board-color summary{list-style:none;display:flex;justify-content:center;gap:2px;width:51px}
+.st-board-color summary::-webkit-details-marker{display:none}
+.st-board-color summary span{width:22px;height:22px;background:var(--swatch);border:1px solid color-mix(in srgb,var(--ink) 35%,transparent);border-radius:6px}
+.st-board-color summary svg{width:14px;height:14px}
+#strength-app .st-board-color[open] .st-template-colors{position:absolute;top:calc(100% - 3px);inset-inline:8px;z-index:4;background:white;border-radius:12px;box-shadow:0 5px 18px #13324a29;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:10px}
+#strength-app .st-board-color .st-template-colors button{width:100%;height:40px;background:var(--st-template-fill);color:var(--st-template-ink);border:1px solid transparent}
+#strength-app .st-board-color .st-template-colors button[aria-pressed=true]{border:2px solid currentColor}
+#strength-app .st-template-exercises{gap:8px;padding:8px}
+:is(#strength-app,.st-board-ghost) .st-template-exercise[data-board-exercise],.st-board-ghost.st-template-exercise{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;gap:6px 8px;padding:7px;border:0;border-radius:12px;box-shadow:0 1px 3px #1c344b12;font-size:14px;font-weight:700;color:#203548}
+#strength-app .st-template-exercise[data-pending]{box-shadow:inset 0 0 0 2px #52baf0}
+#strength-app .st-template-exercise :is(.st-template-drag,.st-template-info),.st-board-ghost :is(.st-template-drag,.st-template-info){width:38px;height:38px;min-width:38px;min-height:38px;border-radius:9px;padding:0}
+.st-row-actions{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 38px;gap:6px}
+#strength-app .st-row-actions button,.st-board-ghost .st-row-actions button{display:flex;align-items:center;justify-content:center;gap:4px;width:auto;min-width:0;height:38px;min-height:38px;border-radius:9px;border:0;font:700 12px var(--ed-font-body);padding:0 2px;color:#176b97;background:#ecf7ff;cursor:pointer}
+#strength-app .st-row-actions .st-template-remove,.st-board-ghost .st-row-actions .st-template-remove{color:#c44052;background:#fff1f2;font-size:21px}
+#strength-app .st-row-actions button[aria-pressed=true]{background:#c9ebff;color:#035888}
+.st-row-actions svg{height:16px;width:16px}
+#strength-app .st-board-transfer{display:flex;align-items:center;gap:5px;margin:8px 8px 0}
+#strength-app .st-board-transfer .st-template-paste{width:auto;flex:1;min-width:0;display:block;padding:6px 10px;height:auto;min-height:44px;background:#e2f4ff;font:750 14px var(--ed-font-body)}
+#strength-app .st-board-transfer .st-template-paste:disabled{background:white;color:#46637a;cursor:default}
+.st-template-paste small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#strength-app .st-template-add-button{font-size:14px;font-weight:700;text-align:center;border-radius:10px}
+@media(max-width:720px){
+ #strength-app .st-template-board{grid-auto-columns:calc(100% - 18px);gap:10px}
+ #strength-app .st-internal-toolbar.st-template-board-heading{display:grid;grid-template-columns:40px minmax(0,1fr) auto;grid-template-rows:auto auto;gap:6px;padding:6px;align-items:center}
+ #strength-app .st-template-board-heading .st-manager-back{grid-area:1/1}
+ #strength-app .st-template-board-heading h2{grid-area:1/2;font-size:16px}
+ #strength-app .st-template-board-heading .st-board-help{grid-area:1/3;justify-self:end}
+ #strength-app .st-template-board-heading .st-top-email:not([hidden]){grid-area:1/2;min-width:0;width:100%;max-width:none}
+ #strength-app .st-template-board-heading:has(.st-top-email:not([hidden])) h2{display:none}
+ #strength-app .st-template-board-heading .st-history-controls{grid-area:2/1/3/3;justify-self:start}
+ #strength-app .st-template-board-heading .st-template-board-actions{grid-area:2/2/3/4;justify-self:end;max-width:calc(100% - 50px)}
+ #strength-app .st-template-board-heading .st-history-controls button{width:40px;height:40px}
+ #strength-app .st-history-setting{gap:6px;justify-content:space-between;font-size:13px}
+}
+@media(max-width:354px){.st-row-actions svg{display:none}#strength-app .st-template-column-tools button{width:35px}#strength-app .st-template-column-head .st-template-column-tools{gap:3px}}
+
+#strength-app .st-template-board :is(.st-template-column-head,.st-template-exercise,.st-template-drag,.st-board-transfer,.st-template-add){scroll-margin-block-start:118px}
+#strength-app .st-board-transfer .st-template-paste:disabled{opacity:1}
+#strength-app .st-date-modal .st-editor-day-dots{height:8px;align-items:center;bottom:1px}
+#strength-app .st-date-modal .st-calendar-marker{width:6px;height:6px}
+
+@media(min-width:1000px){
+ #strength-app .st-template-board-heading :is(.st-manager-back,.st-board-help,.st-template-board-create),
+ #strength-app .st-template-board-heading .st-history-controls button{min-height:38px;height:38px}
+ #strength-app .st-template-board-heading{min-height:50px;padding-block:5px}
+}
+.st-energy-kcal small{grid-column:1/-1;color:#52687d;font-size:12px}
+
+#strength-app[data-journal-header=mobile] .st-journal-history-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#strength-app .st-journal-mode-options .st-journal-history-actions button{justify-content:center;display:flex}
+#strength-app .st-journal-mode-options .st-journal-history-actions svg{margin:0}
+#st-walk aside{overflow-x:hidden;overscroll-behavior:contain}
+#st-walk aside:has(.view-sample:not([hidden])) nav{position:sticky;bottom:-1px;background:white;box-shadow:0 6px white,0 -5px 5px white}
+@media(max-height:710px){#st-walk aside:has(.view-sample:not([hidden])){padding:10px 12px}#st-walk .view-sample:not([hidden]){gap:4px;margin:4px 0}#st-walk .visit-row{height:15px}#st-walk .view-sample:not([hidden])+p{margin:5px 0 7px;font-size:12px}}
+
+#strength-app .st-date-modal .st-editor-day-dots{flex-wrap:nowrap;gap:1px}
+#strength-app .st-date-modal .st-editor-day-dots .st-calendar-marker{min-width:0;flex:0 1 6px}
+@media(max-height:645px){
+ #strength-app[data-journal-header=mobile] .st-journal-settings-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+ #strength-app[data-journal-header=mobile] .st-journal-settings-actions>button{grid-column:1/-1}
+ #strength-app[data-journal-header=mobile] .st-journal-mode-options{min-width:190px}
+ #st-walk .view-sample:not([hidden])+p{margin:4px 0}
+ #st-walk .visit-row{height:14px}
+ #st-walk .visit header{padding:1px 0;margin-bottom:1px}
+ #st-walk .view-sample section>header{margin-bottom:1px;line-height:1.2}
+ #st-walk .visit{padding-bottom:1px}
+ #st-walk aside:has(.view-sample:not([hidden])) nav{position:static;box-shadow:none}
+}
+
+@media(max-width:720px){
+ #strength-app .st-template-board-heading .st-template-board-actions:has(.error){display:contents}
+ #strength-app .st-template-board-heading .st-template-board-actions .error{grid-column:1/-1;grid-row:3;white-space:normal;padding:6px;max-height:30dvh;overflow:auto}
+ #strength-app .st-template-board-heading .st-template-board-create{grid-area:2/3;justify-self:end}
+}
