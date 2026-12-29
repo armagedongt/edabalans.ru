@@ -2,7 +2,10 @@
   'use strict';
   function empty(value){ return value === '' || value === null || value === undefined; }
   function completion(set){
-    if(empty(set.planReps)||empty(set.factReps)||empty(set.planWeight)!==empty(set.factWeight))return 'neutral';
+    if(empty(set.planReps)||empty(set.factReps))return 'neutral';
+    // An explicit check can confirm the prescribed reps without prescribing a weight.
+    if(empty(set.planWeight)&&set.completed===true&&Number(set.factReps)===Number(set.planReps))return 'done';
+    if(empty(set.planWeight)!==empty(set.factWeight))return 'neutral';
     if(Number(set.factWeight)<Number(set.planWeight)) return 'under';
     if(Number(set.factWeight)>Number(set.planWeight)) return 'over';
     if(Number(set.factReps)<Number(set.planReps)) return 'under';

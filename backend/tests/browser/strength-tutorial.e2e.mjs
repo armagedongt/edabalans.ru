@@ -60,6 +60,8 @@ try {
     const iframe = page.frameLocator('.st-tutorial-frame iframe');
     await iframe.locator('#lesson-title').filter({hasText:content.screens[0].title}).waitFor();
     assert.equal(await iframe.locator('select').count(), 0);
+    assert.equal(await iframe.locator('#next').evaluate(button=>getComputedStyle(button).backgroundColor),
+      'rgb(38, 175, 255)', 'Tutorial uses the bright primary action after all styles load');
     assert(await iframe.locator('#close-tutorial').isVisible());
     assert.equal(await iframe.locator('#close-tutorial').evaluate(el => getComputedStyle(el).color),
       'rgb(172, 53, 73)', 'Tutorial close uses the standard dialog close color');

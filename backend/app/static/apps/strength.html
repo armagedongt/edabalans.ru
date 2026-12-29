@@ -3009,7 +3009,7 @@ function sessionPayload(session){
 // instructions or request bodies are stored or replayed from the browser.
 const draftPrefix='edabalans-strength-sets-v1:';
 const draftFields=['planWeight','planReps','factWeight','factReps','rpe'];
-const draftLifetime=86400000;
+const draftLifetime=48*60*60*1000;
 function draftScope(){
   // A picker can mount after the journal. Keep the scope tied to the
   // authenticated target, independent of changes to the toolbar.
@@ -5790,7 +5790,7 @@ function updateEditedSet(index,exercise,setIndex,field){
     if(row){
       var input=row.querySelector('input[data-field="'+field+'"]');if(input){input.value=set[field];sizeSetField(input);if(field.indexOf('plan')===0)input.className=planFieldTone(index,exercise.id,setIndex,field,set[field]);}
       var status=StrengthJournalModel.completion(set),label={neutral:'Заполнить факт по плану',done:'Выполнено',over:'Перевыполнено',under:'Недовыполнено'}[status];
-      if(field==='factReps'&&blank(set.rpe)){
+      if((field==='factReps'||field==='factWeight')&&blank(set.rpe)){
         const control=row.querySelector('.st-rpe-button');
         control.textContent='—';control.className='st-rpe-button '+rpeClass('');
         control.title='RPE';control.setAttribute('aria-label','RPE');
@@ -5827,6 +5827,13 @@ function previousFactExercise(index,id){
 function planFieldTone(index,id,setIndex,field,value,previous=previousFactExercise(index,id)){
   var set=previous?.sets[setIndex];
   return planClass(value,set?set[field==='planWeight'?'factWeight':'factReps']:'');
+}
+
+function validFactWeight(set){
+  return !blank(set.factWeight)&&Number.isFinite(Number(set.factWeight))&&Number(set.factWeight)>=0;
+}
+function canRateSet(set){
+  return StrengthJournalModel.performed(set)&&validFactWeight(set);
 }
 
 function sizeSetField(input){
@@ -7996,7 +8003,12 @@ window.ST = {
   if(blank(set.planReps))return;
   rememberUndo('изменение факта подхода');materializeExercise(session,exercise);
   if(StrengthJournalModel.completion(set)!=='neutral'){set.factWeight='';set.factReps='';set.completed=false;set.rpe='';}
-  else{set.factWeight=set.planWeight;set.factReps=set.planReps;set.completed=true;}
+  else{
+    // A rep-only prescription cannot replace an explicit result, including 0 kg.
+    if(!blank(set.planWeight))set.factWeight=set.planWeight;
+    set.factReps=set.planReps;
+    set.completed=true;
+  }
   trackGuidedFact(index,Number(set.factReps)>0);
   scheduleSave(index);renderWithoutViewportJump();
 },
@@ -8615,13 +8627,14 @@ window.ST = {
 
     var previousValue=ex.sets[setIndex][field];
     ex.sets[setIndex][field] =
-      value === ''
+      String(value).trim() === ''
       ?
       ''
       :
       Number(String(value).replace(',', '.'));
 
-    if(field==='factReps'&&!StrengthJournalModel.performed(ex.sets[setIndex])){
+    if((field==='factReps'&&!StrengthJournalModel.performed(ex.sets[setIndex]))||
+       (field==='factWeight'&&!validFactWeight(ex.sets[setIndex]))){
       ex.sets[setIndex].rpe='';ex.sets[setIndex].completed=false;
     }
     if(field==='planWeight'||field==='planReps'){
@@ -8659,9 +8672,11 @@ window.ST = {
     }
 
     const set=findExercise(currentWorkout().sessions[index],id)?.sets[setIndex];
-    if(!set||(!StrengthJournalModel.performed(set)&&blank(set.rpe))){
-      event.currentTarget.closest('.st-grid-set')?.querySelector('[data-field="factReps"]')?.focus();
-      showDeliveryNotice('Сначала укажите повторы или нажмите галочку, если выполнили по плану.',false,true);
+    if(!set)return;
+    if(!canRateSet(set)&&blank(set.rpe)){
+      const field=StrengthJournalModel.performed(set)?'factWeight':'factReps';
+      event.currentTarget.closest('.st-grid-set')?.querySelector('[data-field="'+field+'"]')?.focus();
+      showDeliveryNotice('Сначала укажите вес и повторы. Для собственного веса введите 0 кг.',false,true);
       return;
     }
     var rect =
@@ -8732,7 +8747,13 @@ window.ST = {
         m.id
       );
 
-    if(!ex?.sets[m.setIndex]||(value!==''&&!StrengthJournalModel.performed(ex.sets[m.setIndex])))return;
+    if(!ex?.sets[m.setIndex])return;
+    if(value!==''&&!canRateSet(ex.sets[m.setIndex])){
+      app.rpeMenu=null;
+      renderWithoutViewportJump();
+      showDeliveryNotice('Сначала укажите вес и повторы. Для собственного веса введите 0 кг.',false,true);
+      return;
+    }
 
     rememberUndo('изменение RPE');
     materializeExercise(currentWorkout().sessions[m.index],ex);

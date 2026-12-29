@@ -83,6 +83,11 @@ try {
       await page.evaluate(()=>document.fonts.ready);
       const font=await page.evaluate(()=>({loaded:[...document.fonts].filter(font=>font.family==='Manrope'&&font.status==='loaded').length,available:document.fonts.check('16px Manrope','Сергей Воронцов'),body:getComputedStyle(document.body).fontFamily}));
       assert.ok(font.loaded>0&&font.available&&font.body.includes('Manrope'),'Real local Manrope is loaded before geometry checks');row.font=font;
+      const actions=page.locator('[data-tutorial-actions] button');
+      assert.deepEqual(await actions.allTextContents(),['Далее','Дальше','Понятно']);
+      assert(await actions.evaluateAll(buttons=>buttons.every(button=>
+        button.matches('.ed-primary-action')&&getComputedStyle(button).backgroundColor==='rgb(38, 175, 255)'&&
+        getComputedStyle(button).color==='rgb(255, 255, 255)')),'Primary tutorial actions use the bright homepage color');
       const initial=await page.evaluate(()=>({body:document.body.scrollWidth,viewport:document.documentElement.clientWidth}));
       assert.ok(initial.body<=initial.viewport+1,'Ordinary examples do not create page-wide horizontal scrolling: '+JSON.stringify(initial));row.page=initial;
       if(!messengersOnly&&!adminOnly){

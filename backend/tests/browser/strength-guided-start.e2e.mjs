@@ -44,6 +44,7 @@ const scenarios=queueAudit?[queueAudit==='editor'?editorScenario:queueAudit==='f
     drafts:[{...draft('partial-plan',36,'',''),weight:77,queued_plan:true}]},
   {label:'progression fills only missing cells',width:390,partial:true,progress:true,expected:'partial-plan',
     drafts:[{...draft('partial-plan',36,'',''),weight:77,queued_plan:true}]},
+  {label:'legacy rating without weight',width:390,oldRating:true},
   {label:'draft recovery client',width:390,recovery:true},
   {label:'draft recovery coach',width:1440,manager:true,recovery:true},
   {label:'slow start cannot overwrite a quick return to queue',width:390,slowStart:true,expected:'slow',drafts:[
@@ -129,7 +130,8 @@ try{
       session_exercises:rows.flatMap(day=>day.exercises.map((id,i)=>({...exercise(id),session_id:day.session_id,sort_order:i+1,plan_cleared:scenario.cleared&&day.session_id==='cleared'&&id==='bench'}))),
       sets:rows.flatMap(day=>day.exercises.map(id=>({session_id:day.session_id,exercise_id:id,set_number:1,role:scenario.cleared&&id==='pull'?'warmup':'work',
         plan_weight:day.perExercise?.[id]?.weight??day.weight??(day.plan===''?'':30),plan_reps:day.perExercise?.[id]?.reps??day.plan??8,
-        fact_weight:scenario.weightOnly&&day.session_id==='other'?50:day.fact&&id==='bench'?32:'',fact_reps:day.fact&&id==='bench'?(day.session_id==='example'?25:9):''})))});
+        ...(scenario.oldRating&&day.session_id==='partial'&&id==='bench'?{rpe:7,completed:true}:{}),
+        fact_weight:scenario.oldRating&&day.session_id==='partial'?'':scenario.weightOnly&&day.session_id==='other'?50:day.fact&&id==='bench'?32:'',fact_reps:day.fact&&id==='bench'?(day.session_id==='example'?25:9):''})))});
     page.on('pageerror',error=>errors.push(error.message));
     await page.clock.setFixedTime(new Date(today+'T12:00:00Z'));
     await page.route(origin+'/**',async route=>{
@@ -204,6 +206,20 @@ try{
     await page.goto(origin+'/training');
     const toolbar=page.locator('.st-session-toolbar');
     await toolbar.waitFor();
+    if(scenario.oldRating){
+      const index=await page.locator('.st-session-number[data-workout-id="partial"]').first().locator('..').getAttribute('data-session-index');
+      const row=page.locator('article[data-session-index="'+index+'"][data-exercise-id="bench"] .st-grid-set').first();
+      const score=row.locator('.st-rpe-button');
+      assert.equal(await score.textContent(),'7');
+      await row.locator('[data-field="factReps"]').fill('11');
+      await row.locator('[data-field="factReps"]').blur();
+      assert.equal(await score.textContent(),'7');
+      await score.click();await page.getByRole('button',{name:'RPE 8',exact:true}).click();
+      assert.equal(await score.textContent(),'7');
+      await score.click();await page.getByRole('button',{name:'RPE — без оценки',exact:true}).click();
+      assert.equal(await score.textContent(),'—');
+      assert.deepEqual(errors,[]);await page.close();continue;
+    }
     if(scenario.recovery){
       const sessionIndex=Number(await page.locator('.st-session-number[data-workout-id="partial"]').first().locator('..').getAttribute('data-session-index'));
       assert.equal(await page.locator('.st-plan-label[title]').count()>0,!!scenario.manager);
@@ -221,10 +237,14 @@ try{
       },sessionIndex);
       assert(key.includes((scenario.manager?'managed:':'self:')+'guided-fixture:'));
       await page.evaluate(key=>{
+        const draft=JSON.parse(localStorage.getItem(key));
+        if(draft.expires-Date.now()!==48*3600000)throw new Error('Expected two days of local recovery');
+        localStorage.setItem(key.replace('guided-fixture','expired-client'),JSON.stringify({...draft,expires:Date.now()-1}));
         localStorage.setItem(key.replace('guided-fixture','second-client'),localStorage.getItem(key));
         localStorage.removeItem(key);
       },key);
       await page.reload();await toolbar.waitFor();
+      assert.equal(await page.evaluate(k=>localStorage.getItem(k.replace('guided-fixture','expired-client')),key),null);
       const restore=page.getByRole('alertdialog',{name:'Восстановить несохранённые подходы?'});
       assert.equal(await restore.count(),0,'another account never offers this draft');
       await page.evaluate(key=>{
@@ -472,6 +492,48 @@ try{
       await first.locator('.st-rpe-button').click();
       assert.equal(await page.locator('.st-rpe-floating').count(),0);
       assert(await first.locator('[data-field="factReps"]').evaluate(el=>document.activeElement===el));
+      const kg=first.locator('[data-field="factWeight"]'),reps=first.locator('[data-field="factReps"]');
+      await kg.fill('0');await kg.blur();
+      for(const count of ['','0']){
+        await reps.fill(count);await reps.blur();
+        await first.locator('.st-rpe-button').click();
+        assert.equal(await page.locator('.st-rpe-floating').count(),0);
+        assert(await reps.evaluate(el=>document.activeElement===el));
+      }
+      await kg.fill('');await kg.blur();
+      await reps.fill('8');await reps.blur();
+      await first.locator('.st-rpe-button').click();
+      assert.equal(await page.locator('.st-rpe-floating').count(),0);
+      assert(await kg.evaluate(el=>document.activeElement===el));
+      await kg.fill(' ');await kg.blur();
+      await first.locator('.st-rpe-button').click();
+      assert.equal(await page.locator('.st-rpe-floating').count(),0);
+      await kg.fill('0');await kg.blur();
+      await first.locator('.st-rpe-button').click();
+      await page.locator('.st-rpe-floating').getByRole('button',{name:'RPE 8',exact:true}).click();
+      assert.equal(await first.locator('.st-rpe-button').textContent(),'8');
+      const planKg=first.locator('[data-field="planWeight"]');
+      await planKg.fill('');await planKg.blur();
+      await first.locator('.st-set-done').click();
+      assert.equal(await kg.inputValue(),'0');
+      assert.equal(await first.locator('.st-rpe-button').textContent(),'8');
+      const tick=first.locator('.st-set-done');
+      assert.equal(await tick.getAttribute('aria-label'),'Выполнено');
+      assert(await tick.evaluate(el=>el.classList.contains('done')));
+      await tick.click();
+      assert.equal(await kg.inputValue(),'');
+      assert.equal(await reps.inputValue(),'');
+      assert.equal(await first.locator('.st-rpe-button').textContent(),'—');
+      assert.equal(await tick.getAttribute('aria-label'),'Заполнить факт по плану');
+      await kg.fill('0');await kg.blur();await tick.click();
+      await first.locator('.st-rpe-button').click();
+      await page.locator('.st-rpe-floating').getByRole('button',{name:'RPE 8',exact:true}).click();
+      await planKg.fill('77');await planKg.blur();
+      await reps.fill('8');await reps.blur();
+      await kg.fill('');await kg.blur();
+      assert.equal(await first.locator('.st-rpe-button').textContent(),'—');
+      assert.equal(await reps.inputValue(),'8');
+      await reps.fill('');await reps.blur();
       await first.locator('.st-set-done').click();
       await first.locator('.st-rpe-button').click();
       await page.locator('.st-rpe-floating').waitFor();

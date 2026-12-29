@@ -8,6 +8,12 @@ test('completion compares weight before repetitions and leaves partial records n
   }
   assert.equal(completion({planWeight:0,planReps:10,factWeight:0,factReps:10}),'done');
   assert.equal(completion({planWeight:'',planReps:10,factWeight:'',factReps:10}),'done');
+  for(const factWeight of [0,15]){
+    const partial={planWeight:'',planReps:10,factWeight,factReps:10};
+    assert.equal(completion(partial),'neutral');
+    assert.equal(completion({...partial,completed:true}),'done');
+    assert.equal(completion({...partial,completed:true,factReps:9}),'neutral');
+  }
 });
 test('paste replaces plan without mutating source or losing fact, effort or notes',()=>{
   const existing=[{planWeight:10,planReps:1,factWeight:20,factReps:5,rpe:9},{planWeight:11,planReps:2,factWeight:'',factReps:'',rpe:''}];
