@@ -43,7 +43,7 @@
       if (activeFrame === frame) activeFrame = null;
       return;
     }
-    if (event.data?.type !== 'edabalans:player-active') return;
+    if (!['edabalans:player-starting','edabalans:player-active'].includes(event.data?.type)) return;
     activeFrame = frame;
     pauseLocalMedia();
     pauseOtherFrames(frame);
@@ -57,10 +57,8 @@
       pauseFrame(frame);
       return;
     }
-    if (frame.dataset.mediaContext === 'anya-review') {
-      if (!activeFrame) pauseOtherFrames(frame);
-      return;
-    }
+    // A lazy-loaded review is silent until its player claims audio focus.
+    if (frame.dataset.mediaContext === 'anya-review') return;
     if (activeFrame && activeFrame !== frame) pauseFrame(frame);
   }, true);
 

@@ -864,6 +864,8 @@ def test_release_candidate_gives_a_hero_route_to_pricing_and_opens_mobile_outlin
     response = client.get("/preview/homepage-release-candidate")
 
     assert response.status_code == 200
+    assert 'class="hero-pricing-cta pinned-action" href="#pricing" inert><span class="cta-arrow" aria-hidden="true">→</span><span>Начать прямо сейчас</span><span class="cta-hand" aria-hidden="true"><svg' in response.text
+    assert 'id="homepage-guarantee" class="hero-guarantee"' in response.text
     assert 'class="hero-pricing-cta" href="#pricing" data-analytics-cta="pricing_hero"><span class="cta-arrow" aria-hidden="true">→</span><span>Начать прямо сейчас</span></a>' in response.text
     assert '<a href="#approach-title">или читайте подробнее о моём подходе ниже</a>' in response.text
     assert "<strong>100% возврат в первые 3 дня</strong>" in response.text
@@ -1333,19 +1335,21 @@ def test_homepage_vsl_uses_first_player_click_and_server_analytics() -> None:
     assert "soundEngaged = true;" in sound_engagement
     assert "previewVideo.loop = false;" in sound_engagement
     assert "soundCard.hidden = true;" in sound_engagement
-    assert "announceActivePlayer();" in sound_engagement
+    assert "announceActivePlayer();" not in sound_engagement
     assert "previewVideo.pause();" in sound_engagement
     assert "previewVideo.src = mediaPreset.source;" in sound_engagement
     assert "previewVideo.load();" in sound_engagement
-    assert "playAndTakeFocus(previewVideo, false);" in sound_engagement
+    assert "playAndTakeFocus(previewVideo);" in sound_engagement
     assert "showControls(true);" in sound_engagement
     active_player = response.text.split(
-        "function playAndTakeFocus(target = video, announce = true){", 1
+        "function playAndTakeFocus(target = video){", 1
     )[1].split(
         "\n  }", 1
     )[0]
     assert "target.play();" in active_player
-    assert "if (announce) announceActivePlayer();" in active_player
+    assert "result.then(started, failed)" in active_player
+    assert "analyticsApi.markEngaged();" in active_player
+    assert "announceActivePlayer();" in active_player
     assert "edabalans:player-active" in response.text
     assert "edabalans:pause-player" in response.text
     assert "event.source !== parent" in response.text
@@ -1403,8 +1407,8 @@ def test_homepage_vsl_uses_first_player_click_and_server_analytics() -> None:
     anya_media_preset = media_presets.split("'anya-review': {", 1)[1].split(
         "\n    }", 1
     )[0]
-    assert "volume:" not in anya_media_preset
-    assert "volume: 0.85" in homepage_vsl_preset
+    assert "volume: 0.5" in anya_media_preset
+    assert "volume: 0.5" in homepage_vsl_preset
     assert "previewVideo.volume = mediaPreset.volume ?? 1;" in response.text
     assert "volumeSlider.value = String(video.volume);" in response.text
     assert "previewVideo.addEventListener('ended'" in response.text
@@ -1419,15 +1423,12 @@ def test_homepage_media_coordinator_pauses_other_audio_and_video() -> None:
     assert "document.addEventListener('play'" in response.text
     assert "pauseLocalMedia(media);" in response.text
     assert "pauseOtherFrames();" in response.text
-    assert "event.data?.type !== 'edabalans:player-active'" in response.text
+    assert "['edabalans:player-starting','edabalans:player-active']" in response.text
     assert "event.data?.type === 'edabalans:player-idle'" in response.text
     assert "if (activeFrame === frame) activeFrame = null;" in response.text
     assert "pauseOtherFrames(frame);" in response.text
-    anya_load = response.text.split("if (frame.dataset.mediaContext === 'anya-review') {", 1)[1].split(
-        "return;", 1
-    )[0]
-    assert "if (!activeFrame) pauseOtherFrames(frame);" in anya_load
-    assert "pauseFrame(frame);" not in anya_load
+    assert "if (frame.dataset.mediaContext === 'anya-review') return;" in response.text
+    assert "pauseOtherFrames(frame);" not in response.text.split("document.addEventListener('load'", 1)[1]
     assert "window.EdaMediaCoordinator = Object.freeze" in response.text
 
 
@@ -1458,7 +1459,8 @@ def test_public_player_supports_intensive_single_source_seekable_mode() -> None:
     assert "if (!seekEnabled) return;" in response.text
     assert ".mvp--seekable .mvp__progress{cursor:pointer;pointer-events:auto}" in response.text
     assert "if (delta > 0 && delta <= 2)" in response.text
-    assert "const completionRatio = seekEnabled ? watchedDuration / fullDuration" in response.text
+    assert "seekEnabled ? watchedDuration : t" in response.text
+    assert "const completionRatio = coveredSeconds / fullDuration;" in response.text
     assert "const speedOptions = [" in response.text
     assert "item.playbackRate = value" in response.text
     assert "btn.addEventListener('click', ()=>setSpeed" in response.text

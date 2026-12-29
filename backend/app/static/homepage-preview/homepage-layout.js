@@ -2,21 +2,22 @@
  document.body.classList.add('homepage-layout');
  const find = selector => document.querySelector(selector);
  const all = selector => [...document.querySelectorAll(selector)];
- document.addEventListener('DOMContentLoaded',()=>{
-   const area=find('.eb-footer--public .eb-footer__preview-contacts');
-   if (!area || area.children.length !== 2) return;
-   const [read,write] = area.children;
-   const personal=document.createElement('span');
-   personal.className='footer-personal-contact';
-   personal.append(...write.childNodes);
-   read.append(' ',personal);
-   write.remove();
- },{once:true});
+ if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+   const appear = new IntersectionObserver(entries => {
+     for (const {target, isIntersecting} of entries) {
+       if (!isIntersecting) continue;
+       target.classList.add('is-in-view');
+       appear.unobserve(target);
+     }
+   }, {rootMargin:'0px 0px -96px 0px'});
+   all('.edb-pricing-list .edb-pricing-plan').forEach(node => appear.observe(node));
+ }
  const mobile = matchMedia('(max-width: 899px)');
  const header = find('.desktop-header');
  const brand = find('.desktop-wordmark');
  const menuButton = find('[data-site-menu-toggle]');
  const marker = find('.cta-marker');
+ const approach = find('#approach-title');
  const pinned = find('.pinned-action');
 
  const desktop = matchMedia('(min-width: 900px)');
@@ -38,18 +39,49 @@
  });
 
  const cta = marker.querySelector('a');
- pinned.lastElementChild.textContent = cta.lastElementChild.textContent;
+ pinned.querySelector('.cta-arrow + span').textContent = cta.lastElementChild.textContent;
+ const finalActions = find('#after-reviews .reviews-wall-cta__actions');
+ const docks = all('[data-floating-vsl],[data-floating-review]');
+ const readingAreas = all('.homepage-program__card, .edb-pricing-list');
+ const teaser = find('[data-floating-vsl]');
+ let previousLift = 0;
+ function syncTop(){
+   const hidden = menuButton.getAttribute('aria-expanded') === 'true' || window.scrollY < window.innerHeight * .75;
+   if (topButton.hidden !== hidden) topButton.hidden = hidden;
+   // Keep the last CTA, contact links and legal notices reachable on narrow screens.
+   const lift = window.innerWidth < 1100 && finalActions
+     ? Math.max(0, Math.ceil(window.innerHeight - finalActions.getBoundingClientRect().top + 12)) : 0;
+   // Fade a silent miniature out instead of clipping it under the header.
+   for (const dock of docks) {
+     const crowded = lift > 0 && window.innerHeight - lift < header.offsetHeight + dock.offsetHeight;
+     // Keep a muted preview off step numbers and pricing controls, including when jumping by anchor.
+     const reading = dock === teaser && dock.classList.contains('is-visible') && readingAreas.some(area => {
+       const box = area.getBoundingClientRect();
+       return box.width > 0 && box.left < dock.offsetWidth + 16 &&
+         box.top < dock.offsetTop + dock.offsetHeight + 10 && box.bottom > header.offsetHeight;
+     });
+     dock.classList.toggle('is-crowded', crowded || reading);
+   }
+   if (lift === previousLift) return;
+   previousLift = lift;
+   for (const control of [...docks, topButton]) {
+     if (!control) continue;
+     if (lift) control.style.setProperty('--end-clearance', lift + 'px');
+     else control.style.removeProperty('--end-clearance');
+   }
+ }
  function syncHeader(){
    const fixed=header.classList.contains('is-cta');
    const open=menuButton.getAttribute('aria-expanded')==='true';
    header.inert = open;
    if (open || !desktop.matches) contacts.open = false;
-   topButton.hidden = !desktop.matches || !fixed || open;
+   syncTop();
    brand.inert=fixed||open;
    pinned.inert=!fixed||open;
  }
  const stick = () => {
-    const fixed = marker.getBoundingClientRect().top <= header.offsetHeight;
+    const fixed = (approach || marker).getBoundingClientRect().bottom <= header.offsetHeight;
+    syncTop();
     if (header.classList.contains('is-cta') === fixed) return;
     header.classList.toggle('is-cta',fixed);
     syncHeader();
@@ -58,6 +90,11 @@
  desktop.addEventListener('change', syncHeader);
  window.addEventListener('scroll',stick,{passive:true});
  window.addEventListener('resize',stick);
+ const sizes = new ResizeObserver(stick);
+ sizes.observe(document.body);
+ readingAreas.forEach(area => sizes.observe(area));
+ docks.forEach(dock => sizes.observe(dock));
+ document.fonts?.ready.then(stick);
  stick();
  find('.familiar-advice__figure').before(find('.familiar-advice__title'));
  const title=find('.anya-story__kicker');
@@ -161,7 +198,13 @@
    let pos=0;
    function show(i) {
      pos=(i+slides.length)%slides.length;
-     slides.forEach((s,j)=>s.hidden=pos!==j);
+     slides.forEach((slide,j)=>{
+       const frame = slide.querySelector('iframe[data-media-player]');
+       if (pos!==j && !slide.hidden && frame?.hasAttribute('src')) {
+         frame.contentWindow?.postMessage({type:'edabalans:pause-player'}, location.origin);
+       }
+       slide.hidden=pos!==j;
+     });
      bar.querySelector('span').textContent=(pos+1)+' / '+slides.length;
    }
    show(0);

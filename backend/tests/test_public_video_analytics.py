@@ -88,6 +88,24 @@ def test_supported_public_videos_are_accepted(video_id: str) -> None:
     app.dependency_overrides.clear()
 
 
+def test_playback_time_survives_reordered_progress() -> None:
+    client, factory = make_client()
+    body = payload()
+    try:
+        assert client.post("/api/public/video-analytics", json=body).status_code == 200
+        with factory() as db:
+            row = db.scalar(select(PublicVideoView))
+            assert row.inline_ms is None and row.mini_ms is None
+        for mini in (3200, 1000, 3200):
+            data = {**body, "event": "video_progress", "inline_ms": 7800, "mini_ms": mini}
+            assert client.post("/api/public/video-analytics", json=data).status_code == 200
+        with factory() as db:
+            row = db.scalar(select(PublicVideoView))
+            assert (row.inline_ms, row.mini_ms) == (7800, 3200)
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_progress_merges_buckets_and_positions_idempotently() -> None:
     client, factory = make_client()
     body = payload()

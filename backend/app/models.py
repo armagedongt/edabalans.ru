@@ -1679,6 +1679,8 @@ class PublicVideoView(TimestampMixin, Base):
     last_event_type: Mapped[str] = mapped_column(String(32), nullable=False)
     last_position_sec: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     max_position_sec: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    inline_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    mini_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     watched_buckets: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     event_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

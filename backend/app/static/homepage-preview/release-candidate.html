@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru" data-variant="blue">
 <head>
+<link rel="preconnect" href="https://storage.yandexcloud.net">
 <link rel="preload" href="/assets/fonts/unbounded-800-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/unbounded-800-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/manrope-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
@@ -494,16 +495,32 @@
       background: transparent;
     }
     .floating-vsl-slot{width:min(var(--content-video-frame),calc(100% - 24px));aspect-ratio:3/4;margin:25px auto 0}
-    .floating-vsl{position:relative;width:100%;height:100%;transition:opacity .2s ease,transform .28s cubic-bezier(.2,.85,.2,1)}
+    .anya-story__player-frame:has([data-floating-review]){aspect-ratio:1080/1914}
+    .floating-vsl{position:relative;width:100%;height:100%}
     .floating-vsl .site-player{width:100%;height:100%;margin:0}
     .floating-vsl .site-player iframe{width:100%;height:100%;margin:0}
-    .floating-vsl__close{display:none;position:absolute;z-index:3;top:6px;right:6px;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:rgba(15,46,67,.58);color:#fff;font:700 19px/1 var(--ed-font-body, Manrope, Arial, sans-serif);cursor:pointer}
+    .floating-vsl__close{display:none;position:absolute;z-index:3;top:3px;right:3px;width:36px;height:36px;padding:0;border:0;background:transparent;color:#fff;font:500 19px/1 var(--ed-font-body,Manrope,Arial,sans-serif);cursor:pointer}
     .floating-vsl__close:focus-visible{outline:3px solid var(--site-orange);outline-offset:3px}
-    .floating-vsl.is-visible{position:fixed;z-index:70;left:max(13px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:clamp(142px,36vw,218px);height:auto;aspect-ratio:9/16;filter:drop-shadow(0 20px 26px rgba(16,74,111,.38))}
-    .floating-vsl.is-visible .site-player{--site-player-radius:18px;width:100%;height:100%;margin:0;box-shadow:0 0 24px -6px rgba(35,159,233,.84)}
-    .floating-vsl.is-visible .site-player__mask{height:100%;aspect-ratio:9/16}
-    .floating-vsl.is-visible .floating-vsl__close{display:grid;place-items:center}
-    .floating-vsl.is-dismissed{visibility:hidden;pointer-events:none}
+    .floating-vsl.is-visible{
+      position:fixed;z-index:70;left:max(5px,env(safe-area-inset-left));
+      --mini-width:min(clamp(105px,27.2vw,156px),35.7dvh);
+      bottom:max(var(--notice-clearance,5px),env(safe-area-inset-bottom),min(var(--end-clearance,0px),100dvh - var(--mini-width) * 16 / 9 - 74px));
+      width:var(--mini-width);height:auto;aspect-ratio:9/16;
+      transition:transform .35s cubic-bezier(.22,.75,.22,1),opacity .24s ease;
+    }
+    body:has([data-cookie-notice][data-cookie-ready="true"]:not([hidden])) .floating-vsl.is-visible{--notice-clearance:calc(112px + env(safe-area-inset-bottom))}
+    .floating-vsl.is-visible .site-player{--site-player-radius:12px;background:#eef6fa;box-shadow:0 6px 14px -3px #142b4040}
+    .floating-vsl.is-visible .site-player__mask{height:100%;aspect-ratio:9/16;box-shadow:none}
+    .floating-vsl.is-visible:is(.has-controls,.is-preview) .floating-vsl__close{display:grid;place-items:center}
+    .floating-vsl__close span{width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:rgba(15,35,48,.16);text-shadow:0 1px 2px #0005}
+    .floating-vsl.is-leaving{transform:translateX(calc(-100% - 24px));opacity:0;pointer-events:none}
+    @keyframes floating-vsl-enter{
+      from{transform:translateX(calc(-100% - 24px));opacity:0}
+    }
+    @media(prefers-reduced-motion:no-preference){
+      .floating-vsl.is-visible:not(.is-leaving){animation:floating-vsl-enter .36s cubic-bezier(.22,.75,.22,1)}
+    }
+    @media(prefers-reduced-motion:reduce){.floating-vsl.is-visible{transition:none}}
     @media (max-width: 600px) {
       .site-player {
         --site-player-radius: 12px;
@@ -518,7 +535,6 @@
     .hero-guarantee{margin:18px 0 0}
     .hero-guarantee p+p{margin-top:4px}
     .hero-pricing-cta{display:flex;width:max-content;max-width:100%;min-height:54px;align-items:center;justify-content:center;margin:28px auto 0;padding:0 22px;border-radius:16px;background:linear-gradient(135deg,#ff4745 0%,#ff6940 52%,#f4bd36 100%);box-shadow:0 10px 18px -9px rgba(221,82,45,.68);color:#fff;font:800 16px/1.2 var(--ed-font-body, Manrope, Arial, sans-serif);text-align:center;text-decoration:none;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;animation:none}
-    .hero-pricing-cta:hover,.hero-pricing-cta:focus-visible{background:linear-gradient(135deg,#ff4745 0%,#ff6940 52%,#f4bd36 100%);box-shadow:0 12px 20px -9px rgba(221,82,45,.78);filter:saturate(1.05) brightness(1.03);transform:translateY(-2px)}
     .site-outro .hero-pricing-note{margin:12px auto 0;text-align:center}
     .site-outro .hero-pricing-note a{color:var(--site-blue);text-underline-offset:3px}
 
@@ -711,7 +727,7 @@
 
   .wl-masterclass-story__divider {
     height: 2px;
-    margin-block: clamp(38px, 8vw, 92px);
+    margin-block: var(--space-block);
     background: repeating-linear-gradient(
       90deg,
       currentColor 0 20px,
@@ -849,7 +865,7 @@
     .recognition--static .recognition__scene{position:relative;top:auto}
     .recognition--static .recognition__spacer{display:none}
     .familiar-advice{padding:clamp(28px,5vw,52px) 0 0}
-    .familiar-advice__title{margin:0;color:var(--site-ink);font-size:var(--type-section);font-weight:850;line-height:1.08;letter-spacing:-.045em;text-wrap:balance}
+    .familiar-advice__title{margin:0;color:var(--site-ink);font-size:var(--type-section);font-weight:800;line-height:1.08;letter-spacing:-.045em;text-wrap:balance}
     .familiar-advice__figure{width:min(100%,760px);margin:0 auto}
     .familiar-advice__figure img{display:block;width:100%;height:auto;filter:drop-shadow(0 18px 28px rgba(33,85,121,.12))}
     .familiar-advice__figure + .familiar-advice__title{margin-top:clamp(20px,4vw,32px)}
@@ -958,7 +974,7 @@
     .reviews-wall-cta__button--intensive{background:var(--site-blue)}
     .reviews-wall-cta+.free-intensive{padding-top:var(--space-section)}
     .primary-cta,.reviews-wall-cta__button--pricing,.anya-story__cta{min-height:54px;padding:0 22px;border-radius:16px;background:linear-gradient(135deg,#ff4745 0%,#ff6940 52%,#f4bd36 100%);box-shadow:0 16px 30px -17px rgba(221,82,45,.68);color:#fff;font:800 16px/1.2 var(--ed-font-body, Manrope, Arial, sans-serif);transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
-    .primary-cta:hover,.primary-cta:focus-visible,.reviews-wall-cta__button--pricing:hover,.reviews-wall-cta__button--pricing:focus-visible,.anya-story__cta:hover,.anya-story__cta:focus-visible{background:linear-gradient(135deg,#ff4745 0%,#ff6940 52%,#f4bd36 100%);box-shadow:0 20px 32px -15px rgba(221,82,45,.78);color:#fff;filter:saturate(1.08) brightness(1.03);transform:translateY(-2px)}
+    .hero-pricing-cta:hover,.hero-pricing-cta:focus-visible,.primary-cta:hover,.primary-cta:focus-visible,.reviews-wall-cta__button--pricing:hover,.reviews-wall-cta__button--pricing:focus-visible,.anya-story__cta:hover,.anya-story__cta:focus-visible{background:linear-gradient(135deg,#ff4745 0%,#ff6940 52%,#f4bd36 100%);box-shadow:0 20px 32px -15px rgba(221,82,45,.78);color:#fff;filter:saturate(1.08) brightness(1.03);transform:translateY(-2px)}
     .approach-article-note+.chain-block--anya{padding-top:clamp(34px,5vw,56px)}
     @media(max-width:560px){.reviews-wall-cta__actions{display:grid;grid-template-columns:1fr}.reviews-wall-cta__button{width:100%}}
 
@@ -970,10 +986,10 @@
     body{
       overflow-x:hidden;
       background:
-        radial-gradient(ellipse 84% 13% at 12% 10%,rgba(102,196,255,.23),transparent 72%),
-        radial-gradient(ellipse 90% 14% at 92% 36%,rgba(39,175,245,.15),transparent 72%),
-        radial-gradient(ellipse 78% 13% at 8% 62%,rgba(124,210,255,.22),transparent 72%),
-        radial-gradient(ellipse 100% 18% at 80% 90%,rgba(39,175,245,.25),transparent 74%),
+        radial-gradient(ellipse 90% 16% at 12% 10%,rgba(102,196,255,.19),transparent 80%),
+        radial-gradient(ellipse 94% 17% at 92% 36%,rgba(39,175,245,.13),transparent 80%),
+        radial-gradient(ellipse 86% 16% at 8% 62%,rgba(124,210,255,.18),transparent 80%),
+        radial-gradient(ellipse 104% 21% at 80% 90%,rgba(39,175,245,.19),transparent 82%),
         linear-gradient(180deg,#fbfdff 0%,#f3faff 45%,#e7f7ff 100%);
       color:#17212b;
     }
@@ -1022,6 +1038,7 @@
     }
     .homepage-chain{position:relative;display:block;min-width:0;overflow:clip;background:transparent}
     .chain-block{position:relative;z-index:1;min-width:0}
+    .chain-block--hero:has(.floating-vsl.is-visible),.chain-block--anya:has(.floating-vsl.is-visible){z-index:70}
     .chain-block--before-after{padding:0;background:transparent}
     .chain-block--anya{padding:var(--space-section) 0 0;background:transparent;color:#16181d;font-family:var(--ed-font-body, Manrope, Arial, sans-serif)}
     .anya-story{width:100%;max-width:none;margin:0;padding:0}
@@ -1254,7 +1271,7 @@
   <style>
     @media(min-width:900px){.site-menu-toggle:not(.site-menu-toggle--article) .site-menu-toggle__label{font-size:16px}}
   </style>
-  <link rel="stylesheet" href="/preview/homepage-mobile/homepage-layout.css?v=20261227-header7">
+  <link rel="stylesheet" href="/preview/homepage-mobile/homepage-layout.css?v=20261230-final">
 </head>
 <body data-page-theme="blue-mist" class="homepage-layout" data-menu-style="2" data-faq="small">
   <script>
@@ -1276,7 +1293,7 @@
   </script>
   <header class="desktop-header">
       <a class="desktop-wordmark" href="/" aria-label="Похудение — это есть.рф, главная"><img class="desktop-brand-icon" src="/preview/homepage-mobile/favicon-no-outline.png" alt=""><span class="desktop-wordmark__name">ПОХУДЕНИЕ — ЭТО ЕСТЬ.РФ</span></a>
-      <a class="hero-pricing-cta pinned-action" href="#pricing" inert><span class="cta-arrow" aria-hidden="true">→</span><span>Начать прямо сейчас</span></a>
+      <a class="hero-pricing-cta pinned-action" href="#pricing" inert><span class="cta-arrow" aria-hidden="true">→</span><span>Начать прямо сейчас</span><span class="cta-hand" aria-hidden="true"><svg width="26" height="28" viewBox="0 0 28 30" fill="#fff" stroke="#743111" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"><path d="M9 16V4.8a2.1 2.1 0 0 1 4.2 0v7.1a2.1 2.1 0 0 1 4.15.3v.9a2 2 0 0 1 4 .45v1a1.95 1.95 0 0 1 3.9.4v4.6c0 3.4-2.3 5.1-2.7 8.3H10c-.6-2.3-2.3-4.1-4-6.2l-3.1-4a2.2 2.2 0 0 1 3.2-3L9 17z"/><path d="M13.2 12v3m4.2-2v3m4-2v3" fill="none"/></svg></span></a>
       <nav class="homepage-header-nav" aria-label="Быстрые переходы">
         <a href="#pricing">Выбрать тариф</a>
         <a href="/lk">Личный кабинет</a>
@@ -1286,7 +1303,7 @@
         </details>
       </nav>
   </header>
-  <button class="homepage-back-top" type="button" aria-label="Наверх" hidden>↑</button>
+  <button class="homepage-back-top" type="button" aria-label="Наверх" hidden><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l7-7 7 7M12 4v16"/></svg></button>
 <!-- site-menu:start -->
 <a href="/lk">Личный кабинет Мастер-класса</a><a href="/intensive">Бесплатный интенсив</a><a href="/blog">Блог</a>
 <!-- site-menu:outline -->
@@ -1316,8 +1333,8 @@
         <p class="site-eyebrow" hidden data-homepage-block="hero-label" data-homepage-field="text" data-block-width="intrinsic"><!-- homepage-slot:hero-label.p-01 --></p>
         <h1 class="site-title title-v1" id="masterclass-title" data-homepage-block="hero-title" data-block-width="hero" data-analytics-section="hero_intro"><!-- homepage-slot:hero-title.h1-01 --></h1>
         <p class="site-lead" data-homepage-block="hero-intro" data-homepage-field="text" data-block-width="content"><!-- homepage-slot:hero-intro.p-01 --></p>
-      <div class="floating-vsl-slot"><aside class="floating-vsl" data-floating-vsl aria-label="Видео о Мастер-классе"><button class="floating-vsl__close" type="button" data-floating-vsl-close aria-label="Скрыть видео">×</button><div class="site-player" id="hero-video" data-homepage-block="hero-video" data-block-width="video-main" data-analytics-section="hero_video"><div class="site-player__mask"><iframe src="/preview/homepage-mobile/vsl-player.html?v=11&manual=1" loading="eager" data-media-player data-media-context="homepage-vsl" title="Видео о Мастер-классе" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div></div></aside></div>
-        <div class="site-outro" data-homepage-block="hero-outro" data-block-width="content"><p data-homepage-field="paragraph-1"><!-- homepage-slot:hero-outro.p-01 --></p><p data-homepage-field="paragraph-2"><!-- homepage-slot:hero-outro.p-02 --></p><div class="hero-guarantee"><p><!-- homepage-slot:hero-outro.p-03 --></p><template><!-- homepage-slot:hero-outro.p-04 --></template></div><div class="cta-marker"><a class="hero-pricing-cta" href="#pricing" data-analytics-cta="pricing_hero"><span class="cta-arrow" aria-hidden="true">→</span><span><!-- homepage-slot:hero-outro.a-05 --></span></a></div><p class="hero-pricing-note" hidden><a href="#approach-title"><!-- homepage-slot:hero-outro.p-06 --></a></p></div>
+      <div class="floating-vsl-slot"><aside class="floating-vsl" data-floating-vsl aria-label="Видео о Мастер-классе"><button class="floating-vsl__close" type="button" data-floating-vsl-close aria-label="Скрыть видео"><span aria-hidden="true">×</span></button><div class="site-player" id="hero-video" data-homepage-block="hero-video" data-block-width="video-main" data-analytics-section="hero_video"><div class="site-player__mask"><iframe src="/preview/homepage-mobile/vsl-player.html?v=20&preview=1" loading="eager" data-media-player data-media-context="homepage-vsl" title="Видео о Мастер-классе" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div></div></aside></div>
+        <div class="site-outro" data-homepage-block="hero-outro" data-block-width="content"><p data-homepage-field="paragraph-1"><!-- homepage-slot:hero-outro.p-01 --></p><p data-homepage-field="paragraph-2"><!-- homepage-slot:hero-outro.p-02 --></p><div id="homepage-guarantee" class="hero-guarantee"><p><!-- homepage-slot:hero-outro.p-03 --></p><template><!-- homepage-slot:hero-outro.p-04 --></template></div><div class="cta-marker"><a class="hero-pricing-cta" href="#pricing" data-analytics-cta="pricing_hero"><span class="cta-arrow" aria-hidden="true">→</span><span><!-- homepage-slot:hero-outro.a-05 --></span></a></div><p class="hero-pricing-note" hidden><a href="#approach-title"><!-- homepage-slot:hero-outro.p-06 --></a></p></div>
       </div>
     </section>
 
@@ -3897,11 +3914,14 @@
         <div class="anya-story__player-shell">
           <div class="site-hero__inner">
             <div class="anya-story__player-frame">
-              <div class="site-player site-player--anya" data-homepage-block="anya-slider" data-homepage-field="media" data-block-width="video-portrait">
-                <div class="site-player__mask">
-                  <iframe data-media-src="/preview/homepage-mobile/vsl-player.html?v=11&manual=1&context=anya-review" data-media-player data-media-context="anya-review" title="Видеоотзыв Ани" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+              <aside class="floating-vsl" data-floating-review aria-label="Видеоотзыв Ани">
+                <button class="floating-vsl__close" type="button" data-floating-vsl-close aria-label="Скрыть видео Ани"><span aria-hidden="true">×</span></button>
+                <div class="site-player site-player--anya" data-homepage-block="anya-slider" data-homepage-field="media" data-block-width="video-portrait">
+                  <div class="site-player__mask">
+                    <iframe data-media-src="/preview/homepage-mobile/vsl-player.html?v=20&preview=1&context=anya-review&managed=1" data-media-player data-media-context="anya-review" title="Видеоотзыв Ани" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+                  </div>
                 </div>
-              </div>
+              </aside>
             </div>
           </div>
         </div>
@@ -3910,7 +3930,7 @@
           <div class="anya-story__viewport" data-anya-slider tabindex="0" role="region" aria-label="История Ани. Листайте вбок или используйте стрелки влево и вправо">
             <div class="anya-story__track">
             <article class="anya-slide anya-slide--video" aria-label="Видео Ани">
-              <iframe data-disabled-media-src="/preview/homepage-mobile/vsl-player.html?v=11&manual=1&context=anya-review" data-media-player data-media-context="anya-review" title="Видеоотзыв Ани" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+              <iframe data-disabled-media-src="/preview/homepage-mobile/vsl-player.html?v=15&manual=1&context=anya-review" data-media-player data-media-context="anya-review" title="Видеоотзыв Ани" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
             </article>
             <article class="anya-slide anya-slide--placeholder" aria-label="Плейсхолдер карточки истории Ани 1"></article>
             <article class="anya-slide anya-slide--placeholder" aria-label="Плейсхолдер карточки истории Ани 2"></article>
@@ -4055,7 +4075,7 @@
     <button class="reviews-wall__item" type="button" style="--tilt:-1.2deg" data-review-index="1" aria-label="Открыть отзыв Светланы Подоговой"><img src="https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/media/reviews/v1/r020-svetlana-podogova.webp" alt="Светлана Подогова — отзыв участницы" loading="lazy" decoding="async"></button>
     <button class="reviews-wall__item" type="button" style="--tilt:.8deg" data-review-index="2" aria-label="Открыть отзыв Михаила Мандрика"><img src="https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/media/reviews/v1/r021-mikhail-mandrik.webp" alt="Михаил Мандрик — отзыв участника" loading="lazy" decoding="async"></button>
     <article class="reviews-wall__feature-video" id="review-circle-video" aria-label="Видеоотзыв участницы">
-      <video muted autoplay loop playsinline preload="none"><source data-src="https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/media/reviews/v1/review-voice-circle.mp4" type="video/mp4"></video>
+      <video muted playsinline preload="metadata"><source data-src="https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/media/reviews/v1/review-voice-circle.mp4" type="video/mp4"></video>
       <button class="reviews-wall__feature-video-control" type="button" aria-label="Включить звук видеоотзыва"><span aria-hidden="true"></span></button>
     </article>
     <button class="reviews-wall__item" id="review-r038" type="button" style="--tilt:-.5deg" data-review-index="3" aria-label="Открыть отзыв Анны"><img src="https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/media/reviews/v1/r038-anna-marathon-59.webp" alt="Анна — вес 59 кг, полумарафон и марафон" loading="lazy" decoding="async"></button>
@@ -4197,7 +4217,7 @@
 
 
     </script>
-    <script src="/preview/homepage-mobile/homepage-layout.js?v=20261227-program"></script>
+    <script src="/preview/homepage-mobile/homepage-layout.js?v=20261230-final"></script>
     <script src="/public-site-assets/site-menu.js?v=20261018" defer></script>
     <script src="/cookie-notice.js" defer></script>
   <script>
@@ -4364,42 +4384,150 @@
   })();
 
   </script>
-  <script src="/preview/homepage-mobile/media-coordinator.js?v=3"></script>
+  <script src="/preview/homepage-mobile/media-coordinator.js?v=5"></script>
   <script>
     (() => {
-      const floatingEnabled = false;
-      if (!floatingEnabled) return;
       const module = document.querySelector('[data-floating-vsl]');
-      const frame = module?.querySelector('iframe');
-      const close = module?.querySelector('[data-floating-vsl-close]');
-      const startAt = document.querySelector('#homepage-consultation-title');
-      if (!module || !frame || !close || !startAt) return;
-      let dismissed = false;
-      let floating = false;
-      const present = (nextFloating) => {
-        if (floating === nextFloating) return;
-        floating = nextFloating;
-        module.classList.toggle('is-visible', floating);
-        frame.contentWindow?.postMessage({ type: 'edabalans:set-player-presentation', floating }, location.origin);
-      };
-      const hide = () => {
-        dismissed = true;
-        frame.contentWindow?.postMessage({ type: 'edabalans:pause-player' }, location.origin);
-        module.classList.add('is-dismissed');
-        present(false);
-      };
-      const onScroll = () => {
-        const shouldFloat = !dismissed && startAt.getBoundingClientRect().top <= window.innerHeight * .55;
-        present(shouldFloat);
-      };
-      addEventListener('scroll', onScroll, { passive: true });
-      addEventListener('message', (event) => {
-        if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
-        if (event.data?.type === 'edabalans:floating-dismiss') hide();
+      const header = document.querySelector('.desktop-header');
+      if (!module || !header) return;
+      const bind = box => ({
+        box, frame:box.querySelector('iframe'), slot:box.parentElement,
+        playing:false, floating:false, closing:0, closed:false,
+        send(type, extra = {}) {
+          this.frame.contentWindow?.postMessage({type:'edabalans:' + type, ...extra}, location.origin);
+        }
       });
-      close.addEventListener('click', hide);
-      frame.addEventListener('load', onScroll, { once: true });
+      const author = bind(module);
+      const reviewBox = document.querySelector('[data-floating-review]');
+      const review = reviewBox && bind(reviewBox);
+      const players = [author, review].filter(Boolean);
+      let current = author;
+      let suspended = false;
+      const present = (player, next) => {
+        if (next === player.floating) return;
+        player.floating = next;
+        const {box} = player;
+        box.classList.remove('has-controls');
+        clearTimeout(player.closing);
+        box.classList.toggle('is-leaving', !next);
+        if (next) {
+          box.classList.add('is-visible');
+          player.send('set-player-presentation', {floating:true});
+        } else {
+          const finish = () => {
+            box.classList.remove('is-visible', 'is-leaving');
+            player.send('set-player-presentation', {floating:false});
+          };
+          if (matchMedia('(prefers-reduced-motion: reduce)').matches) finish();
+          else player.closing = setTimeout(finish, 360);
+        }
+      };
+      const stop = player => {
+        player.playing = false;
+        player.send('pause-player');
+        present(player, false);
+      };
+      const overlays = document.querySelectorAll(
+        'dialog, .method-overlay, .edb-product-overlay, .edb-checkout-modal, .review-lightbox'
+      );
+      const hasDialog = () => [...overlays].some(overlay => {
+        if (overlay.matches('dialog')) return overlay.open;
+        if (overlay.matches('.edb-product-overlay')) return overlay.classList.contains('is-open');
+        return !overlay.hidden;
+      });
+      const onScroll = () => {
+        if (document.hidden || hasDialog()) {
+          if (!suspended) stop(current);
+          if (!suspended || localPlaying()) window.EdaMediaCoordinator?.pauseAll();
+          suspended = true;
+          return;
+        }
+        if (document.fullscreenElement) return;
+        let next = author;
+        if (review) {
+          const gallery = review.box.closest('.anya-gallery');
+          const start = (gallery || review.slot).getBoundingClientRect().top;
+          if (start < innerHeight - (current === review ? 0 : 36)) next = review;
+        }
+        const photo = next === review && review.box.closest('[hidden]');
+        if (next !== current || suspended || photo) {
+          if (!suspended) stop(current);
+          current = next;
+          suspended = Boolean(photo);
+          if (suspended) return;
+          // Only a silent, never-engaged preview may resume without a gesture.
+          // A jump to a deep anchor can skip the lazy-load observer entirely.
+          if (current.frame.dataset.mediaSrc) {
+            current.frame.src = current.frame.dataset.mediaSrc;
+            current.frame.removeAttribute('data-media-src');
+          } else if (!current.closed && !localPlaying()) current.send('resume-preview');
+        }
+        const edge = current.slot.getBoundingClientRect().bottom - header.offsetHeight;
+        if (edge <= 0 && current.playing && !current.closed) present(current, true);
+        else if (edge > 24) present(current, false);
+      };
+      addEventListener('scroll', onScroll, {passive:true});
+      addEventListener('resize', onScroll);
+      document.addEventListener('fullscreenchange', onScroll);
+      document.addEventListener('visibilitychange', onScroll);
+      addEventListener('pagehide', () => window.EdaMediaCoordinator?.pauseAll());
+      document.addEventListener('focusin', onScroll);
+      const resize = new ResizeObserver(onScroll);
+      const watch = new MutationObserver(onScroll);
+      overlays.forEach(el => watch.observe(el, {attributes:true, attributeFilter:['open','hidden','class']}));
+      if (review) watch.observe(review.box.closest('.anya-story__player-shell') || review.slot,
+        {attributes:true, attributeFilter:['hidden']});
+      const dismiss = player => {
+        player.closed = true;
+        stop(player);
+      };
+      const localPlaying = () => [...document.querySelectorAll('audio,video')].some(item =>
+        !item.paused && !item.muted && item.volume > 0);
+      const onLocalAudio = event => {
+        const media = event.target;
+        if (!(media instanceof HTMLMediaElement) || media.paused) return;
+        if (document.hidden) media.pause();
+        else if (!media.muted && media.volume > 0) stop(current);
+      };
+      document.addEventListener('play', onLocalAudio, true);
+      document.addEventListener('volumechange', onLocalAudio, true);
+      addEventListener('message', event => {
+        if (event.origin !== location.origin) return;
+        const player = players.find(p => event.source === p.frame.contentWindow);
+        if (!player) return;
+        const type = event.data?.type;
+        if (type === 'edabalans:player-active' || type === 'edabalans:preview-active') {
+          const preview = type === 'edabalans:preview-active';
+          if (current !== player || suspended || (preview && (player.closed || localPlaying()))) {
+            stop(player);
+            return;
+          }
+          if (!preview) player.closed = false;
+          player.box.classList.toggle('is-preview', preview);
+          player.playing = true;
+          onScroll();
+        } else if (type === 'edabalans:mini-controls') {
+          player.box.classList.toggle('has-controls', player.floating && event.data.visible === true);
+        } else if (type === 'edabalans:player-idle') {
+          player.playing = false;
+          if (event.data.ended) present(player, false);
+        } else if (type === 'edabalans:floating-dismiss') dismiss(player);
+      });
       onScroll();
+      for (const player of players) {
+        resize.observe(player.slot);
+        player.box.querySelector('[data-floating-vsl-close]').addEventListener('click', () => dismiss(player));
+        const sync = () => {
+          onScroll();
+          if (player !== current || suspended || localPlaying() || player.closed) stop(player);
+          else {
+            if (player === review) player.send('resume-preview');
+            player.send('query-playback');
+          }
+        };
+        player.frame.addEventListener('load', sync);
+        sync();
+      }
     })();
   </script>
   <script>
@@ -4767,25 +4895,21 @@
       const control = feature?.querySelector('.reviews-wall__feature-video-control');
       if (!feature || !video || !control) return;
       const source = video.querySelector('source[data-src]');
+      // Warm the first frame only. Audio and playback require a visitor's tap.
+      video.volume = 0.5;
       const ensureSource = () => {
-        if (!source || source.src) return Promise.resolve();
+        if (!source || source.hasAttribute('src')) return;
         source.src = source.dataset.src;
         video.load();
-        return new Promise((resolve) => {
-          video.addEventListener('canplay', resolve, { once: true });
-          video.addEventListener('error', resolve, { once: true });
-        });
       };
       if ('IntersectionObserver' in window) {
-        const observer = new IntersectionObserver((entries) => {
-          if (!entries.some((entry) => entry.isIntersecting)) return;
+        const observer = new IntersectionObserver(entries => {
+          if (!entries.some(entry => entry.isIntersecting)) return;
           observer.disconnect();
-          ensureSource().then(() => video.play().catch(() => {}));
-        }, { rootMargin: '1200px 0px' });
+          ensureSource();
+        }, {rootMargin:'500px 0px'});
         observer.observe(feature);
-      } else {
-        ensureSource().then(() => video.play().catch(() => {}));
-      }
+      } else ensureSource();
       const render = () => {
         const playingWithSound = !video.muted && !video.paused;
         feature.classList.toggle('is-playing', playingWithSound);
@@ -4795,7 +4919,7 @@
           : video.paused ? 'Продолжить видеоотзыв' : 'Поставить видеоотзыв на паузу');
       };
       const toggle = async () => {
-        await ensureSource();
+        ensureSource();
         if (video.muted) {
           video.muted = false;
           await video.play();
@@ -4877,6 +5001,7 @@
       if (!widgets.length) return;
       widgets.forEach((widget) => {
       const audio = widget.querySelector('[data-voice-audio]');
+      audio.volume = 0.5;
       const playButton = widget.querySelector('[data-voice-play]');
       const speedButton = widget.querySelector('[data-voice-speed]');
       const seek = widget.querySelector('[data-voice-seek]');
@@ -5228,6 +5353,6 @@
     })();
   </script>
   <!-- library:reviews-script:end -->
-  <script src="/site-footer.js"></script>
+  <script src="/site-footer.js?v=20261230-layout2"></script>
 </body>
 </html>

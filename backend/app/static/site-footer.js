@@ -282,8 +282,8 @@
     });
   }
 
-  function mobileLegalLines(offerLast) {
-    var privacy = link(LINKS.privacy, 'Политика обработки перс. данных');
+  function mobileLegalLines(offerLast, fullPrivacy) {
+    var privacy = link(LINKS.privacy, fullPrivacy ? 'Политика обработки персональных данных' : 'Политика обработки перс. данных');
     var offer = link(LINKS.offer, 'Оферта');
     var disclaimer = link(LINKS.disclaimer, 'Образовательный дисклеймер');
     return '<div class="eb-footer__legal-lines' + (offerLast ? ' eb-footer__legal-lines--offer-last' : '') + '"><p>© ' + new Date().getFullYear() +
@@ -292,7 +292,7 @@
       (offerLast ? offer + '. ' : '') + 'Копирование материалов запрещено</p></div>';
   }
 
-  function revisedMobilePreview(mode) {
+  function revisedMobilePreview(mode, fullPrivacy) {
     var panels = mode === 'public-mobile-panel' || mode === 'public-mobile-panel-icons';
     var group = panels ? ' eb-footer__refined-contacts--cards' : '';
     function row(label, telegram, max) {
@@ -302,11 +302,11 @@
     return '<div class="eb-footer__mobile-preview"><div class="eb-footer__preview-contacts eb-footer__refined-contacts' + group + '">' +
       row('Читать мой канал', LINKS.telegramChannel, LINKS.maxChannel) +
       row('Написать мне лично', LINKS.telegram, LINKS.max) + '</div>' +
-      mobileLegalLines(mode !== 'public-mobile-text') + '</div>';
+      mobileLegalLines(mode !== 'public-mobile-text', fullPrivacy) + '</div>';
   }
 
-  function publicMobilePreview(mode) {
-    if (mode.startsWith('public-mobile-text') || mode.startsWith('public-mobile-panel')) return revisedMobilePreview(mode);
+  function publicMobilePreview(mode, fullPrivacy) {
+    if (mode.startsWith('public-mobile-text') || mode.startsWith('public-mobile-panel')) return revisedMobilePreview(mode, fullPrivacy);
     var contacts = '<div class="eb-footer__preview-contacts"><p>Читать мой канал: ' + contactPair(LINKS.telegramChannel, LINKS.maxChannel) + '</p>' +
       '<p>Написать мне лично: ' + contactPair(LINKS.telegram, LINKS.max) + '</p></div>';
     var owner = '© ' + new Date().getFullYear() + ' ИП Воронцов Сергей ИНН 230409966750 ' + link(LINKS.offer, 'Оферта');
@@ -321,7 +321,7 @@
       (mode === 'public-mobile-legal-first' ? legal + contacts : contacts + legal) + '</div>';
   }
 
-  function footerMarkup(mode) {
+  function footerMarkup(mode, fullPrivacy) {
     if (mode === 'advertising') return '<footer class="eb-footer eb-footer--advertising" aria-label="Подвал сайта"><div class="eb-footer__inner">' +
       '<p>ИП Воронцов · ИНН 230409966750</p><p>Не является медицинской услугой.</p><p>' +
       link(LINKS.privacy, 'Политика обработки персональных данных') + '</p></div></footer>';
@@ -347,7 +347,7 @@
           '<div class="eb-footer__document-pair"><span class="eb-footer__desktop eb-footer__offer">' + link(LINKS.offer, 'Оферта') + '</span>' +
             '<span class="eb-footer__desktop" aria-hidden="true">/</span>' + link(LINKS.disclaimer, 'Образовательный дисклеймер') + '</div>' +
         '</div><p class="eb-footer__rights">'+(mode==='private'?'Копирование запрещено!':'Копирование материалов запрещено')+'</p>' +
-      '</div>' + (isPreview ? publicMobilePreview(mobileVariant) : '') + '</div>' +
+      '</div>' + (isPreview ? publicMobilePreview(mobileVariant, fullPrivacy) : '') + '</div>' +
     '</footer>';
   }
 
@@ -373,7 +373,7 @@
     var mode = modeFor(root, requestedMode);
     if (root.getAttribute('data-edabalans-footer-mounted') === mode) return;
     root.setAttribute('data-edabalans-footer-mounted', mode);
-    root.innerHTML = footerMarkup(mode);
+    root.innerHTML = footerMarkup(mode, root.getAttribute('data-homepage-block') === 'footer');
     if (mode === 'private' || mode === 'private-app-inline' || mode === 'private-two-line') bindAppDocuments(root);
     if (mode === 'private' || mode === 'private-compact' || mode === 'private-app-inline' || mode === 'private-two-line') {
       var dialog = root.querySelector('.eb-footer__contacts');

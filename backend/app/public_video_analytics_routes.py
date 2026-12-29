@@ -45,6 +45,8 @@ class PublicVideoAnalyticsIn(BaseModel):
     page_path: str = Field(min_length=1, max_length=255)
     last_position_sec: int = Field(ge=0, le=MAX_VIDEO_SECONDS)
     max_position_sec: int = Field(ge=0, le=MAX_VIDEO_SECONDS)
+    inline_ms: int | None = Field(default=None, ge=0, le=MAX_VIDEO_SECONDS * 1000)
+    mini_ms: int | None = Field(default=None, ge=0, le=MAX_VIDEO_SECONDS * 1000)
     watched_buckets_5s: list[int] = Field(default_factory=list, max_length=1_441)
 
     @field_validator("video_id")
@@ -184,5 +186,9 @@ def collect_public_video_analytics(
         elif not row.completed:
             row.status = "watching"
 
+    if body.inline_ms is not None:
+        row.inline_ms = max(row.inline_ms or 0, body.inline_ms)
+    if body.mini_ms is not None:
+        row.mini_ms = max(row.mini_ms or 0, body.mini_ms)
     db.commit()
     return {"ok": True}
