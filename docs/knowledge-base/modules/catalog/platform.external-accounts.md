@@ -17,6 +17,7 @@ implementation_status: implemented
 Для передачи секрета используйте [порядок передачи ключей](../../EXTERNAL_ACCOUNTS.md#защищённая-передача-ключей).
 Для ВКонтакте откройте [подключение VK ID](../../EXTERNAL_ACCOUNTS.md#подключение-вконтакте).
 Для Threads и Instagram продолжайте по [инструкции Meta](../../META_SOCIAL_OPERATIONS.md).
+Для сверки действующего подключения откройте [проверку Threads](../../META_SOCIAL_OPERATIONS.md#как-проверить-подключение-threads).
 Переписки Instagram доступны Сергею в [разделе «Личное»](/admin/instagram-direct/).
 Для поиска по архиву достаточно действующего входа в админку.
 
