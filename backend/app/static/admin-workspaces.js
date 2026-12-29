@@ -6,6 +6,7 @@
     ["clients", "CRM", "/admin/client-board/"],
     ["wiki", "Wiki", "/admin/knowledge-base"],
     ["editorial", "Редактура", "/admin/editorial"],
+    ["post-order", "Порядок постов", "/admin/post-order"],
     ["pricing", "Продукты и цены", "/admin/products"],
     ["finance", "Финансовая модель", "/finance"],
     ["marketing", "Маркетинг", "/admin/marketing"],
