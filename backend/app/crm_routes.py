@@ -37,6 +37,7 @@ from app.config import Settings, get_settings
 from app.admin_assets import admin_file, render_admin_html
 from app.client_diary import PREFIX as TRAINING_NOTE_PREFIX, TrainingCorrection, correction_notes, readable_note
 from app.site_links import public_site_origin
+from app.post_order import SaveOrder, read_board, save_board
 from app.crm_history import (
     PAID_EVIDENCE_STATES, add_question, evidence_for, historical_purchases, questions, set_question_state, unassigned_evidence,
 )
@@ -454,7 +455,7 @@ def admin_personal_page(
 @router.get("/admin/static/{asset_name}", include_in_schema=False)
 def admin_asset(
     request: Request,
-    asset_name: str = ApiPath(pattern="^((?:client-dashboard-workout-tags\\.mjs|client-dashboard-view\\.(?:mjs|css)|client-dashboard(?:-data|-bootstrap)?\\.(css|js))|pricing-tutorial-overview\\.png|admin-favicon\\.svg|admin\\.css|admin\\.js|admin-(?:hub|workspaces)\\.(css|js)|admin-shell\\.css|admin-shell\\.js|finance-facts\\.css|finance-facts\\.js|admin-session\\.css|admin-login\\.css|admin-login\\.js|marketing\\.css|knowledge-base\\.css|knowledge-base\\.js|knowledge-library\\.css|knowledge-library\\.js|course-structure-editor\\.css|course-structure-editor\\.js|course-material-editor\\.css|course-material-editor\\.js|product-catalog-editor\\.css|product-catalog-editor\\.js|editorial\\.css|editorial\\.js|content-catalog\\.css|content-catalog\\.js)$"),
+    asset_name: str = ApiPath(pattern="^((?:client-dashboard-workout-tags\\.mjs|client-dashboard-view\\.(?:mjs|css)|client-dashboard(?:-data|-bootstrap)?\\.(css|js))|pricing-tutorial-overview\\.png|admin-favicon\\.svg|admin\\.css|admin\\.js|admin-(?:hub|workspaces)\\.(css|js)|admin-shell\\.css|admin-shell\\.js|finance-facts\\.css|finance-facts\\.js|admin-session\\.css|admin-login\\.css|admin-login\\.js|marketing\\.css|knowledge-base\\.css|knowledge-base\\.js|knowledge-library\\.css|knowledge-library\\.js|course-structure-editor\\.css|course-structure-editor\\.js|course-material-editor\\.css|course-material-editor\\.js|product-catalog-editor\\.css|product-catalog-editor\\.js|post-order\\.(?:css|js)|editorial\\.css|editorial\\.js|content-catalog\\.css|content-catalog\\.js)$"),
     credentials: HTTPBasicCredentials | None = Depends(security),
 ) -> FileResponse:
     is_public_asset = asset_name.startswith("admin-login") or asset_name == "admin-favicon.svg"
@@ -482,6 +483,28 @@ def knowledge_base_page(
     if not admin_identity(request, credentials):
         return protected_file("admin-login.html")
     return protected_file("knowledge-base.html")
+
+
+@router.get("/admin/post-order", include_in_schema=False)
+def post_order_page(
+    request: Request,
+    credentials: HTTPBasicCredentials | None = Depends(security),
+) -> Response:
+    if not admin_identity(request, credentials):
+        return protected_file("admin-login.html")
+    return protected_file("post-order.html", request)
+
+
+@router.get("/admin/api/post-order")
+def get_post_order(_: str = Depends(require_admin), db: Session = Depends(get_db)):
+    return JSONResponse(read_board(db), headers={"Cache-Control": "private, no-store"})
+
+
+@router.put("/admin/api/post-order")
+def put_post_order(
+    body: SaveOrder, actor: str = Depends(require_admin), db: Session = Depends(get_db),
+):
+    return save_board(db, body, actor)
 
 
 @router.get("/admin/editorial", include_in_schema=False)
