@@ -1,5 +1,5 @@
 {
-  "package_version": "3.0.1-20261230",
+  "package_version": "3.0.2-20261230",
   "files": [
     {
       "path": "content/author-voice/skill/edabalans-neuroslop-auditor/SKILL.md",
@@ -15,7 +15,7 @@
     },
     {
       "path": "content/author-voice/skill/edabalans-writer/SKILL.md",
-      "sha256": "e72fc1c6b61199cd658fe509f9a1665b23f98895be7de47ecb48da2757c76ca3"
+      "sha256": "0e8e04715d69c20dc9dac0a0d03662de11068497c194d481cfd6edb3b96e4a18"
     },
     {
       "path": "content/author-voice/authoring-work-profiles-v1.md",
