@@ -78,6 +78,10 @@ try {
         await page.keyboard.press('Control+y');
         assert.equal(await page.evaluate(()=>window.historyClicks),0);
       }
+      if(i===4){
+        assert((await tour.locator('p').textContent()).includes('Выбранная кнопка станет жёлтой'));
+        assert((await tour.locator('p').textContent()).includes('«Вставить»'));
+      }
       if(i===5)assert(!(await tour.locator('.view-sample').isVisible()));
       if(i===6){
         const preview=tour.locator('.view-sample');

@@ -105,7 +105,18 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 .st-plan-label,.st-fact-label{display:flex;align-items:center;justify-content:center;gap:4px;font-size:10px;font-weight:700}
 #strength-app .st-grid-labels .st-plan-label,#strength-app .st-grid-labels .st-fact-label{padding:0;border:0;border-radius:0;background:none;height:24px;min-height:0}
 .st-grid-labels button{display:inline-grid;place-items:center;width:24px;height:24px;min-height:24px;padding:0;border:0;background:none;color:inherit;cursor:pointer;font-size:18px}
-.st-grid-labels .st-paste-offer{border:1px solid var(--st-accent);border-radius:6px;background:var(--st-accent-selected);color:var(--st-accent);box-shadow:0 0 0 1px var(--st-accent-line);width:auto;padding:0 3px;font-size:10px}
+#strength-app .st-grid-labels :is(.st-plan-label,.st-fact-label) button{
+  display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:25px;min-width:0;margin:0;
+  padding:0;border:0;border-radius:7px;box-shadow:none;font-size:13px!important;font-weight:700;line-height:1;
+  background:#e6f5eb;color:#26684c
+}
+#strength-app .st-grid-labels .st-fact-label button{background:#fff0e7;color:#9e4c24}
+#strength-app .st-grid-labels :is(.st-plan-label,.st-fact-label) svg{width:15px;height:15px;flex:none}
+#strength-app .st-grid-labels :is(.st-plan-label,.st-fact-label) button[aria-pressed=true]{background:var(--st-below-fill);color:var(--st-below-ink)}
+#strength-app .st-grid-labels .st-plan-label button.st-paste-offer{background:#d9efff;color:#045f95;font-size:12px!important}
+#strength-app .st-grid-labels :is(.st-plan-label,.st-fact-label) button:disabled{opacity:1;background:transparent;color:#637487}
+#strength-app .st-grid-labels .st-copy-icon:disabled svg{display:none}
+#strength-app .st-grid-labels :is(.st-copy-icon,.st-paste-offer):hover:enabled{filter:brightness(.96)}
 .st-grid-set{min-height:31px;margin-bottom:2px}
 .st-grid-set :is(input,.st-preview-value){box-sizing:border-box;min-width:0;width:100%;height:29px;line-height:27px;padding:0 4px;border:1px solid #b5d6bd;background:#fff;border-radius:6px;text-align:center;font:600 13px/27px var(--ed-font-body,Manrope,Arial,sans-serif)}
 .st-grid-set input::placeholder{font-size:.75em}
@@ -358,7 +369,7 @@ body:has(> #strength-app,> [data-edabalans-app="strength"] #strength-app){min-he
 #strength-app .st-note-body textarea{box-sizing:border-box;min-height:32px;resize:none;max-height:var(--st-note-field-limit,none);line-height:1.4;overflow:auto;overscroll-behavior:contain}
 #strength-app .st-note-body .st-user-note textarea{background:var(--st-client-fill);border-color:#edc798;color:var(--st-client-ink)}
 #strength-app .st-note-body .st-coach-note textarea{background:var(--st-coach-fill);border-color:#cebbe6;color:var(--st-coach-ink)}
-#strength-app .st-note-body textarea:not([readonly]){background:white;color:var(--ed-app-text,#17172b);border-color:var(--st-accent-line)}
+#strength-app .st-note-body textarea:not([data-filled]){background:white;color:var(--ed-app-text,#17172b);border-color:var(--st-accent-line)}
 .st-note-modal .st-modal-actions{flex:none;margin-top:8px}
 @media (max-width:700px){
  #strength-app .st-note-body textarea{font-size:16px}
@@ -1619,7 +1630,7 @@ body:has(:is(#st-efforts,.st-rating-copy)[open]){overflow:hidden}
 :is(#st-walk,.st-tour-end) .back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 :is(#st-walk,.st-tour-end) .ed-primary-action{flex:1;background:var(--ed-account-primary-action);border-radius:10px}:is(#st-walk,.st-tour-end) output{white-space:nowrap;min-width:49px;text-align:center;font-weight:800;color:#536579}
 @media(max-width:365px){:is(#st-walk,.st-tour-end) strong{font-size:17px}:is(#st-walk,.st-tour-end) p{font-size:13px}}@media(max-height:460px){:is(#st-walk,.st-tour-end) aside{padding:9px 12px}:is(#st-walk,.st-tour-end) p{font-size:12px;margin:4px 0 7px}:is(#st-walk,.st-tour-end) .arr{height:31px;width:36px}}
-#strength-app .st-note-field:has(textarea[readonly]:empty){display:none!important}
+#strength-app .st-note-field:has(textarea[readonly]:not([data-filled])){display:none!important}
 #strength-app .st-note-modal .st-note-body{gap:12px}
 #strength-app .st-note-modal .st-modal-actions{gap:12px}
 #strength-app .st-note-modal .st-modal-actions>button{flex:1}

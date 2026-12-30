@@ -284,6 +284,8 @@ try {
   assert.equal(await incoming.isEditable(),false);
   assert.equal(await field.isEditable(),true);
   assert.equal(await note.locator('textarea').first().getAttribute('id'),'st-note-text');
+  assert.equal(await incoming.isVisible(),false);
+  assert.equal(await field.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
   const originalClientNote=await incoming.inputValue();
   const oldHeight=(await field.boundingBox()).height;
   await page.keyboard.press('Shift+Tab');

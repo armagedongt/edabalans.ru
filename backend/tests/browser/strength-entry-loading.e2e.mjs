@@ -247,6 +247,26 @@ for(const [width,mode,failure] of cases){
     'Exercise columns match the order of the shared date strip'
    );
    await assertEqualExerciseTools(page);
+   if(width===360||width===1440){
+    const cards=page.locator('.st-workout-stack > article:first-child');
+    const source=cards.nth(-2),target=cards.last();
+    const plan=source.locator('.st-plan-label button'),fact=source.locator('.st-fact-label button');
+    const offer=target.getByRole('button',{name:'Вставить',exact:true});
+    const canvas=await page.locator('.st-journal-canvas').elementHandle();
+    for(const [active,idle] of [[plan,fact],[fact,plan]]){
+     await active.click();
+     assert.equal(await active.getAttribute('aria-pressed'),'true');
+     assert.equal(await idle.getAttribute('aria-pressed'),'false');
+     assert.equal(await active.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 237, 187)');
+     assert(await plan.evaluate(el=>!el.parentElement.title||el.title.includes(el.parentElement.title)));
+     assert(await offer.isVisible());
+     assert.equal(await offer.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+     assert(await canvas.evaluate(node=>node.isConnected));
+    }
+    await fact.click();
+    assert.equal(await offer.count(),0);
+    assert.equal(await fact.getAttribute('aria-pressed'),'false');
+   }
    await days.first().locator('.st-workout-calories').waitFor({state:'attached'});
    if([360,1440].includes(width))await page.screenshot({path:out+'/workouts-newest-right-'+width+'.png'});
   }
@@ -282,9 +302,17 @@ for(const [width,mode,failure] of cases){
    assert.deepEqual(await inputs.evaluateAll(nodes=>nodes.map(n=>[n.value,n.readOnly])),
     manager?[['Текст клиента',true],['Ответ тренера',false]]:[['Ответ тренера',true],['Текст клиента',false]]);
    assert((await inputs.first().boundingBox()).y<(await inputs.last().boundingBox()).y);
+   const backgrounds=()=>inputs.evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).backgroundColor));
+   const initial=await backgrounds();
+   assert(initial.every(color=>color!=='rgb(255, 255, 255)'));
+   assert.notEqual(initial[0],initial[1]);
+   await inputs.last().fill('  ');
+   await page.waitForFunction(()=>!document.querySelector('.st-note-body textarea:not([readonly])').hasAttribute('data-filled'));
+   assert.deepEqual(await backgrounds(),[initial[0],'rgb(255, 255, 255)']);
    const h=(await inputs.last().boundingBox()).height;
    await inputs.last().fill('Строка\n'.repeat(7));
    await page.waitForFunction(old=>document.querySelector('.st-note-modal textarea:not([readonly])').offsetHeight>old,h);
+   assert.deepEqual(await backgrounds(),initial);
   };
   await opener.click();await readNote();
   // Inspect the exit frame while the journal is still dimmed.

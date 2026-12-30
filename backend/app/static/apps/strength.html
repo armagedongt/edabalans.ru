@@ -1669,7 +1669,7 @@
 }
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261230-feedback">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261230-clipboard">
 <script src="/assets/strength-journal-model.js?v=20261229-order"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js?v=20261215-guided"></script>
@@ -5147,7 +5147,7 @@ function renderHistoryExercise(index,item,order,maxSets,inOverview=false,exercis
   html+='<header class="st-modern-head"><div class="st-modern-title"><span class="st-exercise-number">'+(order+1)+'</span>'+(inOverview?'<h3>'+name+'</h3>':'<strong>'+name+'</strong>')+'</div>'+tools+'</header>'+
     '<section class="st-modern-editor"><div class="st-grid-labels">'+
     (inOverview?'':'<button type="button" class="st-clear-exercise-plan"'+data+' onclick="ST.clearExercisePlan('+args+')" aria-label="Очистить план упражнения" title="Очистить план упражнения" '+(emptyPlan?'disabled':'')+'>×</button>')+
-    '<span class="st-plan-label"'+planHint+'>'+(inOverview?'':renderCopyButton(exercise.id,index,false,'',emptyPlan))+'<span>План</span></span><span class="st-fact-label">'+(inOverview?'':renderCopyButton(exercise.id,index,true,'',!exerciseHasFact(exercise)))+'<span>Факт</span></span><span>RPE</span></div>';
+    '<span class="st-plan-label"'+planHint+'>'+(inOverview?'<span>План</span>':renderCopyButton(exercise.id,index,false,'',emptyPlan,hints.join(' · ')))+'</span><span class="st-fact-label">'+(inOverview?'<span>Факт</span>':renderCopyButton(exercise.id,index,true,'',!exerciseHasFact(exercise)))+'</span><span>RPE</span></div>';
   if(previous===undefined)previous=previousFactExercise(index,exercise.id);
   exercise.sets.forEach(function(set,setIndex){html+=renderModernSet(index,exercise,setIndex,set,previous);});
   html+=(inOverview?'':'<div class="st-history-set-space" style="height:calc('+Math.max(0,(maxSets-exercise.sets.length)*33)+'px * var(--st-row-scale,1))"></div>')+
@@ -5603,7 +5603,7 @@ function boardExerciseRow(type,item){
     '<div class="st-row-actions">'+
     ['copy','cut'].map(mode=>{
       const label=mode==='cut'?'Вырезать':'Копировать';
-      const svg=mode==='cut'?'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8 8l12 12M8 16 20 4"/>':'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v13h2"/>';
+      const svg=mode==='cut'?'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8 8l12 12M8 16 20 4"/>':copyGlyph;
       return '<button type="button" class="st-template-'+mode+'" data-exercise-id="'+id+'" data-mode="'+mode+'" onclick="ST.boardPick('+type+',this.dataset.exerciseId,this.dataset.mode)" aria-label="'+(mode==='cut'?label:'Скопировать')+' упражнение" aria-pressed="'+(pending&&app.boardClipboard.mode===mode)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+svg+'</svg>'+label+'</button>';
     }).join('')+
     '<button type="button" class="st-template-remove" data-exercise-id="'+id+'" onclick="ST.boardRemove('+type+',this.dataset.exerciseId)" aria-label="Убрать из шаблона" title="Убрать из шаблона">×</button></div></div>';
@@ -5719,7 +5719,10 @@ function mountNoteViewport(){
       overlay.style.removeProperty('--st-note-top');
     }
     const inputs=body.querySelectorAll('textarea');
-    for(const input of inputs)input.style.height='auto';
+    for(const input of inputs){
+      input.toggleAttribute('data-filled',Boolean(input.value.trim()));
+      input.style.height='auto';
+    }
     const heights=Array.from(inputs,input=>input.scrollHeight+input.offsetHeight-input.clientHeight);
     const modal=body.closest('.st-note-modal');
     const available=overlay.clientHeight-(modal.offsetHeight-body.offsetHeight)-16;
@@ -5858,8 +5861,9 @@ function updateEditedSet(index,exercise,setIndex,field){
     if(isAdminJournal()&&field.startsWith('plan'))card.querySelector('.st-plan-label').title=
       planHints(currentWorkout().sessions[index],exercise,card.classList.contains('st-overview-exercise')).join(' · ');
     var plan=card.querySelector('.st-plan-label button'),fact=card.querySelector('.st-fact-label button');
-    if(plan && !plan.classList.contains('st-paste-offer'))plan.disabled=!exercise.sets.some(function(set){return !blank(set.planWeight)||!blank(set.planReps);});
-    if(fact)fact.disabled=!exerciseHasFact(exercise);
+    if(plan&&isAdminJournal()&&field.startsWith('plan'))plan.title=copyButtonTitle(plan.parentElement.title,plan.getAttribute('aria-label'),plan.getAttribute('aria-pressed')==='true');
+    if(plan && !plan.classList.contains('st-paste-offer')&&plan.getAttribute('aria-pressed')!=='true')plan.disabled=!exercise.sets.some(function(set){return !blank(set.planWeight)||!blank(set.planReps);});
+    if(fact&&fact.getAttribute('aria-pressed')!=='true')fact.disabled=!exerciseHasFact(exercise);
   });
   if(field.indexOf('fact')===0){
     root.querySelectorAll('article[data-exercise-id]').forEach(function(other){
@@ -6112,11 +6116,44 @@ function analysisExercises(){
 }
 
 
-function renderCopyButton(id,index,fromFact,className,empty){
-  var clip=app.clipboard,session=currentWorkout().sessions[index];
-  var paste=!fromFact && clip && clip.exerciseId===String(id) && !(clip.sessionId===String(session.session_id) && !clip.fromFact);
-  var label=paste?'Вставить':fromFact?'Скопировать факт':'Скопировать план';
-  return '<button class="'+(paste?'st-paste-offer':'st-copy-icon')+'" data-exercise-id="'+esc(id)+'" onclick="ST.'+(paste?'pasteExercise':'copyExerciseToNext')+'(this.dataset.exerciseId,'+index+','+!!fromFact+')" '+(!paste&&empty?'disabled':'')+' aria-label="'+label+'" title="'+label+'">'+(paste?'Вставить':'⧉')+'</button>';
+const copyGlyph='<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v13h2"/>';
+function copyButtonTitle(hint,label,selected){
+  return [hint,selected?'Отменить копирование':label].filter(Boolean).join(' · ');
+}
+
+function renderCopyButton(id,index,fromFact,legacyClass,empty,hint=''){
+  const clip=app.clipboard,session=currentWorkout().sessions[index];
+  const matching=clip?.exerciseId===String(id);
+  const source=matching&&clip.sessionId===String(session.session_id);
+  const selected=source&&clip.fromFact===fromFact;
+  const paste=matching&&!source&&!fromFact;
+  const label=paste?'Вставить':fromFact?'Скопировать факт':'Скопировать план';
+  const icon=selected?journalIcon('check'):'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">'+copyGlyph+'</svg>';
+  const content=paste?'Вставить':legacyClass?'⧉':icon+(fromFact?'Факт':'План');
+  return '<button type="button" class="'+(paste?'st-paste-offer':'st-copy-icon')+'" data-exercise-id="'+esc(id)+'" onclick="ST.'+
+    (paste?'pasteExercise':'copyExerciseToNext')+'(this.dataset.exerciseId,'+index+','+fromFact+')" '+
+    (!paste&&!selected&&empty?'disabled ':'')+(paste?'':'aria-pressed="'+selected+'" ')+
+    'aria-label="'+label+'" title="'+esc(copyButtonTitle(hint,label,selected))+'">'+content+'</button>';
+}
+
+// Only the old and new exercise headers change when choosing a source.
+function refreshCopyButtons(previousId,id){
+  const focused=document.activeElement;
+  for(const card of root.querySelectorAll('.st-journal-canvas article[data-session-index]')){
+    const exerciseId=card.dataset.exerciseId;
+    if(exerciseId!==previousId&&exerciseId!==id)continue;
+    const index=Number(card.dataset.sessionIndex);
+    const exercise=findExercise(currentWorkout().sessions[index],exerciseId);
+    if(!exercise)continue;
+    for(const fromFact of [false,true]){
+      const group=card.querySelector(fromFact?'.st-fact-label':'.st-plan-label');
+      if(!group)continue;
+      const restore=group.contains(focused);
+      const empty=fromFact?!exerciseHasFact(exercise):!exercise.sets.some(set=>!blank(set.planWeight)||!blank(set.planReps));
+      group.innerHTML=renderCopyButton(exerciseId,index,fromFact,'',empty,fromFact?'':group.title);
+      if(restore)group.firstElementChild.focus({preventScroll:true});
+    }
+  }
 }
 
 function renderExerciseDay(
@@ -6932,7 +6969,7 @@ function renderModal(){
   if(app.modal.type === 'tutorial'){
     return '<section class="st-tutorial-frame" role="dialog" aria-modal="true" aria-label="Как пользоваться тренировками">'+
       renderInternalHeader('Как пользоваться тренировками',{close:true,backLabel:'Закрыть справку',active:'tutorial'})+
-      '<iframe src="/assets/strength-tutorial/index.html?v=19" title="Справка по силовым тренировкам" onload="ST.alignTutorialHeader(this)"></iframe></section>';
+      '<iframe src="/assets/strength-tutorial/index.html?v=20" title="Справка по силовым тренировкам" onload="ST.alignTutorialHeader(this)"></iframe></section>';
   }
 
   if(app.modal.type === 'exerciseInfo'){
@@ -8058,12 +8095,14 @@ app.axisTargetSession=null;renderWithoutViewportJump();
   copyExerciseToNext:function(id,index,fromFact){
   var session=currentWorkout().sessions[Number(index)],exercise=session && exerciseForDisplay(session,id);
   if(!exercise)return;
-  app.clipboard={exerciseId:String(id),sessionId:String(session.session_id),fromFact:!!fromFact,sets:exercise.sets.map(function(set){return {weight:fromFact?set.factWeight:set.planWeight,reps:fromFact?set.factReps:set.planReps,role:set.role === 'warmup' ? 'warmup' : 'work'};})};
-  render();
+  const previous=app.clipboard;
+  const cancel=previous?.exerciseId===String(id)&&previous.sessionId===String(session.session_id)&&previous.fromFact===!!fromFact;
+  app.clipboard=cancel?null:{exerciseId:String(id),sessionId:String(session.session_id),fromFact:!!fromFact,sets:exercise.sets.map(function(set){return {weight:fromFact?set.factWeight:set.planWeight,reps:fromFact?set.factReps:set.planReps,role:set.role === 'warmup' ? 'warmup' : 'work'};})};
+  refreshCopyButtons(previous?.exerciseId,String(id));
 },
   pasteExercise:function(id,index){
     var clip=app.clipboard,session=currentWorkout().sessions[Number(index)];
-    if(!clip || clip.exerciseId!==String(id) || !session)return;
+    if(!clip || clip.exerciseId!==String(id) || !session || clip.sessionId===String(session.session_id))return;
     var exercise=exerciseForDisplay(session,id);if(!exercise)return;
     rememberUndo();materializeExercise(session,exercise);exercise.sets=StrengthJournalModel.pastePlan(exercise.sets,clip.sets);exercise.planCleared=false;exercise.planOrigin=clip.fromFact?'Скопирован факт':'Скопирован план';app.clipboard=null;scheduleSave(Number(index));render();
   },
@@ -9851,6 +9890,7 @@ function close(skip){if(!layer.id)return;menus();layer.disposer();strengthMotion
  if(!editor&&!inside&&step===7&&!find('.ed-anchored-app-switch'))message='Нажмите на значок профиля, чтобы вернуться в личный кабинет. Там находятся ваши материалы и приложения.';
  if(!editor&&!inside&&step===4&&!find('.st-guided-entry'))message='Слева — ваш план. Если сделали подход по плану, нажмите галочку. Вес и повторы скопируются в «Факт». Если сделали иначе, запишите результат справа. По номеру занятия можно открыть все упражнения.';
  if(!editor&&!inside&&step===2&&find('.st-guided-entry[data-workout-active]'))message='У вас уже есть начатая тренировка. Нажмите красную кнопку с паузой, чтобы продолжить её. Когда закончите, нажмите «Завершить» и проверьте время.';
+ if(!editor&&!inside&&step===4)message+='\n\nНажмите «План» или «Факт». Выбранная кнопка станет жёлтой. В другой тренировке у того же упражнения нажмите «Вставить». Скопируются вес, повторы и типы подходов. Введённые вес и повторы факта сохранятся.';
  const sample=q('.view-sample');
  sample.hidden=editor||inside||step!==6;
  layer.classList.toggle('comparison',!sample.hidden);
@@ -9883,6 +9923,10 @@ function close(skip){if(!layer.id)return;menus();layer.disposer();strengthMotion
  if(!target){close(true);return}
  const dropdown=editor||inside?null:visible(({1:'.st-template-options',5:'.st-journal-mode-options',7:'.ed-app-switch-inline'})[step]||'#not-a-menu')[0];
  let trigger=target.getBoundingClientRect();
+ if(!editor&&!inside&&step===4){
+  const labels=target.closest('.st-modern-editor')?.querySelector('.st-grid-labels')?.getBoundingClientRect();
+  if(labels)trigger=new DOMRect(trigger.left,labels.top,trigger.width,trigger.bottom-labels.top);
+ }
  const edit=!editor&&!inside&&step===1&&desk?visible('.st-template-edit')[0]?.getBoundingClientRect():null;
  if(edit)trigger=new DOMRect(trigger.left,trigger.top,edit.right-trigger.left,trigger.height);
  const r=dropdown?.getBoundingClientRect()||trigger,x=r.left,y=r.top,w=r.width,h=r.height,R=x+w,B=y+h,a=Math.min(w/2,h/2,10),center=x+w/2;
