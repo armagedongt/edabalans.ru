@@ -268,6 +268,6 @@ def page(*, identified: bool = False, reading_account: str = "", homepage_offer:
 <main id="article" data-intensive-onepage data-reading-account="{escape(reading_account)}" data-intensive-revision="{revision}" data-intensive-identified="{str(identified).lower()}"><h1 class="intensive-title">{hero_title(title)}</h1>{body}</main>
 {menu}
 <div class="intensive-reading-controls"></div>
-<div data-edabalans-site-footer></div><script defer src="/site-footer.js"></script>
+<div data-edabalans-footer="public-adaptive" data-edabalans-site-footer></div><script defer src="/site-footer.js"></script>
 <script src="/cookie-notice.js" defer></script></body></html>'''.encode('utf-8')
 

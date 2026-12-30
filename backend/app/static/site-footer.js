@@ -166,7 +166,26 @@
     '.eb-footer__contacts-trigger,.eb-private-footer__links .eb-footer__contacts-trigger,.eb-app-legal__row .eb-footer__contacts-trigger,.eb-footer .eb-footer__contact-pair a,.eb-app-legal .eb-footer__contact-pair a{color:var(--eb-footer-contact,#0879b3);font-weight:400}',
     '.eb-footer a,.eb-footer button,.eb-app-legal__row button{text-decoration-color:currentColor;text-decoration-thickness:1px;text-underline-offset:.14em}',
     '@media(max-width:700px){.eb-footer--mobile-preview{--eb-footer-gutter:16px}}',
-    '@container eb-footer (min-width:660px){.eb-footer--public a{text-underline-offset:auto;text-decoration-thickness:auto}}'
+    '@container eb-footer (min-width:660px){.eb-footer--public a{text-underline-offset:auto;text-decoration-thickness:auto}}',
+    '.eb-footer.eb-footer--reading{--eb-footer-gap:clamp(12px,3vw,16px);color:#596574}',
+    '.eb-footer--reading .eb-footer__inner{padding-bottom:var(--eb-footer-gap)}',
+    '.eb-reading{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;text-align:center;gap:3px .3em;font:400 min(13px,4.1cqi)/1.55 var(--ed-font-body,Manrope,Arial,sans-serif)}',
+    '.eb-reading__contacts{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:baseline;column-gap:.45em;width:100%;font-size:min(14px,4.6cqi);line-height:1.75}',
+    '.eb-reading__contacts>span:nth-child(odd){text-align:right}',
+    '.eb-reading__owner,.eb-reading__docs{width:100%}',
+    '.eb-reading__full{display:none}',
+    '.eb-reading__offer{order:1}',
+    '.eb-reading__offer::after{content:"."}',
+    '.eb-reading__rights{order:2}',
+    '@container eb-footer (min-width:540px){',
+    '.eb-reading__contacts{grid-template-columns:repeat(4,auto)}',
+    '.eb-reading__contacts>span:nth-child(3){margin-left:1.1em}',
+    '.eb-reading__owner{width:auto}',
+    '.eb-reading__full{display:inline}',
+    '.eb-reading__short{display:none}',
+    '.eb-reading__offer{order:0;margin-left:.5em}',
+    '.eb-reading__offer::after{content:none}',
+    '}'
   ].join('');
 
   function link(url, text) {
@@ -321,7 +340,20 @@
       (mode === 'public-mobile-legal-first' ? legal + contacts : contacts + legal) + '</div>';
   }
 
+  function readingFooter() {
+    var privacy = 'Политика обработки <span class="eb-reading__full">персональных </span>данных';
+    var disclaimer = '<span class="eb-reading__full">Образовательный дисклеймер</span><span class="eb-reading__short">Дисклеймер</span>';
+    return '<footer class="eb-footer eb-footer--reading" aria-label="Подвал сайта"><div class="eb-footer__inner"><div class="eb-reading">' +
+      '<div class="eb-reading__contacts"><span>Читать мой канал:</span>' + contactPair(LINKS.telegramChannel, LINKS.maxChannel) +
+      '<span>Написать мне лично:</span>' + contactPair(LINKS.telegram, LINKS.max) + '</div>' +
+      '<span class="eb-reading__owner">© ' + new Date().getFullYear() + ' ИП Воронцов Сергей<span class="eb-reading__full"> Сергеевич</span> ИНН 230409966750</span>' +
+      '<span class="eb-reading__offer">' + link(LINKS.offer, 'Оферта') + '</span>' +
+      '<span class="eb-reading__docs">' + link(LINKS.privacy, privacy) + ' / ' + link(LINKS.disclaimer, disclaimer) + '</span>' +
+      '<span class="eb-reading__rights">Копирование материалов запрещено</span></div></div></footer>';
+  }
+
   function footerMarkup(mode, fullPrivacy) {
+    if (mode === 'public-adaptive' || (mode === 'public' && fullPrivacy)) return readingFooter();
     if (mode === 'advertising') return '<footer class="eb-footer eb-footer--advertising" aria-label="Подвал сайта"><div class="eb-footer__inner">' +
       '<p>ИП Воронцов · ИНН 230409966750</p><p>Не является медицинской услугой.</p><p>' +
       link(LINKS.privacy, 'Политика обработки персональных данных') + '</p></div></footer>';

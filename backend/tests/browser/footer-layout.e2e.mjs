@@ -6,6 +6,28 @@ const embed = await readFile(new URL('../../app/static/embed.js', import.meta.ur
 const origin = 'http://footer.test';
 const browser = await chromium.launch({headless:true});
 try {
+  const reading = await browser.newPage();
+  for (const surface of ['data-homepage-block="footer"', 'data-edabalans-footer="public-adaptive"']) {
+    await reading.setContent(`<div data-edabalans-site-footer ${surface}></div>`);
+    await reading.addScriptTag({content: footer});
+    const group = reading.locator('.eb-reading');
+    await group.waitFor();
+    assert.equal(await group.locator('a').count(), 7);
+    for (const width of [320,390,595,596,1024,1440]) {
+      await reading.setViewportSize({width,height:800});
+      const result = await group.evaluate(root => {
+        const [contacts,owner,offer,docs,rights] = root.children;
+        const top = node => node.getBoundingClientRect().top;
+        return [root.offsetWidth >= 540, owner.innerText.includes('Сергеевич'),
+          top(contacts.children[0]) === top(contacts.children[2]),
+          top(owner) === top(offer), top(offer) === top(rights), top(docs) < top(rights),
+          root.scrollWidth <= root.clientWidth];
+      });
+      const wide = width >= 596;
+      assert.deepEqual(result,[wide,wide,wide,wide,!wide,true,true],surface + ' at ' + width);
+    }
+  }
+  await reading.close();
   for (const width of [320,360,430,700,701,768,1440]) {
     for (const code of ['dqs','recipes','strength','metabolism','account','masterclass-course','calories-course','personal-access','public']) {
       const page = await browser.newPage({viewport:{width,height:900}});

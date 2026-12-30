@@ -437,9 +437,11 @@ async function captureOffers() {
   await page.screenshot({path: `${out}/offer-recipes-dark-360.png`, fullPage: true});
 
   const homepage = await readFile(new URL('homepage-preview/release-candidate.html', staticRoot), 'utf8');
+  const homeLayout = await readFile(new URL('homepage-preview/homepage-layout.css', staticRoot), 'utf8');
+  const ownerHeader = homepage.match(/<header class="edb-pricing-owner-note">[\s\S]*?<\/header>/)[0];
   const homepageStyles = [...homepage.matchAll(/<style\b[^>]*>[\s\S]*?<\/style>/gi)].map(match => match[0]).join('');
-  await page.setContent(`<!doctype html><meta charset="utf-8">${homepageStyles}<style id="edabalans-masterclass-css">${masterclassCss}</style>
-    <section id="pricing"><div id="edb-pricing-neurozeh-v1"><section class="edb-pricing-owned-offers"><header class="edb-pricing-owner-note"><p>Откройте Мастер-класс в личном кабинете.</p></header><div id="masterclass-offers-app"></div></section></div></section>
+  await page.setContent(`<!doctype html><meta charset="utf-8">${homepageStyles}<style>${homeLayout}</style><style id="edabalans-masterclass-css">${masterclassCss}</style>
+    <body class="homepage-layout"><section id="pricing"><div id="edb-pricing-neurozeh-v1"><section class="edb-pricing-owned-offers">${ownerHeader}<div id="masterclass-offers-app"></div></section></div></section>
     ${setup}<script>${masterclassJs}</script>`, {waitUntil: 'domcontentloaded'});
   const pricing = page.locator('#pricing');
   await pricing.getByText('У вас уже есть:', {exact: true}).waitFor();
@@ -452,6 +454,15 @@ async function captureOffers() {
   assert(await offerDescription.isVisible(), 'The offer summary should be below the two columns');
   for (const width of [320, 390, 950]) {
     await page.setViewportSize({width, height: 900});
+    await pricing.screenshot({path: `${out}/homepage-owned-${width}.png`});
+    if (width < 460) {
+      assert(await ownedOffers.locator('.mc-offer-card').evaluateAll(cards => cards.every(card =>
+        card.querySelector('.mc-offer-name').getBoundingClientRect().bottom <=
+        card.querySelector('.mc-offer-pricing').getBoundingClientRect().top)));
+    }
+    assert(await firstOffer.locator('.mc-offer-buy').evaluate(el => el.offsetHeight >= 44));
+    assert(await ownedOffers.locator('.edb-pricing-owner-note h3').evaluate(el =>
+      parseFloat(getComputedStyle(el).fontSize) <= 28 && el.scrollWidth <= el.clientWidth));
     await checkOfferDescriptionWidth(firstOffer, offerData.offers[0].description, width);
     const tags = pricing.locator('.mc-owned-tags [data-owned-product]');
     assert.deepEqual(await tags.evaluateAll(items => items.map(item => getComputedStyle(item).display)), ['block', 'block']);
