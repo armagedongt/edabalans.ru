@@ -225,7 +225,7 @@ html:root{scrollbar-gutter:auto}
 #modular-video-player.mvp--floating .mvp__mute,
 #modular-video-player.mvp--floating .mvp__volume,
 #modular-video-player.mvp--floating .mvp__time,
-#modular-video-player.mvp--floating .mvp__speed-inline,
+#modular-video-player.mvp--floating:not(:fullscreen) .mvp__speed-inline,
 #modular-video-player.mvp--floating .mvp__captions,
 #modular-video-player.mvp--floating .mvp__pip,
 #modular-video-player.mvp--floating .mvp__settings-btn{display:none!important}
@@ -1133,6 +1133,7 @@ html:root{scrollbar-gutter:auto}
     speedInline.textContent = `x ${value}`;
     speedButtons.forEach(btn=>btn.classList.toggle('is-active', Number(btn.dataset.speed)===value));
     speedPanel.hidden = true;
+    showControls(true);
   }
 
   function setQuality(id){
@@ -1163,6 +1164,7 @@ html:root{scrollbar-gutter:auto}
     settingsPanel.hidden = true;
     qualityPanel.hidden = true;
     speedPanel.hidden = !speedPanel.hidden;
+    showControls(speedPanel.hidden);
   });
 
   settingsBtn.addEventListener('click', ()=>{
