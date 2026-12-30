@@ -273,6 +273,7 @@ for(const [width,mode,failure] of cases){
   assert.equal(await page.evaluate(()=>window.strengthReports.filter(item=>item.action==='app-load').length),0);
  }
  if(!failure&&((mode==='manager'&&width===1440)||(mode==='direct'&&width===360))){
+  await page.emulateMedia({reducedMotion:'no-preference'});
   const canvas=await page.locator('.st-journal-canvas').elementHandle();
   const opener=page.locator('article .st-modern-comment').first();
   const readNote=async()=>{
@@ -286,8 +287,33 @@ for(const [width,mode,failure] of cases){
    await page.waitForFunction(old=>document.querySelector('.st-note-modal textarea:not([readonly])').offsetHeight>old,h);
   };
   await opener.click();await readNote();
+  // Inspect the exit frame while the journal is still dimmed.
+  await page.evaluate(()=>{
+   const root=document.querySelector('#strength-app');
+   const observer=new MutationObserver(()=>{
+    const layer=root.querySelector('.st-motion-host > .st-note-overlay');
+    if(!layer)return;
+    observer.disconnect();
+    const host=layer.parentElement;
+    const fade=host.getAnimations({subtree:true}).find(a=>a.effect.getKeyframes().some(k=>k.opacity==='0'));
+    if(!fade)return;
+    fade.currentTime=fade.effect.getTiming().duration/2;
+    // Temporarily allow hit testing to check the paint order.
+    host.inert=false;
+    layer.style.setProperty('pointer-events','auto','important');
+    window.noteExitFrame=['.st-session-toolbar','.st-journal-canvas .st-modern-number'].map(selector=>{
+     const r=root.querySelector(selector).getBoundingClientRect();
+     return layer.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+    });
+    host.inert=true;
+    layer.style.setProperty('pointer-events','none');
+   });
+   observer.observe(root,{childList:true});
+  });
   await page.getByRole('button',{name:'Закрыть окно примечания'}).click();
   await page.locator('#st-note-title').waitFor({state:'detached'});
+  assert.deepEqual(await page.evaluate(()=>window.noteExitFrame),[true,true],
+   'the fading note must stay above both the toolbar and the set numbers');
   assert(await canvas.evaluate(node=>node.isConnected),'closing a note must preserve the whole journal');
   await opener.click();await readNote();
   await page.goBack();

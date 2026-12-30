@@ -9687,7 +9687,8 @@ function afterRender(root,previous){
   root.appendChild(host);host.append(previous);previous.querySelectorAll('[data-session-index]').forEach(node=>node.removeAttribute('data-session-index'));
   previous.style.pointerEvents='none';
   previous.querySelectorAll('input,button,textarea,select').forEach(el=>el.tabIndex=-1);
-  host.animate([{opacity:1},{opacity:0}],{duration:165,easing:'ease-in',fill:'forwards'}).finished.then(()=>host.remove(),()=>host.remove());
+  // Fading the unpositioned host would put the sticky header and set numbers above the dialog.
+  previous.animate([{opacity:1},{opacity:0}],{duration:165,easing:'ease-in',fill:'forwards'}).finished.then(()=>host.remove(),()=>host.remove());
  }
 }
 return {beforeRender,afterRender,capture,updateSet,exitWalk}
