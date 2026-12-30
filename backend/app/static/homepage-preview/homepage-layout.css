@@ -78,7 +78,7 @@ body.homepage-layout {--header-height:52px; padding-top:var(--header-height)}
 .homepage-layout .faq-item .faq-answer {padding-inline:14px}
 .homepage-layout .review-lightbox__control {width:44px;height:44px;border-radius:13px;border:0;background:#fff;color:#118ed8;box-shadow:0 3px 12px #15345133}
 .homepage-layout .review-lightbox__control svg {width:22px;height:22px;stroke:currentColor}
-.homepage-layout .review-lightbox__counter {bottom:14px;top:auto;border-radius:12px;font-size:16px}
+.homepage-layout .review-lightbox__counter {bottom:calc(16px + env(safe-area-inset-bottom));top:auto;border-radius:12px;font-size:16px}
 .homepage-layout .reviews-wall {grid-auto-flow:row dense}
 .homepage-layout .reader-channel {border-radius:16px}
 .homepage-layout .free-intensive {width:100%;max-width:none;padding-inline:0}
@@ -240,7 +240,7 @@ body.homepage-layout {--header-height:52px; padding-top:var(--header-height)}
 .homepage-layout .faq-item .faq-answer {padding-inline:14px}
 .homepage-layout .review-lightbox__control {width:44px;height:44px;border-radius:13px;border:0;background:#fff;color:#118ed8;box-shadow:0 3px 12px #15345133}
 .homepage-layout .review-lightbox__control svg {width:22px;height:22px;stroke:currentColor}
-.homepage-layout .review-lightbox__counter {bottom:14px;top:auto;border-radius:12px;font-size:16px}
+.homepage-layout .review-lightbox__counter {bottom:calc(16px + env(safe-area-inset-bottom));top:auto;border-radius:12px;font-size:16px}
 .homepage-layout .reviews-wall {grid-auto-flow:row dense}
 .homepage-layout .reader-channel {border-radius:16px}
 .homepage-layout .free-intensive {width:100%;max-width:none;padding-inline:0}
@@ -864,7 +864,7 @@ html.site-menu-open .homepage-layout .desktop-header {transform:translateY(-100%
 }
 .homepage-layout .desktop-header .pinned-action .cta-hand svg {
  position:absolute;right:-.9em;top:2px;width:20.7px;height:22.5px;
- transform:rotate(-36deg);filter:drop-shadow(0 1px 2px #87321138);
+ transform:rotate(-36deg);color:white;
 }
 @media(min-width:900px){
  .homepage-layout .desktop-header .pinned-action .cta-hand svg {right:calc(-.9em - 4px);top:-2px}
@@ -949,11 +949,11 @@ html.site-menu-open .homepage-layout .desktop-header {transform:translateY(-100%
  }
  .homepage-layout :is(.cta-marker .hero-pricing-cta,.reviews-wall-cta__button,.primary-cta,.anya-story__cta,.edb-pricing-button,.anya-controls button,.homepage-back-top):active {scale:.97}
  .homepage-layout :is(.cta-marker .hero-pricing-cta,.reviews-wall-cta__button,.primary-cta,.anya-story__cta,.edb-pricing-button,.anya-controls button,.homepage-back-top) {transition-property:transform,scale,box-shadow,background-color,filter,color;transition-duration:.2s,.11s,.2s,.18s,.2s,.18s}
- .homepage-layout :is(.reviews-featured__item,.reviews-wall__item) img {transition:scale .24s ease-out}
- .homepage-layout :is(.reviews-featured__item,.reviews-wall__item):active img {scale:1.027}
+ .homepage-layout :is(.reviews-featured__item,.reviews-wall__item) img {transition:scale .28s ease-out}
+ .homepage-layout :is(.reviews-featured__item,.reviews-wall__item):active img {scale:1.012}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
- .homepage-layout :is(.reviews-featured__item,.reviews-wall__item):is(:hover,:focus-visible) img {scale:1.027}
+ .homepage-layout :is(.reviews-featured__item,.reviews-wall__item):is(:hover,:focus-visible) img {scale:1.012}
 }
 /* Size both floating players against the available margin of the reading column. */
 @media(min-width:768px) {

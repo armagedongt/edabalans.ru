@@ -747,6 +747,52 @@ try {
   assert.equal(await sound.page.locator('#circle').evaluate(video => video.paused), false, 'Muted loops must not claim sound focus')
   assert.equal(await sound.page.locator('#voice').evaluate(media => media.paused), false, 'Muted loops must not interrupt audible media')
   await sound.close()
+  // Exercise the current homepage, not the historical standalone wall preview.
+  const sourceFor = marker => {
+    const pos = homepage.indexOf(marker)
+    assert.ok(pos > 0, marker)
+    return homepage.slice(homepage.lastIndexOf('(() => {', pos), homepage.indexOf('\n    })();', pos) + 10)
+  }
+  const styles = await readFile(new URL('homepage-preview/homepage-layout.css', staticRoot), 'utf8')
+  const photoReviews = await fixture('normal', true)
+  const screen = photoReviews.page
+  const head = [...homepage.matchAll(/<style\b[^>]*>[\s\S]*?<\/style>/g)].map(m => m[0]).join('')
+  const picture = '<img src="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'960\' height=\'480\'/%3E">'
+  const modal = homepage.split('<!-- library:reviews-lightbox:start -->')[1].split('<!-- library:reviews-lightbox:end -->')[0]
+  const circle = homepage.match(/<article class="reviews-wall__feature-video"[\s\S]*?<\/article>/)[0]
+  await screen.goto(origin + '/peer')
+  await screen.setContent(`${head}<style>${styles}</style><body class="homepage-layout">
+    <button class="reviews-featured__item">${picture}</button>
+    <div data-homepage-block="reviews-wall"><button class="reviews-wall__item">${picture}</button>
+    <button class="reviews-wall__item">${picture}</button></div>${circle}${modal}
+    <script>${sourceFor("const feature = document.querySelector('#review-circle-video')")}
+    ${sourceFor("const lightbox = document.querySelector('[data-review-lightbox]')")}</script>`)
+  const toggleReview = screen.locator('#review-circle-video button')
+  await toggleReview.tap({timeout:3000})
+  assert.equal(await toggleReview.getAttribute('aria-pressed'), 'true')
+  await toggleReview.press('Space')
+  assert.equal(await toggleReview.getAttribute('aria-pressed'), 'false')
+  await toggleReview.click()
+  assert.equal(await toggleReview.getAttribute('aria-pressed'), 'true')
+  for (const [width,height] of [[320,680],[740,360],[1366,800]]) {
+    await screen.setViewportSize({width,height})
+    await screen.locator('.reviews-wall__item').first().click({timeout:3000})
+    const modalRoot = screen.locator('[data-review-lightbox]')
+    assert(await modalRoot.isVisible())
+    assert(await modalRoot.evaluate(el => {
+      const photo = el.querySelector('[data-review-image]').getBoundingClientRect()
+      return photo.width > 0 && photo.height > 0 && [...el.querySelectorAll('button,[data-review-counter]')].every(item => {
+        const r = item.getBoundingClientRect()
+        return r.width > 0 && r.height > 0 && (r.right <= photo.left || r.left >= photo.right ||
+          r.bottom <= photo.top || r.top >= photo.bottom)
+      })
+    }), 'controls overlap at ' + width)
+    await screen.locator('[data-review-next]').click()
+    assert.match(await screen.locator('[data-review-counter]').innerText(), /^2/)
+    await screen.keyboard.press('Escape')
+    assert(await modalRoot.isHidden())
+  }
+  await photoReviews.close()
   console.log(`Video player integration: ${checks} scenarios passed`)
 } finally {
   await browser.close()

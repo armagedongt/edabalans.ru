@@ -1210,21 +1210,25 @@
     .reviews-wall__quote-copy ul{margin:10px 0 18px;padding-left:1.3em}.reviews-wall__quote-copy li+li{margin-top:6px}.reviews-wall__quote-copy ul ul{margin:6px 0 0}
     .reviews-wall__feature-video{position:relative;isolation:isolate;overflow:hidden;width:min(100%,440px);aspect-ratio:1;margin:0 auto;border-radius:50%;background:#f4f5f4;box-shadow:0 20px 36px -21px rgba(17,50,74,.62)}
     .reviews-wall__feature-video video{display:block;width:100%;height:100%;object-fit:cover;cursor:pointer}
-    .reviews-wall__feature-video-control{position:absolute;top:50%;left:50%;z-index:1;width:72px;height:72px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:#615cf5;box-shadow:0 18px 42px rgba(0,0,0,.24);cursor:pointer;transform:translate(-50%,-50%);transition:opacity .16s ease,transform .16s ease}
-    .reviews-wall__feature-video-control::before,.reviews-wall__feature-video-control::after{display:none!important;content:none!important}.reviews-wall__feature-video-control span{display:block;width:0;height:0;margin-left:5px;overflow:hidden;border-top:11px solid transparent;border-bottom:11px solid transparent;border-left:18px solid #fff;color:transparent;font-size:0;line-height:0}
-    .reviews-wall__feature-video-control:hover,.reviews-wall__feature-video-control:focus-visible{background:#615cf5;transform:translate(-50%,-50%) scale(1.04)}
-    .reviews-wall__feature-video-control:focus-visible{outline:3px solid #a6a3ff;outline-offset:4px}
-    .reviews-wall__feature-video.is-playing .reviews-wall__feature-video-control{opacity:0;pointer-events:none}
-    @media(max-width:767px){.result-section__title{width:var(--content-frame);max-width:calc(100vw - (var(--page-gutter) * 2));text-wrap:balance}.reviews-wall__feature-video{width:min(100%,360px)}.reviews-wall__feature-video-control{width:62px;height:62px}.reviews-wall__feature-video-control span{margin-left:4px;border-top-width:9px;border-bottom-width:9px;border-left-width:15px}}
+    .reviews-wall__feature-video-control{position:absolute;inset:0;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+    .reviews-wall__feature-video-control span{display:grid;place-items:center;width:clamp(54px,14vw,66px);aspect-ratio:1;border-radius:50%;background:rgba(22,28,34,.5);transition:opacity .2s ease}
+    .reviews-wall__feature-video-control span::after{content:"";margin-left:4px;border-block:10px solid transparent;border-left:16px solid white}
+    .reviews-wall__feature-video.is-playing span::after{box-sizing:border-box;width:16px;height:20px;margin:0;border:0;border-inline:5px solid white}
+    .reviews-wall__feature-video.is-playing span{opacity:0}
+    .reviews-wall__feature-video-control:focus-visible{outline:3px solid #27aff5;outline-offset:-4px}
+    .reviews-wall__feature-video.is-playing .reviews-wall__feature-video-control:focus-visible span{opacity:1}
+    @media(hover:hover) and (pointer:fine){.reviews-wall__feature-video.is-playing .reviews-wall__feature-video-control:hover span{opacity:1}}
+    @media(prefers-reduced-motion:reduce){.reviews-wall__feature-video-control span{transition:none}}
+    @media(max-width:767px){.result-section__title{width:var(--content-frame);max-width:calc(100vw - (var(--page-gutter) * 2));text-wrap:balance}.reviews-wall__feature-video{width:min(100%,360px)}}
     @media(min-width:768px){.reviews-wall__quote{padding:42px 0}.reviews-wall__quote-copy{margin-top:23px}.reviews-wall__quote-avatar{width:52px;height:52px}}
     .review-lightbox[hidden]{display:none}
     .review-lightbox{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:0;background:rgba(6,22,35,.94)}
-    .review-lightbox__panel{position:relative;width:100%;height:100%;min-width:0;min-height:0;display:grid;place-items:center}
-    .review-lightbox__stage{width:100%;height:100%;min-width:0;min-height:0;display:grid;place-items:center;padding:max(54px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(52px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:hidden;touch-action:pan-y;user-select:none;cursor:grab}
+    .review-lightbox__panel{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);position:relative;width:100%;height:100%;min-width:0;min-height:0;display:grid;place-items:center}
+    .review-lightbox__stage{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;display:grid;place-items:center;padding:calc(60px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:hidden;touch-action:pan-y;user-select:none;cursor:grab}
     .review-lightbox__stage:active{cursor:grabbing}
     .review-lightbox__image{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;filter:drop-shadow(0 18px 28px rgba(0,0,0,.28));pointer-events:none}
     .review-lightbox__image[hidden],.review-lightbox__promo[hidden],.review-lightbox__control[hidden],.review-lightbox__counter[hidden]{display:none}
-    .review-lightbox__promo{width:min(82vw,520px);max-height:calc(100dvh - 100px);display:grid;place-items:center}
+    .review-lightbox__promo{width:min(82vw,520px);max-width:100%;max-height:100%;min-height:0;display:grid;place-items:center;overflow:auto;overscroll-behavior:contain}
     .review-lightbox__promo .reviews-wall__promo{--tilt:0deg;width:100%;max-height:calc(100dvh - 100px);cursor:default;transform:none}
     .review-lightbox__promo .reviews-wall__promo-media{display:grid;min-height:0;place-items:center}
     .review-lightbox__promo .reviews-wall__promo-media img{width:auto;max-width:100%;max-height:55dvh;object-fit:contain}
@@ -1235,20 +1239,25 @@
     .review-lightbox__control:focus-visible{outline:3px solid #65c7ff;outline-offset:3px}
     .review-lightbox__control svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
     .review-lightbox__close{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}
-    .review-lightbox__prev{left:max(calc(50% - min(41vw,260px) + 8px),env(safe-area-inset-left));top:50%;transform:translateY(-50%)}
-    .review-lightbox__next{right:max(calc(50% - min(41vw,260px) + 8px),env(safe-area-inset-right));top:50%;transform:translateY(-50%)}
+    .review-lightbox__prev{left:calc(50% - 112px)}
+    .review-lightbox__prev,.review-lightbox__next{bottom:calc(10px + env(safe-area-inset-bottom))}
+    .review-lightbox__next{right:calc(50% - 112px)}
     .review-lightbox__counter{position:absolute;z-index:2;left:50%;bottom:6px;transform:translateX(-50%);min-width:66px;padding:7px 12px;border-radius:999px;color:#fff;background:rgba(255,255,255,.14);font-size:13px;font-weight:700;line-height:1;text-align:center;letter-spacing:.03em;backdrop-filter:blur(8px)}
     @media (min-width:768px){
       .reviews-voice{padding:var(--space-block) 0 0}
       .reviews-featured{padding:var(--space-related) 28px 0}
       .reviews-wall{padding:var(--space-related) 28px 0}
       .reviews-featured__item,.reviews-wall__item{filter:drop-shadow(0 7px 7px rgba(25,73,108,.21))}
-      .review-lightbox__stage{padding:58px 20px 52px}
-      .review-lightbox__prev{left:calc(50% - min(41vw,260px) + 12px)}
-      .review-lightbox__next{right:calc(50% - min(41vw,260px) + 12px)}
+    }
+    @media(min-width:768px),(max-height:520px) and (orientation:landscape){
+      .review-lightbox__panel{--review-gutter:max(72px,calc((100vw - 980px)/2),calc(60px + env(safe-area-inset-left)),calc(60px + env(safe-area-inset-right)))}
+      .review-lightbox__stage{padding:54px var(--review-gutter)}
+      .review-lightbox__prev,.review-lightbox__next{top:50%;bottom:auto;transform:translateY(-50%)}
+      .review-lightbox__prev{left:calc(var(--review-gutter) - 60px)}
+      .review-lightbox__next{right:calc(var(--review-gutter) - 60px)}
     }
     @media (max-height:520px) and (orientation:landscape){
-      .review-lightbox__stage{padding:44px 12px 12px}
+      .review-lightbox__stage{padding:10px var(--review-gutter) 50px}
       .review-lightbox__promo{width:min(78vw,560px);max-height:calc(100dvh - 56px)}
       .review-lightbox__promo .reviews-wall__promo{max-height:calc(100dvh - 56px);display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.72fr);grid-template-rows:auto auto;gap:8px 12px}
       .review-lightbox__promo .reviews-wall__promo-media{grid-row:1 / 3}
@@ -1293,7 +1302,7 @@
   </script>
   <header class="desktop-header">
       <a class="desktop-wordmark" href="/" aria-label="Похудение — это есть.рф, главная"><img class="desktop-brand-icon" src="/preview/homepage-mobile/favicon-no-outline.png" alt=""><span class="desktop-wordmark__name">ПОХУДЕНИЕ — ЭТО ЕСТЬ.РФ</span></a>
-      <a data-analytics-cta="pricing_sticky" class="hero-pricing-cta pinned-action" href="#pricing" inert><span class="cta-arrow" aria-hidden="true">→</span><span>Начать прямо сейчас</span><span class="cta-hand" aria-hidden="true"><svg width="26" height="28" viewBox="0 0 28 30" fill="#fff" stroke="#743111" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"><path d="M9 16V4.8a2.1 2.1 0 0 1 4.2 0v7.1a2.1 2.1 0 0 1 4.15.3v.9a2 2 0 0 1 4 .45v1a1.95 1.95 0 0 1 3.9.4v4.6c0 3.4-2.3 5.1-2.7 8.3H10c-.6-2.3-2.3-4.1-4-6.2l-3.1-4a2.2 2.2 0 0 1 3.2-3L9 17z"/><path d="M13.2 12v3m4.2-2v3m4-2v3" fill="none"/></svg></span></a>
+      <a data-analytics-cta="pricing_sticky" class="hero-pricing-cta pinned-action" href="#pricing" inert><span class="cta-arrow" aria-hidden="true">→</span><span>Начать прямо сейчас</span><span class="cta-hand" aria-hidden="true"><svg viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M8.8 15.4V6.8a1.75 1.75 0 0 1 3.5 0v4.5a1.65 1.65 0 0 1 3.3 0v1a1.65 1.65 0 0 1 3.3 0v1.4a1.6 1.6 0 0 1 3.2 0V17a7 7 0 0 1-7 7h-1.6c-2.6 0-4.1-.9-5.8-3l-4.5-5.4a1.85 1.85 0 0 1 2.7-2.5l2.9 2.3Z"/><path d="M10.5 1v1M4.6 3.5l1 1M16.4 3.5l-1 1"/></svg></span></a>
       <nav class="homepage-header-nav" aria-label="Быстрые переходы">
         <a data-analytics-cta="pricing_header" href="#pricing">Выбрать тариф</a>
         <a href="/lk">Личный кабинет</a>
@@ -1432,7 +1441,7 @@
             <p class="voice-widget__quote"><!-- homepage-slot:reviews-voice-1.p-02 --></p>
           </div>
         </div>
-        <audio class="voice-widget__audio" preload="none" data-voice-audio data-voice-src="/public-site-assets/reviews/elena-review.mp3" data-production-src="/public-site-assets/reviews/elena-review.mp3"></audio>
+        <audio class="voice-widget__audio" preload="none" data-voice-audio data-voice-src="/media/reviews/v1/voice-667577eae9fe605c.mp3" data-production-src="/media/reviews/v1/voice-667577eae9fe605c.mp3"></audio>
       </article>
 
       <article class="voice-widget" data-homepage-block="reviews-voice-2" data-block-width="content" data-voice-widget data-state="paused">
@@ -1451,7 +1460,7 @@
             <p class="voice-widget__quote"><!-- homepage-slot:reviews-voice-2.p-02 --></p>
           </div>
         </div>
-        <audio class="voice-widget__audio" preload="none" data-voice-audio data-voice-src="/public-site-assets/reviews/anastasia-lapshina-review.mp3" data-production-src="/public-site-assets/reviews/anastasia-lapshina-review.mp3"></audio>
+        <audio class="voice-widget__audio" preload="none" data-voice-audio data-voice-src="/media/reviews/v1/voice-4b03ea13cdc5f6df.mp3" data-production-src="/media/reviews/v1/voice-4b03ea13cdc5f6df.mp3"></audio>
       </article>
     </section>
     <!-- library:reviews-voice:end -->
@@ -1470,7 +1479,7 @@
             <p class="voice-widget__quote"><!-- homepage-slot:reviews-voice-3.p-02 --></p>
           </div>
         </div>
-        <audio class="voice-widget__audio" preload="none" data-voice-audio data-voice-src="/public-site-assets/reviews/tatiana-sysueva-review.mp3" data-production-src="/public-site-assets/reviews/tatiana-sysueva-review.mp3"></audio>
+        <audio class="voice-widget__audio" preload="none" data-voice-audio data-voice-src="/media/reviews/v1/voice-aeacf6538792fdc0.mp3" data-production-src="/media/reviews/v1/voice-aeacf6538792fdc0.mp3"></audio>
       </article>
     </section>
     <section class="chain-block chain-block--before-after" id="before-after" aria-label="Похудение до и после Мастер-класса" data-homepage-block="before-after" data-homepage-field="visual" data-block-width="visual" data-analytics-section="before_after"><section class="wl-masterclass-story" aria-label="Похудение до и после мастер-класса">
@@ -4051,7 +4060,7 @@
           <p class="voice-widget__quote"><!-- homepage-slot:reviews-voice-more.p-02 --></p>
         </div>
       </div>
-      <audio class="voice-widget__audio" preload="none" data-voice-audio data-voice-src="/public-site-assets/reviews/irina-review-main.mp3" data-production-src="/public-site-assets/reviews/irina-review-main.mp3"></audio>
+      <audio class="voice-widget__audio" preload="none" data-voice-audio data-voice-src="/media/reviews/v1/voice-6ab56b46aa59bc57.mp3" data-production-src="/media/reviews/v1/voice-6ab56b46aa59bc57.mp3"></audio>
     </article>
     <article class="voice-widget" data-voice-widget data-state="paused">
       <span class="voice-widget__avatar" aria-hidden="true"><img src="/public-site-assets/reviews/anna-valkovskaya-avatar.jpg" alt="" loading="lazy" decoding="async" data-production-src="/public-site-assets/reviews/anna-valkovskaya-avatar.jpg"></span>
@@ -4066,7 +4075,7 @@
           <p class="voice-widget__quote"><!-- homepage-slot:reviews-voice-more.p-04 --></p>
         </div>
       </div>
-      <audio class="voice-widget__audio" preload="none" data-voice-audio data-voice-src="/public-site-assets/reviews/anna-valkovskaya-review.mp3" data-production-src="/public-site-assets/reviews/anna-valkovskaya-review.mp3"></audio>
+      <audio class="voice-widget__audio" preload="none" data-voice-audio data-voice-src="/media/reviews/v1/voice-275dcd584005dfa0.mp3" data-production-src="/media/reviews/v1/voice-275dcd584005dfa0.mp3"></audio>
     </article>
   </section>
   <!-- library:reviews-wall:start -->
@@ -4074,8 +4083,8 @@
     <button class="reviews-wall__item" type="button" style="--tilt:-1.2deg" data-review-index="1" aria-label="Открыть отзыв Светланы Подоговой"><img src="https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/media/reviews/v1/r020-svetlana-podogova.webp" alt="Светлана Подогова — отзыв участницы" loading="lazy" decoding="async"></button>
     <button class="reviews-wall__item" type="button" style="--tilt:.8deg" data-review-index="2" aria-label="Открыть отзыв Михаила Мандрика"><img src="https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/media/reviews/v1/r021-mikhail-mandrik.webp" alt="Михаил Мандрик — отзыв участника" loading="lazy" decoding="async"></button>
     <article class="reviews-wall__feature-video" id="review-circle-video" aria-label="Видеоотзыв участницы">
-      <video muted playsinline preload="metadata"><source data-src="https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/media/reviews/v1/review-voice-circle.mp4" type="video/mp4"></video>
-      <button class="reviews-wall__feature-video-control" type="button" aria-label="Включить звук видеоотзыва"><span aria-hidden="true"></span></button>
+      <video muted playsinline preload="metadata"><source data-src="/media/reviews/v1/voice-9c4ff876780e5b8a.mp4" type="video/mp4"></video>
+      <button class="reviews-wall__feature-video-control" type="button" aria-label="Воспроизвести видеоотзыв со звуком"><span aria-hidden="true"></span></button>
     </article>
     <button class="reviews-wall__item" id="review-r038" type="button" style="--tilt:-.5deg" data-review-index="3" aria-label="Открыть отзыв Анны"><img src="https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/media/reviews/v1/r038-anna-marathon-59.webp" alt="Анна — вес 59 кг, полумарафон и марафон" loading="lazy" decoding="async"></button>
     <button class="reviews-wall__item" type="button" style="--tilt:1.3deg" data-review-index="4" aria-label="Открыть отзыв Григория"><img src="https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/media/reviews/v1/r022-grigoriy-mirror-78-9.webp" alt="Григорий — 78,9 кг и отражение в зеркале" loading="lazy" decoding="async"></button>
@@ -4912,9 +4921,10 @@
       const render = () => {
         const playingWithSound = !video.muted && !video.paused;
         feature.classList.toggle('is-playing', playingWithSound);
-        control.tabIndex = playingWithSound ? -1 : 0;
+        control.setAttribute('aria-pressed', String(playingWithSound));
         control.setAttribute('aria-label', video.muted
-          ? 'Включить звук видеоотзыва'
+          ? 'Воспроизвести видеоотзыв со звуком'
+          : video.ended ? 'Посмотреть видеоотзыв ещё раз'
           : video.paused ? 'Продолжить видеоотзыв' : 'Поставить видеоотзыв на паузу');
       };
       const toggle = async () => {
@@ -4933,7 +4943,7 @@
         event.stopPropagation();
         toggle().catch(render);
       });
-      video.addEventListener('click', () => { toggle().catch(render); });
+      video.addEventListener('ended', render);
       video.addEventListener('play', render);
       video.addEventListener('pause', render);
       render();
