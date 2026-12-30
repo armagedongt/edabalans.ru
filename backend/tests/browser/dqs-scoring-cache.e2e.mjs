@@ -239,7 +239,7 @@ try{
   // The shortened second week has a different mean from the first and from the full period.
   const history=await browser.newPage({viewport:{width:390,height:780},timezoneId:'UTC',reducedMotion:'reduce'});
   history.setDefaultTimeout(4500);
-  const twoWeeks=Array.from({length:9},(_,i)=>({...day,p:[i<7?0.5:2,...Array(16).fill(0)]}));
+  const twoWeeks=Array.from({length:9},(_,i)=>({...day,p:[[0.5,1,1,1,1,1,2,2,3][i],...Array(16).fill(0)]}));
   await history.route('**/api/apps/dqs*',route=>{
     assert.equal(new URL(route.request().url()).searchParams.get('action'),'openUser');
     return route.fulfill({json:{ok:true,email:'stats@example.test',tutorialCompleted:true,version:1,
@@ -249,15 +249,19 @@ try{
   await history.locator('.dqs-segment-btn').last().click();
   await history.locator('.dq-open-stats').click();
   const avg=history.locator('.dq-average b'),bars=history.locator('.dq-chart [role=img]');
-  const totalMean=await avg.innerText();
+  const expectedMeans=await history.evaluate(days=>{
+    const scores=days.map(calcDayTotal);
+    const mean=list=>formatScore(list.reduce((sum,n)=>sum+n,0)/list.length);
+    return [mean(scores),mean(scores.slice(0,7)),mean(scores.slice(7))];
+  },twoWeeks);
+  assert.equal(new Set(expectedMeans).size,3);
+  assert.equal(await avg.innerText(),expectedMeans[0]);
   assert.equal(await bars.count(),9);
   for(const [index,length] of [[1,7],[2,2],[0,9]]){
     await history.locator('.dq-period').click();
     await history.locator('.dq-weeks button').nth(index).click();
     assert.equal(await bars.count(),length);
-    const expected=index===0?totalMean:await history.evaluate(n=>formatScore(calcDayTotal(appDays[n])),index===1?0:7);
-    if(index)assert.notEqual(expected,totalMean);
-    assert.equal(await avg.innerText(),expected);
+    assert.equal(await avg.innerText(),expectedMeans[index]);
   }
   await history.close();
   // The course can request its required tutorial before the diary and its start date are ready.
@@ -282,6 +286,8 @@ try{
   await lesson.goto(origin+'/native',{waitUntil:'domcontentloaded'});
   await lesson.waitForFunction(()=>typeof window.EdabalansDqsOpenTutorial==='function');
   await lesson.evaluate(()=>{
+    // A previous dismissal suppresses auto-open. Only the single course request should replay.
+    localStorage.setItem(TUTORIAL_PREFIX+'lesson@example.test','1');
     window.completionCount=0;
     window.addEventListener('edabalans:app-completed',()=>window.completionCount++);
     window.EdabalansDqsOpenTutorial();
@@ -289,7 +295,7 @@ try{
   assert.equal(await lesson.locator('#dqs-tutorial-overlay').count(),0);
   releaseOpen();
   await lesson.locator('#dqs-start-date').waitFor();
-  await lesson.evaluate(()=>window.EdabalansDqsOpenTutorial());
+  assert.equal(await lesson.evaluate(()=>tutorialWasSeen()),true);
   assert.equal(await lesson.locator('#dqs-tutorial-overlay').count(),0);
   assert.deepEqual(courseActions,['openUser']);
   await lesson.getByRole('button',{name:'Продолжить'}).click();
