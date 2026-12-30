@@ -14,6 +14,11 @@
   <script defer src="/assets/admin-workspaces.js?v=20261215-brandbook"></script>
   <title>Брендбук интерфейсов</title>
   <style>
+    #galleries [hidden]{display:none}
+    #galleries .line{margin:14px 0;gap:8px}
+    #galleries .status-button{min-height:44px;cursor:pointer}
+    #galleries [aria-pressed=true]{color:white;background:#0876b2;border-color:#0876b2}
+    #galleries input{max-width:100%;font:inherit}
     #messengers{container-type:inline-size}
     .messenger-template-frame{display:block;width:100%;height:540px;border:0}
     @container(min-width:561px){.messenger-template-frame{height:430px}}
@@ -138,7 +143,7 @@
     <h1>Брендбук интерфейсов</h1>
     <p class="brandbook-notice">Шаблоны шапки и формы работают без сохранения данных.</p>
     <nav class="brandbook-index" aria-label="Разделы брендбука">
-      <a href="#rules">Как использовать</a><a href="#palette">Цвета</a><a href="#category-colors">Категории</a><a href="#type">Шрифты</a><a href="#buttons">Кнопки и статусы</a><a href="#favorites">Избранное</a><a href="#headers">Шапки</a><a href="#admin-header">Админка и CRM</a><a href="#messengers">Telegram и MAX</a><a href="#forms">Формы</a><a href="#dialogs">Окна</a><a href="#courses">Навигация курса</a><a href="#footers">Подвалы</a><a href="#interactive">Рабочие компоненты</a><a href="#icons">Иконки</a>
+      <a href="#rules">Как использовать</a><a href="#palette">Цвета</a><a href="#category-colors">Категории</a><a href="#type">Шрифты</a><a href="#buttons">Кнопки и статусы</a><a href="#favorites">Избранное</a><a href="#headers">Шапки</a><a href="#admin-header">Админка и CRM</a><a href="#messengers">Telegram и MAX</a><a href="#forms">Формы</a><a href="#dialogs">Окна</a><a href="#courses">Навигация курса</a><a href="#galleries">Галереи</a><a href="#footers">Подвалы</a><a href="#interactive">Рабочие компоненты</a><a href="#icons">Иконки</a>
     </nav>
     <section id="rules">
       <h2>Как использовать образцы</h2>
@@ -340,6 +345,26 @@
         <div class="course-sidebar course-sidebar-dark"><strong>Оглавление</strong><p>Тёмная тема</p></div>
         <div class="course-task course-task-locked"><strong>Задание откроется позже</strong><p>Фон светлее, статус указан текстом.</p></div>
       </div>
+    </section>
+    <section id="galleries">
+      <h2>Галереи</h2>
+      <p>Выберите раскладку и нажмите на картинку. На телефоне листайте пальцем, на компьютере — стрелками.</p>
+      <div class="line" role="group" aria-label="Раскладка галереи">
+        <button class="status-button" data-mode="grid-2">Плитка × 2</button>
+        <button class="status-button" data-mode="grid-3">Плитка × 3</button>
+        <button class="status-button" data-mode="grid-4">Плитка × 4</button>
+        <button class="status-button" data-mode="stories">Сторис 9:16</button>
+        <button class="status-button" data-mode="square">Квадраты</button>
+        <button class="status-button" data-mode="wide">Панорама 16:9</button>
+      </div>
+      <div class="line">
+        <label for="gallery-files">Свои фотографии</label>
+        <input id="gallery-files" type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif">
+        <button class="status-button" id="gallery-reset" hidden>Вернуть примеры</button>
+      </div>
+      <p><small>Фото видны только в этой вкладке. <a id="gallery-link" href="#galleries">Ссылка на раскладку</a> откроет её с примерами.</small></p>
+      <p role="status" id="gallery-message"></p>
+      <div id="gallery-stage"></div>
     </section>
     <section id="footers">
       <h2>Подвалы</h2>
@@ -620,6 +645,59 @@
         inventory.append(cell);
       }
     }).catch(() => { inventory.textContent='Не удалось загрузить список иконок.'; });
+  </script>
+  <script src="/assets/content-gallery.js?v=layouts-1"></script>
+  <script>
+    (() => {
+      const colors=[['#ffb699','#df5837','#8d2b37'],['#ade8e3','#429b98','#1a566c'],['#fae3a9','#ef934b','#b34128'],['#ccdefe','#818eea','#364090'],['#e7eab7','#95b575','#286552'],['#f5c5df','#cc75a8','#782d6c']]
+      const samples=Array.from({length:12},(_,i)=>{
+       const [a,b,c]=colors[i%6],x=(i*67%178)+144,y=165+(i*29%144);
+       const svg='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="760" viewBox="0 0 480 570"><rect width="480" height="570" fill="'+a+'"/><circle fill="#fff5da" cx="'+x+'" cy="'+y+'" r="'+(46+i*3)+'"/><path fill="'+b+'" d="M0 370 Q'+x+' '+(85+i*16)+' 480 340V570H0Z"/><path fill="'+c+'" d="M0 360 Q210 '+(550-i*21)+' 480 '+(210+i*14)+'V570H0Z"/><g fill="none" stroke="#fff9" stroke-width="3"><path d="M140 230q11 -14 22 0q11 -14 22 0m-6 -17q7 -9 14 0q7 -9 14 0"/></g><text x="240" y="350" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="700" font-size="54">'+String(i+1).padStart(2,'0')+'</text></svg>';
+       return {src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg),alt:'Пейзаж '+(i+1)}
+      })
+      const root = document.querySelector('#galleries');
+      const buttons = [...root.querySelectorAll('[data-mode]')];
+      const input = root.querySelector('#gallery-files');
+      const reset = root.querySelector('#gallery-reset');
+      const message = root.querySelector('#gallery-message');
+      const requested = new URLSearchParams(location.search).get('gallery');
+      let mode = buttons.find(b => b.dataset.mode === requested)?.dataset.mode || 'grid-3';
+      let pictures = samples;
+      function render() {
+        for (const b of buttons) b.setAttribute('aria-pressed', b.dataset.mode === mode);
+        root.querySelector('#gallery-link').href = '?gallery=' + mode + '#galleries';
+        EdabalansContentGallery.mount(root.querySelector('#gallery-stage'), pictures, mode);
+        reset.hidden = pictures === samples;
+      }
+      function replacePictures(next) {
+        const old = pictures;
+        pictures = next;
+        render();
+        if (old !== samples) old.forEach(item => URL.revokeObjectURL(item.src));
+      }
+      buttons.forEach(b => b.onclick = () => {
+        mode = b.dataset.mode;
+        render();
+      });
+      input.onchange = () => {
+        const files = Array.from(input.files);
+        if (!files.length) return;
+        if (files.some(f => !['image/jpeg','image/png','image/webp','image/avif'].includes(f.type))) {
+          message.textContent = 'Выберите фотографии JPEG, PNG, WebP или AVIF.';
+          input.value = '';
+          return;
+        }
+        message.textContent = '';
+        replacePictures(files.map((file, i) => ({src: URL.createObjectURL(file), alt: 'Фото ' + (i + 1)})));
+      };
+      reset.onclick = () => {
+        input.value = '';
+        message.textContent = '';
+        replacePictures(samples);
+        input.focus();
+      };
+      render();
+    })();
   </script>
 </body>
 </html>

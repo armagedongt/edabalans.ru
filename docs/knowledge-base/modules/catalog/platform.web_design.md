@@ -82,6 +82,8 @@ implementation_status: implemented
 
 ## Сохранённые образцы
 
+[Галереи](/preview/app-visual-catalog/brandbook#galleries) — шесть согласованных видов с примеркой собственных снимков. [Как дать ссылку на один вид и подобрать раскладку](../../SITE_TYPOGRAPHY.md#ширина-чтения-и-галереи).
+
 [`content/design-workflow/templates/four-contact-buttons.html`](../../../../content/design-workflow/templates/four-contact-buttons.html) —
 одобренный21.10.2026 третий вариант контактов: четыре отдельные кнопки
 с круглыми логотипами и подписью назначения. Сохранён для повторного

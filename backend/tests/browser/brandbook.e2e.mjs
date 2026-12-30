@@ -31,7 +31,7 @@ const messengerAssets = {
 let messengerFixture = await readFile(path.resolve(staticRoot,'../../../content/design-workflow/templates/social-contact-buttons/index.html'),'utf8');
 for(const [name,url] of Object.entries(messengerAssets))messengerFixture=messengerFixture.replaceAll(name,url);
 const sourceHashes = {};
-for(const name of ['app-visual-catalog/brandbook.html','site-footer.js','site-typography.css','admin-workspaces.css','admin-workspaces.js'])sourceHashes[name]=createHash('sha256').update(await readFile(path.join(staticRoot,name))).digest('hex');
+for(const name of ['app-visual-catalog/brandbook.html','site-footer.js','content-gallery.js','site-typography.css','admin-workspaces.css','admin-workspaces.js'])sourceHashes[name]=createHash('sha256').update(await readFile(path.join(staticRoot,name))).digest('hex');
 const browser = await chromium.launch({headless:true});
 const mime = {'.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.mjs':'application/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
 const legalPage = (offer=false) => '<!doctype html><html lang="ru"><head><meta charset="utf-8"><link rel="stylesheet" href="/assets/site-typography.css"></head><body><main><h1>'+(offer?'Оферта':'Документы')+'</h1>'+(offer?'':'<a href="/legal/offer">Оферта</a>')+'<p>Проверочный текст документа вне области изменений брендбука.</p>'.repeat(45)+'</main></body></html>';
@@ -180,6 +180,35 @@ try {
       assert.equal(await messengerSection.locator('.social-button,.eb-social-link').count(),0,'Parent page does not duplicate the messenger component');
       assert.equal(await messengerSection.locator('iframe[sandbox=""][src="/preview/app-visual-catalog/messengers"]').count(),1,'One restricted frame reads the canonical template');
       if(baseline.has(width))await screenshot(page,width+'-messenger-entry',messengerSection);
+      assert.ok(anchors.includes('#galleries'));
+      if (baseline.has(width)) {
+        const sample=page.locator('#galleries');
+        const pictures=sample.locator('.eb-content-gallery__track img');
+        for (const mode of ['grid-2','grid-3','grid-4','stories','square','wide']) {
+          await sample.locator('[data-mode="'+mode+'"]').click();
+          assert.equal(await sample.locator('#gallery-link').getAttribute('href'),'?gallery='+mode+'#galleries');
+          assert.equal(await pictures.count(),12);
+          const track=sample.locator('.eb-content-gallery__track');
+          const cells=await pictures.evaluateAll(images=>images.map(i=>i.getBoundingClientRect().top));
+          if (mode.startsWith('grid-')) assert.equal(cells.filter(y=>y===cells[0]).length,Number(mode.slice(-1)));
+          else assert.ok(await track.evaluate(el=>el.scrollWidth>el.clientWidth));
+          assert.ok(await sample.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        }
+        await pictures.first().press('Enter');
+        const enlarged=sample.locator('.eb-content-gallery__lightbox.active img');
+        await page.keyboard.press('ArrowRight');
+        assert.equal(await enlarged.getAttribute('alt'),'Пейзаж 2');
+        await page.keyboard.press('Escape');
+        assert.equal(await enlarged.count(),0);
+        const file=path.join(staticRoot,'homepage-preview','favicon-no-outline.png');
+        await sample.locator('#gallery-files').setInputFiles([file,file]);
+        await sample.locator('[data-mode="grid-2"]').click();
+        assert.equal(await pictures.count(),2);
+        assert.ok((await pictures.first().getAttribute('src')).startsWith('blob:'));
+        await pictures.first().evaluate(i=>i.decode());
+        await sample.locator('#gallery-reset').click();
+        assert.equal(await pictures.count(),12);
+      }
       const footerSection=page.locator('#footers');
       const currentSamples=footerSection.locator('#footer-current [data-footer-sample]');
       assert.equal(await currentSamples.count(),4);
