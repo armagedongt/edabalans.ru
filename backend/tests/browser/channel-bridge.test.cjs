@@ -6,12 +6,13 @@ const vm = require('node:vm');
 const source = readFileSync(join(__dirname, '../../app/static/channel-bridge/bridge.js'), 'utf8');
 const target = 'https://t.me/Fitness_Talks/260';
 
-async function run({ inTelegram = true, verify = 'ok', navigationError = false, platform = 'tdesktop', startParam = '', permissionApi = true, supportsPermission = true, requestWriteAccess = startParam === 'writepreview', alreadyAllowed, serverTarget = target, analyticsFailure = false } = {}) {
+async function run({ inTelegram = true, verify = 'ok', navigationError = false, platform = 'tdesktop', startParam = '', permissionApi = true, supportsPermission = true, requestWriteAccess = startParam === 'writepreview', alreadyAllowed, serverTarget = target, analyticsFailure = false, earlyClick = false } = {}) {
   const calls = [];
   const observations = [];
   const status = {};
   const listeners = {};
   const button = {
+    removeAttribute: name => { delete button[name]; },
     addEventListener: (name, callback) => { listeners[name] = callback; },
     removeEventListener: (name) => { delete listeners[name]; }
   };
@@ -54,9 +55,45 @@ async function run({ inTelegram = true, verify = 'ok', navigationError = false, 
     }
   };
   vm.runInNewContext(source, context);
+  if (earlyClick) {
+    assert.equal(button.href, undefined);
+    listeners.click();
+  }
   await new Promise(resolve => setImmediate(resolve));
   return { calls, observations, status, button, listeners, answerPermission: allowed => permissionCallback(allowed) };
 }
+
+test('a tap during verification never cancels navigation or the fallback', async () => {
+  for (const serverTarget of [target,'https://t.me/Fitness_Talks_bot?start=BEF88',
+    '/intensive?from=tg&utm_source=pikabu&utm_medium=miniapp&utm_content=7k6m']) {
+    const result = await run({serverTarget, earlyClick:true});
+    assert.equal(result.button.href, serverTarget);
+    assert.equal(result.calls[2][1], serverTarget);
+    assert.deepEqual(result.observations.map(e => e.event), ['channel_open_requested']);
+  }
+  const failed = await run({earlyClick:true, verify:'network'});
+  assert.equal(failed.button.href, target);
+  assert.match(failed.status.textContent, /Если переход/);
+  assert.equal(failed.observations.length, 0);
+});
+
+test('Telegram opens the owned bot or reads the article in the same webview', async () => {
+  const bot = 'https://t.me/Fitness_Talks_bot?start=BEF88';
+  const article = '/intensive?from=tg&utm_source=pikabu&utm_medium=miniapp&utm_content=7k6m';
+  for (const [serverTarget, action] of [[bot,'open'], [article,'navigate']]) {
+    const result = await run({serverTarget, requestWriteAccess:true});
+    assert.equal(result.button.href, serverTarget);
+    assert.deepEqual(result.calls[2], [action, serverTarget]);
+    assert.equal(result.calls.includes('permission'), false);
+    assert.equal(result.calls.includes('close'), action === 'open');
+    assert.deepEqual(result.observations.map(e => e.event), ['channel_open_requested']);
+  }
+  for (const serverTarget of [bot + '&other=1', article + '&redirect=https://example.com', '//example.com/intensive']) {
+    const result = await run({serverTarget});
+    assert.equal(result.button.href, target);
+    assert.equal(result.observations.length, 0);
+  }
+});
 
 test('short entry uses verified server mode rather than the untrusted client start parameter', async () => {
   const shortEntry = await run({ startParam: 'ig', requestWriteAccess: true, platform: 'android' });

@@ -46,6 +46,83 @@ def create(client, **values):
     return result.json()
 
 
+def test_create_without_channel_fields_and_change_only_one_target(entry):
+    client, _, _ = entry
+    pair = create(client, telegram_target="bot", max_target="article")
+    assert (pair["telegram_target"], pair["max_target"]) == ("bot", "article")
+    row = create(client, destination="https://t.me/Fitness_Talks/259",
+                 max_destination="https://max.ru/id230409966750_biz/AZ-eRWTkUTs")
+    result = client.put('/admin/api/channel-links/' + row['id'], json={
+        "name": row["name"], "platform": row["platform"], "placement": row["placement"],
+        "telegram_target": "article", "expected_version": row["version"]})
+    assert result.status_code == 200
+    saved = result.json()
+    assert saved["telegram_target"] == "article"
+    for key in ("destination", "max_destination", "max_target", "url", "max_url"):
+        assert saved[key] == row[key]
+
+
+def test_published_pair_switches_independently_and_keeps_each_signed_visit(entry):
+    client, engine, app = entry
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url="sqlite://", telegram_test_bot_token=TOKEN, max_bot_token="max-token")
+    post = "https://max.ru/id230409966750_biz/AZ-eRWTkUTs"
+    row = create(client, post_id="13277231", destination="https://t.me/Fitness_Talks/259",
+                 max_destination=post, request_write_access=True)
+    endpoint = '/admin/api/channel-links/' + row['id']
+    payload = {k: row[k] for k in ('name', 'placement', 'platform', 'destination', 'max_destination')}
+    payload['request_write_access'] = True
+    now = int(time.time())
+
+    def open_as(messenger, offset):
+        prefix, token = ('max/', 'max-token') if messenger == 'max' else ('', TOKEN)
+        launch = signed_data(token=token, entry_code=row['code'], timestamp=now-offset)
+        verified = client.post(f'/apps/channel-bridge/{prefix}verify', json={'init_data': launch})
+        assert verified.status_code == 200, verified.text
+        return verified.json()
+
+    def change(version, **changes):
+        resp = client.put(endpoint, json={**payload, 'expected_version': version, **changes})
+        assert resp.status_code == 200, resp.text
+        saved = resp.json()
+        for key in ('id', 'post_id', 'url', 'max_url', 'code', 'destination', 'max_destination'):
+            assert saved[key] == row[key]
+        assert saved['version'] == version + 1
+        return saved
+
+    assert open_as("max", 6)['destination'] == post
+    change(1, telegram_target="bot", max_target="article")
+    assert open_as("max", 6)['destination'] == post
+    tg_bot = open_as("telegram", 5)
+    assert tg_bot['destination'] == 'https://t.me/Fitness_Talks_bot?start=BEF88'
+    assert not tg_bot['request_write_access']
+    article = open_as("max", 5)
+    assert article['destination'] == f"/intensive?from=max&utm_source=pikabu&utm_medium=miniapp&utm_content={row['code']}"
+    assert not article['request_write_access']
+    assert change(2, name="Новое название")['max_target'] == 'article'  # Client without target fields
+    assert client.put(endpoint, json={**payload, 'expected_version': 2, 'max_target': 'bot'}).status_code == 409
+    change(3, telegram_target='article', max_target='bot')
+    assert open_as("max", 5) == article
+    assert open_as("max", 4)['destination'] == "https://max.ru/id230409966750_bot?start=BEF88"
+    assert open_as("telegram", 4)['destination'] == f"/intensive?from=tg&utm_source=pikabu&utm_medium=miniapp&utm_content={row['code']}"
+    change(4, telegram_target='channel', max_target='channel')
+    assert open_as("max", 3)['destination'] == post
+    assert open_as("telegram", 3)['destination'] == row['destination']
+    with Session(engine) as db:
+        events = db.scalars(select(TelegramTrackingEvent)).all()
+        assert len(events) == 7
+        assert all(e.event_type == 'channel_entry_open' and e.tracking_link_id == row['id']
+                   and e.metadata_json['source'] == 'pikabu' for e in events)
+
+
+@pytest.mark.parametrize("bad", [{"max_target": "https://invalid.example"}, {"telegram_target": "start"},
+                                  {"telegram_target": "bot", "destination": "https://t.me/Other_bot"},
+                                  {"max_target": "article", "max_destination": "https://max.ru/other"}])
+def test_fixed_routes_cannot_override_the_owned_addresses(entry, bad):
+    client, _, _ = entry
+    assert client.post('/admin/api/channel-links', json={'name':'Post', 'platform':'pikabu', **bad}).status_code == 422
+
+
 def test_constructor_has_stable_single_parameter_and_editable_permission(entry):
     client, engine, _ = entry
     row = create(client)

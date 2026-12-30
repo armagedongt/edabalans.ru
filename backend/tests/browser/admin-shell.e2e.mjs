@@ -111,6 +111,11 @@ const server = createServer(async (request, response) => {
     totals: {matching_rows: 0, rows: 0},
   });
   const channelDestinations = {destination:"https://t.me/fixture",max_destination:"https://max.ru/fixture"};
+  if (url.pathname === "/admin/api/channel-links/post-link" && request.method === "PUT") {
+    let raw = "";
+    for await (const chunk of request) raw += chunk;
+    return json(response, {...JSON.parse(raw), version:2});
+  }
   if (url.pathname === "/admin/api/channel-links/permissions/pikabu" && request.method === "PUT") {
     let raw = "";
     for await (const chunk of request) raw += chunk;
@@ -118,9 +123,10 @@ const server = createServer(async (request, response) => {
     if (body.expected_version !== 0 || body.mode !== "ask") return json(response, {detail:"Ошибка сохранения"}, 409);
     return json(response, {mode:"ask", version:1});
   }
+  if (url.pathname === "/admin/api/channel-links" && request.method === "POST") return json(response, {code:"new1"});
   if (url.pathname === "/admin/api/channel-links") return json(response, {
     platforms: {pikabu: "Пикабу",yandex:"Яндекс.Директ"}, defaults: channelDestinations, permissions:{},
-    links: [{...channelDestinations,id:"post-link", name:"Тестовый пост", code:"post-test",
+    links: [{...channelDestinations,id:"post-link", name:"Тестовый пост", code:"post-test", version:1,
       platform:"pikabu",permission_mode:"ab",url:"https://example.test/c?p=post-test",max_url:"https://example.test/c?p=post-test&m=max"}],
   });
   if (url.pathname === "/admin/api/channel-links/report") return json(response, {platforms:[], links:[], visits:[{
@@ -594,7 +600,44 @@ for (const width of [360, 430, 768, 1440]) {
   await edit.click();
   const dialog = page.getByRole("dialog", { name: "Куда ведёт ссылка" });
   assert.equal(await dialog.getByLabel("Куда в Telegram").inputValue(), "https://t.me/fixture");
+  if (evidence) await dialog.screenshot({path: path.join(evidence, `links-edit-${width}.png`)});
+  await dialog.getByLabel("Назначение в Telegram").selectOption("bot");
+  await dialog.getByLabel("Назначение в MAX").selectOption("article");
+  assert.ok(await dialog.getByLabel("Куда в Telegram").isHidden());
+  assert.ok(await dialog.getByLabel("Куда в MAX").isHidden());
+  assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  if (evidence) await dialog.screenshot({path: path.join(evidence, `links-modes-${width}.png`)});
+  const saving = page.waitForRequest(r => r.method() === 'PUT' && r.url().endsWith('/channel-links/post-link'));
+  await dialog.getByRole("button", {name:"Сохранить"}).click();
+  const sent = (await saving).postDataJSON();
+  assert.equal(sent.telegram_target, 'bot');
+  assert.equal(sent.max_target, 'article');
+  assert.equal(sent.expected_version, 1);
+  assert.equal(sent.destination, "https://t.me/fixture");
+  assert.equal(sent.max_destination, "https://max.ru/fixture");
+  await dialog.waitFor({state:"hidden"});
+  await edit.click();
+  assert.equal(await dialog.getByLabel("Назначение в MAX").inputValue(), "article");
+  await dialog.getByLabel("Назначение в MAX").selectOption("channel");
+  assert.equal(await dialog.getByLabel("Куда в MAX").inputValue(), "https://max.ru/fixture");
+  assert.equal(await dialog.getByLabel("Назначение в Telegram").inputValue(), "bot");
   await dialog.getByRole("button", { name: "Закрыть" }).click();
+  const creation = page.locator('#channel-link-form');
+  await creation.getByLabel("Назначение в MAX").selectOption("article");
+  assert.equal(await creation.getByLabel("Назначение в Telegram").inputValue(), "channel");
+  if (evidence) await creation.screenshot({path: path.join(evidence, `links-create-${width}.png`)});
+  await creation.locator('[name=platform]').selectOption('pikabu');
+  await creation.locator('[name=post_id]').fill('12345');
+  await creation.locator('[name=name]').fill('Тест');
+  await creation.getByLabel("Назначение в Telegram").selectOption("bot");
+  const creating = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith('/channel-links'));
+  await creation.getByRole('button', {name:'Создать ссылку'}).click();
+  const created = (await creating).postDataJSON();
+  assert.equal(created.telegram_target, 'bot');
+  assert.equal(created.max_target, 'article');
+  assert.equal(created.destination, undefined);
+  assert.equal(created.max_destination, undefined);
+  await page.locator('#channel-form-status').filter({hasText:'Создана ссылка new1'}).waitFor();
   await page.locator('#channel-report-form select[name="platform"]').selectOption("pikabu");
   const filtered = page.waitForResponse(response => response.url().includes("/channel-links/report?") && new URL(response.url()).searchParams.get("platform") === "pikabu");
   await page.locator("#channel-report-form").getByRole("button", { name: "Показать" }).click();

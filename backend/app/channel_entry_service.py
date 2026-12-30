@@ -28,6 +28,7 @@ THREADS_PROFILE_ALIAS = "th01"
 MAX_DESTINATION = "https://max.ru/id230409966750_biz"
 MAX_DESTINATION_PATH = re.compile(r"(?:id230409966750_biz(?:/[A-Za-z0-9_-]{1,128})?|c/-[0-9]{1,20}/[A-Za-z0-9_-]{1,128})")
 PermissionMode = Literal["ask", "skip", "ab"]
+EntryTarget = Literal["channel", "bot", "article"]
 DEFAULT_DESTINATION = "https://t.me/Fitness_Talks/260"
 SOURCES = {"site": "website", "ig": "instagram", "yt": "youtube", "th": "threads",
            "pk": "pikabu", "dz": "dzen", "vk": "vk", "tt": "tiktok", "ya": "yandex"}
@@ -47,6 +48,8 @@ class LinkIn(BaseModel):
     request_write_access: bool = False
     permission_mode: PermissionMode | None = None
     max_destination: str = Field(default=MAX_DESTINATION, max_length=2048)
+    telegram_target: EntryTarget = "channel"
+    max_target: EntryTarget = "channel"
 
     @field_validator("name", "placement")
     @classmethod
@@ -213,6 +216,10 @@ def update_link(db: Session, link_id: str, body: LinkUpdateIn, admin: str) -> Te
     if post_id and (body.platform != row.platform or body.post_id not in (None, post_id)):
         raise HTTPException(409, "Нельзя менять идентификатор поста или площадку")
     payload = body.model_dump(exclude={"expected_version"})
+    # Hidden fields and older clients omit addresses or modes. Retain the saved pair.
+    for key in ("telegram_target", "max_target", "destination", "max_destination"):
+        if key not in body.model_fields_set and key in current.payload:
+            payload[key] = current.payload[key]
     payload["post_id"] = post_id
     publish_document(db, document_type=DOCUMENT_TYPE, document_key=row.id, schema_version=1,
         payload=payload, expected_version=body.expected_version, admin=admin, commit=False)
@@ -283,6 +290,19 @@ def known_bot_contact(db: Session, telegram_id: str, username: str, messenger: s
         (TelegramTrackingEvent.event_type.like("start_%") | (TelegramTrackingEvent.event_type == "channel_write_allowed"))).limit(1)) is not None
 
 
+def _entry_destination(config: dict, messenger: str, username: str, code: str) -> str:
+    target = config.get(f"{messenger}_target", "channel")
+    if target == "bot":
+        # Existing invitation to the article. Its Start handler retains the signed entry.
+        host = "max.ru" if messenger == "max" else "t.me"
+        return f"https://{host}/{username.lstrip('@')}?start=BEF88"
+    if target == "article":
+        source = "max" if messenger == "max" else "tg"
+        return (f"/intensive?from={source}&utm_source={config['platform']}"
+                f"&utm_medium=miniapp&utm_content={code}")
+    return config["max_destination"] if messenger == "max" else config["destination"]
+
+
 def record_observation(db: Session, *, init_data: str, telegram_id: str, kind: str,
                        granted: bool | None = None, username: str = "Fitness_Talks_bot", messenger: str = "telegram") -> dict:
     code = dict(parse_qsl(init_data)).get("start_param", "")
@@ -306,8 +326,8 @@ def record_observation(db: Session, *, init_data: str, telegram_id: str, kind: s
         row, config = resolve_entry(db, code)
         mode = config.get("permission_mode") or ("ask" if config["request_write_access"] else "skip")
         variant = mode
-        if messenger == "max":
-            config["destination"] = config.get("max_destination", MAX_DESTINATION)
+        config["destination"] = _entry_destination(config, messenger, username, row.token if row else "")
+        if messenger == "max" or config.get("telegram_target", "channel") != "channel":
             variant = "not_applicable"
         elif mode == "ab":
             bucket = hashlib.sha256(f"{row.id}:{telegram_id}".encode()).digest()[0]

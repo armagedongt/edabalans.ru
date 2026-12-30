@@ -10,7 +10,10 @@ try {
   await page.addInitScript(() => {
     const code = new URLSearchParams(location.search).get('testCode') ?? 'U-AbCd';
     window.WebApp = {initData:'signed-MAX-' + code, initDataUnsafe:{start_param:code},
-      ready(){}, openMaxLink(url){window.openedMax=url;}};
+      ready(){}, openMaxLink(url){
+        if (new URLSearchParams(location.search).has('sdkFails')) throw new Error('SDK unavailable');
+        window.openedMax=url;
+      }};
   });
   await page.route('**/*', async route => {
     const path=new URL(route.request().url()).pathname;
@@ -19,6 +22,7 @@ try {
     if(path==='/apps/channel-bridge/card') return route.fulfill({contentType:'text/html',body:asset('channel-bridge/index.html')});
     if(path.endsWith('/max/verify')) {maxEvents.push(route.request().postDataJSON()); return route.fulfill({json:{destination,request_write_access:false}});}
     if(path.endsWith('/max/event')) {maxEvents.push(route.request().postDataJSON());return route.fulfill({status:204});}
+    if(path==='/intensive') return route.fulfill({contentType:'text/html; charset=utf-8',body:'<h1>Статья</h1>'});
     return route.fulfill({body:''});
   });
   await page.goto('https://example.test/max-app');
@@ -39,6 +43,30 @@ try {
     assert.equal(await page.locator('#open-post').getAttribute('href'), destination);
     assert(maxEvents.some(e => e.init_data === 'signed-MAX-' + code && !e.event));
   }
+  destination = 'https://max.ru/id230409966750_bot?start=BEF88';
+  const transition = () => page.waitForRequest(r => r.url().endsWith('/max/event') &&
+    r.postDataJSON().event === 'channel_open_requested' && r.postDataJSON().init_data === 'signed-MAX-7k6m',
+    {timeout:3000});
+  const botEvent = transition();
+  await page.goto('https://example.test/max-app?testCode=7k6m');
+  await botEvent;
+  await page.waitForFunction(url => window.openedMax === url, destination, {timeout:3000});
+  assert.equal(await page.getByRole('link',{name:'Открыть бота'}).getAttribute('href'),destination);
+  await page.goto('https://example.test/max-app?testCode=7k6m&sdkFails=1');
+  await page.getByRole('status').filter({hasText:'Если переход'}).waitFor({timeout:3000});
+  await page.getByRole('link',{name:'Открыть бота'}).click();
+  await page.waitForURL(destination, {timeout:3000});
+  destination = 'https://max.ru/other_bot?start=BEF88';
+  await page.goto('https://example.test/max-app?testCode=7k6m');
+  await page.getByRole('status').filter({hasText:'Если переход'}).waitFor({timeout:3000});
+  assert.equal(await page.evaluate(() => window.openedMax),undefined);
+  assert.equal(await page.locator('#open-post').getAttribute('href'),'https://max.ru/id230409966750_biz');
+  destination = '/intensive?from=max&utm_source=pikabu&utm_medium=miniapp&utm_content=7k6m';
+  const articleEvent = transition();
+  await page.reload();
+  await articleEvent;
+  await page.waitForURL('https://example.test' + destination, {timeout:3000});
+  assert.equal(await page.locator('h1').textContent(),'Статья');
   for (const code of ['', 'abcde', 'dqs']) {
     await page.goto('https://example.test/max-app?testCode=' + code);
     const selector = code === 'dqs' ? '[data-edabalans-app="dqs"]' : '.max-app-home';

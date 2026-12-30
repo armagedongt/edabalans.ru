@@ -2,6 +2,7 @@
   'use strict';
   const app = window.WebApp;
   const root = document.getElementById('max-app-root');
+  const botUrl = 'https://max.ru/id230409966750_bot?start=BEF88';
   let target = 'https://max.ru/id230409966750_biz';
   let button;
   function record() {
@@ -12,9 +13,9 @@
   }
   function open(event) {
     if (!app || !app.initData || typeof app.openMaxLink !== 'function') return;
-    event?.preventDefault();
-    try { app.openMaxLink(target); record(); } catch (error) {
+    try { app.openMaxLink(target); event?.preventDefault(); record(); } catch (error) {
       window.EdabalansBrowserErrors?.report('bridge-open', error, {surface: 'channel-bridge'});
+      document.getElementById('status').textContent = 'Если переход не сработал, нажмите «' + button.textContent + '».';
     }
   }
   try {
@@ -25,20 +26,40 @@
     root.replaceWith(doc.querySelector('main'));
     button = document.getElementById('open-post');
     button.href = target;
-    button.addEventListener('click', open);
     if (!app || !app.initData) return;
+    button.removeAttribute('href');
     app.ready?.();
-    const response = await fetch('/apps/channel-bridge/max/verify', {method: 'POST',
-      headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init_data: app.initData})});
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    const response = await fetch('/apps/channel-bridge/max/verify', {method: 'POST', signal: controller.signal,
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init_data: app.initData})})
+      .finally(() => clearTimeout(timer));
     if (!response.ok) throw Object.assign(new Error('Verification unavailable'), {status: response.status});
     const data = await response.json();
-    if (!/^https:\/\/max\.ru\/(?:id230409966750_biz(?:\/[A-Za-z0-9_-]{1,128})?|c\/-[0-9]{1,20}\/[A-Za-z0-9_-]{1,128})$/.test(data.destination)) throw new Error('Invalid destination');
+    const article = typeof data.destination === 'string' && /^\/intensive\?from=max&utm_source=[a-z]+&utm_medium=miniapp&utm_content=[a-z0-9_-]+$/.test(data.destination);
+    const bot = data.destination === botUrl;
+    if (typeof data.destination !== 'string' || (!article && !bot && !/^https:\/\/max\.ru\/(?:id230409966750_biz(?:\/[A-Za-z0-9_-]{1,128})?|c\/-[0-9]{1,20}\/[A-Za-z0-9_-]{1,128})$/.test(data.destination))) throw new Error('Invalid destination');
     target = data.destination;
     button.href = target;
+    if (article || bot) {
+      button.textContent = article ? 'Читать статью' : 'Открыть бота';
+      document.title = button.textContent;
+      button.previousElementSibling.textContent = article ? 'Как сделать похудение проще' :
+        'В боте вы сможете получить статью «Как сделать похудение проще». Если появится кнопка «Начать», нажмите её.';
+    }
+    if (article) {
+      record();
+      window.location.replace(target);
+      return;
+    }
+    button.addEventListener('click', open);
     open();
   } catch (error) {
     window.EdabalansBrowserErrors?.report('bridge-open', error, {surface: 'channel-bridge'});
-    if (button) document.getElementById('status').textContent = 'Если канал не открылся, нажмите «Открыть канал».';
+    if (button) {
+      button.href = target;
+      document.getElementById('status').textContent = 'Если переход не сработал, нажмите «' + button.textContent + '».';
+    }
     else { root.textContent = ''; const link = document.createElement('a'); link.href = target; link.textContent = 'Открыть канал'; root.appendChild(link); }
   }
 }());

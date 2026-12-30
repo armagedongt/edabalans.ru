@@ -5,6 +5,7 @@
   const status = document.getElementById('status');
   const button = document.getElementById('open-post');
   const app = window.Telegram && window.Telegram.WebApp;
+  const botUrl = 'https://t.me/Fitness_Talks_bot?start=BEF88';
   let navigationRequested = false;
   let verified = false;
   button.href = target;
@@ -49,7 +50,7 @@
       }
     } catch (error) {
       window.EdabalansBrowserErrors?.report('bridge-open', error, {surface: 'channel-bridge'});
-      status.textContent = 'Если канал не открылся, нажмите «Открыть канал».';
+      status.textContent = 'Если переход не сработал, нажмите «' + button.textContent + '».';
       return;
     }
     navigationRequested = true;
@@ -64,10 +65,12 @@
   if (!app || !app.initData) {
     return;
   }
+  button.removeAttribute('href');
   button.addEventListener('click', function () {
+    if (!verified) return;
     // Let the link navigate even if the Telegram SDK silently ignores a command.
     navigationRequested = true;
-    if (verified) record('channel_open_requested');
+    record('channel_open_requested');
   });
   app.ready();
 
@@ -100,17 +103,35 @@
     return verify(6000);
   }).then(function (data) {
     if (navigationRequested) return;
-    if (typeof data.destination !== 'string' || !/^https:\/\/t\.me\/Fitness_Talks\/[1-9][0-9]*$/.test(data.destination)) throw new Error('Unexpected destination');
+    const url = data.destination;
+    const article = typeof url === 'string' && /^\/intensive\?from=tg&utm_source=[a-z]+&utm_medium=miniapp&utm_content=[a-z0-9_-]+$/.test(url);
+    const bot = url === botUrl;
+    if (typeof url !== 'string' || (!article && !bot && !/^https:\/\/t\.me\/Fitness_Talks\/[1-9][0-9]*$/.test(url))) throw new Error('Unexpected destination');
     verified = true;
-    target = data.destination;
+    target = url;
     button.href = target;
+    if (article || bot) {
+      button.textContent = article ? 'Читать статью' : 'Открыть бота';
+      document.title = button.textContent;
+      const description = button.previousElementSibling;
+      if (description) description.textContent = article ? 'Как сделать похудение проще' :
+        'В боте вы сможете получить статью «Как сделать похудение проще». Если появится кнопка «Запустить», нажмите её.';
+      if (article) {
+        record('channel_open_requested');
+        window.location.replace(target);
+      } else {
+        openPost();
+      }
+      return;
+    }
     const user = app.initDataUnsafe && app.initDataUnsafe.user;
     const alreadyAllowed = user && user.allows_write_to_pm === true;
     continueToChannel(data.request_write_access === true && !alreadyAllowed);
   }).catch(function (error) {
     if (!navigationRequested) {
       window.EdabalansBrowserErrors?.report('bridge-open', error, {surface: 'channel-bridge'});
-      status.textContent = 'Если канал не открылся, нажмите «Открыть канал».';
+      button.href = target;
+      status.textContent = 'Если переход не сработал, нажмите «' + (button.textContent || 'Открыть канал') + '».';
     }
   });
 }());

@@ -33,6 +33,13 @@
 .marketing-filters.channel-link-form{gap:12px}
 .channel-destinations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .channel-destinations label{display:grid;gap:5px;min-width:0}
+.channel-target{display:grid;align-content:start;gap:8px;min-width:0}
+.channel-target [hidden]{display:none!important}
+.channel-target small{color:var(--muted,#526779);line-height:1.4;overflow-wrap:anywhere}
+.channel-target :is(select,input){width:100%;min-width:0;box-sizing:border-box}
+.channel-settings .channel-target select{background:white;border:1px solid var(--line);border-radius:7px;padding:8px;color:var(--ink);font:inherit}
+.channel-settings .channel-destinations{margin-bottom:14px}
+@media(max-width:600px){.channel-destinations{grid-template-columns:1fr}.channel-target :is(select,input){min-height:44px}}
 .channel-link-form button{justify-self:start}
 .channel-links-table{min-width:650px;border:1px solid rgba(17,142,216,.22);border-radius:8px;background:#fff}
 .channel-links-table td{min-width:0;vertical-align:middle}
@@ -76,11 +83,11 @@
 .channel-permission-status:empty{display:none}
 .channel-profile-links summary{padding:4px 0;cursor:pointer;font-weight:700;color:var(--ink)}
 .channel-profile-links[open] summary{margin-bottom:10px}
-#channel-link-form{grid-template-columns:1fr 1fr 1.5fr 1.5fr auto}
+#channel-link-form{grid-template-columns:1fr 1.4fr 1.4fr 1fr 1.5fr auto;align-items:start}
 #channel-link-form .channel-destinations{display:contents}
 #channel-link-form label,#channel-link-form input,#channel-link-form select{min-width:0}
 #channel-link-form label{font-size:13px;text-transform:none;letter-spacing:0}
-#channel-link-form .admin-action{min-height:33px}
+#channel-link-form .admin-action{min-height:33px;align-self:end}
 @media(max-width:1050px){#channel-link-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){
   .channel-platform-permissions,.channel-profile-links,#channel-link-form{padding:10px}

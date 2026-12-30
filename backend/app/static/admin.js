@@ -1870,9 +1870,17 @@
     const summary = rows => rows.map(r=>`<tr><td>${esc(data.platforms[r.platform]||r.platform||'Не определён')}</td><td>${esc(r.placement||'Все ссылки')}</td>${metricKeys.map(key=>`<td>${r[key]??'—'}</td>`).join('')}</tr>`).join('');
     const orderLabels = {channel_then_bot:'Подписка → старт бота',bot_then_channel:'Старт бота → подписка',channel_only:'Подписка; старт не замечен',bot_only:'Старт; подписка не замечена',not_observed:'Пока не наблюдалось'};
     const modes = {ask:'Запрашивать',skip:'Не запрашивать',ab:'A/B-тест'};
-    const destinations = (row) => `<div class="channel-destinations">
-      <label>Куда в Telegram<input name="destination" type="url" required value="${esc(row.destination)}"></label>
-      <label>Куда в MAX<input name="max_destination" type="url" required value="${esc(row.max_destination)}"></label>
+    const destinations = row => `<div class="channel-destinations">
+      ${[['Telegram', 'telegram_target', 'destination'], ['MAX', 'max_target', 'max_destination']].map(([label, key, field]) =>
+        `<div class="channel-target">
+          <label>${label}<select name="${key}" aria-label="Назначение в ${label}">
+            <option value="channel">${label === 'MAX' ? 'Канал или пост' : 'Пост канала'}</option>
+            <option value="bot">Бот</option>
+            <option value="article">Статья</option>
+          </select></label>
+          <label>Куда в ${label}<input name="${field}" type="url" required value="${esc(row[field])}"></label>
+          <small hidden></small>
+        </div>`).join('')}
     </div>`;
     const linksTable = (links, label) => `<div class="marketing-table-wrap"><table class="marketing-table channel-links-table" aria-label="${esc(label)}">
       <thead><tr><th>Площадка</th><th>Размещение</th><th>Код</th><th>Разрешение</th><th>Действия</th></tr></thead>
@@ -1937,10 +1945,28 @@
     const settingsForm = root.querySelector('#channel-settings-form');
     const settingsStatus = root.querySelector('#channel-settings-status');
     const profiles = root.querySelector('.channel-profile-links');
+    function setTargets(scope, row) {
+      scope.querySelectorAll('.channel-target').forEach(group => {
+        const select = group.querySelector('select');
+        const input = group.querySelector('input');
+        const hint = group.querySelector('small');
+        input.value = row[input.name];
+        select.value = row[select.name] || 'channel';
+        select.onchange = () => {
+          const direct = select.value !== 'channel';
+          input.disabled = input.parentElement.hidden = direct;
+          hint.hidden = !direct;
+          hint.textContent = select.value === 'bot' ? 'Перейти в чат с ботом за статьёй' :
+            'Читать «Как сделать похудение проще» внутри приложения';
+        };
+        select.onchange();
+      });
+    }
+    setTargets(form, data.defaults);
     let editing = null;
     function fields(row) {
-      const {name, platform, placement, destination, max_destination, permission_mode} = row;
-      return {name, platform, placement, destination, max_destination, permission_mode};
+      const {name, platform, placement, destination, max_destination, permission_mode, telegram_target, max_target} = row;
+      return {name, platform, placement, destination, max_destination, permission_mode, telegram_target, max_target};
     }
     function save(row, changes) {
       const payload = {...fields(row), ...changes, expected_version: row.version};
@@ -1999,8 +2025,7 @@
     });
     root.querySelectorAll('[data-edit]').forEach(button => button.onclick = () => {
       editing = data.links.find(row => row.id === button.dataset.edit);
-      settingsForm.elements.destination.value = editing.destination;
-      settingsForm.elements.max_destination.value = editing.max_destination;
+      setTargets(settingsForm, editing);
       settingsStatus.textContent = '';
       dialog.showModal();
     });
@@ -2016,7 +2041,7 @@
       settingsSave.disabled = settingsClose.disabled = true;
       try {
         Object.assign(row, await save(row, Object.fromEntries(new FormData(settingsForm))));
-        status.textContent = `Адреса сохранены для ${row.code}.`;
+        status.textContent = `Назначения сохранены. Ссылки с кодом ${row.code} остались прежними.`;
         dialog.close();
       } catch (error) {
         settingsStatus.textContent = error.message;
