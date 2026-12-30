@@ -100,6 +100,46 @@ try{
   loadFailure='transport';await page.goto(origin+'/native');await page.getByText('Ошибка связи с сервисом',{exact:true}).waitFor();
   await expectReports([['app-save','network'],['app-save','network'],['app-save','server'],['app-save','unknown'],['app-save','timeout'],['app-load','server'],['app-load','network']]);
   loadFailure=null;await page.goto(origin+'/native');await page.waitForSelector('.dqs-shell');
+  // Saving must not replace the date, even with the calendar open.
+  const feedback=await browser.newPage({viewport:{width:375,height:812},timezoneId:'UTC'});
+  feedback.setDefaultTimeout(5000);
+  await feedback.goto(origin+'/native');
+  const dateButton=feedback.locator('.dqs-chip-date');
+  const dayIndex=feedback.locator('.dqs-day-index');
+  await dayIndex.waitFor();
+  await feedback.evaluate(()=>document.fonts.ready);
+  const initialDay=await dayIndex.boundingBox();
+  assert.ok(initialDay);
+  const responses=await feedback.evaluate(()=>{
+    const row=document.querySelector('.dqs-table tbody tr');
+    const plus=row.querySelectorAll('.dqs-counter-btn')[1];
+    const points=row.querySelector('.dqs-total');
+    const jump=()=>points.getAnimations({subtree:true}).some(a=>
+      a.effect.getKeyframes().some(k=>k.transform?.includes('translateY')));
+    plus.click();
+    const changed=jump();
+    for(let i=0;i<4;i++)plus.click(); // 4 fruit portions, fifth portion earns zero.
+    const before=points.textContent.trim();
+    for(const animation of points.getAnimations({subtree:true}))animation.cancel();
+    plus.click();
+    const same=jump();
+    const after=points.textContent.trim();
+    const toggle=document.querySelector('.dq-shared input');
+    toggle.click();
+    document.querySelector('.dqs-check').click();
+    const flashing=[...document.querySelectorAll('.dqs-cat-pill')].some(n=>n.getAnimations().length);
+    return {changed,same,before,after,flashing};
+  });
+  assert.deepEqual(await dayIndex.boundingBox(),initialDay,'pending save keeps day number in place');
+  await dateButton.click();
+  await feedback.locator('.dq-today').waitFor();
+  await feedback.locator('.dqs-save-status[data-state=saved]').waitFor();
+  assert.deepEqual(await dayIndex.boundingBox(),initialDay,'saved day stays visible');
+  assert.equal(responses.before,'8,0');
+  assert.equal(responses.after,responses.before);
+  assert.ok(responses.changed && responses.same,'category score moves even when the portion earns zero');
+  assert.equal(responses.flashing,false,'diversity does not flash category labels');
+  await feedback.close();
   // Isolated client: changing the calendar must never redirect a pending write to the visible day.
   const phone=await browser.newPage({viewport:{width:390,height:780},timezoneId:'UTC',reducedMotion:'reduce'});
   phone.setDefaultTimeout(4500);

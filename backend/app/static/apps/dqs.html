@@ -24,6 +24,8 @@
   --score-m2:var(--ed-app-loss);
   --dqs-diversity:var(--ed-app-check-pink);
   --dqs-diversity-soft:var(--ed-category-tone-19);
+  --dq-check-time:200ms;
+  --dq-day-check-time:300ms;
   --dq-dim:color-mix(in srgb,var(--dqs-diversity) 20%,white);
   --dq-rule:color-mix(in srgb,var(--ed-app-panel-line) 72%,white);
 
@@ -526,7 +528,7 @@ body{
 
 .dqs-check::after{
   opacity:0;
-  transition:opacity .38s ease-in-out;
+  transition:opacity var(--dq-check-time) ease-in-out;
   content:'';
   width:5px;
   height:9px;
@@ -1625,32 +1627,32 @@ body{
 #dqs-app .dq-shared::after{
   content:'';position:absolute;inset:3px 2px 3px auto;width:3px;border-radius:var(--radius-control);
   background:color-mix(in srgb,var(--dqs-diversity) 36%,white);pointer-events:none;
-  transition:background-color .38s ease-in-out
+  transition:background-color var(--dq-check-time) ease-in-out
 }
 #dqs-app .dq-shared:has(:checked)::after{background:var(--dqs-diversity)}
 #dqs-app .dqs-mark-cell[data-dq-from=off]{--dq-from:var(--dq-dim)}
 #dqs-app .dqs-mark-cell[data-dq-from=on]{--dq-from:var(--dqs-diversity)}
 #dqs-app .dqs-mark-cell[data-dq-from] .dqs-check,
-#dqs-app .dq-shared[data-dq-from]::after{animation:dq-fade .38s ease-in-out}
+#dqs-app .dq-shared[data-dq-from]::after{animation:dq-fade var(--dq-day-check-time) ease-in-out}
 #dqs-app .dq-shared[data-dq-from=off]::after{--dq-from:color-mix(in srgb,var(--dqs-diversity) 36%,white)}
 @keyframes dq-fade{
   from{background-color:var(--dq-from)}
 }
 #dqs-app .dq-shared .dqs-mark-wrap{padding-inline-end:4px;box-sizing:border-box}
 #dqs-app .dq-shared .dqs-check:checked{transform:translateY(-8px)}
-#dqs-app .dq-shared label::after{content:"+1";opacity:0;visibility:hidden;transition:opacity .38s ease-in-out,visibility .38s;font-size:12px;font-weight:800;position:absolute;color:#a0396b;top:calc(50% + 5px)}
-#dqs-app .dqs-check{width:20px;height:20px;margin:0;transition:background-color .38s ease-in-out,transform .28s ease-in-out}
+#dqs-app .dq-shared label::after{content:"+1";opacity:0;visibility:hidden;transition:opacity var(--dq-check-time) ease-in-out,visibility var(--dq-check-time);font-size:12px;font-weight:800;position:absolute;color:#a0396b;top:calc(50% + 5px)}
+#dqs-app .dqs-check{width:20px;height:20px;margin:0;transition:background-color var(--dq-check-time) ease-in-out,transform var(--dq-check-time) ease-in-out}
 #dqs-app .dqs-mark-wrap{min-width:24px}
 #dqs-app [data-dq-count]{position:relative}
 #dqs-app [data-dq-count]>span{opacity:0}
 #dqs-app [data-dq-count]::after{content:attr(data-dq-count);position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 #dqs-app .dq-shared label:has(:checked)::after{opacity:1;visibility:visible}
 #dqs-app [data-dq-from=off] .dqs-check::after,
-#dqs-app .dq-shared[data-dq-from=off] label::after{animation:dq-reveal .38s ease-in-out}
+#dqs-app .dq-shared[data-dq-from=off] label::after{animation:dq-reveal var(--dq-day-check-time) ease-in-out}
 #dqs-app [data-dq-from=on] .dqs-check::after,
-#dqs-app .dq-shared[data-dq-from=on] label::after{animation:dq-reveal .38s ease-in-out reverse both;visibility:visible}
-#dqs-app .dq-shared[data-dq-from=on] .dqs-check{animation:dq-fade .38s ease-in-out,dq-lift .38s ease-in-out reverse}
-#dqs-app .dq-shared[data-dq-from=off] .dqs-check{animation:dq-fade .38s ease-in-out,dq-lift .38s ease-in-out}
+#dqs-app .dq-shared[data-dq-from=on] label::after{animation:dq-reveal var(--dq-day-check-time) ease-in-out reverse both;visibility:visible}
+#dqs-app .dq-shared[data-dq-from=on] .dqs-check{animation:dq-fade var(--dq-day-check-time) ease-in-out,dq-lift var(--dq-day-check-time) ease-in-out reverse}
+#dqs-app .dq-shared[data-dq-from=off] .dqs-check{animation:dq-fade var(--dq-day-check-time) ease-in-out,dq-lift var(--dq-day-check-time) ease-in-out}
 @keyframes dq-lift{from{transform:translateY(0)}to{transform:translateY(-8px)}}
 @keyframes dq-reveal{from{opacity:0}to{opacity:1}}
 #dqs-app .dqs-check:not(:checked){background:var(--dq-dim)}
@@ -1715,14 +1717,15 @@ body>main[data-edabalans-app=dqs]:has(>[data-edabalans-footer-mounted])>#dqs-app
 #dqs-app .dqs-body-card>.dqs-table,#dqs-app .dqs-score-wrap>.dqs-matrix{flex:1 0 auto}
 #dqs-app .dqs-save-status{font-size:11px;line-height:1.35;min-height:16px}
 #dqs-app .dqs-body-card .dqs-save-status:empty{min-height:0}
-#dqs-app .dqs-date-field:has(.dqs-save-status){position:relative}
-#dqs-app .dqs-date-field:has(.dqs-save-status) .dqs-day-index{display:none}
-#dqs-app .dqs-date-field:has(.dqs-save-status) .dqs-chip-date{padding-right:65px}
-#dqs-app .dqs-date-field .dqs-save-status{position:absolute;right:5px;align-self:center;pointer-events:none;padding:0;font:600 10px/1.2 var(--ed-font-body);min-height:0}
-@container(max-width:122px){
- #dqs-app .dqs-date-field:has(.dqs-save-status) .dqs-chip-date{padding:0 0 11px}
- #dqs-app .dqs-date-field .dqs-save-status{inset:auto 0 2px}
+/* Keep both date labels stable. The live region retains the words for screen readers. */
+#dqs-app .dqs-save-status.dqs-sr-only{min-height:0;inset:0 auto auto 0}
+#dqs-app .dqs-chip-score{position:relative}
+#dqs-app .dqs-chip-score::before{
+  content:'';position:absolute;inset:auto 16% 2px;height:2px;border-radius:var(--radius-control);
+  pointer-events:none;transition:background-color .16s ease-out
 }
+#dqs-app .dqs-shell:has(.dqs-sr-only[data-state=pending]) .dqs-chip-score::before{background-color:var(--ed-work-action)}
+#dqs-app .dqs-shell:has(.dqs-sr-only[data-state=saved]) .dqs-chip-score::before{background-color:var(--ed-app-positive-ink)}
 #dqs-app .dqs-save-status[data-state=offline]{position:fixed;z-index:60;bottom:max(9px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(490px,calc(100vw - 22px));background:white;color:#7a4123;border:1px solid #f1d4b8;border-radius:var(--radius-small);padding:10px;font-size:13px;box-shadow:0 4px 18px #21334433}
 #dqs-app .dqs-body-card:has([data-state=offline]){margin-bottom:200px}
 #dqs-app .dqs-save-status button,.dq-choices button,.dq-today{display:block;background:var(--ed-work-soft);padding:10px 12px;border-radius:var(--radius-control);margin:7px auto 0;color:#006ea7;font-size:14px}
@@ -2943,16 +2946,19 @@ function updateEntry(index,direction){
   if(direction){
     count.textContent=formatPortion(day.p[index]);
     motion(count,[{opacity:.55,transform:'translateY('+direction*5+'px)'},{opacity:1,transform:'translateY(0)'}]);
-  }else{
-    const g=groupOf(index);
-    for(const tr of [...root.querySelectorAll('.dqs-table tbody tr')].slice(g.start,g.end))
-      motion(tr.querySelector('.dqs-cat-pill'),[{opacity:.65},{opacity:1}],{duration:600});
   }
   cell.className='dqs-total '+(points>0?'pos':points<0?'neg':'zero')+
     (day.p[index]>0||day.d[index]&&cat.diversity!=='leader'?' '+cat.bg:'');
-  if(cell.textContent.trim()!==formatScore(points)){
-    cell.textContent=formatScore(points);
-    motion(cell,[{backgroundColor:'#c6ecff'},{}],{duration:360});
+  const nextScore=formatScore(points);
+  if(direction){
+    // A real portion edit gets feedback even on a flat step of the scoring scale.
+    const value=document.createElement('span');
+    value.style.display='inline-block';
+    value.textContent=nextScore;
+    cell.replaceChildren(value);
+    motion(value,[{transform:'translateY(0)'},{transform:'translateY(-3px)'},{transform:'translateY(0)'}],{duration:220});
+  }else if(cell.textContent.trim()!==nextScore){
+    cell.textContent=nextScore;
   }
   total.textContent='DQS '+score;
   total.setAttribute('aria-label','Баллы за выбранный день: '+score);
@@ -3358,7 +3364,7 @@ function animateDqsDay(previous){
     stopDayCount=()=>{};
   };
   function count(now){
-    const t=Math.max(0,(now-start)/540);
+    const t=Math.max(0,(now-start)/450);
     if(t>=1||!root.isConnected){stopDayCount();return}
     // Limit text changes to keep large daily totals readable.
     const step=Math.floor(9*t);
@@ -4283,7 +4289,8 @@ function renderSaveStatus(){
     pending ? 'Сохраняю...' : saveStatusText;
   const state=failure?'offline':pending?'pending':text==='Сохранено'?'saved':'';
   const action=!failure?'':conflicts[n]?'Сравнить записи':'Повторить сохранение';
-  return `<div class="dqs-save-status" role="status" data-state="${state}">${escapeHtml(text)}${action?'<button type="button" class="dqs-link-btn" onclick="retryCurrentDay()">'+action+'</button>':''}</div>`;
+  const brief=state==='saved'||(state==='pending'&&storageAvailable);
+  return `<div class="dqs-save-status${brief?' dqs-sr-only':''}" role="status" data-state="${state}">${escapeHtml(text)}${action?'<button type="button" class="dqs-link-btn" onclick="retryCurrentDay()">'+action+'</button>':''}</div>`;
 }
 
 function updateStatus(){
@@ -4291,16 +4298,6 @@ function updateStatus(){
   if(!status)return;
   status.remove();
   document.querySelector('#dqs-app .dqs-body-card').insertAdjacentHTML('beforeend',renderSaveStatus());
-  placeSaveStatus();
-}
-
-// Brief confirmations replace the day number without changing any input position.
-// Errors and storage warnings keep their full line and recovery actions.
-function placeSaveStatus(){
-  const status=document.querySelector('#dqs-app .dqs-save-status');
-  if(status?.dataset.state==='saved'||(storageAvailable&&status?.dataset.state==='pending')){
-    document.querySelector('#dqs-app .dqs-date-field')?.append(status);
-  }
 }
 
 function showVersions(n,choice=0){
@@ -4909,7 +4906,6 @@ function renderCurrentView(
 
 
   applyDqsReadOnly();
-  placeSaveStatus();
 
   if(
     preserveScroll
