@@ -787,6 +787,19 @@ try {
           r.bottom <= photo.top || r.top >= photo.bottom)
       })
     }), 'controls overlap at ' + width)
+    if (width === 320) {
+      const touch = await screen.context().newCDPSession(screen)
+      for (const x of [260, 210, 150, 70]) {
+        await touch.send('Input.dispatchTouchEvent', {
+          type: x === 260 ? 'touchStart' : 'touchMove', touchPoints: [{x, y: 340}],
+        })
+      }
+      await touch.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]})
+      await touch.detach()
+      assert.match(await screen.locator('[data-review-counter]').innerText(), /^2/)
+      await screen.locator('[data-review-prev]').tap({timeout:3000})
+      await screen.waitForFunction(() => document.querySelector('[data-review-counter]').textContent.startsWith('1'), null, {timeout:3000})
+    }
     await screen.locator('[data-review-next]').click()
     assert.match(await screen.locator('[data-review-counter]').innerText(), /^2/)
     await screen.keyboard.press('Escape')

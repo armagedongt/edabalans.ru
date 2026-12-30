@@ -1224,7 +1224,7 @@
     .review-lightbox[hidden]{display:none}
     .review-lightbox{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:0;background:rgba(6,22,35,.94)}
     .review-lightbox__panel{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);position:relative;width:100%;height:100%;min-width:0;min-height:0;display:grid;place-items:center}
-    .review-lightbox__stage{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;display:grid;place-items:center;padding:calc(60px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:hidden;touch-action:pan-y;user-select:none;cursor:grab}
+    .review-lightbox__stage{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;display:grid;place-items:center;padding:calc(60px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:hidden;touch-action:pan-y pinch-zoom;user-select:none;cursor:grab}
     .review-lightbox__stage:active{cursor:grabbing}
     .review-lightbox__image{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;filter:drop-shadow(0 18px 28px rgba(0,0,0,.28));pointer-events:none}
     .review-lightbox__image[hidden],.review-lightbox__promo[hidden],.review-lightbox__control[hidden],.review-lightbox__counter[hidden]{display:none}
@@ -5319,11 +5319,20 @@
       previousButton.addEventListener('click', () => step(-1));
       nextButton.addEventListener('click', () => step(1));
       stage.addEventListener('pointerdown', (event) => {
+        if (!event.isPrimary) { pointerStart = null; return; }
         if (event.pointerType === 'mouse' && event.button !== 0) return;
         if (event.target.closest('a')) return;
         pointerStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
         try { stage.setPointerCapture(event.pointerId); } catch {}
       });
+      // A native fling can swallow the next tap on a gallery arrow.
+      stage.addEventListener('touchmove', (event) => {
+        if (!pointerStart || event.touches.length !== 1 || !event.cancelable) return;
+        const { clientX, clientY } = event.touches[0];
+        if (Math.abs(clientX - pointerStart.x) > Math.abs(clientY - pointerStart.y)) {
+          event.preventDefault();
+        }
+      }, { passive: false });
       stage.addEventListener('pointerup', (event) => {
         if (!pointerStart || pointerStart.id !== event.pointerId) return;
         const deltaX = event.clientX - pointerStart.x;
