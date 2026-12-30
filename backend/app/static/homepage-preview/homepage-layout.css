@@ -802,6 +802,14 @@ html.site-menu-open .homepage-layout .desktop-header {transform:translateY(-100%
 }
 
 /* Desktop navigation stays blue while the first link changes to the call to action. */
+@font-face {
+ font-family:Inter; font-style:normal; font-weight:100 900; font-display:swap;
+ src:url('/blog/fonts/inter-latin.woff2') format('woff2');
+}
+@font-face {
+ font-family:Inter; font-style:normal; font-weight:100 900; font-display:swap;
+ src:url('/blog/fonts/inter-cyrillic.woff2') format('woff2'); unicode-range:U+0400-052F;
+}
 .homepage-layout .homepage-header-nav,.homepage-layout .homepage-back-top {display:none}
 @media(min-width:900px){
  body.homepage-layout {
@@ -831,7 +839,7 @@ html.site-menu-open .homepage-layout .desktop-header {transform:translateY(-100%
    display:flex;align-items:center;justify-content:flex-end;flex:1;
    padding-left:16px;
    gap:clamp(16px,3vw,54px);color:white;white-space:nowrap;
-   font:700 clamp(14px,1.3vw,17px)/1.4 var(--ed-font-body,Manrope,Arial,sans-serif);
+   font:600 clamp(14px,1.300813vw,16px)/1.4 Inter,Manrope,sans-serif;
  }
  .homepage-layout .homepage-header-nav>a,.homepage-layout .homepage-header-contacts summary {
    position:relative;display:block;color:white;text-decoration:none;cursor:pointer;padding:9px 0;
