@@ -425,10 +425,11 @@ for(const width of (process.env.QA_FOCUS==='server'?[390,1440]:[360,430,700,701,
  }
  await card().getByRole('button',{name:'Примечание к упражнению'}).click();
  assert.equal(await page.locator('#st-coach-note-text').evaluate(el=>el.readOnly),!admin);
- assert((await page.locator('#st-coach-note-text').boundingBox()).height<=82);
- assert((await page.locator('#st-note-text').boundingBox()).height<=144);
- await page.locator('#st-note-text').fill(Array(8).fill('Комментарий').join('\n'));await page.locator('#st-note-text').dispatchEvent('input');
- assert((await page.locator('#st-note-text').boundingBox()).height>82);
+ assert((await page.locator('.st-note-body textarea:not([readonly])').boundingBox()).height<=82);
+ const ownNote=admin?'#st-coach-note-text':'#st-note-text';
+ assert.equal(await page.locator('#st-note-text').evaluate(el=>el.readOnly),admin);
+ await page.locator(ownNote).fill(Array(8).fill('Комментарий').join('\n'));
+ await page.waitForFunction(sel=>document.querySelector(sel).offsetHeight>82,ownNote);
  await page.screenshot({path:path.join(output,`${width}-${role}-comments.png`)});
  await page.getByRole('button',{name:'Закрыть',exact:true}).click();
  if(!['messenger','progression'].includes(process.env.QA_FOCUS)){

@@ -31,7 +31,7 @@ async function assertEqualExerciseTools(page){
  assert.deepEqual(tools,[tools[0],tools[0]],'Exercise info and remove buttons have equal bounds');
 }
 const managedClient='00000000-0000-4000-8000-000000000001';
-const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[360,430,768,1440,1919].map(width=>[width,'prefetched','']),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure]),[390,'manager',''],[390,'own-manager',''],[768,'manager',''],[1440,'manager',''],[768,'window','']];
+const cases=[...[360,430,768,1440].flatMap(width=>['direct','cabinet'].map(mode=>[width,mode,''])),...[360,430,768,1440,1919].map(width=>[width,'prefetched','']),...[ 'initial-network','initial-timeout','session-timeout','catalog-failure'].map(failure=>[430,'direct',failure]),[360,'manager',''],[390,'manager',''],[390,'own-manager',''],[768,'manager',''],[1440,'manager',''],[768,'window','']];
 for(const [width,mode,failure] of cases){
  const manager=mode==='manager'||mode==='own-manager';
  console.log('Strength entry case:',JSON.stringify({width,mode,failure}));
@@ -91,7 +91,7 @@ for(const [width,mode,failure] of cases){
     }
     return route.fulfill({json:{ok:true,user,workout}});
    }
-   return route.fulfill({json:{ok:true,user,workout:{selected_type:type,version:1,workout_types:[{workout_type:1,title:manager?'Длинное название шаблона':'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.name,short_name:guide.short_name,source:'base',active:true,sort_order:1,guide:guide.guide,media_url:guide.media_url}],sessions:u.searchParams.has('catalog_only')?[]:[{session_id:'last',session_number:7,workout_type:2,date:'2026-10-21'}],session_exercises:[{session_id:'last',exercise_id:guide.code,exercise_name:guide.name,sort_order:1}],sets:[{session_id:'last',exercise_id:guide.code,set_number:1,plan_weight:60,plan_reps:10}]}}});
+   return route.fulfill({json:{ok:true,user,workout:{selected_type:type,version:1,workout_types:[{workout_type:1,title:manager?'Длинное название шаблона':'Верх',active:true},{workout_type:2,title:'Низ',active:true}],exercise_catalog:[{exercise_id:guide.code,exercise_name:guide.name,short_name:guide.short_name,source:'base',active:true,sort_order:1,guide:guide.guide,media_url:guide.media_url}],sessions:u.searchParams.has('catalog_only')?[]:[{session_id:'last',session_number:7,workout_type:2,date:'2026-10-21'}],session_exercises:[{session_id:'last',exercise_id:guide.code,exercise_name:guide.name,note:'Текст клиента',coach_note:'Ответ тренера',sort_order:1}],sets:[{session_id:'last',exercise_id:guide.code,set_number:1,plan_weight:60,plan_reps:10}]}}});
   }
   const pathname=u.pathname.replace(/^\/(assets\/)?/,'');const asset=new URL(pathname==='brain-logo.png'?'homepage-preview/favicon-no-outline.png':pathname,root);if(!asset.href.startsWith(root.href))return route.abort();
   try{
@@ -199,6 +199,7 @@ for(const [width,mode,failure] of cases){
    await account.waitFor();
    const client=await account.boundingBox(),navigation=await toolbar.boundingBox();
    const dates=await page.locator('.st-date-viewport').boundingBox();
+   assert(navigation.x+navigation.width<=width&&client.x+client.width<=width);
    assert(client.y+client.height<=navigation.y+1&&navigation.y+navigation.height<dates.y);
    const compact=await page.locator('.st-journal-account [data-mobile-journal-mode="workouts"]').boundingBox();
    assert(Math.abs(client.x-navigation.x)<8&&Math.abs(compact.x+compact.width-navigation.x-navigation.width)<12);
@@ -217,7 +218,12 @@ for(const [width,mode,failure] of cases){
    assert.equal(await toolbar.locator('.st-desktop-zoom button:visible').count(),2);
    assert(await toolbar.evaluate(node=>node.scrollWidth<=node.clientWidth+1),'desktop controls fit the available toolbar');
    if(manager){
-    assert(await toolbar.locator('.st-progression-toggle').isVisible());
+    const calc=toolbar.locator('.st-progression-toggle');
+    assert(await calc.isVisible());
+    await calc.click();
+    assert.equal(await calc.getAttribute('aria-pressed'),'true');
+    assert.equal(await calc.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 220, 173)');
+    await calc.click();
     assert((await toolbar.locator('.st-top-email').boundingBox()).width<=208);
     await toolbar.locator('.st-template-select > summary').click();
     await page.screenshot({path:out+'/admin-picker-'+width+'.png',clip:{x:0,y:0,width,height:250}});
@@ -265,6 +271,42 @@ for(const [width,mode,failure] of cases){
   assert.deepEqual(await page.evaluate(()=>window.strengthReports.filter(item=>item.action==='app-load')),[{action:'app-load',surface:'strength',status:503,timeout:false,noResponse:false}]);
  }else{
   assert.equal(await page.evaluate(()=>window.strengthReports.filter(item=>item.action==='app-load').length),0);
+ }
+ if(!failure&&((mode==='manager'&&width===1440)||(mode==='direct'&&width===360))){
+  const canvas=await page.locator('.st-journal-canvas').elementHandle();
+  const opener=page.locator('article .st-modern-comment').first();
+  const readNote=async()=>{
+   const inputs=page.locator('.st-note-modal textarea');
+   await inputs.first().waitFor();
+   assert.deepEqual(await inputs.evaluateAll(nodes=>nodes.map(n=>[n.value,n.readOnly])),
+    manager?[['Текст клиента',true],['Ответ тренера',false]]:[['Ответ тренера',true],['Текст клиента',false]]);
+   assert((await inputs.first().boundingBox()).y<(await inputs.last().boundingBox()).y);
+   const h=(await inputs.last().boundingBox()).height;
+   await inputs.last().fill('Строка\n'.repeat(7));
+   await page.waitForFunction(old=>document.querySelector('.st-note-modal textarea:not([readonly])').offsetHeight>old,h);
+  };
+  await opener.click();await readNote();
+  await page.getByRole('button',{name:'Закрыть окно примечания'}).click();
+  await page.locator('#st-note-title').waitFor({state:'detached'});
+  assert(await canvas.evaluate(node=>node.isConnected),'closing a note must preserve the whole journal');
+  await opener.click();await readNote();
+  await page.goBack();
+  await page.locator('#st-note-title').waitFor({state:'detached'});
+  assert(await canvas.evaluate(node=>node.isConnected),'browser Back must preserve the journal');
+  await page.route('**/api/apps/strength**',route=>{
+   if(route.request().method()!=='POST')return route.fallback();
+   return route.fulfill({json:{ok:true,version:2,session:route.request().postDataJSON().session}});
+  });
+  await opener.click();
+  const reply=page.locator('.st-note-modal textarea:not([readonly])');
+  await reply.fill('Новый ответ');
+  const sent=page.waitForRequest(r=>r.method()==='POST'&&r.url().includes('/api/apps/strength'));
+  await page.locator('.st-note-modal').getByRole('button',{name:'Сохранить',exact:true}).click();
+  const row=(await sent).postDataJSON().session.exercises[0];
+  assert.equal(row.note,manager?'Текст клиента':'Новый ответ');
+  assert.equal(row.coach_note,manager?'Новый ответ':'Ответ тренера');
+  assert(await canvas.evaluate(node=>node.isConnected),'saving a note must preserve the journal');
+  assert((await opener.textContent()).includes('Новый ответ'));
  }
  if(mode==='prefetched'){
   let mobileLayout=null;
@@ -411,6 +453,15 @@ for(const [width,mode,failure] of cases){
     'The latest completed workout from another template is in view on first open');
    const otherTemplateIndex=await latest.locator('..').getAttribute('data-session-index');
    const otherTemplateCard=page.locator('.st-workout-stack > article[data-session-index="'+otherTemplateIndex+'"]');
+   const noteButton=otherTemplateCard.locator('.st-modern-comment');
+   await noteButton.scrollIntoViewIfNeeded();
+   const position=()=>axis.evaluate(el=>[el.scrollLeft,el.scrollTop]);
+   const beforeNote=await position();
+   assert(beforeNote[0]>0);
+   await noteButton.click();
+   await page.getByRole('button',{name:'Закрыть окно примечания'}).click();
+   await page.locator('#st-note-title').waitFor({state:'detached'});
+   assert.deepEqual(await position(),beforeNote,'closing notes preserves the journal position');
    await otherTemplateCard.locator('.st-card-delete').click();
    const removal=page.getByRole('dialog',{name:'Удалить упражнение'});
    await removal.getByRole('button',{name:'Удалить из тренировки'}).waitFor();
@@ -427,7 +478,7 @@ for(const [width,mode,failure] of cases){
    async function expectOrangeMode(mode){
     const active=page.locator('.st-journal-mode-buttons .st-mode-tool[aria-pressed=true]');
     assert.equal(await active.getAttribute('data-journal-mode-choice'),mode);
-    assert.equal(await active.evaluate(button=>getComputedStyle(button).backgroundColor),'rgb(166, 75, 24)');
+    assert.equal(await active.evaluate(button=>getComputedStyle(button).backgroundColor),'rgb(255, 220, 173)');
    }
    await expectOrangeMode('workouts');
    await selectJournalMode(page,'training');

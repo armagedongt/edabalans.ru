@@ -1669,7 +1669,7 @@
 }
 </style>
 
-<link rel="stylesheet" href="/assets/strength-journal.css?v=20261230-tools">
+<link rel="stylesheet" href="/assets/strength-journal.css?v=20261230-feedback">
 <script src="/assets/strength-journal-model.js?v=20261229-order"></script>
 <script src="/assets/strength-template-board.js?v=20261205-restore-search"></script>
 <script src="/assets/strength-energy.js?v=20261215-guided"></script>
@@ -2372,6 +2372,7 @@ function restoreModalFocus(){
   if(!pendingModalFocus||screenHistory?.pending)return;
   var anchor=pendingModalFocus;pendingModalFocus=null;
   var target=anchor.node.isConnected?anchor.node:null;
+  if(target){target.focus({preventScroll:true});return;}
   var controls=Array.from(root.querySelectorAll('button,a,input,select,textarea,summary,[tabindex="0"]'));
   for(var key of ['id','action','label']){
     if(target||!anchor[key])continue;
@@ -3875,6 +3876,13 @@ window.addEventListener('popstate',function(event){
   var continueReturn=previousView.modal?.type==='continueToday'&&!entry.view.modal?previousView.modal:null;
   var infoReturn=previousView.modal?.type==='exerciseInfo'&&entry.view.modal?.type!=='exerciseInfo'?previousView.modal:null;
   screenHistory.position=state.position;screenHistory.pending=false;screenHistory.restoring=true;
+  // The journal and the open workout are still mounted behind the note editor.
+  if(app.modal?.type==='note'&&root.querySelector(':scope > .st-note-overlay')&&
+     screenKey(entry.view)===screenKey({...screenView(),modal:previousView.modal?.returnOverview||null})){
+    hideNoteLayer();
+    screenHistory.restoring=false;
+    return;
+  }
   app.mainTab=entry.view.mainTab;app.statsTab=entry.view.statsTab||'statistics';app.modal=entry.view.modal?cloneValue(entry.view.modal):null;
   if(app.modal?.type==='guidedDate'&&app.modal.returnOverview&&!modalWorkout()){
     app.modal=null;entry.view.modal=null;
@@ -5673,8 +5681,30 @@ function applyTemplateBoardLists(lists,remember,stay){
   });
   queueTemplateSave(changes);if(!stay)render();
 }
+function hideNoteLayer(){
+  const layer=root.querySelector(':scope > .st-note-overlay');
+  app.modal=app.modal.returnOverview||null;
+  if(!layer){render();return;}
+  rememberModalFocus();
+  app.noteViewportDispose?.();app.noteViewportDispose=null;
+  layer.remove();
+  const overview=root.querySelector('.st-overview-screen');
+  if(overview)overview.inert=false;
+  strengthMotion.afterRender(root,layer);
+  syncModalLock();
+}
+
+function closeNoteLayer(){
+  if(screenHistory?.pending)return;
+  const note=app.modal;
+  app.modal=note.returnOverview||null;
+  syncScreenHistory();
+  app.modal=note;
+  if(!screenHistory?.pending)hideNoteLayer();
+}
+
 function mountNoteViewport(){
-  var overlay=root.querySelector('.st-note-overlay'),body=overlay?.querySelector('.st-note-body');
+  var overlay=root.querySelector(':scope > .st-note-overlay'),body=overlay?.querySelector('.st-note-body');
   if(!body)return;
   var viewport=window.visualViewport,frame=0;
   function fit(){
@@ -5688,8 +5718,13 @@ function mountNoteViewport(){
       overlay.style.removeProperty('--st-note-height');
       overlay.style.removeProperty('--st-note-top');
     }
-    body.style.removeProperty('--st-note-field-limit');
-    body.style.setProperty('--st-note-field-limit',Math.max(32,body.clientHeight-30)+'px');
+    const inputs=body.querySelectorAll('textarea');
+    for(const input of inputs)input.style.height='auto';
+    const heights=Array.from(inputs,input=>input.scrollHeight+input.offsetHeight-input.clientHeight);
+    const modal=body.closest('.st-note-modal');
+    const available=overlay.clientHeight-(modal.offsetHeight-body.offsetHeight)-16;
+    body.style.setProperty('--st-note-field-limit',Math.max(32,available-34)+'px');
+    inputs.forEach((input,i)=>input.style.height=heights[i]+'px');
     if(!editing)return;
     var field=document.activeElement,fieldRect=field.getBoundingClientRect(),bodyRect=body.getBoundingClientRect();
     if(fieldRect.bottom>bodyRect.bottom)body.scrollTop+=fieldRect.bottom-bodyRect.bottom;
@@ -5699,12 +5734,14 @@ function mountNoteViewport(){
   viewport?.addEventListener('resize',schedule);
   viewport?.addEventListener('scroll',schedule);
   overlay.addEventListener('focusin',schedule);
+  overlay.addEventListener('input',schedule);
   window.addEventListener('resize',schedule);
   app.noteViewportDispose=function(){
     cancelAnimationFrame(frame);
     viewport?.removeEventListener('resize',schedule);
     viewport?.removeEventListener('scroll',schedule);
     overlay.removeEventListener('focusin',schedule);
+    overlay.removeEventListener('input',schedule);
     window.removeEventListener('resize',schedule);
   };
   fit();
@@ -5800,13 +5837,22 @@ function updateEditedSet(index,exercise,setIndex,field){
   cards.forEach(function(card){
     var row=card.querySelectorAll('.st-grid-set')[setIndex],set=exercise.sets[setIndex];
     if(row){
-      var input=row.querySelector('input[data-field="'+field+'"]');if(input){input.value=set[field];sizeSetField(input);if(field.indexOf('plan')===0)input.className=planFieldTone(index,exercise.id,setIndex,field,set[field]);}
+      for(const input of row.querySelectorAll('input[data-field]')){
+        const key=input.dataset.field;
+        if(key===field||(field==='factBoth'&&key.startsWith('fact'))){
+          input.value=set[key];
+          sizeSetField(input);
+          if(key.startsWith('plan'))input.className=planFieldTone(index,exercise.id,setIndex,key,set[key]);
+        }
+        if(key.startsWith('fact'))input.className=factFieldTone(set,key);
+      }
       var status=StrengthJournalModel.completion(set),label={neutral:'Заполнить факт по плану',done:'Выполнено',over:'Перевыполнено',under:'Недовыполнено'}[status];
-      if((field==='factReps'||field==='factWeight')&&blank(set.rpe)){
+      if(field.startsWith('fact')&&blank(set.rpe)){
         const control=row.querySelector('.st-rpe-button');
         control.textContent='—';control.className='st-rpe-button '+rpeClass('');
         control.title='RPE';control.setAttribute('aria-label','RPE');
       }
+      row.toggleAttribute('data-complete',status!=='neutral'||canRateSet(set));
       var done=row.querySelector('.st-set-done');if(done){done.className='st-set-done '+status;done.title=label;done.setAttribute('aria-label',label);}
     }
     if(isAdminJournal()&&field.startsWith('plan'))card.querySelector('.st-plan-label').title=
@@ -5827,6 +5873,9 @@ function updateEditedSet(index,exercise,setIndex,field){
       });
     });
   }
+  updateUndoButtons();
+}
+function updateUndoButtons(){
   root.querySelectorAll('[aria-label="Отменить действие"]').forEach(button=>{button.disabled=!app.undoStack.length;});
   root.querySelectorAll('[aria-label="Повторить действие"]').forEach(button=>{button.disabled=!app.redoStack.length;});
 }
@@ -5839,6 +5888,11 @@ function previousFactExercise(index,id){
 function planFieldTone(index,id,setIndex,field,value,previous=previousFactExercise(index,id)){
   var set=previous?.sets[setIndex];
   return planClass(value,set?set[field==='planWeight'?'factWeight':'factReps']:'');
+}
+
+function factFieldTone(set,field){
+  const tone=planClass(set[field],set[field==='factWeight'?'planWeight':'planReps']);
+  return tone.replace('plan-','fact-');
 }
 
 function validFactWeight(set){
@@ -5860,10 +5914,10 @@ function renderModernSet(index,exercise,setIndex,set,previous){
     const label=(plan?'План':'Факт')+' '+(field.includes('Weight')?'вес':'повторения');
     const preview=currentWorkout().sessions[index]?.guidedPreview;
     const dateGate=preview?' readonly onkeydown="ST.guidedFieldKey(event,'+index+')"':'';
-    return '<input'+dateGate+' style="--st-value-length:'+(String(set[field]??'').length||1)+'" oninput="ST.sizeSetField(this)" class="'+(plan?planFieldTone(index,exercise.id,setIndex,field,set[field],previous):'')+'"'+data+' data-field="'+field+'" inputmode="'+mode+'" aria-label="'+label+'" title="'+label+'" placeholder="'+placeholder+'" value="'+esc(set[field])+'" onclick="ST.numberClick(event,'+index+','+plan+')" onfocus="ST.numberClick(event,'+index+','+plan+')" onchange="ST.changeField('+arg+',\''+field+'\',this.value)">';
+    return '<input'+dateGate+' style="--st-value-length:'+(String(set[field]??'').length||1)+'" oninput="ST.sizeSetField(this)" class="'+(plan?planFieldTone(index,exercise.id,setIndex,field,set[field],previous):factFieldTone(set,field))+'"'+data+' data-field="'+field+'" inputmode="'+mode+'" aria-label="'+label+'" title="'+label+'" placeholder="'+placeholder+'" value="'+esc(set[field])+'" onclick="ST.numberClick(event,'+index+','+plan+')" onfocus="ST.numberClick(event,'+index+','+plan+')" onchange="ST.changeField('+arg+',\''+field+'\',this.value)">';
   }
   var warmup=set.role==='warmup',roleLabel='Подход '+(setIndex+1)+': '+(warmup?'разминочный':'рабочий')+'. Изменить тип подхода';
-  return '<div class="st-grid-set"><button class="st-modern-number '+(warmup?'st-warmup':'st-work')+'"'+data+' onclick="ST.toggleSetRole('+arg+')" aria-pressed="'+warmup+'" aria-label="'+roleLabel+'" title="'+roleLabel+'">'+(setIndex+1)+'</button>'+input('planWeight','кг','decimal')+input('planReps','раз','numeric')+
+  return '<div class="st-grid-set"'+(status!=='neutral'||canRateSet(set)?' data-complete':'')+'><button class="st-modern-number '+(warmup?'st-warmup':'st-work')+'"'+data+' onclick="ST.toggleSetRole('+arg+')" aria-pressed="'+warmup+'" aria-label="'+roleLabel+'" title="'+roleLabel+'">'+(setIndex+1)+'</button>'+input('planWeight','кг','decimal')+input('planReps','раз','numeric')+
     '<button class="st-set-done '+status+'"'+data+' onclick="ST.completeSet('+arg+')" aria-label="'+({neutral:'Заполнить факт по плану',done:'Выполнено',over:'Перевыполнено',under:'Недовыполнено'}[status])+'" title="'+({neutral:'Заполнить факт по плану',done:'Выполнено',over:'Перевыполнено',under:'Недовыполнено'}[status])+'">✓</button>'+
     input('factWeight','кг','decimal')+input('factReps','раз','numeric')+'<button class="st-rpe-button '+rpeClass(set.rpe)+'"'+data+' onclick="ST.openRpe(event,'+arg+')" aria-label="RPE '+esc(set.rpe)+'">'+(blank(set.rpe)?'—':esc(set.rpe))+'</button>'+'</div>';
 }
@@ -6847,14 +6901,15 @@ function renderModal(){
         app.modal.exerciseId
       );
 
+    const coach='<label class="st-note-field st-coach-note">Комментарий тренера<textarea id="st-coach-note-text" class="st-modal-textarea" rows="2" '+(app.canCoach?'':'readonly')+' maxlength="20000" aria-label="Комментарий тренера">'+esc(ex.coachNote||'')+'</textarea></label>';
+    const userLabel=app.canCoach?'Комментарий клиента':'Ваш комментарий';
+    const user='<label class="st-note-field st-user-note">'+userLabel+'<textarea id="st-note-text" class="st-modal-textarea" rows="2" '+(app.canCoach?'readonly':'')+' aria-label="'+userLabel+'">'+esc(ex.note||'')+'</textarea></label>';
+
     return (
       '<div class="st-modal-bg st-note-overlay">'+
         '<section class="st-modal st-note-modal" role="dialog" aria-modal="true" aria-labelledby="st-note-title">'+
           '<header class="st-modal-heading"><h2 class="st-modal-title" id="st-note-title" tabindex="-1">'+esc(exerciseDisplayName(catalogItemById(ex.id), ex.name))+'</h2><button type="button" class="st-modal-close" onclick="ST.closeModal()" aria-label="Закрыть окно примечания">×</button></header>'+
-          '<div class="st-note-body">'+
-            '<label class="st-note-field st-coach-note">Комментарий тренера<textarea id="st-coach-note-text" class="st-modal-textarea" rows="3" '+(app.canCoach?'':'readonly')+' maxlength="20000" aria-label="Комментарий тренера">'+esc(ex.coachNote || '')+'</textarea></label>'+
-            '<label class="st-note-field st-user-note">'+(app.canCoach?"Комментарий клиента":"Ваш комментарий")+'<textarea id="st-note-text" class="st-modal-textarea" rows="5" aria-label="'+(app.canCoach?"Комментарий клиента":"Ваш комментарий")+'" >'+esc(ex.note || '')+'</textarea></label>'+
-          '</div>'+
+          '<div class="st-note-body">'+(app.canCoach?user+coach:coach+user)+'</div>'+
           '<div class="st-modal-actions">'+
             '<button type="button" class="st-modal-btn st-modal-close" onclick="ST.closeModal()">Закрыть</button>'+
             '<button type="button" class="st-modal-btn st-modal-save ed-primary-action" onclick="ST.saveNote()">Сохранить</button>'+
@@ -8020,6 +8075,7 @@ app.axisTargetSession=null;renderWithoutViewportJump();
   if(!exercise || !exercise.sets[setIndex])return;
   var set=exercise.sets[setIndex];
   if(blank(set.planReps))return;
+  const hadRecord=StrengthJournalModel.sessionHasRecord(session);
   strengthMotion.capture(index,id,setIndex);
   rememberUndo('изменение факта подхода');materializeExercise(session,exercise);
   if(StrengthJournalModel.completion(set)!=='neutral'){set.factWeight='';set.factReps='';set.completed=false;set.rpe='';}
@@ -8030,7 +8086,15 @@ app.axisTargetSession=null;renderWithoutViewportJump();
     set.completed=true;
   }
   trackGuidedFact(index,Number(set.factReps)>0);
-  scheduleSave(index);renderWithoutViewportJump();
+  scheduleSave(index);
+  if(hadRecord!==StrengthJournalModel.sessionHasRecord(session)){
+    renderWithoutViewportJump();
+    return;
+  }
+  updateEditedSet(index,exercise,setIndex,'factBoth');
+  strengthMotion.updateSet();
+  updateWorkoutNumberMetrics(session.session_id);
+  if(app.modal?.type==='workoutOverview')updateOpenWorkoutEnergy();
 },
 
 
@@ -8758,13 +8822,24 @@ app.axisTargetSession=null;renderWithoutViewportJump();
     id
   ){
 
+    if(screenHistory?.pending||app.modal?.type==='note'||!findExercise(currentWorkout().sessions[index],id))return;
     app.modal = {
       type:'note',
       returnOverview:app.modal?.type==='workoutOverview'?app.modal:null,
       sessionIndex:index,
       exerciseId:id
     };
-    render();
+    rememberModalFocus();
+    syncScreenHistory();
+    const overview=root.querySelector('.st-overview-screen');
+    if(overview)overview.inert=true;
+    // A quick reopen must not reuse the previous editor during its exit animation.
+    root.querySelector('.st-motion-host > .st-note-overlay')?.parentElement.remove();
+    root.insertAdjacentHTML('beforeend',renderModal());
+    labelControlTitles(root.lastElementChild);
+    strengthMotion.afterRender(root,null);
+    syncModalLock();
+    mountNoteViewport();
     root.querySelector('#st-note-title')?.focus({preventScroll:true});
 
   },
@@ -8780,50 +8855,30 @@ app.axisTargetSession=null;renderWithoutViewportJump();
       return;
     }
 
-    var textarea =
-      document.getElementById(
-        'st-note-text'
-      );
-
-    var ex =
-      exerciseForDisplay(
-        currentWorkout()
-          .sessions[
-            app.modal
-              .sessionIndex
-          ],
-        app.modal
-          .exerciseId
-      );
-
-    if(!ex){
-      return;
+    const index=app.modal.sessionIndex;
+    const ex=exerciseForDisplay(currentWorkout().sessions[index],app.modal.exerciseId);
+    const field=root.querySelector(':scope > .st-note-overlay textarea:not([readonly])');
+    if(!ex||!field||screenHistory?.pending)return;
+    const key=app.canCoach?'coachNote':'note';
+    if(field.value!==(ex[key]||'')){
+      rememberUndo();
+      ex[key]=field.value;
+      scheduleSave(index);
+      // A workout can be visible in both the journal and the detail view.
+      for(const card of root.querySelectorAll('article[data-session-index="'+index+'"]')){
+        if(card.dataset.exerciseId!==String(ex.id))continue;
+        const button=card.querySelector('.st-modern-comment');
+        if(!button)continue;
+        const template=document.createElement('template');
+        template.innerHTML=renderJournalNotes(index,ex);
+        const updated=template.content.firstElementChild;
+        button.className=updated.className;
+        button.replaceChildren(...updated.childNodes);
+      }
+      updateUndoButtons();
     }
-
-    rememberUndo();
-    materializeExercise(currentWorkout().sessions[app.modal.sessionIndex],ex);
-
-    ex.note =
-      textarea
-      ?
-      textarea.value
-      :
-      '';
-
-    if(app.canCoach)ex.coachNote=document.getElementById('st-coach-note-text').value;
-
-    var index =
-      app.modal
-        .sessionIndex;
-
-    app.modal = app.modal.returnOverview||null;
-
-    scheduleSave(index);
-
-    render();
-
+    closeNoteLayer();
   },
-
 
   openManager:function(){return ST.openTemplates();},
 
@@ -9414,6 +9469,7 @@ app.axisTargetSession=null;renderWithoutViewportJump();
 
 
   closeModal:async function(){
+    if(app.modal?.type==='note'){closeNoteLayer();return;}
     if(app.modal?.type==='templates'&&journalWritesPending()){
       const modal=app.modal;
       if(!await settleJournalWrites()||app.modal!==modal)return;
@@ -9634,7 +9690,7 @@ function afterRender(root,previous){
   host.animate([{opacity:1},{opacity:0}],{duration:165,easing:'ease-in',fill:'forwards'}).finished.then(()=>host.remove(),()=>host.remove());
  }
 }
-return {beforeRender,afterRender,capture,exitWalk}
+return {beforeRender,afterRender,capture,updateSet,exitWalk}
 })();
 const pickEffort=(()=>{
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
