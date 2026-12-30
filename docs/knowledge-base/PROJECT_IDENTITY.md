@@ -73,8 +73,17 @@ host как второй вход, альтернативу или «серве�
 
 ## Каналы, боты и личная связь
 
-Публичные отображаемые имена ниже проверены 03.10.2026: Telegram — `getMe` и
-`getChat`, MAX-бот — `/me`, MAX-канал — `og:title` его публичной страницы.
+Имена двух основных каналов и ботов продукта сверены 30.12.2026. В Telegram
+проверьте канал через `getChat`, бота через `getMe`. В MAX используйте
+`GET /chats/{chatId}` для канала и `GET /me` для бота. Если название канала
+уже совпадает, пропустите изменение, чтобы в истории не появилось лишнее событие.
+
+В имени бота MAX сохранены все слова из Telegram. [MAX запрещает эмодзи в названии бота](https://dev.max.ru/docs/chatbots/bots-create/create/).
+При смене имени откройте нужного бота по никнейму в [кабинете MAX](https://business.max.ru/self/chat-bots)
+и выберите «Редактировать основную информацию». После сохранения дождитесь
+статуса «Опубликован» и сверьте новое имя через `GET /me`.
+[Проверка профиля](https://dev.max.ru/docs/chatbots/bots-create/manage/) проходит отдельно от канала.
+
 Перед изменением интеграции перечитать действующую конфигурацию; отображаемое
 имя не заменяет username или адрес. Не подменять канал ботом, личным профилем
 или тестовым получателем.
@@ -82,9 +91,9 @@ host как второй вход, альтернативу или «серве�
 | Роль | Публичное имя | Адрес | Владелец действующего значения |
 |---|---|---|---|
 | Основной Telegram-канал | Сергей Воронцов 🥖 Похудение — это есть! | `https://t.me/Fitness_Talks` | Telegram `getChat`; ссылки постов — `TELEGRAM_CHANNEL_POST_BASE_URL` |
-| Основной Telegram-бот продукта | Тренер по питанию 🍌 Сергей Воронцов | `https://t.me/Fitness_Talks_bot` | Telegram `getMe`, `tg_bot_instances`, `ACCOUNT_TELEGRAM_BOT_USERNAME` |
-| Основной MAX-канал | Сергей Воронцов 🥖 Похудение — это есть! | `https://max.ru/id230409966750_biz` | Публичная страница; адрес — `MAX_CHANNEL_URL` |
-| Основной MAX-бот продукта | Тренер по питанию Сергей Воронцов | `https://max.ru/id230409966750_bot` | MAX `/me`, `MAX_BOT_USERNAME`, `ACCOUNT_MAX_BOT_USERNAME` |
+| Основной Telegram-бот продукта | Изменение питания и пищевых привычек 🍌 Сергей Воронцов | `https://t.me/Fitness_Talks_bot` | Telegram `getMe`, `tg_bot_instances`, `ACCOUNT_TELEGRAM_BOT_USERNAME` |
+| Основной MAX-канал | Сергей Воронцов 🥖 Похудение — это есть! | `https://max.ru/id230409966750_biz` | MAX `GET /chats/{chatId}`, адрес — `MAX_CHANNEL_URL` |
+| Основной MAX-бот продукта | Изменение питания и пищевых привычек Сергей Воронцов | `https://max.ru/id230409966750_bot` | MAX `/me`, `MAX_BOT_USERNAME`, `ACCOUNT_MAX_BOT_USERNAME` |
 | MAX-бот моста сообщений | Ответ из чата | `https://max.ru/id230409966750_1_bot` | `BRIDGE_MAX_BOT_TOKEN`, MAX `/me`; проверен 07.10.2026, ID `449848040` |
 | Личная связь с Сергеем для участников | Сергей Воронцов | `https://t.me/FitnessSergey` | Общий публичный подвал `backend/app/static/site-footer.js` |
 | Личная связь с Сергеем в MAX | Сергей Воронцов | `https://max.ru/u/f9LHodD0cOJjmbADdxMaO0UzEfR_55NRvOSwSuS3C6mWE5T27DPcpczbvEw` | `MAX_CONTACT_URL`, общий публичный подвал |
