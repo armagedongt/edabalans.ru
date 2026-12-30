@@ -1404,15 +1404,17 @@ def test_homepage_vsl_uses_first_player_click_and_server_analytics() -> None:
     homepage_vsl_preset = response.text.split("const homepageVslPreset = {", 1)[1].split(
         "\n  };\n  const MEDIA_PRESETS", 1
     )[0]
-    assert "https://storage.yandexcloud.net/sergey-media-private/own-projects/public-site/video/vsl-preview-64b9e8315ef7.mp4" in homepage_vsl_preset
-    assert "https://storage.yandexcloud.net/sergey-media-private/own-projects/public-site/video/vsl-full-069d7a6a44ed.mp4" in homepage_vsl_preset
+    assert "https://storage.yandexcloud.net/sergey-media-private/own-projects/public-site/video/vsl-preview-7732d9b66436.mp4" in homepage_vsl_preset
+    assert "https://storage.yandexcloud.net/sergey-media-private/own-projects/public-site/video/vsl-full-521d85c5bbeb.mp4" in homepage_vsl_preset
     assert "https://storage.yandexcloud.net/sergey-media-private/own-projects/public-site/video/anya-preview-733ed14e9a75.mp4" in media_presets
     assert "https://storage.yandexcloud.net/sergey-media-private/own-projects/public-site/video/anya-full-ffa5eb920df8.mp4" in media_presets
     anya_media_preset = media_presets.split("'anya-review': {", 1)[1].split(
         "\n    }", 1
     )[0]
     assert "volume: 0.5" in anya_media_preset
-    assert "volume: 0.5" in homepage_vsl_preset
+    assert "volume: 1" in homepage_vsl_preset
+    assert "vsl-preview-50aafade0534.mp4" in homepage_vsl_preset
+    assert "homepage-vsl-2026-09-02" in homepage_vsl_preset
     assert "previewVideo.volume = mediaPreset.volume ?? 1;" in response.text
     assert "volumeSlider.value = String(video.volume);" in response.text
     assert "previewVideo.addEventListener('ended'" in response.text
