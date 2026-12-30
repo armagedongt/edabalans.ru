@@ -7,7 +7,11 @@ try {
   let destination = 'https://max.ru/id230409966750_biz';
   const page = await browser.newPage();
   const maxEvents=[];
-  await page.addInitScript(() => {window.WebApp={initData:'signed-MAX-U-AbCd',initDataUnsafe:{start_param:'U-AbCd'},ready(){},openMaxLink(url){window.openedMax=url;}};});
+  await page.addInitScript(() => {
+    const code = new URLSearchParams(location.search).get('testCode') ?? 'U-AbCd';
+    window.WebApp = {initData:'signed-MAX-' + code, initDataUnsafe:{start_param:code},
+      ready(){}, openMaxLink(url){window.openedMax=url;}};
+  });
   await page.route('**/*', async route => {
     const path=new URL(route.request().url()).pathname;
     if(path==='/max-app') return route.fulfill({contentType:'text/html',body:asset('max-app.html')});
@@ -28,6 +32,23 @@ try {
     await page.reload();
     await page.waitForFunction(target=>window.openedMax===target,post);
     assert.equal(await page.locator('#open-post').getAttribute('href'),post);
+  }
+  for (const code of ['7k6m', '0001', 'egq2dp', 'pk']) {
+    await page.goto('https://example.test/max-app?testCode=' + code);
+    await page.waitForFunction(target => window.openedMax === target, destination, {timeout:3000});
+    assert.equal(await page.locator('#open-post').getAttribute('href'), destination);
+    assert(maxEvents.some(e => e.init_data === 'signed-MAX-' + code && !e.event));
+  }
+  for (const code of ['', 'abcde', 'dqs']) {
+    await page.goto('https://example.test/max-app?testCode=' + code);
+    const selector = code === 'dqs' ? '[data-edabalans-app="dqs"]' : '.max-app-home';
+    assert.equal(await page.locator(selector).count(), 1);
+    assert.equal(await page.evaluate(() => window.openedMax), undefined);
+    if (!code) {
+      await page.locator('[data-max-app="account"]').click();
+      await page.waitForSelector('[data-edabalans-app="account"]', {timeout:3000});
+      assert.equal(await page.evaluate(() => window.openedMax), undefined);
+    }
   }
   await page.close();
 

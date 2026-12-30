@@ -50,7 +50,7 @@
         query.get('startapp') ||
         ''
       );
-      if (/^(?:U[A-Za-z0-9_-]+|site|ig|yt|th|pk|dz|vk|tt|ya|[a-z0-9]{6})$/.test(payload) && !allowed[payload.toLowerCase()] && !query.get('app')) {
+      if (/^(?:U[A-Za-z0-9_-]+|site|ig|yt|th|pk|dz|vk|tt|ya|[a-z0-9]{4}|[a-z0-9]{6})$/.test(payload) && !allowed[payload.toLowerCase()] && !query.get('app')) {
         entryFooter.hidden = false;
         var channelLoader = document.createElement('script');
         channelLoader.src = '/apps/channel-bridge/max.js';
