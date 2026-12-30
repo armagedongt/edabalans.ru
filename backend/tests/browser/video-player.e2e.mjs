@@ -356,7 +356,14 @@ try {
     visibility(false)
   })
   await advance(4.5)
-  assert.equal(await preview.page.locator('.mvp__mini-track .mvp__progress-fill').evaluate(el => el.style.width), '4.5%')
+  // The visual scale is shared. The media clock and event times below stay real.
+  const scales = await preview.page.evaluate(() => ({
+    inline: document.querySelector('.mvp__progress .mvp__progress-fill').style.width,
+    mini: document.querySelector('.mvp__mini-track .mvp__progress-fill').style.width,
+  }))
+  assert.equal(scales.mini, scales.inline)
+  assert.ok(Math.abs(parseFloat(scales.mini) - 5.77208) < 0.0001)
+  assert.equal(await hero.evaluate(video => video.currentTime), 4.5)
   await hero.tap({position:{x:60,y:120}})
   assert.equal(await hero.evaluate(video => video.paused), false)
   const lastProgress = preview.page.waitForResponse(response => {
@@ -628,7 +635,7 @@ try {
     })
     assert.equal(result.time, seekable ? 25 : 50)
     if (seekable) assert.equal(result.shown, 50)
-    else assert.ok(result.shown > 50)
+    else assert.ok(Math.abs(result.shown - 56.52174) < 0.0001)
     assert.equal(profile.payloads.some(payload => payload.event === 'video_complete'), false, 'Seeking must not mark the video watched')
     if (seekable || context === 'homepage-vsl') {
       const completed = profile.page.waitForResponse(response => response.request().postDataJSON()?.event === 'video_complete')
