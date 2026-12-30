@@ -160,17 +160,39 @@ const fixture = '<style>body{margin:0}header{position:fixed;top:0;height:60px;ba
     }
     {
       const {page,context}=await setup();
+      await page.clock.runFor(4100);
+      await page.evaluate(()=>document.querySelector("#section-3").scrollIntoView());
+      await flush(page);
+      await page.clock.runFor(5100);
+      await page.evaluate(()=>document.querySelector("#section-1").scrollIntoView());
+      await flush(page);
+      await page.clock.runFor(2100);
+      await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+      const snap=(await events(page)).filter(e=>e.event_type===prefix+"session").at(-1);
+      const split=snap.heading_seconds;
+      assert(split["section-1"]>=6 && split["section-3"]>=5);
+      assert(!split["section-2"],"Skipped text has no dwell time");
+      assert(Object.values(split).reduce((a,b)=>a+b,0)<=snap.active_seconds);
+      await context.close();passed++;
+    }
+    {
+      const {page,context}=await setup();
       await page.clock.runFor(30000);
       await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
       await page.clock.runFor(120000);
       await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
       let summaries=(await events(page)).filter(e=>e.event_type===prefix+"session");
       assert.equal(summaries.at(-1).active_seconds,30,"Background time excluded");
+      const firstSplit = summaries.at(-1).heading_seconds;
+      assert.deepEqual(Object.keys(firstSplit), ["section-1"]);
+      assert(firstSplit["section-1"] >= 29 && firstSplit["section-1"] <= 30);
       await page.evaluate(()=>{window.dispatchEvent(new Event("pageshow"));window.dispatchEvent(new Event("focus"));});
       await page.clock.runFor(120000);
       await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
       summaries=(await events(page)).filter(e=>e.event_type===prefix+"session");
       assert.equal(summaries.at(-1).active_seconds,90,"After one idle minute the timer stops");
+      assert(summaries.at(-1).heading_seconds["section-1"] <= 90);
+      assert(summaries.at(-1).heading_seconds["section-1"] >= 89);
       assert.equal((await events(page)).filter(e=>e.event_type===prefix+"active_60").length,1);
       const n=summaries.length;
       await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));

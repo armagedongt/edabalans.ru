@@ -153,3 +153,23 @@ def test_homepage_sections_attach_to_existing_visitor_without_filling_skipped_se
         assert seen[0].metadata_json["section_id"] == "pricing"
         assert seen[0].metadata_json["scroll_percent"] == 65
     app.dependency_overrides.clear()
+
+
+def test_live_header_pricing_links_are_reported_separately():
+    client, factory = make_client()
+    try:
+        page = client.get("/preview/homepage-release-candidate")
+        assert page.status_code == 200
+        session = body()
+        for key in ("pricing_header", "pricing_sticky", "pricing_nav_menu"):
+            assert page.text.count(f'data-analytics-cta="{key}"') == 1
+            event = {**session, "event": "cta_click", "section_id": key}
+            for _ in range(2):
+                assert client.post("/api/public/homepage-analytics", json=event).is_success
+        with factory() as db:
+            assert set(db.scalars(select(PublicHomepageEvent.section_id))) == {
+                "pricing_header", "pricing_sticky", "pricing_nav_menu"
+            }
+            assert db.query(PublicHomepageEvent).count() == 3
+    finally:
+        app.dependency_overrides.clear()

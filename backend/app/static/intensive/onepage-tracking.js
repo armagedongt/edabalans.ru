@@ -35,6 +35,15 @@
     .filter(node => !node.closest(".intensive-masterclass-offer") &&
       !node.querySelector(blockSelector) && (node.compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING))
     .map(node => ({node, length: node.textContent.trim().length, ranges: []}));
+  // Assign each text block once. Text before the first heading has no section.
+  const headingIds = new Map(headings.map(h => [h.node, h.id]));
+  const headingMs = new Map();
+  let currentHeading = null;
+  let previousHeading = null;
+  for (const block of blocks) {
+    previousHeading = headingIds.get(block.node) || previousHeading;
+    block.heading = previousHeading;
+  }
   const total = blocks.reduce((sum, block) => sum + block.length, 0);
   let activeMs = 0, coverage = 0, maxDepth = 0, frame = 0;
   let lastTick = performance.now(), lastActivity = lastTick;
@@ -113,7 +122,13 @@
   }
   function accountTime() {
     const now = performance.now();
-    if (foreground && !suspended && !contentsOpen()) activeMs += Math.max(0, Math.min(now, lastActivity + 60000) - lastTick);
+    if (foreground && !suspended && !contentsOpen()) {
+      const elapsed = Math.max(0, Math.min(now, lastActivity + 60000) - lastTick);
+      activeMs += elapsed;
+      if (currentHeading && !awaitingReadingInput) {
+        headingMs.set(currentHeading, (headingMs.get(currentHeading) || 0) + elapsed);
+      }
+    }
     lastTick = now;
     if (activeMs >= 60000) track("intensive_onepage_active_60", {}, "active60");
   }
@@ -124,10 +139,20 @@
     if (document.hidden || !document.hasFocus() || suspended || contentsOpen() || awaitingReadingInput) return;
     const top = Math.max(0, header ? header.getBoundingClientRect().bottom : 0);
     const bottom = window.innerHeight;
+    accountTime();
+    const visible = new Map();
     for (const block of blocks) {
       const rect = block.node.getBoundingClientRect();
       if (rect.height <= 0 || rect.bottom <= top || rect.top >= bottom) continue;
+      const height = Math.min(rect.bottom, bottom) - Math.max(rect.top, top);
+      visible.set(block.heading, (visible.get(block.heading) || 0) + height);
       mergeRange(block, Math.max(0, (top - rect.top) / rect.height), Math.min(1, (bottom - rect.top) / rect.height));
+    }
+    // One interval belongs to at most one section, even across a boundary.
+    currentHeading = null;
+    let largest = 0;
+    for (const [heading, height] of visible) {
+      if (height > largest) { largest = height; currentHeading = heading; }
     }
     const viewed = blocks.reduce((sum, block) => sum + block.length * block.ranges.reduce((n, range) => n + range[1] - range[0], 0), 0);
     coverage = total ? Math.min(100, viewed / total * 100) : 0;
@@ -158,8 +183,11 @@
   function activity() { accountTime(); lastActivity = performance.now(); }
   function reportSession() {
     accountTime();
-    const next = JSON.stringify(summary());
-    if (checkpoint !== next) { checkpoint = next; track("intensive_onepage_session"); }
+    const heading_seconds = Object.fromEntries([...headingMs]
+      .filter(([, ms]) => ms >= 1000)
+      .map(([id, ms]) => [id, Math.floor(ms / 1000)]));
+    const next = JSON.stringify({...summary(), heading_seconds});
+    if (checkpoint !== next) { checkpoint = next; track("intensive_onepage_session", {heading_seconds}); }
   }
   function navigation() {
     const nav = performance.getEntriesByType("navigation")[0];

@@ -973,3 +973,34 @@ html.site-menu-open .homepage-layout .desktop-header {transform:translateY(-100%
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
  .homepage-layout :is(.reviews-featured__item,.reviews-wall__item):is(:hover,:focus-visible) img {scale:1.027}
 }
+/* Size both floating players against the available margin of the reading column. */
+@media(min-width:768px) {
+ .homepage-layout .floating-vsl.is-visible {
+   --rail: calc((100vw - var(--content-frame)) / 2 - 8px);
+   --dock-gap: clamp(5px, calc(var(--rail) - 184px), 16px);
+   --mini-width: min(clamp(72px, calc(var(--rail) - var(--dock-gap) - 12px), 172px), 35.7dvh);
+   left:max(var(--dock-gap),env(safe-area-inset-left));
+   bottom:max(var(--dock-gap),var(--notice-clearance,0px),env(safe-area-inset-bottom),min(var(--end-clearance,0px),100dvh - var(--mini-width) * 16 / 9 - 74px));
+ }
+}
+.homepage-layout .floating-vsl:not(.is-visible) .site-player {
+ box-shadow:0 4px 11px -4px #12334b30,0 20px 42px -15px #1a55784a;
+}
+.homepage-layout .floating-vsl.is-visible .site-player {
+ box-shadow:0 3px 8px -2px #122c4240,0 12px 26px -7px #103d5a55;
+}
+.homepage-layout .anya-controls button {
+ display:grid;place-items:center;width:44px;height:44px;
+ border:1px solid #cde7f5;border-radius:50%;background:#fff;color:#118ed8;
+ box-shadow:0 4px 12px -5px #134e7540;
+ transition:background .16s ease, box-shadow .16s ease;
+}
+.homepage-layout .anya-controls button:focus-visible {outline:3px solid #118ed8;outline-offset:3px}
+@media(hover:hover) {
+ .homepage-layout .anya-controls button:hover {background:#e8f7ff;box-shadow:0 5px 14px -5px #134e7560}
+}
+@media(prefers-reduced-motion:reduce) {
+ .homepage-layout .anya-controls button {transition:none}
+}
+
+.homepage-layout .anya-controls button:first-child svg {transform:rotate(180deg)}

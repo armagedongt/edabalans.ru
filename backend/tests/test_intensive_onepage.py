@@ -347,6 +347,12 @@ def test_personal_reading_tracks_each_opening_and_updates_percent_without_trusti
                 result = client.post('/api/intensive/events', json={**base, 'event_type':'intensive_onepage_'+kind})
                 assert result.status_code == 200, result.text
         progress = {**base, 'event_type':'intensive_onepage_progress'}
+        for invalid in ([], {'forged': 3}, {'section-1': True}, {'section-1': -1},
+                        {'section-1': 1.5}, {'section-1': 10, 'section-2': 6}):
+            assert client.post('/api/intensive/events', json={**progress, 'heading_seconds':invalid}).status_code == 422
+        times = {'section-1': 11, 'section-2': 4}
+        assert client.post('/api/intensive/events', json={**progress, 'heading_seconds':times}).status_code == 200
+        assert client.post('/api/intensive/events', json={**progress, 'heading_seconds':{'section-2':15}}).status_code == 200
         assert client.post('/api/intensive/events', json={**progress, 'viewed_percent':47, 'active_seconds':60, 'furthest_heading_id':'section-3'}).status_code == 200
         assert client.post('/api/intensive/events', json=progress).status_code == 200
         assert client.post('/api/intensive/events', json={**progress, 'active_seconds':60, 'furthest_heading_id':'section-1'}).status_code == 200
@@ -364,6 +370,7 @@ def test_personal_reading_tracks_each_opening_and_updates_percent_without_trusti
             snapshot = next(row for row in rows if row.event_type == 'intensive_onepage_progress')
             assert snapshot.details['viewed_percent'] == 47
             assert snapshot.details['active_seconds'] == 90
+            assert snapshot.details['heading_seconds'] == times
             assert snapshot.details['furthest_heading_id'] == 'section-3'
             assert all(row.user_id == user.id and row.details['platform'] == 'telegram' for row in rows)
             assert all(row.details['heading_title'] == headings['section-1'] for row in rows)

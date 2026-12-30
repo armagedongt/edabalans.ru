@@ -58,9 +58,10 @@ CTA_IDS = (
     "pricing_program_overlay",
 )
 LEGACY_SECTION_IDS = {"result_21_days"}
+HEADER_CTA_IDS = ("pricing_header", "pricing_sticky")
 LEGACY_CTA_IDS = {"pricing_nav_desktop", "pricing_nav_mobile"}
 ALLOWED_SECTION_IDS = {*SECTION_IDS, *LEGACY_SECTION_IDS}
-ALLOWED_CTA_IDS = {*CTA_IDS, *LEGACY_CTA_IDS}
+ALLOWED_CTA_IDS = {*CTA_IDS, *HEADER_CTA_IDS, *LEGACY_CTA_IDS}
 ALLOWED_TARGET_IDS = {"page_open", *ALLOWED_SECTION_IDS, *ALLOWED_CTA_IDS}
 RATE_WINDOW_SECONDS = 60
 MAX_EVENTS_PER_WINDOW = 80
@@ -203,6 +204,6 @@ def public_homepage_analytics_summary(
         ],
         "ctas": [
             {"id": cta_id, "sessions": int(counts.get(("cta_click", cta_id), 0))}
-            for cta_id in (*CTA_IDS, *sorted(LEGACY_CTA_IDS))
+            for cta_id in (*CTA_IDS, *HEADER_CTA_IDS, *sorted(LEGACY_CTA_IDS))
         ],
     }

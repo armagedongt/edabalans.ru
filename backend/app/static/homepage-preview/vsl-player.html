@@ -378,7 +378,7 @@ html:root{scrollbar-gutter:auto}
 #modular-video-player.mvp--controls-hidden .mvp__big-play{visibility:hidden}
 #modular-video-player .mvp__mini-track{display:none}
 #modular-video-player.mvp--floating:not(:fullscreen) .mvp__mini-track{
-  display:block;position:absolute;inset:auto 9px 3px;height:4px;border-radius:4px;overflow:hidden;
+  display:block;position:absolute;inset:auto 0 3px;height:4px;border-radius:0;overflow:hidden;
   background:rgba(15,35,48,.38);pointer-events:none;z-index:9;
 }
 #modular-video-player.mvp--floating:not(:fullscreen) .mvp__mini-track .mvp__progress-fill{height:100%;background:#27aff5}
@@ -545,7 +545,7 @@ html:root{scrollbar-gutter:auto}
   /* Внешний плеер показывает плавный опережающий прогресс. Видео при этом
      идёт с реальной скоростью и не перематывается. */
   const PROGRESS_CONFIG = {
-    boost: 7
+    boost: 0.3
   };
 
   /* Варианты качества. Для каждого дополнительного качества укажи прямую ссылку.
@@ -762,18 +762,12 @@ html:root{scrollbar-gutter:auto}
   function updateProgress(){
     const d = logicalDuration();
     const t = video.currentTime || 0;
-    const percent = d > 0 && Number.isFinite(d) ? Math.min(100, t / d * 100) : 0;
-    miniProgressFill.style.width = percent + '%';
-
+    const ratio = Number.isFinite(d) && d > 0 ? t / d : 0;
+    const width = visualProgress(ratio) * 100 + '%';
+    miniProgressFill.style.width = width;
+    progressFill.style.width = width;
     current.textContent = formatTime(t);
     duration.textContent = Number.isFinite(d) ? formatTime(d) : '0:00';
-
-    if(Number.isFinite(d) && d > 0){
-      const realRatio = Math.max(0, Math.min(1, t / d));
-      const shownRatio = visualProgress(realRatio);
-      progressFill.style.width = `${shownRatio * 100}%`;
-    }
-
   }
 
   let analyticsApi = { markEngaged(){}, trackTimeUpdate(){} };
@@ -1022,7 +1016,9 @@ html:root{scrollbar-gutter:auto}
 
   function setFloatingPresentation(floating){
     if (floating !== root.classList.contains('mvp--floating')) clearFeedback();
-    if (soundEngaged && !video.paused) analyticsApi.trackTimeUpdate(video);
+    // On immediate dismiss, the pause event can arrive after this message.
+    // Charge its last sample to the previous presentation before switching.
+    if (soundEngaged) analyticsApi.trackTimeUpdate(video, true);
     root.classList.toggle('mvp--floating', floating);
     analyticsApi.setMini?.(isMiniPlayer());
     analyticsApi.flush?.();

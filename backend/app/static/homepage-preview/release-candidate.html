@@ -1293,9 +1293,9 @@
   </script>
   <header class="desktop-header">
       <a class="desktop-wordmark" href="/" aria-label="Похудение — это есть.рф, главная"><img class="desktop-brand-icon" src="/preview/homepage-mobile/favicon-no-outline.png" alt=""><span class="desktop-wordmark__name">ПОХУДЕНИЕ — ЭТО ЕСТЬ.РФ</span></a>
-      <a class="hero-pricing-cta pinned-action" href="#pricing" inert><span class="cta-arrow" aria-hidden="true">→</span><span>Начать прямо сейчас</span><span class="cta-hand" aria-hidden="true"><svg width="26" height="28" viewBox="0 0 28 30" fill="#fff" stroke="#743111" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"><path d="M9 16V4.8a2.1 2.1 0 0 1 4.2 0v7.1a2.1 2.1 0 0 1 4.15.3v.9a2 2 0 0 1 4 .45v1a1.95 1.95 0 0 1 3.9.4v4.6c0 3.4-2.3 5.1-2.7 8.3H10c-.6-2.3-2.3-4.1-4-6.2l-3.1-4a2.2 2.2 0 0 1 3.2-3L9 17z"/><path d="M13.2 12v3m4.2-2v3m4-2v3" fill="none"/></svg></span></a>
+      <a data-analytics-cta="pricing_sticky" class="hero-pricing-cta pinned-action" href="#pricing" inert><span class="cta-arrow" aria-hidden="true">→</span><span>Начать прямо сейчас</span><span class="cta-hand" aria-hidden="true"><svg width="26" height="28" viewBox="0 0 28 30" fill="#fff" stroke="#743111" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"><path d="M9 16V4.8a2.1 2.1 0 0 1 4.2 0v7.1a2.1 2.1 0 0 1 4.15.3v.9a2 2 0 0 1 4 .45v1a1.95 1.95 0 0 1 3.9.4v4.6c0 3.4-2.3 5.1-2.7 8.3H10c-.6-2.3-2.3-4.1-4-6.2l-3.1-4a2.2 2.2 0 0 1 3.2-3L9 17z"/><path d="M13.2 12v3m4.2-2v3m4-2v3" fill="none"/></svg></span></a>
       <nav class="homepage-header-nav" aria-label="Быстрые переходы">
-        <a href="#pricing">Выбрать тариф</a>
+        <a data-analytics-cta="pricing_header" href="#pricing">Выбрать тариф</a>
         <a href="/lk">Личный кабинет</a>
         <details class="homepage-header-contacts">
           <summary>Контакты</summary>
@@ -1317,7 +1317,7 @@
           <a href="#voice-reviews">Голосовые отзывы</a>
           <a href="#before-after">До и после Мастер-класса</a>
           <a href="#experience-proof-title">Мой опыт</a>
-          <a href="#pricing">Тарифы и цены</a>
+          <a data-analytics-cta="pricing_nav_menu" href="#pricing">Тарифы и цены</a>
           <a href="#homepage-consultation-title">Как проходит консультация</a>
           <a href="#anya-story-title">Что случилось с Аней</a>
           <a href="#faq-title">Важные вопросы</a>
@@ -1981,7 +1981,7 @@
       width: 15px;
       height: 15px;
       flex: 0 0 15px;
-      border: 2px solid #e83e35;
+      border: 2px solid currentColor;
       border-radius: 50%;
     }
 
@@ -1992,7 +1992,7 @@
       left: 50%;
       width: 2px;
       border-radius: 999px;
-      background: #e83e35;
+      background: currentColor;
       content: '';
       transform-origin: 50% 100%;
     }
@@ -2780,11 +2780,10 @@
       cursor: pointer;
     }
 
-    /* В билетике остаётся только каноническое значение скидки из pricing API. */
-    #edb-pricing-neurozeh-v1 .edb-pricing-discount-icon,
+    /* Часы — значок на денежной скидке базового тарифа, без срока окончания. */
     #edb-pricing-neurozeh-v1 .edb-pricing-discount-label,
     #edb-pricing-neurozeh-v1 .edb-pricing-discount-saving { display:none!important; }
-    #edb-pricing-neurozeh-v1 .edb-pricing-discount-ticket { gap:0; padding-inline:10px; }
+    #edb-pricing-neurozeh-v1 .edb-pricing-discount-ticket { gap:5px; padding-inline:10px; }
     #edb-pricing-neurozeh-v1 .edb-pricing-discount-ticket strong { white-space:nowrap; }
     #edb-pricing-neurozeh-v1 .edb-pricing-button:hover,
     #edb-pricing-neurozeh-v1 .edb-pricing-button:focus-visible { transform:rotate(-1deg) translateY(-2px); }

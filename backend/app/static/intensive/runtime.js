@@ -352,47 +352,15 @@
     setInterval(render, 1000);
   }
 
-  async function setupDayOffer(serverState) {
-    if (day !== 4 || !serverState.identified) return;
-    const links = Array.from(document.querySelectorAll(".masterclass-cta"));
-    if (!links.length) return;
-    let activationPromise = null;
-    let offerTarget = null;
-    async function activate() {
-      if (offerTarget) return offerTarget;
-      if (activationPromise) return activationPromise;
-      activationPromise = (async () => {
-        const response = await fetch("/api/intensive/offer-token", {credentials: "same-origin", headers: {Accept: "application/json"}});
-        if (!response.ok) throw new Error(`offer ${response.status}`);
-        const offer = await response.json();
-        await window.EdabalansBrowserJourney?.ready;
-        const target = new URL(MASTERCLASS_URL, location.href);
-        target.searchParams.set("intensive_offer", offer.token);
-        const destination = addAttribution(target.href);
-        offerTarget = window.EdabalansBrowserJourney?.decorate(destination) || destination;
-        links.forEach((link) => {
-          link.removeAttribute("aria-disabled");
-          link.href = offerTarget;
-        });
-        return offerTarget;
-      })();
-      try {
-        return await activationPromise;
-      } finally {
-        activationPromise = null;
-      }
-    }
-    links.forEach((link) => {
+  function setupDayFourLink() {
+    if (day !== 4) return;
+    document.querySelectorAll(".masterclass-cta").forEach((link) => {
       link.href = addAttribution(MASTERCLASS_URL);
-      link.addEventListener("click", async (event) => {
+      link.addEventListener("click", (event) => {
+        if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        link.setAttribute("aria-disabled", "true");
-        try {
-          const target = await activate();
-          navigateAfterGoal(target, "intensive_masterclass_click", {offer_id: "intensive-day4-1000", target_url: MASTERCLASS_URL});
-        } catch (_error) {
-          link.removeAttribute("aria-disabled");
-        }
+        const target = window.EdabalansBrowserJourney?.decorate(link.href) || link.href;
+        navigateAfterGoal(target, "intensive_masterclass_click", {target_url: MASTERCLASS_URL});
       });
     });
   }
@@ -464,7 +432,7 @@
     setupNextDay(serverState);
     setupVideoAnalytics();
     setupPageProgress();
-    await setupDayOffer(serverState);
+    setupDayFourLink();
     if (day) {
       goal("intensive_day_open", {day, entry: entrySource});
       clientState.lastPage = `day-${day}`;

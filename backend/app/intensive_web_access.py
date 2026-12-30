@@ -33,7 +33,6 @@ SESSION_MAX_AGE = 2 * 365 * 24 * 60 * 60
 ACCESS_TOKEN_TTL = timedelta(days=100 * 365)
 CHECKOUT_SOURCE_CONTEXT_TTL = timedelta(hours=2)
 DAY_DELAY = timedelta(hours=23)
-OFFER_DURATION = timedelta(hours=72)
 OFFER_STAGE_CODE = "intensive_day4_discount"
 OFFER_CODE = "intensive-day4-1000"
 OFFER_DISCOUNT = 1000
@@ -361,6 +360,17 @@ def record_client_event(
             raise ValueError("intensive reading has not started")
         safe_details = {"client_event_id": event_id, "platform": platform, "page_key": "intensive-onepage",
                         "article_revision": revision, "visit_id": visit_id, **metrics}
+        if event_type == "intensive_onepage_progress" and "heading_seconds" in details:
+            times = details["heading_seconds"]
+            if (
+                not isinstance(times, dict)
+                or len(times) > len(headings)
+                or any(key not in headings or type(value) is not int or value < 0
+                       for key, value in times.items())
+                or sum(times.values()) > metrics["active_seconds"]
+            ):
+                raise ValueError("invalid intensive heading times")
+            safe_details["heading_seconds"] = times
         if heading_id is not None:
             safe_details.update(heading_id=heading_id, heading_title=headings[heading_id])
         if furthest_id is not None:
@@ -388,6 +398,15 @@ def record_client_event(
                 old_furthest = previous.get("furthest_heading_id")
                 if old_furthest and (furthest_id is None or list(headings).index(old_furthest) > list(headings).index(furthest_id)):
                     safe_details.update(furthest_heading_id=old_furthest, furthest_heading_title=headings[old_furthest])
+                # Older clients and threshold snapshots may omit the section split.
+                prior_times = previous.get("heading_seconds")
+                if prior_times:
+                    merged = dict(prior_times)
+                    for key, value in safe_details.get("heading_seconds", {}).items():
+                        merged[key] = max(value, merged.get(key, 0))
+                    safe_details["heading_seconds"] = (
+                        merged if sum(merged.values()) <= metrics["active_seconds"] else prior_times
+                    )
                 for name in metrics:
                     safe_details[name] = max(metrics[name], previous.get(name, 0))
                 event.details = safe_details
@@ -534,41 +553,6 @@ def offer_for_user(db: Session, user_id: uuid.UUID) -> UserOffer | None:
             UserOffer.stage_code == OFFER_STAGE_CODE,
         )
     )
-
-
-def ensure_offer_for_user(
-    db: Session,
-    user_id: uuid.UUID,
-    *,
-    now: datetime | None = None,
-) -> UserOffer | None:
-    """Start the day-four offer only after the participant reaches its CTA."""
-    if db.get(User, user_id, with_for_update=True) is None:
-        return None
-    if 4 not in progress_rows(db, user_id):
-        return None
-    offer = offer_for_user(db, user_id)
-    if offer is not None:
-        return offer
-    current = aware_utc(now or datetime.now(timezone.utc))
-    offer = UserOffer(
-        user_id=user_id,
-        stage_code=OFFER_STAGE_CODE,
-        started_at=current,
-        expires_at=current + OFFER_DURATION,
-        status="active",
-        snapshot={"offer_id": OFFER_CODE, "discount_amount": OFFER_DISCOUNT},
-    )
-    db.add(offer)
-    db.flush()
-    course_event(
-        db,
-        user_id,
-        "offer:day4:received",
-        "intensive_discount_received",
-        details={"offer_id": OFFER_CODE, "discount_amount": OFFER_DISCOUNT},
-    )
-    return offer
 
 
 def open_day(

@@ -29,32 +29,23 @@ try {
   }))
   await page.route(`${baseUrl}/api/intensive/offer-token`, route => {
     offerRequests += 1
-    return route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        ok: true,
-        offer_id: 'intensive-day4-1000',
-        discount_amount: 1000,
-        expires_at: '2099-01-01T00:00:00Z',
-        token: 'offer-scroll-test',
-      }),
-    })
+    return route.fulfill({status:404})
   })
   await page.route(`${baseUrl}/api/intensive/events`, route => route.fulfill({
     contentType: 'application/json',
     body: JSON.stringify({ok: true}),
   }))
-  await page.route('https://xn-----jlceacr3bggd8ajed5a6kl.xn--p1ai/**', route => route.fulfill({
+  await page.route(`${baseUrl}/?*`, route => route.fulfill({
     contentType: 'text/html',
     body: '<!doctype html><title>Masterclass checkout target</title>',
   }))
 
-  await page.goto(`${baseUrl}/intensive/day-4`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${baseUrl}/intensive/day-4?utm_source=codex&utm_medium=qa`, { waitUntil: 'domcontentloaded' })
   const cta = page.locator('.masterclass-cta')
   await cta.waitFor({state: 'attached'})
   await page.waitForFunction(() => {
     const value = document.querySelector('.masterclass-cta')?.href
-    return value?.includes('/#pricing') && !value.includes('intensive_offer=')
+    return value?.endsWith('#pricing') && !value.includes('intensive_offer=')
   })
   await page.waitForTimeout(250)
   if (offerRequests !== 0) {
@@ -68,18 +59,20 @@ try {
   }
 
   await Promise.all([
-    page.waitForURL(url => url.href.includes('intensive_offer=offer-scroll-test')),
+    page.waitForURL(url => url.pathname === '/' && url.hash === '#pricing'),
     cta.click(),
   ])
   const href = page.url()
   if (new URL(href).origin !== new URL(baseUrl).origin) {
     throw new Error(`Day-four CTA escaped the current origin: ${href}`)
   }
-  if (offerRequests !== 1) {
-    throw new Error(`Offer endpoint called an unexpected number of times: ${offerRequests}`)
+  const target = new URL(href)
+  if (offerRequests !== 0 || target.searchParams.has('intensive_offer')) {
+    throw new Error('Retired offer requested or added to the link')
   }
-  if (!href?.includes('/?intensive_offer=offer-scroll-test') || !href?.endsWith('#pricing')) {
-    throw new Error(`Day-four CTA does not target discounted same-origin homepage: ${href}`)
+  if (target.searchParams.get('utm_source') !== 'codex' ||
+      target.searchParams.get('visitor_transfer') !== 'day4-visitor-carrier') {
+    throw new Error('Attribution lost on the way to pricing')
   }
 } finally {
   await browser.close()

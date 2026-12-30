@@ -1313,7 +1313,11 @@ def test_homepage_vsl_uses_first_player_click_and_server_analytics() -> None:
     response = client.get("/preview/homepage-mobile/vsl-player.html")
 
     assert response.status_code == 200
-    assert "boost: 7" in response.text
+    assert "boost: 0.3" in response.text
+    assert "const width = visualProgress(ratio) * 100" in response.text
+    assert "miniProgressFill.style.width = width" in response.text
+    assert "progressFill.style.width = width" in response.text
+    assert "inset:auto 0 3px;height:4px" in response.text
     assert "endpoint: '/api/public/video-analytics'" in response.text
     assert "previewVideo.currentTime = 0" in response.text
     assert "analyticsApi.markEngaged()" in response.text

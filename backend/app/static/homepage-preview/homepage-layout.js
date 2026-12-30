@@ -17,7 +17,8 @@
  const brand = find('.desktop-wordmark');
  const menuButton = find('[data-site-menu-toggle]');
  const marker = find('.cta-marker');
- const approach = find('#approach-title');
+ const thirdCard = find('.homepage-program__list > .homepage-program__card:nth-child(3)');
+ const ctaTrigger = thirdCard?.querySelector('.homepage-program__topic-list') || thirdCard || marker;
  const pinned = find('.pinned-action');
 
  const desktop = matchMedia('(min-width: 900px)');
@@ -80,7 +81,8 @@
    pinned.inert=!fixed||open;
  }
  const stick = () => {
-    const fixed = (approach || marker).getBoundingClientRect().bottom <= header.offsetHeight;
+    const box = ctaTrigger.getBoundingClientRect();
+    const fixed = box.top + box.height / 2 <= window.innerHeight / 2;
     syncTop();
     if (header.classList.contains('is-cta') === fixed) return;
     header.classList.toggle('is-cta',fixed);
@@ -92,6 +94,7 @@
  window.addEventListener('resize',stick);
  const sizes = new ResizeObserver(stick);
  sizes.observe(document.body);
+ sizes.observe(ctaTrigger);
  readingAreas.forEach(area => sizes.observe(area));
  docks.forEach(dock => sizes.observe(dock));
  document.fonts?.ready.then(stick);
@@ -193,7 +196,8 @@
    root.before(box);
    const bar = document.createElement('div');
    bar.className='anya-controls';
-   bar.innerHTML='<button type="button" aria-label="Предыдущий слайд">←</button><span aria-live="polite"></span><button type="button" aria-label="Следующий слайд">→</button>';
+   const arrow = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
+   bar.innerHTML=`<button type="button" aria-label="Предыдущий слайд">${arrow}</button><span aria-live="polite"></span><button type="button" aria-label="Следующий слайд">${arrow}</button>`;
    box.append(...slides,bar);
    let pos=0;
    function show(i) {

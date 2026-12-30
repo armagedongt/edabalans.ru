@@ -21,7 +21,7 @@ from app.intensive_web_access import (  # noqa: E402
     access_token_row,
     create_offer_token,
     day_unlocked,
-    ensure_offer_for_user,
+    OFFER_STAGE_CODE,
     issue_access_token,
     mark_assignment_opened,
     offer_for_user,
@@ -31,7 +31,7 @@ from app.intensive_web_access import (  # noqa: E402
     state_payload,
 )
 from app.main import app  # noqa: E402
-from app.models import AttributionEvent, CourseEvent, CourseStageProgress, User  # noqa: E402
+from app.models import AttributionEvent, CourseEvent, CourseStageProgress, User, UserOffer  # noqa: E402
 
 
 SECRET = "intensive-test-secret"
@@ -186,7 +186,7 @@ def test_personal_day_link_opens_exact_scheduled_day_without_prior_progress() ->
     app.dependency_overrides.clear()
 
 
-def test_progress_is_durable_and_offer_starts_only_at_day_four_cta() -> None:
+def test_progress_is_durable_without_day_four_promotion() -> None:
     _, factory = make_client()
     user = create_user(factory)
     started = datetime(2026, 9, 4, 8, 0, tzinfo=timezone.utc)
@@ -203,15 +203,11 @@ def test_progress_is_durable_and_offer_starts_only_at_day_four_cta() -> None:
         assert open_day(db, user.id, 4, now=started + timedelta(hours=69)) is not None
         assert offer_for_user(db, user.id) is None
         assert db.scalar(select(func.count(CourseEvent.id))) == 7
-        assert ensure_offer_for_user(db, user.id, now=started + timedelta(hours=69)) is not None
-        offer = offer_for_user(db, user.id)
-        assert offer is not None
-        assert offer.snapshot["discount_amount"] == OFFER_DISCOUNT
         payload = state_payload(db, user.id, "telegram", now=started + timedelta(hours=69))
         assert payload["opened_days"] == [1, 2, 3, 4]
         assert payload["assignment_days"] == [1, 2, 3]
-        assert payload["offer"]["active"] is True
-        assert db.scalar(select(func.count(CourseEvent.id))) == 8
+        assert payload["offer"] is None
+        assert db.scalar(select(func.count(CourseEvent.id))) == 7
         db.commit()
     app.dependency_overrides.clear()
 
@@ -265,6 +261,17 @@ def test_stale_personal_cookie_falls_back_to_public_access() -> None:
     app.dependency_overrides.clear()
 
 
+def prior_offer(db, user_id, started):
+    offer = UserOffer(
+        user_id=user_id, stage_code=OFFER_STAGE_CODE, status="active",
+        started_at=started, expires_at=started + timedelta(hours=72),
+        snapshot={"discount_amount": OFFER_DISCOUNT},
+    )
+    db.add(offer)
+    db.flush()
+    return offer
+
+
 def test_offer_token_is_opaque_and_bound_to_active_database_offer() -> None:
     _, factory = make_client()
     user = create_user(factory)
@@ -277,7 +284,7 @@ def test_offer_token_is_opaque_and_bound_to_active_database_offer() -> None:
         open_day(db, user.id, 3, now=started - DAY_DELAY)
         mark_assignment_opened(db, user.id, 3, "telegram", now=started - DAY_DELAY)
         open_day(db, user.id, 4, now=started)
-        offer = ensure_offer_for_user(db, user.id, now=started)
+        offer = prior_offer(db, user.id, started)
         assert offer is not None and offer.expires_at is not None
         token = create_offer_token(db, user.id, offer.expires_at)
         assert str(user.id) not in token
@@ -289,7 +296,7 @@ def test_offer_token_is_opaque_and_bound_to_active_database_offer() -> None:
     app.dependency_overrides.clear()
 
 
-def test_completed_participant_entry_opens_menu_and_offer_route_persists_token() -> None:
+def test_completed_participant_cannot_claim_new_offer_but_existing_token_still_works() -> None:
     client, factory = make_client()
     user = create_user(factory)
     started = datetime.now(timezone.utc) - timedelta(hours=70)
@@ -305,6 +312,14 @@ def test_completed_participant_entry_opens_menu_and_offer_route_persists_token()
     entry = client.get(f"/intensive/start?i={token}", follow_redirects=False)
     assert entry.status_code == 307
     assert entry.headers["location"] == "/intensive"
+
+    for _ in range(2):
+        assert client.get("/api/intensive/offer-token").status_code == 404
+    with factory() as db:
+        assert offer_for_user(db, user.id) is None
+        assert not db.scalar(select(CourseEvent).where(CourseEvent.event_type == "intensive_discount_received"))
+        prior_offer(db, user.id, datetime.now(timezone.utc))
+        db.commit()
 
     response = client.get("/api/intensive/offer-token")
     assert response.status_code == 200
@@ -325,12 +340,12 @@ def test_reopening_day_four_does_not_restart_offer_window() -> None:
             open_day(db, user.id, day, now=opened_at)
             mark_assignment_opened(db, user.id, day, "telegram", now=opened_at)
         open_day(db, user.id, 4, now=started + timedelta(hours=69))
-        first_offer = ensure_offer_for_user(db, user.id, now=started + timedelta(hours=69))
+        first_offer = prior_offer(db, user.id, started + timedelta(hours=69))
         assert first_offer is not None
         first_started_at = first_offer.started_at
         first_expires_at = first_offer.expires_at
         open_day(db, user.id, 4, now=started + timedelta(hours=70))
-        second_offer = ensure_offer_for_user(db, user.id, now=started + timedelta(hours=70))
+        second_offer = offer_for_user(db, user.id)
         assert second_offer is not None
         assert second_offer.started_at == first_started_at
         assert second_offer.expires_at == first_expires_at
@@ -576,7 +591,7 @@ def test_personal_client_events_are_validated_and_idempotent() -> None:
     app.dependency_overrides.clear()
 
 
-def test_accelerated_http_journey_reaches_day_four_and_offer() -> None:
+def test_accelerated_http_journey_reaches_day_four_without_offer() -> None:
     client, factory = make_client(
         intensive_day_1_telegram_post_url="https://t.me/Fitness_Talks/1001",
         intensive_day_2_telegram_post_url="https://t.me/Fitness_Talks/1002",
@@ -610,6 +625,6 @@ def test_accelerated_http_journey_reaches_day_four_and_offer() -> None:
     assert state["opened_days"] == [1, 2, 3, 4]
     assert state["assignment_days"] == [1, 2, 3]
     assert state["offer"] is None
-    assert client.get("/api/intensive/offer-token").status_code == 200
-    assert client.get("/api/intensive/state").json()["offer"]["active"] is True
+    assert client.get("/api/intensive/offer-token").status_code == 404
+    assert client.get("/api/intensive/state").json()["offer"] is None
     app.dependency_overrides.clear()
