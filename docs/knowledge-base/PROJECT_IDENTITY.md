@@ -93,7 +93,7 @@ host как второй вход, альтернативу или «серве�
 | Основной Telegram-канал | Сергей Воронцов 🥖 Похудение — это есть! | `https://t.me/Fitness_Talks` | Telegram `getChat`; ссылки постов — `TELEGRAM_CHANNEL_POST_BASE_URL` |
 | Основной Telegram-бот продукта | Изменение питания и пищевых привычек 🍌 Сергей Воронцов | `https://t.me/Fitness_Talks_bot` | Telegram `getMe`, `tg_bot_instances`, `ACCOUNT_TELEGRAM_BOT_USERNAME` |
 | Основной MAX-канал | Сергей Воронцов 🥖 Похудение — это есть! | `https://max.ru/id230409966750_biz` | MAX `GET /chats/{chatId}`, адрес — `MAX_CHANNEL_URL` |
-| Основной MAX-бот продукта | Изменение питания и пищевых привычек Сергей Воронцов | `https://max.ru/id230409966750_bot` | MAX `/me`, `MAX_BOT_USERNAME`, `ACCOUNT_MAX_BOT_USERNAME` |
+| Основной MAX-бот продукта | Изменение питания и пищевых привычек \| Сергей Воронцов | `https://max.ru/id230409966750_bot` | MAX `/me`, `MAX_BOT_USERNAME`, `ACCOUNT_MAX_BOT_USERNAME` |
 | MAX-бот моста сообщений | Ответ из чата | `https://max.ru/id230409966750_1_bot` | `BRIDGE_MAX_BOT_TOKEN`, MAX `/me`; проверен 07.10.2026, ID `449848040` |
 | Личная связь с Сергеем для участников | Сергей Воронцов | `https://t.me/FitnessSergey` | Общий публичный подвал `backend/app/static/site-footer.js` |
 | Личная связь с Сергеем в MAX | Сергей Воронцов | `https://max.ru/u/f9LHodD0cOJjmbADdxMaO0UzEfR_55NRvOSwSuS3C6mWE5T27DPcpczbvEw` | `MAX_CONTACT_URL`, общий публичный подвал |
