@@ -59,9 +59,9 @@ try {
     await page.getByRole('button',{name:'Как пользоваться',exact:true}).click();
     const tour=page.locator('#st-walk');
     const advance=tour.locator('.ed-primary-action');
-    for(let i=1;i<=6;i++){
+    for(let i=1;i<=7;i++){
       await page.waitForTimeout(210);
-      assert.equal(await tour.locator('output').innerText(),i+' из 6');
+      assert.equal(await tour.locator('output').innerText(),i+' из 7');
       const box=await advance.boundingBox();
       assert(box&&box.x>=0&&box.x+box.width<=width+1&&box.y+box.height<=page.viewportSize().height+1,'Next inside viewport at '+width+' step '+i);
       if(i===1){
@@ -78,16 +78,41 @@ try {
         await page.keyboard.press('Control+y');
         assert.equal(await page.evaluate(()=>window.historyClicks),0);
       }
-      if(i===5){
+      if(i===5)assert(!(await tour.locator('.view-sample').isVisible()));
+      if(i===6){
         const preview=tour.locator('.view-sample');
         assert(await preview.isVisible());
-        assert.deepEqual(await preview.locator('.visit').evaluateAll(nodes=>nodes.map(el=>el.querySelectorAll('.visit-row').length)),[4,4,4,4,3,4]);
-        assert(await preview.locator('.visit-row').evaluateAll(rows=>rows.every(r=>
-          ['12','123','1234'].includes(r.querySelector('.sets')?.textContent))));
-        assert(await preview.locator('.visit-row').evaluateAll(rows=>rows.every(r=>r.scrollWidth<=r.clientWidth+1)));
+        assert.deepEqual(await preview.locator('section>header>b').allTextContents(),['По шаблону','По тренировкам']);
+        assert.deepEqual(await preview.locator('.visit>header').allTextContents(),[
+          'Верх · 1 дек','Верх · 3 дек','Верх · 5 дек','Верх · 7 дек',
+          'Верх · 5 дек','Низ · 6 дек','Верх · 7 дек','Низ · 8 дек'
+        ]);
+        const columns=await preview.locator('.visit').evaluateAll(nodes=>nodes.map(el=>
+          [...el.querySelectorAll('.visit-row')].map(row=>({
+            y:Math.round(row.offsetTop),name:row.firstElementChild.textContent,
+            sets:row.querySelectorAll('.sets i').length,
+            fits:parseFloat(getComputedStyle(row.firstElementChild).fontSize)<parseFloat(getComputedStyle(el.firstElementChild).fontSize)
+              &&row.scrollHeight<=row.clientHeight+1&&row.scrollWidth<=row.clientWidth+1&&el.scrollWidth<=el.clientWidth+1
+          }))));
+        assert.equal(columns.length,8);
+        for(const [index,rows] of columns.entries()){
+          const counts=[[4,3,3],[3,4,3],[3,3,3],[4,3,3],[3,3,3],[4,4,3],[4,3,3],[4,4,3]];
+          assert.deepEqual(rows.map(row=>row.sets),counts[index]);
+          assert(rows.every(row=>row.fits));
+        }
+        assert.deepEqual(columns[0],columns[3]);
+        for(const column of columns.slice(1,4)){
+          assert.deepEqual(column.map(row=>row.y),columns[0].map(row=>row.y),'Template exercise rows stay aligned with different set counts');
+        }
+        for(const [a,b] of [[2,4],[3,6]]){
+          assert.deepEqual(columns[a].map(({name,sets})=>[name,sets]),columns[b].map(({name,sets})=>[name,sets]));
+        }
+        assert(columns[6][1].y>columns[4][1].y,'Chronological columns have independent heights');
+        assert.deepEqual(columns[5],columns[7]);
+        assert(columns[5][2].y-columns[4][2].y>=13);
       }
       await page.screenshot({path:path.join(output,'tour-'+width+'-'+i+'.png')});
-      if(i<6)await advance.click();
+      if(i<7)await advance.click();
     }
     await tour.locator('.full-help').click();
     const iframe = page.frameLocator('.st-tutorial-frame iframe');
@@ -184,14 +209,14 @@ try {
           ...(url.searchParams.get('action')==='getWorkout'?{workout:{...workout,sessions:[],session_exercises:[],sets:[]}}:{})}});
       });
       await page.reload();await tour.waitFor();
-      assert.equal(await tour.locator('output').innerText(),'1 из 5');
+      assert.equal(await tour.locator('output').innerText(),'1 из 6');
       // A late manager context must dismiss only the automatic introduction.
       await page.locator('#strength-app').dispatchEvent('edabalans:client-picker-mounted');
       await tour.waitFor({state:'detached'});
       assert.equal(await page.locator('#strength-app').evaluate(el=>el.inert),false);
       await page.reload();await tour.waitFor();
-      assert.equal(await tour.locator('output').innerText(),'1 из 5');
-      for(let index=0;index<4;index++){
+      assert.equal(await tour.locator('output').innerText(),'1 из 6');
+      for(let index=0;index<5;index++){
         const title=await tour.locator('strong').innerText();
         assert(!['Что я делал в прошлый раз?','План и результат'].includes(title));
         await advance.click();

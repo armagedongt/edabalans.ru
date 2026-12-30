@@ -1782,7 +1782,7 @@ def dqs_legacy_get(
             raise HTTPException(403, "Недопустимый источник запроса")
         payload = apply_dqs_action(db, user, action, startDate, day, data)
         from app.account_auth_routes import ACCOUNT_VIEW_HEADER
-        if action == "saveDay" and not request.headers.get(ACCOUNT_VIEW_HEADER):
+        if action == "saveDay" and payload.get("ok") and not request.headers.get(ACCOUNT_VIEW_HEADER):
             record_application_open(db, user.id, "dqs")
         db.commit()
         return jsonp(payload, callback)
@@ -1800,7 +1800,11 @@ def apply_dqs_action(
     data: str,
     admin_username: str | None = None,
 ) -> dict[str, Any]:
-    state = db.scalar(select(DqsState).where(DqsState.user_id == user.id))
+    query = select(DqsState).where(DqsState.user_id == user.id)
+    if action in {"saveDay", "setStartDate"}:
+        # A single JSON column holds all days. Merge under a lock, compare only the edited day.
+        query = query.with_for_update().execution_options(populate_existing=True)
+    state = db.scalar(query)
     if not state:
         if admin_username:
             raise HTTPException(status_code=404, detail="application state not found")
@@ -1894,6 +1898,12 @@ def apply_dqs_action(
             "d": diversity,
         }
         next_days = dict(state.days or {})
+        previous = next_days.get(str(day_number)) or {}
+        if "baseUpdated" in incoming and incoming["baseUpdated"] != (previous.get("updated") or ""):
+            if previous.get("p") == saved["p"] and previous.get("d") == saved["d"]:
+                # An earlier response can be lost even after the transaction commits.
+                return {"ok": True, "data": previous, "version": state.version}
+            return {"ok": False, "error": "DQS_DAY_CHANGED", "current": previous}
         next_days[str(day_number)] = saved
         state.days = next_days
         state.version += 1

@@ -42,6 +42,7 @@ const accountThemeJs = await readFile(new URL('../../app/static/account-theme.js
 const clientPickerJs = await readFile(new URL('../../app/static/app-client-picker.mjs', import.meta.url), 'utf8')
 const articleTypography = await readFile(new URL('../../../content/article-components/typography.css', import.meta.url), 'utf8')
 const articleNote = await readFile(new URL('../../../content/article-components/note.css', import.meta.url), 'utf8')
+const typographyCss = await readFile(new URL('../../app/static/site-typography.css', import.meta.url), 'utf8')
 const appShellCss = await readFile(new URL('../../app/static/app-shell.css', import.meta.url), 'utf8')
 async function waitUntil(predicate){const deadline=Date.now()+15000;while(!predicate()){if(Date.now()>deadline)throw Error('Timed out waiting for background request');await new Promise(resolve=>setTimeout(resolve,20))}}
 async function capture(page, name, currentViewportOnly=false) {
@@ -368,6 +369,13 @@ try {
       if(path==='/assets/questionnaire-person.js')return route.fulfill({contentType:'application/javascript',body:personJs})
       if(path==='/assets/questionnaire-person.css')return route.fulfill({contentType:'text/css',body:personCss})
       if(path==='/course-assets/masterclass/article-components.js')return route.fulfill({contentType:'application/javascript',body:sliderJs})
+      if(delays.appPalette){
+        if(path==='/assets/site-typography.css')return route.fulfill({contentType:'text/css',body:typographyCss})
+        if(/^\/assets\/fonts\/[\w-]+\.woff2$/.test(path)){
+          const font=new URL('../../app/static/fonts/'+path.split('/').pop(),import.meta.url)
+          return route.fulfill({contentType:'font/woff2',body:await readFile(font)})
+        }
+      }
       if(path.endsWith('.css'))return route.fulfill({contentType:'text/css',body:''})
       if(path==='/api/account-auth/session'){requests.session++;return route.fulfill({json:{authenticated:true,email:account.email}})}
       if(path==='/api/account-auth/account'){
@@ -783,7 +791,7 @@ try {
   assert.deepEqual(maintenance.faults,[])
   await maintenance.native.close()
 
-  const navigation=await nativePage('',{account:{...account,applications:[
+  const navigation=await nativePage('',{appPalette:true,account:{...account,applications:[
     {code:'dqs',title:'DQS',owned:true,ready:true,app:'dqs'},
     {code:'strength',title:'Силовые тренировки',owned:true,ready:true,app:'strength'}]}})
   await navigation.native.evaluate(()=>localStorage.setItem('dqs_tutorial_seen_reader@example.test','1'))
@@ -811,12 +819,28 @@ try {
       assert(await date.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'A long date and its day number fit in the compact header')
       const previous=dqsPage.getByRole('button',{name:'Предыдущий день'})
       const next=dqsPage.getByRole('button',{name:'Следующий день'})
-      assert.equal((await previous.innerText()).trim(),'👈')
-      assert.equal((await next.innerText()).trim(),'👉')
+      for(const [arrow,direction] of [[previous,-1],[next,1]]){
+        assert(await arrow.locator('svg').isVisible())
+        assert(await arrow.evaluate(el=>{
+          const style=getComputedStyle(el)
+          const value=style.getPropertyValue('--ed-app-direction').trim()
+          const swatch=document.createElement('span')
+          swatch.style.backgroundColor=value
+          return !!value && style.color===swatch.style.backgroundColor && style.backgroundColor==='rgb(255, 255, 255)'
+        }),'Day navigation uses the directional accent on white')
+        assert.equal(await arrow.locator('svg').evaluate(svg=>{
+          const tip=[...svg.querySelectorAll('path')].find(p=>p.getBBox().height>0)
+          return Math.sign(tip.getPointAtLength(tip.getTotalLength()/2).x-12)
+        }),direction,'Arrow points in the direction of the day change')
+      }
       const [dateBox,previousBox,nextBox,segmentBox]=await Promise.all(
         [date,previous,next,dqsPage.getByRole('group',{name:'Вид дневника'})].map(node=>node.boundingBox())
       )
       assert(previousBox.y>dateBox.y&&nextBox.y===previousBox.y)
+      const upper=await dqsPage.locator('.dqs-date-field').boundingBox()
+      assert.equal(upper.height,segmentBox.height)
+      assert(previousBox.x+previousBox.width<segmentBox.x && segmentBox.x+segmentBox.width<nextBox.x)
+      assert.equal(await dqsPage.locator('.dqs-date-field').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)')
       assert(previousBox.x<segmentBox.x&&nextBox.x>segmentBox.x)
       const dayNumber=async()=>Number((await dqsPage.locator('.dqs-day-index').innerText()).split('№')[1])
       const currentDay=await dayNumber()

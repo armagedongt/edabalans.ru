@@ -19,11 +19,11 @@ const source = saveErrorSource + html.slice(html.indexOf('function tutorialStora
 assert.ok(source.length > 100);
 function browser(completed=false, brokenStorage=false) {
   const storage = new Map(), timers = [], events = [], alerts = [], reports = [];
-  const c = {APP_CONTEXT:{}, currentUser:{email:'one@example.test', tutorialCompleted:completed},
+  const c = {APP_CONTEXT:{}, currentUser:{email:'one@example.test',startDate:'2026-12-01',tutorialCompleted:completed},
     TUTORIAL_PREFIX:'dqs_tutorial_seen_', tutorialStep:0, shown:0, closed:0,
     localStorage:{getItem(k){if(brokenStorage) throw Error('blocked'); return storage.get(k);},
       setItem(k,v){if(brokenStorage) throw Error('blocked'); storage.set(k,v);}},
-    setTimeout(fn){timers.push(fn);}, window:{dispatchEvent(e){events.push(e);},EdabalansBrowserErrors:{report(action,error,context){reports.push([action,context.surface,error.timeout===true]);}}},
+    clearInterval(){},leaveLayer(el){el.remove();},setTimeout(fn){timers.push(fn);}, window:{dispatchEvent(e){events.push(e);},EdabalansBrowserErrors:{report(action,error,context){reports.push([action,context.surface,error.timeout===true]);}}},
     CustomEvent:class {constructor(type,options){this.type=type;this.detail=options.detail;}},
     document:{body:{style:{}},getElementById(){return {remove(){c.closed++;}};}},
     renderTutorial(){c.shown++;}, alert(e){alerts.push(e);}, api:async()=>({ok:true})};
@@ -58,14 +58,22 @@ function browser(completed=false, brokenStorage=false) {
   ({c}=browser(true)); c.maybeShowTutorial(); c.flush(); assert.equal(c.shown,0);
   c.window.EdabalansDqsOpenTutorial(); assert.equal(c.shown,1);
   ({c}=browser()); c.maybeShowTutorial(); c.closeTutorial(true); c.flush(); assert.equal(c.shown,0);
-  ({c}=browser(false,true)); c.window.EdabalansDqsOpenTutorial();
+  ({c,events}=browser(false,true)); c.window.EdabalansDqsOpenTutorial();
   await c.tutorialNext(); await c.tutorialNext();
   assert.equal(c.tutorialStep,2); assert.equal(c.currentUser.tutorialCompleted,false);
   await c.tutorialNext();
+  assert.equal(c.tutorialStep,3); assert.equal(events.length,0);
+  for (const step of [4,5]) {
+    await c.tutorialNext();
+    assert.equal(c.tutorialStep,step); assert.equal(events.length,0);
+    assert.equal(c.currentUser.tutorialCompleted,false);
+  }
+  await c.tutorialNext();
+  assert.equal(events.length,1);
   assert.equal(c.closed,1); assert.equal(c.currentUser.tutorialCompleted,true);
-  c.maybeShowTutorial(); c.flush(); assert.equal(c.shown,3);
+  c.maybeShowTutorial(); c.flush(); assert.equal(c.shown,6);
   const failed=browser(); failed.c.api=async()=>({ok:false,error:'offline'});
-  failed.c.tutorialStep=2; await failed.c.tutorialNext();
+  failed.c.tutorialStep=5; await failed.c.tutorialNext();
   assert.equal(failed.c.closed,0); assert.equal(failed.events.length,0);
   assert.equal(failed.c.currentUser.tutorialCompleted,false); assert.equal(failed.alerts.length,1);
   assert.equal(failed.alerts[0], 'Неизвестная ошибка. Напишите мне.');

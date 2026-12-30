@@ -1,9 +1,9 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Авторский калькулятор метаболизма</title><link rel="stylesheet" href="/assets/site-typography.css"></head><body><div id="metabolism-app"><style>body:has(>#metabolism-app){margin:0}
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Авторский калькулятор метаболизма</title><link rel="stylesheet" href="/assets/site-typography.css?v=20261230-unified"></head><body><div id="metabolism-app"><style>body:has(>#metabolism-app){margin:0}
 #metabolism-app *{box-sizing: border-box;}
 #metabolism-app{margin: 0px; background: var(--ed-app-bg, rgb(243, 244, 246)); color: rgb(23, 32, 47);}
 #metabolism-app .workspace{width: min(1120px, 100%); margin: auto; padding: 12px clamp(12px, 2.4vw, 24px) 0px;}
 #metabolism-app .top,#metabolism-app > dialog header{display: flex; align-items: center; gap: 8px; padding: 8px; background: rgb(255, 255, 255);}
-#metabolism-app .top{position: sticky; top: 0px; z-index: 1; border: 1px solid rgb(220, 229, 237); border-radius: 12px; box-shadow: rgba(28, 52, 75, 0.075) 0px 3px 9px;}
+#metabolism-app .top{position: sticky; top: 0px; z-index: 1; border: 1px solid var(--ed-app-panel-line); border-radius: 12px; box-shadow: rgba(28, 52, 75, 0.075) 0px 3px 9px;}
 #metabolism-app :is(h1,h2,h3,p,dl,dd,ul):not([data-edabalans-footer] *){margin:0}
 #metabolism-app h1{flex: 1 1 0%; padding-left: 4px; font-size: clamp(17px, 3vw, 23px); line-height: 1.15;}
 #metabolism-app h2:not([data-edabalans-footer] *){font-size:var(--ed-text-size);font-weight:var(--ed-heading-weight);line-height:var(--ed-label-leading)}
@@ -14,7 +14,7 @@
 #metabolism-app .icon svg{width: 21px; height: 21px; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;}
 #metabolism-app .icon:hover,#metabolism-app .segmented button:hover{border-color: var(--ed-work-action); box-shadow: rgba(8, 121, 179, 0.15) 0px 1px 5px;}
 #metabolism-app :is(button, input, select, summary):focus-visible{outline: 2px solid var(--ed-work-action); outline-offset: 2px;}
-#metabolism-app .segmented{display: grid; padding: 4px; gap: 4px; background: rgb(233, 237, 242); border-radius: 12px;}
+#metabolism-app .segmented{display: grid; padding: 4px; gap: 4px; background: var(--ed-app-tabs-bg); border-radius: 12px;}
 #metabolism-app .sections{grid-template-columns: repeat(2, 1fr); margin: 12px 0px; max-width: 420px;}
 #metabolism-app .variants{grid-template-columns: repeat(3, minmax(0px, 1fr)); margin-bottom: 12px;}
 #metabolism-app .segmented button{min-height: var(--ed-control-height); font-size: 14px; font-weight: 800; border: 1px solid transparent; border-radius: 9px; background: transparent; padding: 4px 6px; overflow-wrap: anywhere;}
@@ -22,7 +22,7 @@
 #metabolism-app .variants button{font-size: 13px; line-height: 1.25; padding-inline: 3px;}
 #metabolism-app .variants button span{display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: normal;}
 #metabolism-app .calculate-grid{display: grid; gap: 12px;}
-#metabolism-app .card{min-width: 0px; border-radius: 13px; border: 1px solid rgb(220, 229, 237); background: white; overflow: hidden;}
+#metabolism-app .card{min-width: 0px; border-radius: 13px; border: 1px solid var(--ed-app-panel-line); background: white; overflow: hidden;}
 #metabolism-app .result-top,#metabolism-app .energy,#metabolism-app .form,#metabolism-app .compare{padding: clamp(14px, 2.3vw, 24px);}
 #metabolism-app .result-top{background: var(--ed-work-soft);}
 #metabolism-app .big{margin: 4px 0px 8px; font-size: clamp(36px, 6.1vw, 53px); font-weight: 800; line-height: 1.12; color: var(--ed-work-hover);}
@@ -46,10 +46,10 @@
 #metabolism-app summary{color: var(--ed-work-hover); cursor: pointer;}
 #metabolism-app details label{margin-top: 8px;}
 #metabolism-app .personal-actions{flex-wrap:wrap}
-#metabolism-app .calc-save-status{border-top: 1px solid rgb(220, 229, 237); margin-top: 14px; padding: 14px 0px; font-size: 13px; color: rgb(86, 101, 120);}
-#metabolism-app > dialog{padding: 0px; width: min(460px, 100% - 24px); border: 1px solid rgb(220, 229, 237); border-radius: 12px; color: inherit; max-height: 92dvh;}
-#metabolism-app > dialog::backdrop{background: rgba(23, 32, 47, 0.4);}
-#metabolism-app > dialog header{position: sticky; top: 0px; justify-content: space-between; border-bottom: 1px solid rgb(220, 229, 237); padding-left: 16px;}
+#metabolism-app .calc-save-status{border-top: 1px solid var(--ed-app-panel-line); margin-top: 14px; padding: 14px 0px; font-size: 13px; color: rgb(86, 101, 120);}
+#metabolism-app > dialog{padding: 0px; width: min(460px, 100% - 24px); border: 1px solid var(--ed-app-panel-line); border-radius: 12px; color: inherit; max-height: 92dvh;}
+
+#metabolism-app > dialog header{position: sticky; top: 0px; justify-content: space-between; border-bottom: 1px solid var(--ed-app-panel-line); padding-left: 16px;}
 #metabolism-app .dialog-body{padding: 16px;}
 #metabolism-app [hidden]{display: none !important;}
 #metabolism-app .workspace.phone{max-width: 430px;}
@@ -76,14 +76,14 @@
 #metabolism-app .dashboard .big{margin-bottom: 3px;}
 #metabolism-app .big.compact{font-size: clamp(20px, 4vw, 36px);}
 #metabolism-app .result-parts{border-top: 1px solid var(--ed-work-border); padding-top: 9px;}
-#metabolism-app .forecast{display: flex; justify-content: flex-end; padding: 8px 14px; border-top: 1px solid rgb(220, 229, 237);}
+#metabolism-app .forecast{display: flex; justify-content: flex-end; padding: 8px 14px; border-top: 1px solid var(--ed-app-panel-line);}
 #metabolism-app .forecast label{display: flex; align-items: center; gap: 10px;}
 #metabolism-app .forecast input{width: 90px;}
 #metabolism-app .form > .fields{margin-top: 0px;}
 #metabolism-app .field{display: grid; align-content: end; gap: 4px;}
 #metabolism-app .caption{display: flex; gap: 2px; align-items: center;}
 #metabolism-app .caption label{margin: 0px;}
-#metabolism-app .fold{border: 1px solid rgb(223, 232, 239); border-radius: 10px; background: rgb(247, 250, 252); overflow: hidden;}
+#metabolism-app .fold{border: 1px solid var(--ed-app-panel-line); border-radius: 10px; background: rgb(247, 250, 252); overflow: hidden;}
 #metabolism-app .fold summary{justify-content: space-between; padding: 10px 12px; min-height: 48px; font-size: 14px; font-weight: 750;}
 #metabolism-app .fold summary:hover{background: var(--ed-work-soft);}
 #metabolism-app .fold summary small{display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: rgb(73, 92, 110);}
@@ -94,17 +94,17 @@
 #metabolism-app .energy li{border-top: 3px solid var(--segment); background: rgb(245, 248, 250); border-radius: 6px; padding: 8px; overflow-wrap: normal;}
 #metabolism-app .energy li b{margin-top: 4px;}
 #metabolism-app .metrics{margin: 8px 0px;}
-#metabolism-app .metrics div{display: grid; grid-template-columns: minmax(0px, 1fr) auto; align-items: center; gap: 6px; padding-block: 4px; font-size: 13px; border-bottom: 1px solid rgb(220, 229, 237);}
+#metabolism-app .metrics div{display: grid; grid-template-columns: minmax(0px, 1fr) auto; align-items: center; gap: 6px; padding-block: 4px; font-size: 13px; border-bottom: 1px solid var(--ed-app-panel-line);}
 #metabolism-app .metrics dd{font-weight: 750;}
 #metabolism-app .compare{overflow: visible;}
 #metabolism-app #comparison{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;background:white;}
-#metabolism-app #comparison :is(th, td){border-bottom: 1px solid rgb(220, 229, 237); padding: 8px 5px; text-align: center; overflow-wrap: break-word;}
+#metabolism-app #comparison :is(th, td){border-bottom: 1px solid var(--ed-app-panel-line); padding: 8px 5px; text-align: center; overflow-wrap: break-word;}
 #metabolism-app #comparison tr > :first-child{width:29%;background:white;text-align:left;font-weight:750;}
 #metabolism-app #comparison thead,#metabolism-app #comparison thead tr > :first-child{background: rgb(241, 245, 248);}
 #metabolism-app #comparison .selected{color: rgb(7, 90, 135); background: var(--ed-work-soft);}
 #metabolism-app #editor{width: min(840px, 100% - 24px);}
 #metabolism-app .editor-board{display: grid; grid-template-columns: repeat(3, minmax(0px, 1fr)); gap: 10px;}
-#metabolism-app .editor-card{display: grid; gap: 12px; align-content: start; border: 1px solid rgb(220, 229, 237); border-radius: 10px; background: rgb(245, 248, 250); padding: 12px;}
+#metabolism-app .editor-card{display: grid; gap: 12px; align-content: start; border: 1px solid var(--ed-app-panel-line); border-radius: 10px; background: rgb(245, 248, 250); padding: 12px;}
 #metabolism-app .editor-card p{color: rgb(73, 92, 110); font-size: 13px;}
 #metabolism-app .editor-card[data-current="true"]{border-color: var(--ed-work-action);}
 @media (min-width: 760px) {#metabolism-app .workspace:not(.phone) .dashboard{grid-template-columns: repeat(3, minmax(0px, 1fr));}
@@ -136,7 +136,7 @@
 @media (max-width: 510px) {#metabolism-app .top-menu.apps{position: static;}
 #metabolism-app .top .top-menu.apps .menu{top: calc(100% + 5px); right: 8px;}}
 #metabolism-app .variants{display: grid; grid-template-columns: repeat(3, minmax(0px, 1fr)); gap: 7px; margin: 10px 0px;}
-#metabolism-app .variant{display: grid; grid-template-columns: minmax(0px, 1fr) 36px; align-items: stretch; min-width: 0px; border: 1px solid rgb(220, 229, 237); border-radius: 9px; background: rgb(255, 255, 255);}
+#metabolism-app .variant{display: grid; grid-template-columns: minmax(0px, 1fr) 36px; align-items: stretch; min-width: 0px; border: 1px solid var(--ed-app-panel-line); border-radius: 9px; background: rgb(255, 255, 255);}
 #metabolism-app .variant[data-active="true"]{border-color: var(--ed-work-action); background: var(--ed-work-soft);}
 #metabolism-app .variant > button:first-child{min-width: 0px; text-align: left; padding: 5px 9px; color: var(--ed-work-hover); font-size: 13px; font-weight: 750; border: 0px; border-radius: 8px; background: transparent;}
 #metabolism-app .variant small{display: block; color: rgb(150, 97, 32); font-size: 11px;}
@@ -146,7 +146,7 @@
 #metabolism-app .dashboard{margin: 0px; display: grid; grid-template-columns: repeat(3, minmax(0px, 1fr)); gap: 10px;}
 #metabolism-app .dashboard > :first-child{grid-column: auto;}
 #metabolism-app .tile{padding: 12px 14px; min-width: 0px; border: 1px solid var(--tile-border); background: var(--tile-bg); border-radius: 12px; color: rgb(23, 32, 47);}
-#metabolism-app .tile-intake{--tile-bg: #edf8ff; --tile-border: #b9dff3; --tile-ink: #086a9d;}
+#metabolism-app .tile-intake{--tile-bg: var(--ed-work-soft); --tile-border: var(--ed-work-border); --tile-ink: var(--ed-work-hover);}
 #metabolism-app .tile .big,#metabolism-app .workspace.phone .tile .big{margin: 2px 0px 6px; color: var(--tile-ink); font-size: clamp(29px, 3vw, 38px); white-space: nowrap;}
 #metabolism-app .tile .big span{font-size: 13px;}
 #metabolism-app .tile-line{padding-block: 4px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border-top: 1px solid var(--tile-border,#dce5ed); font-size: 13px;}
@@ -167,7 +167,7 @@
 #metabolism-app .gender{display: inline-grid; grid-template-columns: repeat(2, 1fr); gap: 4px;}
 #metabolism-app .gender label{display: block; cursor: pointer; text-align: center; padding: 6px 9px; margin: 0px; border: 1px solid transparent; border-radius: 7px;}
 #metabolism-app .gender label:has(input:checked){background: white; border-color: var(--ed-work-border); color: var(--ed-work-hover);}
-#metabolism-app .gender label:focus-within{outline: 2px solid var(--ed-work-action);}
+#metabolism-app .gender label:has(input:focus-visible){outline: 2px solid var(--ed-work-action);}
 #metabolism-app .gender input{position: absolute; width: 1px; min-height: 0px; height: 1px; opacity: 0;}
 #metabolism-app .details-grid{display: grid; grid-template-columns: minmax(0px, 1fr) minmax(0px, 1fr); gap: 10px; align-items: start;}
 #metabolism-app .details-grid .form > .fields{margin-top: 8px;}
@@ -175,7 +175,7 @@
 #metabolism-app .correction{margin-top: 10px;}
 #metabolism-app .bar{height: 18px; margin-block: 8px;}
 #metabolism-app .energy-table{border-spacing: 0px; width: 100%; font-size: 13px;}
-#metabolism-app .energy-table :is(th, td){text-align: right; padding: 4px 5px; border-bottom: 1px solid rgb(220, 229, 237); white-space: nowrap;}
+#metabolism-app .energy-table :is(th, td){text-align: right; padding: 4px 5px; border-bottom: 1px solid var(--ed-app-panel-line); white-space: nowrap;}
 #metabolism-app .energy-table tr > :first-child{text-align: left; white-space: normal;}
 #metabolism-app .energy-table tbody th{font-weight: 650;}
 #metabolism-app .energy-table i{display: inline-block; width: 8px; height: 8px; margin-right: 5px; background: var(--segment); border-radius: 2px;}
@@ -217,7 +217,7 @@
 #metabolism-app #personal > summary > span:first-child{flex: 0 0 auto;}
 #metabolism-app #person-summary{margin-left: auto; font-size: 12px; max-width: none; text-align: right;}
 #metabolism-app #person-summary.missing{color: rgb(161, 32, 37); background: rgb(255, 226, 226); padding: 2px 5px; border-radius: 6px; font-size: 10px; font-weight: 750;}
-#metabolism-app #personal summary svg{width: 14px; height: 14px; flex-basis: 14px;}
+
 #metabolism-app .details-grid{gap: 7px; align-items: start; grid-template-areas: "activity energy" "training energy" "food energy";}
 #metabolism-app .details-grid .form{grid-area: activity;}
 #metabolism-app .details-grid .energy{grid-area: energy;}
@@ -237,7 +237,7 @@
 #metabolism-app .constraint{grid-template-columns: minmax(0px, 1fr) 76px; gap: 5px;}
 #metabolism-app .food-actions{display: flex; flex-wrap: wrap; gap: 5px;}
 #metabolism-app .food-actions .action{min-height: 32px; padding: 3px 8px; font-size: 13px;}
-#metabolism-app .food-actions button[type="submit"]{background: var(--ed-work-action); color: rgb(255, 255, 255);}
+#metabolism-app .food-actions button[type="submit"]{background: var(--ed-account-primary-action); color: rgb(255, 255, 255);}
 #metabolism-app .workspace.phone .details-grid{grid-template-areas: "activity" "training" "energy" "food";}
 @media (max-width: 759px) {#metabolism-app .details-grid{grid-template-areas: "activity" "training" "energy" "food";}
 #metabolism-app #person-summary{font-size: clamp(10px, 2.8vw, 12px);}}
@@ -256,17 +256,20 @@
 #metabolism-app .goal-note{color: rgb(161, 32, 37); font-size: 12px;}
 #metabolism-app .details-grid,#metabolism-app .workspace.phone .details-grid{grid-template-columns: 1fr; grid-template-areas: "activity" "training" "food" "details";}
 #metabolism-app .details-grid .calculation-details{grid-area: details;}
-#metabolism-app :is(#calculate,#desktop-details) .calc-fold{padding: 0px; border: 1px solid rgb(223, 232, 239); border-radius: 10px; background: rgb(255, 255, 255);}
+#metabolism-app :is(#calculate,#desktop-details) .calc-fold{padding: 0px; border: 1px solid var(--ed-app-panel-line); border-radius: 10px; background: rgb(255, 255, 255);}
 #metabolism-app .calc-fold.tile-energy{--fold-tint: #c8eccf; --fold-ink: #15552e;}
-#metabolism-app .calc-fold#personal{--fold-tint: #f6eabc; --fold-ink: #63501b;}
-#metabolism-app .calc-fold.form{--fold-tint: #c6e7fb; --fold-ink: #105579;}
-#metabolism-app .calc-fold.training-fold{--fold-tint: #c6ece7; --fold-ink: #155953;}
-#metabolism-app .calc-fold.nutrition{--fold-tint: #f9e4e4; --fold-ink: #752442;}
-#metabolism-app .calc-fold.calculation-details{--fold-tint: #e6eef9; --fold-ink: #2b4378;}
+#metabolism-app .calc-fold#personal{--fold-tint: var(--ed-category-tone-04); --fold-ink: #63501b;}
+#metabolism-app .calc-fold.form{--fold-tint: var(--ed-category-tone-06); --fold-ink: #105579;}
+#metabolism-app .calc-fold.training-fold{--fold-tint: var(--ed-category-tone-07); --fold-ink: #155953;}
+#metabolism-app .calc-fold.nutrition{--fold-tint: var(--ed-category-tone-03); --fold-ink: #752442;}
+#metabolism-app .calc-fold.calculation-details{--fold-tint: var(--ed-category-tone-01); --fold-ink: #2b4378;}
 #metabolism-app :is(#calculate,#desktop-details) .calc-fold > summary{min-height: 38px; padding: 6px 9px; gap: 6px; background: var(--fold-tint); color: var(--fold-ink); font-size: var(--ed-text-size); font-weight: var(--ed-heading-weight); line-height: var(--ed-label-leading);}
-#metabolism-app :is(#calculate,#desktop-details) .calc-fold > summary:hover{box-shadow: inset 0 0 0 1px var(--ed-work-border);}
-#metabolism-app :is(#calculate,#desktop-details) .calc-fold > summary svg{width: 14px; height: 14px; flex-basis: 14px;}
-#metabolism-app :is(#calculate,#desktop-details) .calc-fold > .fold-body{margin: 0px; padding: 8px 9px; border-top: 1px solid rgb(223, 232, 239); background: rgb(255, 255, 255); font-size: var(--ed-label-size); line-height: var(--ed-label-leading);}
+
+#metabolism-app :is(#calculate,#desktop-details) .calc-fold > summary svg{
+  width:24px;height:24px;flex-basis:24px;padding:3px;box-sizing:border-box;
+  background:white;color:var(--ed-work-action);border-radius:var(--ed-header-control-radius);
+}
+#metabolism-app :is(#calculate,#desktop-details) .calc-fold > .fold-body{margin: 0px; padding: 8px 9px; border-top: 1px solid var(--ed-app-panel-line); background: rgb(255, 255, 255); font-size: var(--ed-label-size); line-height: var(--ed-label-leading);}
 #metabolism-app :is(#calculate,#desktop-details) .calc-fold .fold-body :is(label,.metrics div){font-size:var(--ed-label-size)}
 #metabolism-app #calculate .calc-fold .fold-body :is(input,select,p){font-size:var(--ed-text-size)}
 #metabolism-app #calculate .calc-fold .fold-body p{line-height:var(--ed-text-leading)}
@@ -286,7 +289,7 @@
 #metabolism-app .personal-actions .action{min-height: 38px; padding-inline: 8px; font-size: 13px;}
 #metabolism-app .nutrition-body{display: grid; grid-template-columns: repeat(2, minmax(0px, 1fr)); gap: 12px;}
 #metabolism-app .nutrition-body section{min-width: 0px; display: grid; align-content: start; gap: 5px;}
-#metabolism-app .nutrition-body section + section{padding-left: 12px; border-left: 1px solid rgb(223, 232, 239);}
+#metabolism-app .nutrition-body section + section{padding-left: 12px; border-left: 1px solid var(--ed-app-panel-line);}
 #metabolism-app .nutrition-body h3{display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; margin: 0px; font-size: 13px;}
 #metabolism-app #food-energy{color: var(--ed-work-hover); font-weight: 750;}
 #metabolism-app .nutrition-body p{font-size: 12px; color: rgb(73, 92, 110);}
@@ -295,9 +298,9 @@
 #metabolism-app .constraint-form > label{display: block;}
 #metabolism-app .nutrition-body .food-actions{justify-content: flex-end;}
 #metabolism-app .workspace.phone #personal-form,#metabolism-app .workspace.phone .nutrition-body{grid-template-columns: 1fr;}
-#metabolism-app .workspace.phone .nutrition-body section + section{padding: 8px 0px 0px; border-left: 0px; border-top: 1px solid rgb(223, 232, 239);}
+#metabolism-app .workspace.phone .nutrition-body section + section{padding: 8px 0px 0px; border-left: 0px; border-top: 1px solid var(--ed-app-panel-line);}
 @media (max-width: 759px) {#metabolism-app #personal-form,#metabolism-app .nutrition-body{grid-template-columns: 1fr;}
-#metabolism-app .nutrition-body section + section{padding: 8px 0px 0px; border-left: 0px; border-top: 1px solid rgb(223, 232, 239);}}
+#metabolism-app .nutrition-body section + section{padding: 8px 0px 0px; border-left: 0px; border-top: 1px solid var(--ed-app-panel-line);}}
 #metabolism-app .grip{width: 38px; height: 38px; cursor: grab; touch-action: none;}
 #metabolism-app .grip:active{cursor: grabbing;}
 #metabolism-app .grip::before{content: ""; width: 12px; height: 18px; background: radial-gradient(circle, currentcolor 1.5px, transparent 1.6px) 0px 0px / 6px 6px;}
@@ -335,7 +338,7 @@
 #metabolism-app .top .variants{flex:1;min-width:0;margin:0 auto 0 0;max-width:510px}
 #metabolism-app .top .variant{height:42px;font-size:13px;font-weight:650;padding-inline:2px}
 #metabolism-app .variant-label{display:block;white-space:nowrap;overflow:hidden;text-overflow:clip}
-#metabolism-app > .top #compare-toggle[aria-pressed=true]{background:#ffdeaf;border-color:#df9c50;color:#843c13}
+#metabolism-app > .top #compare-toggle[aria-pressed=true]{background:var(--ed-app-orange-selected);border-color:var(--ed-app-orange-border);color:#843c13}
 #metabolism-app:has(#metabolism-owner-controls > *) .top-menu.apps,
 #metabolism-app[data-diary-metabolism] .top-menu.apps{display:none}
 #metabolism-app[data-dashboard-toolbar]{background:transparent}
@@ -345,11 +348,11 @@
 #metabolism-app .workspace:not(.phone) .dashboard{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 #metabolism-app .workspace:not(.phone) .dashboard > .tile-energy{grid-column:auto}
 #metabolism-app .workspace.phone .dashboard{grid-template-columns:1fr}
-#metabolism-app .tile-energy{padding:10px 11px 6px;background:#dff3e5;border-color:#99cda9;color:#17202f}
-#metabolism-app .tile-energy :is(.energy-heading strong,.help){color:#007740}
-#metabolism-app .tile-energy .help::before{border-color:#99cda9}
-#metabolism-app .tile-energy #basal-error{color:#a12727}
-#metabolism-app .tile-energy .energy-table :is(th,td){border-color:#99cda9}
+#metabolism-app .tile-energy{padding:0 10px 5px;background:white;color:var(--ed-color-ink)}
+#metabolism-app .tile-energy .energy-heading strong{color:var(--ed-app-positive-ink)}
+
+#metabolism-app .tile-energy #basal-error{color:var(--ed-app-negative-ink)}
+#metabolism-app .tile-energy .energy-table :is(th,td){border-color:var(--ed-app-panel-line)}
 #metabolism-app .dashboard .result-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px}
 #metabolism-app .result-heading h2{margin:0}
 #metabolism-app .intake-total{display:flex;align-items:baseline;gap:5px;white-space:nowrap}
@@ -361,12 +364,12 @@
 #metabolism-app .tile-intake .tile-head .big{font-size:22px;font-weight:var(--ed-heading-weight);line-height:1.2;white-space:nowrap}
 #metabolism-app .energy-heading strong span,
 #metabolism-app .tile-intake .tile-head .big span{font-size:var(--ed-label-size);font-weight:700}
-#metabolism-app .tile-energy .bar{height:20px;margin-block:8px 5px;gap:0}
+#metabolism-app .tile-energy .bar{height:12px;margin-block:10px 4px;gap:0;border-radius:6px}
 #metabolism-app .bar > span{min-width:0;background:var(--segment)}
 #metabolism-app .bar > span[data-negative]{box-shadow:inset 0 0 0 1px #68404455}
 #metabolism-app .bar > span[data-negative] + span:not([data-negative]){border-inline-start:1px solid #536278}
 #metabolism-app .energy-swatch{display:inline-block;width:11px;height:11px;margin-inline-end:5px;border-radius:2px;background:var(--segment)}
-#metabolism-app .tile-energy .energy-table :is(th,td){height:34px;font-size:var(--ed-label-size);line-height:var(--ed-label-leading);padding:3px}
+#metabolism-app .tile-energy .energy-table :is(th,td){height:32px;font-size:var(--ed-label-size);line-height:var(--ed-label-leading);padding:3px}
 #metabolism-app .energy-table i{width:11px;height:11px}
 #metabolism-app #energy-parts tr:last-child > *{border:0}
 #metabolism-app .basal-detail th{padding-inline-start:18px;color:#3f574a}
@@ -398,8 +401,8 @@
 #metabolism-app .calculator-inputs .field{gap:2px}
 #metabolism-app .calculator-secondary{display:grid;align-items:start;gap:7px}
 #metabolism-app .dashboard .energy-heading:has(.reset-button){grid-template-columns:minmax(0,1fr) auto auto}
-#metabolism-app .energy-heading .reset-button{width:28px;height:28px}
-#metabolism-app .energy-heading .reset-button svg{width:15px;height:15px}
+#metabolism-app .energy-heading .reset-button{width:32px;height:32px;min-height:32px;padding:0;display:grid;place-items:center;background:white;border:var(--ed-app-tool-border)}
+#metabolism-app .energy-heading .reset-button svg{width:18px;height:18px}
 #metabolism-app #reset-options{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:12px}
 #metabolism-app .food-inputs{display:grid;gap:6px}
 #metabolism-app .food-inputs :is(.food-macro,.food-sugar){display:grid;grid-template-columns:minmax(75px,105px) minmax(118px,152px) minmax(48px,90px);align-items:center;gap:5px}
@@ -407,7 +410,7 @@
 #metabolism-app .food-sugar .sugar-label{grid-column:span 2}
 #metabolism-app .food-sugar .sugar-trigger{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:34px;padding:2px 6px;border:1px solid var(--ed-work-border);border-radius:8px;background:#fff;color:inherit;font:inherit;white-space:nowrap}
 #metabolism-app .sugar-trigger svg{width:12px;height:12px;color:var(--ed-work-action)}
-#metabolism-app .sugar-trigger[aria-invalid=true]{border-color:#a12727}
+#metabolism-app .sugar-trigger[aria-invalid=true]{border-color:var(--ed-app-negative-ink)}
 #metabolism-app > #sugar-dialog{width:min(420px,calc(100% - 24px))}
 #metabolism-app #sugar-options{display:grid;gap:5px}
 #metabolism-app #sugar-options button{display:grid;grid-template-columns: minmax(104px, 30%) minmax(0,1fr);align-items:center;gap:8px;text-align:left}
@@ -421,37 +424,37 @@
 #metabolism-app .food-inputs .segmented label:has(input:focus-visible){outline:2px solid var(--ed-work-action);outline-offset:-2px}
 #metabolism-app .food-inputs input[type=number]{width:100%;padding-inline:6px;appearance:textfield}
 #metabolism-app .food-inputs input::-webkit-inner-spin-button{appearance:none}
-#metabolism-app .food-inputs input[aria-invalid=true]{border-color:#a12727}
-#metabolism-app #food-note{font-size:var(--ed-label-size);color:#a12727;margin:0}
+#metabolism-app .food-inputs input[aria-invalid=true]{border-color:var(--ed-app-negative-ink)}
+#metabolism-app #food-note{font-size:var(--ed-label-size);color:var(--ed-app-negative-ink);margin:0}
 #metabolism-app #food-note[data-error]{border:1px solid #eabbaf;border-radius:8px;background:#fff2ee;padding:6px 8px}
 #metabolism-app #help-text{white-space:pre-line}
 #metabolism-app .personal-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:6px}
 #metabolism-app .personal-actions fieldset{grid-column:span 2}
-#metabolism-app .personal-actions .gender{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0;padding:0;background:transparent}
-#metabolism-app .personal-actions .gender label{position:relative;place-items:center;align-content:center;min-height:36px;margin:0;padding:2px;text-align:center;font-size:13px;background:#edf2f5;border-color:#dce5ed}
-#metabolism-app .personal-actions .gender label:has(input:checked){background:var(--ed-work-selected);border-color:var(--ed-work-action);color:var(--ed-work-hover);font-weight:800}
-#metabolism-app .personal-actions [type=submit]{grid-column:3/5;justify-self:end}
+#metabolism-app .personal-actions .gender{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0;padding:0;box-shadow:0 0 0 3px var(--ed-app-tabs-bg);background:var(--ed-app-tabs-bg);border-radius:var(--ed-header-control-radius)}
+#metabolism-app .personal-actions .gender label{position:relative;display:grid;place-items:center;align-content:center;min-height:32px;margin:0;padding:1px;text-align:center;font-size:13px;color:var(--ed-app-tabs-text);background:transparent;border:0;font-weight:var(--ed-app-tabs-weight);border-radius:6px}
+#metabolism-app .personal-actions .gender label:has(input:checked){background:white;box-shadow:var(--ed-app-tabs-shadow);color:var(--ed-app-tabs-active);font-weight:var(--ed-app-tabs-active-weight)}
+#metabolism-app .personal-actions [type=submit]{grid-column:3/5;justify-self:end;min-height:38px;min-width:42%;padding:0 14px;background:var(--ed-work-soft);color:var(--ed-app-tabs-active);border:var(--ed-app-tool-border);font-weight:750}
 body > #metabolism-app:has(>[data-edabalans-footer-mounted]){display:flex;flex-direction:column;min-height:100dvh}
 body > #metabolism-app > .workspace{flex:1;margin-block:0}
 #metabolism-app .calc-fold .fold-body{font-size:14px}
 #metabolism-app #compare{overflow:visible}
 #metabolism-app[data-desktop-layout] #compare{margin-block:8px 0}
 #metabolism-app #comparison{min-width:0;margin-top:8px;font-size:13px}
-#metabolism-app #comparison :is(th,td){white-space:nowrap;border-bottom:1px solid #dce5ed;padding:4px 3px}
+#metabolism-app #comparison :is(th,td){white-space:nowrap;border-bottom:1px solid var(--ed-app-panel-line);padding:4px 3px}
 #metabolism-app #comparison tbody tr:last-child > *{border:0}
-#metabolism-app #comparison tbody .comparison-energy > *{background-color:#e2f2e7}
-#metabolism-app #comparison tbody .comparison-deficit > *{background-color:#f8efd5}
+#metabolism-app #comparison tbody .comparison-energy > *{background-color:var(--ed-category-tone-09)}
+#metabolism-app #comparison tbody .comparison-deficit > *{background-color:var(--ed-category-tone-04)}
 #metabolism-app #comparison tbody .comparison-intake > *{background-color:var(--ed-work-soft);border-bottom:5px solid #fff}
 #metabolism-app:not([data-desktop-layout]) #comparison tr > :first-child{width:112px}
 #metabolism-app #comparison .selected{
-  color:#075780;
+  color:var(--ed-app-tabs-active);
   box-shadow:inset 1px 0 #9bcce7,inset -1px 0 #9bcce7;
   font-weight:750;
 }
 #metabolism-app #comparison thead button{display:block;max-width:100%;margin:auto;border:0;padding:4px 1px;border-radius:4px;background:transparent;color:inherit;font:inherit;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #metabolism-app #comparison td[data-select-variant]{cursor:pointer}
 #metabolism-app #comparison .recommended button{color:#805111}
-#metabolism-app #comparison thead button[aria-pressed=true]{background:#d9effb;color:#075780}
+#metabolism-app #comparison thead button[aria-pressed=true]{background:var(--ed-work-selected);color:var(--ed-app-tabs-active)}
 #metabolism-app[data-desktop-layout] .calculator-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:8px}
 #metabolism-app[data-desktop-layout] .calculator-inputs{grid-column:1;grid-row:1;margin:0}
 #metabolism-app[data-desktop-layout] .workspace:not(.phone) .dashboard{grid-column:2;grid-row:1;grid-template-columns:1fr;gap:7px}
@@ -462,7 +465,7 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
 #metabolism-app[data-desktop-layout] .nutrition-body h3{grid-column:1/-1}
 #metabolism-app[data-desktop-layout] #food-values{grid-column:2;grid-row:2}
 #metabolism-app[data-desktop-layout] #desktop-details #intermediate{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
-#metabolism-app #calculate .training-fold{background:#e8f6f4;border-color:#a6d8d2}
+#metabolism-app #calculate .training-fold{background:white;border-color:transparent}
 #metabolism-app #calculate .training-fold > .fold-body{background:transparent;border-color:#a6d8d2}
 #metabolism-app .training-fold summary #cardio-result{margin-inline-start:auto;color:var(--fold-ink);font-weight:800;white-space:nowrap}
 #metabolism-app .cardio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;margin:0}
@@ -475,12 +478,12 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
 #metabolism-app .cardio-inputs{margin-top:8px;padding-top:8px;border-top:1px solid #a6d8d2}
 #metabolism-app .cardio-metric{align-self:end;min-height:34px;display:grid;gap:3px;justify-items:end;text-align:end}
 #metabolism-app .cardio-metric output{color:var(--fold-ink);font-size:var(--ed-text-size);font-weight:800;white-space:nowrap}
-#metabolism-app .training-fold #cardio-error{margin-top:4px;color:#a12727}
+#metabolism-app .training-fold #cardio-error{margin-top:4px;color:var(--ed-app-negative-ink)}
 @media (max-width:759px) {
   #metabolism-app .dashboard,#metabolism-app .workspace:not(.phone) .dashboard{grid-template-columns:1fr}
 }
 @media (max-width:600px) {
-  #metabolism-app .tile-energy .bar{height:22px}
+  #metabolism-app .tile-energy .bar{height:14px}
   #metabolism-app > .top{gap:4px;padding-inline:4px}
   #metabolism-app .top .variants{gap:3px}
 }
@@ -509,15 +512,15 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
 
 #metabolism-app {container:metabolism-app / inline-size}
 #metabolism-app > .top {display:flex;align-items:center;gap:4px;flex-wrap:wrap;background:#fff}
-#metabolism-app > .top .variants {order:0;flex:1 1 200px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;max-width:255px;margin:0 auto 0 0;padding:2px;background:#e7edf3;border-radius:8px}
+#metabolism-app > .top .variants {order:0;flex:1 1 200px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;max-width:255px;margin:0 auto 0 0;padding:2px;background:var(--ed-app-tabs-bg);border-radius:8px}
 #metabolism-app > .top :is(.variants button,.ed-client-button,.top-tool,.ed-app-switch-trigger) {
  box-sizing:border-box;height:var(--ed-app-tool-size,36px);min-height:var(--ed-app-tool-size,36px)
 }
 #metabolism-app > .top .variants button {
   white-space:nowrap;min-width:0;min-height:0;height:calc(var(--ed-app-tool-size,36px) - 4px);padding:2px 4px;
-  border:0;border-radius:6px;background:transparent;color:#4b6171;font-size:14px;font-weight:750;
+  border:0;border-radius:6px;background:transparent;color:var(--ed-app-tabs-text);font-size:14px;font-weight:var(--ed-app-tabs-weight);
 }
-#metabolism-app > .top .variants button[aria-pressed=true]{background:#fff;color:#075780;box-shadow:0 1px 3px #183a5320}
+#metabolism-app > .top .variants button[aria-pressed=true]{background:#fff;color:var(--ed-app-tabs-active);font-weight:var(--ed-app-tabs-active-weight);box-shadow:var(--ed-app-tabs-shadow)}
 #metabolism-app > .top .top-tool {order:2;display:grid;place-items:center;flex:0 0 var(--ed-app-tool-size,36px);width:var(--ed-app-tool-size,36px);padding:0;color:var(--ed-work-action)}
 #metabolism-app > .top .top-tool[hidden] {display:none}
 #metabolism-app > .top .top-tool svg {width:var(--ed-app-tool-icon,20px);height:var(--ed-app-tool-icon,20px)}
@@ -533,13 +536,150 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
 #metabolism-app[data-diary-metabolism] > .top > :not(.variants) {display:none!important}
 #metabolism-app[data-diary-metabolism] > .top {position:static;border:0;box-shadow:none;padding-inline:0}
 @container metabolism-app (max-width:700px) {
- #metabolism-app:not([data-diary-metabolism]) > .top {gap:var(--ed-app-header-space,6px) 4px;width:calc(100% - 8px);margin:4px auto;padding:var(--ed-app-header-space,6px) 4px;border:0;border-radius:9px;box-shadow:inset 0 0 0 1px #dce5ed;--ed-app-tool-size:36px;--ed-app-tool-icon:20px}
+ #metabolism-app:not([data-diary-metabolism]) > .top {gap:var(--ed-app-header-space,6px) 4px;width:calc(100% - 8px);margin:4px auto;padding:var(--ed-app-header-space,6px) 4px;border:0;border-radius:9px;box-shadow:inset 0 0 0 1px var(--ed-app-panel-line);--ed-app-tool-size:36px;--ed-app-tool-icon:20px}
  #metabolism-app > .top .ed-product-switch-trigger .ed-switch-label {display:none}
  #metabolism-app > .top :is(.ed-product-client-row,#metabolism-owner-controls:not(:empty)) {order:-1;flex:0 0 100%;max-width:none;margin:0}
  #metabolism-app > .top .ed-client-button {height:32px;min-height:32px}
- #metabolism-app > .top .variants {flex:1 1 98px;max-width:160px}
+ #metabolism-app > .top .variants {flex:1 1 98px;max-width:255px}
  #metabolism-app > .top .variants button {font-size:clamp(13px,3.8vw,15px);padding-inline:2px}
  #metabolism-app > .top .ed-product-switch-trigger {min-width:calc(2 * var(--ed-app-tool-size,32px) - 6px)}
+}
+
+/* Keep input boundaries and table separators. Only the outer panels cast a shadow. */
+#metabolism-app :is(#calculate,#desktop-details,.dashboard) :is(.card,.calc-fold,.tile),
+#metabolism-app #comparison.card{
+  border-color:transparent;border-radius:var(--ed-app-panel-radius);
+  box-shadow:var(--ed-app-content-panel-shadow);
+}
+#metabolism-app :is(#calculate,#desktop-details) .calc-fold > summary{border-radius:0}
+#metabolism-app #calculate .training-fold{border-color:transparent}
+#metabolism-app > .top .variants{border-radius:var(--ed-header-control-radius)}
+#metabolism-app > .top :is(.top-tool,.toolbar-cabinet,#metabolism-reset-slot button){
+  box-sizing:border-box;min-width:0;width:var(--ed-app-tool-size,36px);height:var(--ed-app-tool-size,36px);
+  background:white;border:var(--ed-app-tool-border);border-radius:var(--ed-header-control-radius);padding:0;
+}
+#metabolism-app > .top :is(.top-tool,.toolbar-cabinet,#metabolism-reset-slot button) svg{width:22px;height:22px}
+#metabolism-app > .top .top-tool[aria-pressed=true]{background:var(--ed-work-selected)}
+#metabolism-app .dashboard .result-heading{
+  margin:0 -10px 0;padding:5px 10px;min-height:42px;box-sizing:border-box;
+  background:var(--ed-category-tone-09);border-radius:var(--ed-app-panel-radius) var(--ed-app-panel-radius) 0 0;
+}
+#metabolism-app .workspace .dashboard > .tile.tile-intake{padding:0 10px 8px;background:white;--tile-border:var(--ed-app-panel-line)}
+#metabolism-app .tile-intake .result-heading{background:var(--ed-work-soft);margin-bottom:3px}
+#metabolism-app .dashboard :is(.energy-table,.tile-line,.result-heading){font-variant-numeric:tabular-nums}
+#metabolism-app .tile-intake .speed-line{justify-content:space-between}
+#metabolism-app .tile-intake .speed-values{margin-left:auto}
+#metabolism-app .tile-energy .energy-table td:last-child{color:var(--ed-app-tabs-text)}
+#metabolism-app #calculate .calc-fold > summary{border:0}
+#metabolism-app #calculate .form .fields{margin-block:0;align-items:end}
+#metabolism-app :is(.dashboard,.calculator-inputs,.calculator-secondary) button.help{
+  width:22px;height:22px;flex:none;color:var(--ed-work-action);font:750 11px/1 var(--ed-font-body)
+}
+#metabolism-app :is(.dashboard,.calculator-inputs,.calculator-secondary) button.help::before{
+  width:15px;height:15px;border-color:currentColor;opacity:.76
+}
+#metabolism-app > dialog{border:0;border-radius:var(--ed-app-dialog-radius);box-shadow:var(--ed-app-dialog-shadow)}
+#metabolism-app > dialog header{color:var(--ed-app-dialog-heading);z-index:1}
+#metabolism-app > dialog header [data-close] svg{width:20px;height:20px}
+@container metabolism-app (max-width:430px){
+  #metabolism-app .calculator-inputs .fields .caption label{font-size:13px}
+  #metabolism-app .calculator-inputs .fields .caption{gap:0}
+}
+@container metabolism-app (max-width:380px){
+  #metabolism-app .dashboard .result-heading{padding-inline:7px;gap:3px}
+  #metabolism-app .calculator-inputs .fields .caption{font-size:13px}
+  #metabolism-app .personal-actions .gender label{font-size:12px}
+}
+@media(hover:hover){
+  #metabolism-app :is(.personal-actions button,.toolbar-help,.reset-button,.top-tool,.help):not(:disabled):hover{background:var(--ed-work-selected)}
+}
+#metabolism-app > dialog header [data-close]{color:var(--ed-dialog-close-ink);border:var(--ed-app-tool-close-border);border-radius:var(--ed-header-control-radius);background:white;flex:none;width:36px;height:36px;display:grid;place-items:center;padding:0}
+@media(prefers-reduced-motion:no-preference){
+  #metabolism-app :is(.variants button,.top-tool,.calc-fold > summary svg){transition:background-color .16s ease,color .16s ease,transform .16s ease}
+  #metabolism-app .calc-fold[open] > .fold-body{animation:ed-m-fill .16s ease-out}
+  @keyframes ed-m-fill{from{opacity:.55}}
+}
+#metabolism-app :is(#calculate,#desktop-details) :is(.card,.calc-fold,.tile),#metabolism-app #compare.card{
+  border:0;box-shadow:var(--ed-app-content-panel-shadow);overflow:hidden
+}
+#metabolism-app :is(#calculate,#desktop-details) .calc-fold > summary{
+  background:color-mix(in srgb,var(--fold-tint) 62%,white);color:var(--ed-app-dialog-heading)
+}
+#metabolism-app .top :is(.toolbar-help,.toolbar-cabinet,#compare-toggle:not([aria-pressed=true])){
+  background:white;border:var(--ed-app-tool-border);color:var(--ed-work-action);place-items:center
+}
+#metabolism-app #reset-calculation:not(.chart-chip){
+  width:auto;min-width:0;padding:0 7px;font-size:13px;font-weight:600;
+  color:var(--ed-app-tabs-text);background:white;border:var(--ed-app-tool-border);border-radius:var(--ed-header-control-radius)
+}
+#metabolism-app #reset-calculation:not(.chart-chip) svg{display:none}
+#metabolism-app .met-info,#metabolism-app .met-note{
+  color:var(--ed-work-action);font-weight:650;background:white;cursor:pointer;border:0;
+  padding:0;border-radius:var(--ed-header-control-radius);font-size:14px
+}
+#metabolism-app .met-info{height:28px;width:28px;display:inline-grid;place-items:center;vertical-align:middle;font-size:17px}
+#metabolism-app .met-note{display:block;margin:0 auto 7px;min-height:32px;padding:0 14px;background:var(--ed-work-soft)}
+#metabolism-app #help .dialog-body{padding:10px 16px 16px}
+#metabolism-app #help :is(p,#help-text){font-size:15px;line-height:1.45;margin:4px 0 10px;color:var(--ed-app-dialog-heading);white-space:pre-line}
+#metabolism-app #help h2{font-size:18px}
+#metabolism-app #help.met-tour{position:fixed;inset:var(--guide-y) auto auto var(--guide-x);margin:0;width:min(380px,100% - 24px)}
+#metabolism-app #help.met-tour::backdrop{
+  background:transparent;backdrop-filter:none;
+  inset:var(--guide-t) calc(100% - var(--guide-r)) calc(100% - var(--guide-b)) var(--guide-l);
+  border-radius:var(--guide-radius);
+  box-shadow:0 0 0 200vmax var(--ed-app-scrim)
+}
+#metabolism-app #met-nav:not([hidden]){display:flex;align-items:center;gap:12px}
+
+#metabolism-app #met-nav{margin-top:16px;font-size:14px;color:var(--ed-app-tabs-text)}
+#metabolism-app #met-nav button{
+  border-radius:var(--ed-header-control-radius);padding:0 10px;height:40px;background:white;
+  color:var(--ed-work-action);border:var(--ed-app-tool-border);font-weight:650;cursor:pointer
+}
+#metabolism-app #met-nav button:first-child{display:grid;place-items:center;width:42px;padding:0}
+#metabolism-app #met-nav button:first-child svg{width:23px;height:23px}
+#metabolism-app #met-nav button:disabled{opacity:.42}
+#metabolism-app #met-nav button:last-child{flex:1;background:var(--ed-account-primary-action);color:white;border:0}
+@media (prefers-reduced-motion:no-preference){
+  #metabolism-app .bar span{transition:width .32s ease}
+  #metabolism-app #help[open],#metabolism-app #help[open]::backdrop{animation:ed-m-fill .2s ease-out}
+}
+@media(max-width:380px){
+  #metabolism-app #energy-title,#metabolism-app .tile-energy .energy-table{font-size:13px}
+  #metabolism-app #reset-calculation:not(.chart-chip){padding-inline:4px;font-size:12px}
+}
+@media(max-height:720px){
+  #metabolism-app #help.met-tour :is(p,#help-text){font-size:14px;line-height:1.35}
+  #metabolism-app #help.met-tour .dialog-body{padding-top:5px}
+  #metabolism-app #help.met-tour h2{font-size:16px}
+}
+#metabolism-app > .top #metabolism-reset-slot #reset-calculation:not(.chart-chip){width:auto;min-width:72px}
+#metabolism-app .tile-energy{container-type:inline-size}
+#metabolism-app .term-short{display:none}
+#metabolism-app .energy-table .term-long{letter-spacing:-.12px}
+#metabolism-app :is(.result-heading,h3) button.met-info{
+  margin-inline-start:3px;background:white;color:var(--ed-work-hover);font-size:18px;font-weight:800;
+  border:var(--ed-app-tool-border);line-height:1;
+}
+#metabolism-app #help:not(.met-tour){width:min(410px,100% - 24px)}
+#metabolism-app #met-topics .topic-picker{position:relative}
+#metabolism-app #met-topics .topic-picker::after{content:'';position:absolute;right:16px;top:50%;width:7px;height:7px;transform:translateY(-70%) rotate(45deg);border:solid var(--ed-work-action);border-width:0 2px 2px 0;pointer-events:none}
+#metabolism-app #met-topics select{appearance:none;display:block;width:100%;text-overflow:ellipsis;padding:7px 36px 7px 12px;font:inherit;color:var(--ed-work-hover);border:var(--ed-app-tool-border);background:white;border-radius:var(--ed-header-control-radius)}
+#metabolism-app #met-topics p{margin:12px 0 0}
+#metabolism-app #help ul{padding-left:19px;margin:4px 0}
+#metabolism-app #help li+li{margin-top:7px}
+@container(max-width:365px){
+  #metabolism-app .tile-energy .energy-table th{font-size:13px;letter-spacing:-.12px}
+  #metabolism-app .tile-energy .energy-table :is(th,td){padding-inline:1px}
+  #metabolism-app .tile-energy .energy-table i{width:9px;height:9px;margin-right:4px}
+}
+@container(max-width:325px){
+  #metabolism-app .term-short{display:inline}
+  #metabolism-app .term-long{display:none}
+  #metabolism-app .tile-energy .energy-table td{font-size:13px}
+  #metabolism-app .tile-energy #basal-adjustment{width:48px}
+  #metabolism-app .dashboard #energy-title{font-size:12px}
+  #metabolism-app .tile-energy .energy-heading strong{font-size:16px}
 }
 </style>
   <button class="action" id="admin-account" type="button" hidden aria-label="Выбрать клиента">Выбрать клиента</button>
@@ -547,16 +687,16 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
       <div class="variants" id="variants" aria-label="Варианты расчёта"></div>
       <div id="metabolism-owner-controls"></div>
       <div id="metabolism-reset-slot"></div>
-      <button class="icon top-tool toolbar-help" data-help="tutorial" aria-label="Инструкция" title="Инструкция"><svg><use href="/assets/ui-icons/lucide.svg#circle-help"/></svg></button>
+      <button class="icon top-tool toolbar-help" data-help="tutorial" aria-label="Инструкция" title="Инструкция"><span aria-hidden="true" class="ed-app-question">?</span></button>
       <button class="icon top-tool" id="compare-toggle" type="button" aria-pressed="false" aria-label="Сравнение вариантов" title="Сравнение вариантов"><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#chart-column"/></svg></button>
-      <a class="ed-app-account-link icon toolbar-cabinet" data-ed-app-navigation href="/lk" aria-label="Личный кабинет" title="Личный кабинет"><svg><use href="/assets/ui-icons/lucide.svg#user-round"/></svg></a>
+      <a class="ed-app-account-link icon toolbar-cabinet ed-app-user-tool" data-ed-app-navigation href="/lk" aria-label="Личный кабинет" title="Личный кабинет"><svg><use href="/assets/ui-icons/lucide.svg#user-round"/></svg></a>
   </header>
   <main class="workspace">
     <section id="calculate" aria-label="Расчёт">
       <div class="calculator-main">
       <div class="dashboard">
         <section class="card energy tile-energy" aria-labelledby="energy-title">
-          <div class="energy-heading result-heading"><h2 id="energy-title">Энергетический <span class="term-help">баланс <button class="help" data-help="balance" aria-label="Что такое энергетический баланс">?</button></span></h2><strong><output id="balance"></output> <span>ккал</span></strong><button class="icon reset-button" id="reset-calculation" type="button" aria-label="Сбросить расчёты" title="Сбросить расчёты"><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg?v=20261212-reset#rotate-ccw"/></svg><span hidden>Сброс</span></button></div>
+          <div class="energy-heading result-heading"><h2 id="energy-title"><span class="term-help">Энергобаланс <button class="met-info" type="button" data-help="balance" aria-label="Что такое энергетический баланс">i</button></span></h2><strong><output id="balance"></output> <span>ккал</span></strong><button class="icon reset-button" id="reset-calculation" type="button" aria-label="Сбросить расчёты" title="Сбросить расчёты"><svg aria-hidden="true"><use href="/assets/ui-icons/lucide.svg?v=20261212-reset#rotate-ccw"/></svg><span hidden>Сброс</span></button></div>
           <div class="bar" aria-hidden="true"></div>
           <table class="energy-table" aria-label="Состав энергобаланса">
             <tbody id="basal-parts"></tbody>
@@ -570,13 +710,13 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
           <span id="basal-error" role="status" hidden></span>
         </section>
         <section class="tile tile-intake">
-          <div class="tile-head result-heading"><h2 class="term-help">Рацион <button class="help" data-help="eat" aria-label="Как считается калорийность рациона">?</button></h2><div class="intake-total"><div class="big"><output id="eat"></output> <span>ккал</span></div><output id="deficit-result" class="deficit-result" aria-label="Дефицит, %"></output></div></div>
+          <div class="tile-head result-heading"><h2 class="term-help">Рацион <button class="met-info" type="button" data-help="eat" aria-label="Как считается калорийность рациона">i</button></h2><div class="intake-total"><div class="big"><output id="eat"></output> <span>ккал</span></div><output id="deficit-result" class="deficit-result" aria-label="Дефицит, %"></output></div></div>
           <div class="intake-fields">
             <label>Дефицит, ккал<input id="deficit" data-field="deficit" type="number" step="any" inputmode="decimal"></label>
             <label>Срок, дней<input id="time" data-field="time" type="number" min="1" inputmode="numeric"></label>
           </div>
           <div class="tile-line" id="forecast-line"><span id="forecast-label"></span><strong id="forecast"></strong></div>
-          <div class="tile-line speed-line"><span><span id="speed-label">Скорость похудения</span> <button class="help" data-help="speed" aria-label="Как считается скорость изменения веса">?</button></span><strong class="speed-values"><span><output id="daily"></output> г/день</span><span><output id="weekly"></output> г/нед.</span><span><output id="monthly"></output> кг/мес.</span></strong></div>
+          <div class="tile-line speed-line"><span><span id="speed-label">Скорость похудения</span> </span><strong class="speed-values"><span><output id="daily"></output> г/день</span><span><output id="weekly"></output> г/нед.</span><span><output id="monthly"></output> кг/мес.</span></strong></div>
           <p id="goal-note" class="goal-note" hidden></p>
         </section>
       </div>
@@ -595,22 +735,24 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
             <button class="action" type="submit">Сохранить</button>
           </div>
         </form>
-      </details>
+      <button type="button" class="met-note" data-help="person">Как заполнить</button>
+        </details>
 
         <details class="card fold calc-fold form" open>
           <summary><span>Активность</span><output class="fold-total" id="activity-energy" aria-label="Расход на активность"></output><svg><use href="/assets/ui-icons/lucide.svg#chevron-down"/></svg></summary>
           <div class="fold-body"><div class="fields">
-            <div class="field"><div class="caption"><label for="steps">Шагов в день</label><button class="help" data-help="steps" aria-label="О числе шагов">?</button></div><input id="steps" data-field="steps" type="number" min="0" inputmode="numeric"></div>
-            <div class="field"><div class="caption"><label for="active-steps">Активные шаги, %</label><button class="help" data-help="active_steps_percent" aria-label="Что такое активные шаги">?</button></div><select id="active-steps" data-field="active_steps_percent"><option value="">Выберите</option><option>0</option><option>25</option><option>50</option><option>75</option><option>100</option></select></div>
-            <div class="field"><div class="caption"><label for="protein">Белок, г/день</label><button class="help" data-help="protein" aria-label="Для чего нужен белок в расчёте">?</button></div><input id="protein" data-field="protein" type="number" min="0" inputmode="numeric"></div>
-            <div class="field"><div class="caption"><label for="training">Тренировки, ккал/нед.</label><button class="help" data-help="train_week" aria-label="Как указать расход на тренировки">?</button></div><input id="training" data-field="train_week" type="number" min="0" inputmode="numeric" placeholder="0"></div>
+            <div class="field"><div class="caption"><label for="steps">Шагов в день</label></div><input id="steps" data-field="steps" type="number" min="0" inputmode="numeric"></div>
+            <div class="field"><div class="caption"><label for="active-steps">Активные шаги, %</label></div><select id="active-steps" data-field="active_steps_percent"><option value="">Выберите</option><option>0</option><option>25</option><option>50</option><option>75</option><option>100</option></select></div>
+            <div class="field"><div class="caption"><label for="protein">Белок, г/день</label></div><input id="protein" data-field="protein" type="number" min="0" inputmode="numeric"></div>
+            <div class="field"><div class="caption"><label for="training">Тренировки, ккал/нед.</label></div><input id="training" data-field="train_week" type="number" min="0" inputmode="numeric" placeholder="0"></div>
           </div>
           </div>
+        <button type="button" class="met-note" data-help="inputs">Как заполнить</button>
         </details>
         <details class="card fold calc-fold nutrition">
           <summary><span>Расчёт питания</span><svg><use href="/assets/ui-icons/lucide.svg#chevron-down"/></svg></summary>
           <div class="fold-body nutrition-body">
-            <h3><span>Распределить <button class="help" data-help="macros" aria-label="Как распределяются белки, жиры и углеводы">?</button></span><output id="food-energy">—</output></h3>
+            <h3><span>Распределить <button class="met-info" type="button" data-help="macros" aria-label="Как распределяются белки, жиры и углеводы">i</button></span><output id="food-energy">—</output></h3>
             <div class="food-inputs" id="food-inputs"></div>
             <p id="food-note" role="status" hidden></p>
             <dl class="metrics" id="food-values"></dl>
@@ -622,24 +764,26 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
         <details class="card fold calc-fold calculation-details">
           <summary><span>Подробности расчёта</span><svg><use href="/assets/ui-icons/lucide.svg#chevron-down"/></svg></summary>
           <dl class="fold-body metrics" id="intermediate"></dl>
+        <button type="button" class="met-note" data-help="extras">Как читать расчёт</button>
         </details>
         <details class="card fold calc-fold training-fold">
           <summary><span>Активный расход за тренировку</span><output id="cardio-result" aria-live="polite">—</output><svg><use href="/assets/ui-icons/lucide.svg#chevron-down"/></svg></summary>
           <div class="fold-body">
             <div class="cardio-grid">
-              <div class="field"><div class="caption"><label for="cardio-rest">Пульс в покое, <span class="cardio-unit">уд/мин</span></label><button class="help" type="button" data-help="cardioRest" aria-label="Зачем нужен пульс в покое">?</button></div><input id="cardio-rest" type="number" min="1" inputmode="numeric"></div>
-              <div class="field"><div class="caption"><label for="cardio-vo2">МПК, <span class="cardio-unit">мл/кг/мин</span></label><button class="help" type="button" data-help="cardioVo2" aria-label="Зачем нужен МПК">?</button></div><input id="cardio-vo2" type="number" min="0.1" step="any" inputmode="decimal"></div>
+              <div class="field"><div class="caption"><label for="cardio-rest">Пульс в покое, <span class="cardio-unit">уд/мин</span></label></div><input id="cardio-rest" type="number" min="1" inputmode="numeric"></div>
+              <div class="field"><div class="caption"><label for="cardio-vo2">МПК, <span class="cardio-unit">мл/кг/мин</span></label></div><input id="cardio-vo2" type="number" min="0.1" step="any" inputmode="decimal"></div>
               <div class="field"><div class="caption"><label for="cardio-max">Максимальный пульс, <span class="cardio-unit">уд/мин</span></label></div><input id="cardio-max" type="number" min="1" step="any" inputmode="decimal" aria-describedby="cardio-error"></div>
               <button class="action cardio-estimate" id="cardio-estimate-max" type="button">Рассчитать по возрасту</button>
             </div>
             <div class="cardio-grid cardio-inputs">
-              <div class="field"><div class="caption"><label for="cardio-pulse">Средний пульс, <span class="cardio-unit">уд/мин</span></label><button class="help" type="button" data-help="cardioPulse" aria-label="Как учитывается средний пульс">?</button></div><input id="cardio-pulse" type="number" min="1" inputmode="numeric"></div>
+              <div class="field"><div class="caption"><label for="cardio-pulse">Средний пульс, <span class="cardio-unit">уд/мин</span></label></div><input id="cardio-pulse" type="number" min="1" inputmode="numeric"></div>
               <div class="cardio-metric"><label for="cardio-hour">Расход в час</label><output id="cardio-hour">—</output></div>
               <div class="field"><label for="cardio-minutes">Длительность, мин</label><input id="cardio-minutes" type="number" min="1" inputmode="numeric"></div>
               <div class="cardio-metric"><label for="cardio-total">Расход за это время</label><output id="cardio-total">—</output></div>
             </div>
             <p id="cardio-error" role="status" hidden></p>
           </div>
+        <button type="button" class="met-note" data-help="cardioRest">Как считается расход</button>
         </details>
       </div>
     </section>
@@ -664,7 +808,12 @@ body > #metabolism-app > .workspace{flex:1;margin-block:0}
   </dialog>
   <dialog id="help" aria-labelledby="help-title">
     <header><h2 id="help-title">О расчёте</h2><button class="icon" data-close aria-label="Закрыть"><svg><use href="/assets/ui-icons/lucide.svg#x"/></svg></button></header>
-    <div class="dialog-body"><p id="help-text"></p></div>
+    <div class="dialog-body">
+      <div id="help-text"></div><div id="met-topics"></div>
+
+
+      <div id="met-nav" hidden><button type="button" aria-label="Назад"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="/assets/ui-icons/lucide.svg?v=20261212-reset#arrow-left"/></svg></button><span></span><button type="button">Дальше</button></div>
+    </div>
   </dialog>
   <script>
 (()=>{'use strict';const root=document.getElementById('metabolism-app');
@@ -719,7 +868,7 @@ const apiUrl=adminMode?'/admin/api/apps/metabolism/users/'+encodeURIComponent(co
         proteinExtra:['Белок сверх 45 г','В коде: введённый белок − 45 г. Число 45 служит точкой отсчёта этой поправки, не вашей нормой белка. При вводе меньше 45 г промежуточное значение отрицательное.','code'],
         tefProtein:['Термический эффект: белок','В коде: (введённый белок − 45 г) × 0,72. Результат добавляется к базовой части термического эффекта. Это описание поправки модели, не рекомендация по белку.','code'],
         macros:['Как распределяются БЖУ','Калькулятор начинает с долей калорий: 25% на белок, 25% на жиры и 50% на углеводы. Если одна доля упирается в заданную границу, остальные меняются пропорционально, пока хватает места в их пределах.\n\n«Не менее» задаёт минимум, «Не более» — максимум. Нижняя граница белка — 1,25 г/кг веса, границы жиров — от 0,75 до 2 г/кг. Для углеводов можно задать свой предел. Свободные сахара входят в углеводы.\n\nЕсли минимумы превышают калорийность или максимумы оставляют часть калорий без распределения, калькулятор покажет, что можно изменить.'],
-        tutorial:['Инструкция','Инструкция по калькулятору пока не загружена.']
+
       };
       function basalValues(v){
         if(!hasPersonal(v))return null;
@@ -858,9 +1007,7 @@ function renderComparison() {
   }));
 }
 
-function helpButton(key) {
-  return `<button class="help" data-help="${key}" aria-label="Подсказка: ${helps[key][0]}">?</button>`;
-}
+
 
 const macroSpecs = [
   {key:'protein',label:'Белок',density:4,share:.25,minPerKg:1.25,maxPerKg:Infinity},
@@ -1067,6 +1214,7 @@ function renderResult() {
   const energy = result;
   const days = Number(variant.time);
   const dayWord = {one:'день',few:'дня',many:'дней',other:'дня'}[pluralDays.select(days)];
+  const priorEat=$('#eat').textContent,priorBalance=$('#balance').textContent;
   $('#eat').textContent = fmt(result?.eat > 0 ? result.eat : null);
   $('#balance').textContent = fmt(energy?.balance);
   const basalResult=basalValues(variant);
@@ -1115,22 +1263,28 @@ function renderResult() {
     value:key==='manual' ? manual : key==='bmrRaw' && !showFatSegment ? energy.bmrRaw+energy.bmrFat : energy[key],
   })).filter(part=>part.value!==0) : [];
   const scaleTotal = parts.reduce((sum,part)=>sum+Math.abs(part.value),0);
-  $('.bar').replaceChildren(...[
+  const bar=$('.tile-energy .bar');
+  const previous=new Map(Array.from(bar.children,node=>[node.dataset.energyPart,node]));
+  const changed=new Set();
+  const ordered=[
     ...parts.filter(part=>part.value<0),
     ...parts.filter(part=>part.value>0),
   ].map(part=>{
-    const segment=document.createElement('span');
+    const segment=previous.get(part.key)||document.createElement('span');
+    if(previous.has(part.key)&&segment.dataset.amount!==String(part.value))changed.add(part.key);
+    segment.dataset.amount=part.value;
     segment.dataset.energyPart=part.key;
     segment.toggleAttribute('data-negative',part.value<0);
     segment.style.width=100*Math.abs(part.value)/scaleTotal+'%';
     segment.style.setProperty('--segment',part.color);
     segment.title=part.label+' · '+calories(part.value);
     return segment;
-  }));
-  const row = ([label,key,color], value = energy?.[key], helpKey = key) => {
+  });
+  if (ordered.length!==bar.children.length || ordered.some((part,i)=>part!==bar.children[i])) bar.replaceChildren(...ordered);
+  const row = ([label,key,color], value = energy?.[key]) => {
     const share = energy && energy.balance > 0 ? fmt(value / energy.balance * 100)+'%' : '—';
-    const lastSpace = label.lastIndexOf(' ');
-    const title = label.slice(0,lastSpace+1)+'<span class="term-help">'+label.slice(lastSpace+1)+' '+helpButton(helpKey)+'</span>';
+    const title = key==='tef'?'<span class="term-long">'+label+'</span><span class="term-short">Термоэффект пищи</span>':label;
+
     return '<tr style="--segment:'+color+'"><th scope="row"><i aria-hidden="true"></i>'+title+'</th><td>'+calories(value)+'</td><td>'+share+'</td></tr>';
   };
   const signed = value => value == null ? '—' : (roundWhole(value) > 0 ? '+' : '') + fmt(roundWhole(value));
@@ -1143,8 +1297,18 @@ function renderResult() {
     ? row(part,Number(variant.train_week||0)/7)
     : row(part)).join('');
   $('#intermediate').innerHTML = intermediates.map(([label,key,unit,digits]) =>
-    `<div><dt>${label} ${helpButton(key)}</dt><dd>${numberWithUnit(result?.[key],unit,digits)}</dd></div>`).join('');
+    `<div><dt>${label}</dt><dd>${numberWithUnit(result?.[key],unit,digits)}</dd></div>`).join('');
 
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const glow=node=>node.animate?.([
+      {backgroundColor:'transparent'},
+      {backgroundColor:'#ffedb9',color:'var(--ed-app-dialog-heading)',offset:.22},
+      {backgroundColor:'transparent'}
+    ],{duration:620});
+    if(priorEat && priorEat!==$('#eat').textContent)glow($('#eat'));
+    if(priorBalance && priorBalance!==$('#balance').textContent)glow($('#balance'));
+    energyParts.forEach(([,key],i)=>{if(changed.has(key))glow($('#energy-parts').rows[i])});
+  }
   $('#food-energy').textContent = calories(result?.eat > 0 ? result.eat : null);
   renderNutrition(result?.eat, variant);
   renderComparison();
@@ -1252,7 +1416,7 @@ function updateLayout(width){
     const resetSlot=desktop ? (dashboardActions||$('#metabolism-reset-slot')) : $('.energy-heading');
     resetSlot.append(resetButton);
     resetButton.classList.toggle('chart-chip',Boolean(desktop&&dashboardActions));
-    resetButton.querySelector('span').hidden=!(desktop&&dashboardActions);
+    resetButton.querySelector('span').hidden=false;
     comparisonOpen=false;
     renderComparison();
   }
@@ -1313,25 +1477,162 @@ for (const input of $$('[data-food]')) input.addEventListener('input', () => {
   if(!foodLimitError(key,settings[key],Number(variants[active].weight))) saveAccount();
 });
 
+
+const guide=$('#help'),nav=$('#met-nav');
+const topics={
+  balance:['scale','bmrRaw','fat','manual','neat','train','tef'],
+  eat:['deficit','time','speed','loss'],person:personal,
+  inputs:['steps','active_steps_percent','protein','train_week'],
+  cardioRest:['cardioVo2','cardioPulse'],extras:intermediates.map(([,key])=>key)
+};
+helps.scale=['Как читать шкалу и проценты','На шкале слева от разделителя показано, что вычитается, справа — что входит в расход. Поправка на жир меньше 1% шкалы учитывается в сегменте базового обмена. В строках расхода проценты считаются от общего расхода. В строках поправок проценты считаются от базового обмена по формуле.'];
+helps.manual=['Ручная поправка','Положительное число увеличит базовый обмен, отрицательное уменьшит. Без поправки оставьте 0.'];
+function showTopics(keys){
+  if(!keys?.length)return;
+  const select=document.createElement('select'),note=document.createElement('p');
+  select.setAttribute('aria-label','Пояснения к расчёту');
+  select.add(new Option('Подробнее о расчёте',''));
+  for(const key of keys)select.add(new Option(helps[key][0],key));
+  note.hidden=true;
+  note.setAttribute('aria-live','polite');
+  select.onchange=()=>{
+    note.hidden=!select.value;
+    note.textContent=select.value?helps[select.value][1]:'';
+  };
+  const picker=document.createElement('div');
+  picker.className='topic-picker';
+  picker.append(select);
+  $('#met-topics').replaceChildren(picker,note);
+}
+
+let tourIndex=0,steps=[],restoreScroll=[];
+function stepTarget(){
+  // Rendering a new calculation may replace individual rows while the dialog is open.
+  const current=$(steps[tourIndex][0]);
+  const panel=current.closest('details[open]');
+  return panel&&panel.offsetHeight+guide.offsetHeight+90<innerHeight?panel:current;
+}
+function positionStep(){
+  if(!guide.open||nav.hidden)return;
+  const target=stepTarget();
+  const rect=target.getBoundingClientRect();
+  const head=$('.top').getBoundingClientRect();
+  const y=Math.max(0,rect.top,target===$('.top')?0:head.bottom);
+  const height=guide.offsetHeight;
+  const bar=$('.tile-energy .bar');
+  const end=Math.min(innerHeight,target.matches('.energy-heading')&&bar.offsetHeight?bar.getBoundingClientRect().bottom+4:rect.bottom);
+
+  const left=Math.max(8,Math.min(innerWidth-guide.offsetWidth-8,rect.left+(rect.width-guide.offsetWidth)/2));
+  const top=end+height+20<=innerHeight?end+10:y-height>18?y-height-10:Math.max(8,innerHeight-height-10);
+  const row=target.matches('tr');
+  const pad=row?10:2;
+  guide.style.setProperty('--guide-radius',row?'7px':'var(--ed-app-panel-radius)');
+  const coords={x:left,y:top,l:Math.max(1,rect.left-pad),r:Math.min(innerWidth-1,rect.right+pad),t:row?y+1:y-2,b:row?end-1:end+2};
+  for(const [key,value] of Object.entries(coords))guide.style.setProperty('--guide-'+key,value+'px');
+}
+function showStep(index){
+  if(index===steps.length){guide.close();return;}
+  tourIndex=index;
+  const [,title,body]=steps[index];
+  $('#help-title').textContent=title;
+  const description=$('#help-text');
+  if(Array.isArray(body)){
+    const list=document.createElement('ul');
+    for(const line of body){
+      const item=document.createElement('li');
+      item.textContent=line;
+      list.append(item);
+    }
+    description.replaceChildren(list);
+  }else description.textContent=body;
+  nav.firstElementChild.disabled=index===0;
+  nav.querySelector('span').textContent=(index+1)+' из '+steps.length;
+  nav.lastElementChild.textContent=index===steps.length-1?'Готово':'Дальше';
+  if(!guide.open)guide.showModal();
+  guide.scrollTop=0;
+  const target=stepTarget();
+  if(target.matches('.energy-heading')){
+    // The sticky toolbar is already visible even after scrolling to the form.
+    root.scrollIntoView({block:'start',behavior:'instant',inline:'nearest'});
+    root.scrollTop=0;
+  }else if(!target.closest('.top')){
+    const tight=target.offsetHeight+2*guide.offsetHeight+44>innerHeight;
+    const before=target.style.scrollMarginTop;
+    if(tight)target.style.scrollMarginTop=($('.top').offsetHeight+10)+'px';
+    target.scrollIntoView({block:tight?'start':'center',behavior:'instant',inline:'nearest'});
+    const pos=target.getBoundingClientRect();
+    const room=guide.offsetHeight+20;
+    if(pos.top<room && innerHeight-pos.bottom<room)target.scrollIntoView({block:'end',behavior:'instant',inline:'nearest'});
+    target.style.scrollMarginTop=before;
+  }
+
+  positionStep();
+}
+nav.firstElementChild.onclick=()=>showStep(tourIndex-1);
+nav.lastElementChild.onclick=()=>showStep(tourIndex+1);
+function startTour(){
+  const desktop=root.hasAttribute('data-desktop-layout');
+  const accountAction=$('.top .toolbar-cabinet')?'Силуэт открывает личный кабинет. ':'';
+  const first=['.top','Три варианта расчёта',[
+    'В «Базе» укажите привычный режим.',
+    'В вариантах #2 и #3 измените шаги или дефицит и сравните результаты.',
+    desktop?'Сравнение видно под расчётом.':'Нажмите на диаграмму, чтобы перейти от расчёта к сравнению и обратно.',
+    accountAction+'Кнопка «?» вернёт к обучению.'
+  ]];
+
+  const compare=['#compare thead','Сравнение вариантов','Нажмите на название варианта в таблице, чтобы выбрать его. Для возврата к расчёту нажмите на диаграмму в шапке.'];
+  steps=calculatePanel.hidden?[first,compare]:[first,
+    ['#personal summary','Антропометрия','Укажите пол, возраст, рост, вес и долю жира. Нажмите «Сохранить». Эти данные общие для всех трёх вариантов. От них зависят базовый обмен и поправка на жир.'],
+    ['.energy-heading','Энергобаланс','Это расчётный расход за день до вычета дефицита. '+($('.tile-energy .bar').offsetHeight?'Цвета на полоске соответствуют строкам ниже. Чем длиннее отрезок, тем больше вклад. ':'Когда вы заполните данные, цветная полоска покажет вклад каждой строки. ')+'«Сброс» после подтверждения очистит все три варианта. Антропометрия сохранится.'],
+    ['#basal-parts tr:first-child','Базовый обмен','Столько энергии организм тратит в покое. Здесь показан расчёт по полу, возрасту, росту и весу, ещё без поправок.'],
+    ['#basal-parts .basal-detail','Поправка на жир','Калькулятор уточняет базовый обмен по доле жира из раздела «Антропометрия». Знак минус означает, что расход уменьшится, плюс — увеличится.'],
+    ['.energy-table tr:has(#basal-adjustment)','Ручная поправка','Если у вас есть своя поправка к базовому обмену, введите её в килокалориях за день. Если поправки нет, оставьте 0.'],
+    ['#energy-parts tr:nth-child(1)','Шаги','Здесь показан расход на ходьбу за день. Он зависит от веса, длины шага, количества шагов и доли активной ходьбы.'],
+    ['#energy-parts tr:nth-child(2)','Тренировки','Здесь виден средний расход за день. Например, если за неделю на тренировки ушло 1 400 ккал, в этой строке будет 200 ккал.'],
+    ['#energy-parts tr:nth-child(3)','Термический эффект пищи','На переваривание и усвоение пищи тоже нужна энергия. Калькулятор оценивает этот расход по базовому обмену и количеству белка в рационе.'],
+    ['.form summary','Активность','Укажите среднее число шагов за день, долю активных шагов и количество белка. Для тренировок введите расход за неделю. Калькулятор разделит его на семь дней.'],
+    ['.training-fold summary','Расход за тренировку','По пульсу и продолжительности занятия здесь можно оценить его расход. В «Активность» внесите сумму за неделю.'],
+    ['.tile-intake','Рацион','Из расхода за день вычитается дефицит. Введите 0, чтобы увидеть рацион для поддержания веса. Срок нужен для прогноза изменения веса.'],
+    ['.nutrition summary','Расчёт питания','Откройте блок, чтобы распределить калории рациона между белками, жирами и углеводами. Можно задать свои ограничения.'],
+    ['.calculation-details summary','Подробности расчёта','Здесь можно проверить длину шага, пройденное расстояние и поправки. Кнопка «i» рядом с итогом объясняет его составляющие.']];
+  restoreScroll=[];
+  for(let el=root;el;el=el.parentElement)restoreScroll.push([el,el.scrollTop,el.scrollLeft]);
+  guide.classList.add('met-tour');
+  nav.hidden=false;
+  window.addEventListener('resize',positionStep);
+  document.addEventListener('scroll',positionStep,true);
+  showStep(0);
+}
+guide.addEventListener('close',()=>{
+  window.removeEventListener('resize',positionStep);
+  document.removeEventListener('scroll',positionStep,true);
+  guide.classList.remove('met-tour');
+  nav.hidden=true;
+  for(const [el,y,x] of restoreScroll)el.scrollTo({top:y,left:x,behavior:'instant'});
+  restoreScroll=[];
+});
 root.addEventListener('click', event => {
   const match = event.target.closest('[data-help]');
-  if (match) {
+  if(match){
+    $('#met-topics').replaceChildren();
+    if(match.dataset.help==='tutorial'){startTour();return;}
     const [title, body] = helps[match.dataset.help];
     const weight=Number(variants[active].weight);
-    $('#help-title').textContent = title;
+    $('#help-title').textContent = ({inputs:'Активность',cardioRest:'Пульс и расход за тренировку',extras:'Подробности расчёта'})[match.dataset.help]||title;
     const note = {
-      balance:'На шкале слева от разделителя показано, что вычитается, справа — что входит в расход. Поправка на жир меньше 1% шкалы учитывается в сегменте базового обмена. В строках расхода проценты считаются от общего расхода. В строках поправок проценты считаются от базового обмена по формуле.',
       eat:'В плитке указано количество килокалорий на сутки.',
       macros:weight>0 ? 'При весе '+formatLimit(weight)+' кг минимум белка составляет '+formatLimit(minimumGrams(weight,1.25))+' г. Жиры — от '+formatLimit(minimumGrams(weight,.75))+' до '+formatLimit(Math.floor(weight*2*limitDecimals)/limitDecimals)+' г.' : '',
     }[match.dataset.help];
     $('#help-text').textContent = note ? `${body}\n\n${note}` : body;
-    $('#help').showModal();
+    showTopics(topics[match.dataset.help]);
+    guide.showModal();
+    guide.scrollTop=0;
   }
   for (const menu of $$('.top-menu[open]')) if (!menu.contains(event.target)) menu.open = false;
 });
 for (const dialog of $$(':scope > dialog')) {
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const b=dialog.getBoundingClientRect();if(event.clientX<b.left||event.clientX>b.right||event.clientY<b.top||event.clientY>b.bottom)dialog.close();});
+  dialog.addEventListener('click',event=>{if(event.target!==dialog||(dialog===guide&&!nav.hidden))return;const b=dialog.getBoundingClientRect();if(event.clientX<b.left||event.clientX>b.right||event.clientY<b.top||event.clientY>b.bottom)dialog.close();});
 }
 
 let serverVersion=null,saveTimer,saving=false,dirty=false,blocked=false,editRevision=0;

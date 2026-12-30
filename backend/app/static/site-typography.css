@@ -63,6 +63,37 @@
   --ed-category-tone-18:#fff4e5;
   --ed-category-tone-19:#fceef3;
   --ed-category-tone-20:#edf8f7;
+  /* Shared application surfaces and controls. See the live brandbook, #app-colors. */
+  --ed-app-content-panel-shadow:0 2px 6px rgba(28,52,75,.12),0 1px 2px rgba(28,52,75,.06);
+  --ed-app-panel-radius:12px;
+  --ed-app-scrim:rgba(24,43,61,.38);
+  --ed-app-scrim-filter:grayscale(.45) blur(1px);
+  --ed-app-dialog-shadow:0 8px 26px rgba(22,44,66,.21);
+  --ed-app-dialog-heading:#233b52;
+  --ed-app-dialog-radius:16px;
+  --ed-app-tool-border:1px solid var(--ed-work-border);
+  --ed-app-tool-close-border:1px solid var(--ed-app-close-border);
+  --ed-app-panel-line:#dce5ed;
+  --ed-app-tabs-bg:#e7edf3;
+  --ed-app-tabs-text:#4b6171;
+  --ed-app-tabs-active:#075780;
+  --ed-app-tabs-shadow:0 1px 3px #183a5320;
+  --ed-app-tabs-weight:650;
+  --ed-app-tabs-active-weight:750;
+  --ed-app-check-pink:#ce668e;
+  --ed-app-orange-selected:#ffead4;
+  --ed-app-orange-border:#d99a56;
+  --ed-app-positive-ink:#007740;
+  --ed-app-negative-ink:#a12727;
+  --ed-app-close-border:#ffd1d5;
+  /* Established workout labels outside the general-purpose category sequence. */
+  --ed-app-tag-red:#f6caca;
+  --ed-app-chart-bar:var(--ed-account-primary-action);
+  --ed-app-direction:var(--ed-color-deep-blue);
+  --ed-app-gain:color-mix(in srgb,var(--ed-category-tone-09) 90%,var(--ed-app-positive-ink));
+  --ed-app-loss:color-mix(in srgb,var(--ed-app-tag-red) 93%,var(--ed-app-negative-ink));
+  --ed-app-tag-indigo:#d6dafa;
+  --ed-app-tag-slate:#d7e3eb;
   --ed-favorite-fill:#ffc233;
   --ed-favorite-ink:#854d0e;
   --ed-favorite-surface:#fff3d1;
@@ -232,3 +263,37 @@ code,kbd,samp,pre{font-family:var(--ed-font-code)}
 }
 .ed-public-action:hover { filter: brightness(.96); }
 .ed-public-action:focus-visible { outline: 2px solid var(--ed-color-action-hover); outline-offset: 3px; }
+
+/* Native task dialogs stay in the top layer during the exit transition.
+   Closing still releases focus immediately. Exclude custom full-screen pickers. */
+:is(#metabolism-app > dialog,dialog.st-action-dialog)::backdrop{
+  background:var(--ed-app-scrim);backdrop-filter:var(--ed-app-scrim-filter);
+}
+@media (prefers-reduced-motion:no-preference){
+  @supports (transition-behavior:allow-discrete) and (overlay:auto){
+    :is(#metabolism-app > dialog,dialog.st-action-dialog),
+    :is(#metabolism-app > dialog,dialog.st-action-dialog)::backdrop{
+      opacity:0;
+      transition:opacity .165s ease-in,display .165s allow-discrete,overlay .165s allow-discrete;
+    }
+    :is(#metabolism-app > dialog,dialog.st-action-dialog):not([open]),
+    :is(#metabolism-app > dialog,dialog.st-action-dialog):not([open])::backdrop{pointer-events:none}
+    :is(#metabolism-app > dialog,dialog.st-action-dialog)[open],
+    :is(#metabolism-app > dialog,dialog.st-action-dialog)[open]::backdrop{
+      opacity:1;transition:opacity .23s ease-out;
+    }
+    @starting-style{
+      :is(#metabolism-app > dialog,dialog.st-action-dialog)[open],
+      :is(#metabolism-app > dialog,dialog.st-action-dialog)[open]::backdrop{opacity:0}
+    }
+  }
+}
+
+/* The header already frames the help action. */
+:is(#strength-app,#metabolism-app,#dqs-app,#st-walk,.st-tour-end) .ed-app-question{
+  display:inline-grid;place-items:center;color:var(--ed-work-action);font:750 22px/1 var(--ed-font-body);
+  width:22px;height:22px;letter-spacing:normal;pointer-events:none;
+}
+:is(#metabolism-app,#dqs-app) .ed-app-user-tool svg,#strength-app .st-icon-link.ed-app-account-link svg{
+  width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+}

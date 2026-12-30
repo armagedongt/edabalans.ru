@@ -8,7 +8,7 @@
   <link rel="preload" href="/assets/fonts/manrope-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/unbounded-800-cyrillic-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/unbounded-800-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/site-typography.css?v=20261216-dialog-close">
+  <link rel="stylesheet" href="/assets/site-typography.css?v=20261230-app-palette">
   <script defer src="/site-footer.js"></script>
   <link rel="stylesheet" href="/assets/admin-workspaces.css?v=20261215-brandbook">
   <script defer src="/assets/admin-workspaces.js?v=20261215-brandbook"></script>
@@ -33,6 +33,15 @@
     section{margin:12px 0;padding:16px;border:1px solid #d5e5ee;border-radius:var(--ed-control-radius);background:white}
     .wordmark{display:flex;align-items:center;gap:6px;font-family:var(--ed-font-brand);font-size:clamp(10px,2.7vw,15px);font-weight:var(--ed-brand-weight);letter-spacing:var(--ed-brand-tracking);color:var(--ed-color-action-hover)}
     .wordmark img{width:24px;height:24px;object-fit:contain}
+    #app-colors :is(.app-demo,.app-tones){display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+    #app-colors .app-demo>span{display:flex;align-items:center;padding:0 15px;border-radius:var(--ed-header-control-radius);font-size:15px;min-height:40px;font-weight:var(--ed-control-weight)}
+    #app-colors .app-main{background:var(--ed-account-primary-action);color:white}
+    #app-colors .app-tool{color:var(--ed-work-action);border:1px solid var(--ed-work-border)}
+    #app-colors .app-demo .app-tabs{padding:3px;gap:3px;background:var(--ed-app-tabs-bg);color:var(--ed-app-tabs-text);font-weight:var(--ed-app-tabs-weight)}
+    #app-colors .app-tabs>*{padding:6px 12px}
+    #app-colors .app-tabs b{background:white;border-radius:6px;color:var(--ed-app-tabs-active);font-weight:var(--ed-app-tabs-active-weight);box-shadow:var(--ed-app-tabs-shadow)}
+    #app-colors .app-tones>div{flex:1 0 106px;display:grid;gap:10px;padding:12px 8px;border-radius:var(--ed-app-panel-radius);font-size:13px;box-shadow:var(--ed-app-content-panel-shadow)}
+    #app-colors small{font-family:var(--ed-font-code)}
     .line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
     .swatch{padding:8px;border:1px solid #d5e5ee;border-radius:8px}
@@ -143,7 +152,7 @@
     <h1>Брендбук интерфейсов</h1>
     <p class="brandbook-notice">Шаблоны шапки и формы работают без сохранения данных.</p>
     <nav class="brandbook-index" aria-label="Разделы брендбука">
-      <a href="#rules">Как использовать</a><a href="#palette">Цвета</a><a href="#category-colors">Категории</a><a href="#type">Шрифты</a><a href="#buttons">Кнопки и статусы</a><a href="#favorites">Избранное</a><a href="#headers">Шапки</a><a href="#admin-header">Админка и CRM</a><a href="#messengers">Telegram и MAX</a><a href="#forms">Формы</a><a href="#dialogs">Окна</a><a href="#courses">Навигация курса</a><a href="#galleries">Галереи</a><a href="#footers">Подвалы</a><a href="#interactive">Рабочие компоненты</a><a href="#icons">Иконки</a>
+      <a href="#rules">Как использовать</a><a href="#palette">Цвета</a><a href="#app-colors">Приложения</a><a href="#category-colors">Категории</a><a href="#type">Шрифты</a><a href="#buttons">Кнопки и статусы</a><a href="#favorites">Избранное</a><a href="#headers">Шапки</a><a href="#admin-header">Админка и CRM</a><a href="#messengers">Telegram и MAX</a><a href="#forms">Формы</a><a href="#dialogs">Окна</a><a href="#courses">Навигация курса</a><a href="#galleries">Галереи</a><a href="#footers">Подвалы</a><a href="#interactive">Рабочие компоненты</a><a href="#icons">Иконки</a>
     </nav>
     <section id="rules">
       <h2>Как использовать образцы</h2>
@@ -403,9 +412,30 @@
       </details>
       </details>
     </section>
+    <section id="app-colors">
+      <h2>Палитра приложений</h2>
+      <p>Дневник DQS, Силовые и калькулятор метаболизма берут цвета из одной таблицы стилей. Одинаковое действие сохраняет свой цвет на каждом экране.</p>
+      <div class="app-demo" aria-label="Образцы управления">
+        <span class="app-main">Дальше</span><span class="app-tool">Сегодня</span>
+        <span class="app-tabs"><b>Дневник</b><span>Баллы</span></span>
+        <span class="app-tabs"><b>База</b><span>№2</span><span>№3</span></span>
+      </div>
+      <h3>Семь фонов для строк</h3>
+      <p>Цвет помогает узнавать группу. Шаблоны тренировок и шкалы оценок сохраняют собственные обозначения.</p>
+      <div class="app-tones">
+        <div style="background:var(--ed-category-tone-01)"><strong>Голубой</strong><small data-value="--ed-category-tone-01"></small></div>
+        <div style="background:var(--ed-category-tone-05)"><strong>Персиковый</strong><small data-value="--ed-category-tone-05"></small></div>
+        <div style="background:var(--ed-category-tone-20)"><strong>Бирюзовый</strong><small data-value="--ed-category-tone-20"></small></div>
+        <div style="background:var(--ed-category-tone-03)"><strong>Розовый</strong><small data-value="--ed-category-tone-03"></small></div>
+        <div style="background:var(--ed-category-tone-02)"><strong>Зелёный</strong><small data-value="--ed-category-tone-02"></small></div>
+        <div style="background:var(--ed-category-tone-08)"><strong>Сиреневый</strong><small data-value="--ed-category-tone-08"></small></div>
+        <div style="background:var(--ed-category-tone-04)"><strong>Жёлтый</strong><small data-value="--ed-category-tone-04"></small></div>
+      </div>
+      <p>У всех семи фонов есть постоянный номер в разделе «Категории». Розовый 03 объединяет раздел «Расчёт питания» и заголовки упражнений. В DQS мясо и молочные продукты получили пудровый 14, сыры — соломенный 15. Оба оттенка есть в календаре Силовых.</p>
+    </section>
     <section id="category-colors">
       <h2>Пастельные цвета категорий</h2>
-      <p>Выберите, сколько групп нужно различить. Если их пять, берите цвета с 1 по 5, если восемь — с 1 по 8. Сохраняйте цвет категории при сортировке и фильтрации. Название или иконка остаются видимыми.</p>
+      <p>Выберите, сколько групп нужно различить. Начните с первых цветов палитры. Если соседние группы сливаются, замените один оттенок контрастным из той же палитры. Сохраняйте цвет категории при сортировке и фильтрации. Название или иконка остаются видимыми.</p>
       <p>Соседним независимым группам назначайте цвета из разных частей цветового круга. Чередуйте контрастные семейства, например оранжевое и бирюзовое. Близкие оттенки подряд допустимы, если цвет показывает общую группу или ступени одной шкалы.</p>
       <p>Подходят для групп упражнений, рядов графика и соседних функциональных карточек. Статусы доступа, предупреждения и кнопки сохраняют свои цвета.</p>
       <div class="grid" id="category-swatches"></div>
@@ -413,7 +443,7 @@
       <div class="grid">
         <div class="sample" style="background:var(--ed-work-soft);color:var(--ed-color-ink)"><strong>Выбор тренировки</strong><p>Рабочий бледно-синий фон и тёмный текст.</p><button class="course-nav course-nav-forward" style="background:var(--ed-work-hover)" type="button">Открыть</button></div>
         <div class="sample" style="background:var(--ed-category-tone-02);color:var(--ed-color-ink)"><strong>Фрукты</strong><p>Зелёный фон категории и нейтральная подпись.</p><a href="/dqs" style="color:var(--ed-work-hover)">Открыть дневник</a></div>
-        <div class="sample" style="background:var(--ed-category-tone-04);color:var(--ed-color-ink)"><strong>Сыры</strong><p>Жёлтый фон категории и тёмные значения.</p><strong>1 порция</strong></div>
+        <div class="sample" style="background:var(--ed-category-tone-15);color:var(--ed-color-ink)"><strong>Сыры</strong><p>Жёлтый фон категории и тёмные значения.</p><strong>1 порция</strong></div>
         <div class="sample" style="background:var(--ed-category-tone-10);color:var(--ed-color-ink)"><strong>Приложения</strong><p>Оранжевая группа в каталоге.</p></div>
         <div class="sample" style="background:var(--ed-category-tone-07);color:var(--ed-color-ink)"><strong>Подписка</strong><p>Бирюзовая группа рядом с оранжевой.</p></div>
       </div>
@@ -547,8 +577,8 @@
     const categories = [
       ['Голубой', 'DQS · ЦЗ, бобовые, картофель, другие гарниры'],
       ['Зелёный', 'DQS · фрукты, овощи, зелень'],
-      ['Розовый', 'DQS · мясо и молочка'],
-      ['Жёлтый', 'DQS · сыры, орехи, масло'],
+      ['Розовый', 'Силовые · упражнения, Метаболизм · расчёт питания'],
+      ['Жёлтый', 'Метаболизм · антропометрия'],
       ['Персиковый', 'DQS · сладости, напитки, алкоголь, жареное и «Типа мясо»'],
       ['Небесный', 'Силовые · календарь'],
       ['Бирюзовый', 'Силовые · календарь'],
@@ -558,8 +588,8 @@
       ['Серый', 'DQS · другая дата'],
       ['Лавандовый', 'Силовые · календарь'],
       ['Салатовый', 'Силовые · календарь'],
-      ['Пудровый', 'Силовые · календарь'],
-      ['Соломенный', 'Силовые · календарь'],
+      ['Пудровый', 'Силовые · календарь, DQS · мясо и молочка'],
+      ['Соломенный', 'Силовые · календарь, DQS · сыры, орехи, масло'],
       ['Светло-голубой', 'Силовые · упражнения'],
       ['Мятный', 'Силовые · упражнения'],
       ['Кремовый', 'Силовые · упражнения'],

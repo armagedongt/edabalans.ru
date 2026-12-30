@@ -132,7 +132,26 @@ try {
   assert.match(await page.locator('#balance').innerText(),/1\s*833/,'energy composition does not depend on entering a deficit')
   await page.locator('#deficit').fill('300')
   await page.getByRole('button',{name:'Инструкция',exact:true}).click()
-  assert.match(await page.locator('#help-text').innerText(),/пока не загружена/)
+  assert.match(await page.locator('#help-title').innerText(),/Три варианта/)
+  await page.locator('#met-nav button').last().click()
+  assert.equal(await page.locator('#help-title').innerText(),'Антропометрия')
+  const focus=await page.locator('#help').evaluate(el=>{
+    const css=getComputedStyle(el,'::backdrop')
+    return {x:(parseFloat(css.left)+innerWidth-parseFloat(css.right))/2,y:(parseFloat(css.top)+innerHeight-parseFloat(css.bottom))/2}
+  })
+  await page.mouse.click(focus.x,focus.y)
+  assert.ok(await page.locator('#help').isVisible())
+  await page.locator('#met-nav button').last().click()
+  assert.equal(await page.locator('#met-example').count(),0)
+  assert.match(await page.locator('#help-text').innerText(),/Сброс/)
+  for(const label of ['Энергобаланс','Базовый обмен','Поправка на жир','Ручная поправка','Шаги','Тренировки','Термический эффект пищи']){
+    assert.equal(await page.locator('#help-title').innerText(),label)
+    await page.locator('#met-nav button').last().click()
+  }
+  await page.locator('#met-nav button').first().click()
+  assert.equal(await page.locator('#help-title').innerText(),'Термический эффект пищи')
+
+  assert.equal(await page.locator('#steps').inputValue(),'6000')
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#comparison tbody tr').count(),10)
   assert.equal(await page.locator('#comparison tbody tr').first().locator('td').count(),3)

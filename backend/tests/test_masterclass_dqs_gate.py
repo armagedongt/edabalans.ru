@@ -162,6 +162,39 @@ def test_day_four_dqs_step_waits_for_completed_tutorial():
         assert state.days["1"]["p"] == day_data["p"]
         assert state.days["1"]["d"] == day_data["d"]
 
+    # A different profile in the current cookie must never receive this tab's write.
+    stale_tab = client.get(
+        "/api/apps/dqs",
+        params={"action": "saveDay", "email": "other@example.test", "day": 1,
+                "data": json.dumps({**day_data, "baseUpdated": ""})},
+    )
+    assert stale_tab.status_code == 403
+    assert stale_tab.json() == {"detail": "Нельзя открыть данные другого личного кабинета"}
+
+    # A stale edit must not erase a newer version. A retried, already-saved payload is harmless.
+    def stale_request(first_portion):
+        stale = {**day_data, "p": [first_portion] + [0] * 16, "baseUpdated": ""}
+        return client.get(
+            "/api/apps/dqs",
+            params={"action": "saveDay", "day": 1, "data": json.dumps(stale)},
+        ).json()
+
+    conflict = stale_request(1.0)
+    assert conflict["ok"] is False
+    assert conflict["error"] == "DQS_DAY_CHANGED"
+    assert conflict["current"] == saved.json()["data"]
+    assert stale_request(0.5) == saved.json()
+
+    for portions in (1, 1.5):
+        day_data = {**day_data, "baseUpdated": saved.json()["data"]["updated"], "p": [portions] + [0] * 16}
+        saved = client.get(
+            "/api/apps/dqs",
+            params={"action": "saveDay", "email": email, "day": 1, "data": json.dumps(day_data)},
+        )
+        assert saved.json()["ok"] is True
+        assert saved.json()["version"] == saved_version + 1
+        saved_version = saved.json()["version"]
+
     del client.headers["Sec-Fetch-Site"]
     blocked = client.get(
         "/api/apps/dqs",
@@ -366,3 +399,30 @@ def test_client_dqs_open_event_cannot_bypass_day_four_reveal():
     )
     assert forged.status_code == 200
     assert client.get("/api/apps/dqs/access").status_code == 403
+
+
+def test_dqs_locks_and_refreshes_the_shared_row_for_writes():
+    """SQLite ignores FOR UPDATE, so verify the PostgreSQL query on the actual write path."""
+    from sqlalchemy import event
+    from sqlalchemy.dialects import postgresql
+    from app.app_routes import apply_dqs_action
+
+    _, factory = setup()
+    with factory() as db:
+        user = db.scalar(select(User).join(UserEmail).where(UserEmail.email_normalized == "member@example.test"))
+        assert user is not None
+        seen = []
+
+        @event.listens_for(db, "do_orm_execute")
+        def observe(query):
+            if query.is_select and query.bind_mapper and query.bind_mapper.class_ is DqsState:
+                sql = str(query.statement.compile(dialect=postgresql.dialect()))
+                seen.append((sql, query.execution_options.get("populate_existing")))
+
+        for action in ("setStartDate", "saveDay"):
+            seen.clear()
+            data = json.dumps({"p": [0.5] + [0] * 16, "d": [None] * 17})
+            assert apply_dqs_action(db, user, action, "2026-12-01", "1", data)["ok"]
+            assert len(seen) == 1
+            sql, refresh = seen[0]
+            assert "FOR UPDATE" in sql and refresh is True

@@ -247,6 +247,17 @@ try {
       assert.equal(await page.locator('.runtime-details iframe').count(),0,'No complete working page mounts by default');
       assert.equal(await page.locator('#brandbook-client-picker').isVisible(),false,'Static samples do not depend on private manager access');
       assert.ok(await page.locator('#palette .swatch').count()>0);assert.ok(await page.locator('#category-swatches .swatch').count()>0);
+      const palette=page.locator('#app-colors');
+      const fills=await palette.locator('.app-tones>div').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).backgroundColor));
+      const captions=await palette.locator('.app-tones small').evaluateAll(nodes=>nodes.map(el=>{
+        const swatch=document.createElement('span');
+        swatch.style.backgroundColor=el.textContent.trim();
+        return swatch.style.backgroundColor;
+      }));
+      assert.deepEqual(fills,captions);
+      assert.equal(new Set(fills).size,7);
+      assert(!fills.includes('rgba(0, 0, 0, 0)'));
+      if(baseline.has(width))await screenshot(page,width+'-app-colors',palette);
       const header=page.locator('#headers .compact-header-demo'),heading=header.locator('strong');
       await header.scrollIntoViewIfNeeded();
       const title=await heading.textContent();await heading.evaluate(el=>{el.textContent='Статистика тренировок за выбранный период';});

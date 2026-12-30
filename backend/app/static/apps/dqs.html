@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="/assets/site-typography.css?v=20261213-primary-action-white">
+<link rel="stylesheet" href="/assets/site-typography.css?v=20261230-unified">
 <div id="dqs-app"></div>
 
 <style>
@@ -17,25 +17,27 @@
   --radius-small:var(--ed-app-radius-small,10px);
   --radius-control:var(--ed-app-radius-control,8px);
 
-  --score-p2:#bbe4c4;
-  --score-p1:#d8efd1;
+  --score-p2:var(--ed-app-gain);
+  --score-p1:var(--ed-category-tone-09);
   --score-0:#f6eabc;
-  --score-m1:#f7d8ab;
-  --score-m2:#f3d9d4;
-  --dqs-diversity:#705596;
-  --dqs-diversity-soft:#ece6f5;
+  --score-m1:color-mix(in srgb,var(--ed-app-tag-red) 50%,var(--ed-category-tone-03));
+  --score-m2:var(--ed-app-loss);
+  --dqs-diversity:var(--ed-app-check-pink);
+  --dqs-diversity-soft:var(--ed-category-tone-19);
+  --dq-dim:color-mix(in srgb,var(--dqs-diversity) 20%,white);
+  --dq-rule:color-mix(in srgb,var(--ed-app-panel-line) 72%,white);
 
-  --cat-green:#e8f5de;
-  --cat-rose:#f9e4e4;
-  --cat-blue:#e6eef9;
-  --cat-yellow:#f7eed1;
-  --cat-peach:#fae8dc;
+  --cat-green:var(--ed-category-tone-02);
+  --cat-rose:var(--ed-category-tone-14);
+  --cat-blue:var(--ed-category-tone-01);
+  --cat-yellow:var(--ed-category-tone-15);
+  --cat-peach:var(--ed-category-tone-05);
 
-  --today-bg:#e4f5e5;
+  --today-bg:var(--ed-category-tone-09);
   --today-border:#a4d3aa;
   --today-text:#34733a;
 
-  --other-date-bg:#f0f1f4;
+  --other-date-bg:var(--ed-category-tone-11);
   --other-date-border:#e0e2e8;
   --other-date-text:#747988;
 }
@@ -277,7 +279,7 @@ body{
 .dqs-segment{
   height:42px;
 
-  background:#e3e5ec;
+  background:var(--ed-app-tabs-bg);
 
   border-radius:var(--radius-control);
 
@@ -344,11 +346,11 @@ body{
 
 .dqs-table thead th + th,
 .dqs-table tbody td + td{
-  border-left:1px solid var(--line);
+  border-left:0;
 }
 
 .dqs-table tbody td{
-  border-bottom:1px solid var(--line);
+  border-bottom:1px solid var(--ed-app-tabs-bg);
   padding:3px;
   vertical-align:middle;
   background:#fff;
@@ -512,7 +514,7 @@ body{
   place-items:center;
   width:20px;
   height:20px;
-  border:1px solid var(--dqs-diversity);
+  border:0;
   border-radius:var(--radius-control);
   background:var(--dqs-diversity-soft);
   cursor:pointer;
@@ -522,7 +524,9 @@ body{
   background:var(--dqs-diversity);
 }
 
-.dqs-check:checked::after{
+.dqs-check::after{
+  opacity:0;
+  transition:opacity .38s ease-in-out;
   content:'';
   width:5px;
   height:9px;
@@ -530,6 +534,8 @@ body{
   border-width:0 2px 2px 0;
   transform:translateY(-1px) rotate(45deg);
 }
+
+.dqs-check:checked::after{opacity:1}
 
 .dqs-check:focus-visible{
   outline:2px solid var(--dqs-diversity);
@@ -716,7 +722,7 @@ body{
 
   background:#fff;
 
-  border:1px solid #ececf2;
+  border:0;
 }
 
 .dqs-score-cell::before{
@@ -1070,7 +1076,7 @@ body{
   text-decoration:none;
 }
 
-.dqs-date-actions .dqs-link-btn{background:#edf8ff;color:#075780;border:1px solid #b9dff3;border-radius:8px;padding:6px 9px}
+.dqs-date-actions .dqs-link-btn{background:var(--ed-work-soft);color:var(--ed-app-tabs-active);border:1px solid var(--ed-work-border);border-radius:8px;padding:6px 9px}
 .dqs-date-actions .dqs-link-btn:disabled{opacity:.55;cursor:default}
 .dqs-modal-btn:hover{background:#c9e8fb}
 
@@ -1087,7 +1093,7 @@ body{
 
   background:#d8f0fd;
 
-  color:#075780;
+  color:var(--ed-app-tabs-active);
 
   font-size:14px;
   font-weight:800;
@@ -1125,8 +1131,14 @@ body{
 }
 
 .dqs-summary-row.final{
-  background:var(--dqs-accent-soft);
-  color:var(--dqs-accent);
+  background:var(--ed-work-selected);
+  border-radius:var(--radius-small);
+  color:var(--ed-app-dialog-heading);
+  font-weight:650;
+  padding:11px 12px;
+}
+.dqs-summary-row.final :is(b,strong){
+  font-weight:800;font-size:19px;color:var(--ed-color-ink);font-variant-numeric:tabular-nums
 }
 
 
@@ -1213,7 +1225,7 @@ body{
   height:19px;
   transform:translateX(-50%);
   border-radius:50%;
-  background:#0879b3;
+  background:var(--ed-work-action);
   color:#fff;
   font:800 12px/19px Manrope,Arial,sans-serif;
   text-align:center;
@@ -1225,7 +1237,7 @@ body{
   left:50%;
   width:2px;
   height:7px;
-  background:#0879b3;
+  background:var(--ed-work-action);
   transform:translateX(-50%);
 }
 .dqs-tutorial-note ol{
@@ -1233,7 +1245,7 @@ body{
   padding-left:20px;
 }
 .dqs-tutorial-note li+li{margin-top:7px}
-.dqs-tutorial-note li::marker{font-weight:800;color:#0879b3}
+.dqs-tutorial-note li::marker{font-weight:800;color:var(--ed-work-action)}
 .dqs-tutorial-preview img{
   display:block;
   width:100%;
@@ -1418,29 +1430,22 @@ body{
 }
 .dqs-compact-head .dqs-chip{height:auto;box-shadow:none;padding:2px 6px}
 .dqs-compact-head .dqs-navbtn{width:48px}
-.dqs-nav-hand{
-  display:block;
-  line-height:1;
-  /* The emoji sits below the middle of its line box. */
-  transform:translateY(-4px);
-}
+#dqs-app .dqs-navbtn svg{width:25px;height:25px;stroke-width:2.5}
+
 .dqs-date-field{
   container-type:inline-size;display:flex;align-items:stretch;min-width:0;
   min-height:var(--dqs-header-control);border:1px solid #dce5eb;
   border-radius:var(--radius-control);background:var(--other-date-bg);color:var(--ed-color-text,#3f4b55);
 }
-.dqs-date-field.is-today{background:var(--today-bg);border-color:var(--today-border);color:var(--today-text)}
+
 .dqs-compact-head .dqs-chip-date{
   display:flex;justify-content:center;align-items:center;gap:3px;flex:1;
   min-height:0;padding:0;border:0;background:transparent;color:inherit;box-shadow:none;
   font-size:12px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;
 }
 .dqs-day-index{font-weight:600;white-space:nowrap}
-.dqs-date-short{display:none}
 @container (max-width:173px){
   .dqs-compact-head .dqs-chip-date{font-size:10px;gap:2px}
-  .dqs-date-long{display:none}
-  .dqs-date-short{display:inline}
 }
 @container (max-width:84px){
   .dqs-compact-head .dqs-chip-date{font-size:9px;gap:1px}
@@ -1448,7 +1453,7 @@ body{
 .dqs-compact-head .dqs-chip-score{border-color:#eddcb2;background:#fff5da;color:#6b4d10;white-space:nowrap;font-size:12px}
 .dqs-compact-head .dqs-segment{
   display:flex;width:auto;height:auto;padding:2px;box-shadow:none;
-  background:#e3e5ec;border:1px solid transparent;
+  background:var(--ed-app-tabs-bg);border:1px solid transparent;
 }
 .dqs-compact-head .dqs-segment-btn{
   display:flex;align-items:center;justify-content:center;gap:3px;
@@ -1498,7 +1503,7 @@ body{
   .dqs-date-field{grid-area:date}
   .dqs-compact-head .dqs-chip-score{grid-area:score}
   .dqs-navbtn[data-dqs-day-shift="-1"]{grid-area:previous}
-  .dqs-compact-head .dqs-segment{grid-area:views}
+  .dqs-compact-head .dqs-segment{grid-area:views;display:grid;grid-template-columns:repeat(2,minmax(64px,1fr))}
   .dqs-navbtn[data-dqs-day-shift="1"]{grid-area:next}
   .dqs-header-help{grid-area:help}
   .dqs-compact-head .dqs-profile-link{grid-area:account}
@@ -1511,7 +1516,9 @@ body{
   }
   .dqs-shell{
     /* Reserve space for the toolbar, score labels and footer. The table fills the remaining height. */
-    --dqs-cell-control:clamp(17px,calc((100dvh - 186px)/var(--dqs-category-count)),39px);
+    --dqs-reserved:196px;
+    --dqs-owner-space:0px;
+    --dqs-cell-control:clamp(24px,calc((100dvh - var(--dqs-reserved) - var(--dqs-owner-space) - env(safe-area-inset-bottom,0px))/var(--dqs-category-count)),44px);
     --dqs-group-row-height:calc(var(--dqs-cell-control) + 2px);
   }
   .dqs-sticky{padding-block:2px;gap:0}
@@ -1519,14 +1526,12 @@ body{
   .dqs-header-day,.dqs-header-actions{display:grid;align-items:stretch;gap:5px}
   .dqs-header-day{grid-template-columns:minmax(0,1fr) max-content repeat(2,var(--dqs-header-control))}
   .dqs-header-actions{
-    --dqs-nav-height:min(42px,var(--dqs-header-control));
-    grid-template-columns:48px minmax(0,1fr) 48px;
-    gap:9px;
+    --dqs-nav-height:var(--ed-app-tool-size,36px);
+    grid-template-columns:42px minmax(0,1fr) 42px;
+    gap:5px;
   }
   .dqs-header-actions .dqs-navbtn{height:var(--dqs-nav-height);min-height:var(--dqs-nav-height)}
   .dqs-compact-head .dqs-chip-date{font-size:clamp(14px,4.1vw,18px);gap:5px}
-  .dqs-date-long{display:inline}
-  .dqs-date-short{display:none}
   .dqs-compact-head .dqs-chip-score{font-size:clamp(14px,4vw,17px);padding-inline:9px}
   .dqs-compact-head .dqs-segment-btn{flex:1;min-height:calc(var(--dqs-nav-height) - 6px);font-size:clamp(13px,3.8vw,16px)}
   .dqs-compact-head :is(.dqs-header-help,.dqs-profile-link) svg{width:22px;height:22px}
@@ -1550,7 +1555,7 @@ body{
 /* Application navigation uses the same title switcher as the other apps. */
 #dqs-app,#dqs-app .dqs-sticky,#dqs-app .dqs-shell {background:#fff}
 #dqs-app .dqs-sticky>.ed-product-client-row .ed-client-button {border:1px solid var(--ed-work-border,#b9dff3);background:#fff;font:650 13px/1.25 var(--ed-font-body);padding:4px 8px}
-#dqs-app .dqs-compact-head .dqs-chip-score {border-color:var(--ed-work-border,#b9dff3);background:var(--dqs-accent-soft);color:var(--dqs-accent)}
+#dqs-app .dqs-compact-head .dqs-chip-score {border:var(--ed-app-tool-border);background:white;color:var(--ed-work-action)}
 #dqs-app .dqs-sticky :is(.dqs-header-help,.dqs-profile-link,.ed-product-switch-trigger .ed-switch-icon) svg {
   width:22px;height:22px
 }
@@ -1567,11 +1572,9 @@ body{
  #dqs-app .dqs-sticky>.ed-product-client-row>.ed-client-button{grid-area:client;min-width:0;max-width:100%;margin:0;overflow:hidden}
  #dqs-app .dqs-sticky .dqs-compact-head .dqs-navbtn{width:36px}
  #dqs-app .dqs-sticky .dqs-chip-date{font-size:13px}
- #dqs-app .dqs-sticky .dqs-date-long{display:inline}
- #dqs-app .dqs-sticky .dqs-date-short{display:none}
 }
 @media(max-width:700px){
- #dqs-app .dqs-header-day{grid-template-columns:minmax(0,1fr) max-content var(--dqs-header-control) max-content}
+ #dqs-app .dqs-header-day{grid-template-columns:minmax(0,1fr) repeat(3,max-content)}
  #dqs-app .dqs-header-day .ed-product-switch-trigger{gap:4px;padding-inline:5px}
  #dqs-app .dqs-header-day .dqs-header-help{align-self:center}
  #dqs-app .dqs-sticky{padding-block:var(--ed-app-header-space,6px);row-gap:var(--ed-app-header-space,6px)}
@@ -1582,8 +1585,253 @@ body{
 
 @media(max-width:370px){
  #dqs-app .dqs-compact-head .dqs-chip-date{padding-inline:4px;gap:3px;font-size:13px}
- #dqs-app .dqs-sticky .dqs-date-long{display:none}
- #dqs-app .dqs-sticky .dqs-date-short{display:inline}
+}
+
+
+/* DQS: fixed controls, local feedback and short-screen layout. */
+#dqs-app .dqs-body-card,#dqs-help-overlay .dqs-help-card{
+  box-shadow:var(--ed-app-content-panel-shadow,0 2px 6px #1c344b1f,0 1px 2px #1c344b0f);
+}
+#dqs-app .dqs-cat-pill{width:100%;border:0;font-family:inherit;color:var(--text)}
+#dqs-app .dqs-counter-value{border:0;background:transparent;font-variant-numeric:tabular-nums}
+#dqs-app .dqs-counter-btn{border:var(--ed-app-tool-border);color:var(--ed-app-direction);background:white;font-family:inherit;padding:0;touch-action:manipulation}
+/* A rowspan gets one uninterrupted column. No extra pixels in the row height. */
+#dqs-app .dqs-table tbody td{
+  border-bottom:0;background-color:white;
+  background-image:linear-gradient(var(--dq-rule),var(--dq-rule)),linear-gradient(var(--dq-rule),var(--dq-rule));
+  background-size:100% 1px,1px 100%;background-position:left bottom,right top;background-repeat:no-repeat
+}
+#dqs-app .dqs-table tbody td:last-child{background-size:100% 1px,0 0}
+#dqs-app .dqs-table tbody tr:last-child td{background-size:0 0,1px 100%}
+#dqs-app .dqs-table tbody tr:last-child td:last-child{background-size:0 0}
+#dqs-app .dqs-table tbody td.dqs-total{isolation:isolate;position:relative;padding-inline:0}
+#dqs-app .dqs-total::before{
+  content:'';position:absolute;inset:2px 3px 3px;z-index:-1;
+  background:var(--dqs-category-bg,transparent);border-radius:var(--radius-control);
+}
+#dqs-app .dqs-table .dqs-cat-cell{padding-right:4px!important}
+#dqs-app .dqs-table .dqs-mark-cell{padding-inline:1px!important}
+@media(max-width:700px){
+ #dqs-app .dqs-table tbody td{padding-block:2.5px!important}
+ #dqs-app .dqs-table{--diary-height:calc(var(--dqs-cell-control) - 2px)}
+ #dqs-app .dqs-table :is(.dqs-cat-pill,.dqs-mark-wrap){min-height:var(--diary-height)}
+ #dqs-app .dqs-table :is(.dqs-counter-btn,.dqs-counter-value){height:var(--diary-height)}
+ #dqs-app .dqs-table :is(.dqs-counter-btn,.dqs-cat-pill){position:relative}
+ #dqs-app .dqs-table :is(.dqs-counter-btn,.dqs-cat-pill)::after{content:'';position:absolute;inset:-1px 0}
+}
+#dqs-app .dqs-counter-btn:active{background:var(--ed-work-selected)}
+#dqs-app .dqs-mark-wrap{cursor:pointer;min-height:var(--dqs-cell-control,34px);position:relative}
+#dqs-app .dq-shared{position:relative}
+#dqs-app .dq-shared::after{
+  content:'';position:absolute;inset:3px 2px 3px auto;width:3px;border-radius:var(--radius-control);
+  background:color-mix(in srgb,var(--dqs-diversity) 36%,white);pointer-events:none;
+  transition:background-color .38s ease-in-out
+}
+#dqs-app .dq-shared:has(:checked)::after{background:var(--dqs-diversity)}
+#dqs-app .dqs-mark-cell[data-dq-from=off]{--dq-from:var(--dq-dim)}
+#dqs-app .dqs-mark-cell[data-dq-from=on]{--dq-from:var(--dqs-diversity)}
+#dqs-app .dqs-mark-cell[data-dq-from] .dqs-check,
+#dqs-app .dq-shared[data-dq-from]::after{animation:dq-fade .38s ease-in-out}
+#dqs-app .dq-shared[data-dq-from=off]::after{--dq-from:color-mix(in srgb,var(--dqs-diversity) 36%,white)}
+@keyframes dq-fade{
+  from{background-color:var(--dq-from)}
+}
+#dqs-app .dq-shared .dqs-mark-wrap{padding-inline-end:4px;box-sizing:border-box}
+#dqs-app .dq-shared .dqs-check:checked{transform:translateY(-8px)}
+#dqs-app .dq-shared label::after{content:"+1";opacity:0;visibility:hidden;transition:opacity .38s ease-in-out,visibility .38s;font-size:12px;font-weight:800;position:absolute;color:#a0396b;top:calc(50% + 5px)}
+#dqs-app .dqs-check{width:20px;height:20px;margin:0;transition:background-color .38s ease-in-out,transform .28s ease-in-out}
+#dqs-app .dqs-mark-wrap{min-width:24px}
+#dqs-app [data-dq-count]{position:relative}
+#dqs-app [data-dq-count]>span{opacity:0}
+#dqs-app [data-dq-count]::after{content:attr(data-dq-count);position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+#dqs-app .dq-shared label:has(:checked)::after{opacity:1;visibility:visible}
+#dqs-app [data-dq-from=off] .dqs-check::after,
+#dqs-app .dq-shared[data-dq-from=off] label::after{animation:dq-reveal .38s ease-in-out}
+#dqs-app [data-dq-from=on] .dqs-check::after,
+#dqs-app .dq-shared[data-dq-from=on] label::after{animation:dq-reveal .38s ease-in-out reverse both;visibility:visible}
+#dqs-app .dq-shared[data-dq-from=on] .dqs-check{animation:dq-fade .38s ease-in-out,dq-lift .38s ease-in-out reverse}
+#dqs-app .dq-shared[data-dq-from=off] .dqs-check{animation:dq-fade .38s ease-in-out,dq-lift .38s ease-in-out}
+@keyframes dq-lift{from{transform:translateY(0)}to{transform:translateY(-8px)}}
+@keyframes dq-reveal{from{opacity:0}to{opacity:1}}
+#dqs-app .dqs-check:not(:checked){background:var(--dq-dim)}
+@media(hover:hover){#dqs-app .dqs-mark-wrap:hover .dqs-check:not(:checked){background:color-mix(in srgb,var(--dqs-diversity) 26%,white)}}
+#dqs-app .dqs-total.pos{color:#147747}
+#dqs-app .dqs-total.neg{color:#b33438}
+#dqs-app .dqs-total.zero{color:#929ead;font-weight:550}
+#dqs-app .dqs-body-card{box-shadow:var(--ed-app-content-panel-shadow);border-radius:var(--ed-app-panel-radius)}
+#dqs-app .dqs-navbtn{background:white;color:var(--ed-app-direction);box-shadow:none;border:var(--ed-app-tool-border);display:grid;place-items:center;padding:0;border-radius:var(--ed-header-control-radius)}
+#dqs-app .dqs-navbtn:disabled{opacity:.42}
+#dqs-app .dqs-navbtn:active{background:var(--ed-work-selected)}
+@media(hover:hover){#dqs-app .dqs-navbtn:not(:disabled):hover{background:var(--ed-work-soft)}}
+#dqs-app .dqs-segment{position:relative;isolation:isolate;background:var(--ed-app-tabs-bg);border-radius:var(--ed-header-control-radius)}
+#dqs-app .dqs-segment-btn{color:var(--ed-app-tabs-text);font-weight:var(--ed-app-tabs-weight)}
+#dqs-app .dqs-segment-btn.active{box-shadow:none;background:transparent;color:var(--ed-app-tabs-active);font-weight:var(--ed-app-tabs-active-weight)}
+
+#dqs-app .dqs-segment::before{content:"";position:absolute;inset:3px auto 3px 3px;width:calc(50% - 4.5px);box-shadow:var(--ed-app-tabs-shadow);background:white;z-index:-1;border-radius:var(--radius-control);}
+#dqs-app .dqs-segment:has(button:last-child.active)::before{transform:translateX(calc(100% + 3px))}
+#dqs-app .icon-cell{cursor:pointer}
+#dqs-app .dqs-score-cell{cursor:default}
+#dqs-app .dq-open-stats{display:grid;place-items:center;min-height:28px;width:100%;padding:0;background:white;color:var(--ed-work-action);border:var(--ed-app-tool-border);border-radius:var(--radius-control);cursor:pointer}
+.dq-open-stats svg{width:20px;height:20px}
+.dq-period-wrap{position:relative}
+.dqs-modal-card .dq-period,.dq-weeks button{
+  display:flex;align-items:center;gap:8px;justify-content:space-between;width:100%;
+  min-height:42px;padding:8px 13px;background:white;color:var(--ed-app-dialog-heading);
+  font:650 14px/1.35 var(--ed-font-body);text-align:left;border:0;border-radius:var(--radius-control);cursor:pointer
+}
+.dqs-modal-card .dq-period{border:var(--ed-app-tool-border)}
+.dq-period::after{content:'';flex:none;width:7px;height:7px;transform:translate(-3px,-2px) rotate(45deg);border:solid var(--ed-work-action);border-width:0 2px 2px 0;transition:transform .16s}
+.dq-period[aria-expanded=true]::after{transform:translate(-3px,2px) rotate(225deg)}
+.dq-weeks{position:absolute;z-index:2;inset:calc(100% + 4px) 0 auto;background:white;box-shadow:var(--ed-app-dialog-shadow);border-radius:var(--radius-control);padding:5px;max-height:min(255px,42dvh);overflow:auto;overscroll-behavior:contain}
+.dq-weeks button[aria-pressed=true]{color:var(--ed-work-hover);background:var(--ed-work-selected)}
+.dq-weeks button[aria-pressed=true]::after{content:'✓'}
+.dq-weeks button:is(:hover,:focus-visible){background:var(--ed-work-soft)}
+.dq-chart i{transform-origin:bottom}
+.dq-chart i.negative{transform-origin:top}
+
+.dq-stats{font-variant-numeric:tabular-nums;color:var(--ed-app-dialog-heading);text-align:left}
+.dq-average,.dq-extreme,.dq-edges{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dq-average{margin:12px 0 0;font-weight:650}
+.dq-average b{font-size:25px}
+.dq-chart{position:relative;display:flex;gap:3px;height:108px;padding-inline:1px}
+.dq-chart:before{content:"";position:absolute;inset:var(--axis) 0 auto;height:1px;background:var(--ed-app-panel-line)}
+.dq-chart span{flex:1;position:relative;display:flex;justify-content:center}
+.dq-chart i{display:block;position:absolute;bottom:calc(100% - var(--axis));width:min(24px,100%);background:var(--ed-app-chart-bar);border-top-left-radius:var(--radius-small);border-top-right-radius:var(--radius-small)}
+.dq-chart i.negative{top:var(--axis);bottom:auto;border-radius:var(--radius-small);border-top-left-radius:0;border-top-right-radius:0;background:var(--ed-dialog-close-ink)}
+.dq-chart i.neutral{background:var(--ed-app-tabs-text)}
+.dq-edges,.dq-extreme small{display:block;font-size:12px;color:var(--ed-app-tabs-text)}
+.dq-edges{display:flex;margin-bottom:10px}
+.dq-extreme{padding-block:7px;border-top:1px solid var(--ed-app-panel-line)}
+.dq-extreme b{font-size:17px}
+.dq-stats .dq-hint{line-height:1.45}
+#dqs-app .dqs-score-cell::before{transform-origin:left;animation:dq-fill .22s ease-out}
+#dqs-app :is(.icon-cell,button):focus-visible{outline:2px solid #118ac4;outline-offset:-2px}
+/* Only a standalone diary or account diary owns the space above the inline footer. */
+body>main[data-edabalans-app=dqs]:has(>[data-edabalans-footer-mounted])>#dqs-app:has(>.dqs-shell),
+#dqs-app:has(>[data-edabalans-footer-mounted])>.dqs-shell,
+#dqs-app>.dqs-shell:has(>.dqs-body-card),#dqs-app .dqs-body-card,#dqs-app .dqs-score-wrap{
+  display:flex;flex-direction:column;flex:1 0 auto
+}
+#dqs-app .dqs-body-card>.dqs-table,#dqs-app .dqs-score-wrap>.dqs-matrix{flex:1 0 auto}
+#dqs-app .dqs-save-status{font-size:11px;line-height:1.35;min-height:16px}
+#dqs-app .dqs-body-card .dqs-save-status:empty{min-height:0}
+#dqs-app .dqs-date-field:has(.dqs-save-status){position:relative}
+#dqs-app .dqs-date-field:has(.dqs-save-status) .dqs-day-index{display:none}
+#dqs-app .dqs-date-field:has(.dqs-save-status) .dqs-chip-date{padding-right:65px}
+#dqs-app .dqs-date-field .dqs-save-status{position:absolute;right:5px;align-self:center;pointer-events:none;padding:0;font:600 10px/1.2 var(--ed-font-body);min-height:0}
+@container(max-width:122px){
+ #dqs-app .dqs-date-field:has(.dqs-save-status) .dqs-chip-date{padding:0 0 11px}
+ #dqs-app .dqs-date-field .dqs-save-status{inset:auto 0 2px}
+}
+#dqs-app .dqs-save-status[data-state=offline]{position:fixed;z-index:60;bottom:max(9px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(490px,calc(100vw - 22px));background:white;color:#7a4123;border:1px solid #f1d4b8;border-radius:var(--radius-small);padding:10px;font-size:13px;box-shadow:0 4px 18px #21334433}
+#dqs-app .dqs-body-card:has([data-state=offline]){margin-bottom:200px}
+#dqs-app .dqs-save-status button,.dq-choices button,.dq-today{display:block;background:var(--ed-work-soft);padding:10px 12px;border-radius:var(--radius-control);margin:7px auto 0;color:#006ea7;font-size:14px}
+#dqs-app .dqs-auth-card .dqs-btn,.dqs-tutorial-card .dqs-tutorial-next{background:var(--ed-account-primary-action);color:#fff}
+#dqs-app .dqs-auth-card .dqs-btn{background:var(--ed-account-primary-action)}
+.dqs-modal-card:has(.dq-corner){position:relative}
+.dqs-modal-overlay .dqs-modal-card{box-shadow:var(--ed-app-dialog-shadow);border-radius:var(--radius-large);}
+.dqs-help-top .dqs-help-back{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 8px;box-shadow:none;border:var(--ed-app-tool-border);color:var(--ed-work-action);font-weight:700}
+.dqs-help-back svg{width:20px;height:20px}
+#dqs-app .dqs-sticky .dqs-header-help,#dqs-app .dqs-sticky .dqs-profile-link{width:var(--ed-app-tool-size,36px);height:var(--ed-app-tool-size,36px);color:var(--ed-work-action);background:white;border:var(--ed-app-tool-border)}
+#dqs-app .dqs-date-field{background:white;border:var(--ed-app-tool-border);color:var(--ed-app-tabs-text)}
+#dqs-app .dqs-date-field.is-today{color:var(--ed-app-positive-ink)}
+#dqs-app .dqs-chip-date .dqs-day-index{font-weight:var(--ed-app-tabs-weight)}
+#dqs-app .dqs-compact-head .dqs-chip-score{font-variant-numeric:tabular-nums}
+
+.dqs-modal-card .dq-corner{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:var(--radius-small);color:var(--ed-dialog-close-ink);border:1px solid var(--ed-app-close-border);background:#fff;font-size:23px;display:grid;place-content:center}
+#dqs-app .dqs-modal-card,.dqs-modal-card{max-height:calc(100dvh - 28px);overflow:auto}
+.dqs-modal-overlay,.dqs-tutorial-overlay .dq-veil{background:var(--ed-app-scrim);backdrop-filter:var(--ed-app-scrim-filter)}
+.dqs-modal-card .dqs-modal-title,.dqs-tutorial-card .dqs-tutorial-title{color:var(--ed-app-dialog-heading);text-align:left;font-size:19px;font-weight:800}
+.dqs-modal-card .dqs-modal-btn{background:var(--ed-account-primary-action);color:white;border:0}
+.dqs-modal-card:has(.dq-calendar) .dqs-modal-btn{background:#edf7ff;color:#08699a;margin-top:8px}
+.dqs-help-card .dq-note,.dq-example-check{margin:12px 0;padding:12px;background:#fff0f6;color:#63374c;border-radius:var(--radius-small);}
+.dqs-help-card .dq-note div{margin-top:4px}
+.dq-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;align-items:center;text-align:center}
+.dq-month{grid-column:1/-1;font-weight:800;text-transform:capitalize;margin:6px 0;color:#22354b}
+.dq-calendar small{font-size:11px;line-height:1.1;color:#506078}
+.dq-calendar .dq-day{background:transparent;color:#233b52;display:grid;font-family:inherit;line-height:17px;align-content:center;justify-items:center;gap:2px;height:42px;padding:0;border:0;border-radius:var(--radius-control);cursor:pointer;font-size:14px;font-weight:700}
+.dqs-score-cell.s0 span{color:#748196}
+.dqs-score-cell:is(.s1,.s2) span{color:#126336}
+.dqs-score-cell:is(.sm1,.sm2) span{color:#9e3f36}
+.dq-calendar .dq-day small{height:12px;font-weight:550;color:#006a9c}
+.dq-calendar [aria-current=date]{background:var(--today-bg);color:var(--today-text)}
+.dq-calendar [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ed-account-primary-action)}
+.dq-calendar button:disabled{color:#b9c3cf;cursor:default}
+.dqs-modal-card .dq-hint{margin:9px 0;color:#52647a;font-size:12px}
+.dqs-modal-card .dq-today{
+  width:100%;min-height:42px;margin-top:12px;background:var(--ed-account-primary-action);
+  border:0;border-radius:var(--ed-header-control-radius);font:750 15px var(--ed-font-body);color:white;cursor:pointer
+}
+.dqs-modal-card:has(.dq-calendar) .dq-corner{
+  padding:0;border:0;background:var(--ed-app-tabs-bg);color:var(--ed-app-dialog-heading);cursor:pointer
+}
+.dq-corner svg{display:block;width:21px;height:21px}
+.dqs-modal-card .dq-today:active{filter:brightness(.94)}
+.dq-versions{width:100%;text-align:left}
+:is(#dqs-tutorial-overlay,.dqs-tutorial-overlay){background:none;backdrop-filter:none;padding:0;display:block}
+.dq-veil,.dq-outline{position:absolute;pointer-events:none}
+.dq-outline{inset:auto;box-shadow:0 5px 16px #16324b44;border-radius:var(--radius-small);pointer-events:auto}
+:is(#dqs-tutorial-overlay,.dqs-tutorial-overlay) .dqs-tutorial-card{position:absolute;left:50%;translate:-50% 0;width:min(385px,calc(100vw - 22px));max-height:calc(100dvh - 16px);overflow:auto;margin:0;padding:16px;border:0;box-shadow:var(--ed-app-dialog-shadow)}
+.dqs-tutorial-card .dqs-tutorial-title{max-width:calc(100% - 34px);font-size:17px;margin:2px 0 16px}
+.dqs-tutorial-card .dqs-tutorial-note p{font-size:14px;line-height:1.45;margin:10px 0;color:#394f65;text-align:left}
+:is(#dqs-tutorial-overlay,.dqs-tutorial-overlay) .dqs-tutorial-close{color:var(--ed-dialog-close-ink);border:var(--ed-app-tool-close-border);width:36px;height:36px;padding:0;min-height:0;font-size:22px;line-height:1;border-radius:var(--radius-control);top:12px;right:12px;background:white}
+.dqs-tutorial-card .dqs-tutorial-actions{display:grid;grid-template-columns:42px max-content 1fr;align-items:center;gap:14px;margin-top:15px}
+.dqs-tutorial-card output{color:#546982;font-size:13px;font-weight:800}
+:is(#dqs-tutorial-overlay,.dqs-tutorial-overlay) .dq-prev{background:white;border:var(--ed-app-tool-border);color:var(--ed-work-action);display:grid;place-items:center}
+:is(#dqs-tutorial-overlay,.dqs-tutorial-overlay) .dq-prev:disabled{opacity:.4}
+:is(#dqs-tutorial-overlay,.dqs-tutorial-overlay) .dqs-tutorial-actions button{height:42px;min-height:42px;border-radius:var(--radius-small);padding:0}
+:is(#dqs-tutorial-overlay,.dqs-tutorial-overlay) .dq-prev svg{width:22px;height:22px}
+.dq-demo-label{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#51667d}
+.dq-replay{color:#0879b8;font-size:22px;font-weight:700;background:transparent;border:0;width:34px;cursor:pointer}
+.dq-demo-row{display:grid;grid-template-columns:1fr 32px 38px 32px 54px;gap:4px;font-size:14px;font-weight:700}
+.dq-demo-row>*{display:grid;place-items:center;height:36px;border-radius:var(--radius-control);background:var(--ed-work-soft);color:#1478ae}
+.dq-demo-row b:first-child{background:var(--cat-green);color:#234637}
+.dq-demo-row .dq-demo-score{color:#17734b;background:#e7f6eb}
+.dq-demo-row .dq-demo-value{color:#263d51;background:transparent}
+.dq-example-check{display:flex;justify-content:space-between;align-items:center;font-size:13px;gap:6px}
+.dq-example-check b{color:#a73569;white-space:nowrap;font-size:16px}
+@keyframes dq-fill{from{transform:scaleX(0)}}
+@media(min-width:701px){
+ #dqs-app .dqs-cat-pill{font-size:14px}
+ #dqs-app .dqs-counter{max-width:155px;grid-template-columns:38px 48px 38px;justify-content:center}
+ #dqs-app :is(.dqs-counter-btn,.dqs-counter-value){min-height:34px}
+ #dqs-app :is(.dqs-total,.dqs-counter-value){font-size:15px}
+}
+@media(max-width:700px){
+ #dqs-app .dqs-shell:has(.ed-product-client-row){--dqs-owner-space:42px}
+ #dqs-app .dqs-matrix th{padding-block:1px}
+ #dqs-app .dqs-matrix .icon-col{width:44px}
+ #dqs-app .dqs-score-cell{background:color-mix(in srgb,var(--ed-app-tabs-bg) 34%,white)}
+ #dqs-app .dqs-header-actions .dqs-navbtn{width:100%}
+ #dqs-app .dqs-header-actions .dqs-segment{min-height:var(--dqs-nav-height)}
+ #dqs-app .dqs-header-actions .dqs-segment-btn{min-height:calc(var(--dqs-nav-height) - 6px)}
+}
+@media(max-width:700px) and (max-height:680px){
+ #dqs-app .dqs-shell{--dqs-reserved:172px}
+ #dqs-app .dqs-sticky{padding-block:2px}
+ #dqs-app .dqs-compact-head{row-gap:4px}
+ #dqs-app .dqs-table tbody td{padding-block:1.5px!important}
+ #dqs-app .dqs-counter-btn{font-size:18px}
+ #dqs-app .dqs-cat-pill{padding-block:0}
+ #dqs-app .dqs-matrix th{padding-block:0}
+ #dqs-app .dqs-save-status{min-height:14px;line-height:1.2}
+ #dqs-app .dqs-matrix{border-spacing:1px}
+ #dqs-app .dq-open-stats{min-height:24px}
+}
+@media(max-width:700px) and (max-height:590px){
+ #dqs-app .dqs-body-card:has(.dqs-matrix) .dqs-save-status:empty{min-height:0}
+ #dqs-app .dqs-body-card:has(.dqs-matrix) .dqs-save-status:not(:empty):not([data-state=offline]){min-height:12px;line-height:1}
+ #dqs-app .dqs-matrix{border-spacing:1px 0}
+ #dqs-app .dqs-matrix .dqs-score-cell{box-shadow:inset 0 -1px white}
+}
+@media(max-height:700px){
+ .dq-calendar .dq-day{height:35px}
+ .dq-calendar{gap:2px}
+ .dq-calendar .dq-month{margin:2px 0}
+ .dqs-tutorial-card .dqs-tutorial-note p{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){
+ #dqs-app *,#dqs-app *::before,#dqs-app *::after{transition:none!important;animation:none!important}
 }
 
 </style>
@@ -2047,6 +2295,8 @@ let currentView = 'diary';
 let appDays =
   new Array(DAY_COUNT).fill(null);
 
+const baseDates={},conflicts={};
+let storageAvailable=true;
 let dirtyDays = {};
 let savingDays = {};
 
@@ -2295,6 +2545,7 @@ function dqsSaveError(error, action){
   const retry = ` Если VPN включён, попробуйте выключить его. Нажмите «${action}».`;
   if(error.timeout || error.status === 408 || error.status === 504)return 'Сервер не ответил вовремя.' + retry;
   if(error.noResponse || error.status === 502 || error.status === 503)return 'Не удалось получить ответ от сервера.' + retry;
+  if(error.status===403&&error.message==='Нельзя открыть данные другого личного кабинета')return 'В другой вкладке сменился профиль. Войдите в прежний аккаунт и повторите сохранение.';
   if(error.status === 401)return 'Сессия входа закончилась. Войдите снова в личный кабинет.';
   if(error.status === 403 || error.message === 'Для этого email нет доступа к приложению')return 'Сохранение недоступно для этого профиля. Проверьте доступ в личном кабинете.';
   if(error.status === 429)return `Слишком много запросов. Подождите немного, затем нажмите «${action}».`;
@@ -2521,12 +2772,15 @@ function getDateForDay(
     1
   );
 
+  if(short){
+    const months=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+    return date.getDate()+' '+months[date.getMonth()];
+  }
   return date
     .toLocaleDateString(
       'ru-RU',
       {
-        day:short?'2-digit':'numeric',
-        month:short?'2-digit':'long'
+        day:'numeric', month:'long'
       }
     );
 }
@@ -2635,7 +2889,7 @@ function bindPopupDismissal(overlay, dismiss){
       return;
     }
     if(event.key!=='Tab')return;
-    const controls=[...overlay.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled)')];
+    const controls=[...overlay.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled)')].filter(el=>el.getClientRects().length);
     if(!controls.length)return;
     event.preventDefault();
     const current=controls.indexOf(document.activeElement);
@@ -2644,6 +2898,152 @@ function bindPopupDismissal(overlay, dismiss){
       : (current+(event.shiftKey ? -1 : 1)+controls.length)%controls.length;
     controls[next].focus();
   });
+}
+
+function groupOf(index){
+  let start=index;
+  while(start>0&&CATEGORIES[start].diversity==='child')start--;
+  return {start,end:start+(CATEGORIES[start].span||1)};
+}
+function diversityNote(i){
+  if(CATEGORIES[i].diversity==='none')return '<p class="dq-hint">В этой категории галочки за разнообразие нет.</p>';
+  const {start,end}=groupOf(i);
+  const scope=end>start+1?' Считайте вместе категории «'+CATEGORIES.slice(start,end).map(c=>c.name).join('», «')+'».':'';
+  return '<div class="dq-note"><b>Разнообразие · +1 балл</b><div>Поставьте галочку, если за день съели хотя бы три разных продукта из этой группы.'+scope+'</div></div>';
+}
+function diaryPoints(day,i){
+  const total=calcCategoryTotal(day,i);
+  return total!=null&&CATEGORIES[i].diversity==='leader'&&day.d[i] ? total-1 : total;
+}
+function motion(node,frames,options={}){
+  if(!node||!node.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  return node.animate(frames,{duration:180,easing:'ease-out',...options});
+}
+function enterLayer(node){
+  document.querySelectorAll('.dq-fading').forEach(el=>el.remove());
+  motion(node,[{opacity:0},{opacity:1}],{duration:230});
+}
+function leaveLayer(node){
+  if(!node)return;
+  // Release the logical dialog immediately while its short fade runs.
+  node.removeAttribute('id');node.inert=true;node.style.pointerEvents='none';
+  node.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));node.classList.add('dq-fading');
+  const fade=motion(node,[{opacity:getComputedStyle(node).opacity},{opacity:0}],{duration:165,easing:'ease-in'});
+  if(fade)fade.onfinish=fade.oncancel=()=>node.remove();else node.remove();
+}
+function updateEntry(index,direction){
+  stopDayCount();
+  const day=getDayData(currentDay),root=document.querySelector('#dqs-app');
+  const row=root.querySelectorAll('.dqs-table tbody tr')[index];
+  if(!row)return;
+  const cat=CATEGORIES[index],count=row.querySelector('.dqs-counter-value');
+  const points=diaryPoints(day,index),cell=row.querySelector('.dqs-total');
+  const total=root.querySelector('.dqs-chip-score'),before=total.textContent;
+  const score=formatScore(calcDayTotal(day));
+  if(direction){
+    count.textContent=formatPortion(day.p[index]);
+    motion(count,[{opacity:.55,transform:'translateY('+direction*5+'px)'},{opacity:1,transform:'translateY(0)'}]);
+  }else{
+    const g=groupOf(index);
+    for(const tr of [...root.querySelectorAll('.dqs-table tbody tr')].slice(g.start,g.end))
+      motion(tr.querySelector('.dqs-cat-pill'),[{opacity:.65},{opacity:1}],{duration:600});
+  }
+  cell.className='dqs-total '+(points>0?'pos':points<0?'neg':'zero')+
+    (day.p[index]>0||day.d[index]&&cat.diversity!=='leader'?' '+cat.bg:'');
+  if(cell.textContent.trim()!==formatScore(points)){
+    cell.textContent=formatScore(points);
+    motion(cell,[{backgroundColor:'#c6ecff'},{}],{duration:360});
+  }
+  total.textContent='DQS '+score;
+  total.setAttribute('aria-label','Баллы за выбранный день: '+score);
+  if(before!==total.textContent)motion(total,[{backgroundColor:'var(--ed-work-selected)'},{}],{duration:300});
+}
+function hasDqsEntry(day){
+  return !!day && (day.p.some(v=>v>0)||day.d.some(Boolean));
+}
+
+// Diary weeks start with the first day of this diary. Never create records for gaps.
+function showDqsStats(button){
+  const limit=Math.min(DAY_COUNT,Math.max(0,getTodayDayNumber()));
+  const values=appDays.slice(0,limit).map(day=>hasDqsEntry(day)?calcDayTotal(day):null);
+  const label=i=>getDateForDay(currentUser.startDate,i+1,true);
+  const choices=['Все дни'];
+  for(let i=0;i<limit;i+=7)choices.push('Неделя '+(i/7+1)+' · '+label(i)+' – '+label(Math.min(i+6,limit-1)));
+  openModal({opener:button,title:'Статистика DQS',cornerClose:true,
+    html:'<div class="dq-period-wrap"><button type="button" class="dq-period" aria-expanded="false" aria-controls="dq-weeks">Все дни</button>'+
+      '<div class="dq-weeks" id="dq-weeks" role="group" aria-label="Период статистики" hidden>'+
+      choices.map((name,i)=>'<button type="button" aria-pressed="'+(i===0)+'">'+escapeHtml(name)+'</button>').join('')+
+      '</div></div><div class="dq-stats" aria-live="polite"></div>'});
+  const modal=document.getElementById('dqs-modal-overlay');
+  const select=modal.querySelector('.dq-period'),body=modal.querySelector('.dq-stats');
+  const weeks=modal.querySelector('.dq-weeks'),items=[...weeks.children];
+  let week=0;
+  function showWeeks(open){
+    select.setAttribute('aria-expanded',String(open));
+    weeks.hidden=!open;
+    if(open){
+      motion(weeks,[{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}]);
+      items[week].focus();
+    }
+  }
+  select.onclick=()=>showWeeks(weeks.hidden);
+  items.forEach((item,index)=>item.onclick=()=>{
+    items[week].setAttribute('aria-pressed','false');
+    week=index;
+    item.setAttribute('aria-pressed','true');
+    select.textContent=choices[week];
+    showWeeks(false);
+    select.focus({preventScroll:true});
+    renderStats();
+  });
+  modal.addEventListener('keydown',event=>{
+    if(weeks.hidden)return;
+    const i=items.indexOf(event.target);
+    if(event.key==='Escape'){
+      event.preventDefault();event.stopImmediatePropagation();
+      showWeeks(false);select.focus({preventScroll:true});
+    }else if(i>=0&&['ArrowUp','ArrowDown','Home','End'].includes(event.key)){
+      event.preventDefault();
+      const next=event.key==='Home'?0:event.key==='End'?items.length-1:i+(event.key==='ArrowDown'?1:-1);
+      items[(next+items.length)%items.length].focus();
+    }
+  },true);
+  modal.addEventListener('click',event=>{
+    if(!weeks.hidden&&!event.target.closest('.dq-period-wrap'))showWeeks(false);
+  });
+  function renderStats(){
+    const start=week?(week-1)*7:0,end=week?Math.min(limit,start+7):limit;
+
+    const days=Array.from({length:end-start},(_,i)=>({index:start+i,value:values[start+i]}));
+    const valid=days.filter(d=>Number.isFinite(d.value));
+    if(!valid.length){
+      body.innerHTML='<p>За эти дни пока нет записей. Отметьте порции в дневнике, и здесь появится статистика.</p>';
+      return;
+    }
+    const scores=valid.map(d=>d.value);
+    const mean=scores.reduce((a,b)=>a+b,0)/scores.length;
+    const high=Math.max(...scores),low=Math.min(...scores);
+    const axis=low>=0?96:high<=0?4:50;
+    const size=Math.max(...scores.map(Math.abs),1);
+    function moment(name,value){
+      const picks=valid.filter(d=>d.value===value);
+      const dates=picks.length>2?label(picks[0].index)+' и ещё '+(picks.length-1):picks.map(d=>label(d.index)).join(', ');
+      return '<div class="dq-extreme"><span>'+name+'<small>'+dates+'</small></span><b>'+formatScore(value)+'</b></div>';
+    }
+    const bars=days.map(({value,index})=>{
+      const available=Number.isFinite(value);
+      const hint=label(index)+' · '+(available?formatScore(value):'нет записи');
+      const height=available?Math.max(3,Math.abs(value)/size*(axis===50?48:92)):0;
+      return '<span role="img" aria-label="'+hint+'" title="'+hint+'"><i class="'+(available?(value<0?'negative':value===0?'neutral':'positive'):'gap')+'" style="height:'+height+'%"></i></span>';
+    }).join('');
+    body.innerHTML='<div class="dq-average">Среднее за день<b>'+formatScore(mean)+'</b></div>'+
+      '<div class="dq-chart" style="--axis:'+axis+'%">'+bars+'</div><div class="dq-edges"><span>'+label(start)+'</span><span>'+(end-start>1?label(end-1):'')+'</span></div>'+
+      (high===low?moment(valid.length===1?'Единственная запись':'Одинаковый балл',high):moment('Максимум',high)+moment('Минимум',low))+
+      '<p class="dq-hint">Дней с записями — '+valid.length+' из '+days.length+'. Среднее учитывает только дни с порциями или отметкой разнообразия.</p>';
+    for(const bar of body.querySelectorAll('.dq-chart i:not(.gap)'))
+      motion(bar,[{transform:'scaleY(0)'},{transform:'scaleY(1)'}],{duration:245});
+  }
+  renderStats();
 }
 
 function openCategoryHelp(index){
@@ -2678,7 +3078,7 @@ function openCategoryHelp(index){
           class="dqs-help-back"
           type="button"
         >
-          ← Назад
+          ${headerIcon('arrow-left')}Назад
         </button>
 
 
@@ -2722,6 +3122,7 @@ function openCategoryHelp(index){
         )}
 
 
+        ${diversityNote(index)}
         <div class="dqs-help-source">
 
           Полное описание продуктовых категорий,
@@ -2750,6 +3151,7 @@ function openCategoryHelp(index){
     .style
     .overflow = 'hidden';
   bindPopupDismissal(overlay, dismiss);
+  enterLayer(overlay);
   const back = overlay.querySelector('.dqs-help-back');
   back.onclick = dismiss;
   back.focus({preventScroll:true});
@@ -2765,7 +3167,7 @@ function closeCategoryHelp(){
       );
 
   if(overlay){
-    overlay.remove();
+    leaveLayer(overlay);
   }
 
   document.body
@@ -2784,6 +3186,8 @@ function openModal({
   html='',
   buttonText='Понятно',
   onClose=null,
+  cornerClose=false,
+  closeMark='×',
   opener=document.activeElement
 }){
 
@@ -2826,16 +3230,17 @@ function openModal({
           : ''
       }
 
+      ${cornerClose?'<button type="button" class="dq-corner" id="dqs-modal-ok" aria-label="Закрыть">'+closeMark+'</button>':''}
       <div class="dqs-modal-text">
         ${html}
       </div>
 
-      <button
+      ${cornerClose?'':`<button
         id="dqs-modal-ok"
         class="dqs-modal-btn"
       >
         ${escapeHtml(buttonText)}
-      </button>
+      </button>`}
 
     </div>
   `;
@@ -2855,6 +3260,7 @@ function openModal({
     if(typeof onClose === 'function')onClose();
     else if(opener?.isConnected)opener.focus({preventScroll:true});
   };
+  enterLayer(overlay);
   confirm.onclick = dismiss;
   bindPopupDismissal(overlay, dismiss);
   confirm.focus({preventScroll:true});
@@ -2870,7 +3276,7 @@ function closeModal(){
       );
 
   if(overlay){
-    overlay.remove();
+    leaveLayer(overlay);
   }
 
   document.body
@@ -2884,20 +3290,96 @@ function closeModal(){
 ========================= */
 
 function showDateHelp(button){
-  openModal({
-    title: 'Выбрать день',
-    html: '<div class="dqs-date-actions"><button type="button" class="dqs-link-btn" '+(currentDay<=1?'disabled ':'')+
-      'onclick="changeDayFromDialog(-1)">Предыдущий</button><button type="button" class="dqs-link-btn" onclick="changeDayFromDialog(1)">Следующий</button></div>'+
-      '<p>Даты идут по порядку с первого дня дневника. Пропущенный день можно оставить пустым.</p>',
-    onClose: () => button.focus()
+  const start=parseLocalDate(currentUser.startDate),last=getMaxAllowedDay(),today=getTodayDayNumber();
+  let grid='',month=-1;
+  for(let n=1;n<=DAY_COUNT;n++){
+    const date=new Date(start);date.setDate(start.getDate()+n-1);
+    const day=appDays[n-1],filled=hasDqsEntry(day);
+    const first=date.getMonth()!==month;
+    if(first){
+      month=date.getMonth();
+      grid+='<div class="dq-month">'+date.toLocaleDateString('ru-RU',{month:'long'})+'</div>'+
+        ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(label=>'<small>'+label+'</small>').join('');
+    }
+    const value=filled?formatScore(calcDayTotal(day)):'';
+    grid+='<button type="button" class="dq-day" data-n="'+n+'" aria-label="'+getDateForDay(currentUser.startDate,n)+', день '+n+(filled?', DQS '+value:'')+'" '+
+      (first?'style="grid-column:'+((date.getDay()+6)%7+1)+'" ':'')+
+      (n===today?'aria-current="date" ':'')+(n===currentDay?'aria-pressed="true" ':'')+(n>last?'disabled':'')+'>'+
+      date.getDate()+'<small>'+value+'</small></button>';
+  }
+  openModal({title:'Выбрать день',opener:button,cornerClose:true,
+    closeMark:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    html:'<div class="dq-calendar">'+grid+'</div><p class="dq-hint">Под датой — баллы за день. Пропущенные дни можно заполнить позже. Даты отсчитываются от начала дневника. Перенести отдельный день нельзя.</p>'+
+      (today>=1&&today<=DAY_COUNT?'<button type="button" class="dqs-link-btn dq-today" data-n="'+today+'">Сегодня</button>':'')});
+  const modal=document.getElementById('dqs-modal-overlay');
+  modal.querySelectorAll('[data-n]').forEach(node=>node.onclick=()=>{
+    const n=Number(node.dataset.n);
+    if(n<1||n>getMaxAllowedDay())return;
+    closeModal();
+    if(n!==currentDay)goDay(n);
+    document.querySelector('.dqs-chip-date')?.focus({preventScroll:true});
   });
 }
+// The real values stay in the document so edits, readers and saves never see an intermediate number.
+let stopDayCount=()=>{};
+function animateDqsDay(previous){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const root=document.getElementById('dqs-app');
+  const ticks=[];
+  for(const node of root.querySelectorAll('.dqs-counter-value,.dqs-total,.dqs-chip-score')){
+    const score=node.matches('.dqs-chip-score');
+    const portion=node.matches('.dqs-counter-value');
+    const value=Number(node.textContent.trim().replace(/^DQS /,'').replace(',','.'));
+    if(!Number.isFinite(value))continue;
+    if(!value)continue;
+    const content=document.createElement('span');
+    content.textContent=node.textContent.trim();
+    node.replaceChildren(content);
+    ticks.push({node,value,content,score,portion});
+  }
+  const checks=[...root.querySelectorAll('.dqs-check')];
+  checks.forEach((input,i)=>{
+    const from=previous[i],to=input.checked;
+    if(from===to||from===undefined||input.indeterminate)return;
+    input.closest('.dqs-mark-cell').dataset.dqFrom=from?'on':'off';
+  });
 
-function changeDayFromDialog(direction){
-  closeModal();
-  if(direction<0)previousDay();
-  else nextDay();
-  if(!document.getElementById('dqs-modal-ok'))document.querySelector('.dqs-chip-date')?.focus({preventScroll:true});
+  let frame,lastStep=-1;
+  const start=performance.now();
+  const fading=root.querySelectorAll('[data-dq-from]');
+  stopDayCount=()=>{
+    cancelAnimationFrame(frame);
+    for(const cell of fading)delete cell.dataset.dqFrom;
+    for(const {node,content} of ticks){
+      if(content.parentNode!==node)continue;
+      node.removeAttribute('data-dq-count');
+      node.replaceChildren(content.firstChild);
+    }
+    stopDayCount=()=>{};
+  };
+  function count(now){
+    const t=Math.max(0,(now-start)/540);
+    if(t>=1||!root.isConnected){stopDayCount();return}
+    // Limit text changes to keep large daily totals readable.
+    const step=Math.floor(9*t);
+    if(step===lastStep){frame=requestAnimationFrame(count);return}
+    lastStep=step;
+    const progress=step/9;
+    for(const {node,value,portion,score} of ticks){
+      const amount=Math.round(value*2*progress)/2;
+      node.dataset.dqCount=(score?'DQS ':'')+(portion?formatPortion(amount):formatScore(amount));
+    }
+    frame=requestAnimationFrame(count);
+  }
+  count(start);
+}
+function goDay(n){
+  stopDayCount();
+  const previous=Array.from(document.querySelectorAll('#dqs-app .dqs-check'),node=>node.checked);
+  flushCurrentDay(); currentDay=n; saveStatusText='';
+  renderCurrentView(false);
+  animateDqsDay(previous);
+  window.scrollTo(0,0);
 }
 
 function showDqsSummary(opener){
@@ -2907,6 +3389,7 @@ function showDqsSummary(opener){
       currentDay
     );
 
+  const bonus=DQS_SCORING.evaluateDay(day).div;
   const healthy =
     calcGroupTotal(
       day,
@@ -2935,11 +3418,11 @@ function showDqsSummary(opener){
         <div class="dqs-summary-row">
 
           <span>
-            Баллы за здоровые категории
+            Здоровые категории без бонуса
           </span>
 
           <strong>
-            ${formatSignedScore(healthy)}
+            ${formatSignedScore(healthy==null||bonus==null?null:healthy-bonus)}
           </strong>
 
         </div>
@@ -2958,6 +3441,7 @@ function showDqsSummary(opener){
         </div>
 
 
+        <div class="dqs-summary-row"><span>Разнообразие</span><strong>${formatSignedScore(bonus)}</strong></div>
         <div class="dqs-summary-row final">
 
           <span>
@@ -3227,7 +3711,14 @@ async function completeTutorial(){
 }
 
 
+// The course may request help while openUser or the initial date form is still pending.
+let courseTutorialPending = false;
 function maybeShowTutorial(){
+  if(courseTutorialPending){
+    courseTutorialPending = false;
+    openTutorial(0);
+    return;
+  }
 
   if(
     !tutorialWasSeen()
@@ -3235,7 +3726,7 @@ function maybeShowTutorial(){
 
     setTimeout(
       () => {
-        if(!tutorialWasSeen()){
+        if(!tutorialReturn && !tutorialWasSeen()){
           openTutorial(0);
         }
       },
@@ -3245,15 +3736,24 @@ function maybeShowTutorial(){
 }
 
 
-let tutorialOpener = null;
-const DQS_TUTORIAL_STEPS = 3;
+let tutorialOpener = null, tutorialReturn = null;
+const DQS_TUTORIAL_STEPS = 6;
 
 function openTutorial(
   step = 0,
   opener = document.activeElement
 ){
 
-  if(!document.getElementById('dqs-tutorial-overlay'))tutorialOpener = opener;
+  if(!document.getElementById('dqs-tutorial-overlay')){
+    tutorialOpener=opener;
+    tutorialReturn={view:currentView,y:window.scrollY,overflow:document.body.style.overflow};
+    if(currentView==='scores'){
+      currentView='diary';
+      renderCurrentView(false);
+    }
+    const header=document.querySelector('#dqs-app .dqs-sticky');
+    header?.scrollIntoView({block:'start',behavior:'instant'});
+  }
   tutorialStep =
     Math.max(
       0,
@@ -3269,6 +3769,10 @@ function openTutorial(
 
 window.EdabalansDqsOpenTutorial =
   function(opener){
+    if(!currentUser?.startDate || currentUser.needsStartDate){
+      courseTutorialPending = true;
+      return;
+    }
     openTutorial(0, opener);
   };
 
@@ -3284,14 +3788,20 @@ function closeTutorial(
       );
 
   if(overlay){
-    overlay.remove();
+    stopDqsDemo();
+    leaveLayer(overlay);
   }
 
-  document.body
-    .style
-    .overflow = '';
-
-
+  document.body.style.overflow=tutorialReturn?.overflow||'';
+  if(tutorialReturn){
+    if(tutorialReturn.view!==currentView){
+      currentView=tutorialReturn.view;
+      renderCurrentView(false);
+    }
+    window.scrollTo({top:tutorialReturn.y,behavior:'instant'});
+    if(!tutorialOpener?.isConnected) tutorialOpener=document.querySelector('#dqs-app .dqs-header-help');
+    tutorialReturn=null;
+  }
   if(tutorialOpener?.isConnected)tutorialOpener.focus({preventScroll:true});
   tutorialOpener = null;
   if(remember){
@@ -3333,156 +3843,137 @@ function tutorialSkip(){
 }
 
 
-function renderTutorial(){
-
-  let overlay =
-    document
-      .getElementById(
-        'dqs-tutorial-overlay'
-      );
-
-  if(!overlay){
-
-    overlay =
-      document.createElement(
-        'div'
-      );
-
-    overlay.id =
-      'dqs-tutorial-overlay';
-
-    overlay.className =
-      'dqs-tutorial-overlay';
-
-    document.body
-      .appendChild(overlay);
-    bindPopupDismissal(overlay, tutorialSkip);
+let demoClock,refreshTour;
+function stopDqsDemo(){
+  clearInterval(demoClock);
+  if(refreshTour){
+    window.removeEventListener('resize',refreshTour);
+    document.removeEventListener('scroll',refreshTour,true);
+    refreshTour=null;
   }
-
-
-  document.body
-    .style
-    .overflow = 'hidden';
-
-
-  const slide =
-    getTutorialSlide(
-      tutorialStep
-    );
-
-
-  overlay.innerHTML = `
-
-    <div class="dqs-tutorial-card" role="dialog" aria-modal="true" aria-labelledby="dqs-tutorial-title">
-      <button type="button" class="dqs-tutorial-close" onclick="tutorialSkip()" aria-label="Закрыть инструкцию">×</button>
-
-      <div class="dqs-tutorial-progress">
-        ${tutorialStep + 1} из ${DQS_TUTORIAL_STEPS}
-      </div>
-
-
-      <div class="dqs-tutorial-title" id="dqs-tutorial-title">
-        ${slide.title}
-      </div>
-
-
-      <div class="dqs-tutorial-preview">
-        ${slide.markers.map((x,index)=>`<span class="dqs-tutorial-marker" style="--marker-x:${x}%" aria-hidden="true">${index+1}</span>`).join('')}
-        <img src="/apps/dqs-tutorial/${slide.image}.png" alt="${slide.alt}">
-      </div>
-
-
-      <div class="dqs-tutorial-note">
-        ${slide.text}
-      </div>
-
-
-      <div class="dqs-tutorial-actions">
-
-        ${
-          tutorialStep === 0
-            ? `
-              <button
-                class="dqs-tutorial-skip"
-                onclick="tutorialSkip()"
-              >
-                Пропустить
-              </button>
-            `
-            : ''
-        }
-
-
-        <button
-          class="dqs-tutorial-next ed-primary-action"
-          onclick="tutorialNext()"
-        >
-          ${
-            tutorialStep === DQS_TUTORIAL_STEPS - 1
-              ? 'Начать'
-              : 'Понятно'
-          }
-        </button>
-
-      </div>
-
-    </div>
-  `;
-  overlay.querySelector('.dqs-tutorial-close').focus({preventScroll:true});
+}
+function drawDqsDemo(card){
+  // The example has no reference to a diary day or its save queue.
+  const plus=card.querySelector('.dq-demo-plus'),value=card.querySelector('.dq-demo-value');
+  const score=card.querySelector('.dq-demo-score'),replay=card.querySelector('.dq-replay');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function play(){
+    clearInterval(demoClock);
+    let count=0;
+    const frame=()=>{
+      value.textContent=formatPortion(count);
+      score.textContent=formatSignedScore(calcPortionScore(0,count));
+      if(count){
+        motion(plus,[{transform:'scale(1)'},{transform:'scale(.88)',background:'#76cfff'},{transform:'scale(1)'}]);
+        motion(value,[{transform:'translateY(3px)',opacity:.4},{transform:'translateY(0)',opacity:1}]);
+        motion(score,[{background:'#c0efcb'},{}],{duration:420});
+      }
+    };
+    if(reduced){count=2;frame();return;}
+    frame();
+    demoClock=setInterval(()=>{
+      if(!card.isConnected){clearInterval(demoClock);return;}
+      count+=.5;frame();if(count===2)clearInterval(demoClock);
+    },700);
+  }
+  replay.onclick=play;replay.hidden=reduced;play();
 }
 
+function renderTutorial(){
+  stopDqsDemo();
+  let overlay=document.getElementById('dqs-tutorial-overlay');
+  if(!overlay){
+    document.querySelectorAll('.dq-fading').forEach(el=>el.remove());
+    overlay=document.createElement('div');
+    overlay.id='dqs-tutorial-overlay';overlay.className='dqs-tutorial-overlay';
+    document.body.appendChild(overlay);
+    bindPopupDismissal(overlay,tutorialSkip);
+    document.body.style.overflow='hidden';
+    motion(overlay,[{opacity:0},{opacity:1}]);
+  }
+  const slide=getTutorialSlide(tutorialStep);
+  const view=slide.view||'diary';
+  if(currentView!==view){
+    currentView=view;
+    renderCurrentView(false);
+  }
+  overlay.innerHTML=`
+    <div class="dq-veil"></div><div class="dq-veil"></div><div class="dq-veil"></div><div class="dq-veil"></div><div class="dq-outline"></div>
+    <div class="dqs-tutorial-card" role="dialog" aria-modal="true" aria-labelledby="dqs-tutorial-title">
+      <button type="button" class="dqs-tutorial-close dqs-tutorial-skip" onclick="tutorialSkip()" aria-label="Закрыть инструкцию">×</button>
+      <div class="dqs-tutorial-title" id="dqs-tutorial-title">${slide.title}</div>
+      <div class="dqs-tutorial-note">${slide.text}</div>
+      <div class="dqs-tutorial-actions">
+        <button type="button" class="dq-prev" aria-label="Назад" ${tutorialStep?'':'disabled'} onclick="tutorialStep--;renderTutorial()">${headerIcon('arrow-left')}</button>
+        <output aria-live="polite">${tutorialStep+1} из ${DQS_TUTORIAL_STEPS}</output>
+        <button type="button" class="dqs-tutorial-next ed-primary-action" onclick="tutorialNext()">${tutorialStep===DQS_TUTORIAL_STEPS-1?'Начать':'Дальше'}</button>
+      </div>
+    </div>`;
+  const card=overlay.querySelector('.dqs-tutorial-card');
+  if(!tutorialStep)drawDqsDemo(card);
+  const target=document.querySelector('#dqs-app '+slide.target) || document.querySelector('#dqs-app .dqs-sticky');
+  const panes=overlay.querySelectorAll('.dq-veil'),outline=overlay.querySelector('.dq-outline');
+  // Keep the focus area outside the filtered layers, including on Android Chromium.
+  function shade(i,x,y,w,h){
+    Object.assign(panes[i].style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+  }
+  refreshTour=()=>{
+    if(!target||!card.isConnected)return;
+    const box=target.getBoundingClientRect();
+    let r=box;
+    if(!box.width){
+      // display:contents on desktop has no rectangle of its own.
+      const bounds=[...target.children].map(node=>node.getBoundingClientRect()).filter(b=>b.width);
+      if(!bounds.length)return;
+      r={left:Math.min(...bounds.map(b=>b.left)),top:Math.min(...bounds.map(b=>b.top)),
+        right:Math.max(...bounds.map(b=>b.right)),bottom:Math.max(...bounds.map(b=>b.bottom))};
+    }
+    const x=Math.max(2,r.left-2),y=Math.max(2,r.top-2);
+    const w=Math.min(r.right+2,innerWidth-2)-x,h=Math.min(r.bottom+2,innerHeight-2)-y;
+    const fits=r.top>=0&&w>0&&h>0&&y+h+card.offsetHeight+28<=innerHeight;
+    outline.hidden=!fits;
+    if(fits){
+      Object.assign(outline.style,{top:y+'px',left:x+'px',width:w+'px',height:h+'px'});
+      shade(0,0,0,innerWidth,y);
+      shade(1,0,y,x,h);
+      shade(2,x+w,y,innerWidth-x-w,h);
+      shade(3,0,y+h,innerWidth,innerHeight-y-h);
+
+      card.style.top=(y+h+14)+'px';
+    }else{
+      shade(0,0,0,innerWidth,innerHeight);
+      for(let i=1;i<4;i++)shade(i,0,0,0,0);
+      card.style.top=Math.max(8,(innerHeight-card.offsetHeight)/2)+'px';
+    }
+  };
+  window.addEventListener('resize',refreshTour);
+  document.addEventListener('scroll',refreshTour,true);
+  refreshTour();
+  motion(card,[{opacity:.3,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}]);
+  card.querySelector('.dqs-tutorial-next').focus({preventScroll:true});
+}
 
 function getTutorialSlide(step){
-  const slides = [
-    {
-      title:'Верхняя строка',
-      image:'top',
-      markers:[24.7,62.4,79.8,92.7],
-      alt:'Дата 13 декабря, день №4, итог DQS 12,0, кнопки инструкции и меню приложений',
-      text:`
-        <ol>
-          <li><strong>Дата и номер дня.</strong> Нажмите на дату, чтобы открыть выбор дня. Зелёным отмечена сегодняшняя дата. День №1 — день, с которого вы начали вести дневник.</li>
-          <li><strong>DQS (Diet Quality Score)</strong> — итоговый счёт за выбранный день. Нажмите на него, чтобы посмотреть, из чего сложился итог.</li>
-          <li><strong>Инструкция.</strong> Эта кнопка снова открывает справку.</li>
-          <li><strong>Меню приложений.</strong> Здесь можно открыть другое приложение или перейти в личный кабинет.</li>
-        </ol>
-      `
-    },
-    {
-      title:'Как сменить день и вид',
-      image:'views',
-      markers:[6.4,50,93.6],
-      alt:'Кнопки перехода между днями по краям переключателя «Дневник / Баллы»',
-      text:`
-        <ol>
-          <li><strong>Предыдущий день.</strong> Кнопка слева открывает предыдущую дату.</li>
-          <li><strong>«Дневник / Баллы»</strong> меняет вид выбранного дня. В «Дневнике» отмечайте порции и разнообразие. В «Баллах» видно, из чего сложился счёт по каждой категории.</li>
-          <li><strong>Следующий день.</strong> Кнопка справа открывает следующую дату.</li>
-        </ol>
-      `
-    },
-    {
-      title:'Как заполнить дневник',
-      image:'entry',
-      markers:[17.5,53.6,77.1,91],
-      alt:'Заполненный пример с четырьмя категориями, количеством порций, галочками разнообразия и баллами',
-      text:`
-        <ol>
-          <li><strong>Название категории.</strong> Нажмите на него, чтобы узнать, какие продукты входят в категорию и что считать одной порцией.</li>
-          <li><strong>Количество порций.</strong> Одно нажатие на «−» убавляет полпорции, одно нажатие на «+» добавляет полпорции.</li>
-          <li><strong>Галочка разнообразия.</strong> Поставьте её, если выполнили условие из подсказки категории.</li>
-          <li><strong>Баллы категории.</strong> В правом столбце показан итог по каждой категории за выбранный день.</li>
-        </ol>
-      `
-    }
-  ];
-  return slides[step];
+  const example='<div class="dq-sample"><div class="dq-demo-label">Пример без записи в дневник<button type="button" class="dq-replay" aria-label="Повторить пример">↻</button></div>'+
+    '<div class="dq-demo-row"><b>🍏 Фрукты</b><span>−</span><b class="dq-demo-value">0</b><b class="dq-demo-plus">+</b><b class="dq-demo-score">0</b></div></div>';
+  return [
+    {title:'Как записать порции?',target:'.dqs-table tbody tr:first-child',
+      text:'<p>Нажмите на название категории, чтобы узнать, какие продукты в неё входят и что считать одной порцией.</p>'+example+
+        '<p>Одно нажатие на «+» добавляет полпорции, на «−» убавляет полпорции. Нажмите «+» четыре раза, чтобы записать две порции фруктов. Справа появятся 4 балла.</p>'},
+    {title:'Когда ставить галочку?',target:'.dqs-table tbody tr:first-child .dqs-mark-cell',
+      text:'<p>Яблоко, апельсин и малина — три разных продукта во фруктах. Если за день съели все три, поставьте галочку. За разнообразие вы получите ещё один балл.</p>'+
+        '<div class="dq-example-check"><span>Яблоко, апельсин, малина</span> <b>✓　+1</b></div><p>У молочки и сыров одна общая галочка. У цельнозерновых, бобовых и картофеля тоже одна на три категории.</p>'},
+    {title:'Как выбрать день?',target:'.dqs-chip-date',
+      text:'<p>День №1 — первый день вашего дневника. Сегодняшняя дата выделена зелёным.</p><p>Стрелки листают дни по одному. Нажмите на дату, чтобы открыть календарь и вернуться к любой записи.</p>'},
+    {title:'Что значит DQS за день?',target:'.dqs-chip-score',
+      text:'<p>Это сумма баллов за выбранный день. Например, за полезные продукты вы набрали 8 баллов, за разнообразие ещё 1, а за сладости потеряли 2. Итог за день — 7 баллов.</p><p>Нажмите на DQS рядом с датой, чтобы увидеть свой расчёт.</p>'},
+    {title:'Где найти статистику?',target:'.dqs-header-actions',
+      text:'<p>В «Дневнике» вы отмечаете порции. Переключитесь на «Баллы», чтобы увидеть вклад каждой порции.</p><p>В левом верхнем углу таблицы над яблоком есть кнопка с диаграммой. На следующем шаге я покажу её.</p>'},
+    {title:'Как сравнить недели?',view:'scores',target:'.dq-open-stats',
+      text:'<p>Нажмите на диаграмму. В списке «Все дни» выберите неделю. Первая неделя начинается с первого дня дневника. Рядом с номером указаны даты.</p><p>На графике виден результат за каждый день. Средний, лучший и худший баллы считаются только по дням с записями.</p><p>Кнопка «?» снова откроет обучение. Справа от неё можно вернуться в кабинет или выбрать другое приложение.</p>'}
+
+  ][step];
 }
-
-
-/* =========================
-   ВХОД ЧЕРЕЗ ЛИЧНЫЙ КАБИНЕТ
-========================= */
 
 function redirectToAccountLogin(){
 
@@ -3696,8 +4187,11 @@ async function saveStartDate(){
    ШАПКА
 ========================= */
 
+// From ui-icons/lucide.svg. Keep the two entry controls available at first paint.
+const dqsIcons={"circle-help": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\" /> <path d=\"M12 17h.01\" />", "user-round": "<circle cx=\"12\" cy=\"8\" r=\"5\" /> <path d=\"M20 21a8 8 0 0 0-16 0\" />", "arrow-left": "<path d=\"m12 19-7-7 7-7\" /> <path d=\"M19 12H5\" />", "arrow-right": "<path d=\"M5 12h14\" /> <path d=\"m12 5 7 7-7 7\" />"};
 function headerIcon(name){
-  return '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/ui-icons/lucide.svg#'+name+'"></use></svg>';
+  if(name==='circle-help')return '<span class="ed-app-question" aria-hidden="true">?</span>';
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+dqsIcons[name]+'</svg>';
 }
 
 function renderShell(bodyHtml){
@@ -3716,20 +4210,20 @@ function renderShell(bodyHtml){
             <button type="button" class="dqs-chip dqs-chip-date"
               aria-label="${escapeHtml(dateText)}, день ${currentDay}. Выбрать день" aria-keyshortcuts="ArrowLeft ArrowRight" ${currentDay===getTodayDayNumber()?'aria-current="date"':''}
               onclick="showDateHelp(this)">
-              <span class="dqs-date-long">${escapeHtml(dateText)}</span><span class="dqs-date-short">${escapeHtml(shortDate)}</span>
+              <span>${escapeHtml(shortDate)}</span>
               <span class="dqs-day-index">· №${currentDay}</span>
             </button>
           </div>
           <button type="button" class="dqs-chip dqs-chip-score" aria-label="Баллы за выбранный день: ${formatScore(total)}"
             onclick="showDqsSummary(this)">DQS ${formatScore(total)}</button>
-          <button type="button" class="dqs-header-help" aria-label="Как пользоваться" title="Как пользоваться"
+          <button type="button" class="dqs-header-help ed-app-help-tool" aria-label="Как пользоваться" title="Как пользоваться"
             onclick="window.EdabalansDqsOpenTutorial(this)">${headerIcon('circle-help')}</button>
-          <a class="dqs-profile-link ed-app-account-link" data-ed-app-navigation href="${escapeHtml(accountUrl)}" aria-label="${accountLabel}" title="${accountLabel}">
+          <a class="dqs-profile-link ed-app-account-link ed-app-user-tool" data-ed-app-navigation href="${escapeHtml(accountUrl)}" aria-label="${accountLabel}" title="${accountLabel}">
             ${headerIcon(MANAGED_TARGET && !APP_CONTEXT.nativeManager ? 'arrow-left' : 'user-round')}
           </a>
           </div>
           <div class="dqs-header-actions">
-          <button type="button" class="dqs-navbtn" data-dqs-day-shift="-1" aria-label="Предыдущий день" title="Предыдущий день" ${currentDay<=1?'disabled':''}><span class="dqs-nav-hand" aria-hidden="true">👈</span></button>
+          <button type="button" class="dqs-navbtn" data-dqs-day-shift="-1" aria-label="Предыдущий день" title="Предыдущий день" ${currentDay<=1?'disabled':''}>${headerIcon('arrow-left')}</button>
           <div class="dqs-segment" role="group" aria-label="Вид дневника">
             ${views.map(({key,label})=>`
               <button type="button" class="dqs-segment-btn ${currentView===key?'active':''}" aria-pressed="${currentView===key}"
@@ -3737,7 +4231,7 @@ function renderShell(bodyHtml){
                 ${label}
               </button>`).join('')}
           </div>
-          <button type="button" class="dqs-navbtn" data-dqs-day-shift="1" aria-label="Следующий день" title="Следующий день"><span class="dqs-nav-hand" aria-hidden="true">👉</span></button>
+          <button type="button" class="dqs-navbtn" data-dqs-day-shift="1" aria-label="Следующий день" title="Следующий день">${headerIcon('arrow-right')}</button>
           </div>
         </div>
       </div>
@@ -3759,6 +4253,9 @@ function bindCompactDayNavigation(){
     }
   });
   root.addEventListener('keydown', event=>{
+    if(event.target.matches('.icon-cell')&&['Enter',' '].includes(event.key)){
+      event.preventDefault();event.target.click();return;
+    }
     if(!event.target.closest('.dqs-compact-head .dqs-chip-date'))return;
     if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
     event.preventDefault();
@@ -3774,13 +4271,80 @@ bindCompactDayNavigation();
    ДНЕВНИК
 ========================= */
 
-function renderSaveStatus(){
-  const failure = dirtyDays[currentDay] && failedDays[currentDay];
-  const text = failure || saveStatusText;
-  const state = failure ? 'offline' : text === 'Сохранено' ? 'saved' : 'pending';
-  const retry = failure ? ' <button type="button" class="dqs-link-btn" onclick="retryCurrentDay()">Повторить сохранение</button>' : '';
-  return `<div class="dqs-save-status" role="status" data-state="${state}">${escapeHtml(text)}${retry}</div>`;
+function outstandingDay(){
+  return failedDays[currentDay]?currentDay:Number(Object.keys(failedDays)[0]||0);
 }
+
+function renderSaveStatus(){
+  const n=outstandingDay(), failure=failedDays[n];
+  const pending=Object.keys(dirtyDays).some(k=>dirtyDays[k]);
+  const text=failure ? 'День №'+n+'. '+failure :
+    pending && !storageAvailable ? 'Не закрывайте вкладку до сохранения. Память браузера недоступна.' :
+    pending ? 'Сохраняю...' : saveStatusText;
+  const state=failure?'offline':pending?'pending':text==='Сохранено'?'saved':'';
+  const action=!failure?'':conflicts[n]?'Сравнить записи':'Повторить сохранение';
+  return `<div class="dqs-save-status" role="status" data-state="${state}">${escapeHtml(text)}${action?'<button type="button" class="dqs-link-btn" onclick="retryCurrentDay()">'+action+'</button>':''}</div>`;
+}
+
+function updateStatus(){
+  const status=document.querySelector('#dqs-app .dqs-save-status');
+  if(!status)return;
+  status.remove();
+  document.querySelector('#dqs-app .dqs-body-card').insertAdjacentHTML('beforeend',renderSaveStatus());
+  placeSaveStatus();
+}
+
+// Brief confirmations replace the day number without changing any input position.
+// Errors and storage warnings keep their full line and recovery actions.
+function placeSaveStatus(){
+  const status=document.querySelector('#dqs-app .dqs-save-status');
+  if(status?.dataset.state==='saved'||(storageAvailable&&status?.dataset.state==='pending')){
+    document.querySelector('#dqs-app .dqs-date-field')?.append(status);
+  }
+}
+
+function showVersions(n,choice=0){
+  const current=getDayData(n),remote=conflicts[n];
+  const options=[current,...(otherDrafts[n]||[]).map(item=>item.data)];
+  const local=options[choice];
+  if(!remote)return;
+  const values=(day,i)=>formatPortion(day.p[i])+(day.d[i]?' ✓':'');
+  const diff=CATEGORIES.map((cat,i)=>values(local,i)===values(remote,i)?'':
+    '<tr><th>'+escapeHtml(cat.name)+'</th><td>'+values(local,i)+'</td><td>'+values(remote,i)+'</td></tr>').join('');
+  openModal({title:'День №'+n+' · '+getDateForDay(currentUser.startDate,n,true),buttonText:'Решить позже',
+    html:(options.length>1?'<label>На устройстве несколько версий. Сохранится только выбранный день. <select id="dq-draft">'+options.map((entry,i)=>
+      '<option value="'+i+'" '+(choice===i?'selected':'')+'>№'+(i+1)+' · '+new Date(entry.updated).toLocaleString('ru-RU')+' · DQS '+formatScore(calcDayTotal(entry))+'</option>').join('')+'</select></label>':'')+
+      '<p>Эту запись уже изменили. Выберите, какую версию всего дня оставить. Галочка означает разнообразие.</p>'+
+      '<table class="dq-versions"><thead><tr><th>Отличия</th><th>Здесь</th><th>На сайте</th></tr></thead><tbody>'+diff+'</tbody></table>'+
+      '<div class="dq-choices"><button class="dqs-link-btn" id="dq-local">Сохранить мою</button><button class="dqs-link-btn" id="dq-remote">Взять с сайта</button></div>'});
+  function resolve(mine){
+    closeModal();
+    if(conflicts[n]!==remote)return;
+    const was=currentDay;
+    delete conflicts[n];delete failedDays[n];saveStatusText='';
+    baseDates[n]=remote.updated;
+    if(mine){
+      appDays[n-1]=local;
+      saveLocalDay(currentUser.email,n,local);
+      saveDayToServer(n);
+    }else{
+      appDays[n-1]=remote;dirtyDays[n]=false;
+      discardDraft(n,current.updated);
+    }
+    if(!mine||storageAvailable){
+      for(const item of otherDrafts[n]||[])removeRevision(item.key,item.data.updated);
+      delete otherDrafts[n];
+    }
+    if(n===was)renderCurrentView(true);
+    updateStatus();
+  }
+  const select=document.getElementById('dq-draft');
+  if(select)select.onchange=()=>showVersions(n,Number(select.value));
+  document.getElementById('dq-local').onclick=()=>resolve(true);
+  document.getElementById('dq-remote').onclick=()=>resolve(false);
+}
+
+
 
 function renderDiary(){
 
@@ -3801,11 +4365,7 @@ function renderDiary(){
     const cat =
       CATEGORIES[i];
 
-    const total =
-      calcCategoryTotal(
-        day,
-        i
-      );
+    const total=diaryPoints(day,i);
 
     const totalClass = total === null ? '' :
       total > 0
@@ -3826,7 +4386,7 @@ function renderDiary(){
 
         <td class="dqs-mark-cell">
 
-          <div class="dqs-mark-wrap">
+          <label class="dqs-mark-wrap">
 
             <input
               class="dqs-check"
@@ -3846,8 +4406,7 @@ function renderDiary(){
                 )
               "
             >
-
-          </div>
+              </label>
 
         </td>
       `;
@@ -3861,11 +4420,11 @@ function renderDiary(){
       markCell = `
 
         <td
-          class="dqs-mark-cell"
+          class="dqs-mark-cell dq-shared"
           rowspan="${cat.span}"
         >
 
-          <div
+          <label
             class="dqs-mark-wrap"
 
             style="
@@ -3876,7 +4435,7 @@ function renderDiary(){
             <input
               class="dqs-check"
               type="checkbox"
-              aria-label="Разнообразие: ${escapeHtml(cat.name)}"
+              aria-label="Разнообразие: ${escapeHtml(CATEGORIES.slice(i,i+cat.span).map(c=>c.name).join(", "))}"
 
               ${
                 day.d[i]
@@ -3891,8 +4450,7 @@ function renderDiary(){
                 )
               "
             >
-
-          </div>
+              </label>
 
         </td>
       `;
@@ -3919,7 +4477,7 @@ function renderDiary(){
 
         <td class="dqs-cat-cell">
 
-          <div
+          <button type="button"
             class="
               dqs-cat-pill
               ${cat.bg}
@@ -3938,9 +4496,7 @@ function renderDiary(){
 
             <div class="dqs-cat-name">
               ${escapeHtml(cat.name)}
-            </div>
-
-          </div>
+            </div></button>
 
         </td>
 
@@ -3950,7 +4506,7 @@ function renderDiary(){
           <div class="dqs-counter">
 
 
-            <div
+            <button type="button" aria-label="Убавить полпорции · ${escapeHtml(cat.name)}"
               class="dqs-counter-btn"
 
               onclick="
@@ -3960,8 +4516,7 @@ function renderDiary(){
                 )
               "
             >
-              −
-            </div>
+              −</button>
 
 
             <div
@@ -3975,7 +4530,7 @@ function renderDiary(){
             </div>
 
 
-            <div
+            <button type="button" aria-label="Добавить полпорции · ${escapeHtml(cat.name)}"
               class="dqs-counter-btn"
 
               onclick="
@@ -3985,8 +4540,7 @@ function renderDiary(){
                 )
               "
             >
-              +
-            </div>
+              +</button>
 
           </div>
 
@@ -4000,7 +4554,7 @@ function renderDiary(){
           class="
             dqs-total
             ${totalClass}
-            ${day.p[i] > 0 || day.d[i] === true ? cat.bg : ''}
+            ${day.p[i] > 0 || day.d[i] === true && cat.diversity!=='leader' ? cat.bg : ''}
           "
         >
           ${formatScore(total)}
@@ -4106,7 +4660,7 @@ function renderScores(){
   let header = `
 
     <tr>
-      <th class="icon-col"></th>
+      <th class="icon-col"><button type="button" class="dq-open-stats" aria-label="Статистика DQS" title="Статистика DQS" onclick="showDqsStats(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M8 16v-6m5 6V4m5 12V8"/></svg></button></th>
   `;
 
 
@@ -4236,7 +4790,7 @@ function renderScores(){
             ${activeClass}
           "
 
-          ${extraStyle}
+          ${extraStyle} aria-label="${escapeHtml(cat.name)}, порция ${col}, баллы ${text}"
         >
 
           <span>
@@ -4254,7 +4808,7 @@ function renderScores(){
 
 
         <td
-          class="icon-cell"
+          class="icon-cell" tabindex="0" role="button" aria-label="${escapeHtml(cat.name)}"
 
           onclick="
             openCategoryHelp(
@@ -4355,6 +4909,7 @@ function renderCurrentView(
 
 
   applyDqsReadOnly();
+  placeSaveStatus();
 
   if(
     preserveScroll
@@ -4399,19 +4954,19 @@ if(APP_CONTEXT.readOnly && typeof APP_CONTEXT.transport==='function'){
 }
 
 function setView(view){
-
-  currentView =
-    view;
-
-  renderCurrentView(
-    false
-  );
+  if(view===currentView)return;
+  currentView=view;
+  renderCurrentView(false);
+  const segment=document.querySelector('#dqs-app .dqs-segment');
+  if(segment&&'pseudoElement' in (window.KeyframeEffect?.prototype||{})&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const dx='translateX(calc(100% + 3px))';
+    const from=view==='scores'?'translateX(0)':dx,to=view==='scores'?dx:'translateX(0)';
+    segment.animate([{transform:from},{transform:to}],{duration:170,easing:'ease-out',pseudoElement:'::before'});
+  }
+  const tab=document.querySelector('#dqs-app .dqs-segment-btn.active');
+  tab?.focus({preventScroll:true});
+  motion(document.querySelector('#dqs-app .dqs-body-card'),[{opacity:.64},{opacity:1}]);
 }
-
-
-/* =========================
-   ИЗМЕНЕНИЯ
-========================= */
 
 function changePortion(
   index,
@@ -4439,16 +4994,14 @@ function changePortion(
       ) / 2
     );
 
-  day.p[index] =
-    next;
+  if(day.p[index]===next)return;
+  day.p[index]=next;
 
   markDayChanged(
     currentDay
   );
 
-  renderCurrentView(
-    true
-  );
+  updateEntry(index,Math.sign(delta));
 }
 
 
@@ -4483,9 +5036,7 @@ function toggleDiversity(
     currentDay
   );
 
-  renderCurrentView(
-    true
-  );
+  updateEntry(index,0);
 }
 
 
@@ -4493,258 +5044,79 @@ function toggleDiversity(
    СОХРАНЕНИЕ
 ========================= */
 
-function markDayChanged(
-  dayNumber
-){
+function markDayChanged(dayNumber){
   if(APP_CONTEXT.readOnly)return;
-
-  const day =
-    getDayData(
-      dayNumber
-    );
-
-  day.updated =
-    new Date()
-      .toISOString();
-
-  dirtyDays[
-    dayNumber
-  ] = true;
-
-  saveLocalDay(
-    currentUser.email,
-    dayNumber,
-    day
-  );
-
+  const day=getDayData(dayNumber);
+  day.updated=new Date(Math.max(Date.now(),(Date.parse(day.updated)||0)+1)).toISOString();
+  dirtyDays[dayNumber]=true;
+  saveLocalDay(currentUser.email,dayNumber,day);
   clearTimeout(savedStatusTimer);
-  delete failedDays[dayNumber];
-  saveStatusText =
-    'Сохраняю...';
-
-  clearTimeout(
-    saveTimer
-  );
-
-  saveTimer =
-    setTimeout(
-      () => {
-
-        saveDayToServer(
-          dayNumber
-        );
-
-      },
-      1200
-    );
+  if(!conflicts[dayNumber])delete failedDays[dayNumber];
+  saveStatusText='';
+  updateStatus();
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>saveDayToServer(dayNumber),storageAvailable?1200:0);
 }
 
-
-async function saveDayToServer(
-  dayNumber
-){
-  if(APP_CONTEXT.readOnly)return;
-
-  if(
-    !dirtyDays[
-      dayNumber
-    ] ||
-    savingDays[
-      dayNumber
-    ]
-  ){
-
-    return;
-  }
-
-
-  const payload =
-    clone(
-      getDayData(
-        dayNumber
-      )
-    );
-
-  const payloadRevision =
-    payload.updated;
-
-  const sessionEmail =
-    currentUser && currentUser.email;
-
-  savingDays[
-    dayNumber
-  ] = true;
-
-
-  try{
-
-    const result =
-      await api({
-        action:'saveDay',
-        email:sessionEmail,
-        day:String(dayNumber),
-        data:JSON.stringify(payload)
-      });
-
-    if(!currentUser || currentUser.email !== sessionEmail){
+async function saveDayToServer(n,explicit=false){
+  if(APP_CONTEXT.readOnly||!dirtyDays[n]||savingDays[n]||conflicts[n])return;
+  // A second tab may have resolved a conflict and discarded this exact draft.
+  const active=activeDrafts[n];
+  if(!explicit&&active&&storageAvailable){
+    const stored=loadLocalDay(currentUser.email,n,active.key);
+    if(storageAvailable&&stored?.updated!==active.updated){
+      failedDays[n]='На устройстве выбрана другая версия. Повторите сохранение, только если хотите отправить запись из этой вкладки.';
+      updateStatus();
       return;
     }
-
-
-    if(!result.ok){
-
-      throw new Error(
-        result.error ||
-        'Ошибка сохранения'
-      );
+  }
+  const owner=currentUser, payload={...clone(getDayData(n)),baseUpdated:baseDates[n]||''};
+  savingDays[n]=true;
+  try{
+    const result=await api({action:'saveDay',email:owner.email,day:String(n),data:JSON.stringify(payload)});
+    if(currentUser!==owner)return;
+    if(!result.ok&&result.error==='DQS_DAY_CHANGED'&&result.current){
+      conflicts[n]=normalizeDay(result.current);
+      failedDays[n]='На сайте есть другая версия. Выберите, какую оставить.';
+      return;
     }
-
-
-    reportedDayFailures.delete(dayNumber);
-    const current =
-      getDayData(
-        dayNumber
-      );
-
-
-    if(
-      current.updated ===
-      payloadRevision
-    ){
-
-      appDays[
-        dayNumber - 1
-      ] =
-        normalizeDay(
-          result.data
-        );
-
-      dirtyDays[
-        dayNumber
-      ] = false;
-      delete failedDays[dayNumber];
-
-
-      saveLocalDay(
-        currentUser.email,
-        dayNumber,
-        appDays[
-          dayNumber - 1
-        ]
-      );
-
-      window.dispatchEvent(
-        new CustomEvent(
-          'edabalans:app-completed',
-          {
-            detail:{
-              app:'dqs',
-              day:dayNumber
-            }
-          }
-        )
-      );
-
-
-      if(
-        dayNumber ===
-        currentDay
-      ){
-
-        saveStatusText =
-          'Сохранено';
-
-        renderCurrentView(
-          true
-        );
-        clearTimeout(savedStatusTimer);
-        savedStatusTimer = setTimeout(() => {
-          if(currentDay !== dayNumber || saveStatusText !== 'Сохранено')return;
-          saveStatusText = '';
-          const status = document.querySelector('#dqs-app .dqs-save-status');
-          if(status)status.textContent = '';
-        }, 2400);
-      }
-
-    }else{
-
-      dirtyDays[
-        dayNumber
-      ] = true;
+    if(!result.ok||!result.data)throw new Error(result.error||'Ошибка сохранения');
+    reportedDayFailures.delete(n);
+    const saved=normalizeDay(result.data);
+    baseDates[n]=saved.updated;
+    delete failedDays[n];
+    const current=getDayData(n);
+    if(current.updated!==payload.updated){
+      saveLocalDay(owner.email,n,current);
+      return;
     }
-
-
+    appDays[n-1]=saved;dirtyDays[n]=false;
+    discardDraft(n,payload.updated);
+    window.dispatchEvent(new CustomEvent('edabalans:app-completed',{detail:{app:'dqs',day:n}}));
+    saveStatusText='Сохранено';
+    clearTimeout(savedStatusTimer);
+    savedStatusTimer=setTimeout(()=>{saveStatusText='';updateStatus();},2400);
   }catch(error){
-
-    if(currentUser?.email === sessionEmail && !reportedDayFailures.has(dayNumber) && reportDqsError('app-save',error)){
-      reportedDayFailures.add(dayNumber);
-    }
-    dirtyDays[
-      dayNumber
-    ] = true;
-    failedDays[dayNumber] = dqsSaveError(error, 'Повторить сохранение') + ' Запись осталась на устройстве.';
-
-
-    if(
-      dayNumber ===
-      currentDay
-    ){
-
-      saveStatusText = '';
-
-      renderCurrentView(
-        true
-      );
-    }
-
-
+    if(currentUser!==owner)return;
+    if(!reportedDayFailures.has(n)&&reportDqsError('app-save',error))reportedDayFailures.add(n);
+    failedDays[n]=dqsSaveError(error,'Повторить сохранение')+(storageAvailable?
+      ' Запись осталась на устройстве.':' Не закрывайте вкладку до сохранения.');
   }finally{
-
-    savingDays[
-      dayNumber
-    ] = false;
-
-
-    if(
-      dirtyDays[
-        dayNumber
-      ]
-    ){
-
-      const currentRevision =
-        getDayData(
-          dayNumber
-        ).updated;
-
-
-      if(
-        currentRevision !==
-        payloadRevision
-      ){
-
-        setTimeout(
-          () => {
-
-            saveDayToServer(
-              dayNumber
-            );
-
-          },
-          0
-        );
-      }
+    savingDays[n]=false;
+    if(currentUser===owner){
+      updateStatus();
+      if(dirtyDays[n]&&getDayData(n).updated!==payload.updated)setTimeout(()=>saveDayToServer(n),0);
     }
   }
 }
 
-
 function retryCurrentDay(){
-  if(!dirtyDays[currentDay] || savingDays[currentDay])return;
-  reportedDayFailures.delete(currentDay);
-  delete failedDays[currentDay];
-  saveStatusText = 'Сохраняю...';
-  renderCurrentView(true);
-  flushCurrentDay();
+  const n=outstandingDay();
+  if(!n||savingDays[n])return;
+  if(conflicts[n])return showVersions(n);
+  reportedDayFailures.delete(n);
+  delete failedDays[n];updateStatus();
+  saveDayToServer(n,true);
 }
 
 
@@ -4772,81 +5144,15 @@ function flushCurrentDay(){
 ========================= */
 
 function previousDay(){
-
-  if(
-    currentDay <= 1
-  ){
-
-    return;
-  }
-
-  flushCurrentDay();
-
-  currentDay--;
-
-  saveStatusText = '';
-
-  renderCurrentView(
-    false
-  );
-
-  window.scrollTo(
-    0,
-    0
-  );
+  if(currentDay>1)goDay(currentDay-1);
 }
-
-
 function nextDay(){
-
-  if(
-    currentDay >=
-    DAY_COUNT
-  ){
-
-    flushCurrentDay();
-
-    showThirtyDaysModal();
-
-    return;
-  }
-
-
-  const maxAllowedDay =
-    getMaxAllowedDay();
-
-
-  if(
-    currentDay >=
-    maxAllowedDay
-  ){
-
-    showFutureDayWarning();
-
-    return;
-  }
-
-
-  flushCurrentDay();
-
-  currentDay++;
-
-  saveStatusText = '';
-
-  renderCurrentView(
-    false
-  );
-
-  window.scrollTo(
-    0,
-    0
-  );
+  if(currentDay>=DAY_COUNT){flushCurrentDay();showThirtyDaysModal();return;}
+  if(currentDay>=getMaxAllowedDay()){showFutureDayWarning();return;}
+  goDay(currentDay+1);
 }
 
-
-/* =========================
-   LOCAL STORAGE
-========================= */
+// Device drafts
 
 function localDayKey(
   email,
@@ -4871,127 +5177,73 @@ function localDayKey(
 }
 
 
-function saveLocalDay(
-  email,
-  dayNumber,
-  data
-){
-  if(APP_CONTEXT.readOnly)return;
-
-  localStorage
-    .setItem(
-      localDayKey(
-        email,
-        dayNumber
-      ),
-
-      JSON.stringify(
-        data
-      )
-    );
-}
-
-
-function loadLocalDay(
-  email,
-  dayNumber
-){
-
-  const raw =
-    localStorage
-      .getItem(
-        localDayKey(
-          email,
-          dayNumber
-        )
-      );
-
-  if(!raw){
-
-    return null;
-  }
-
+// Each open page writes its own revision. Recovered keys are removed only if unchanged.
+const pageKey=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+const activeDrafts={},otherDrafts={};
+function removeRevision(key,revision){
   try{
-
-    return normalizeDay(
-      JSON.parse(
-        raw
-      )
-    );
-
-  }catch(e){
-
-    return null;
-  }
+    if(JSON.parse(localStorage.getItem(key))?.updated===revision)localStorage.removeItem(key);
+  }catch{storageAvailable=false;}
 }
-
-
-function mergeLocalDays(){
+function saveLocalDay(email,n,data){
   if(APP_CONTEXT.readOnly)return;
-
-  for(
-    let dayNumber=1;
-    dayNumber<=DAY_COUNT;
-    dayNumber++
-  ){
-
-    const local =
-      loadLocalDay(
-        currentUser.email,
-        dayNumber
-      );
-
-    if(!local){
-      continue;
-    }
-
-    const remote =
-      appDays[
-        dayNumber - 1
-      ];
-
-
-    if(
-      !remote ||
-      isNewer(
-        local.updated,
-        remote.updated
-      )
-    ){
-
-      appDays[
-        dayNumber - 1
-      ] =
-        clone(local);
-
-      dirtyDays[
-        dayNumber
-      ] = true;
-    }
-  }
-
-
-  Object
-    .keys(
-      dirtyDays
-    )
-    .forEach(
-      day => {
-
-        if(
-          dirtyDays[
-            day
-          ]
-        ){
-
-          saveDayToServer(
-            Number(day)
-          );
-        }
-      }
-    );
+  const key=localDayKey(email,n)+':'+pageKey,previous=activeDrafts[n];
+  try{
+    localStorage.setItem(key,JSON.stringify({...data,baseUpdated:baseDates[n]||'',pending:true,compare:!!conflicts[n],range:currentUser.startDate}));
+    activeDrafts[n]={key,updated:data.updated};
+    if(previous&&previous.key!==key)removeRevision(previous.key,previous.updated);
+  }catch{storageAvailable=false;}
 }
-
+function discardDraft(n,revision){
+  const item=activeDrafts[n];
+  if(item&&item.updated===revision){
+    removeRevision(item.key,revision);
+    delete activeDrafts[n];
+  }
+}
+function loadLocalDay(email,n,key=activeDrafts[n]?.key||localDayKey(email,n)){
+  try{return JSON.parse(localStorage.getItem(key));}
+  catch{storageAvailable=false;return null;}
+}
+function mergeLocalDays(){
+  if(APP_CONTEXT.readOnly||!currentUser.startDate)return;
+  const keys=[];
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const key=localStorage.key(i);
+      if(key?.startsWith(STORAGE_PREFIX))keys.push(key);
+    }
+  }catch{storageAvailable=false;}
+  for(let n=1;n<=DAY_COUNT;n++){
+    const remote=appDays[n-1],prefix=localDayKey(currentUser.email,n);
+    baseDates[n]=remote?.updated||'';
+    const drafts=[];
+    for(const key of keys.filter(k=>k===prefix||k.startsWith(prefix+':'))){
+      const local=loadLocalDay(currentUser.email,n,key);
+      if(!Array.isArray(local?.p)||!Array.isArray(local.d)||local.p.length!==CATEGORIES.length||local.d.length!==CATEGORIES.length)continue;
+      if(local.range&&local.range!==currentUser.startDate)continue;
+      if(!local.pending&&!isNewer(local.updated,remote?.updated))continue;
+      const data=normalizeDay(local);
+      // A pending undo can equal a stale read while an earlier save is still in flight.
+      // Let saveDay check that revision under the row lock before discarding it.
+      const awaitingConfirmation=local.pending&&(local.baseUpdated||'')===baseDates[n];
+      if(remote&&!awaitingConfirmation&&JSON.stringify([remote.p,remote.d])===JSON.stringify([data.p,data.d])){
+        removeRevision(key,local.updated);continue;
+      }
+      drafts.push({key,data,base:local.baseUpdated||'',compare:local.compare});
+    }
+    if(!drafts.length)continue;
+    drafts.sort((a,b)=>Date.parse(b.data.updated)-Date.parse(a.data.updated));
+    const [first,...rest]=drafts;
+    activeDrafts[n]={key:first.key,updated:first.data.updated};
+    otherDrafts[n]=rest;
+    appDays[n-1]=first.data;dirtyDays[n]=true;
+    if(rest.length||first.compare||first.base!==baseDates[n]){
+      conflicts[n]=remote||normalizeDay(null);
+      failedDays[n]=rest.length?'Есть несколько черновиков. Выберите, какой оставить.':'На сайте есть другая версия. Выберите, какую оставить.';
+    }else saveDayToServer(n);
+  }
+}
 
 function isNewer(a,b){
 
@@ -5189,11 +5441,7 @@ window
   }
 
   if(accountEmail && !APP_CONTEXT.readOnly){
-    localStorage
-      .setItem(
-        STORAGE_EMAIL,
-        accountEmail
-      );
+    try{localStorage.setItem(STORAGE_EMAIL,accountEmail);}catch{storageAvailable=false;}
   }
 
 
@@ -5221,10 +5469,7 @@ window
     if(!data.ok){
 
       reportDqsError('app-load',new Error(data.error || 'Не удалось открыть DQS'));
-      localStorage
-        .removeItem(
-          STORAGE_EMAIL
-        );
+      try{localStorage.removeItem(STORAGE_EMAIL);}catch{}
 
       showDqsError(
         data.error ||

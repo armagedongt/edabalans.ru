@@ -100,6 +100,270 @@ try{
   loadFailure='transport';await page.goto(origin+'/native');await page.getByText('Ошибка связи с сервисом',{exact:true}).waitFor();
   await expectReports([['app-save','network'],['app-save','network'],['app-save','server'],['app-save','unknown'],['app-save','timeout'],['app-load','server'],['app-load','network']]);
   loadFailure=null;await page.goto(origin+'/native');await page.waitForSelector('.dqs-shell');
+  // Isolated client: changing the calendar must never redirect a pending write to the visible day.
+  const phone=await browser.newPage({viewport:{width:390,height:780},timezoneId:'UTC',reducedMotion:'reduce'});
+  phone.setDefaultTimeout(4500);
+  const writes=[],yesterday=new Date(Date.now()-86400000).toISOString().slice(0,10);
+  let scenario='offline',serverDay=day;
+  const outgoing=[];
+  await phone.route('**/api/apps/dqs*',async route=>{
+    const params=new URL(route.request().url()).searchParams;
+    if(params.get('action')==='openUser')return route.fulfill({json:{ok:true,email:'phone@example.test',startDate:yesterday,
+      needsStartDate:false,tutorialCompleted:true,days:[serverDay],version:1}});
+    assert.equal(params.get('email'),'phone@example.test');
+    writes.push(params.get('day'));
+    outgoing.push(JSON.parse(params.get('data')));
+    if(scenario==='offline')return route.fulfill({status:503,json:{detail:'unavailable'}});
+    if(scenario==='concurrent')return route.fulfill({json:{ok:false,error:'DQS_DAY_CHANGED',current:day}});
+    return route.fulfill({json:{ok:true,data:JSON.parse(params.get('data'))}});
+  });
+  await phone.goto(origin+'/native');
+  const controls=phone.locator('.dqs-counter-btn'),values=phone.locator('.dqs-counter-value');
+  await controls.first().click();
+  assert.equal(await phone.evaluate(()=>Boolean(dirtyDays[currentDay])),false);
+  await phone.locator('.dqs-segment-btn').last().click();
+  await phone.locator('.dqs-header-help').click();
+  assert.match(await phone.locator('.dqs-chip-date').innerText(),/\d+ [а-я]{3}/);
+  assert.equal(await phone.locator('.dq-demo-value').innerText(),'2');
+  for(let i=0;i<3;i++)await phone.locator('.dqs-tutorial-next').click();
+  assert.match(await phone.locator('.dqs-tutorial-title').innerText(),/DQS за день/);
+  await phone.locator('.dqs-tutorial-next').click();
+  await phone.locator('.dqs-tutorial-next').click();
+  assert.match(await phone.locator('.dqs-tutorial-note').innerText(),/Первая неделя/);
+  assert.ok(await phone.locator('.dq-open-stats').isVisible());
+  await phone.locator('.dq-prev').click();
+  assert.ok(await phone.locator('.dqs-table').isVisible());
+  await phone.locator('.dqs-tutorial-close').click();
+  await phone.locator('.dqs-score-cell').first().waitFor();
+  await phone.locator('.dqs-score-cell').first().click();
+  assert.equal(await phone.locator('#dqs-modal-overlay').count(),0);
+  assert.equal(await phone.locator('.dqs-score-cell[role=button],.dqs-score-cell[onclick]').count(),0);
+  await phone.locator('.dq-open-stats').click();
+  const period=phone.locator('.dq-period'),weeks=phone.locator('.dq-weeks');
+  assert.equal(await weeks.locator('button').count(),2);
+  await period.click();
+  await phone.keyboard.press('Escape');
+  assert.ok(await weeks.isHidden());
+  assert.equal(await period.getAttribute('aria-expanded'),'false');
+  assert.equal(await phone.locator('.dq-chart [role=img]').count(),2,'tomorrow is editable but outside history');
+  assert.match(await phone.locator('.dq-hint').innerText(),/1 из 2/);
+  const mean=await phone.evaluate(()=>formatScore(calcDayTotal(appDays[0])));
+  assert.equal(await phone.locator('.dq-average b').innerText(),mean);
+  await period.click();
+  await phone.keyboard.press('ArrowDown');
+  await phone.keyboard.press('Enter');
+  assert.match(await period.innerText(),/Неделя 1/);
+  assert.ok(await weeks.isHidden());
+  assert.equal(await phone.locator('.dq-average b').innerText(),mean);
+  await phone.locator('#dqs-modal-ok').click();
+  assert.deepEqual(writes,[]);
+  await phone.locator('.dqs-segment-btn').first().click();
+  await phone.emulateMedia({reducedMotion:'no-preference'});
+  await phone.locator('.dqs-chip-date').click();
+  assert.ok(await phone.locator('.dq-corner svg').isVisible());
+  await phone.locator('.dq-corner').click();
+  await phone.locator('.dqs-navbtn').first().click();
+  await phone.locator('[data-dq-count]').first().waitFor();
+  await phone.locator('[data-dq-count]').first().waitFor({state:'detached'});
+  assert.equal(await values.first().innerText(),'1,5');
+  await phone.locator('.dqs-chip-date').click();
+  await phone.locator('.dq-today').click();
+  assert.equal(await phone.evaluate(()=>currentDay),2);
+  assert.deepEqual(writes,[]);
+  await phone.locator('.dqs-header-help').click();
+  const sample=phone.locator('.dq-demo-value');
+  await phone.locator('.dq-outline').click();
+  assert.ok(await sample.isVisible());
+  await sample.filter({hasText:/^2$/}).waitFor();
+  await phone.locator('.dq-replay').click();
+  assert.equal(await sample.innerText(),'0');
+  await sample.filter({hasText:/^0,5$/}).waitFor();
+  await phone.mouse.click(15,735);
+  await phone.locator('#dqs-tutorial-overlay').waitFor({state:'detached'});
+  await phone.emulateMedia({reducedMotion:'reduce'});
+  assert.deepEqual(writes,[]);
+  assert.deepEqual(await phone.locator('.dq-shared').evaluateAll(nodes=>nodes.map(node=>node.rowSpan)),[2,3]);
+  const positionBefore=await controls.last().boundingBox();
+  await controls.nth(1).click();
+  assert.deepEqual(await controls.last().boundingBox(),positionBefore);
+  assert.equal(await controls.nth(1).evaluate(b=>b===document.activeElement),true);
+  await phone.locator('.dqs-chip-date').click();
+  await phone.locator('.dq-day[data-n="1"]').click();
+  const statusPhone=phone.locator('.dqs-save-status');
+  await statusPhone.filter({hasText:'День №2'}).waitFor();
+  scenario='ok';
+  await statusPhone.locator('button').click();
+  await statusPhone.filter({hasText:'Сохранено'}).waitFor();
+  assert.deepEqual(writes,['2','2']);
+  assert.equal(await values.first().innerText(),'1,5');
+  scenario='concurrent';
+  await controls.nth(1).click();
+  await statusPhone.getByText('Сравнить записи').click();
+  await phone.locator('#dq-remote').click();
+  assert.equal(await values.first().innerText(),'1,5');
+  assert.deepEqual(writes,['2','2','1']);
+  assert.deepEqual(outgoing.map(item=>item.baseUpdated),['','',day.updated]);
+  scenario='offline';
+  await controls.nth(1).click();
+  await statusPhone.filter({hasText:'День №1'}).waitFor();
+  scenario='ok';
+  await phone.reload();
+  await statusPhone.filter({hasText:'Сохранено'}).waitFor();
+  assert.deepEqual(writes.slice(-2),['1','1']);
+  assert.equal(outgoing.at(-1).baseUpdated,day.updated);
+  scenario='offline';
+  await controls.nth(1).click();
+  await statusPhone.filter({hasText:'День №2'}).waitFor();
+  serverDay={...day,updated:new Date(Date.now()+10000).toISOString()};
+  const previousCount=writes.length;
+  scenario='ok';
+  await phone.route('**/api/apps/dqs*',async route=>{
+    const params=new URL(route.request().url()).searchParams;
+    if(params.get('action')!=='openUser')return route.fallback();
+    return route.fulfill({json:{ok:true,email:'phone@example.test',startDate:yesterday,
+      needsStartDate:false,tutorialCompleted:true,days:[day,serverDay],version:2}});
+  });
+  await phone.reload();
+  await statusPhone.getByText('Сравнить записи').click();
+  assert.equal(writes.length,previousCount);
+  await phone.locator('#dq-local').click();
+  await statusPhone.filter({hasText:'Сохранено'}).waitFor();
+  assert.equal(outgoing.at(-1).baseUpdated,serverDay.updated);
+  assert.equal(outgoing.at(-1).p[0],0.5);
+  await phone.evaluate(()=>{Storage.prototype.setItem=()=>{throw new Error('storage unavailable');};});
+  scenario='offline';
+  await controls.nth(1).click();
+  await statusPhone.filter({hasText:'Не закрывайте вкладку'}).locator('button').waitFor();
+  assert.doesNotMatch(await statusPhone.innerText(),/осталась на устройстве/);
+  await phone.close();
+  // The shortened second week has a different mean from the first and from the full period.
+  const history=await browser.newPage({viewport:{width:390,height:780},timezoneId:'UTC',reducedMotion:'reduce'});
+  history.setDefaultTimeout(4500);
+  const twoWeeks=Array.from({length:9},(_,i)=>({...day,p:[i<7?0.5:2,...Array(16).fill(0)]}));
+  await history.route('**/api/apps/dqs*',route=>{
+    assert.equal(new URL(route.request().url()).searchParams.get('action'),'openUser');
+    return route.fulfill({json:{ok:true,email:'stats@example.test',tutorialCompleted:true,version:1,
+      startDate:new Date(Date.now()-8*86400000).toISOString().slice(0,10),needsStartDate:false,days:twoWeeks}});
+  });
+  await history.goto(origin+'/native');
+  await history.locator('.dqs-segment-btn').last().click();
+  await history.locator('.dq-open-stats').click();
+  const avg=history.locator('.dq-average b'),bars=history.locator('.dq-chart [role=img]');
+  const totalMean=await avg.innerText();
+  assert.equal(await bars.count(),9);
+  for(const [index,length] of [[1,7],[2,2],[0,9]]){
+    await history.locator('.dq-period').click();
+    await history.locator('.dq-weeks button').nth(index).click();
+    assert.equal(await bars.count(),length);
+    const expected=index===0?totalMean:await history.evaluate(n=>formatScore(calcDayTotal(appDays[n])),index===1?0:7);
+    if(index)assert.notEqual(expected,totalMean);
+    assert.equal(await avg.innerText(),expected);
+  }
+  await history.close();
+  // The course can request its required tutorial before the diary and its start date are ready.
+  const lesson=await browser.newPage({viewport:{width:390,height:780},timezoneId:'UTC',reducedMotion:'reduce'});
+  lesson.setDefaultTimeout(5000);
+  const courseActions=[];
+  let releaseOpen;
+  const gate=new Promise(resolve=>{releaseOpen=resolve;});
+  await lesson.route('**/api/apps/dqs*',async route=>{
+    const params=new URL(route.request().url()).searchParams;
+    const action=params.get('action');
+    courseActions.push(action);
+    if(action==='openUser'){
+      await gate;
+      return route.fulfill({json:{ok:true,email:'lesson@example.test',startDate:'',needsStartDate:true,
+        tutorialCompleted:false,days:[],version:1}});
+    }
+    if(action==='setStartDate')return route.fulfill({json:{ok:true,startDate:params.get('startDate')}});
+    assert.equal(action,'completeTutorial');
+    return route.fulfill({json:{ok:true,completed:true}});
+  });
+  await lesson.goto(origin+'/native',{waitUntil:'domcontentloaded'});
+  await lesson.waitForFunction(()=>typeof window.EdabalansDqsOpenTutorial==='function');
+  await lesson.evaluate(()=>{
+    window.completionCount=0;
+    window.addEventListener('edabalans:app-completed',()=>window.completionCount++);
+    window.EdabalansDqsOpenTutorial();
+  });
+  assert.equal(await lesson.locator('#dqs-tutorial-overlay').count(),0);
+  releaseOpen();
+  await lesson.locator('#dqs-start-date').waitFor();
+  await lesson.evaluate(()=>window.EdabalansDqsOpenTutorial());
+  assert.equal(await lesson.locator('#dqs-tutorial-overlay').count(),0);
+  assert.deepEqual(courseActions,['openUser']);
+  await lesson.getByRole('button',{name:'Продолжить'}).click();
+  await lesson.locator('.dq-demo-value').waitFor();
+  for(let i=0;i<5;i++)await lesson.locator('.dqs-tutorial-next').click();
+  await lesson.locator('.dq-open-stats').waitFor();
+  assert.equal(await lesson.evaluate(()=>window.completionCount),0);
+  await lesson.locator('.dqs-tutorial-next').click();
+  await lesson.waitForFunction(()=>window.completionCount===1);
+  assert.deepEqual(courseActions,['openUser','setStartDate','completeTutorial']);
+  await lesson.locator('#dqs-tutorial-overlay').waitFor({state:'detached'});
+  assert.equal(new URL(lesson.url()).pathname,'/native');
+  await lesson.close();
+  // An old openUser snapshot may still match the user's undo while a previous save is committing.
+  const undo=await browser.newPage({timezoneId:'UTC',reducedMotion:'reduce'});
+  undo.setDefaultTimeout(5000);
+  const revisions=[];
+  let finishSave;
+  const lateCommit=new Promise(resolve=>{finishSave=resolve;});
+  await undo.route('**/api/apps/dqs*',async route=>{
+    const params=new URL(route.request().url()).searchParams;
+    if(params.get('action')==='openUser')return route.fulfill({json:{ok:true,email:'undo@example.test',
+      startDate,needsStartDate:false,tutorialCompleted:true,days:[day],version:1}});
+    assert.equal(params.get('action'),'saveDay');
+    revisions.push(JSON.parse(params.get('data')));
+    if(revisions.length===1){
+      await lateCommit;
+      return route.abort().catch(()=>{});
+    }
+    const current={...day,p:[2,...day.p.slice(1)],updated:new Date(Date.parse(day.updated)+1000).toISOString()};
+    if(revisions.length===2)return route.fulfill({json:{ok:false,error:'DQS_DAY_CHANGED',current}});
+    assert.equal(revisions.at(-1).baseUpdated,current.updated);
+    return route.fulfill({json:{ok:true,data:{...day,updated:new Date(Date.parse(day.updated)+2000).toISOString()}}});
+  });
+  await undo.goto(origin+'/native');
+  const sent=undo.waitForRequest(r=>new URL(r.url()).searchParams.get('action')==='saveDay');
+  await undo.locator('.dqs-counter-btn').nth(1).click();
+  await sent;
+  await undo.locator('.dqs-counter-btn').first().click();
+  assert.equal(await undo.locator('.dqs-counter-value').first().innerText(),'1,5');
+  await undo.reload();
+  finishSave();
+  await undo.getByText('Сравнить записи',{exact:true}).click();
+  assert.deepEqual(revisions.map(x=>x.p[0]),[2,1.5]);
+  await undo.locator('#dq-local').click();
+  await undo.locator('.dqs-save-status').filter({hasText:'Сохранено'}).waitFor();
+  assert.deepEqual(revisions.map(x=>x.p[0]),[2,1.5,1.5]);
+  await undo.close();
+  // Two tabs start from one version, then independently edit the same day offline.
+  const pair=await browser.newContext({timezoneId:'UTC'}),tabs=await Promise.all([pair.newPage(),pair.newPage()]);
+  saveFailure=503;
+  for(const tab of tabs){
+    tab.setDefaultTimeout(5000);
+    await tab.goto(origin+'/native');
+    await tab.locator('.dqs-shell').waitFor();
+  }
+  await tabs[0].locator('.dqs-counter-btn').nth(1).click();
+  await tabs[1].locator('.dqs-counter-btn').nth(3).click();
+  await tabs[1].locator('.dqs-save-status button').waitFor();
+  const first=tabs[0];
+  await first.reload();
+  await first.locator('.dqs-save-status button').click();
+  assert.equal(await first.locator('#dq-draft option').count(),2);
+  const variants=await first.evaluate(()=>[getDayData(1),otherDrafts[1][0].data].map(d=>d.p.slice(0,2)));
+  assert.deepEqual(variants.slice().sort(),[[1.5,0.5],[2,0]]);
+  await first.locator('#dq-draft').selectOption('1');
+  saveFailure=null;
+  await first.locator('#dq-local').click();
+  await first.locator('.dqs-save-status').filter({hasText:'Сохранено'}).waitFor();
+  assert.deepEqual(saved.p.slice(0,2),variants[1]);
+  await tabs[1].evaluate(()=>saveDayToServer(1));
+  assert.match(await tabs[1].locator('.dqs-save-status').innerText(),/выбрана другая версия/);
+  assert.deepEqual(saved.p.slice(0,2),variants[1]);
+  await pair.close();
   if(process.env.QA_OUT){mkdirSync(process.env.QA_OUT,{recursive:true});for(const width of[390,1440]){await page.setViewportSize({width,height:1000});await page.screenshot({path:path.join(process.env.QA_OUT,'native-'+width+'.png'),fullPage:true});}}
   console.log('PASS: real old HTTP cache, versioned native metadata, diversity preserved through ordinary edit/save');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

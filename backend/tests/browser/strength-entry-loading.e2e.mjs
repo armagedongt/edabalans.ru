@@ -20,6 +20,9 @@ async function selectJournalMode(page,mode){
  const eye=root.locator('.st-journal-mode-mobile summary');
  if(!(await root.locator('[data-journal-mode-choice="'+mode+'"]:visible').count())&&await eye.isVisible())await eye.click();
  await root.locator('[data-journal-mode-choice="'+mode+'"]:visible').click();
+ assert.equal(await root.getAttribute('data-journal-mode'),mode,'the selected journal view must be shown');
+ assert(await root.locator('[data-journal-mode-choice="'+mode+'"][aria-pressed=true]').count()>0);
+ assert.equal(await root.locator('[data-journal-mode-choice][aria-pressed=true]:not([data-journal-mode-choice="'+mode+'"])').count(),0);
 }
 async function assertEqualExerciseTools(page){
  const card=page.locator('.st-journal-canvas article').last();

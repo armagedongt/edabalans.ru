@@ -367,8 +367,11 @@ def test_application_fragments_use_server_api(monkeypatch) -> None:
     assert "year:'numeric'" not in date_formatter
     tutorial_marker = re.search(r"\.dqs-tutorial-marker\{[^}]+\}", dqs)
     assert tutorial_marker and "border-radius:50%;" in tutorial_marker.group()
-    dqs_radii = set(re.findall(r"border-radius:([^;]+)", dqs.replace(tutorial_marker.group(), "")))
+    dqs_radii = set(re.findall(r"border-radius:([^;}]+)", dqs.replace(tutorial_marker.group(), "")))
+    shared_radii = {"var(--ed-app-panel-radius)", "var(--ed-header-control-radius)"}
+    assert shared_radii <= dqs_radii
     assert dqs_radii <= {
+        *shared_radii,
         "8px",
         "10px",
         "var(--radius-control)",
