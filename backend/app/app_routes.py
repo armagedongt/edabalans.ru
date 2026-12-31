@@ -1333,6 +1333,8 @@ def intensive_onepage(
             identified=identified,
             reading_account=reading_account,
             homepage_offer=homepage_offer,
+            miniapp=(request.query_params.get("utm_medium") == "miniapp"
+                     and request.query_params.get("from") in {"tg", "max"}),
             canonical_url=public_site_origin() + "/intensive" if not request.query_params else None,
         ))
     response.headers["Cache-Control"] = "no-store"

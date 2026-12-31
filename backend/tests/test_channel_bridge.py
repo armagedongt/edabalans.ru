@@ -62,6 +62,8 @@ def test_preview_is_public_without_login_and_ignores_external_destination():
         assert f'href="{PREVIEW_POST_URL}"' in response.text
         assert "example.com" not in response.text
         assert "{{DESTINATION" not in response.text
+        assert "data-edabalans-site-footer" not in response.text
+        assert "/site-footer.js" not in response.text
         assert response.headers["cache-control"] == "no-store"
         assert response.headers["x-robots-tag"] == "noindex, nofollow"
         assert "set-cookie" not in response.headers

@@ -1712,6 +1712,7 @@ try {
       assert.equal(await direct.locator('#strength-app').count(),0,'no premature native fallback while miniapp SDK loads')
       bridge.release();await direct.locator('#strength-app').waitFor();assert.equal(external,1);assert.equal(miniCalls,1);assert.equal(sessionCalls,0)
     }
+    assert.equal(await direct.locator('[data-edabalans-footer]').count(),platform==='native'?1:0,platform)
     await direct.close()
   }
   for(const failure of ['network','timeout']){

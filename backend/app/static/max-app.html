@@ -9,7 +9,6 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Приложение · Похудение — это есть!</title>
   <script src="https://st.max.ru/js/max-web-app.js" defer></script>
-  <script src="/site-footer.js" defer></script>
   <style>
     :root{font-family:var(--ed-font-body, Manrope, Arial, sans-serif);color:#1f2937;background:#f4f4f6}
     *{box-sizing:border-box}
@@ -30,7 +29,6 @@
 </head>
 <body>
   <main id="max-app-root" class="max-app-loading">Открываю приложение…</main>
-  <div id="max-entry-footer" data-edabalans-site-footer hidden></div>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       var allowed = {
@@ -42,7 +40,6 @@
         recipes: 'recipes'
       };
       var bridge = window.WebApp;
-      var entryFooter = document.getElementById('max-entry-footer');
       var query = new URLSearchParams(location.search);
       var payload = String(
         bridge && bridge.initDataUnsafe && bridge.initDataUnsafe.start_param ||
@@ -51,7 +48,6 @@
         ''
       );
       if (/^(?:U[A-Za-z0-9_-]+|site|ig|yt|th|pk|dz|vk|tt|ya|[a-z0-9]{4}|[a-z0-9]{6})$/.test(payload) && !allowed[payload.toLowerCase()] && !query.get('app')) {
-        entryFooter.hidden = false;
         var channelLoader = document.createElement('script');
         channelLoader.src = '/apps/channel-bridge/max.js';
         document.body.appendChild(channelLoader);
@@ -61,7 +57,6 @@
       var appCode = allowed[payload] || allowed[String(query.get('app') || '').toLowerCase()];
       var root = document.getElementById('max-app-root');
       if (!appCode) {
-        entryFooter.hidden = false;
         root.className = 'max-app-home';
         root.innerHTML = [
           '<div class="max-app-home__inner">',

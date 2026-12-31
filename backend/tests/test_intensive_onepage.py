@@ -36,6 +36,12 @@ def test_public_article_archive_and_assets():
     try:
         page = client.get('/intensive')
         assert page.status_code == 200
+        assert 'data-edabalans-site-footer' in page.text
+        for platform in ('tg', 'max'):
+            entry = client.get(f'/intensive?from={platform}&utm_source=pikabu&utm_medium=miniapp&utm_content=7k6m')
+            assert entry.status_code == 200 and 'data-intensive-onepage' in entry.text
+            assert 'data-edabalans-site-footer' not in entry.text
+            assert 'data-edabalans-site-footer' in client.get(f'/intensive?from={platform}&utm_medium=bot').text
         menu = page.text.split('class="site-menu-quick-links"', 1)[1].split('data-site-menu-contents', 1)[0]
         assert 'href="/blog">Блог</a>' in menu
         assert 'href="/blog/author/sergey-vorontsov">Об авторе</a>' not in menu

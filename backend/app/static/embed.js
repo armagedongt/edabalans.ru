@@ -387,6 +387,7 @@
   }
 
   function ensureLegalFooter(mount) {
+    if (window.Telegram?.WebApp?.initData || window.WebApp?.initData || mount.closest('#max-app-root')) return;
     if (mount.hasAttribute('data-edabalans-footer-owner')) return;
     if (mount.parentElement && mount.parentElement.closest('[data-edabalans-footer-owner]')) return;
     mount.setAttribute('data-edabalans-footer-owner', 'true');

@@ -236,7 +236,7 @@ def hero_title(title: str) -> str:
     return escape(title)
 
 
-def page(*, identified: bool = False, reading_account: str = "", homepage_offer: bool = False, canonical_url: str | None = None):
+def page(*, identified: bool = False, reading_account: str = "", homepage_offer: bool = False, canonical_url: str | None = None, miniapp: bool = False):
     source = SOURCE.read_text(encoding='utf-8')
     revision = hashlib.sha256(source.encode('utf-8')).hexdigest()[:12]
     title, body, toc = render_article(source, homepage_offer=homepage_offer)
@@ -245,6 +245,7 @@ def page(*, identified: bool = False, reading_account: str = "", homepage_offer:
         for key, label, _ in GROUPS
     )
     menu = render_site_menu('<a href="/">Мастер-класс</a><a href="/blog">Блог</a>', toc, article=True)
+    footer = '' if miniapp else '<div data-edabalans-footer="public-adaptive" data-edabalans-site-footer></div>'
     indexing = (f'<link rel="canonical" href="{escape(canonical_url, quote=True)}">'
                 if canonical_url and not identified and not reading_account
                 else '<meta name="robots" content="noindex,nofollow">')
@@ -268,6 +269,6 @@ def page(*, identified: bool = False, reading_account: str = "", homepage_offer:
 <main id="article" data-intensive-onepage data-reading-account="{escape(reading_account)}" data-intensive-revision="{revision}" data-intensive-identified="{str(identified).lower()}"><h1 class="intensive-title">{hero_title(title)}</h1>{body}</main>
 {menu}
 <div class="intensive-reading-controls"></div>
-<div data-edabalans-footer="public-adaptive" data-edabalans-site-footer></div><script defer src="/site-footer.js"></script>
+{footer}<script defer src="/site-footer.js"></script>
 <script src="/cookie-notice.js" defer></script></body></html>'''.encode('utf-8')
 

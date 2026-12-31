@@ -7,6 +7,9 @@ try {
   let destination = 'https://max.ru/id230409966750_biz';
   const page = await browser.newPage();
   const maxEvents=[];
+  const assertNoSiteFooter = async () => {
+    assert.equal(await page.locator('[data-edabalans-site-footer], [data-edabalans-footer], script[src="/site-footer.js"]').count(), 0);
+  };
   await page.addInitScript(() => {
     const code = new URLSearchParams(location.search).get('testCode') ?? 'U-AbCd';
     window.WebApp = {initData:'signed-MAX-' + code, initDataUnsafe:{start_param:code},
@@ -30,6 +33,7 @@ try {
   assert.equal(await page.evaluate(()=>window.openedMax),'https://max.ru/id230409966750_biz');
   assert.equal(await page.locator('h1').textContent(),'Сергей Воронцов');
   assert.equal(await page.locator('#open-post').getAttribute('href'),'https://max.ru/id230409966750_biz');
+  await assertNoSiteFooter();
   assert(maxEvents.every(e=>e.init_data==='signed-MAX-U-AbCd'));
   for (const post of ['https://max.ru/c/-123456/AZpost_42', 'https://max.ru/id230409966750_biz/AZ-eRWTkUTs']) {
     destination = post;
@@ -54,6 +58,7 @@ try {
   assert.equal(await page.getByRole('link',{name:'Открыть бота'}).getAttribute('href'),destination);
   await page.goto('https://example.test/max-app?testCode=7k6m&sdkFails=1');
   await page.getByRole('status').filter({hasText:'Если переход'}).waitFor({timeout:3000});
+  await assertNoSiteFooter();
   await page.getByRole('link',{name:'Открыть бота'}).click();
   await page.waitForURL(destination, {timeout:3000});
   destination = 'https://max.ru/other_bot?start=BEF88';
@@ -71,6 +76,7 @@ try {
     await page.goto('https://example.test/max-app?testCode=' + code);
     const selector = code === 'dqs' ? '[data-edabalans-app="dqs"]' : '.max-app-home';
     assert.equal(await page.locator(selector).count(), 1);
+    await assertNoSiteFooter();
     assert.equal(await page.evaluate(() => window.openedMax), undefined);
     if (!code) {
       await page.locator('[data-max-app="account"]').click();
